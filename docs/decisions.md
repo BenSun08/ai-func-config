@@ -1,5 +1,15 @@
 # Implementation decisions
 
+## T04.2 — 2026-11-30
+
+- Version effective-content extraction separately from the pinned structural parser.
+  The source profile explicitly opts into the Word final-text view. Catalog
+  lifecycle and knowledge approval remain separate decisions.
+- Keep one ordered raw body per catalog revision and derive its effective view
+  from the same source blocks. A blocking issue uses the configuration heading
+  ID when the ambiguous formatting is local. Uncertain boundaries and shared
+  styles use document scope. See the [policy and feature list](docx-profile.md#effective-content-in-v2).
+
 ## T04.1 — 2026-11-30
 
 - Use a DOCX-specific layout profile because the existing XLSX contract requires

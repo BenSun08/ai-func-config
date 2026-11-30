@@ -1,24 +1,26 @@
 import hashlib
+from copy import deepcopy
 from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
 from docx import Document
 from docx.enum.text import WD_BREAK
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 from lxml.etree import Element
 from pydantic import ValidationError
 
 from busconfig.domain.contracts import ParseResult, SourceDocument
-from busconfig.ingest.docx_parser import load_layout_profile, parse_docx
+from busconfig.ingest.docx_parser import PARSER_VERSION, load_layout_profile, parse_docx
 
 FIXTURES = Path("tests/fixtures/docx")
 NATIVE = FIXTURES / "hierarchy.docx"
 
 
-def parse(path=NATIVE):
-    profile = load_layout_profile(FIXTURES / "hierarchy.profile.json")
+def parse(path=NATIVE, *, profile_name="hierarchy.profile.json", version="docx-structure-v1"):
+    profile = load_layout_profile(FIXTURES / profile_name)
     source = SourceDocument(
         document_id="DOC-DEMO-LIB",
         role="function-library",
@@ -26,7 +28,7 @@ def parse(path=NATIVE):
         byte_hash="sha256:" + hashlib.sha256(path.read_bytes()).hexdigest(),
         original_path=str(path),
         layout_profile=profile.profile_id,
-        parser_version="docx-structure-v1",
+        parser_version=version,
     )
     return parse_docx(source, profile)
 
@@ -253,3 +255,262 @@ def test_unsupported_main_part_region_is_visible_outside_any_unit(tmp_path):
     assert block.locator.heading_path == ()
     assert result.issues[0].evidence_ids == (block.block_id,)
     assert len(result.configurations) == 3
+
+
+def test_unresolved_revision_blocks_publication(tmp_path):
+    def change(doc):
+        doc.paragraphs[3]._p.append(
+            parse_xml(
+                f'<w:del {nsdecls("w")} w:id="21" w:author="Synthetic editor">'
+                "<w:r><w:delText>obsolete pulse</w:delText></w:r></w:del>"
+            )
+        )
+
+    path = variant(tmp_path, change)
+    result = parse(path, version=PARSER_VERSION)
+    assert any(
+        i.code == "REVISION_POLICY_MISSING" and i.severity == "BLOCKING" for i in result.issues
+    )
+    assert not result.completeness.complete
+    assert result.effective_content_policy is None
+    assert not any(b.effective_status == "CURRENT" for b in result.source_blocks)
+    with pytest.raises(ValueError, match="unresolved"):
+        result.effective_configuration_body(result.configurations[0].configuration_heading_id)
+
+
+def effective_parse(path):
+    return parse(path, profile_name="e21.profile.json", version=PARSER_VERSION)
+
+
+def test_deleted_clause_is_not_current():
+    result = effective_parse(FIXTURES / "e21.docx")
+    assert result.completeness.complete
+    assert not result.issues
+    assert result.effective_content_policy == "WORD_FINAL"
+    unit, alternate, neighbor = result.configurations
+    blocks = {b.block_id: b for b in result.source_blocks}
+    body = [blocks[i] for i in unit.body_block_ids]
+    assert [(b.raw_text, b.effective_status) for b in body[:5]] == [
+        ("On contact, ", "CURRENT"),
+        ("pulse twice", "DELETED"),
+        ("pulse once", "CURRENT"),
+        (".", "CURRENT"),
+        ("Wait for the return signal.", "CURRENT"),
+    ]
+    assert body[1].formatting["revision_id"] == "21"
+    assert body[2].formatting["revision_author"] == "Fixture editor"
+    assert body[4].formatting["revision_date"] == "2001-01-01T00:00:00Z"
+    assert body[4].locator.xml_path.endswith("/w:ins[1]/w:p[1]")
+    removed = next(b for b in body if b.raw_text == "West")
+    assert removed.effective_status == "DELETED"
+    assert removed.locator.table_path == (0, 0) and removed.locator.cell == (0, 1)
+    current = result.effective_configuration_body(unit.configuration_heading_id)
+    assert [b for b in body if b.effective_status == "CURRENT"] == list(current)
+    assert body[1] not in current and removed not in current
+    assert {b.raw_text for b in current}.isdisjoint({"Wait two ticks.", "Keep the latch closed."})
+    assert alternate.lifecycle == "historical"
+    assert neighbor.function_id == "F-LATCH"
+    assert ParseResult.model_validate_json(result.model_dump_json()) == result
+
+
+@pytest.mark.parametrize("style", ["strike", "dstrike", "color"])
+def test_struck_text_not_silently_active(tmp_path, style):
+    def change(doc):
+        run = doc.paragraphs[3].add_run("unreviewed clause")
+        marker = OxmlElement(f"w:{style}")
+        if style == "color":
+            marker.set(qn("w:val"), "FF0000")
+        run._r.get_or_add_rPr().append(marker)
+
+    result = effective_parse(variant(tmp_path, change))
+    (block,) = (b for b in result.source_blocks if "unreviewed clause" in b.raw_text)
+    assert block.effective_status == "UNRESOLVED"
+    assert any(i.severity == "BLOCKING" and block.block_id in i.evidence_ids for i in result.issues)
+    assert not result.completeness.complete
+    with pytest.raises(ValueError, match="unresolved"):
+        result.effective_configuration_body(result.configurations[0].configuration_heading_id)
+
+
+def test_strike_in_one_configuration_preserves_other_resolved_bodies(tmp_path):
+    def change(doc):
+        doc.paragraphs[3].runs[0].font.strike = True
+
+    result = effective_parse(variant(tmp_path, change))
+    first, alternate, _ = result.configurations
+    assert not result.completeness.complete
+    with pytest.raises(ValueError, match="unresolved"):
+        result.effective_configuration_body(first.configuration_heading_id)
+    assert [
+        b.raw_text for b in result.effective_configuration_body(alternate.configuration_heading_id)
+    ] == ["Wait two ticks."]
+
+
+@pytest.mark.parametrize("target", ["default", "paragraph", "table"])
+def test_inherited_strike_cannot_supply_current_evidence(tmp_path, target):
+    def change(doc):
+        if target == "default":
+            props = (
+                doc.styles.element.find(qn("w:docDefaults"))
+                .find(qn("w:rPrDefault"))
+                .find(qn("w:rPr"))
+            )
+            props.append(OxmlElement("w:dstrike"))
+        else:
+            name = "Normal" if target == "paragraph" else "Table Grid"
+            doc.styles[name].font.strike = True
+
+    result = effective_parse(variant(tmp_path, change))
+    assert not result.completeness.complete
+    assert any(i.code == "REVISION_UNRESOLVED" and "style" in i.message for i in result.issues)
+    with pytest.raises(ValueError, match="unresolved"):
+        result.effective_configuration_body(result.configurations[0].configuration_heading_id)
+
+
+def test_unused_style_and_explicit_strike_off_allow_plain_text(tmp_path):
+    def change(doc):
+        doc.styles["Quote"].font.strike = True
+        doc.paragraphs[3].runs[0].font.strike = False
+
+    result = effective_parse(variant(tmp_path, change))
+    assert result.completeness.complete
+    assert (
+        result.effective_configuration_body(result.configurations[0].configuration_heading_id)[
+            0
+        ].raw_text
+        == "Pulse once on contact."
+    )
+
+
+def test_tracked_row_deletion_is_visible_and_cannot_supply_current_text(tmp_path):
+    def change(doc):
+        doc.tables[0].rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:del"))
+
+    result = effective_parse(variant(tmp_path, change))
+    assert not result.completeness.complete
+    assert any("trPr" in r for r in result.completeness.unsupported_regions)
+    (target,) = (b for b in result.source_blocks if b.raw_text == "South")
+    assert target.effective_status == "UNRESOLVED"
+    with pytest.raises(ValueError, match="unresolved"):
+        result.effective_configuration_body(result.configurations[0].configuration_heading_id)
+
+
+def test_mixed_revision_runs_retain_one_native_paragraph():
+    result = effective_parse(FIXTURES / "e21.docx")
+    body = result.effective_configuration_body(result.configurations[0].configuration_heading_id)
+    assert [b.formatting["kind"] for b in body[:4]] == ["run", "run", "run", "paragraph"]
+    assert len({b.formatting["paragraph_path"] for b in body[:3]}) == 1
+    assert "".join(b.raw_text for b in body[:3]) == "On contact, pulse once."
+
+
+def test_structural_parser_rejects_an_effective_profile():
+    source = parse().document.model_copy(update={"layout_profile": "demo-library-final-v1"})
+    with pytest.raises(ValueError, match="policy"):
+        parse_docx(source, load_layout_profile(FIXTURES / "e21.profile.json"))
+
+
+def test_tracked_plain_paragraph_with_explicit_normal_style_keeps_its_owner(tmp_path):
+    def change(doc):
+        p = doc.paragraphs[3]._p
+        p.addnext(
+            parse_xml(
+                f'<w:ins {nsdecls("w")} w:id="31"><w:p><w:pPr><w:pStyle w:val="Normal"/>'
+                "</w:pPr><w:r><w:t>Use the relay.</w:t></w:r></w:p></w:ins>"
+            )
+        )
+
+    result = effective_parse(variant(tmp_path, change))
+    unit = result.configurations[0]
+    assert result.completeness.complete
+    assert (
+        result.effective_configuration_body(unit.configuration_heading_id)[1].raw_text
+        == "Use the relay."
+    )
+
+
+def test_overlapping_revision_marks_require_review(tmp_path):
+    def change(doc):
+        doc.paragraphs[3]._p.append(
+            parse_xml(
+                f'<w:ins {nsdecls("w")} w:id="32"><w:del w:id="33">'
+                "<w:r><w:delText>overlap</w:delText></w:r></w:del></w:ins>"
+            )
+        )
+
+    result = effective_parse(variant(tmp_path, change))
+    (block,) = (b for b in result.source_blocks if b.raw_text == "overlap")
+    assert block.effective_status == "UNRESOLVED"
+    assert any(block.block_id in i.evidence_ids for i in result.issues)
+    with pytest.raises(ValueError, match="unresolved"):
+        result.effective_configuration_body(result.configurations[0].configuration_heading_id)
+
+
+def test_duplicate_applied_style_cannot_override_inherited_strike(tmp_path):
+    def change(doc):
+        style = doc.styles["Normal"]
+        second = deepcopy(style.element)
+        style.font.strike = True
+        style.element.addnext(second)
+
+    result = effective_parse(variant(tmp_path, change))
+    assert not result.completeness.complete
+    with pytest.raises(ValueError, match="unresolved"):
+        result.effective_configuration_body(result.configurations[0].configuration_heading_id)
+
+
+def test_style_diagnostics_preserve_main_part_source_ids(tmp_path):
+    def change(doc):
+        doc.styles["Normal"].font.strike = True
+
+    result = effective_parse(variant(tmp_path, change))
+    profile = load_layout_profile(FIXTURES / "hierarchy.profile.json")
+    source = result.document.model_copy(update={"layout_profile": profile.profile_id})
+    unresolved = parse_docx(source, profile)
+    assert [
+        b.block_id
+        for b in result.source_blocks
+        if b.locator.xml_path.startswith("/word/document.xml#")
+    ] == [b.block_id for b in unresolved.source_blocks]
+
+
+def test_external_style_relationship_requires_review(tmp_path):
+    def change(doc):
+        doc.part.relate_to(
+            "https://example.invalid/unavailable-styles", RT.STYLES, is_external=True
+        )
+
+    result = effective_parse(variant(tmp_path, change))
+    assert not result.completeness.complete
+    assert any(i.code == "REVISION_UNRESOLVED" and "style" in i.message for i in result.issues)
+
+
+def test_default_table_style_is_checked_when_table_has_no_explicit_style(tmp_path):
+    def change(doc):
+        table = doc.tables[0]
+        table.style = None
+        style = doc.styles["Light Shading"]
+        style.font.strike = True
+        settings = doc.settings.element
+        default = settings.find(qn("w:defaultTableStyle"))
+        if default is None:
+            default = OxmlElement("w:defaultTableStyle")
+            settings.append(default)
+        default.set(qn("w:val"), style.style_id)
+
+    result = effective_parse(variant(tmp_path, change))
+    assert not result.completeness.complete
+    assert any(i.code == "REVISION_UNRESOLVED" for i in result.issues)
+
+
+def test_local_formatting_cannot_hide_an_unresolved_move_range(tmp_path):
+    def change(doc):
+        p = doc.paragraphs[3]
+        p.runs[0].font.strike = True
+        p._p.append(OxmlElement("w:moveFromRangeStart"))
+
+    result = effective_parse(variant(tmp_path, change))
+    assert any(
+        i.scope == result.document.document_id and "moveFromRangeStart" in i.message
+        for i in result.issues
+    )
+    with pytest.raises(ValueError, match="unresolved"):
+        result.effective_configuration_body(result.configurations[1].configuration_heading_id)

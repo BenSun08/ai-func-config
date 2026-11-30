@@ -83,6 +83,11 @@ member when available. Identity conflicts retain the existing `SourceIdentityErr
 An unmapped header in a readable workbook yields a partial result with native
 cell evidence and a `PARSE_INCOMPLETE` issue.
 
+For DOCX, `docx-effective-v2` records the explicit profile policy in
+`ParseResult.effective_content_policy`. Use the configuration heading's block ID
+with `effective_configuration_body` to read a resolved unit. The full raw body
+retains the deleted and unresolved evidence. [DOCX profile and feature support](docx-profile.md)
+
 ## Values, issues and evidence
 
 Facts use exactly `KNOWN`, `MISSING`, `NOT_APPLICABLE`, and `CONFLICT`. `KNOWN`

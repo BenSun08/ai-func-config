@@ -1,11 +1,12 @@
 """Read structural evidence from a pinned Word function library in native block order."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
 
 from docx import Document
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml.ns import nsmap, qn
 from lxml.etree import XMLSyntaxError
 
@@ -26,10 +27,12 @@ from busconfig.domain.contracts import (
 from busconfig.domain.invariants import source_block_id
 from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
 
-PARSER_VERSION = "docx-structure-v1"
+_STRUCTURE_VERSION = "docx-structure-v1"
+PARSER_VERSION = "docx-effective-v2"
 _W = "{" + nsmap["w"] + "}"
 _HEADINGS = {f"Heading{i}": i for i in range(1, 10)}
 _TEXT = {"t", "delText", "instrText", "delInstrText"}
+_AMBIGUOUS_FORMAT = {"strike", "dstrike", "vanish", "webHidden", "specVanish", "color"}
 _BREAKS = {"tab": "\t", "br": "\n", "cr": "\n"}
 # Only ordinary presentation properties may be skipped. A change record, field,
 # object, or other unfamiliar descendant makes its enclosing region reviewable.
@@ -87,20 +90,51 @@ def _raw_text(node):
     return "".join(pieces)
 
 
-def _paragraph_problem(node):
+def _inactive_mark(node):
+    return node.get(qn("w:val")) in {"false", "0", "off"}
+
+
+def _run_problem(run, deleted=False, effective=False):
+    local_format = None
+    for item in run:
+        tag = _tag(item)
+        if tag == "rPr":
+            for prop in item:
+                name = _tag(prop)
+                if name in _PROPERTIES[tag] and not len(prop):
+                    continue
+                if (
+                    effective
+                    and name in {"strike", "dstrike"}
+                    and not len(prop)
+                    and _inactive_mark(prop)
+                ):
+                    continue
+                if effective and name in _AMBIGUOUS_FORMAT and not len(prop):
+                    local_format = name
+                    continue
+                return name if effective else tag
+        elif tag not in {"delText" if deleted else "t", *_BREAKS} or len(item):
+            return tag
+    return local_format
+
+
+def _paragraph_problem(node, deleted=False, effective=False):
+    local_format = None
     for child in node:
         tag = _tag(child)
         if tag == "pPr" and _ordinary_properties(child):
             continue
         if tag != "r":
             return tag
-        for item in child:
-            tag = _tag(item)
-            if tag == "rPr" and _ordinary_properties(item):
-                continue
-            if tag not in {"t", *_BREAKS} or len(item):
-                return tag
-    return None
+        problem = _run_problem(child, deleted, effective)
+        if effective and problem in _AMBIGUOUS_FORMAT:
+            # Finish scanning: a later range marker may reach another configuration.
+            local_format = problem
+            continue
+        if problem:
+            return problem
+    return local_format
 
 
 @dataclass
@@ -125,6 +159,8 @@ class _Reader:
     def __init__(self, source: SourceDocument, profile: DocxLayoutProfile):
         self.source = source
         self.profile = profile
+        self.effective_version = source.parser_version == PARSER_VERSION
+        self.policy = profile.effective_content_policy if self.effective_version else None
         self.headings: list[tuple[int, str]] = []
         self.function: tuple[CatalogFunction, SourceBlock] | None = None
         self.unit: _Unit | None = None
@@ -134,21 +170,32 @@ class _Reader:
         self.unsupported: set[str] = set()
         self.mandatory_found = True
 
-    def issue(self, message, block=None):
+    def issue(self, message, block=None, code="PARSE_INCOMPLETE", scope=None):
         region = block.locator.xml_path if block is not None else "document body"
         self.unsupported.add(region)
         self.issues.append(
             Issue(
                 issue_id=f"ISSUE-{self.source.document_id}-{len(self.issues)}",
-                code="PARSE_INCOMPLETE",
-                scope=self.source.document_id,
+                code=code,
+                scope=scope or self.source.document_id,
                 evidence_ids=(block.block_id,) if block is not None else (),
                 resolution_target=region,
                 message=message,
             )
         )
 
-    def block(self, kind, text, path, tables=(), cell=None):
+    def block(
+        self,
+        kind,
+        text,
+        path,
+        tables=(),
+        cell=None,
+        *,
+        revision=None,
+        problem=None,
+        paragraph_path=None,
+    ):
         locator = DocxLocator(
             heading_path=tuple(label for _, label in self.headings),
             block_index=len(self.blocks),
@@ -157,19 +204,39 @@ class _Reader:
             cell=cell,
             text_span=None if kind == "table" else TextSpan(start=0, end=len(text)),
         )
+        formatting = {"kind": kind}
+        if paragraph_path is not None:
+            formatting["paragraph_path"] = paragraph_path
+        status = "CURRENT"
+        if revision is not None:
+            formatting["revision_kind"] = _tag(revision)
+            for name in ("id", "author", "date"):
+                value = revision.get(qn(f"w:{name}"))
+                if value is not None:
+                    formatting[f"revision_{name}"] = value
+            if _tag(revision) == "del":
+                status = "DELETED"
+        if not self.policy or problem or kind == "unsupported":
+            status = "UNRESOLVED"
         block = SourceBlock(
             block_id=source_block_id(self.source, locator),
             document_id=self.source.document_id,
             document_hash=self.source.byte_hash,
             locator=locator,
             raw_text=text,
-            formatting={"kind": kind},
-            effective_status="UNRESOLVED",
+            formatting=formatting,
+            effective_status=status,
         )
         self.blocks.append(block)
         if self.unit is not None:
             self.unit.body.append(block)
+        if problem:
+            self.revision_issue(problem, block)
         return block
+
+    def revision_issue(self, problem, block):
+        scope = self.unit.heading.block_id if self.unit and problem in _AMBIGUOUS_FORMAT else None
+        self.issue(f"Unsupported Word content ({problem}).", block, "REVISION_UNRESOLVED", scope)
 
     def boundary(self, level):
         self.headings = [(n, label) for n, label in self.headings if n < level]
@@ -205,7 +272,7 @@ class _Reader:
         style = node.find(f"{qn('w:pPr')}/{qn('w:pStyle')}")
         style_id = style.get(qn("w:val")) if style is not None else None
         level = _HEADINGS.get(style_id)
-        problem = _paragraph_problem(node)
+        problem = _paragraph_problem(node, effective=self.effective_version)
         if not tables and node.find(".//" + qn("w:outlineLvl")) is not None:
             self.boundary(1)
             block = self.block("unsupported", text, path)
@@ -218,9 +285,70 @@ class _Reader:
             problem = f"paragraph style {style_id}"
             if not tables:
                 self.boundary(1)
+        elif self.effective_version and any(_tag(n) in {"ins", "del"} for n in node):
+            for child, tag, here, _ in _children(node, path):
+                if tag == "pPr" and _ordinary_properties(child):
+                    continue
+                if tag in {"ins", "del"}:
+                    self.revision(child, here, tables, cell, paragraph_path=path)
+                else:
+                    self.block(
+                        "run" if tag == "r" else "unsupported",
+                        _raw_text(child),
+                        here,
+                        tables,
+                        cell,
+                        paragraph_path=path,
+                        problem=_run_problem(child, effective=True) if tag == "r" else tag,
+                    )
+            return
         block = self.block("paragraph", text, path, tables, cell)
-        if problem:
+        if self.effective_version and problem in _AMBIGUOUS_FORMAT:
+            self.revision_issue(problem, block)
+        elif problem:
             self.issue(f"Unsupported paragraph content ({problem}).", block)
+
+    def revision(self, wrapper, path, tables, cell, *, paragraph_path=None):
+        """Keep revision boundaries and evidence even when a wrapper cannot be resolved."""
+        deleted = _tag(wrapper) == "del"
+        inline = paragraph_path is not None
+        expected = "r" if inline else "p"
+        if not len(wrapper) or any(_tag(child) != expected for child in wrapper):
+            self.unsupported_block(
+                wrapper, path, tables, cell, body=not inline and not tables, revision=wrapper
+            )
+            return
+        for child, _, here, _ in _children(wrapper, path):
+            if inline:
+                problem = _run_problem(child, deleted, effective=True)
+            else:
+                style = child.find(qn("w:pPr") + "/" + qn("w:pStyle"))
+                if (style is not None and style.get(qn("w:val")) != "Normal") or child.find(
+                    ".//" + qn("w:outlineLvl")
+                ) is not None:
+                    self.unsupported_block(
+                        child, here, tables, cell, body=not tables, revision=wrapper
+                    )
+                    continue
+                problem = _paragraph_problem(child, deleted, effective=True)
+            self.block(
+                "run" if inline else "paragraph",
+                _raw_text(child),
+                here,
+                tables,
+                cell,
+                revision=wrapper,
+                problem=problem,
+                paragraph_path=paragraph_path,
+            )
+
+    def unsupported_block(self, child, path, tables, cell, *, body, revision=None):
+        # A wrapper can contain an uncertain heading. Close the affected scope.
+        if body:
+            for marker in child.iter(qn("w:pStyle"), qn("w:outlineLvl")):
+                self.boundary(_HEADINGS.get(marker.get(qn("w:val")), 1))
+        block = self.block("unsupported", _raw_text(child), path, tables, cell, revision=revision)
+        self.issue(f"Unsupported Word element or properties ({_tag(child)}).", block)
 
     def walk(self, node, path, tables=(), cell=None, row=None):
         parent = _tag(node)
@@ -229,6 +357,8 @@ class _Reader:
                 continue
             if parent in {"body", "tc"} and tag == "p":
                 self.paragraph(child, here, tables, cell)
+            elif self.effective_version and parent in {"body", "tc"} and tag in {"ins", "del"}:
+                self.revision(child, here, tables, cell)
             elif parent in {"body", "tc"} and tag == "tbl":
                 nested = (*tables, index)
                 self.block("table", "", here, nested, cell)
@@ -238,28 +368,120 @@ class _Reader:
             elif parent == "tr" and tag == "tc":
                 self.walk(child, here, tables, cell=(row, index))
             else:
-                # A wrapper can hide a new heading. Never extend a previous
-                # configuration through a boundary whose ownership is uncertain.
-                if parent == "body":
-                    for marker in child.iter(qn("w:pStyle"), qn("w:outlineLvl")):
-                        self.boundary(_HEADINGS.get(marker.get(qn("w:val")), 1))
-                block = self.block("unsupported", _raw_text(child), here, tables, cell)
-                self.issue(f"Unsupported Word element or properties ({tag}).", block)
+                self.unsupported_block(child, here, tables, cell, body=parent == "body")
+
+    def local_word_part(self, document, relation, tag):
+        try:
+            part = document.part.part_related_by(relation)
+        except KeyError:
+            return None
+        except ValueError:
+            self.issue(
+                f"Cannot resolve a unique local Word {tag} part.", code="REVISION_UNRESOLVED"
+            )
+            return None
+        root = getattr(part, "element", None)
+        if root is None or _tag(root) != tag:
+            self.issue(f"Unsupported Word {tag} part.", code="REVISION_UNRESOLVED")
+            return None
+        return part
+
+    def review_styles(self, document, body):
+        """Check document defaults and applied style chains for inherited revision marks."""
+        part = self.local_word_part(document, RT.STYLES, "styles")
+        if part is None:
+            return
+        root = part.element
+        styles = defaultdict(list)
+        pending = {
+            s.get(qn("w:val")) for s in body.iter(qn("w:pStyle"), qn("w:rStyle"), qn("w:tblStyle"))
+        }
+        table_style = qn("w:tblPr") + "/" + qn("w:tblStyle")
+        if any(table.find(table_style) is None for table in body.iter(qn("w:tbl"))):
+            settings = self.local_word_part(document, RT.SETTINGS, "settings")
+            if settings is not None:
+                pending.update(
+                    s.get(qn("w:val")) for s in settings.element.findall(qn("w:defaultTableStyle"))
+                )
+        for style in root.findall(qn("w:style")):
+            key = style.get(qn("w:styleId"))
+            styles[key].append(style)
+            if style.get(qn("w:default")) in {"1", "true", "on"}:
+                pending.add(key)
+        regions = list(root.findall(qn("w:docDefaults")))
+        seen = set()
+        while pending:
+            key = pending.pop()
+            if key in seen or key not in styles:
+                continue
+            seen.add(key)
+            for style in styles[key]:
+                regions.append(style)
+                pending.update(base.get(qn("w:val")) for base in style.findall(qn("w:basedOn")))
+        for region in sorted(regions, key=lambda n: n.get(qn("w:styleId")) or ""):
+            if _tag(region) == "style" and len(styles[region.get(qn("w:styleId"))]) > 1:
+                path = f"{part.partname}#{root.getroottree().getpath(region)}"
+                block = self.block("unsupported", "", path)
+                self.issue("Applied style has multiple definitions.", block, "REVISION_UNRESOLVED")
+                continue
+            for marker in region.iter():
+                tag = _tag(marker)
+                if (
+                    (tag in _AMBIGUOUS_FORMAT - {"color"} and not _inactive_mark(marker))
+                    or tag.endswith("PrChange")
+                    or tag in {"ins", "del"}
+                ):
+                    path = f"{part.partname}#{root.getroottree().getpath(marker)}"
+                    block = self.block("unsupported", _raw_text(marker), path)
+                    self.issue(
+                        f"Applied style contains unresolved Word formatting ({tag}).",
+                        block,
+                        "REVISION_UNRESOLVED",
+                    )
 
     def result(self, limits):
+        if self.effective_version and self.policy is None:
+            self.issue(
+                "The source profile must declare an effective-content policy.",
+                code="REVISION_POLICY_MISSING",
+            )
         if not self.units:
             self.issue("No mapped configuration heading under a mapped function.")
             self.mandatory_found = False
         for unit in self.units:
             if not any(
-                b.raw_text.strip() for b in unit.body if b.formatting["kind"] == "paragraph"
+                b.raw_text.strip()
+                for b in unit.body
+                if b.formatting["kind"] in {"paragraph", "run"} and b.effective_status != "DELETED"
             ):
-                self.issue("Configuration has no nonblank body paragraph.", unit.heading)
+                self.issue(
+                    "Configuration has no nonblank body paragraph.",
+                    unit.heading,
+                    scope=unit.heading.block_id if self.effective_version else None,
+                )
                 self.mandatory_found = False
         paths = [b.locator.xml_path for b in self.blocks]
+        blocks = self.blocks
+        if self.policy and self.issues:
+            # A lost boundary (e.g. a deleted row) can affect neighboring blocks.
+            scopes = {issue.scope for issue in self.issues}
+            affected = {
+                b.block_id
+                for u in self.units
+                if u.heading.block_id in scopes
+                for b in (u.heading, *u.body)
+            }
+            blocks = [
+                b.model_copy(update={"effective_status": "UNRESOLVED"})
+                if b.effective_status == "CURRENT"
+                and (self.source.document_id in scopes or b.block_id in affected)
+                else b
+                for b in blocks
+            ]
         return ParseResult(
             document=self.source,
-            source_blocks=tuple(self.blocks),
+            source_blocks=tuple(blocks),
+            effective_content_policy=self.policy,
             assertions=(),
             configurations=tuple(unit.record() for unit in self.units),
             issues=tuple(self.issues),
@@ -280,8 +502,10 @@ def parse_docx(
 ) -> ParseResult:
     if (source.layout_profile, source.role) != (profile.profile_id, profile.role):
         raise ValueError("Declared source role and layout must match the supplied profile")
-    if source.parser_version != PARSER_VERSION:
+    if source.parser_version not in {_STRUCTURE_VERSION, PARSER_VERSION}:
         raise ValueError(f"Unsupported DOCX parser version {source.parser_version!r}")
+    if source.parser_version == _STRUCTURE_VERSION and profile.effective_content_policy is not None:
+        raise ValueError("The structural DOCX parser cannot apply an effective-content policy")
     data = read_guarded_archive(source, limits)
     try:
         document = Document(BytesIO(data))
@@ -298,4 +522,6 @@ def parse_docx(
         else:
             block = reader.block("unsupported", _raw_text(child), path)
             reader.issue(f"Unsupported main document content ({tag}).", block)
+    if reader.policy:
+        reader.review_styles(document, body)
     return reader.result(limits)

@@ -247,6 +247,9 @@ class CatalogFunction(DomainModel):
     configurations: FrozenMap[Nonblank, CatalogConfiguration]
 
 
+EffectiveContentPolicy = Literal["WORD_FINAL"]
+
+
 class DocxLayoutProfile(VersionedModel):
     """Map native heading levels and exact heading labels to catalog identities."""
 
@@ -255,6 +258,7 @@ class DocxLayoutProfile(VersionedModel):
     function_level: Annotated[int, Field(ge=1, le=8)]
     configuration_level: Annotated[int, Field(ge=2, le=9)]
     functions: FrozenMap[Nonblank, CatalogFunction]
+    effective_content_policy: EffectiveContentPolicy | None = None
 
     @model_validator(mode="after")
     def check_levels(self) -> Self:
@@ -502,6 +506,42 @@ class ParseResult(VersionedModel):
     completeness: Completeness
     archive_limits: ArchiveLimits | None = None  # Reports written before guard receipts omit it.
     configurations: tuple[ParsedConfiguration, ...] = Field(default=(), exclude_if=lambda v: not v)
+    effective_content_policy: EffectiveContentPolicy | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+
+    def effective_configuration_body(
+        self, configuration_heading_id: SourceBlockId
+    ) -> tuple[SourceBlock, ...]:
+        """Return the entire resolved body in source order for downstream knowledge review."""
+        scoped_elsewhere = {u.configuration_heading_id for u in self.configurations} - {
+            configuration_heading_id
+        }
+        blockers = [issue for issue in self.issues if issue.severity == "BLOCKING"]
+        if (
+            self.effective_content_policy is None
+            or any(i.scope not in scoped_elsewhere for i in blockers)
+            or (not self.completeness.complete and not blockers)
+        ):
+            raise ValueError("Configuration effective content is unresolved")
+        unit = next(
+            (
+                u
+                for u in self.configurations
+                if u.configuration_heading_id == configuration_heading_id
+            ),
+            None,
+        )
+        if unit is None:
+            raise ValueError("Unknown configuration heading")
+        blocks = {b.block_id: b for b in self.source_blocks}
+        body = tuple(blocks[i] for i in unit.body_block_ids)
+        if any(b.effective_status == "UNRESOLVED" for b in body) or any(
+            blocks[i].effective_status != "CURRENT"
+            for i in (unit.function_heading_id, unit.configuration_heading_id)
+        ):
+            raise ValueError("Configuration effective content is unresolved")
+        return tuple(b for b in body if b.effective_status == "CURRENT")
 
     @model_validator(mode="after")
     def source_identity(self) -> Self:

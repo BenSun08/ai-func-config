@@ -3,10 +3,50 @@
 Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
 Current milestone: M1 (deterministic baseline)
-Current subtask: T04.1, preserve DOCX heading and table hierarchy
+Current subtask: T04.2, resolve effective DOCX content explicitly
 Status: verified locally on `codex/t03-3-ingestion-guards`
 Verified date: 2026-11-30 (Asia/Shanghai)
-Next subtask: T04.2, resolve effective content explicitly
+Next subtask: T04.3, detect structural loss
+
+## T04.2 — Explicit DOCX effective content
+
+The synthetic [E21 document](../tests/fixtures/docx/e21.docx) produced three
+configuration revisions, 23 source blocks and zero issues under its declared
+`WORD_FINAL` policy. The first revision retained 15 body blocks and returned
+13 in its effective view. “Pulse twice” and the nested-cell “West” were both
+deleted. The current text retained “pulse once” and the wrapped insertion
+“Wait for the return signal.” The later timestamp on the deletion had no effect.
+
+| Files changed | Purpose |
+| --- | --- |
+| `src/busconfig/ingest/docx_parser.py` | Add versioned traversal of tracked runs and paragraphs, revision metadata and scoped blocking issues. Inspect applicable styles and preserve structural-v1 replay. |
+| `src/busconfig/domain/contracts.py` | Add the explicit profile policy, its receipt on the parse result, and the effective-body accessor keyed by the native configuration heading. |
+| `tests/fixtures/docx/e21.docx`, `tests/fixtures/docx/e21.profile.json` | Supply a native synthetic deletion, replacement, wrapped paragraph and nested-cell deletion under a declared policy. |
+| `tests/integration/test_docx_parser.py` | Test the named E21 outcomes, ownership, paragraph boundaries, scoped blockers, inherited formatting and old-version replay. |
+| `docs/contracts.md`, `docs/docx-profile.md`, `docs/decisions.md`, `docs/progress.md` | Record the API, supported and unsupported features, checks and handoff. |
+
+### Commands and observed results
+
+All uv commands used `UV_CACHE_DIR=/tmp/busconfig-uv-cache`.
+
+| Command or check | Observed result |
+| --- | --- |
+| `git status --short --branch --untracked-files=all`, `git log -2 --oneline` | Started on the existing local branch at `26aaa84`. The pre-existing edit to `.DS_Store` was outside the task. |
+| `uv run pytest tests/integration/test_docx_parser.py -k unresolved_revision_blocks_publication -q --tb=short` before runtime edits | The missing-policy case failed at the assertion for a blocking `REVISION_POLICY_MISSING` issue. |
+| `uv run pytest tests/integration/test_docx_parser.py -q --tb=line` before runtime edits | Five new cases failed, 14 previous cases passed. The profile rejected the explicit policy. |
+| Focused DOCX `pytest -k` runs before their fixes | Reproduced inherited strikes passing as current, loss of native paragraph grouping, and a local formatting issue masking a later move-range boundary. Also reproduced duplicate style definitions overwriting a strike and diagnostics shifting main-part source IDs. An initial unsupported-element handler name collision broke three existing cases and was corrected. |
+| Documents skill `render_docx.py tests/fixtures/docx/e21.docx --output_dir /private/tmp/busconfig-t042-render` | Inspected the single rendered page. The inline replacement, nested deletion and configuration headings were visible. This renderer omitted the body-level wrapped insertion. |
+| `uv run python -` with ZipFile and independent lxml XPath lookups | All 23 extracted paths resolved against the original XML and all text matched. Native marks 21–24 were deletion, insertion, insertion and deletion. Verified the omitted paragraph directly at `//w:ins/w:p/w:r/w:t`. The effective view contained 21 current blocks across the document and the raw result retained two deleted blocks. |
+| `uv run pytest tests/integration/test_docx_parser.py -q` | 34 passed, including all three named outcomes and the T04.1 hierarchy replay. |
+| `uv run pytest tests/unit -q`, `uv run pytest tests/integration -q`, `uv run pytest -q` | 115 unit, 78 integration, 249 full-suite tests passed. |
+| `uv run ruff check .`, `uv run ruff format --check src synthetic evals tests` | Lint passed. All 24 Python files passed the format check. |
+| `git diff --cached --stat`, scoped `git diff --cached`, `git diff --cached --check` | Reviewed the staged task files and checked whitespace before the local commit. |
+
+**Handoff.** No T04.2 blockers. A missing policy, unresolved ownership or
+unsupported revision structure blocks effective content. A direct ambiguous
+formatting issue confined to one unit leaves independently resolved siblings
+available for review. The effective view supplies input to later knowledge
+approval. T04.3 owns the structural inventory and duplicate active-identity checks.
 
 ## T04.1 — DOCX heading and table hierarchy
 
