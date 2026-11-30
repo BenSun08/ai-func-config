@@ -213,6 +213,10 @@ class LayoutProfile(VersionedModel):
         StatementScope,
         Annotated[tuple[Nonblank, ...], BeforeValidator(immutable_sequences), Field(min_length=1)],
     ]
+    # Within each scope, map a blank dependent field to its Boolean applicability field.
+    blank_inapplicable_if_false: FrozenMap[StatementScope, FrozenMap[Nonblank, Nonblank]] = Field(
+        default_factory=lambda: FrozenMap({})
+    )
 
     @model_validator(mode="after")
     def check_required_headers(self) -> Self:
@@ -221,6 +225,13 @@ class LayoutProfile(VersionedModel):
         for headers in self.required_headers.values():
             if len(set(headers)) != len(headers):
                 raise ValueError("Duplicate header in the same layout scope")
+        for scope, rules in self.blank_inapplicable_if_false.items():
+            headers = self.required_headers.get(scope, ())
+            for target, flag in rules.items():
+                if target == flag or target not in headers or flag not in headers:
+                    raise ValueError(
+                        "Applicability requires two distinct headers in the same scope"
+                    )
         return self
 
 

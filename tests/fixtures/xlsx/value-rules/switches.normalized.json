@@ -1,0 +1,1011 @@
+{
+  "schema_version": "1.0",
+  "document": {
+    "schema_version": "1.0",
+    "document_id": "DOC-value-r1-switches",
+    "role": "switches",
+    "business_revision": "value-r1",
+    "byte_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+    "original_path": "tests/fixtures/xlsx/value-rules/switches.xlsx",
+    "layout_profile": "value-switches-v1",
+    "parser_version": "xlsx-values-v2"
+  },
+  "source_blocks": [
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-2bdb611875a18d9946c7956af269f2ff771f28cf09e7b2261254a41f2c6a18d6",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "A4"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 11
+        }
+      },
+      "raw_text": "Service pad",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Component",
+        "header_cell": "A3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-e0311c1a6fc6df510b648892895ae020cb45549ea6dda2f33effa2c5cf7aa511",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "B4"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 1
+        }
+      },
+      "raw_text": "2",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Physical positions",
+        "header_cell": "B3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "n"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-6a1eb52afefeeede69c86f0f5f98eaae4b27fe04f77a15459d3720c2ef2531ef",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "C4"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 7
+        }
+      },
+      "raw_text": "0/1/2/3",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Controlled states",
+        "header_cell": "C3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-bb89636e1230b6d1fa8b29ce7bcbc7c2a248bd8876b1d37d3273c80b3d83be2f",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "D4"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 5
+        }
+      },
+      "raw_text": "False",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Indicator fitted",
+        "header_cell": "D3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "b"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-8699acd2293981a52d2a194962b4315847f2a994411c0ad7b8efa2dc89377780",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "E4"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 0
+        }
+      },
+      "raw_text": "",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Indicator colour",
+        "header_cell": "E3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "n"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-f32b8dbe8d6a39adc20382dfb2b2157423496308c92a21433cb655fcce79031d",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "F4"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 1
+        }
+      },
+      "raw_text": "0",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Adjustment",
+        "header_cell": "F3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "n"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-c22304fdab90e76d76b7c7ccd0a727a4591e55812c95f7dbb288111c55815b67",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "G4"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 1
+        }
+      },
+      "raw_text": "/",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Source note",
+        "header_cell": "G3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-9206e491a8d8bff31de11cdecb378f291cd703d9d194c14682a5a809eedfca2e",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "A5"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 8
+        }
+      },
+      "raw_text": "Mode pad",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Component",
+        "header_cell": "A3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-a324d6b7ce27bacefe49461e8a0d8d7d2cd7720878e2f270bb82399e1a08de2b",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "B5"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 1
+        }
+      },
+      "raw_text": "2",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Physical positions",
+        "header_cell": "B3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "n"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-90adec0edd38c708720a677b0b87ceed4b9cd2c7f01cc3b68182bc9e369898df",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "C5"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 9
+        }
+      },
+      "raw_text": "0/1/2/3/4",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Controlled states",
+        "header_cell": "C3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-a9e29a449f4b3739f2ca6735e91435c4cacd0d8ae800fbea1645cc2e0f34dbfe",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "D5"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 4
+        }
+      },
+      "raw_text": "True",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Indicator fitted",
+        "header_cell": "D3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "b"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-b2eef740750fb464c2b0af0ea3501e4bd02f28b372e088bcc75794a789b33f97",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "E5"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 0
+        }
+      },
+      "raw_text": "",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Indicator colour",
+        "header_cell": "E3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "n"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-088594a8492cb786f14e3414282bb2b630fd17e8e7aa70e50d0b6d725fca6295",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "F5"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 0
+        }
+      },
+      "raw_text": "",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Adjustment",
+        "header_cell": "F3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "n"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-037f1a06c8d1aff092785b44ba8fbb683e44ab1e88c7c95371440985e6a81b82",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "G5"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 5
+        }
+      },
+      "raw_text": "  /  ",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Source note",
+        "header_cell": "G3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-c9e57f6678fe837a1053d16c1a456e37e1ccd9a6f6c4e2b084586de03ae0a2c6",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "A6"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 9
+        }
+      },
+      "raw_text": "Bench pad",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Component",
+        "header_cell": "A3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-bacd537c1705fe287445dcd69eee7322eb789332a2df10cb665939a01c9ec9a3",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "B6"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 4
+        }
+      },
+      "raw_text": "=1+1",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "header": "Physical positions",
+        "header_cell": "B3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "f",
+        "formula_cell": "B6",
+        "cached_value": null,
+        "cached_data_type": "n"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-7780560ed70644d9d772a56d60ef458dbe12f1e7f31df4c19710146c221f18fc",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "C6"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 0
+        }
+      },
+      "raw_text": "",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Controlled states",
+        "header_cell": "C3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "n"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-2f68f7b0ce641d2424c36afdd29b67858b4998a317b333898039bc24dfb563a6",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "D6"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 7
+        }
+      },
+      "raw_text": "=TRUE()",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "header": "Indicator fitted",
+        "header_cell": "D3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "f",
+        "formula_cell": "D6",
+        "cached_value": false,
+        "cached_data_type": "b"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-1d3252720119b3ca8d6a54ebf0531832511831dfcdc19115e349b9f87159b3b7",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "E6"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 0
+        }
+      },
+      "raw_text": "",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Indicator colour",
+        "header_cell": "E3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "n"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-3df3284edba68cb9d1a4440f5dd0dc25bae1f8b97c10d5d5fb22e96397159c44",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "F6"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 4
+        }
+      },
+      "raw_text": "=2+2",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "header": "Adjustment",
+        "header_cell": "F3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "f",
+        "formula_cell": "F6",
+        "cached_value": 0,
+        "cached_data_type": "n"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-23aada4080cf85eab351bd30490f012e12acfd2b049d6c7a5c69714549cd4f81",
+      "document_id": "DOC-value-r1-switches",
+      "document_hash": "sha256:25fa9512b7d87c1f64afa1d743ffbcbb815da8d21610d3817ee3152fb53f86ef",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "switches",
+        "cells": [
+          "G6"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 14
+        }
+      },
+      "raw_text": "=literal/label",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Source note",
+        "header_cell": "G3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:G2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "assertion_id": "ASSERT-2b1bddc1234357abd27584299d821ebe8d9102f6f1e6782071b36113d587ebd8",
+      "subject_id": "ROW-9c5992a683e366b89590f3a8353b39455e5c843c3efe6529add141d5142f5f67",
+      "property": "Component",
+      "source_block_ids": [
+        "SRC-2bdb611875a18d9946c7956af269f2ff771f28cf09e7b2261254a41f2c6a18d6"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "Service pad",
+      "raw_text": "Service pad",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-e4f1dad23ca48110566d3cb26474a1cda81864c9e355c00501f823535a0b7401",
+      "subject_id": "ROW-9c5992a683e366b89590f3a8353b39455e5c843c3efe6529add141d5142f5f67",
+      "property": "Physical positions",
+      "source_block_ids": [
+        "SRC-e0311c1a6fc6df510b648892895ae020cb45549ea6dda2f33effa2c5cf7aa511"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": 2,
+      "raw_text": "2",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-73b23a47a2af730686f6b0afa7e7dfc1b18af82b9704c1efd714abcf32e7e563",
+      "subject_id": "ROW-9c5992a683e366b89590f3a8353b39455e5c843c3efe6529add141d5142f5f67",
+      "property": "Controlled states",
+      "source_block_ids": [
+        "SRC-6a1eb52afefeeede69c86f0f5f98eaae4b27fe04f77a15459d3720c2ef2531ef"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "0/1/2/3",
+      "raw_text": "0/1/2/3",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-773b65edfc840166fcb3a360d9979291f7f028153168b86cbbcfaa769a68b806",
+      "subject_id": "ROW-9c5992a683e366b89590f3a8353b39455e5c843c3efe6529add141d5142f5f67",
+      "property": "Indicator fitted",
+      "source_block_ids": [
+        "SRC-bb89636e1230b6d1fa8b29ce7bcbc7c2a248bd8876b1d37d3273c80b3d83be2f"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": false,
+      "raw_text": "False",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-779d7f692f4dadadcb5f4ed8faba7f1b3dd8fba4e90f48dc780049ecc14ebd42",
+      "subject_id": "ROW-9c5992a683e366b89590f3a8353b39455e5c843c3efe6529add141d5142f5f67",
+      "property": "Indicator colour",
+      "source_block_ids": [
+        "SRC-8699acd2293981a52d2a194962b4315847f2a994411c0ad7b8efa2dc89377780",
+        "SRC-bb89636e1230b6d1fa8b29ce7bcbc7c2a248bd8876b1d37d3273c80b3d83be2f"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "NOT_APPLICABLE",
+      "value": null,
+      "raw_text": "",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-00376346d5df86aba3c2b05fd3d9641e865ee321d780ff3ca4ecba7c761a3ecb",
+      "subject_id": "ROW-9c5992a683e366b89590f3a8353b39455e5c843c3efe6529add141d5142f5f67",
+      "property": "Adjustment",
+      "source_block_ids": [
+        "SRC-f32b8dbe8d6a39adc20382dfb2b2157423496308c92a21433cb655fcce79031d"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": 0,
+      "raw_text": "0",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-e6f575aef2d2dbe3f061c21505f5c1b1c3255e3904a5bed82bac890154e02cdd",
+      "subject_id": "ROW-9c5992a683e366b89590f3a8353b39455e5c843c3efe6529add141d5142f5f67",
+      "property": "Source note",
+      "source_block_ids": [
+        "SRC-c22304fdab90e76d76b7c7ccd0a727a4591e55812c95f7dbb288111c55815b67"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "MISSING",
+      "value": null,
+      "raw_text": "/",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-ade1fbdd628033acf2cbd60559cd79f28805eed681cb1bac564f2e1298d3dc74",
+      "subject_id": "ROW-e30126d0883b4d7cbe53ff47a8e7ce18461d0370c946adeac907fb37d2d86d8a",
+      "property": "Component",
+      "source_block_ids": [
+        "SRC-9206e491a8d8bff31de11cdecb378f291cd703d9d194c14682a5a809eedfca2e"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "Mode pad",
+      "raw_text": "Mode pad",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-22f9e82186f888a416e177b24e1e972a34a1f595891f2dd27b92b788d9be273a",
+      "subject_id": "ROW-e30126d0883b4d7cbe53ff47a8e7ce18461d0370c946adeac907fb37d2d86d8a",
+      "property": "Physical positions",
+      "source_block_ids": [
+        "SRC-a324d6b7ce27bacefe49461e8a0d8d7d2cd7720878e2f270bb82399e1a08de2b"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": 2,
+      "raw_text": "2",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-7ada5fbbc369185b30f1dbb5387a974bf37e112f77990854da9c451f801b3b3b",
+      "subject_id": "ROW-e30126d0883b4d7cbe53ff47a8e7ce18461d0370c946adeac907fb37d2d86d8a",
+      "property": "Controlled states",
+      "source_block_ids": [
+        "SRC-90adec0edd38c708720a677b0b87ceed4b9cd2c7f01cc3b68182bc9e369898df"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "0/1/2/3/4",
+      "raw_text": "0/1/2/3/4",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-cbc28cdfb46b269e35b44f7c35c6e7571024e761f4975fd3c1205ca869110bdc",
+      "subject_id": "ROW-e30126d0883b4d7cbe53ff47a8e7ce18461d0370c946adeac907fb37d2d86d8a",
+      "property": "Indicator fitted",
+      "source_block_ids": [
+        "SRC-a9e29a449f4b3739f2ca6735e91435c4cacd0d8ae800fbea1645cc2e0f34dbfe"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": true,
+      "raw_text": "True",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-c5443e2d2d79b677b7a16bbbd53b94670882db566d26c06ba2e9ad64b13447ad",
+      "subject_id": "ROW-e30126d0883b4d7cbe53ff47a8e7ce18461d0370c946adeac907fb37d2d86d8a",
+      "property": "Indicator colour",
+      "source_block_ids": [
+        "SRC-b2eef740750fb464c2b0af0ea3501e4bd02f28b372e088bcc75794a789b33f97"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "MISSING",
+      "value": null,
+      "raw_text": "",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-a1c13f4b718b12d24685e2e73a099561a10bf3dc221e99015d9402e9cf7f8e85",
+      "subject_id": "ROW-e30126d0883b4d7cbe53ff47a8e7ce18461d0370c946adeac907fb37d2d86d8a",
+      "property": "Adjustment",
+      "source_block_ids": [
+        "SRC-088594a8492cb786f14e3414282bb2b630fd17e8e7aa70e50d0b6d725fca6295"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "MISSING",
+      "value": null,
+      "raw_text": "",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-355d95b64db1448fa2e008b9fcf576475654c4a0fbaee6ec7109cba8a01e3df7",
+      "subject_id": "ROW-e30126d0883b4d7cbe53ff47a8e7ce18461d0370c946adeac907fb37d2d86d8a",
+      "property": "Source note",
+      "source_block_ids": [
+        "SRC-037f1a06c8d1aff092785b44ba8fbb683e44ab1e88c7c95371440985e6a81b82"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "MISSING",
+      "value": null,
+      "raw_text": "  /  ",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-908c30894be1f97715bcc2fd2bde4bae373a5b8680fbaa043274e4173566443f",
+      "subject_id": "ROW-ab1da3458eeab9b4d107e2aa9efe342cd2d19f44b1b53516487450b26d2b5b81",
+      "property": "Component",
+      "source_block_ids": [
+        "SRC-c9e57f6678fe837a1053d16c1a456e37e1ccd9a6f6c4e2b084586de03ae0a2c6"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "Bench pad",
+      "raw_text": "Bench pad",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-a3b5952dfdb8aade0a9ebb0b979bfb8d6180126449384e54e3dc684c3911a1a4",
+      "subject_id": "ROW-ab1da3458eeab9b4d107e2aa9efe342cd2d19f44b1b53516487450b26d2b5b81",
+      "property": "Physical positions",
+      "source_block_ids": [
+        "SRC-bacd537c1705fe287445dcd69eee7322eb789332a2df10cb665939a01c9ec9a3"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "MISSING",
+      "value": null,
+      "raw_text": "=1+1",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-f9824ef41e907baaa0d8db51df12a8b3555da932a17eadea91e1e68f02328463",
+      "subject_id": "ROW-ab1da3458eeab9b4d107e2aa9efe342cd2d19f44b1b53516487450b26d2b5b81",
+      "property": "Controlled states",
+      "source_block_ids": [
+        "SRC-7780560ed70644d9d772a56d60ef458dbe12f1e7f31df4c19710146c221f18fc"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "MISSING",
+      "value": null,
+      "raw_text": "",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-85fa4527fc441af57cb991367092b1253bdaf231c8311232af2ab65731b39eda",
+      "subject_id": "ROW-ab1da3458eeab9b4d107e2aa9efe342cd2d19f44b1b53516487450b26d2b5b81",
+      "property": "Indicator fitted",
+      "source_block_ids": [
+        "SRC-2f68f7b0ce641d2424c36afdd29b67858b4998a317b333898039bc24dfb563a6"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "MISSING",
+      "value": null,
+      "raw_text": "=TRUE()",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-dc0c22c08def5297aeee67d3e402195f21685900ff81221edce8d8f0bcb8c0bb",
+      "subject_id": "ROW-ab1da3458eeab9b4d107e2aa9efe342cd2d19f44b1b53516487450b26d2b5b81",
+      "property": "Indicator colour",
+      "source_block_ids": [
+        "SRC-1d3252720119b3ca8d6a54ebf0531832511831dfcdc19115e349b9f87159b3b7"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "MISSING",
+      "value": null,
+      "raw_text": "",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-ac8bf81011d8102dc8be39848ad42cb997aa2efaf0f062dd1b240c0d4aed5e2d",
+      "subject_id": "ROW-ab1da3458eeab9b4d107e2aa9efe342cd2d19f44b1b53516487450b26d2b5b81",
+      "property": "Adjustment",
+      "source_block_ids": [
+        "SRC-3df3284edba68cb9d1a4440f5dd0dc25bae1f8b97c10d5d5fb22e96397159c44"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "MISSING",
+      "value": null,
+      "raw_text": "=2+2",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-76cfffa5c9c0b81f1eaa471542d16a4dc050cfa299b49a17eb6f86952852636f",
+      "subject_id": "ROW-ab1da3458eeab9b4d107e2aa9efe342cd2d19f44b1b53516487450b26d2b5b81",
+      "property": "Source note",
+      "source_block_ids": [
+        "SRC-23aada4080cf85eab351bd30490f012e12acfd2b049d6c7a5c69714549cd4f81"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "=literal/label",
+      "raw_text": "=literal/label",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    }
+  ],
+  "issues": [
+    {
+      "issue_id": "ISSUE-SRC-bacd537c1705fe287445dcd69eee7322eb789332a2df10cb665939a01c9ec9a3-cache",
+      "code": "FORMULA_CACHE_MISSING",
+      "severity": "BLOCKING",
+      "scope": "DOC-value-r1-switches",
+      "evidence_ids": [
+        "SRC-bacd537c1705fe287445dcd69eee7322eb789332a2df10cb665939a01c9ec9a3"
+      ],
+      "resolution_target": "SRC-bacd537c1705fe287445dcd69eee7322eb789332a2df10cb665939a01c9ec9a3",
+      "message": "switches!B6: no stored formula result"
+    },
+    {
+      "issue_id": "ISSUE-SRC-2f68f7b0ce641d2424c36afdd29b67858b4998a317b333898039bc24dfb563a6-cache",
+      "code": "FORMULA_CACHE_UNVERIFIED",
+      "severity": "BLOCKING",
+      "scope": "DOC-value-r1-switches",
+      "evidence_ids": [
+        "SRC-2f68f7b0ce641d2424c36afdd29b67858b4998a317b333898039bc24dfb563a6"
+      ],
+      "resolution_target": "SRC-2f68f7b0ce641d2424c36afdd29b67858b4998a317b333898039bc24dfb563a6",
+      "message": "switches!D6: stored formula result requires review"
+    },
+    {
+      "issue_id": "ISSUE-SRC-3df3284edba68cb9d1a4440f5dd0dc25bae1f8b97c10d5d5fb22e96397159c44-cache",
+      "code": "FORMULA_CACHE_UNVERIFIED",
+      "severity": "BLOCKING",
+      "scope": "DOC-value-r1-switches",
+      "evidence_ids": [
+        "SRC-3df3284edba68cb9d1a4440f5dd0dc25bae1f8b97c10d5d5fb22e96397159c44"
+      ],
+      "resolution_target": "SRC-3df3284edba68cb9d1a4440f5dd0dc25bae1f8b97c10d5d5fb22e96397159c44",
+      "message": "switches!F6: stored formula result requires review"
+    }
+  ],
+  "completeness": {
+    "complete": false,
+    "supported_regions": [
+      "switches!A3",
+      "switches!B3",
+      "switches!C3",
+      "switches!D3",
+      "switches!E3",
+      "switches!F3",
+      "switches!G3",
+      "switches!A4",
+      "switches!B4",
+      "switches!C4",
+      "switches!D4",
+      "switches!E4",
+      "switches!F4",
+      "switches!G4",
+      "switches!A5",
+      "switches!B5",
+      "switches!C5",
+      "switches!D5",
+      "switches!E5",
+      "switches!F5",
+      "switches!G5",
+      "switches!A6",
+      "switches!C6",
+      "switches!E6",
+      "switches!G6"
+    ],
+    "unsupported_regions": [
+      "switches!B6",
+      "switches!D6",
+      "switches!F6"
+    ],
+    "mapped_columns": [
+      "switches!A",
+      "switches!B",
+      "switches!C",
+      "switches!D",
+      "switches!E",
+      "switches!F",
+      "switches!G"
+    ],
+    "unmapped_columns": [],
+    "mandatory_sections_found": true
+  }
+}

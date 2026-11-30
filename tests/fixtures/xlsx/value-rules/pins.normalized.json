@@ -1,0 +1,568 @@
+{
+  "schema_version": "1.0",
+  "document": {
+    "schema_version": "1.0",
+    "document_id": "DOC-value-r1-pins",
+    "role": "pins",
+    "business_revision": "value-r1",
+    "byte_hash": "sha256:35fa85723c4ba257bd164e87b2108a6e787570137efb56820cc470a062bfda8c",
+    "original_path": "tests/fixtures/xlsx/value-rules/pins.xlsx",
+    "layout_profile": "value-pins-v1",
+    "parser_version": "xlsx-values-v2"
+  },
+  "source_blocks": [
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-11e08b1cdd4465ac613389a495767c8c0a6b02e8b8737f7c2c22e68a4938059c",
+      "document_id": "DOC-value-r1-pins",
+      "document_hash": "sha256:35fa85723c4ba257bd164e87b2108a6e787570137efb56820cc470a062bfda8c",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "pins",
+        "cells": [
+          "A4"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 5
+        }
+      },
+      "raw_text": "North",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Controller",
+        "header_cell": "A3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:D2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-18d6361fc18cd4347d69bc4a83904f3baa507fabe55945a119e9cd7073ad53d9",
+      "document_id": "DOC-value-r1-pins",
+      "document_hash": "sha256:35fa85723c4ba257bd164e87b2108a6e787570137efb56820cc470a062bfda8c",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "pins",
+        "cells": [
+          "B4"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 2
+        }
+      },
+      "raw_text": "J1",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Connector",
+        "header_cell": "B3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:D2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-c20e7a9dd251c2cd0862652f4a50605bc7a5b2c0a76b7c0bad53213723b85164",
+      "document_id": "DOC-value-r1-pins",
+      "document_hash": "sha256:35fa85723c4ba257bd164e87b2108a6e787570137efb56820cc470a062bfda8c",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "pins",
+        "cells": [
+          "C4"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 2
+        }
+      },
+      "raw_text": "P7",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Pin",
+        "header_cell": "C3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:D2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-e74885c002e0560ca1e93ec31b213d0294e7b86631eeacd7b1fcd68f8275a961",
+      "document_id": "DOC-value-r1-pins",
+      "document_hash": "sha256:35fa85723c4ba257bd164e87b2108a6e787570137efb56820cc470a062bfda8c",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "pins",
+        "cells": [
+          "D4"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 4
+        }
+      },
+      "raw_text": "vent",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Current endpoint",
+        "header_cell": "D3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:D2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-639ac40bd22982e0e2cb1136539756cc682eb540e318afbb53dc9f0a5bad8f48",
+      "document_id": "DOC-value-r1-pins",
+      "document_hash": "sha256:35fa85723c4ba257bd164e87b2108a6e787570137efb56820cc470a062bfda8c",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "pins",
+        "cells": [
+          "E4"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 4
+        }
+      },
+      "raw_text": "lamp",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Prior endpoint",
+        "header_cell": "E3",
+        "scope_text": "HISTORICAL_REFERENCE",
+        "scope_cell": "E2",
+        "scope_range": null,
+        "statement_scope": "HISTORICAL_REFERENCE",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-4e8a35e0ff4c88b7155c64f6c0bc32ddf28a9fae69950d95dcc9e2f7debc2b9c",
+      "document_id": "DOC-value-r1-pins",
+      "document_hash": "sha256:35fa85723c4ba257bd164e87b2108a6e787570137efb56820cc470a062bfda8c",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "pins",
+        "cells": [
+          "F4"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 5
+        }
+      },
+      "raw_text": "spare",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Planned endpoint",
+        "header_cell": "F3",
+        "scope_text": "PLANNED_USE",
+        "scope_cell": "F2",
+        "scope_range": null,
+        "statement_scope": "PLANNED_USE",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-caa5bfe8765ad27a596a0966ef8f49315abf1f15353cabedc7470c53c6df50c0",
+      "document_id": "DOC-value-r1-pins",
+      "document_hash": "sha256:35fa85723c4ba257bd164e87b2108a6e787570137efb56820cc470a062bfda8c",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "pins",
+        "cells": [
+          "A5"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 5
+        }
+      },
+      "raw_text": "South",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Controller",
+        "header_cell": "A3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:D2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-9df6e26dbe71b641bfb4ef85ccd07420ab23a44a57c329147d314dbacd5a6af4",
+      "document_id": "DOC-value-r1-pins",
+      "document_hash": "sha256:35fa85723c4ba257bd164e87b2108a6e787570137efb56820cc470a062bfda8c",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "pins",
+        "cells": [
+          "B5"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 2
+        }
+      },
+      "raw_text": "J1",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Connector",
+        "header_cell": "B3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:D2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-e82ca6364193bbc169bd06ecb5b3f03e4f19db3ed6d9e908ad9f0807429bec99",
+      "document_id": "DOC-value-r1-pins",
+      "document_hash": "sha256:35fa85723c4ba257bd164e87b2108a6e787570137efb56820cc470a062bfda8c",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "pins",
+        "cells": [
+          "C5"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 2
+        }
+      },
+      "raw_text": "P7",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Pin",
+        "header_cell": "C3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:D2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-2dccecc632dcfc35b4ddf1047964a1be63b2b300a1ecf7e66378e7fd93eb41be",
+      "document_id": "DOC-value-r1-pins",
+      "document_hash": "sha256:35fa85723c4ba257bd164e87b2108a6e787570137efb56820cc470a062bfda8c",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "pins",
+        "cells": [
+          "D5"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 4
+        }
+      },
+      "raw_text": "pump",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Current endpoint",
+        "header_cell": "D3",
+        "scope_text": "CURRENT_ORDER",
+        "scope_cell": "A2",
+        "scope_range": "A2:D2",
+        "statement_scope": "CURRENT_ORDER",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-735dc734c31944ba336f0d424442d6c44e6eac321b6cf0c4649f8c56670c1919",
+      "document_id": "DOC-value-r1-pins",
+      "document_hash": "sha256:35fa85723c4ba257bd164e87b2108a6e787570137efb56820cc470a062bfda8c",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "pins",
+        "cells": [
+          "E5"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 3
+        }
+      },
+      "raw_text": "fan",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Prior endpoint",
+        "header_cell": "E3",
+        "scope_text": "HISTORICAL_REFERENCE",
+        "scope_cell": "E2",
+        "scope_range": null,
+        "statement_scope": "HISTORICAL_REFERENCE",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-a5da96466e760715aca247a0c21d8485e1f487347663d0e83c0253ba8c7c62f5",
+      "document_id": "DOC-value-r1-pins",
+      "document_hash": "sha256:35fa85723c4ba257bd164e87b2108a6e787570137efb56820cc470a062bfda8c",
+      "locator": {
+        "kind": "xlsx",
+        "sheet": "pins",
+        "cells": [
+          "F5"
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 7
+        }
+      },
+      "raw_text": "service",
+      "effective_status": "CURRENT",
+      "formatting": {
+        "header": "Planned endpoint",
+        "header_cell": "F3",
+        "scope_text": "PLANNED_USE",
+        "scope_cell": "F2",
+        "scope_range": null,
+        "statement_scope": "PLANNED_USE",
+        "row_hidden": false,
+        "data_type": "s"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "assertion_id": "ASSERT-789b9914d70cd09efcb72289f6e45bfe5f4226272418e20210177ad8cace84f9",
+      "subject_id": "ROW-f4191d78b819c3b0a25b1aa5992f27a6e9afb47b642ff692aaeb2dd1d5312dfb",
+      "property": "Controller",
+      "source_block_ids": [
+        "SRC-11e08b1cdd4465ac613389a495767c8c0a6b02e8b8737f7c2c22e68a4938059c"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "North",
+      "raw_text": "North",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-6ceb6f194a04d0c58b2dc37fc6933dda62aa46d64a5cb080ef25570608756fcf",
+      "subject_id": "ROW-f4191d78b819c3b0a25b1aa5992f27a6e9afb47b642ff692aaeb2dd1d5312dfb",
+      "property": "Connector",
+      "source_block_ids": [
+        "SRC-18d6361fc18cd4347d69bc4a83904f3baa507fabe55945a119e9cd7073ad53d9"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "J1",
+      "raw_text": "J1",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-c1116c20333974e916f6fb67bc8b7c9dcdebdc5502060f1eeb123d3bb4e5ff3e",
+      "subject_id": "ROW-f4191d78b819c3b0a25b1aa5992f27a6e9afb47b642ff692aaeb2dd1d5312dfb",
+      "property": "Pin",
+      "source_block_ids": [
+        "SRC-c20e7a9dd251c2cd0862652f4a50605bc7a5b2c0a76b7c0bad53213723b85164"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "P7",
+      "raw_text": "P7",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-79fc804c1a71428907a69a14fb84b2b35c04eaa1a799dcca1118537338bea1b0",
+      "subject_id": "ROW-f4191d78b819c3b0a25b1aa5992f27a6e9afb47b642ff692aaeb2dd1d5312dfb",
+      "property": "Current endpoint",
+      "source_block_ids": [
+        "SRC-e74885c002e0560ca1e93ec31b213d0294e7b86631eeacd7b1fcd68f8275a961"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "vent",
+      "raw_text": "vent",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-e2169b66427640dbc83ab2d17649d370c7ddeac1f308ee978f536881ba60fac9",
+      "subject_id": "ROW-f4191d78b819c3b0a25b1aa5992f27a6e9afb47b642ff692aaeb2dd1d5312dfb",
+      "property": "Prior endpoint",
+      "source_block_ids": [
+        "SRC-639ac40bd22982e0e2cb1136539756cc682eb540e318afbb53dc9f0a5bad8f48"
+      ],
+      "statement_scope": "HISTORICAL_REFERENCE",
+      "value_state": "KNOWN",
+      "value": "lamp",
+      "raw_text": "lamp",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-ea5c710c0b60de74e6624eb029cf8a6a0f4d9124365f5e19a017852e19ab199c",
+      "subject_id": "ROW-f4191d78b819c3b0a25b1aa5992f27a6e9afb47b642ff692aaeb2dd1d5312dfb",
+      "property": "Planned endpoint",
+      "source_block_ids": [
+        "SRC-4e8a35e0ff4c88b7155c64f6c0bc32ddf28a9fae69950d95dcc9e2f7debc2b9c"
+      ],
+      "statement_scope": "PLANNED_USE",
+      "value_state": "KNOWN",
+      "value": "spare",
+      "raw_text": "spare",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-0af432d29a9fb8c26bf64bf63b308d3acfbabc2cea0268211297c93f0bbe160f",
+      "subject_id": "ROW-331a0b278554958b55ea240c11db1288246eef396aa5186e20c7d2be07e31799",
+      "property": "Controller",
+      "source_block_ids": [
+        "SRC-caa5bfe8765ad27a596a0966ef8f49315abf1f15353cabedc7470c53c6df50c0"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "South",
+      "raw_text": "South",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-b36ac45b89747cfab1cdce5fb3d159f47e423c9461b2269ef25ce561ac97dad8",
+      "subject_id": "ROW-331a0b278554958b55ea240c11db1288246eef396aa5186e20c7d2be07e31799",
+      "property": "Connector",
+      "source_block_ids": [
+        "SRC-9df6e26dbe71b641bfb4ef85ccd07420ab23a44a57c329147d314dbacd5a6af4"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "J1",
+      "raw_text": "J1",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-cf37d8e9148c9da72a744798ad90214b2cb1d9d4d62c37e6db7e8498e81002e7",
+      "subject_id": "ROW-331a0b278554958b55ea240c11db1288246eef396aa5186e20c7d2be07e31799",
+      "property": "Pin",
+      "source_block_ids": [
+        "SRC-e82ca6364193bbc169bd06ecb5b3f03e4f19db3ed6d9e908ad9f0807429bec99"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "P7",
+      "raw_text": "P7",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-cc88edc4292d2f5afc81b879dbe58aeacebffef8729ed23d1e04d4d493cae0de",
+      "subject_id": "ROW-331a0b278554958b55ea240c11db1288246eef396aa5186e20c7d2be07e31799",
+      "property": "Current endpoint",
+      "source_block_ids": [
+        "SRC-2dccecc632dcfc35b4ddf1047964a1be63b2b300a1ecf7e66378e7fd93eb41be"
+      ],
+      "statement_scope": "CURRENT_ORDER",
+      "value_state": "KNOWN",
+      "value": "pump",
+      "raw_text": "pump",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-d7296a99d9ae7afb566f76ddfe75695a07bec32fe80e69d1d1989d78430d3f91",
+      "subject_id": "ROW-331a0b278554958b55ea240c11db1288246eef396aa5186e20c7d2be07e31799",
+      "property": "Prior endpoint",
+      "source_block_ids": [
+        "SRC-735dc734c31944ba336f0d424442d6c44e6eac321b6cf0c4649f8c56670c1919"
+      ],
+      "statement_scope": "HISTORICAL_REFERENCE",
+      "value_state": "KNOWN",
+      "value": "fan",
+      "raw_text": "fan",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    },
+    {
+      "assertion_id": "ASSERT-78653f6319739c3be64ca4c61de891830428e81819080cac9ba721edbe8b6fb6",
+      "subject_id": "ROW-331a0b278554958b55ea240c11db1288246eef396aa5186e20c7d2be07e31799",
+      "property": "Planned endpoint",
+      "source_block_ids": [
+        "SRC-a5da96466e760715aca247a0c21d8485e1f487347663d0e83c0253ba8c7c62f5"
+      ],
+      "statement_scope": "PLANNED_USE",
+      "value_state": "KNOWN",
+      "value": "service",
+      "raw_text": "service",
+      "origin": "NATIVE_DOCUMENT",
+      "review_state": "UNREVIEWED"
+    }
+  ],
+  "issues": [],
+  "completeness": {
+    "complete": true,
+    "supported_regions": [
+      "pins!A3",
+      "pins!B3",
+      "pins!C3",
+      "pins!D3",
+      "pins!E3",
+      "pins!F3",
+      "pins!A4",
+      "pins!B4",
+      "pins!C4",
+      "pins!D4",
+      "pins!E4",
+      "pins!F4",
+      "pins!A5",
+      "pins!B5",
+      "pins!C5",
+      "pins!D5",
+      "pins!E5",
+      "pins!F5"
+    ],
+    "unsupported_regions": [],
+    "mapped_columns": [
+      "pins!A",
+      "pins!B",
+      "pins!C",
+      "pins!D",
+      "pins!E",
+      "pins!F"
+    ],
+    "unmapped_columns": [],
+    "mandatory_sections_found": true
+  }
+}

@@ -81,6 +81,25 @@ native/human origin. `ResolvedFact` pins the order snapshot, contributing assert
 IDs, resolution method and review state. Configuration `AttributeValue` records
 also require explicit value state, evidence IDs and review status.
 
+The XLSX parser version `xlsx-values-v2` emits one unreviewed native assertion
+per structurally mapped, visible data cell. Its subject identifies the row in
+the pinned document revision. Its property and scope come from the validated
+field and scope headings. The first cited block locates the observed value.
+An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
+the slash is allowed, and the block retains the original text and span.
+
+A layout may declare `blank_inapplicable_if_false` within a statement scope.
+A blank field becomes `NOT_APPLICABLE` only when its named flag in the same
+row and scope contains native Boolean false. The assertion also cites that
+flag's block. An authored nonblank value keeps its own assertion.
+
+Formula results stay `MISSING` pending review. The source block retains its
+native text, the formula anchor cell, the cached value exposed by the reader
+and its XLSX type. `FORMULA_CACHE_MISSING` and `FORMULA_CACHE_UNVERIFIED`
+are blocking issues with the affected block ID. Range-formula outputs also
+identify their anchor. Sources pinned to `xlsx-structure-v1` still produce
+the T03.1 structural report.
+
 An interpretation, linked order or evidence context accepts facts and requirements
 only for its pinned order snapshot. Within a knowledge snapshot, all revisions
 of a stable configuration ID must belong to the same catalog function.

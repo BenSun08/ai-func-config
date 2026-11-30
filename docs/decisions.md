@@ -1,5 +1,20 @@
 # Implementation decisions
 
+## T03.2 — 2026-11-30
+
+- Version typed XLSX extraction as `xlsx-values-v2`. Keep native block IDs
+  stable across parser versions and replay the two pinned T03.1 reports with
+  their original version. Scope a subject to its document revision, sheet and
+  row until T06 links entities. The assertion ID includes the parser version,
+  layout ID and observed block ID.
+- Recognize not-applicability through a field-specific Boolean predicate in
+  the layout. Preserve both source cells in the assertion. A blank, numeric
+  zero, text label or unverified formula result cannot satisfy that predicate.
+- Retain available formula caches as review evidence. These files carry no
+  verified recalculation record. Read the separate value view from the same
+  pinned bytes, including outputs covered by array and data-table formulas.
+  Leave the asserted result unresolved until supplied or reviewed.
+
 ## T03.1 — 2026-11-24
 
 - Each Mica order profile names one sheet and the required pairs of scope and

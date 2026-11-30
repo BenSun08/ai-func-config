@@ -3,8 +3,9 @@ from pathlib import Path
 
 import pytest
 from openpyxl import load_workbook
+from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
 
-from busconfig.domain.contracts import ParseResult, SourceDocument
+from busconfig.domain.contracts import ParseResult, SourceDocument, ValueState
 from busconfig.domain.invariants import SourceIdentityError
 from busconfig.ingest.xlsx_parser import PARSER_VERSION, load_layout_profile, parse_xlsx
 
@@ -97,6 +98,7 @@ def test_unmerged_blank_band_and_wrong_scope_remain_unmapped():
         assert by_cell[(ref,)].effective_status == "UNRESOLVED"
         assert by_cell[(ref,)].formatting["statement_scope"] is None
     assert by_cell[("E6",)].formatting["statement_scope"] == "PLANNED_USE"
+    assert set(assertions_by_cell(result)) == {"A6", "E6"}
 
 
 def test_ambiguous_header_never_picks_first_match(tmp_path):
@@ -143,7 +145,9 @@ def test_hidden_rows_blanks_and_formulas_remain_source_data(tmp_path):
     assert by_cell[("C10",)].formatting["data_type"] == "f"
     assert by_cell[("C10",)].effective_status == "UNRESOLVED"
     assert not result.completeness.complete
-    assert result.assertions == ()
+    cells = assertions_by_cell(result)
+    assert not {"A9", "B9", "C9"}.intersection(cells)
+    assert cells["C10"].value_state == ValueState.MISSING and cells["C10"].value is None
 
 
 @pytest.mark.parametrize(
@@ -235,3 +239,123 @@ def test_hash_and_declared_layout_are_verified_before_mapping():
         parse_xlsx(source.model_copy(update={"byte_hash": "sha256:" + "0" * 64}), pins)
     with pytest.raises(ValueError, match="layout"):
         parse_xlsx(source, logic)
+
+
+def parse_value_sample(role):
+    path = SAMPLES / "value-rules" / f"{role}.xlsx"
+    profile = load_layout_profile(ROOT / "config/layouts" / f"value-{role}-v1.yaml")
+    source = source_for(path, role, "value-r1").model_copy(
+        update={"layout_profile": profile.profile_id}
+    )
+    return parse_xlsx(source, profile)
+
+
+def assertions_by_cell(result):
+    blocks = {b.block_id: b for b in result.source_blocks}
+    return {blocks[a.source_block_ids[0]].locator.cells[0]: a for a in result.assertions}
+
+
+def test_slash_only_is_blank():
+    cells = assertions_by_cell(parse_value_sample("switches"))
+    assert "G4" in cells, "mapped source cell must emit a typed assertion"
+    assert (cells["G4"].value_state, cells["G4"].value, cells["G4"].raw_text) == (
+        ValueState.MISSING,
+        None,
+        "/",
+    )
+    assert cells["G5"].value_state == ValueState.MISSING
+    assert cells["G5"].raw_text == "  /  "
+    assert (cells["C4"].value_state, cells["C4"].value) == (ValueState.KNOWN, "0/1/2/3")
+    assert cells["G6"].value == "=literal/label"
+
+
+def test_false_and_zero_are_values():
+    result = parse_value_sample("switches")
+    cells = assertions_by_cell(result)
+    assert "D4" in cells, "the native Boolean must survive parsing"
+    assert cells["D4"].value_state == ValueState.KNOWN and cells["D4"].value is False
+    assert cells["F4"].value_state == ValueState.KNOWN
+    assert type(cells["F4"].value) is int and cells["F4"].value == 0
+    assert cells["E4"].value_state == ValueState.NOT_APPLICABLE
+    assert cells["E4"].value is None
+    assert cells["D4"].source_block_ids[0] in cells["E4"].source_block_ids
+    assert (cells["E5"].value_state, cells["E5"].raw_text) == (ValueState.MISSING, "")
+    assert cells["B5"].property == "Physical positions" and cells["B5"].value == 2
+    assert cells["C5"].property == "Controlled states" and cells["C5"].value == "0/1/2/3/4"
+    assert ParseResult.model_validate_json(result.model_dump_json()) == result
+
+
+def test_formula_without_cache_is_unknown():
+    result = parse_value_sample("switches")
+    cells = assertions_by_cell(result)
+    assert "B6" in cells, "the missing formula result must be an explicit unknown"
+    formula = cells["B6"]
+    assert (formula.raw_text, formula.value_state, formula.value) == (
+        "=1+1",
+        ValueState.MISSING,
+        None,
+    )
+    assert any(
+        i.code == "FORMULA_CACHE_MISSING" and i.evidence_ids == formula.source_block_ids
+        for i in result.issues
+    )
+    assert not result.completeness.complete
+
+
+def test_saved_formula_cache_is_retained_without_asserting_freshness():
+    result = parse_value_sample("switches")
+    cells = assertions_by_cell(result)
+    blocks = {b.locator.cells[0]: b for b in result.source_blocks}
+    for ref, expression, saved in (("D6", "=TRUE()", False), ("F6", "=2+2", 0)):
+        block = blocks[ref]
+        assert block.raw_text == expression
+        assert "cached_value" in block.formatting
+        assert type(block.formatting["cached_value"]) is type(saved)
+        assert block.formatting["cached_value"] == saved
+        assert cells[ref].value_state == ValueState.MISSING and cells[ref].value is None
+        assert any(
+            i.code == "FORMULA_CACHE_UNVERIFIED" and i.evidence_ids == (block.block_id,)
+            for i in result.issues
+        )
+    assert cells["E6"].value_state == ValueState.MISSING
+
+
+def test_pin_assertions_keep_controller_rows_and_column_scopes():
+    result = parse_value_sample("pins")
+    cells = assertions_by_cell(result)
+    assert "C4" in cells and "C5" in cells
+    assert cells["C4"].value == cells["C5"].value == "P7"
+    assert cells["A4"].subject_id == cells["C4"].subject_id != cells["C5"].subject_id
+    assert cells["A5"].subject_id == cells["C5"].subject_id
+    assert (cells["D4"].statement_scope, cells["D4"].value) == ("CURRENT_ORDER", "vent")
+    assert (cells["E4"].statement_scope, cells["E4"].value) == ("HISTORICAL_REFERENCE", "lamp")
+    assert (cells["F4"].statement_scope, cells["F4"].value) == ("PLANNED_USE", "spare")
+    assert result.completeness.complete and not result.issues
+
+
+@pytest.mark.parametrize("formula", [ArrayFormula("B9:C9", "=B8:C8"), DataTableFormula("B9:C9")])
+def test_stored_range_formula_outputs_remain_unverified(tmp_path, formula):
+    book = load_workbook(ANCHOR / "logic.xlsx", keep_links=False)
+    sheet = book["logic"]
+    sheet["B9"] = formula
+    sheet["C9"] = 0
+    path = tmp_path / "range.xlsx"
+    book.save(path)
+    result = parse(path, "logic")
+    cells = assertions_by_cell(result)
+    assert cells["C9"].value_state == ValueState.MISSING and cells["C9"].value is None
+    block = next(b for b in result.source_blocks if b.locator.cells == ("C9",))
+    assert block.formatting["formula_cell"] == "B9"
+    assert block.formatting["cached_value"] == 0
+    assert any(
+        i.code == "FORMULA_CACHE_UNVERIFIED" and i.evidence_ids == (block.block_id,)
+        for i in result.issues
+    )
+
+
+@pytest.mark.parametrize("case", ["partial", "reordered"])
+def test_pinned_structure_version_replays_its_original_report(case):
+    report = ParseResult.model_validate_json((SAMPLES / case / "pins.normalized.json").read_bytes())
+    source = report.document.model_copy(update={"original_path": str(SAMPLES / case / "pins.xlsx")})
+    profile = load_layout_profile(ROOT / "config/layouts/mica-pins-v1.yaml")
+    assert parse_xlsx(source, profile) == report.model_copy(update={"document": source})

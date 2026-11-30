@@ -1,0 +1,16 @@
+profile_id: value-switches-v1
+role: switches
+sheet: switches
+preamble_rows: 1
+required_headers:
+  CURRENT_ORDER:
+    - Component
+    - Physical positions
+    - Controlled states
+    - Indicator fitted
+    - Indicator colour
+    - Adjustment
+    - Source note
+blank_inapplicable_if_false:
+  CURRENT_ORDER:
+    Indicator colour: Indicator fitted

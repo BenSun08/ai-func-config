@@ -3,10 +3,56 @@
 Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
 Current milestone: M1 (deterministic baseline)
-Current subtask: T03.1, spreadsheet structure and provenance
-Status: verified locally on `codex/t03-1-xlsx-structure`
-Verified date: 2026-11-24 (Asia/Shanghai)
-Next subtask: T03.2, spreadsheet value and formula rules
+Current subtask: T03.2, spreadsheet value and formula rules
+Status: verified locally on `codex/t03-2-xlsx-values`
+Verified date: 2026-11-30 (Asia/Shanghai)
+Next subtask: T03.3, partial ingestion and shared archive guards
+
+## T03.2 — Spreadsheet values and formula caches
+
+The value parser preserves native scalar types and emits assertions linked to
+the source cells. It records stored formula results for review. The existing
+structure parser version replays both T03.1 JSON examples. This local task
+branch starts at `d7ad941`. The pre-existing `.DS_Store` edit is outside
+the task commit.
+
+| Files changed | Purpose |
+| --- | --- |
+| `src/busconfig/ingest/xlsx_parser.py` | Emit typed assertions, retain cached results and diagnose formulas using the pinned local bytes. |
+| `src/busconfig/domain/contracts.py`, `config/layouts/value-{pins,switches}-v1.yaml` | Add the optional scoped applicability mapping and declare the two synthetic layouts. |
+| `tests/fixtures/xlsx/value-rules/{pins,switches}.xlsx` and adjacent `.normalized.json` reports | Provide native E11–E15/E26 examples with exact locators and issue references. |
+| `tests/integration/test_xlsx_parser.py` | Test the values, cache review, scopes, range formulas, partial mappings and old-version replay. |
+| `docs/{contracts,decisions,progress}.md` | Document assertion semantics, versioning, verification and handoff. |
+
+| Scenario | Source cells and observed result |
+| --- | --- |
+| E11–E12 | In the [pin report](../tests/fixtures/xlsx/value-rules/pins.normalized.json), D4/E4/F4 contain current vent, historical lamp and planned spare. North and South have the same J1/P7 in B4:C4 and B5:C5. Their rows have distinct source subjects. All 12 cells produced assertions and the report has zero issues. |
+| E13–E15 | In the [switch report](../tests/fixtures/xlsx/value-rules/switches.normalized.json), D4 is Boolean false, F4 is integer zero, G4 is a slash blank, and E5 is an ordinary blank. Blank E4 is inapplicable with explicit false D4 as evidence. C4 retains `0/1/2/3`. B5 records two physical positions and C5 independently retains the five-state sequence. |
+| E26 | The switch report has 21 source blocks and 21 assertions. B6 contains `=1+1` with no stored result. D6 and F6 contain `=TRUE()` and `=2+2` with deliberately inconsistent stored false and zero. All three asserted results are missing. One `FORMULA_CACHE_MISSING` issue and two `FORMULA_CACHE_UNVERIFIED` issues cite the exact blocks and make the report incomplete. |
+
+### Commands and observed results
+
+The uv commands used `UV_CACHE_DIR=/tmp/busconfig-uv-cache`.
+
+| Command or check | Observed result |
+| --- | --- |
+| `git status --short --branch --untracked-files=all`, `git log -3 --oneline`, `git switch -c codex/t03-2-xlsx-values` | Inspected the tree first and branched from the local T03.1 commit. The baseline parser suite passed all 15 cases. |
+| `uv run python -` using openpyxl on original pins, trim and switches workbooks | Inspected sheet names, cells, types and merges. The trim source contained native Boolean false at B4 and a blank at C4. |
+| `uv run python -` using the existing synthetic `save_native` writer and local ZIP/XML editing | Wrote the two synthetic examples, inserted the two deliberate caches and reopened both workbooks in formula and data-only views. |
+| `uv run pytest tests/integration/test_xlsx_parser.py -q --tb=short` before runtime edits | Five new tests failed and 15 existing tests passed. The three named cases found no typed assertions. The cache case also found no saved value metadata. |
+| Same command after initial implementation | The five new cases passed. One T03.1 assertion still required every output to have zero assertions. Updated it to check that hidden cells produce no assertions and the external formula yields a missing value. Added separate old-version replay checks. |
+| Same command with range-output cases | Two failures reproduced a stored numeric zero being accepted as known in an array or data-table output cell. The parser now preserves its cache, its own cell and the formula anchor, and requires review. |
+| `uv run pytest tests/integration/test_xlsx_parser.py -q` | Final named suite passed all 24 cases. |
+| `uv run pytest tests/unit -q`, `uv run pytest tests/integration -q`, `uv run pytest tests/acceptance -q`, `uv run pytest -q` | 115 unit, 24 integration and 56 acceptance tests passed. The full suite passed all 195 tests. |
+| `uv run python -` using the pinned anchor manifest and independent native cell reads | All 74 observations across 18 Mica worksheets agreed on raw text, value type and scope. Both new normalized reports round-tripped. A separate replay matched all four saved reports against fresh parses. |
+| `uv run python -` on temporary native variants | Only Boolean false triggered inapplicability. Numeric zero and text `false` left the blank missing. A hyperlink on an uncached formula did not supply a cached value. |
+| `uv run ruff check .`, `uv run ruff format --check src synthetic evals tests` | Lint passed and all 21 Python files passed the format check. |
+| `git diff --cached --stat`, scoped `git diff --cached`, `git diff --cached --check`, `git diff --name-only` | Reviewed the 12 task files and the saved reports. The whitespace check passed. Only `.DS_Store` had an unrelated edit. |
+
+**Handoff.** No T03.2 blockers. Formula freshness requires external evidence
+or review. Mappings and source-row identities precede cross-document linking
+and engineering checks. T03.3 owns archive limits, unsafe entry rejection,
+cross-import identity checks and the Unicode filename gate.
 
 ## T03.1 — Spreadsheet structure and provenance
 
