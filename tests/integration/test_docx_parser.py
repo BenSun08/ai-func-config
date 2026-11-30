@@ -9,7 +9,7 @@ from docx.enum.text import WD_BREAK
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
-from lxml.etree import Element
+from lxml.etree import Element, fromstring
 from pydantic import ValidationError
 
 from busconfig.domain.contracts import ParseResult, SourceDocument
@@ -514,3 +514,176 @@ def test_local_formatting_cannot_hide_an_unresolved_move_range(tmp_path):
     )
     with pytest.raises(ValueError, match="unresolved"):
         result.effective_configuration_body(result.configurations[1].configuration_heading_id)
+
+
+def test_duplicate_config_id_is_reported(tmp_path):
+    def repeat_heading(doc):
+        before = next(p for p in doc.paragraphs if p.text == "Earlier pulse")
+        before.insert_paragraph_before("Pulsed output", style="Heading 3")
+        before.insert_paragraph_before("Repeat on the other edge.")
+
+    result = effective_parse(variant(tmp_path, repeat_heading))
+    first, repeated, historical, neighbor = result.configurations
+    conflicts = [i for i in result.issues if i.code == "DUPLICATE_CONFIG_ID"]
+    assert {ref for i in conflicts for ref in i.evidence_ids} == {
+        first.configuration_heading_id,
+        repeated.configuration_heading_id,
+    }
+    assert not result.completeness.complete
+    for unit in (first, repeated):
+        with pytest.raises(ValueError, match="unresolved"):
+            result.effective_configuration_body(unit.configuration_heading_id)
+    assert historical.lifecycle == "historical"
+    for unit in (historical, neighbor):
+        assert result.effective_configuration_body(unit.configuration_heading_id)
+
+
+def test_unknown_embedded_content_is_reported(tmp_path):
+    def add_objects(doc):
+        p = doc.tables[0].cell(0, 1).tables[0].cell(0, 0).paragraphs[0]
+        p._p.append(
+            parse_xml(
+                f'<w:r {nsdecls("w")} xmlns:v="urn:schemas-microsoft-com:vml">'
+                "<w:pict><v:rect><v:textbox><w:txbxContent><w:p><w:pPr>"
+                '<w:pStyle w:val="Heading3"/></w:pPr><w:r>'
+                "<w:t>Wait for amber.</w:t></w:r></w:p></w:txbxContent></v:textbox>"
+                "</v:rect></w:pict><w:object/></w:r>"
+            )
+        )
+
+    result = effective_parse(variant(tmp_path, add_objects))
+    (block,) = (b for b in result.source_blocks if "Wait for amber." in b.raw_text)
+    issues = [i for i in result.issues if i.code == "UNSUPPORTED_EMBEDDED_CONTENT"]
+    assert {i.resolution_target for i in issues} == {
+        block.locator.xml_path + "/w:r[2]/w:pict[1]",
+        block.locator.xml_path + "/w:r[2]/w:object[1]",
+    }
+    assert all(i.severity == "BLOCKING" and block.block_id in i.evidence_ids for i in issues)
+    assert block.block_id in result.configurations[0].body_block_ids
+    assert block.effective_status == "UNRESOLVED"
+    assert result.completeness.docx_structure.source_configuration_headings == 3
+    assert not result.completeness.complete
+    with pytest.raises(ValueError, match="unresolved"):
+        result.effective_configuration_body(result.configurations[0].configuration_heading_id)
+
+
+def test_structural_loss_matches_native_anchor_inventory():
+    # Native paragraph positions counted in the fixture, including the unmapped heading.
+    path = FIXTURES / "structural-loss.docx"
+    with ZipFile(path) as package:
+        root = fromstring(package.read("word/document.xml"))
+    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    headings = root.xpath("//w:body/w:p[w:pPr/w:pStyle]", namespaces=ns)
+    assert [
+        (
+            p.xpath("string(w:pPr/w:pStyle/@w:val)", namespaces=ns),
+            p.xpath("string(w:r/w:t)", namespaces=ns),
+        )
+        for p in headings
+    ] == [
+        ("Heading1", "Bench equipment"),
+        ("Heading2", "Beacon"),
+        ("Heading3", "Pulsed output"),
+        ("Heading4", "After reset"),
+        ("Heading3", "Pulsed output"),
+        ("Heading3", "Unmapped bench mode"),
+        ("Heading3", "Earlier pulse"),
+        ("Heading2", "Latch"),
+        ("Heading3", "Latched output"),
+    ]
+    result = effective_parse(path)
+    report = result.completeness.model_dump().get("docx_structure")
+    assert report == {
+        "source_function_headings": 2,
+        "source_configuration_headings": 5,
+        "extracted_configuration_units": 4,
+    }
+    blocks = {b.block_id: b for b in result.source_blocks}
+    assert [
+        (
+            blocks[u.configuration_heading_id].locator.xml_path.split("/")[-1],
+            u.function_id,
+            u.config_revision_id,
+        )
+        for u in result.configurations
+    ] == [
+        ("w:p[3]", "F-BEACON", "BEACON-PULSE-R2"),
+        ("w:p[7]", "F-BEACON", "BEACON-PULSE-R2"),
+        ("w:p[12]", "F-BEACON", "BEACON-PULSE-R1"),
+        ("w:p[15]", "F-LATCH", "LATCH-HOLD-R3"),
+    ]
+    heading = next(b for b in result.source_blocks if b.raw_text == "Unmapped bench mode")
+    assert any(heading.block_id in i.evidence_ids for i in result.issues)
+    assert any(i.code == "CONFIGURATION_COUNT_MISMATCH" for i in result.issues)
+    orphan = next(b for b in result.source_blocks if b.raw_text == "Await manual inspection.")
+    assert all(orphan.block_id not in u.body_block_ids for u in result.configurations)
+    first, repeated, _, _ = result.configurations
+    first_body = [blocks[i] for i in first.body_block_ids]
+    assert [
+        (b.raw_text, b.effective_status) for b in first_body if b.effective_status == "DELETED"
+    ] == [("pulse twice", "DELETED"), ("West", "DELETED")]
+    assert any(b.raw_text == "Wait for the return signal." for b in first_body)
+    assert [blocks[i].raw_text for i in repeated.body_block_ids] == [
+        "Repeat on the other edge.",
+        "Wait for amber.",
+    ]
+    assert not result.completeness.complete
+    assert ParseResult.model_validate_json(result.model_dump_json()) == result
+
+
+@pytest.mark.parametrize("conflict", ["revision_id", "version", "owner", "active_id"])
+def test_identity_conflicts_follow_catalog_ids_across_different_labels(conflict):
+    profile = load_layout_profile(FIXTURES / "e21.profile.json")
+    data = profile.model_dump()
+    beacon = data["functions"]["Beacon"]["configurations"]["Pulsed output"]
+    other = data["functions"]["Latch"]["configurations"]["Latched output"]
+    if conflict == "revision_id":
+        other["config_revision_id"] = beacon["config_revision_id"]
+    elif conflict == "owner":
+        other["configuration_id"] = beacon["configuration_id"]
+    else:
+        other = data["functions"]["Beacon"]["configurations"]["Earlier pulse"]
+        if conflict == "version":
+            other["revision"] = beacon["revision"]
+        else:
+            beacon["lifecycle"] = other["lifecycle"] = "active"
+    result = parse_docx(effective_parse(NATIVE).document, type(profile).model_validate(data))
+    assert not result.completeness.complete
+    conflicts = {
+        ref for i in result.issues if i.code == "DUPLICATE_CONFIG_ID" for ref in i.evidence_ids
+    }
+    first, historical, neighbor = result.configurations
+    affected = {
+        "revision_id": [first, neighbor],
+        "owner": [first, historical, neighbor],
+        "version": [first, historical],
+        "active_id": [first, historical],
+    }
+    assert conflicts == {u.configuration_heading_id for u in affected[conflict]}
+    for heading in conflicts:
+        with pytest.raises(ValueError, match="unresolved"):
+            result.effective_configuration_body(heading)
+
+
+def test_structural_counts_survive_report_replay_without_allowing_false_completeness():
+    result = effective_parse(NATIVE)
+    completeness = result.completeness
+    counts = completeness.docx_structure
+    assert (
+        counts.source_function_headings,
+        counts.source_configuration_headings,
+        counts.extracted_configuration_units,
+    ) == (2, 3, 3)
+    with pytest.raises(ValidationError):
+        completeness.model_copy(
+            update={
+                "docx_structure": counts.model_copy(update={"source_configuration_headings": 4})
+            }
+        )
+    with pytest.raises(ValidationError):
+        result.model_copy(update={"configurations": result.configurations[:-1]})
+    old = result.model_dump()
+    del old["completeness"]["docx_structure"]
+    restored = ParseResult.model_validate(old)
+    assert restored.configurations == result.configurations
+    assert "docx_structure" not in restored.model_dump()["completeness"]

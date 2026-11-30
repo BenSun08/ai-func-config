@@ -17,6 +17,7 @@ from busconfig.domain.contracts import (
     Completeness,
     DocxLayoutProfile,
     DocxLocator,
+    DocxStructureCounts,
     Issue,
     ParsedConfiguration,
     ParseResult,
@@ -34,6 +35,7 @@ _HEADINGS = {f"Heading{i}": i for i in range(1, 10)}
 _TEXT = {"t", "delText", "instrText", "delInstrText"}
 _AMBIGUOUS_FORMAT = {"strike", "dstrike", "vanish", "webHidden", "specVanish", "color"}
 _BREAKS = {"tab": "\t", "br": "\n", "cr": "\n"}
+_EMBEDDED = {"drawing", "pict", "object", "altChunk", "txbxContent"}
 # Only ordinary presentation properties may be skipped. A change record, field,
 # object, or other unfamiliar descendant makes its enclosing region reviewable.
 _PROPERTIES = {
@@ -170,8 +172,8 @@ class _Reader:
         self.unsupported: set[str] = set()
         self.mandatory_found = True
 
-    def issue(self, message, block=None, code="PARSE_INCOMPLETE", scope=None):
-        region = block.locator.xml_path if block is not None else "document body"
+    def issue(self, message, block=None, code="PARSE_INCOMPLETE", scope=None, *, target=None):
+        region = target or (block.locator.xml_path if block is not None else "document body")
         self.unsupported.add(region)
         self.issues.append(
             Issue(
@@ -439,7 +441,84 @@ class _Reader:
                         "REVISION_UNRESOLVED",
                     )
 
-    def result(self, limits):
+    def review_identities(self):
+        revisions = Counter(u.entry.config_revision_id for u in self.units)
+        versions = Counter((u.entry.configuration_id, u.entry.revision) for u in self.units)
+        owners = defaultdict(set)
+        active = Counter()
+        for unit in self.units:
+            entry = unit.entry
+            owners[entry.configuration_id].add(unit.function_id)
+            if (entry.lifecycle or "").casefold() == "active":
+                active[entry.configuration_id] += 1
+
+        for unit in self.units:
+            entry = unit.entry
+            if revisions[entry.config_revision_id] > 1:
+                reason = f"Repeated revision ID {entry.config_revision_id}."
+            elif versions[entry.configuration_id, entry.revision] > 1:
+                reason = (
+                    f"Repeated configuration {entry.configuration_id} revision {entry.revision}."
+                )
+            elif len(owners[entry.configuration_id]) > 1:
+                reason = f"Configuration {entry.configuration_id} has conflicting function owners."
+            elif (entry.lifecycle or "").casefold() == "active" and active[
+                entry.configuration_id
+            ] > 1:
+                reason = (
+                    f"Multiple definitions declare configuration {entry.configuration_id} active."
+                )
+            else:
+                continue
+            self.issue(reason, unit.heading, "DUPLICATE_CONFIG_ID", unit.heading.block_id)
+
+    def count_structure(self, body):
+        # Count physical headings independently of catalog lookup and unit construction.
+        # Table cells and inline objects are not section boundaries, even if styled.
+        styles = Counter(
+            body.xpath(
+                ".//w:p[not(ancestor::w:tbl or ancestor::w:p or ancestor::w:txbxContent)]"
+                "/w:pPr/w:pStyle/@w:val"
+            )
+        )
+        counts = DocxStructureCounts(
+            source_function_headings=styles[f"Heading{self.profile.function_level}"],
+            source_configuration_headings=styles[f"Heading{self.profile.configuration_level}"],
+            extracted_configuration_units=len(self.units),
+        )
+        if counts.source_configuration_headings != counts.extracted_configuration_units:
+            self.issue(
+                f"Found {counts.source_configuration_headings} source configuration headings "
+                f"and extracted {counts.extracted_configuration_units} configuration units.",
+                code="CONFIGURATION_COUNT_MISMATCH",
+            )
+            self.mandatory_found = False
+
+        return counts
+
+    def review_embedded_content(self, body, body_path):
+        # Most libraries only need the native tag scan. Locate opaque objects in
+        # the same path vocabulary as the owning blocks when any are present.
+        if next(body.iter(*(_W + tag for tag in _EMBEDDED)), None) is None:
+            return
+        by_path = {b.locator.xml_path: b for b in self.blocks}
+
+        def inspect(node, path, owner):
+            for child, tag, here, _ in _children(node, path):
+                enclosing = by_path.get(here, owner)
+                if tag in _EMBEDDED:
+                    self.issue(
+                        f"Embedded Word content ({tag}) requires native review.",
+                        enclosing,
+                        "UNSUPPORTED_EMBEDDED_CONTENT",
+                        target=here,
+                    )
+                elif len(child):
+                    inspect(child, here, enclosing)
+
+        inspect(body, body_path, None)
+
+    def result(self, limits, counts):
         if self.effective_version and self.policy is None:
             self.issue(
                 "The source profile must declare an effective-content policy.",
@@ -491,6 +570,7 @@ class _Reader:
                 supported_regions=tuple(p for p in paths if p not in self.unsupported),
                 unsupported_regions=tuple(sorted(self.unsupported)),
                 mandatory_sections_found=self.mandatory_found,
+                docx_structure=counts if self.effective_version else None,
                 mapped_columns=(),
                 unmapped_columns=(),
             ),
@@ -524,4 +604,7 @@ def parse_docx(
             reader.issue(f"Unsupported main document content ({tag}).", block)
     if reader.policy:
         reader.review_styles(document, body)
-    return reader.result(limits)
+    reader.review_identities()
+    counts = reader.count_structure(body)
+    reader.review_embedded_content(body, f"{root_path}/w:body")
+    return reader.result(limits, counts)

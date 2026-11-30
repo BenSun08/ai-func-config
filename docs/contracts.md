@@ -86,7 +86,12 @@ cell evidence and a `PARSE_INCOMPLETE` issue.
 For DOCX, `docx-effective-v2` records the explicit profile policy in
 `ParseResult.effective_content_policy`. Use the configuration heading's block ID
 with `effective_configuration_body` to read a resolved unit. The full raw body
-retains the deleted and unresolved evidence. [DOCX profile and feature support](docx-profile.md)
+retains the deleted and unresolved evidence. The optional
+`completeness.docx_structure` records the native function and configuration
+heading counts and the extracted unit count. Earlier reports can omit it.
+A complete report requires matching configuration counts. The extracted count
+must match the serialized units even on an incomplete report.
+[DOCX profile and feature support](docx-profile.md)
 
 ## Values, issues and evidence
 

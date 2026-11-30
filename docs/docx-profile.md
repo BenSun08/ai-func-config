@@ -79,3 +79,59 @@ The pinned T04.1 profile and hierarchy JSON replay with `docx-structure-v1`.
 All structural blocks retain their original `UNRESOLVED` status. Tracked
 wrappers and ambiguous body content yield blocking structural issues. Use v2
 for a profile that declares an effective-content policy.
+
+## Structural loss and identity conflicts
+
+The effective parser records source function headings, source configuration
+headings and extracted configuration units in `completeness.docx_structure`.
+It counts the declared heading styles in the main Word body before comparing
+them with the mapped units. This includes physical headings inside revision
+wrappers. Cell paragraphs, text-box paragraphs and inline paragraphs cannot
+create configuration boundaries. A count mismatch raises
+`CONFIGURATION_COUNT_MISMATCH`. Equal counts can still contain a duplicate.
+
+Each occurrence of an ambiguous catalog identity gets a blocking
+`DUPLICATE_CONFIG_ID` issue at its own heading. Conflicts include a repeated
+revision ID, repeated configuration ID and revision pair, multiple owners of
+one configuration, or two definitions explicitly declaring the same
+configuration ID `active` (case-insensitive). Both bodies stay in source
+order for inspection. Distinct revisions may coexist. An omitted lifecycle
+remains unknown. Neither heading order nor dates select a winner.
+
+A drawing, legacy picture/text box, embedded object or imported content
+chunk in the body produces `UNSUPPORTED_EMBEDDED_CONTENT`. Its resolution
+target locates the outer opaque element. The evidence ID cites the enclosing
+source block, including its table and cell when applicable. The importer
+retains available Word text for review. Embedded payloads require native
+inspection. Content uncertainty at such a boundary blocks the effective import.
+
+### Extraction completeness report and visual review
+
+Reviewed the [synthetic loss fixture](../tests/fixtures/docx/structural-loss.docx)
+with the [E21 profile](../tests/fixtures/docx/e21.profile.json). Its SHA-256 is
+`567f0504701a71e65094e7e49784bebca232a6886f13c2f6698bd3d236656a0f`.
+The independent inventory uses native paragraph positions in
+`word/document.xml` and the rendered heading labels. The integration test
+compares them with the parser's counts, revision IDs and body evidence.
+
+| Native body paragraph | Function | Configuration heading | Extracted result |
+| --- | --- | --- | --- |
+| 3 | Beacon | Pulsed output | BEACON-PULSE-R2, 15 body blocks, duplicate |
+| 7 | Beacon | Pulsed output | BEACON-PULSE-R2, 2 body blocks, duplicate |
+| 10 | Beacon | Unmapped bench mode | Mapping issue. Its following clause remains unassigned. |
+| 12 | Beacon | Earlier pulse | BEACON-PULSE-R1, 1 body block, historical |
+| 15 | Latch | Latched output | LATCH-HOLD-R3, 1 body block |
+
+**Result.** Nine styled headings comprise one category, two functions, five
+configuration headings and one body subheading. Extraction retained four
+mapped occurrences across three distinct revision IDs and 28 source blocks.
+The import is incomplete. Its six blocking issues cite the two duplicate
+headings, the unmapped heading, the heading-count mismatch, the unsupported
+paragraph and its embedded picture at `w:p[9]/w:r[1]/w:pict[1]`.
+
+**Visual review.** On the single LibreOffice-rendered page, the repeated
+heading starts a separate body and the yellow text box reads “Wait for amber.”
+The nested North/South table stays under the first occurrence. “West” and
+“pulse twice” are visibly struck and remain deleted in the raw extraction.
+The renderer omitted the wrapped insertion “Wait for the return signal.”
+The native `w:body/w:ins/w:p` and the first unit's raw body both contain it.

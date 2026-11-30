@@ -473,6 +473,12 @@ class ValidationReport(VersionedModel):
         return self
 
 
+class DocxStructureCounts(DomainModel):
+    source_function_headings: Annotated[int, Field(ge=0)]
+    source_configuration_headings: Annotated[int, Field(ge=0)]
+    extracted_configuration_units: Annotated[int, Field(ge=0)]
+
+
 class Completeness(DomainModel):
     complete: bool
     supported_regions: tuple[str, ...]
@@ -480,9 +486,17 @@ class Completeness(DomainModel):
     mapped_columns: tuple[str, ...]
     unmapped_columns: tuple[str, ...]
     mandatory_sections_found: bool
+    docx_structure: DocxStructureCounts | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def incomplete_regions(self) -> Self:
+        counts = self.docx_structure
+        if (
+            self.complete
+            and counts
+            and counts.source_configuration_headings != counts.extracted_configuration_units
+        ):
+            raise ValueError("Missing or extra DOCX configuration units cannot be complete")
         if self.complete and (
             self.unsupported_regions or self.unmapped_columns or not self.mandatory_sections_found
         ):
@@ -548,6 +562,9 @@ class ParseResult(VersionedModel):
         from busconfig.domain.invariants import validate_source_ids
 
         validate_source_ids([self.document], list(self.source_blocks), list(self.assertions))
+        counts = self.completeness.docx_structure
+        if counts and counts.extracted_configuration_units != len(self.configurations):
+            raise ValueError("DOCX extraction count must match the reported configuration units")
         if self.configurations:
             positions = {
                 b.block_id: i

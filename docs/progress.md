@@ -3,10 +3,49 @@
 Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
 Current milestone: M1 (deterministic baseline)
-Current subtask: T04.2, resolve effective DOCX content explicitly
+Current subtask: T04.3, detect DOCX structural loss
 Status: verified locally on `codex/t03-3-ingestion-guards`
 Verified date: 2026-11-30 (Asia/Shanghai)
-Next subtask: T04.3, detect structural loss
+Next subtask: T05.1, make the attribute table precise
+
+## T04.3 — DOCX extraction completeness and structural loss
+
+The [extraction report and visual review](docx-profile.md#extraction-completeness-report-and-visual-review)
+reconciles five source configuration headings with four mapped occurrences in
+the synthetic fixture. Two occurrences claim the same revision. The unmapped
+heading, its unassigned clause, both conflicting bodies, and the unsupported
+text box retain native evidence. The import is incomplete.
+
+| Files changed | Purpose |
+| --- | --- |
+| `src/busconfig/ingest/docx_parser.py` | Count physical headings independently of extraction, report each conflicting identity and locate opaque embedded regions. |
+| `src/busconfig/domain/contracts.py`, `docs/contracts.md` | Record optional DOCX counts, validate unit totals on deserialization and support earlier reports. |
+| `tests/integration/test_docx_parser.py`, `tests/fixtures/docx/structural-loss.docx` | Exercise both named outcomes, compare native headings and ordered units with a hand-counted inventory, and verify replay and identity conflicts. |
+| `docs/docx-profile.md`, `docs/progress.md` | Record the reviewable fixture results, visual evidence, verification and next subtask. |
+
+### Commands and observed results
+
+All uv commands used `UV_CACHE_DIR=/tmp/busconfig-uv-cache`.
+
+| Command or check | Observed result |
+| --- | --- |
+| `git status --short --branch`, `git diff --stat`, `git diff --cached --stat`, `git log -3 --oneline` | Started at `b52ad25` on the existing branch. Only the pre-existing root `.DS_Store` edit was present. |
+| `uv run pytest tests/integration/test_docx_parser.py -k 'duplicate_config_id_is_reported or unknown_embedded_content_is_reported' -q --tb=short` before runtime edits | 2 failed, 34 deselected. No issue cited the duplicate headings. The nested paragraph's generic warning supplied neither object's review target. |
+| Focused DOCX runs with `-k structural_loss_matches_native` and `-k identity_conflicts` before runtime edits | The fixture had no count receipt. All four catalog conflicts incorrectly returned a complete result. |
+| `uv run pytest tests/integration/test_docx_parser.py -q` after the initial change | 40 passed, 1 failed. The ownership fixture reuses a stable ID across two functions and three source headings including its historical revision. Corrected the test to check the exact affected headings. |
+| Focused DOCX run with `-k structural_counts_survive` | Reproduced acceptance of inconsistent serialized counts before adding the contract validators. |
+| Documents skill `render_docx.py tests/fixtures/docx/structural-loss.docx --output_dir /private/tmp/busconfig-t043-render` | Located the helper at the skill root after an initial path lookup failed. Inspected the single rendered page. The two duplicate headings and yellow text box were visible. |
+| `.venv/bin/python -` with ZipFile/lxml and `uv run python -` with the parser | Native inventory confirmed the heading positions and wrapped insertion. Parse returned 28 blocks, four mapped occurrences and six blockers. `shasum -a 256 tests/fixtures/docx/structural-loss.docx` produced the digest in the report. |
+| `uv run pytest tests/integration/test_docx_parser.py -q` | 42 passed, including both named cases, nested tables, E21 and the pinned structural-v1 replay. |
+| `uv run pytest tests/unit -q`, `uv run pytest tests/integration -q`, `uv run pytest -q` | 115 unit, 86 integration and 257 full-suite tests passed. |
+| `uv run ruff check .`, `uv run ruff format --check src synthetic evals tests` | Lint passed. After formatting the final fixture-test edit, all 24 Python files passed format checking. |
+| `git diff --check`, `git diff --cached --stat`, scoped `git diff --cached`, `git diff --cached --check` | Reviewed staged scope, code, fixture, report and whitespace before committing locally. |
+
+**Handoff.** No T04.3 blockers. The counts cover declared heading levels in
+the main body. Embedded content stays opaque and the visual renderer can omit
+tracked paragraphs. The existing v1 structural receipt still replays. Earlier
+v2 reports without counts need a fresh parse for this audit. T05.1 owns typed
+attribute assertions, the derived wide display and import validation.
 
 ## T04.2 — Explicit DOCX effective content
 
