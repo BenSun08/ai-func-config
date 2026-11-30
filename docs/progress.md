@@ -3,10 +3,50 @@
 Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
 Current milestone: M1 (deterministic baseline)
-Current subtask: T04.3, detect DOCX structural loss
-Status: verified locally on `codex/t03-3-ingestion-guards`
-Verified date: 2026-11-30 (Asia/Shanghai)
-Next subtask: T05.1, make the attribute table precise
+Current subtask: T05.1, make the attribute table precise
+Status: verified locally on `codex/t05-1-configuration-attributes`
+Verified date: 2026-12-01 (Asia/Shanghai)
+Next subtask: T05.2, turn experience into reviewed rules
+
+## T05.1 — Reviewed configuration attribute import
+
+The [authoring workbook](../templates/configuration_attributes.xlsx) indexes five
+fictional library facts over three configuration revisions. The [import report](attribute-import-example.json)
+records three definitions, both input hashes, workbook row cells, native DOCX
+blocks and zero issues. E22 produces a blocker with the edited row and the
+contradictory source block. Duplicate keys have no winner. Current effective
+Word text can belong to a historical catalog revision, so the assertion carries
+the revision lifecycle separately.
+
+| Changed files | Purpose |
+| --- | --- |
+| `src/busconfig/knowledge/__init__.py`, `src/busconfig/knowledge/compiler.py` | Add the attribute import entry point, typed records and draft report. Verify each assertion against the exact owner, revision, scoped native field and review attribution. |
+| `config/layouts/mica-function-library-v1.json` | Map the existing synthetic library headings to catalog identities using T04's effective parser. |
+| `templates/configuration_attributes.xlsx` | Provide editable normalized definitions and facts plus a formula-derived wide display. |
+| `tests/unit/test_knowledge_compiler.py` | Cover E22, owner/revision validation, the actual template, duplicate rows, types, units, scopes, source identity and review. |
+| `docs/knowledge-authoring.md`, `docs/attribute-import-example.json`, `docs/progress.md` | Document the authoring contract, reproducible example, observed checks and handoff. |
+
+### Commands and observed results
+
+All uv commands used `UV_CACHE_DIR=/tmp/busconfig-uv-cache`.
+
+| Command or check | Observed result |
+| --- | --- |
+| `git status --short --branch`, `git diff --stat`, `git diff --cached --stat`, `git log -5 --oneline --decorate` | Started on main at `9c4ba70` with only the existing root `.DS_Store` edit. Created the local task branch with `git switch -c codex/t05-1-configuration-attributes`. |
+| `uv run pytest tests/unit/test_knowledge_compiler.py -k 'attribute_body_disagreement or config_owner_and_revision' -q --tb=short` | RED twice. Six cases reached the missing importer. With an empty report implementation all six then specifically failed because the draft was unblocked. |
+| Focused compiler runs with `-k 'not template'`, `-k template`, `-k scoped_typed`, `-k distinct_ids` and `-k historical_library` | First 21 import checks passed, then the native template passed. Later RED checks exposed two incorrect unit acceptances, one unsupported explicit dimensionless label, a document ID collision, and missing catalog identity/lifecycle in the assertion. |
+| `uv run pytest tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py -q` | Exit 4, missing T05.2 test file, zero tests collected. Ran the T05.1 test file separately. `uv run busconfig --help` lists only `doctor`; the knowledge CLI is assigned to T05.3. |
+| Bundled Node, `/private/tmp/busconfig-t051/build.mjs` and `/private/tmp/busconfig-t051/check-view.mjs` | Rendered and inspected all three sheets. Reloaded the saved workbook in the artifact engine and verified FALSE, numeric zero, an edited TRUE and duplicate detection. Native Excel interaction was not tested. |
+| `uv run python -` with the code in [the authoring guide](knowledge-authoring.md#reproduce-the-example-import), then `cmp - docs/attribute-import-example.json` on replay | Produced the checked-in report and verified byte-for-byte replay. |
+| `uv run pytest tests/unit/test_knowledge_compiler.py -q`, `uv run pytest tests/unit -q`, `uv run pytest tests/integration -q`, `uv run pytest -q` | 36 attribute tests, 151 unit tests, 86 integration tests and 293 full-suite tests passed on the final code. |
+| `uv run ruff check .`, `uv run ruff format --check src synthetic evals tests`, `git diff --cached --check` and scoped staged diff review | Lint passed, all 27 Python files passed format checking and the staged diff passed whitespace checking. Reviewed the eight task files; the existing root `.DS_Store` edit remained unstaged. |
+
+**Handoff.** No T05.1 blockers. The importer corroborates structured two-cell
+fields under an explicit effective-content policy. Free-prose verification
+and richer applicability require further work. A clean attribute report is
+one input to the subsequent release gate. The next subtask is T05.2, with
+reviewed experience rules, restricted predicates and unknown applicability.
+Snapshot compilation and the knowledge CLI belong to T05.3.
 
 ## T04.3 — DOCX extraction completeness and structural loss
 

@@ -1,0 +1,420 @@
+{
+  "schema_version": "1.0",
+  "workbook": {
+    "schema_version": "1.0",
+    "document_id": "example-attributes",
+    "role": "attributes",
+    "business_revision": "MICA-K1",
+    "byte_hash": "sha256:5be13d31bef2fcd0abd6334eb9641ad9479c168b53eb9fc4679aac8b18244aad",
+    "original_path": "templates/configuration_attributes.xlsx",
+    "layout_profile": "config-attributes-v1",
+    "parser_version": "attributes-v1"
+  },
+  "library": {
+    "schema_version": "1.0",
+    "document_id": "example-function-library",
+    "role": "function-library",
+    "business_revision": "MICA-K1",
+    "byte_hash": "sha256:27c16921215ce6853fb329665de4f2b2adf55b6d52f374630f9ce526893cab80",
+    "original_path": "tests/fixtures/anchors/knowledge/function-library.docx",
+    "layout_profile": "mica-function-library-v1",
+    "parser_version": "docx-effective-v2"
+  },
+  "definitions": [
+    {
+      "schema_version": "1.0",
+      "attribute_code": "mechanism",
+      "value_type": "ENUM",
+      "unit": null,
+      "domain": [
+        "momentary",
+        "latching"
+      ],
+      "applicability_predicate": "always",
+      "comparison_operator": "EQ",
+      "decision_role": "REQUIRED_CONDITION",
+      "order_evidence_hints": "Switch schedule",
+      "definition_evidence": "Mica beacon mechanism field",
+      "missing_policy": "UNKNOWN"
+    },
+    {
+      "schema_version": "1.0",
+      "attribute_code": "resets_on_clear",
+      "value_type": "BOOLEAN",
+      "unit": null,
+      "domain": null,
+      "applicability_predicate": "always",
+      "comparison_operator": "EQ",
+      "decision_role": "REQUIRED_CONDITION",
+      "order_evidence_hints": "Clear input logic",
+      "definition_evidence": "Mica beacon reset field",
+      "missing_policy": "UNKNOWN"
+    },
+    {
+      "schema_version": "1.0",
+      "attribute_code": "emit_delay_ms",
+      "value_type": "INTEGER",
+      "unit": "ms",
+      "domain": null,
+      "applicability_predicate": "always",
+      "comparison_operator": "EQ",
+      "decision_role": "REQUIRED_CONDITION",
+      "order_evidence_hints": "Request timing",
+      "definition_evidence": "Mica request delay field in milliseconds",
+      "missing_policy": "UNKNOWN"
+    }
+  ],
+  "assertions": [
+    {
+      "configuration_id": "GLINT",
+      "config_revision_id": "GLINT.1",
+      "revision": "1",
+      "lifecycle": null,
+      "value_state": "KNOWN",
+      "value": "momentary",
+      "evidence_ids": [
+        "SRC-bc092091f49e11be90033ac9aa985b934e5d75c10b46360e69aee73bfd28df8d"
+      ],
+      "review_state": "CONFIRMED",
+      "schema_version": "1.0",
+      "function_id": "F-BEACON",
+      "attribute_code": "mechanism",
+      "scope": "configuration",
+      "unit": null,
+      "reviewer": "Mica demo reviewer",
+      "body_block": {
+        "schema_version": "1.0",
+        "block_id": "SRC-bc092091f49e11be90033ac9aa985b934e5d75c10b46360e69aee73bfd28df8d",
+        "document_id": "example-function-library",
+        "document_hash": "sha256:27c16921215ce6853fb329665de4f2b2adf55b6d52f374630f9ce526893cab80",
+        "locator": {
+          "kind": "docx",
+          "heading_path": [
+            "F-BEACON — Aisle and desk beacons",
+            "GLINT.1"
+          ],
+          "block_index": 60,
+          "xml_path": "/word/document.xml#/w:document/w:body/w:tbl[5]/w:tr[3]/w:tc[2]/w:p[1]",
+          "table_path": [
+            4
+          ],
+          "cell": [
+            2,
+            1
+          ],
+          "text_span": {
+            "start": 0,
+            "end": 9
+          }
+        },
+        "raw_text": "momentary",
+        "effective_status": "CURRENT",
+        "formatting": {
+          "kind": "paragraph"
+        }
+      },
+      "sheet_locator": {
+        "kind": "xlsx",
+        "sheet": "ConfigAttributes",
+        "cells": [
+          "A2",
+          "B2",
+          "C2",
+          "D2",
+          "E2",
+          "F2",
+          "G2",
+          "H2",
+          "I2",
+          "J2",
+          "K2",
+          "L2",
+          "M2",
+          "N2"
+        ],
+        "text_span": null
+      }
+    },
+    {
+      "configuration_id": "GLINT",
+      "config_revision_id": "GLINT.1",
+      "revision": "1",
+      "lifecycle": null,
+      "value_state": "KNOWN",
+      "value": false,
+      "evidence_ids": [
+        "SRC-d946526ee9915ab9b742cbb27b984038ce9e23e14dc904d93eaee97e84ddd925"
+      ],
+      "review_state": "CONFIRMED",
+      "schema_version": "1.0",
+      "function_id": "F-BEACON",
+      "attribute_code": "resets_on_clear",
+      "scope": "configuration",
+      "unit": null,
+      "reviewer": "Mica demo reviewer",
+      "body_block": {
+        "schema_version": "1.0",
+        "block_id": "SRC-d946526ee9915ab9b742cbb27b984038ce9e23e14dc904d93eaee97e84ddd925",
+        "document_id": "example-function-library",
+        "document_hash": "sha256:27c16921215ce6853fb329665de4f2b2adf55b6d52f374630f9ce526893cab80",
+        "locator": {
+          "kind": "docx",
+          "heading_path": [
+            "F-BEACON — Aisle and desk beacons",
+            "GLINT.1"
+          ],
+          "block_index": 62,
+          "xml_path": "/word/document.xml#/w:document/w:body/w:tbl[5]/w:tr[4]/w:tc[2]/w:p[1]",
+          "table_path": [
+            4
+          ],
+          "cell": [
+            3,
+            1
+          ],
+          "text_span": {
+            "start": 0,
+            "end": 5
+          }
+        },
+        "raw_text": "False",
+        "effective_status": "CURRENT",
+        "formatting": {
+          "kind": "paragraph"
+        }
+      },
+      "sheet_locator": {
+        "kind": "xlsx",
+        "sheet": "ConfigAttributes",
+        "cells": [
+          "A3",
+          "B3",
+          "C3",
+          "D3",
+          "E3",
+          "F3",
+          "G3",
+          "H3",
+          "I3",
+          "J3",
+          "K3",
+          "L3",
+          "M3",
+          "N3"
+        ],
+        "text_span": null
+      }
+    },
+    {
+      "configuration_id": "SHADE",
+      "config_revision_id": "SHADE.1",
+      "revision": "1",
+      "lifecycle": null,
+      "value_state": "KNOWN",
+      "value": "latching",
+      "evidence_ids": [
+        "SRC-6bb56bae4f2e628fc58a69751b63196cd81ea0d258a9d9f20c6062059ca2d906"
+      ],
+      "review_state": "CONFIRMED",
+      "schema_version": "1.0",
+      "function_id": "F-BEACON",
+      "attribute_code": "mechanism",
+      "scope": "configuration",
+      "unit": null,
+      "reviewer": "Mica demo reviewer",
+      "body_block": {
+        "schema_version": "1.0",
+        "block_id": "SRC-6bb56bae4f2e628fc58a69751b63196cd81ea0d258a9d9f20c6062059ca2d906",
+        "document_id": "example-function-library",
+        "document_hash": "sha256:27c16921215ce6853fb329665de4f2b2adf55b6d52f374630f9ce526893cab80",
+        "locator": {
+          "kind": "docx",
+          "heading_path": [
+            "F-BEACON — Aisle and desk beacons",
+            "SHADE.1"
+          ],
+          "block_index": 72,
+          "xml_path": "/word/document.xml#/w:document/w:body/w:tbl[6]/w:tr[3]/w:tc[2]/w:p[1]",
+          "table_path": [
+            5
+          ],
+          "cell": [
+            2,
+            1
+          ],
+          "text_span": {
+            "start": 0,
+            "end": 8
+          }
+        },
+        "raw_text": "latching",
+        "effective_status": "CURRENT",
+        "formatting": {
+          "kind": "paragraph"
+        }
+      },
+      "sheet_locator": {
+        "kind": "xlsx",
+        "sheet": "ConfigAttributes",
+        "cells": [
+          "A4",
+          "B4",
+          "C4",
+          "D4",
+          "E4",
+          "F4",
+          "G4",
+          "H4",
+          "I4",
+          "J4",
+          "K4",
+          "L4",
+          "M4",
+          "N4"
+        ],
+        "text_span": null
+      }
+    },
+    {
+      "configuration_id": "SHADE",
+      "config_revision_id": "SHADE.1",
+      "revision": "1",
+      "lifecycle": null,
+      "value_state": "KNOWN",
+      "value": true,
+      "evidence_ids": [
+        "SRC-d170a59cb93c8f7b67a3005f8479e0148e786e02e5b60a7fbe1a26b62960becc"
+      ],
+      "review_state": "CONFIRMED",
+      "schema_version": "1.0",
+      "function_id": "F-BEACON",
+      "attribute_code": "resets_on_clear",
+      "scope": "configuration",
+      "unit": null,
+      "reviewer": "Mica demo reviewer",
+      "body_block": {
+        "schema_version": "1.0",
+        "block_id": "SRC-d170a59cb93c8f7b67a3005f8479e0148e786e02e5b60a7fbe1a26b62960becc",
+        "document_id": "example-function-library",
+        "document_hash": "sha256:27c16921215ce6853fb329665de4f2b2adf55b6d52f374630f9ce526893cab80",
+        "locator": {
+          "kind": "docx",
+          "heading_path": [
+            "F-BEACON — Aisle and desk beacons",
+            "SHADE.1"
+          ],
+          "block_index": 74,
+          "xml_path": "/word/document.xml#/w:document/w:body/w:tbl[6]/w:tr[4]/w:tc[2]/w:p[1]",
+          "table_path": [
+            5
+          ],
+          "cell": [
+            3,
+            1
+          ],
+          "text_span": {
+            "start": 0,
+            "end": 4
+          }
+        },
+        "raw_text": "True",
+        "effective_status": "CURRENT",
+        "formatting": {
+          "kind": "paragraph"
+        }
+      },
+      "sheet_locator": {
+        "kind": "xlsx",
+        "sheet": "ConfigAttributes",
+        "cells": [
+          "A5",
+          "B5",
+          "C5",
+          "D5",
+          "E5",
+          "F5",
+          "G5",
+          "H5",
+          "I5",
+          "J5",
+          "K5",
+          "L5",
+          "M5",
+          "N5"
+        ],
+        "text_span": null
+      }
+    },
+    {
+      "configuration_id": "SEND",
+      "config_revision_id": "SEND.1",
+      "revision": "1",
+      "lifecycle": null,
+      "value_state": "KNOWN",
+      "value": 0,
+      "evidence_ids": [
+        "SRC-e5308a53471273766dc6b1f1f307b0370ac55606271f74d142f7e58b8ddbae2a"
+      ],
+      "review_state": "CONFIRMED",
+      "schema_version": "1.0",
+      "function_id": "F-CALL",
+      "attribute_code": "emit_delay_ms",
+      "scope": "configuration",
+      "unit": "ms",
+      "reviewer": "Mica demo reviewer",
+      "body_block": {
+        "schema_version": "1.0",
+        "block_id": "SRC-e5308a53471273766dc6b1f1f307b0370ac55606271f74d142f7e58b8ddbae2a",
+        "document_id": "example-function-library",
+        "document_hash": "sha256:27c16921215ce6853fb329665de4f2b2adf55b6d52f374630f9ce526893cab80",
+        "locator": {
+          "kind": "docx",
+          "heading_path": [
+            "F-CALL — Stop request counter",
+            "SEND.1"
+          ],
+          "block_index": 112,
+          "xml_path": "/word/document.xml#/w:document/w:body/w:tbl[10]/w:tr[3]/w:tc[2]/w:p[1]",
+          "table_path": [
+            9
+          ],
+          "cell": [
+            2,
+            1
+          ],
+          "text_span": {
+            "start": 0,
+            "end": 1
+          }
+        },
+        "raw_text": "0",
+        "effective_status": "CURRENT",
+        "formatting": {
+          "kind": "paragraph"
+        }
+      },
+      "sheet_locator": {
+        "kind": "xlsx",
+        "sheet": "ConfigAttributes",
+        "cells": [
+          "A6",
+          "B6",
+          "C6",
+          "D6",
+          "E6",
+          "F6",
+          "G6",
+          "H6",
+          "I6",
+          "J6",
+          "K6",
+          "L6",
+          "M6",
+          "N6"
+        ],
+        "text_span": null
+      }
+    }
+  ],
+  "issues": []
+}

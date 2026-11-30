@@ -1,0 +1,99 @@
+{
+  "profile_id": "mica-function-library-v1",
+  "role": "function-library",
+  "function_level": 1,
+  "configuration_level": 2,
+  "effective_content_policy": "WORD_FINAL",
+  "functions": {
+    "F-LEVEL — Shelf light level": {
+      "function_id": "F-LEVEL",
+      "configurations": {
+        "LEVEL-A.1": {
+          "configuration_id": "LEVEL-A",
+          "config_revision_id": "LEVEL-A.1",
+          "revision": "1"
+        },
+        "LEVEL-B.1": {
+          "configuration_id": "LEVEL-B",
+          "config_revision_id": "LEVEL-B.1",
+          "revision": "1"
+        },
+        "LEVEL-C.1": {
+          "configuration_id": "LEVEL-C",
+          "config_revision_id": "LEVEL-C.1",
+          "revision": "1"
+        },
+        "LEVEL-D.1": {
+          "configuration_id": "LEVEL-D",
+          "config_revision_id": "LEVEL-D.1",
+          "revision": "1"
+        }
+      }
+    },
+    "F-BEACON — Aisle and desk beacons": {
+      "function_id": "F-BEACON",
+      "configurations": {
+        "GLINT.1": {
+          "configuration_id": "GLINT",
+          "config_revision_id": "GLINT.1",
+          "revision": "1"
+        },
+        "SHADE.1": {
+          "configuration_id": "SHADE",
+          "config_revision_id": "SHADE.1",
+          "revision": "1"
+        }
+      }
+    },
+    "F-TAG — Route tag illumination": {
+      "function_id": "F-TAG",
+      "configurations": {
+        "INK.1": {
+          "configuration_id": "INK",
+          "config_revision_id": "INK.1",
+          "revision": "1"
+        },
+        "INK.2": {
+          "configuration_id": "INK",
+          "config_revision_id": "INK.2",
+          "revision": "2"
+        },
+        "WAX.1": {
+          "configuration_id": "WAX",
+          "config_revision_id": "WAX.1",
+          "revision": "1"
+        }
+      }
+    },
+    "F-CALL — Stop request counter": {
+      "function_id": "F-CALL",
+      "configurations": {
+        "SEND.1": {
+          "configuration_id": "SEND",
+          "config_revision_id": "SEND.1",
+          "revision": "1"
+        },
+        "STORE.1": {
+          "configuration_id": "STORE",
+          "config_revision_id": "STORE.1",
+          "revision": "1"
+        }
+      }
+    },
+    "F-LAMP — Call lamp": {
+      "function_id": "F-LAMP",
+      "configurations": {
+        "PULSE.1": {
+          "configuration_id": "PULSE",
+          "config_revision_id": "PULSE.1",
+          "revision": "1"
+        },
+        "DC.1": {
+          "configuration_id": "DC",
+          "config_revision_id": "DC.1",
+          "revision": "1"
+        }
+      }
+    }
+  }
+}

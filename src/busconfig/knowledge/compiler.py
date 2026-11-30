@@ -1,0 +1,410 @@
+"""Import normalized library attribute assertions. All results are drafts."""
+
+import json
+from collections import Counter, defaultdict
+from decimal import Decimal
+from io import BytesIO
+from typing import Literal
+from zipfile import BadZipFile
+
+from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
+from openpyxl.utils.exceptions import InvalidFileException
+from pydantic import ValidationError
+
+from busconfig.domain.contracts import (
+    ArchiveLimits,
+    AttributeValue,
+    CatalogConfiguration,
+    DomainModel,
+    Identifier,
+    Nonblank,
+    ParseResult,
+    SourceBlock,
+    SourceDocument,
+    ValueState,
+    VersionedModel,
+    XlsxLocator,
+)
+from busconfig.domain.invariants import validate_source_ids
+from busconfig.domain.serialization import canonical_json, reject_duplicate_json_keys
+from busconfig.ingest.file_guard import read_guarded_archive
+
+TYPES = {
+    "BOOLEAN": {"EQ"},
+    "INTEGER": {"EQ", "RANGE_WITHIN"},
+    "DECIMAL": {"EQ", "RANGE_WITHIN"},
+    "ENUM": {"EQ"},
+    "STRING_ID": {"EQ"},
+    "ORDERED_SEQUENCE": {"SEQUENCE_EQUALS"},
+    "SET": {"SET_EQUALS", "SET_CONTAINS"},
+    "BINDING_LIST": {"SET_EQUALS", "SET_CONTAINS"},
+    "BEHAVIOR_REFERENCE": {"EQ"},
+}
+
+
+class AttributeDefinition(VersionedModel):
+    attribute_code: Identifier
+    value_type: str
+    unit: Nonblank | None
+    domain: tuple[str, ...] | None
+    applicability_predicate: Literal["always"]
+    comparison_operator: str
+    decision_role: Literal["REQUIRED_CONDITION", "PREFERENCE", "DISPLAY_ONLY"]
+    order_evidence_hints: Nonblank
+    definition_evidence: Nonblank
+    missing_policy: Literal["UNKNOWN"]
+
+
+class AttributeAssertion(AttributeValue, CatalogConfiguration):
+    schema_version: Literal["1.0"]
+    function_id: Identifier
+    attribute_code: Identifier
+    scope: Identifier
+    unit: Nonblank | None
+    reviewer: Nonblank
+    body_block: SourceBlock
+    sheet_locator: XlsxLocator
+
+
+class ImportIssue(DomainModel):
+    code: str
+    location: str
+    message: str
+    evidence_ids: tuple[Identifier, ...] = ()
+
+
+class AttributeImportReport(VersionedModel):
+    workbook: SourceDocument
+    library: SourceDocument
+    definitions: tuple[AttributeDefinition, ...]
+    assertions: tuple[AttributeAssertion, ...]
+    issues: tuple[ImportIssue, ...]
+
+    @property
+    def blocked(self) -> bool:
+        return bool(self.issues)
+
+
+COLUMNS = (
+    "function_id",
+    "config_revision_id",
+    "attribute_code",
+    "scope",
+    "unit",
+    "value_state",
+    "value",
+    "review_state",
+    "reviewer",
+    "document_id",
+    "document_revision",
+    "document_hash",
+    "source_path",
+    "schema_version",
+)
+
+
+class _Invalid(ValueError):
+    def __init__(self, code, message, evidence=()):
+        self.code = code
+        self.evidence = evidence
+        super().__init__(message)
+
+
+def _rows(book, name, columns, issues):
+    if name not in book.sheetnames:
+        raise _Invalid("INVALID_SHEET", f"Missing {name}")
+    # Dimension hints can understate the actual rows after spreadsheet edits.
+    book[name].reset_dimensions()
+    rows = book[name].iter_rows()
+    header = [c.value for c in next(rows, ())]
+    if len(header) != len(columns) or set(header) != set(columns):
+        raise _Invalid("INVALID_HEADERS", f"{name} requires each named column exactly once")
+    records = []
+    for number, cells in enumerate(rows, 2):
+        if all(c.value is None for c in cells):
+            continue
+        if len(cells) > len(header):
+            raise _Invalid("INVALID_HEADERS", f"Extra data outside {name} header at row {number}")
+        row = dict.fromkeys(header)
+        row.update((h, c.value) for h, c in zip(header, cells))
+        unsafe = any(c.data_type in {"f", "e"} for c in cells)
+        records.append((number, row, unsafe))
+    if not records:
+        issues.append(ImportIssue(code="EMPTY_SHEET", location=name, message="No authoring rows"))
+    return records
+
+
+def _definition(row):
+    raw = row["domain"]
+    if raw is not None:
+        domain = json.loads(raw)
+        if not isinstance(domain, list) or not all(
+            isinstance(v, str) and v.strip() for v in domain
+        ):
+            raise ValueError("domain requires a JSON array of enum names")
+        row = dict(row, domain=tuple(domain))
+    d = AttributeDefinition(**row)
+    if d.comparison_operator not in TYPES.get(d.value_type, ()):
+        raise ValueError("Unsupported comparison for this value type")
+    if d.unit is not None and d.value_type not in {"INTEGER", "DECIMAL"}:
+        raise ValueError("Only numeric definitions may declare a unit")
+    if d.value_type == "ENUM":
+        if not d.domain or len(d.domain) != len(set(d.domain)):
+            raise ValueError("An enum needs distinct domain members")
+    elif d.domain is not None:
+        raise ValueError("Explicit domain lists are supported for enums only")
+    return d
+
+
+def _representable_decimal(text):
+    number = float(text)
+    if Decimal(str(number)) != Decimal(text):
+        raise ValueError("Decimal exceeds the precision of the attribute value contract")
+    return number
+
+
+def _typed(value, definition, *, native_text=False):
+    kind = definition.value_type
+    if native_text and kind == "BOOLEAN" and value in ("True", "False", "true", "false"):
+        value = value.lower() == "true"
+    elif native_text and kind in ("INTEGER", "DECIMAL"):
+        value = json.loads(value, parse_float=_representable_decimal)
+    if kind in {"ORDERED_SEQUENCE", "SET", "BINDING_LIST"}:
+        reject_duplicate_json_keys(value)
+        value = json.loads(value, parse_float=_representable_decimal)
+        if not isinstance(value, list) or any(item is None for item in value):
+            raise ValueError("A JSON array of non-null members is required")
+        if kind == "BINDING_LIST" and not all(isinstance(v, dict) and v for v in value):
+            raise ValueError("Each binding must preserve its named associations")
+        if kind != "ORDERED_SEQUENCE":
+            if len({canonical_json(item) for item in value}) != len(value):
+                raise ValueError("Set members must be unique")
+            value.sort(key=canonical_json)
+        return value
+    if kind == "BOOLEAN":
+        valid = type(value) is bool
+    elif kind == "INTEGER":
+        valid = type(value) is int
+    elif kind == "DECIMAL":
+        valid = type(value) in (int, float)
+    else:
+        valid = isinstance(value, str) and bool(value.strip())
+        if definition.domain:
+            valid = valid and value in definition.domain
+    if not valid:
+        raise ValueError(f"Value does not match {kind}")
+    return value
+
+
+def _body_fact(body, row, definition):
+    # A simple two-cell library row binds a scoped field label to one value.
+    # Taking only the cited text could corroborate an unrelated equal value.
+    label = row["attribute_code"]
+    if "/" in label or not isinstance(row["scope"], str) or "/" in row["scope"]:
+        raise ValueError("A scope and an attribute code must be separate identifiers")
+    if row["scope"] != "configuration":
+        label = f"{row['scope']}/{label}"
+    cells = defaultdict(lambda: defaultdict(list))
+    for block in body:
+        loc = block.locator
+        if loc.cell is not None:
+            r, c = loc.cell
+            cells[loc.table_path, r][c].append(block)
+    matches = [
+        pair
+        for pair in cells.values()
+        if any(b.raw_text.partition(" [")[0] == label for b in pair[0])
+    ]
+    if len(matches) == 1:
+        pair = matches[0]
+        if set(pair) == {0, 1} and len(pair[0]) == len(pair[1]) == 1:
+            field = pair[0][0].raw_text
+            if definition.value_type in {"INTEGER", "DECIMAL"}:
+                # A native suffix (emit_delay_ms) or an explicit unit (ratio [1])
+                # attests the unit independently of the two workbook columns.
+                unit = definition.unit
+                if field != f"{label} [{unit or '1'}]" and not (
+                    unit and field == label and label.endswith("_" + unit)
+                ):
+                    raise _Invalid(
+                        "BODY_UNIT_MISMATCH",
+                        "Unit differs from the native field",
+                        (pair[0][0].block_id,),
+                    )
+            elif field != label:
+                raise ValueError("Expected the exact native field label")
+            block = pair[1][0]
+            if block.locator.xml_path == row["source_path"]:
+                return block
+    raise _Invalid("BODY_SOURCE_UNRESOLVED", "Expected one exact scoped library field and locator")
+
+
+def _assertion(row, index, definitions, units, library, bodies):
+    unit = units.get(row["config_revision_id"])
+    if unit is None or unit.function_id != row["function_id"]:
+        raise _Invalid("CONFIG_OWNER_OR_REVISION_INVALID", "Supply the library owner and revision")
+    d = definitions.get(row["attribute_code"])
+    if d is None or d.unit != row["unit"]:
+        raise ValueError("Unknown attribute or unit differs from its definition")
+    if row["review_state"] != "CONFIRMED" or row["value_state"] == "CONFLICT":
+        raise _Invalid("ATTRIBUTE_REVIEW_REQUIRED", "Review the attribute and resolve conflicts")
+    doc = library.document
+    if (row["document_id"], row["document_revision"], row["document_hash"]) != (
+        doc.document_id,
+        doc.business_revision,
+        doc.byte_hash,
+    ):
+        raise _Invalid("LIBRARY_SOURCE_MISMATCH", "Cite the pinned library ID, revision and hash")
+    if unit.config_revision_id not in bodies:
+        bodies[unit.config_revision_id] = library.effective_configuration_body(
+            unit.configuration_heading_id
+        )
+    block = _body_fact(bodies[unit.config_revision_id], row, d)
+    state = ValueState(row["value_state"])
+    value = row["value"]
+    if state == ValueState.KNOWN:
+        value = _typed(value, d)
+        expected = _typed(block.raw_text, d, native_text=True)
+        matches = (
+            value == expected
+            if d.value_type == "DECIMAL"
+            else canonical_json(value) == canonical_json(expected)
+        )
+    else:
+        if value is not None:
+            raise ValueError("Only KNOWN can carry a value")
+        matches = (
+            block.raw_text in {"", "MISSING"}
+            if state == ValueState.MISSING
+            else block.raw_text == "NOT_APPLICABLE"
+        )
+    if not matches:
+        raise _Invalid(
+            "ATTRIBUTE_BODY_DISAGREEMENT",
+            "Indexed value differs from effective body",
+            (block.block_id,),
+        )
+    return AttributeAssertion(
+        schema_version=row["schema_version"],
+        function_id=unit.function_id,
+        config_revision_id=unit.config_revision_id,
+        configuration_id=unit.configuration_id,
+        revision=unit.revision,
+        lifecycle=unit.lifecycle,
+        attribute_code=d.attribute_code,
+        unit=d.unit,
+        scope=row["scope"],
+        value_state=state,
+        value=value,
+        reviewer=row["reviewer"],
+        review_state=row["review_state"],
+        evidence_ids=(block.block_id,),
+        body_block=block,
+        sheet_locator=XlsxLocator(
+            sheet="ConfigAttributes",
+            cells=tuple(f"{get_column_letter(col)}{index}" for col in range(1, len(COLUMNS) + 1)),
+        ),
+    )
+
+
+def _validated_rows(records, key_fields, sheet, validate, issues):
+    # Count before validation so even a malformed duplicate cannot select a winner.
+    def key(row):
+        return tuple(row[field] for field in key_fields)
+
+    counts = Counter(key(row) for _, row, _ in records)
+    accepted = []
+    for index, row, unsafe in records:
+        try:
+            if counts[key(row)] > 1:
+                raise _Invalid("DUPLICATE_ATTRIBUTE", "Each attribute key must be unique")
+            if unsafe:
+                raise ValueError("Formulas and error cells are unsupported in authoring rows")
+            accepted.append(validate(row, index))
+        except (ValueError, TypeError, RecursionError) as exc:
+            code = exc.code if isinstance(exc, _Invalid) else "INVALID_ATTRIBUTE_ROW"
+            evidence = exc.evidence if isinstance(exc, _Invalid) else ()
+            message = (
+                "Invalid fields: " + ", ".join(".".join(map(str, e["loc"])) for e in exc.errors())
+                if isinstance(exc, ValidationError)
+                else str(exc)
+            )
+            issues.append(
+                ImportIssue(
+                    code=code, location=f"{sheet}!{index}", message=message, evidence_ids=evidence
+                )
+            )
+    return accepted
+
+
+def import_attributes(workbook: SourceDocument, library: ParseResult) -> AttributeImportReport:
+    """Validate the attribute portion of a draft. Never publishes or changes order facts."""
+    issues = []
+    definitions = []
+    assertions = []
+    try:
+        if (workbook.role, workbook.layout_profile, workbook.parser_version) != (
+            "attributes",
+            "config-attributes-v1",
+            "attributes-v1",
+        ):
+            raise _Invalid("ATTRIBUTE_PROFILE_INVALID", "Expected the v1 attribute import profile")
+        if (
+            library.document.role != "function-library"
+            or not library.completeness.complete
+            or library.effective_content_policy != "WORD_FINAL"
+            or any(issue.severity == "BLOCKING" for issue in library.issues)
+        ):
+            raise _Invalid("LIBRARY_UNRESOLVED", "Supply a complete effective function library")
+        validate_source_ids([workbook, library.document], list(library.source_blocks))
+        units = {u.config_revision_id: u for u in library.configurations}
+        if len(units) != len(library.configurations):
+            raise _Invalid("LIBRARY_UNRESOLVED", "Ambiguous configuration revision")
+        data = read_guarded_archive(workbook, ArchiveLimits())
+        book = load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
+        try:
+            rows = _rows(book, "AttributeDefinitions", AttributeDefinition.model_fields, issues)
+            definitions = _validated_rows(
+                rows,
+                ("attribute_code",),
+                "AttributeDefinitions",
+                lambda row, index: _definition(row),
+                issues,
+            )
+            by_code = {d.attribute_code: d for d in definitions}
+            rows = _rows(book, "ConfigAttributes", COLUMNS, issues)
+            bodies = {}
+            assertions = _validated_rows(
+                rows,
+                ("config_revision_id", "attribute_code", "scope"),
+                "ConfigAttributes",
+                lambda row, index: _assertion(row, index, by_code, units, library, bodies),
+                issues,
+            )
+        finally:
+            book.close()
+    except (
+        BadZipFile,
+        InvalidFileException,
+        KeyError,
+        OSError,
+        SyntaxError,
+        IndexError,
+        TypeError,
+        ValueError,
+    ) as exc:
+        issues.append(
+            ImportIssue(
+                code=getattr(exc, "code", "ATTRIBUTE_IMPORT_INVALID"),
+                location=workbook.document_id,
+                message=str(exc),
+            )
+        )
+    return AttributeImportReport(
+        workbook=workbook,
+        library=library.document,
+        definitions=tuple(definitions),
+        assertions=tuple(assertions),
+        issues=tuple(issues),
+    )
