@@ -60,6 +60,29 @@ an optional catalog function reference; they never add selection keys.
   must include previously registered records when checking reuse across imports;
   this function is not a durable global ID registry.
 
+### Native archive imports
+
+`parse_xlsx(source, profile, *, limits=ArchiveLimits(), previous_results=())`
+reads one local source. For a multi-document import, pass the previously accepted
+parse results in the same identity namespace. The parser validates document,
+block and assertion IDs together before returning the new result. Independent
+replay can use the two-argument call.
+
+The shared `read_guarded_archive(source, limits)` verifies the pinned hash and
+checks the ZIP directory before opening members. The default inclusive limits
+are 16 MiB of input, 2,048 members and 64 MiB of total expanded data. Stored
+and deflated entries are supported. Ambiguous or unsafe paths, symlink entries,
+duplicate paths, encryption and unsupported ZIP methods are rejected. A bounded
+read verifies each member's declared size and CRC before the parser receives
+the original bytes. Archive entries are never extracted to disk.
+
+Complete and partial results serialize the effective `archive_limits`. A report
+written before T03.3 may omit this field, in which case the limits are unknown.
+`ArchiveGuardError` exposes the rejection code, effective limits and offending
+member when available. Identity conflicts retain the existing `SourceIdentityError`.
+An unmapped header in a readable workbook yields a partial result with native
+cell evidence and a `PARSE_INCOMPLETE` issue.
+
 ## Values, issues and evidence
 
 Facts use exactly `KNOWN`, `MISSING`, `NOT_APPLICABLE`, and `CONFLICT`. `KNOWN`

@@ -3,10 +3,51 @@
 Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
 Current milestone: M1 (deterministic baseline)
-Current subtask: T03.2, spreadsheet value and formula rules
-Status: verified locally on `codex/t03-2-xlsx-values`
+Current subtask: T03.3, partial ingestion and shared archive guards
+Status: verified locally on `codex/t03-3-ingestion-guards`
 Verified date: 2026-11-30 (Asia/Shanghai)
-Next subtask: T03.3, partial ingestion and shared archive guards
+Next subtask: T04.1, preserve DOCX heading and table hierarchy
+
+## T03.3 — Partial ingestion and shared archive guards
+
+| Files changed | Behavior |
+| --- | --- |
+| `src/busconfig/ingest/file_guard.py` | Bound the local read, verify the pinned hash, preflight every ZIP directory entry, then check member sizes and CRCs in bounded reads. |
+| `src/busconfig/ingest/xlsx_parser.py`, `src/busconfig/domain/contracts.py` | Guard each import before workbook decoding, serialize the effective limits on complete and partial results, and check IDs against caller-supplied prior imports. Retain typed errors for rejected input. |
+| `tests/integration/test_xlsx_parser.py` | Cover the four named behaviors, inclusive limits, invalid metadata, malformed native input, cache decoding, shared DOCX guards and older reports. |
+| `tests/fixtures/xlsx/{partial,reordered}/pins.normalized.json`, `tests/fixtures/xlsx/value-rules/{pins,switches}.normalized.json` | Reparsed all four native workbooks and verified that only the effective limits were added to their reports. |
+| `docs/contracts.md`, `docs/progress.md` | Record the import API, defaults, compatibility, verification and next task. |
+
+The unknown-header case added a column to an otherwise fully mapped sheet.
+The issue names `pins!F5`, the unmapped column is `pins!F`, and the parser
+retains the raw text at `pins!F6` as unresolved. The four checked-in reports
+replayed exactly. The [partial pin report](../tests/fixtures/xlsx/partial/pins.normalized.json)
+has seven blocking layout issues. The switch value report has three formula
+issues. The reordered pin and value pin reports are complete.
+
+### Commands and observed results
+
+All uv commands used `UV_CACHE_DIR=/tmp/busconfig-uv-cache`.
+
+| Command | Result |
+| --- | --- |
+| `git status --short --branch --untracked-files=all`, `git log -2 --oneline`, `git switch -c codex/t03-3-ingestion-guards` | Started from T03.2 at `937c5e2`. The pre-existing `.DS_Store` edit is outside the task. |
+| `uv run python -` using ZipFile and read-only openpyxl | Inspected the partial pins workbook (10 members, 19,112 expanded bytes), switch value workbook (9 members, 18,178 bytes) and function-library DOCX directory (17 members, 844,479 bytes). Read the two worksheets' original header and scope rows. |
+| `uv run pytest tests/integration/test_xlsx_parser.py -q --tb=line` before runtime changes | 11 failed, 25 passed. A payload read occurred in all four unsafe-directory cases. The limits API, persisted limits and prior-import argument were missing. The unknown-header test already passed with the existing profile. |
+| Same test file with `-q -k 'inclusive_boundaries or typed_rejection' --tb=line` | Three additional pre-implementation failures. The original non-ZIP and wrong-format inputs raised raw library errors. |
+| `uv run pytest tests/integration/test_xlsx_parser.py -q --tb=line` after initial implementation | 37 passed. Two pinned-report comparisons differed only in the new limits field. Fresh parses matched all historical fields before regenerating the reports. |
+| Same test file with `-q -k invalid_cached_value --tb=line` and `-q -k unrecognized_zip_version --tb=line` | Each check failed first with a library exception. The final suite verifies typed rejection for an unreadable cached number and an unsupported ZIP version. |
+| `uv run pytest tests/integration/test_xlsx_parser.py -q` | 44 passed, including all four named tests and the existing scope, blank, formula and hyperlink regressions. |
+| `uv run pytest tests/unit -q`, `uv run pytest tests/integration -q`, `uv run pytest tests/acceptance -q`, `uv run pytest -q` | 115 unit, 44 integration, 56 acceptance. Full suite 215 passed. |
+| `uv run python -` loading each normalized JSON and replaying its declared source and profile | Four exact report matches, including both pinned parser versions. |
+| `uv run ruff check .`, `uv run ruff format --check src synthetic evals tests` | Lint passed. All 22 Python files passed the format check. |
+| `git diff`, `git diff --cached --stat`, `git diff --cached --check` | Reviewed the code, tests, reports and documentation. Scoped whitespace check passed. |
+
+**Handoff.** No T03.3 blockers. Defaults are 16 MiB input, 2,048 members
+and 64 MiB total expanded per file. These configurable limits apply to ZIP
+data. Cross-import checks require the caller's prior results in the same
+identity namespace. Existing reports without a recorded policy retain unknown
+limits. T04.1 can use the shared guard before reading the DOCX hierarchy.
 
 ## T03.2 — Spreadsheet values and formula caches
 

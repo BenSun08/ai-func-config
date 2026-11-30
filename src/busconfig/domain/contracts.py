@@ -451,12 +451,21 @@ class Completeness(DomainModel):
         return self
 
 
+class ArchiveLimits(DomainModel):
+    """Inclusive limits applied before an OOXML parser receives the document."""
+
+    max_file_bytes: Annotated[int, Field(gt=0)] = 16 * 1024 * 1024
+    max_members: Annotated[int, Field(gt=0)] = 2048
+    max_expanded_bytes: Annotated[int, Field(gt=0)] = 64 * 1024 * 1024
+
+
 class ParseResult(VersionedModel):
     document: SourceDocument
     source_blocks: tuple[SourceBlock, ...]
     assertions: tuple[SourceAssertion, ...]
     issues: tuple[Issue, ...]
     completeness: Completeness
+    archive_limits: ArchiveLimits | None = None  # Reports written before guard receipts omit it.
 
     @model_validator(mode="after")
     def source_identity(self) -> Self:

@@ -1,12 +1,15 @@
 import hashlib
 from pathlib import Path
+from xml.etree import ElementTree
+from zipfile import ZipFile, ZipInfo
 
 import pytest
 from openpyxl import load_workbook
 from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
 
-from busconfig.domain.contracts import ParseResult, SourceDocument, ValueState
+from busconfig.domain.contracts import ArchiveLimits, ParseResult, SourceDocument, ValueState
 from busconfig.domain.invariants import SourceIdentityError
+from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
 from busconfig.ingest.xlsx_parser import PARSER_VERSION, load_layout_profile, parse_xlsx
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -359,3 +362,183 @@ def test_pinned_structure_version_replays_its_original_report(case):
     source = report.document.model_copy(update={"original_path": str(SAMPLES / case / "pins.xlsx")})
     profile = load_layout_profile(ROOT / "config/layouts/mica-pins-v1.yaml")
     assert parse_xlsx(source, profile) == report.model_copy(update={"document": source})
+
+
+def test_unknown_header_blocks_completeness(tmp_path):
+    book = load_workbook(ANCHOR / "pins.xlsx", keep_links=False)
+    sheet = book["pins"]
+    sheet["F4"], sheet["F5"], sheet["F6"] = "CURRENT_ORDER", "Unmapped field", "样本"
+    path = tmp_path / "extra-column.xlsx"
+    book.save(path)
+    result = parse(path, "pins")
+    assert result.completeness.mandatory_sections_found
+    assert not result.completeness.complete
+    assert result.completeness.unmapped_columns == ("pins!F",)
+    assert any(i.code == "PARSE_INCOMPLETE" and "pins!F5" in i.message for i in result.issues)
+    extra = next(b for b in result.source_blocks if b.locator.cells == ("F6",))
+    assert (extra.locator.sheet, extra.raw_text, extra.effective_status) == (
+        "pins",
+        "样本",
+        "UNRESOLVED",
+    )
+    assert extra.formatting["statement_scope"] is None
+    assert "F6" not in assertions_by_cell(result)
+
+
+@pytest.mark.parametrize(
+    ("option", "code"),
+    [
+        ("max_file_bytes", "ARCHIVE_FILE_LIMIT"),
+        ("max_members", "ARCHIVE_MEMBER_LIMIT"),
+        ("max_expanded_bytes", "ARCHIVE_EXPANSION_LIMIT"),
+    ],
+)
+def test_archive_limits_precede_extraction(option, code, monkeypatch):
+
+    source = source_for(ANCHOR / "pins.xlsx", "pins")
+    profile = load_layout_profile(ROOT / "config/layouts/mica-pins-v1.yaml")
+    limits = ArchiveLimits(**{option: 1})
+    monkeypatch.setattr(ZipFile, "open", lambda *a, **kw: pytest.fail("read a member payload"))
+    with pytest.raises(ArchiveGuardError) as rejected:
+        parse_xlsx(source, profile, limits=limits)
+    assert rejected.value.code == code
+    assert rejected.value.limits == limits
+
+
+@pytest.mark.parametrize("name", ["../outside.xml", "/absolute.xml", r"C:\office.xml", "a/../b"])
+def test_unsafe_entry_rejected_before_member_read(name, monkeypatch):
+    source = source_for(ANCHOR / "pins.xlsx", "pins")
+    profile = load_layout_profile(ROOT / "config/layouts/mica-pins-v1.yaml")
+    original = ZipFile.infolist
+
+    def directory_with_unsafe_name(archive):
+        members = original(archive)
+        return [*members, ZipInfo(name)]
+
+    monkeypatch.setattr(ZipFile, "infolist", directory_with_unsafe_name)
+    monkeypatch.setattr(ZipFile, "open", lambda *a, **kw: pytest.fail("read a member payload"))
+    with pytest.raises(ArchiveGuardError, match="ARCHIVE_UNSAFE_ENTRY") as rejected:
+        parse_xlsx(source, profile)
+    assert rejected.value.member == name
+
+
+@pytest.mark.parametrize("prior_identity", ["document", "block", "assertion"])
+def test_duplicate_source_identity_rejected(prior_identity):
+    previous = parse(ANCHOR / "logic.xlsx", "logic")
+    ids = {
+        "document": previous.document.document_id,
+        "block": previous.source_blocks[0].block_id,
+        "assertion": previous.assertions[0].assertion_id,
+    }
+    source = source_for(ANCHOR / "pins.xlsx", "pins")
+    profile = load_layout_profile(ROOT / "config/layouts/mica-pins-v1.yaml")
+    with pytest.raises(SourceIdentityError) as rejected:
+        parse_xlsx(
+            source.model_copy(update={"document_id": ids[prior_identity]}),
+            profile,
+            previous_results=(previous,),
+        )
+    assert (rejected.value.code, rejected.value.source_id) == (
+        "SOURCE_ID_COLLISION",
+        ids[prior_identity],
+    )
+    assert parse_xlsx(source, profile, previous_results=(previous,)).completeness.complete
+
+
+def test_unicode_filename_roundtrip(tmp_path):
+    original = tmp_path / "pins.xlsx"
+    note = "保留原始说明和换行。\n" * 256
+    book = load_workbook(ANCHOR / "pins.xlsx", keep_links=False)
+    book["pins"]["C6"] = note
+    book.save(original)
+    path = tmp_path / "线束与引脚（修订一）.xlsx"
+    path.write_bytes(original.read_bytes())
+    result = parse(path, "pins")
+    restored = ParseResult.model_validate_json(result.model_dump_json())
+    assert restored.document.original_path == str(path)
+    assert restored.source_blocks == parse(original, "pins").source_blocks
+    observed = next(block for block in restored.source_blocks if block.locator.cells == ("C6",))
+    assert observed.raw_text == note
+    assert observed.locator.text_span.end == len(note)
+    assert restored.archive_limits is not None
+
+
+def test_effective_limits_roundtrip_at_inclusive_boundaries():
+
+    path = SAMPLES / "partial/pins.xlsx"
+    with ZipFile(path) as archive:
+        members = archive.infolist()
+    limits = ArchiveLimits(
+        max_file_bytes=path.stat().st_size,
+        max_members=len(members),
+        max_expanded_bytes=sum(member.file_size for member in members),
+    )
+    source = source_for(path, "pins")
+    profile = load_layout_profile(ROOT / "config/layouts/mica-pins-v1.yaml")
+    result = parse_xlsx(source, profile, limits=limits)
+    assert not result.completeness.complete
+    assert ParseResult.model_validate_json(result.model_dump_json()).archive_limits == limits
+    old_report = result.model_dump_json(exclude={"archive_limits"})
+    assert ParseResult.model_validate_json(old_report).archive_limits is None
+
+
+def test_invalid_document_archive_is_a_typed_rejection(tmp_path):
+    path = tmp_path / "unreadable.xlsx"
+    path.write_bytes(b"synthetic placeholder")
+    with pytest.raises(ArchiveGuardError, match="ARCHIVE_INVALID"):
+        parse(path, "pins")
+
+
+def test_wrong_native_document_type_is_a_typed_rejection():
+    path = ROOT / "tests/fixtures/anchors/knowledge/function-library.docx"
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        parse(path, "pins")
+
+
+def test_shared_guard_accepts_native_docx_with_the_same_limits():
+    path = ROOT / "tests/fixtures/anchors/knowledge/function-library.docx"
+    source = source_for(path, "library")
+    assert read_guarded_archive(source, ArchiveLimits()) == path.read_bytes()
+    with pytest.raises(ArchiveGuardError, match="ARCHIVE_MEMBER_LIMIT"):
+        read_guarded_archive(source, ArchiveLimits(max_members=1))
+
+
+@pytest.mark.parametrize("difference", [-1, 1])
+def test_shared_guard_checks_declared_size_against_member_bytes(difference, monkeypatch):
+    source = source_for(ANCHOR / "pins.xlsx", "pins")
+    original = ZipFile.infolist
+
+    def directory_with_miscount(archive):
+        members = original(archive)
+        members[0].file_size += difference
+        return members
+
+    monkeypatch.setattr(ZipFile, "infolist", directory_with_miscount)
+    with pytest.raises(ArchiveGuardError, match="ARCHIVE_INVALID"):
+        read_guarded_archive(source, ArchiveLimits())
+
+
+def test_invalid_cached_value_is_a_typed_rejection(tmp_path):
+    path = tmp_path / "invalid-cache.xlsx"
+    with ZipFile(SAMPLES / "value-rules/switches.xlsx") as native, ZipFile(path, "w") as output:
+        for name in native.namelist():
+            data = native.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                sheet = ElementTree.fromstring(data)
+                sheet.find(".//{*}c[@r='F6']/{*}v").text = "invalid numeric cache"
+                data = ElementTree.tostring(sheet)
+            output.writestr(name, data)
+    profile = load_layout_profile(ROOT / "config/layouts/value-switches-v1.yaml")
+    source = source_for(path, "switches").model_copy(update={"layout_profile": profile.profile_id})
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        parse_xlsx(source, profile)
+
+
+def test_unrecognized_zip_version_is_a_typed_rejection(tmp_path):
+    path = tmp_path / "future-format.xlsx"
+    member = ZipInfo("example.txt")
+    member.extract_version = 99
+    with ZipFile(path, "w") as archive:
+        archive.writestr(member, "synthetic content")
+    with pytest.raises(ArchiveGuardError, match="ARCHIVE_UNSUPPORTED_ENTRY"):
+        parse(path, "pins")

@@ -1007,5 +1007,10 @@
     ],
     "unmapped_columns": [],
     "mandatory_sections_found": true
+  },
+  "archive_limits": {
+    "max_file_bytes": 16777216,
+    "max_members": 2048,
+    "max_expanded_bytes": 67108864
   }
 }

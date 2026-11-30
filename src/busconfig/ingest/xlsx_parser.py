@@ -1,6 +1,5 @@
 """Extract structure and typed source assertions from profiled native worksheets."""
 
-import hashlib
 import math
 from collections import Counter, defaultdict
 from contextlib import closing
@@ -17,6 +16,7 @@ from openpyxl.worksheet.cell_range import CellRange
 from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
 
 from busconfig.domain.contracts import (
+    ArchiveLimits,
     Completeness,
     Issue,
     LayoutProfile,
@@ -29,8 +29,9 @@ from busconfig.domain.contracts import (
     ValueState,
     XlsxLocator,
 )
-from busconfig.domain.invariants import SourceIdentityError, source_block_id
+from busconfig.domain.invariants import source_block_id, validate_source_ids
 from busconfig.domain.serialization import canonical_hash
+from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
 
 _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
@@ -75,9 +76,10 @@ class _Extraction:
             )
         )
 
-    def result(self, source: SourceDocument) -> ParseResult:
+    def result(self, source: SourceDocument, limits: ArchiveLimits) -> ParseResult:
         return ParseResult(
             document=source,
+            archive_limits=limits,
             source_blocks=tuple(self.blocks),
             assertions=tuple(self.assertions),
             issues=tuple(
@@ -409,27 +411,42 @@ def _extract_sheet(sheet, source, profile, extracted, data):
             )
 
 
-def parse_xlsx(source: SourceDocument, profile: LayoutProfile) -> ParseResult:
+def parse_xlsx(
+    source: SourceDocument,
+    profile: LayoutProfile,
+    *,
+    limits: ArchiveLimits = ArchiveLimits(),
+    previous_results: tuple[ParseResult, ...] = (),
+) -> ParseResult:
     """Read pinned local bytes. Formula expressions and link targets remain inert data."""
     if (source.layout_profile, source.role) != (profile.profile_id, profile.role):
         raise ValueError("Declared source role and layout must match the supplied profile")
     if source.parser_version not in {_STRUCTURE_VERSION, PARSER_VERSION}:
         raise ValueError(f"Unsupported XLSX parser version {source.parser_version!r}")
-    data = Path(source.original_path).read_bytes()
-    if "sha256:" + hashlib.sha256(data).hexdigest() != source.byte_hash:
-        raise SourceIdentityError("SOURCE_HASH_MISMATCH", source.document_id)
-
+    data = read_guarded_archive(source, limits)
     extracted = _Extraction()
-    with closing(
-        load_workbook(BytesIO(data), data_only=False, keep_links=False, rich_text=True)
-    ) as book:
-        for name in book.sheetnames:
-            if name != profile.sheet:
-                extracted.unsupported_region(name, "no sheet mapping in this layout")
-        if profile.sheet in {sheet.title for sheet in book.worksheets}:
-            sheet = book[profile.sheet]
-            _restore_link_blanks(sheet, data)
-            _extract_sheet(sheet, source, profile, extracted, data)
-        else:
-            extracted.unsupported_region(profile.sheet, "required worksheet missing")
-    return extracted.result(source)
+    try:
+        with closing(
+            load_workbook(BytesIO(data), data_only=False, keep_links=False, rich_text=True)
+        ) as book:
+            for name in book.sheetnames:
+                if name != profile.sheet:
+                    extracted.unsupported_region(name, "no sheet mapping in this layout")
+            if profile.sheet in {sheet.title for sheet in book.worksheets}:
+                sheet = book[profile.sheet]
+                _restore_link_blanks(sheet, data)
+                _extract_sheet(sheet, source, profile, extracted, data)
+            else:
+                extracted.unsupported_region(profile.sheet, "required worksheet missing")
+    except (OSError, KeyError, ValueError, SyntaxError, TypeError, IndexError) as exc:
+        raise ArchiveGuardError("INVALID_XLSX", limits) from exc
+
+    result = extracted.result(source, limits)
+    if previous_results:
+        imports = (*previous_results, result)
+        validate_source_ids(
+            [item.document for item in imports],
+            [block for item in imports for block in item.source_blocks],
+            [assertion for item in imports for assertion in item.assertions],
+        )
+    return result
