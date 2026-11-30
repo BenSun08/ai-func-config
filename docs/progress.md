@@ -3,10 +3,48 @@
 Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
 Current milestone: M1 (deterministic baseline)
-Current subtask: T03.3, partial ingestion and shared archive guards
+Current subtask: T04.1, preserve DOCX heading and table hierarchy
 Status: verified locally on `codex/t03-3-ingestion-guards`
 Verified date: 2026-11-30 (Asia/Shanghai)
-Next subtask: T04.1, preserve DOCX heading and table hierarchy
+Next subtask: T04.2, resolve effective content explicitly
+
+## T04.1 — DOCX heading and table hierarchy
+
+The [native fixture](../tests/fixtures/docx/hierarchy.docx) produced **three
+configuration revisions under two functions**, with 18 source blocks and zero
+structural issues. The first revision has ten body blocks. Its nested table
+sits between two paragraphs of the same outer cell. The next two revisions
+each own one body paragraph. All fixture data is synthetic.
+
+| Files changed | Purpose |
+| --- | --- |
+| `src/busconfig/ingest/docx_parser.py` | Traverse guarded Word bytes in native order, maintain heading ownership and cite unsupported content. |
+| `src/busconfig/domain/contracts.py` | Define the DOCX catalog profile and add ordered configuration references to the shared parse result. Older reports default to an empty tuple and retain their JSON shape. |
+| `tests/integration/test_docx_parser.py` | Verify ordered bodies, native coordinates, version boundaries, incomplete extraction and serialized references. |
+| `tests/fixtures/docx/hierarchy.docx`, `hierarchy.profile.json`, `hierarchy.json` | Supply a native library, its explicit catalog mapping and a replayable hierarchy. |
+| `docs/docx-profile.md`, `docs/decisions.md`, `docs/progress.md` | Document the profile, versioned output, verification and handoff. |
+
+### Commands and observed results
+
+The uv commands used `UV_CACHE_DIR=/tmp/busconfig-uv-cache`.
+
+| Command or check | Observed result |
+| --- | --- |
+| `git status --short --branch`, `git log -3 --oneline` | Started on the local T03.3 branch at `54664cc` with one pre-existing edit to `.DS_Store`. |
+| `uv run python -` with ZipFile and lxml on the Mica library | Observed the title, function heading, function preamble, revision headings and tables interleaved in a 37-child body. |
+| `uv run pytest tests/integration/test_docx_parser.py -q --tb=short` before production edits | The named test collected and failed at the missing parser entry point. With the initial incomplete-input cases, the file had four failures before implementation and four passes afterward. |
+| Same file with `-q --tb=line` and focused `-k` runs | Reproduced a wrapped heading extending the previous revision, an XML-prefix dependency, a false complete result for foreign markup, and acceptance of invalid serialized references. Later red cases exposed ambiguous outline ownership, a wrapped subheading losing its parent, duplicate catalog labels overwriting a revision, and an unsupported main-part region going unreported. |
+| Documents skill `render_docx.py tests/fixtures/docx/hierarchy.docx --output_dir /private/tmp/busconfig-t041-render` | Rendered and inspected one page. Confirmed the nested North/South table, the following text inside its parent cell, and the subsequent headings. |
+| `uv run python -` using ZipFile, SHA-256 and an independent XPath lookup | Confirmed the report hash and resolved all 18 recorded native paths. The table markers located actual tables and every text block matched the native Word text. |
+| `uv run pytest tests/integration/test_docx_parser.py -q` | 14 passed, including the named test and exact saved-hierarchy replay. |
+| `uv run pytest tests/unit -q`, `uv run pytest tests/integration -q`, `uv run pytest -q` | 115 unit, 58 integration, 229 full-suite tests passed. |
+| `uv run ruff check .`, `uv run ruff format --check src synthetic evals tests` | Lint passed. After formatting the final test, all 24 Python files passed the format check. |
+| `git diff --cached --stat`, `git diff --cached`, `git diff --cached --check` | Reviewed the scoped changes and checked whitespace before the local commit. |
+
+**Handoff.** No T04.1 blockers. Effective status remains unresolved for all
+structural evidence, including tracked content. T04.2 owns revision policy and
+effective-content tests. T04.3 owns the independent structural inventory and
+duplicate active-identity checks.
 
 ## T03.3 — Partial ingestion and shared archive guards
 

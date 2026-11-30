@@ -1,0 +1,34 @@
+{
+  "profile_id": "demo-library-v1",
+  "role": "function-library",
+  "function_level": 2,
+  "configuration_level": 3,
+  "functions": {
+    "Beacon": {
+      "function_id": "F-BEACON",
+      "configurations": {
+        "Pulsed output": {
+          "configuration_id": "BEACON-PULSE",
+          "config_revision_id": "BEACON-PULSE-R2",
+          "revision": "2"
+        },
+        "Earlier pulse": {
+          "configuration_id": "BEACON-PULSE",
+          "config_revision_id": "BEACON-PULSE-R1",
+          "revision": "1",
+          "lifecycle": "historical"
+        }
+      }
+    },
+    "Latch": {
+      "function_id": "F-LATCH",
+      "configurations": {
+        "Latched output": {
+          "configuration_id": "LATCH-HOLD",
+          "config_revision_id": "LATCH-HOLD-R3",
+          "revision": "3"
+        }
+      }
+    }
+  }
+}

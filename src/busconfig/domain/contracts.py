@@ -235,6 +235,41 @@ class LayoutProfile(VersionedModel):
         return self
 
 
+class CatalogConfiguration(DomainModel):
+    configuration_id: Identifier
+    config_revision_id: ConfigRevisionId
+    revision: Nonblank
+    lifecycle: Nonblank | None = None
+
+
+class CatalogFunction(DomainModel):
+    function_id: FunctionId
+    configurations: FrozenMap[Nonblank, CatalogConfiguration]
+
+
+class DocxLayoutProfile(VersionedModel):
+    """Map native heading levels and exact heading labels to catalog identities."""
+
+    profile_id: Identifier
+    role: Nonblank
+    function_level: Annotated[int, Field(ge=1, le=8)]
+    configuration_level: Annotated[int, Field(ge=2, le=9)]
+    functions: FrozenMap[Nonblank, CatalogFunction]
+
+    @model_validator(mode="after")
+    def check_levels(self) -> Self:
+        if self.function_level >= self.configuration_level:
+            raise ValueError("Configuration headings must be below their owning functions")
+        return self
+
+
+class ParsedConfiguration(CatalogConfiguration):
+    function_id: FunctionId
+    function_heading_id: SourceBlockId
+    configuration_heading_id: SourceBlockId
+    body_block_ids: tuple[SourceBlockId, ...]
+
+
 class SourceBlock(VersionedModel):
     block_id: SourceBlockId
     document_id: SourceDocumentId
@@ -466,12 +501,32 @@ class ParseResult(VersionedModel):
     issues: tuple[Issue, ...]
     completeness: Completeness
     archive_limits: ArchiveLimits | None = None  # Reports written before guard receipts omit it.
+    configurations: tuple[ParsedConfiguration, ...] = Field(default=(), exclude_if=lambda v: not v)
 
     @model_validator(mode="after")
     def source_identity(self) -> Self:
         from busconfig.domain.invariants import validate_source_ids
 
         validate_source_ids([self.document], list(self.source_blocks), list(self.assertions))
+        if self.configurations:
+            positions = {
+                b.block_id: i
+                for i, b in enumerate(self.source_blocks)
+                if isinstance(b.locator, DocxLocator)
+            }
+            last_body = -1
+            for unit in self.configurations:
+                refs = (
+                    unit.function_heading_id,
+                    unit.configuration_heading_id,
+                    *unit.body_block_ids,
+                )
+                if any(ref not in positions for ref in refs):
+                    raise ValueError("Unknown DOCX configuration source reference")
+                indexes = [positions[ref] for ref in refs]
+                if indexes[1] <= last_body or any(a >= b for a, b in zip(indexes, indexes[1:])):
+                    raise ValueError("Configuration references must follow native block order")
+                last_body = indexes[-1]
         return self
 
 

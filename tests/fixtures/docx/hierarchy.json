@@ -1,0 +1,609 @@
+{
+  "schema_version": "1.0",
+  "document": {
+    "schema_version": "1.0",
+    "document_id": "DOC-DEMO-LIB",
+    "role": "function-library",
+    "business_revision": "library-r4",
+    "byte_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+    "original_path": "tests/fixtures/docx/hierarchy.docx",
+    "layout_profile": "demo-library-v1",
+    "parser_version": "docx-structure-v1"
+  },
+  "source_blocks": [
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-5b1dadc90ccfc56c00cbb7233521b2c796bbdf5956ad28160b5086ea62cb5cb8",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment"
+        ],
+        "block_index": 0,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:p[1]",
+        "table_path": [],
+        "cell": null,
+        "text_span": {
+          "start": 0,
+          "end": 15
+        }
+      },
+      "raw_text": "Bench equipment",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "heading"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-1d450edd017f24737f0ca9f90dbc8889c834ed528766261e74a7cd92fb0fa6ad",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon"
+        ],
+        "block_index": 1,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:p[2]",
+        "table_path": [],
+        "cell": null,
+        "text_span": {
+          "start": 0,
+          "end": 6
+        }
+      },
+      "raw_text": "Beacon",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "heading"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-4f2d49dd6f6b7eb85f40b6eb7d0e14f4054127f6c0aff019969f6bef6b83f0fa",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon",
+          "Pulsed output"
+        ],
+        "block_index": 2,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:p[3]",
+        "table_path": [],
+        "cell": null,
+        "text_span": {
+          "start": 0,
+          "end": 13
+        }
+      },
+      "raw_text": "Pulsed output",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "heading"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-6c0a7198ad6fb4b9316126ec2f3a7ffe49a96a439ea7161210cfe4345ca6f055",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon",
+          "Pulsed output"
+        ],
+        "block_index": 3,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:p[4]",
+        "table_path": [],
+        "cell": null,
+        "text_span": {
+          "start": 0,
+          "end": 22
+        }
+      },
+      "raw_text": "Pulse once on contact.",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "paragraph"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-c2a298c50f80310eb7614435e3c8622d7259c3fe00a507f38e72b7f6ed0b5aa9",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon",
+          "Pulsed output"
+        ],
+        "block_index": 4,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:tbl[1]",
+        "table_path": [
+          0
+        ],
+        "cell": null,
+        "text_span": null
+      },
+      "raw_text": "",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "table"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-30df8a613ce02088fae9872e9067bb55bfb14c3e1ebeef6252dfa4ffc80d50d9",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon",
+          "Pulsed output"
+        ],
+        "block_index": 5,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:tbl[1]/w:tr[1]/w:tc[1]/w:p[1]",
+        "table_path": [
+          0
+        ],
+        "cell": [
+          0,
+          0
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 5
+        }
+      },
+      "raw_text": "Input",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "paragraph"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-0b86ba5be9bdf47542ce2e23288ea86ef1ea93be16c74ad68920f188293cbcdb",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon",
+          "Pulsed output"
+        ],
+        "block_index": 6,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:tbl[1]/w:tr[1]/w:tc[2]/w:p[1]",
+        "table_path": [
+          0
+        ],
+        "cell": [
+          0,
+          1
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 8
+        }
+      },
+      "raw_text": "Contacts",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "paragraph"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-1303462f3e98d92be5bd56713b7283cd6ef05ca14a9e743d02f4cbc6fcf02d9c",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon",
+          "Pulsed output"
+        ],
+        "block_index": 7,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:tbl[1]/w:tr[1]/w:tc[2]/w:tbl[1]",
+        "table_path": [
+          0,
+          0
+        ],
+        "cell": [
+          0,
+          1
+        ],
+        "text_span": null
+      },
+      "raw_text": "",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "table"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-f3ee83922d27afce5261a4bfb5bfc82590e0b753d300c328ce4045beddfb1e8e",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon",
+          "Pulsed output"
+        ],
+        "block_index": 8,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:tbl[1]/w:tr[1]/w:tc[2]/w:tbl[1]/w:tr[1]/w:tc[1]/w:p[1]",
+        "table_path": [
+          0,
+          0
+        ],
+        "cell": [
+          0,
+          0
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 5
+        }
+      },
+      "raw_text": "North",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "paragraph"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-613f5404a36edf445a1e60f572ffc84df5fba198daa1061d53d1ba58ce344d61",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon",
+          "Pulsed output"
+        ],
+        "block_index": 9,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:tbl[1]/w:tr[1]/w:tc[2]/w:tbl[1]/w:tr[1]/w:tc[2]/w:p[1]",
+        "table_path": [
+          0,
+          0
+        ],
+        "cell": [
+          0,
+          1
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 5
+        }
+      },
+      "raw_text": "South",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "paragraph"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-87e7f58010e5225bab1f9ba91a72b72d24cd04ac6f396f0f77b500deb5e836cc",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon",
+          "Pulsed output"
+        ],
+        "block_index": 10,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:tbl[1]/w:tr[1]/w:tc[2]/w:p[2]",
+        "table_path": [
+          0
+        ],
+        "cell": [
+          0,
+          1
+        ],
+        "text_span": {
+          "start": 0,
+          "end": 17
+        }
+      },
+      "raw_text": "Both are awaited.",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "paragraph"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-85f4964e5acb4e17d4e10d4391f1369d0571bce6dd01750d6898d1bdc270f4d7",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon",
+          "Pulsed output",
+          "After reset"
+        ],
+        "block_index": 11,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:p[5]",
+        "table_path": [],
+        "cell": null,
+        "text_span": {
+          "start": 0,
+          "end": 11
+        }
+      },
+      "raw_text": "After reset",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "heading"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-c8d446f49a991d5e83c7e354e819a60d82644a8a9943ccd3044d9da516dbefc6",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon",
+          "Pulsed output",
+          "After reset"
+        ],
+        "block_index": 12,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:p[6]",
+        "table_path": [],
+        "cell": null,
+        "text_span": {
+          "start": 0,
+          "end": 20
+        }
+      },
+      "raw_text": "Hold until released.",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "paragraph"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-dc23dfa6d549dd15dc265586ad8eabe61ab10c6ea7352e0e763c87a4f36a0706",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon",
+          "Earlier pulse"
+        ],
+        "block_index": 13,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:p[7]",
+        "table_path": [],
+        "cell": null,
+        "text_span": {
+          "start": 0,
+          "end": 13
+        }
+      },
+      "raw_text": "Earlier pulse",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "heading"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-a087b630af8b05d1c9204fef200e032aac34f8b7d3e873c42ca6b54779cfdafb",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Beacon",
+          "Earlier pulse"
+        ],
+        "block_index": 14,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:p[8]",
+        "table_path": [],
+        "cell": null,
+        "text_span": {
+          "start": 0,
+          "end": 15
+        }
+      },
+      "raw_text": "Wait two ticks.",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "paragraph"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-ceec8cc415eaced0450df8d1d0fa37a7c9666009c100908d5a65ba107d9a19b9",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Latch"
+        ],
+        "block_index": 15,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:p[9]",
+        "table_path": [],
+        "cell": null,
+        "text_span": {
+          "start": 0,
+          "end": 5
+        }
+      },
+      "raw_text": "Latch",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "heading"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-ffcd3894ab13a5277f5ff162919d64ef6aaba6a1b2d0e74d59a792160c909a79",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Latch",
+          "Latched output"
+        ],
+        "block_index": 16,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:p[10]",
+        "table_path": [],
+        "cell": null,
+        "text_span": {
+          "start": 0,
+          "end": 14
+        }
+      },
+      "raw_text": "Latched output",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "heading"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "block_id": "SRC-3f1fa1658468c3d839662ef107f4085ca298492892ae8a88ad8c94bcd444b431",
+      "document_id": "DOC-DEMO-LIB",
+      "document_hash": "sha256:a624eee4fa6d73bfa798600d1fcd0244f4a2b75da71bf0633ea066dd515709f5",
+      "locator": {
+        "kind": "docx",
+        "heading_path": [
+          "Bench equipment",
+          "Latch",
+          "Latched output"
+        ],
+        "block_index": 17,
+        "xml_path": "/word/document.xml#/w:document/w:body/w:p[11]",
+        "table_path": [],
+        "cell": null,
+        "text_span": {
+          "start": 0,
+          "end": 22
+        }
+      },
+      "raw_text": "Keep the latch closed.",
+      "effective_status": "UNRESOLVED",
+      "formatting": {
+        "kind": "paragraph"
+      }
+    }
+  ],
+  "assertions": [],
+  "issues": [],
+  "completeness": {
+    "complete": true,
+    "supported_regions": [
+      "/word/document.xml#/w:document/w:body/w:p[1]",
+      "/word/document.xml#/w:document/w:body/w:p[2]",
+      "/word/document.xml#/w:document/w:body/w:p[3]",
+      "/word/document.xml#/w:document/w:body/w:p[4]",
+      "/word/document.xml#/w:document/w:body/w:tbl[1]",
+      "/word/document.xml#/w:document/w:body/w:tbl[1]/w:tr[1]/w:tc[1]/w:p[1]",
+      "/word/document.xml#/w:document/w:body/w:tbl[1]/w:tr[1]/w:tc[2]/w:p[1]",
+      "/word/document.xml#/w:document/w:body/w:tbl[1]/w:tr[1]/w:tc[2]/w:tbl[1]",
+      "/word/document.xml#/w:document/w:body/w:tbl[1]/w:tr[1]/w:tc[2]/w:tbl[1]/w:tr[1]/w:tc[1]/w:p[1]",
+      "/word/document.xml#/w:document/w:body/w:tbl[1]/w:tr[1]/w:tc[2]/w:tbl[1]/w:tr[1]/w:tc[2]/w:p[1]",
+      "/word/document.xml#/w:document/w:body/w:tbl[1]/w:tr[1]/w:tc[2]/w:p[2]",
+      "/word/document.xml#/w:document/w:body/w:p[5]",
+      "/word/document.xml#/w:document/w:body/w:p[6]",
+      "/word/document.xml#/w:document/w:body/w:p[7]",
+      "/word/document.xml#/w:document/w:body/w:p[8]",
+      "/word/document.xml#/w:document/w:body/w:p[9]",
+      "/word/document.xml#/w:document/w:body/w:p[10]",
+      "/word/document.xml#/w:document/w:body/w:p[11]"
+    ],
+    "unsupported_regions": [],
+    "mapped_columns": [],
+    "unmapped_columns": [],
+    "mandatory_sections_found": true
+  },
+  "archive_limits": {
+    "max_file_bytes": 16777216,
+    "max_members": 2048,
+    "max_expanded_bytes": 67108864
+  },
+  "configurations": [
+    {
+      "configuration_id": "BEACON-PULSE",
+      "config_revision_id": "BEACON-PULSE-R2",
+      "revision": "2",
+      "lifecycle": null,
+      "function_id": "F-BEACON",
+      "function_heading_id": "SRC-1d450edd017f24737f0ca9f90dbc8889c834ed528766261e74a7cd92fb0fa6ad",
+      "configuration_heading_id": "SRC-4f2d49dd6f6b7eb85f40b6eb7d0e14f4054127f6c0aff019969f6bef6b83f0fa",
+      "body_block_ids": [
+        "SRC-6c0a7198ad6fb4b9316126ec2f3a7ffe49a96a439ea7161210cfe4345ca6f055",
+        "SRC-c2a298c50f80310eb7614435e3c8622d7259c3fe00a507f38e72b7f6ed0b5aa9",
+        "SRC-30df8a613ce02088fae9872e9067bb55bfb14c3e1ebeef6252dfa4ffc80d50d9",
+        "SRC-0b86ba5be9bdf47542ce2e23288ea86ef1ea93be16c74ad68920f188293cbcdb",
+        "SRC-1303462f3e98d92be5bd56713b7283cd6ef05ca14a9e743d02f4cbc6fcf02d9c",
+        "SRC-f3ee83922d27afce5261a4bfb5bfc82590e0b753d300c328ce4045beddfb1e8e",
+        "SRC-613f5404a36edf445a1e60f572ffc84df5fba198daa1061d53d1ba58ce344d61",
+        "SRC-87e7f58010e5225bab1f9ba91a72b72d24cd04ac6f396f0f77b500deb5e836cc",
+        "SRC-85f4964e5acb4e17d4e10d4391f1369d0571bce6dd01750d6898d1bdc270f4d7",
+        "SRC-c8d446f49a991d5e83c7e354e819a60d82644a8a9943ccd3044d9da516dbefc6"
+      ]
+    },
+    {
+      "configuration_id": "BEACON-PULSE",
+      "config_revision_id": "BEACON-PULSE-R1",
+      "revision": "1",
+      "lifecycle": "historical",
+      "function_id": "F-BEACON",
+      "function_heading_id": "SRC-1d450edd017f24737f0ca9f90dbc8889c834ed528766261e74a7cd92fb0fa6ad",
+      "configuration_heading_id": "SRC-dc23dfa6d549dd15dc265586ad8eabe61ab10c6ea7352e0e763c87a4f36a0706",
+      "body_block_ids": [
+        "SRC-a087b630af8b05d1c9204fef200e032aac34f8b7d3e873c42ca6b54779cfdafb"
+      ]
+    },
+    {
+      "configuration_id": "LATCH-HOLD",
+      "config_revision_id": "LATCH-HOLD-R3",
+      "revision": "3",
+      "lifecycle": null,
+      "function_id": "F-LATCH",
+      "function_heading_id": "SRC-ceec8cc415eaced0450df8d1d0fa37a7c9666009c100908d5a65ba107d9a19b9",
+      "configuration_heading_id": "SRC-ffcd3894ab13a5277f5ff162919d64ef6aaba6a1b2d0e74d59a792160c909a79",
+      "body_block_ids": [
+        "SRC-3f1fa1658468c3d839662ef107f4085ca298492892ae8a88ad8c94bcd444b431"
+      ]
+    }
+  ]
+}

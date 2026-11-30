@@ -1,5 +1,16 @@
 # Implementation decisions
 
+## T04.1 — 2026-11-30
+
+- Use a DOCX-specific layout profile because the existing XLSX contract requires
+  a worksheet and scoped headers. Exact catalog labels under each function
+  identify the configuration and its revision. Read the catalog as strict JSON
+  so a repeated label cannot overwrite an earlier revision during loading.
+- Keep the ordered configuration body as references to native source blocks in
+  the shared parse result. Emit table markers so empty text, a structural table,
+  and text following a nested table remain distinguishable. Leave effective
+  status unresolved through structural extraction. See the [DOCX profile](docx-profile.md).
+
 ## T03.2 — 2026-11-30
 
 - Version typed XLSX extraction as `xlsx-values-v2`. Keep native block IDs
