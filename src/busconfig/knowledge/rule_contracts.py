@@ -1,0 +1,235 @@
+"""Typed, serializable experience rules and their evaluation context."""
+
+from datetime import date
+from typing import Annotated, Literal, Self
+
+from pydantic import Field, field_validator, model_validator
+
+from busconfig.domain.contracts import (
+    Action,
+    CandidateAction,
+    CandidateAssessment,
+    Demand,
+    Dependency,
+    DomainModel,
+    Exclusion,
+    Identifier,
+    Nonblank,
+    Note,
+    ResolvedFact,
+    SourceDocument,
+    VersionedModel,
+    XlsxLocator,
+    sorted_ids,
+    unique_sorted,
+)
+from busconfig.domain.immutable import FrozenMap
+from busconfig.domain.invariants import source_block_id
+
+type Scalar = bool | int | float | str
+type PathType = Literal["BOOLEAN", "INTEGER", "NUMBER", "STRING"]
+type Priority = Literal["HARD", "PREFERENCE", "HINT", "INFORMATIONAL"]
+
+
+class Group(DomainModel):
+    op: Literal["all", "any"]
+    args: Annotated[tuple["Predicate", ...], Field(min_length=1)]
+
+
+class Negation(DomainModel):
+    op: Literal["not"]
+    arg: "Predicate"
+
+
+class Comparison(DomainModel):
+    op: Literal["eq", "lt", "le", "gt", "ge"]
+    path: Identifier
+    value: Scalar
+
+
+class Membership(DomainModel):
+    op: Literal["in"]
+    path: Identifier
+    values: Annotated[tuple[Scalar, ...], Field(min_length=1)]
+
+
+type Predicate = Annotated[Group | Negation | Comparison | Membership, Field(discriminator="op")]
+
+
+def matches_type(value, kind):
+    return type(value) in {
+        "BOOLEAN": (bool,),
+        "INTEGER": (int,),
+        "NUMBER": (int, float),
+        "STRING": (str,),
+    }[kind] and not (isinstance(value, str) and not value.strip())
+
+
+def validate_predicate(node, paths):
+    if isinstance(node, Group):
+        for child in node.args:
+            validate_predicate(child, paths)
+    elif isinstance(node, Negation):
+        validate_predicate(node.arg, paths)
+    else:
+        kind = paths.get(node.path)
+        values = node.values if isinstance(node, Membership) else (node.value,)
+        if not kind or not all(matches_type(v, kind) for v in values):
+            raise ValueError(f"Unregistered path or incorrect operand type for {node.path}")
+        if node.op not in ("eq", "in") and kind not in ("NUMBER", "INTEGER"):
+            raise ValueError("Ordered comparisons require a registered numeric path")
+
+
+class CompiledRule(VersionedModel):
+    rule_id: Identifier
+    revision: Identifier
+    rule_revision_id: Identifier
+    scope: Identifier
+    effective_from: date
+    effective_through: date | None
+    condition: Predicate | None
+    action: Action
+    priority_category: Priority
+    exceptions: tuple[Identifier, ...]
+    source_ref: Nonblank
+    basis: Nonblank
+    owner: Nonblank
+    review_state: Literal["CONFIRMED"]
+    reviewer: Nonblank
+    locator: XlsxLocator
+    source_block_id: Identifier
+
+    _unique = field_validator("exceptions")(sorted_ids)
+
+    @model_validator(mode="after")
+    def reviewed_contract(self) -> Self:
+        category = {
+            "PREFER_CONFIG": "PREFERENCE",
+            "EVIDENCE_HINT": "HINT",
+            "INFORMATIONAL": "INFORMATIONAL",
+        }.get(self.action.type, "HARD")
+        if self.priority_category != category:
+            raise ValueError("Priority category must agree with the rule action")
+        if (self.condition is None) != (category == "INFORMATIONAL"):
+            raise ValueError("Executable rules need a condition; informational text is inert")
+        if self.effective_through and self.effective_through < self.effective_from:
+            raise ValueError("Effective range ends before it starts")
+        return self
+
+
+def effect_functions(action):
+    if isinstance(action, Exclusion):
+        return {action.left.function_id, action.right.function_id}
+    if isinstance(action, Note):
+        return set()
+    return {action.function_id}
+
+
+def _opposing_actions(first, second, owners):
+    """Only competing hard obligations can have a reviewed exception relationship."""
+
+    def required_options(action):
+        if isinstance(action, Dependency) and action.allowed_configs:
+            return set(action.allowed_configs)
+        return {c for c, f in owners.items() if f == action.function_id}
+
+    demands = (Demand, Dependency)
+    if isinstance(first, demands) and isinstance(second, demands):
+        return first.function_id == second.function_id and required_options(first).isdisjoint(
+            required_options(second)
+        )
+    if isinstance(second, demands):
+        first, second = second, first
+    if not isinstance(first, demands):
+        return False
+    required = required_options(first)
+    if isinstance(second, Exclusion):
+        return bool(required & {second.left.config_revision_id, second.right.config_revision_id})
+    return isinstance(second, CandidateAction) and second.config_revision_id in required
+
+
+class RuleSet(VersionedModel):
+    source: SourceDocument
+    fact_paths: FrozenMap[Identifier, PathType]
+    config_owners: FrozenMap[Identifier, Identifier]
+    rules: Annotated[tuple[CompiledRule, ...], Field(min_length=1)]
+
+    @field_validator("rules")
+    @classmethod
+    def distinct_revisions(cls, value):
+        return unique_sorted(value, "rule_revision_id")
+
+    @model_validator(mode="after")
+    def reviewed_set(self) -> Self:
+        by_revision = {r.rule_revision_id: r for r in self.rules}
+        identities = set()
+        windows = {}
+        functions = set(self.config_owners.values())
+        for r in self.rules:
+            identity = (r.rule_id, r.revision)
+            if identity in identities:
+                raise ValueError("Duplicate rule identity and version")
+            identities.add(identity)
+            windows.setdefault((r.rule_id, r.scope), []).append(
+                (r.effective_from, r.effective_through or date.max)
+            )
+            if r.source_block_id != source_block_id(self.source, r.locator):
+                raise ValueError("Rule source does not match its pinned row")
+            if r.condition is not None:
+                validate_predicate(r.condition, self.fact_paths)
+            act = r.action
+            refs = []
+            if isinstance(act, CandidateAction):
+                refs.append(act)
+            elif isinstance(act, Dependency):
+                if act.parent.function_id == act.function_id:
+                    raise ValueError("RULE_CARDINALITY_CONFLICT: dependency needs another function")
+                refs.append(act.parent)
+                if any(self.config_owners.get(c) != act.function_id for c in act.allowed_configs):
+                    raise ValueError("Unknown dependency alternative or wrong owner")
+            elif isinstance(act, Exclusion):
+                if act.left.function_id == act.right.function_id:
+                    raise ValueError("RULE_CARDINALITY_CONFLICT: exclusion needs two functions")
+                refs.extend((act.left, act.right))
+            if not effect_functions(act) <= functions or any(
+                self.config_owners.get(ref.config_revision_id) != ref.function_id for ref in refs
+            ):
+                raise ValueError("Unknown rule target or wrong configuration owner")
+            for target in r.exceptions:
+                other = by_revision.get(target)
+                if (
+                    other is None
+                    or other.exceptions
+                    or other.scope != r.scope
+                    or r.priority_category != "HARD"
+                    or other.priority_category != "HARD"
+                    or not _opposing_actions(act, other.action, self.config_owners)
+                ):
+                    raise ValueError(
+                        "Exception needs a named, overlapping hard rule; chains are unsupported"
+                    )
+        for ranges in windows.values():
+            ordered = sorted(ranges)
+            if any(start <= end for (_, end), (start, _) in zip(ordered, ordered[1:])):
+                raise ValueError("Revisions of one rule overlap within the same scope")
+        return self
+
+
+class FactSet(VersionedModel):
+    order_snapshot_id: Identifier
+    scope: Identifier
+    as_of: date
+    facts: tuple[ResolvedFact, ...]
+    assessments: tuple[CandidateAssessment, ...] = ()
+
+    @model_validator(mode="after")
+    def scoped_context(self) -> Self:
+        unique_sorted(self.facts, "property")
+        unique_sorted(self.facts, "fact_id")
+        unique_sorted(self.assessments, "config_revision_id")
+        if any(
+            f.order_snapshot_id != self.order_snapshot_id or f.subject_id != self.scope
+            for f in self.facts
+        ):
+            raise ValueError("Resolved facts must belong to this order snapshot and subject scope")
+        return self

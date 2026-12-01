@@ -111,7 +111,8 @@ class _Invalid(ValueError):
         super().__init__(message)
 
 
-def _rows(book, name, columns, issues):
+def read_authoring_rows(book, name, columns, issues):
+    """Read a normalized authoring sheet by exact headers and flag formula/error rows."""
     if name not in book.sheetnames:
         raise _Invalid("INVALID_SHEET", f"Missing {name}")
     # Dimension hints can understate the actual rows after spreadsheet edits.
@@ -157,7 +158,7 @@ def _definition(row):
     return d
 
 
-def _representable_decimal(text):
+def parse_representable_decimal(text):
     number = float(text)
     if Decimal(str(number)) != Decimal(text):
         raise ValueError("Decimal exceeds the precision of the attribute value contract")
@@ -169,10 +170,10 @@ def _typed(value, definition, *, native_text=False):
     if native_text and kind == "BOOLEAN" and value in ("True", "False", "true", "false"):
         value = value.lower() == "true"
     elif native_text and kind in ("INTEGER", "DECIMAL"):
-        value = json.loads(value, parse_float=_representable_decimal)
+        value = json.loads(value, parse_float=parse_representable_decimal)
     if kind in {"ORDERED_SEQUENCE", "SET", "BINDING_LIST"}:
         reject_duplicate_json_keys(value)
-        value = json.loads(value, parse_float=_representable_decimal)
+        value = json.loads(value, parse_float=parse_representable_decimal)
         if not isinstance(value, list) or any(item is None for item in value):
             raise ValueError("A JSON array of non-null members is required")
         if kind == "BINDING_LIST" and not all(isinstance(v, dict) and v for v in value):
@@ -364,7 +365,9 @@ def import_attributes(workbook: SourceDocument, library: ParseResult) -> Attribu
         data = read_guarded_archive(workbook, ArchiveLimits())
         book = load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
         try:
-            rows = _rows(book, "AttributeDefinitions", AttributeDefinition.model_fields, issues)
+            rows = read_authoring_rows(
+                book, "AttributeDefinitions", AttributeDefinition.model_fields, issues
+            )
             definitions = _validated_rows(
                 rows,
                 ("attribute_code",),
@@ -373,7 +376,7 @@ def import_attributes(workbook: SourceDocument, library: ParseResult) -> Attribu
                 issues,
             )
             by_code = {d.attribute_code: d for d in definitions}
-            rows = _rows(book, "ConfigAttributes", COLUMNS, issues)
+            rows = read_authoring_rows(book, "ConfigAttributes", COLUMNS, issues)
             bodies = {}
             assertions = _validated_rows(
                 rows,

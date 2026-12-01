@@ -893,11 +893,56 @@ class RuleOutcome(DomainModel):
     evidence_ids: tuple[Identifier, ...]
 
 
+class Demand(DomainModel):
+    type: Literal["REQUIRE_FUNCTION"]
+    function_id: Identifier
+
+
+class CandidateAction(SelectionInput):
+    type: Literal["FORBID_CONFIG", "PREFER_CONFIG"]
+
+
+class Dependency(DomainModel):
+    type: Literal["REQUIRE_DEPENDENCY"]
+    parent: SelectionInput
+    function_id: Identifier
+    allowed_configs: tuple[Identifier, ...] = ()
+
+    _distinct = field_validator("allowed_configs")(sorted_ids)
+
+
+class Exclusion(DomainModel):
+    type: Literal["EXCLUDE_PAIR"]
+    left: SelectionInput
+    right: SelectionInput
+
+
+class Note(DomainModel):
+    type: Literal["EVIDENCE_HINT", "INFORMATIONAL"]
+    text: Nonblank
+
+
+type Action = Annotated[
+    Demand | CandidateAction | Dependency | Exclusion | Note, Field(discriminator="type")
+]
+
+
+class AppliedEffect(DomainModel):
+    rule_revision_id: Identifier
+    action: Action
+    evidence_ids: tuple[Identifier, ...]
+
+
 class RuleEvaluation(VersionedModel):
     outcomes: tuple[RuleOutcome, ...]
     derived_requirements: tuple[Requirement, ...]
     guards: tuple[BranchGuard, ...]
     issues: tuple[Issue, ...]
+    effects: tuple[AppliedEffect, ...] = Field(default=(), exclude_if=lambda v: not v)
+    unresolved_questions: tuple[str, ...] = Field(default=(), exclude_if=lambda v: not v)
+    excepted_rule_revision_ids: tuple[Identifier, ...] = Field(
+        default=(), exclude_if=lambda v: not v
+    )
 
 
 class AssessmentPreparation(VersionedModel):

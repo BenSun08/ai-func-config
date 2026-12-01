@@ -198,7 +198,7 @@ default. Schema validation is not evidence that a result was correctly produced.
 | --- | --- |
 | Native parsing | `ParseResult`: document, blocks, assertions, issues, `Completeness`; validates source references and ID reuse. |
 | Knowledge compilation | `KnowledgeCompilation`: draft `KnowledgeSnapshot` and issues; snapshot pins exact catalog/config/attribute/rule/composition membership. No publication operation. |
-| Rule evaluation | `RuleEvaluation`: three-valued rule outcomes, derived requirements, branch guards and issues. |
+| Rule evaluation | `RuleEvaluation`: three-valued rule outcomes, derived requirements, branch guards, issues, typed active effects, unresolved applicability questions and excepted rule revision IDs. Empty extension fields are omitted so earlier payloads replay. |
 | Interpretation/linking | `OrderInterpretation`, `LinkedOrder`: facts, requirements, instance scopes, unresolved items, issues and explicit links. |
 | Evidence gathering | `OrderEvidenceContext`: pinned order/knowledge/function, requirements, facts, links, bindings, source excerpts and questions; no candidate-check field. |
 | Retrieval/checking | `CandidateSet` holds full `ConfigRevision` records and search metadata. `CandidateAssessment` holds checks and evidence sufficiency, never selections. |
@@ -213,9 +213,9 @@ default. Schema validation is not evidence that a result was correctly produced.
 
 `Requirement`, `SignalBinding`, `EntityLink`, `ObligationAllocation`, `BranchGuard`,
 `CoverageLink`, `DependencyEdge`, `SourceSpan` and the snapshot types provide typed
-supporting records. Source behavior, predicates and effects remain inert text;
-future compilers/verifiers must build and validate their restricted representations
-before evaluating them. Input commands, verifier ASTs and execution policies are
+supporting records. Source behavior and legacy `RuleRevision` expressions remain
+inert text. The [T05.2 compiler](knowledge-authoring.md#authoring-experience-rules)
+validates a restricted, typed condition tree and action before evaluation. Input commands, verifier ASTs and execution policies are
 completed in their owning tasks before consumers are implemented, with schema and
 caller updates where necessary.
 

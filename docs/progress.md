@@ -3,10 +3,51 @@
 Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
 Current milestone: M1 (deterministic baseline)
-Current subtask: T05.1, make the attribute table precise
-Status: verified locally on `codex/t05-1-configuration-attributes`
+Current subtask: T05.2, turn experience into reviewed rules
+Status: verified locally on `codex/t05-2-experience-rules`
 Verified date: 2026-12-01 (Asia/Shanghai)
-Next subtask: T05.2, turn experience into reviewed rules
+Next subtask: T05.3, compile a publishable snapshot
+
+## T05.2 — Reviewed experience rules
+
+The [authoring workbook](../templates/experience_rules.xlsx) and [compiled predicates](experience-rules-example.json)
+contain one fictional example of each of the seven rule types. On the dark-trim
+example, selecting `SEND.1` activates the receiver dependency and its explicit
+exception to `DARK.1`. Replacing it with `STORE.1` removes both the derived receiver
+demand and the exception. A failed independent receiver check still produces a
+blocking conflict citing the rule evidence and the failed check.
+
+| Files changed | Purpose |
+| --- | --- |
+| `src/busconfig/knowledge/rule_contracts.py`, `src/busconfig/knowledge/rules.py` | Validate versioned drafts, source row identity, typed conditions, actions and exceptions. Evaluate scoped current facts and proposed selections, preserving uncertainty, hard conflicts and provenance. |
+| `src/busconfig/knowledge/compiler.py` | Share the existing normalized sheet reader and precision check with the rule compiler. |
+| `src/busconfig/domain/contracts.py`, `docs/contracts.md` | Extend the existing rule result with typed effects, applicability questions and excepted revisions. Empty extensions preserve earlier serialized results. |
+| `templates/experience_rules.xlsx`, `docs/experience-rules-example.json`, `docs/knowledge-authoring.md` | Supply an authoring guide, separate source and rationale fields, seven examples and a reproducible compiled draft. |
+| `tests/unit/test_rules.py`, `docs/progress.md` | Exercise the named outcomes, exception and branch behavior, invalid drafts, evidence, workbook replay and the existing result boundary. Record actual checks and the next task. |
+
+### Commands and observed results
+
+All uv commands used `UV_CACHE_DIR=/tmp/busconfig-uv-cache`.
+
+| Command or check | Observed result |
+| --- | --- |
+| `git status --short --branch`, `git diff --stat`, `git diff --cached --stat`, `git log --oneline --decorate -4` | Started at T05.1 commit `f6c2931` with the root `.DS_Store` as the only change. |
+| `git rm -f -- .DS_Store`, `git commit -m "Remove tracked root Finder metadata" -- .DS_Store`, `git switch main`, `git merge --ff-only codex/t05-1-configuration-attributes`, `git switch -c codex/t05-2-experience-rules` | Requested cleanup in `17232c1`. Local main fast-forwarded to that commit before T05.2 began. Checked ancestry with `git merge-base --is-ancestor f6c2931 main` and file absence with `test ! -e .DS_Store`. |
+| `uv run pytest tests/unit/test_rules.py -q --tb=line` before validation logic | Three named tests first reached the missing module. With the result shell, all three failed on behavior: missing prohibition, missing UNKNOWN result and accepted code-shaped condition. |
+| Focused RED runs with `-k 'shared_rule_evaluation or distinct_hard or overlapping_versions'`, `-k 'erase_current_order or decisive_missing'`, `-k 'numeric_literal or rule_formulas'`, `-k basis_and_reviewed` | Exposed result replay incompatibility, an unrelated exception, overlapping revisions, a lost independent failure, an unnecessary clarification, decimal rounding and a missing separate source reference. The formula/informational regression already passed. |
+| Bundled Node `/private/tmp/busconfig-t052/template.mjs`, then `uv run python -` for the compiler and documented replay | Visually inspected Guide and both halves of Rules. Re-imported the saved XLSX, verified all seven typed rules against the saved JSON and retained the workbook SHA-256. Native Excel interaction was not exercised. |
+| `uv run python -` using the saved rules on the dark-trim order, first with SEND.1 and then STORE.1 | Four effects on each branch, with RECEIVER.1 replaced by DARK.1. Only the first branch excepted DARK.1. Both results had zero issues and round-tripped through RuleEvaluation. |
+| `uv run pytest tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py -q` | 64 passed (36 attribute and 28 rule tests). |
+| `uv run pytest tests/unit -q`, `uv run pytest tests/integration -q`, `uv run pytest -q` | 179 unit, 86 integration and 321 full-suite tests passed. |
+| `uv run ruff check .`, `uv run ruff format --check src synthetic evals tests` | Lint passed and all 30 Python files passed the format check after formatting the shared reader call and sorting the test imports. |
+| `uv run busconfig knowledge compile` | Exit 2. The current CLI exposes only doctor. The parent plan assigns the knowledge CLI to T05.3. |
+| `git diff --check`, `git diff --cached --check`, `git diff --cached --stat` and scoped staged diff | Reviewed task code, tests, docs, saved example and workbook. The cleanup is in its separate earlier commit. |
+
+**Handoff.** No T05.2 blockers. The evaluator uses a single supplied order/scope
+and proposed branch. Direct reviewed exceptions are supported. Multi-step
+exception chains require review. Preferences need independent candidate
+assessments. Reviewer attribution is author-supplied. T05.3 owns whole-snapshot
+validation, checksums and the knowledge CLI. The compiled rule example is a draft.
 
 ## T05.1 — Reviewed configuration attribute import
 

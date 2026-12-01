@@ -108,3 +108,79 @@ carries its workbook row cells, reviewed value and effective DOCX block with its
 native location, text span and raw text. In E22, changing a confirmed Boolean to
 the opposite of its source produces `ATTRIBUTE_BODY_DISAGREEMENT` at the edited
 row with the source block ID. Snapshot compilation and publication belong to T05.3.
+
+## Authoring experience rules
+
+Use the [experience workbook](../templates/experience_rules.xlsx) for conditional
+engineering guidance. The `Guide` sheet describes the authoring fields. Each
+`Rules` row has a stable rule ID, revision, revision ID, subject scope, inclusive
+effective dates, action type, condition, effect parameters, priority category,
+exception references, source reference, engineering rationale, owner, reviewer, review state and text
+schema version. Cite the policy or bench record and clause in `source_ref`. Explain the engineering reason in `basis`. Enter a
+blank end date for open-ended applicability. The compiler accepts native Excel
+dates and ISO date strings. Give successive revisions in the same scope distinct
+effective windows.
+
+| Action | Effect parameters | Category |
+| --- | --- | --- |
+| REQUIRE_FUNCTION | Owning function ID | HARD |
+| FORBID_CONFIG | Function and exact configuration revision | HARD |
+| REQUIRE_DEPENDENCY | Parent function/revision pair and required target function, optionally an allowed set of target revisions | HARD |
+| EXCLUDE_PAIR | Two function/revision pairs from different functions | HARD |
+| PREFER_CONFIG | Function and exact configuration revision | PREFERENCE |
+| EVIDENCE_HINT | Source lookup instruction | HINT |
+| INFORMATIONAL | Inert text with an empty condition cell | INFORMATIONAL |
+
+The [compiled example](experience-rules-example.json) contains the seven typed
+actions, their condition trees, registered fact paths, configuration owners,
+native workbook row locators and evidence IDs. To replay from the repository
+root with `uv run python -`, use the following example. The supplied registries
+come from the calling application. Workbook rows cannot register fact paths or
+declare configuration ownership.
+
+```python
+from pathlib import Path
+
+from busconfig.knowledge.rules import RuleSet, compile_rules
+
+example = RuleSet.model_validate_json(Path("docs/experience-rules-example.json").read_bytes())
+rules = compile_rules(
+    example.source,
+    fact_paths={"options.assist": "BOOLEAN", "pulse.count": "INTEGER", "trim.code": "STRING"},
+    config_owners={"SEND.1": "F-CALL", "STORE.1": "F-CALL", "PULSE.1": "F-LAMP", "DC.1": "F-LAMP"},
+)
+assert rules == example
+```
+
+Use JSON for conditions, effect parameters and the list of exceptions. A leaf
+such as `{"op":"eq","path":"options.assist","value":true}` reads one registered
+resolved fact. `in` takes a `values` array. `lt`, `le`, `gt` and `ge` accept
+numeric paths. Combine expressions with `all` or `any` and an `args` array, or
+`not` and one `arg`. Supported scalar types are BOOLEAN, INTEGER, NUMBER and
+STRING. False and zero keep their native types. Blanks, missing, inapplicable,
+unreviewed, type-mismatched and conflicting facts leave the comparison unknown.
+A decisive sibling can settle a combined condition. Referenced source conflicts
+still appear in the issues. Formulas, executable expressions, unsupported
+operators and unconfirmed rule rows fail compilation.
+
+Evaluate with `evaluate_rules(facts, rules, selections)`. A `FactSet` holds
+one subject scope, order snapshot, effective date, resolved facts and any
+independent candidate assessments for this context. Re-evaluate each proposed
+selection map. A dependency on the announced request sender disappears when
+that parent is removed. An empty allowed set means any revision owned by the
+target function. The evaluator records the parent guard and derived requirement
+without selecting a revision.
+
+The reviewed `RECEIVER.1` example names `DARK.1` as an exception. Its dependency
+can override the dark-trim prohibition only when the stated conditions, selection,
+scope and dates activate both rules. The result retains both predicate outcomes
+and the excepted revision ID. V1 supports direct references between opposing
+hard actions. Exception chains require review. Ordinal priorities have no
+authority to suppress an effect. Mutually incompatible active demands produce
+a blocking issue. An independent failed order check still excludes that
+candidate from the proposed branch.
+
+A preference needs sufficient independent candidate evidence, applicable hard
+checks resolved, and a compatible branch. A blocker in the evaluated scope
+withholds preferences. A hint only guides lookup. The compiler produces a draft
+rule set. T05.3 owns whole-snapshot validation and the knowledge CLI.
