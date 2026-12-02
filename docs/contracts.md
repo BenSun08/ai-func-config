@@ -76,8 +76,12 @@ duplicate paths, encryption and unsupported ZIP methods are rejected. A bounded
 read verifies each member's declared size and CRC before the parser receives
 the original bytes. Archive entries are never extracted to disk.
 
-Complete and partial results serialize the effective `archive_limits`. A report
-written before T03.3 may omit this field, in which case the limits are unknown.
+Complete and partial results serialize the effective `archive_limits`. XLSX
+preflight budgets worksheet work separately from ZIP expansion. It accounts
+for decoded cells, rows, ranges, sparse grid expansion and dense authoring
+rows before worksheet decoding. The default budget is 250,000 units. An
+explicit override is recorded as `max_worksheet_cells`. An omitted
+`archive_limits` field round-trips as omitted for legacy reports.
 `ArchiveGuardError` exposes the rejection code, effective limits and offending
 member when available. Identity conflicts retain the existing `SourceIdentityError`.
 An unmapped header in a readable workbook yields a partial result with native
@@ -89,7 +93,8 @@ with `effective_configuration_body` to read a resolved unit. The full raw body
 retains the deleted and unresolved evidence. The optional
 `completeness.docx_structure` records the native function and configuration
 heading counts and the extracted unit count. Earlier reports can omit it.
-A complete report requires matching configuration counts. The extracted count
+A complete report requires matching configuration counts and every block in
+each native configuration body. The extracted count
 must match the serialized units even on an incomplete report.
 [DOCX profile and feature support](docx-profile.md)
 

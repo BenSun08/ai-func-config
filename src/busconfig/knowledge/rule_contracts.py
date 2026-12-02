@@ -144,8 +144,19 @@ def _opposing_actions(first, second, owners):
         return False
     required = required_options(first)
     if isinstance(second, Exclusion):
-        return bool(required & {second.left.config_revision_id, second.right.config_revision_id})
-    return isinstance(second, CandidateAction) and second.config_revision_id in required
+        if not isinstance(first, Dependency):
+            return False
+        return any(
+            first.parent == parent
+            and first.function_id == target.function_id
+            and required == {target.config_revision_id}
+            for parent, target in ((second.left, second.right), (second.right, second.left))
+        )
+    return (
+        isinstance(second, CandidateAction)
+        and first.function_id == second.function_id
+        and required == {second.config_revision_id}
+    )
 
 
 class RuleSet(VersionedModel):
@@ -201,6 +212,8 @@ class RuleSet(VersionedModel):
                     other is None
                     or other.exceptions
                     or other.scope != r.scope
+                    or (r.effective_through or date.max) < other.effective_from
+                    or (other.effective_through or date.max) < r.effective_from
                     or r.priority_category != "HARD"
                     or other.priority_category != "HARD"
                     or not _opposing_actions(act, other.action, self.config_owners)

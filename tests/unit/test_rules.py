@@ -420,3 +420,61 @@ def test_basis_and_reviewed_source_reference_are_independent(tmp_path):
     assert rules.rules[0].basis == item["basis"]
     with pytest.raises(ValueError):
         compile_rows(tmp_path, item | {"source_ref": None})
+
+
+def test_exception_cannot_erase_a_compatible_function_demand(tmp_path):
+    with pytest.raises(ValueError, match="Exception"):
+        compile_rows(
+            tmp_path,
+            row("require", "REQUIRE_FUNCTION", {"function_id": "F-LAMP"}),
+            row("ban", "FORBID_CONFIG", PULSE, exceptions=["require.1"]),
+        )
+
+
+def _sender_assessment(outcome):
+    candidate = assessment(outcome)
+    check = candidate.checks[0].model_copy(update={"config_revision_id": "SEND.1"})
+    return candidate.model_copy(update={"config_revision_id": "SEND.1", "checks": (check,)})
+
+
+def test_preferred_candidate_must_pass_its_own_dependency_guard(tmp_path):
+    rules = compile_rows(
+        tmp_path,
+        row("prefer", "PREFER_CONFIG", SEND),
+        row("dependency", "REQUIRE_DEPENDENCY", DEP),
+        row("ban", "FORBID_CONFIG", PULSE),
+    )
+    result = evaluate(rules, fact(), assessments=(_sender_assessment("PASS"),))
+    assert "prefer.1" not in active(result)
+
+
+def test_unknown_check_on_selected_revision_withholds_other_preference(tmp_path):
+    rules = compile_rows(tmp_path, row("prefer", "PREFER_CONFIG", PULSE))
+    result = evaluate(
+        rules,
+        fact(),
+        selections={"F-CALL": "SEND.1"},
+        assessments=(assessment("PASS"), _sender_assessment("UNKNOWN")),
+    )
+    assert "prefer.1" not in active(result)
+
+
+def test_model_only_pass_cannot_enable_preference(tmp_path):
+    rules = compile_rows(tmp_path, row("prefer", "PREFER_CONFIG", PULSE))
+    candidate = assessment("PASS")
+    check = candidate.checks[0].model_copy(
+        update={
+            "comparator": "MODEL_COMPARISON",
+            "requirement_ids": ("required-reset",),
+            "evidence_ids": (),
+        }
+    )
+    candidate = candidate.model_copy(update={"checks": (check,)})
+    assert "prefer.1" not in active(evaluate(rules, fact(), assessments=(candidate,)))
+    verified = (
+        assessment("PASS")
+        .checks[0]
+        .model_copy(update={"check_id": "native-reset", "requirement_ids": ("required-reset",)})
+    )
+    corroborated = candidate.model_copy(update={"checks": (check, verified)})
+    assert "prefer.1" in active(evaluate(rules, fact(), assessments=(corroborated,)))

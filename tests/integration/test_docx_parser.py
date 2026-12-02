@@ -687,3 +687,29 @@ def test_structural_counts_survive_report_replay_without_allowing_false_complete
     restored = ParseResult.model_validate(old)
     assert restored.configurations == result.configurations
     assert "docx_structure" not in restored.model_dump()["completeness"]
+
+
+def test_outline_level_from_applied_style_cannot_transfer_configuration_body(tmp_path):
+    def change(doc):
+        paragraph = next(p for p in doc.paragraphs if p.text == "Earlier pulse")
+        paragraph.style = "Subtitle"
+        level = OxmlElement("w:outlineLvl")
+        level.set(qn("w:val"), "2")
+        doc.styles["Subtitle"].element.get_or_add_pPr().append(level)
+
+    result = effective_parse(variant(tmp_path, change))
+    first = result.configurations[0]
+    blocks = {b.block_id: b for b in result.source_blocks}
+    assert "Wait two ticks." not in {blocks[i].raw_text for i in first.body_block_ids}
+    assert not result.completeness.complete
+
+
+def test_complete_docx_replay_rejects_omitted_body_reference():
+    result = effective_parse(NATIVE)
+    missing = next(b.block_id for b in result.source_blocks if b.raw_text == "Hold until released.")
+    payload = result.model_dump(mode="json")
+    payload["configurations"][0]["body_block_ids"].remove(missing)
+    import json
+
+    with pytest.raises(ValidationError):
+        ParseResult.model_validate_json(json.dumps(payload))

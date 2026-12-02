@@ -542,3 +542,87 @@ def test_unrecognized_zip_version_is_a_typed_rejection(tmp_path):
         archive.writestr(member, "synthetic content")
     with pytest.raises(ArchiveGuardError, match="ARCHIVE_UNSUPPORTED_ENTRY"):
         parse(path, "pins")
+
+
+def test_archived_section_without_scope_token_stays_unresolved(tmp_path):
+    book = load_workbook(ANCHOR / "pins.xlsx")
+    sheet = book["pins"]
+    sheet["B8"] = "Archived installation"
+    sheet["B9"] = "Prior order connection"
+    sheet["B10"] = "archived endpoint"
+    path = tmp_path / "archived.xlsx"
+    book.save(path)
+
+    result = parse(path, "pins")
+    assert not result.completeness.complete
+    assert "B10" not in assertions_by_cell(result)
+    block = next(b for b in result.source_blocks if b.locator.cells == ("B10",))
+    assert block.raw_text == "archived endpoint"
+    assert block.effective_status == "UNRESOLVED"
+
+
+def test_row_strike_requires_review_without_cell_override(tmp_path):
+    from openpyxl.styles import Font
+
+    book = load_workbook(ANCHOR / "pins.xlsx")
+    sheet = book["pins"]
+    sheet["B6"]._style = None
+    sheet.row_dimensions[6].font = Font(strike=True)
+    path = tmp_path / "struck.xlsx"
+    book.save(path)
+
+    result = parse(path, "pins")
+    assert not result.completeness.complete
+    assert assertions_by_cell(result)["B6"].value_state == ValueState.MISSING
+    assert assertions_by_cell(result)["A6"].value_state == ValueState.KNOWN
+
+
+def test_layout_rejects_duplicate_mapping_keys(tmp_path):
+    path = tmp_path / "pins.yaml"
+    path.write_text(
+        "profile_id: example\nrole: pins\nsheet: pins\npreamble_rows: 0\n"
+        "required_headers:\n  CURRENT_ORDER: [Pin, Device]\n  CURRENT_ORDER: [Pin]\n"
+    )
+    with pytest.raises(ValueError, match="Duplicate"):
+        load_layout_profile(path)
+
+
+def test_worksheet_work_limit_rejects_before_editable_loading(monkeypatch):
+    from busconfig.ingest import xlsx_parser
+
+    def unexpected_load(*args, **kwargs):
+        pytest.fail("worksheet work must be checked before editable loading")
+
+    monkeypatch.setattr(xlsx_parser, "load_workbook", unexpected_load)
+    source = source_for(ANCHOR / "pins.xlsx", "pins")
+    profile = load_layout_profile(ROOT / "config/layouts/mica-pins-v1.yaml")
+    limits = ArchiveLimits(max_worksheet_cells=3)
+    with pytest.raises(ArchiveGuardError, match="XLSX_WORKSHEET_LIMIT") as exc:
+        parse_xlsx(source, profile, limits=limits)
+    assert exc.value.limits == limits
+
+
+def test_legacy_parse_report_omits_unknown_archive_limits():
+    import json
+
+    report = json.loads((SAMPLES / "partial/pins.normalized.json").read_bytes())
+    report.pop("archive_limits", None)
+    assert ParseResult.model_validate_json(json.dumps(report)).model_dump(mode="json") == report
+
+
+def test_merge_geometry_counts_before_editable_loading(tmp_path, monkeypatch):
+    from busconfig.ingest import xlsx_parser
+
+    workbook = load_workbook(ANCHOR / "pins.xlsx")
+    workbook["pins"].merge_cells("A12:J23")
+    path = tmp_path / "merged.xlsx"
+    workbook.save(path)
+
+    def unexpected_load(*args, **kwargs):
+        pytest.fail("merge work must be checked before editable loading")
+
+    monkeypatch.setattr(xlsx_parser, "load_workbook", unexpected_load)
+    source = source_for(path, "pins")
+    profile = load_layout_profile(ROOT / "config/layouts/mica-pins-v1.yaml")
+    with pytest.raises(ArchiveGuardError, match="XLSX_WORKSHEET_LIMIT"):
+        parse_xlsx(source, profile, limits=ArchiveLimits(max_worksheet_cells=100))

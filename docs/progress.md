@@ -3,10 +3,43 @@
 Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
 Current milestone: M1 (deterministic baseline)
-Current subtask: T05.2, turn experience into reviewed rules
-Status: verified locally on `codex/t05-2-experience-rules`
-Verified date: 2026-12-01 (Asia/Shanghai)
+Current subtask: post-M0 review repairs for T03 through T05.2
+Status: verified locally on `codex/post-m0-review-repairs`
+Verified date: 2026-12-02 (Asia/Shanghai)
 Next subtask: T05.3, compile a publishable snapshot
+
+## Post-M0 review repairs
+
+The repair branch starts at the reviewed commit `c4a27b3`. The independent
+review compared that commit with the M0 repair merge `556b6a9`. All new
+fixtures are synthetic and generated in the tests.
+
+| Findings | Repair and regression coverage |
+| --- | --- |
+| 1, 7, 10 | Retain an unmapped second spreadsheet section as unresolved native evidence, account for inherited strike formatting, and reject duplicate profile keys. Tests cover the archived endpoint, a row strike with a cell override, and a duplicate scope mapping. |
+| 2, 8 | Close an uncertain Word outline boundary and validate the full body of a complete configuration on replay. Tests cover an applied-style outline and an omitted body reference. |
+| 3, 11 | Match attribute fields using the complete native table-row path and reserve native state markers. Tests cover sibling nested tables and a state marker supplied as a known string. |
+| 4–6 | Allow exceptions between opposing hard effects. Verify the proposed branch and independently evidenced checks before emitting a preference. Tests cover compatible alternatives, conflicting guarded dependencies, an unknown selected check, and model-only versus corroborated evidence. |
+| 9, 12 | Check worksheet work before editable decoding and preserve legacy report serialization. Tests cover worksheet and merged-range limits and omitted archive receipts. The worksheet default is 250,000 work units. |
+
+Verification used `UV_CACHE_DIR=/private/tmp/busconfig-uv-cache` and
+`uv run --offline --frozen`.
+
+| Command | Observed result |
+| --- | --- |
+| `pytest tests/integration/test_xlsx_parser.py -q -k 'archived_section or row_strike or duplicate_mapping_keys'` | Three regressions failed on the reviewed code. |
+| `pytest tests/integration/test_xlsx_parser.py -q -k 'worksheet_work_limit or legacy_parse_report' --tb=line` | Two regressions failed. The budget field was absent and legacy serialization added a null key. |
+| `pytest tests/integration/test_docx_parser.py tests/unit/test_knowledge_compiler.py -q -k 'outline_level_from or omitted_body or reserved_state or same_native_table' --tb=line` | Four regressions reproduced the reported Word and attribute failures. |
+| `pytest tests/unit/test_rules.py -q -k 'compatible_function_demand or own_dependency_guard or selected_revision or model_only_pass' --tb=line` | Four regressions reproduced the exception and preference failures. |
+| `pytest tests/integration/test_xlsx_parser.py tests/integration/test_docx_parser.py tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py -q` | 164 passed. |
+| `pytest -q` | 335 passed. |
+| `ruff check .` and `ruff format --check src synthetic evals tests` | Lint and formatting passed. |
+
+The automated regressions inspect native XLSX and DOCX inputs. Desktop Office
+rendering and production resource ceilings remain unverified.
+
+T05.3 owns binding authoring and assessment inputs to the knowledge snapshot
+and validating the publication gate.
 
 ## T05.2 — Reviewed experience rules
 

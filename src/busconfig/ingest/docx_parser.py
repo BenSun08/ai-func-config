@@ -171,6 +171,53 @@ class _Reader:
         self.issues: list[Issue] = []
         self.unsupported: set[str] = set()
         self.mandatory_found = True
+        self.styles = defaultdict(list)
+        self.default_paragraph_styles = set()
+
+    def index_outline_styles(self, document):
+        try:
+            part = document.part.part_related_by(RT.STYLES)
+        except (KeyError, ValueError):
+            return  # The regular style review handles unavailable or ambiguous parts.
+        root = getattr(part, "element", None)
+        if root is None or _tag(root) != "styles":
+            return
+        for style in root.findall(qn("w:style")):
+            key = style.get(qn("w:styleId"))
+            self.styles[key].append(style)
+            if style.get(qn("w:type")) == "paragraph" and style.get(qn("w:default")) in {
+                "1",
+                "true",
+                "on",
+            }:
+                self.default_paragraph_styles.add(key)
+        defaults = root.findall(f"{qn('w:docDefaults')}/{qn('w:pPrDefault')}")
+        self.styles[None].extend(defaults)
+
+    def style_outline_levels(self, style_id):
+        pending = [style_id] if style_id else list(self.default_paragraph_styles)
+        pending.append(None)
+        seen = set()
+        levels = set()
+        while pending:
+            key = pending.pop()
+            if key in seen:
+                continue
+            seen.add(key)
+            for style in self.styles[key]:
+                levels.update(
+                    marker.get(qn("w:val"))
+                    for marker in style.findall(f"{qn('w:pPr')}/{qn('w:outlineLvl')}")
+                )
+                pending.extend(marker.get(qn("w:val")) for marker in style.findall(qn("w:basedOn")))
+        return levels
+
+    def uncertain_outline(self, node, style_id, heading_level):
+        if node.find(".//" + qn("w:outlineLvl")) is not None:
+            return True
+        levels = self.style_outline_levels(style_id)
+        expected = str(heading_level - 1) if heading_level is not None else "9"
+        return bool(levels - {expected})
 
     def issue(self, message, block=None, code="PARSE_INCOMPLETE", scope=None, *, target=None):
         region = target or (block.locator.xml_path if block is not None else "document body")
@@ -275,7 +322,7 @@ class _Reader:
         style_id = style.get(qn("w:val")) if style is not None else None
         level = _HEADINGS.get(style_id)
         problem = _paragraph_problem(node, effective=self.effective_version)
-        if not tables and node.find(".//" + qn("w:outlineLvl")) is not None:
+        if not tables and self.uncertain_outline(node, style_id, level):
             self.boundary(1)
             block = self.block("unsupported", text, path)
             self.issue("Explicit outline level requires a reviewed heading mapping.", block)
@@ -325,9 +372,11 @@ class _Reader:
                 problem = _run_problem(child, deleted, effective=True)
             else:
                 style = child.find(qn("w:pPr") + "/" + qn("w:pStyle"))
-                if (style is not None and style.get(qn("w:val")) != "Normal") or child.find(
-                    ".//" + qn("w:outlineLvl")
-                ) is not None:
+                style_id = style.get(qn("w:val")) if style is not None else None
+                outline = self.uncertain_outline(child, style_id, None)
+                if style_id not in {None, "Normal"} or outline:
+                    if outline and not tables:
+                        self.boundary(1)
                     self.unsupported_block(
                         child, here, tables, cell, body=not tables, revision=wrapper
                     )
@@ -594,6 +643,7 @@ def parse_docx(
     except (KeyError, ValueError, AttributeError, XMLSyntaxError, RecursionError) as exc:
         raise ArchiveGuardError("INVALID_DOCX", limits) from exc
     reader = _Reader(source, profile)
+    reader.index_outline_styles(document)
     root_path = f"{document.part.partname}#/w:document"
     for child, tag, path, _ in _children(root, root_path):
         if child is body:

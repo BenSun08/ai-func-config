@@ -386,3 +386,78 @@ def test_historical_library_revision_keeps_its_lifecycle(tmp_path):
         "historical",
     )
     assert assertion.body_block.effective_status == "CURRENT"
+
+
+def test_native_reserved_state_cannot_be_indexed_as_known_string(tmp_path):
+    library = make_library(tmp_path, "resets_on_clear", "NOT_APPLICABLE")
+    book = workbook(library)
+    book["AttributeDefinitions"]["B2"] = "STRING_ID"
+    book["ConfigAttributes"]["G2"] = "NOT_APPLICABLE"
+    path = tmp_path / "attributes.xlsx"
+    book.save(path)
+
+    report = run_import(path, library)
+    assert report.blocked
+    assert not report.assertions
+
+
+def test_attribute_label_and_value_must_share_the_same_native_table(tmp_path):
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    base = make_library(tmp_path, "resets_on_clear", "False")
+    doc = Document(base.document.original_path)
+    original = doc.tables[0]._tbl
+    doc.element.body.remove(original)
+    outer = doc.add_table(rows=1, cols=2)
+    left = outer.cell(0, 0).add_table(rows=2, cols=1)
+    left.cell(1, 0).text = "resets_on_clear"
+    right = outer.cell(0, 1).add_table(rows=2, cols=2)
+    deleted = OxmlElement("w:del")
+    deleted.set(qn("w:id"), "1")
+    deleted.set(qn("w:author"), "Fictional reviewer")
+    run = OxmlElement("w:r")
+    text = OxmlElement("w:delText")
+    text.text = "unrelated_switch"
+    run.append(text)
+    deleted.append(run)
+    right.cell(1, 0).paragraphs[0]._p.append(deleted)
+    right.cell(1, 1).text = "False"
+    native = tmp_path / "nested.docx"
+    doc.save(native)
+
+    # Use the exact profile from the simple synthetic library with the new bytes.
+    profile = DocxLayoutProfile.model_validate(
+        dict(
+            profile_id="example",
+            role="function-library",
+            function_level=1,
+            configuration_level=2,
+            effective_content_policy="WORD_FINAL",
+            functions={
+                "Beacon": {
+                    "function_id": "F-BEACON",
+                    "configurations": {
+                        "Glint": {
+                            "configuration_id": "GLINT",
+                            "config_revision_id": "GLINT.1",
+                            "revision": "1",
+                        }
+                    },
+                }
+            },
+        )
+    )
+    library = parse_docx(
+        source(native, profile.role, profile.profile_id, "docx-effective-v2"), profile
+    )
+    assert library.completeness.complete
+    book = workbook(library)
+    value = next(b for b in library.source_blocks if b.raw_text == "False")
+    book["ConfigAttributes"]["M2"] = value.locator.xml_path
+    path = tmp_path / "attributes.xlsx"
+    book.save(path)
+
+    report = run_import(path, library)
+    assert report.blocked
+    assert not report.assertions

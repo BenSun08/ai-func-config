@@ -34,6 +34,7 @@ from busconfig.domain.serialization import (
     reject_duplicate_json_keys,
 )
 from busconfig.ingest.file_guard import read_guarded_archive
+from busconfig.ingest.xlsx_parser import check_worksheet_work
 from busconfig.knowledge.compiler import parse_representable_decimal, read_authoring_rows
 from busconfig.knowledge.rule_contracts import (
     CompiledRule,
@@ -74,7 +75,9 @@ def compile_rules(source: SourceDocument, *, fact_paths, config_owners) -> RuleS
         "rules-v1",
     ):
         raise ValueError("Expected the v1 experience-rule workbook profile")
-    data = read_guarded_archive(source, ArchiveLimits())
+    limits = ArchiveLimits()
+    data = read_guarded_archive(source, limits)
+    check_worksheet_work(data, limits, dense_rows=True)
     book = load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
     try:
         issues = []
@@ -238,10 +241,41 @@ def _constraints(active, rules, selections, facts):
     return domains, issues
 
 
+def _verified_assessment(assessment):
+    if (
+        assessment is None
+        or not assessment.evidence_sufficient
+        or any(i.severity == "BLOCKING" for i in assessment.issues)
+        or any(c.outcome in {"FAIL", "UNKNOWN"} for c in assessment.checks)
+    ):
+        return False
+    independent = {"EXACT_FIELD", "APPROVED_RULE", "TRUTH_TABLE", "EVENT_TRACE", "MANUAL_REVIEW"}
+    verified = [
+        check
+        for check in assessment.checks
+        if check.comparator in independent and check.evidence_ids
+    ]
+    covered = {
+        (requirement, check.outcome) for check in verified for requirement in check.requirement_ids
+    }
+    return bool(verified) and all(
+        check in verified
+        or (
+            bool(check.requirement_ids)
+            and {(requirement, check.outcome) for requirement in check.requirement_ids} <= covered
+        )
+        for check in assessment.checks
+    )
+
+
 def evaluate_rules(facts: FactSet, rules: RuleSet, selections: SelectionMap) -> RuleEvaluation:
     selections = TypeAdapter(SelectionMap).validate_python(selections, strict=True)
     if any(rules.config_owners.get(c) != f for f, c in selections.items()):
         raise ValueError("Selection is outside the registered catalog or has the wrong owner")
+    return _evaluate_rules(facts, rules, selections, include_preferences=True)
+
+
+def _evaluate_rules(facts, rules, selections, *, include_preferences):
     by_path = {f.property: f for f in facts.facts}
     assessments = {a.config_revision_id: a for a in facts.assessments}
     outcomes, guards, questions, issues = [], [], [], []
@@ -256,6 +290,8 @@ def evaluate_rules(facts: FactSet, rules: RuleSet, selections: SelectionMap) -> 
         ):
             continue
         act = rule.action
+        if act.type == "PREFER_CONFIG" and not include_preferences:
+            continue
         if isinstance(act, Dependency):
             guards.append(
                 BranchGuard(
@@ -329,15 +365,14 @@ def evaluate_rules(facts: FactSet, rules: RuleSet, selections: SelectionMap) -> 
             continue
         act = item.action
         if act.type == "PREFER_CONFIG":
-            assessment = assessments.get(act.config_revision_id)
+            if issues or act.config_revision_id not in domains[act.function_id]:
+                continue
+            proposed = selections | {act.function_id: act.config_revision_id}
+            if not all(_verified_assessment(assessments.get(c)) for c in proposed.values()):
+                continue
             if (
-                issues
-                or act.config_revision_id not in domains[act.function_id]
-                or not assessment
-                or not assessment.evidence_sufficient
-                or not assessment.checks
-                or any(i.severity == "BLOCKING" for i in assessment.issues)
-                or any(c.outcome in {"FAIL", "UNKNOWN"} for c in assessment.checks)
+                proposed != selections
+                and _evaluate_rules(facts, rules, proposed, include_preferences=False).issues
             ):
                 continue
         effects.append(item)

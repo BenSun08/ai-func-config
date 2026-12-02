@@ -510,6 +510,9 @@ class ArchiveLimits(DomainModel):
     max_file_bytes: Annotated[int, Field(gt=0)] = 16 * 1024 * 1024
     max_members: Annotated[int, Field(gt=0)] = 2048
     max_expanded_bytes: Annotated[int, Field(gt=0)] = 64 * 1024 * 1024
+    max_worksheet_cells: Annotated[int, Field(gt=0)] = Field(
+        default=250_000, exclude_if=lambda value: value == 250_000
+    )
 
 
 class ParseResult(VersionedModel):
@@ -518,7 +521,9 @@ class ParseResult(VersionedModel):
     assertions: tuple[SourceAssertion, ...]
     issues: tuple[Issue, ...]
     completeness: Completeness
-    archive_limits: ArchiveLimits | None = None  # Reports written before guard receipts omit it.
+    archive_limits: ArchiveLimits | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     configurations: tuple[ParsedConfiguration, ...] = Field(default=(), exclude_if=lambda v: not v)
     effective_content_policy: EffectiveContentPolicy | None = Field(
         default=None, exclude_if=lambda v: v is None
@@ -583,6 +588,31 @@ class ParseResult(VersionedModel):
                 indexes = [positions[ref] for ref in refs]
                 if indexes[1] <= last_body or any(a >= b for a, b in zip(indexes, indexes[1:])):
                     raise ValueError("Configuration references must follow native block order")
+                if self.completeness.complete:
+                    function, heading = (self.source_blocks[i] for i in indexes[:2])
+                    heading_path = heading.locator.heading_path
+                    parent_path = function.locator.heading_path
+                    if (
+                        heading.formatting.get("kind") != "heading"
+                        or function.formatting.get("kind") != "heading"
+                        or not parent_path
+                        or len(parent_path) >= len(heading_path)
+                        or heading_path[: len(parent_path)] != parent_path
+                    ):
+                        raise ValueError("Configuration headings must identify their native owner")
+                    expected = []
+                    for position in range(indexes[1] + 1, len(self.source_blocks)):
+                        block = self.source_blocks[position]
+                        if (
+                            not isinstance(block.locator, DocxLocator)
+                            or block.locator.heading_path[: len(heading_path)] != heading_path
+                        ):
+                            break
+                        expected.append(position)
+                    if indexes[2:] != expected:
+                        raise ValueError(
+                            "Complete configuration must reference its entire native body"
+                        )
                 last_body = indexes[-1]
         return self
 

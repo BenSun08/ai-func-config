@@ -22,6 +22,8 @@ rules belong to the separate T05.2 contract.
    For `MISSING` or `NOT_APPLICABLE`, leave the value empty and cite a native field
    with that state. An empty native field supports only `MISSING`. A known
    conflict or a pending/rejected review blocks the draft.
+   The exact native tokens `MISSING` and `NOT_APPLICABLE` are reserved state
+   markers. Use a different identifier for a known string.
 4. Cite the effective library's document ID, business revision, SHA-256 and the
    DOCX value paragraph's XML path. Review the behavior in its configuration,
    then enter the reviewer and set `review_state` to `CONFIRMED`. After a library
@@ -181,6 +183,9 @@ a blocking issue. An independent failed order check still excludes that
 candidate from the proposed branch.
 
 A preference needs sufficient independent candidate evidence, applicable hard
-checks resolved, and a compatible branch. A blocker in the evaluated scope
-withholds preferences. A hint only guides lookup. The compiler produces a draft
+checks resolved, and a compatible branch. The evaluator checks the partial
+branch with the preferred revision included and withholds the preference if
+that activates a hard blocker or a proposed selection lacks verified checks.
+A model check requires independent evidence with the same outcome for each
+cited requirement. A hint only guides lookup. The compiler produces a draft
 rule set. T05.3 owns whole-snapshot validation and the knowledge CLI.

@@ -9,11 +9,14 @@ from pathlib import Path
 from typing import get_args
 
 import yaml
+from lxml import etree
 from openpyxl import load_workbook
 from openpyxl.cell.rich_text import CellRichText
-from openpyxl.utils import get_column_letter
+from openpyxl.reader.excel import ExcelReader
+from openpyxl.utils import coordinate_to_tuple, get_column_letter
 from openpyxl.worksheet.cell_range import CellRange
 from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
+from openpyxl.xml.constants import SHEET_MAIN_NS
 
 from busconfig.domain.contracts import (
     ArchiveLimits,
@@ -37,9 +40,89 @@ _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 
 
+class _UniqueProfileLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        self.flatten_mapping(node)
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if key in seen:
+                raise ValueError(f"Duplicate layout mapping key {key!r}")
+            seen.add(key)
+        return super().construct_mapping(node, deep=deep)
+
+
 def load_layout_profile(path: Path) -> LayoutProfile:
     """Load the caller's local layout configuration, independent of workbook content."""
-    return LayoutProfile.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    return LayoutProfile.model_validate(
+        yaml.load(path.read_text(encoding="utf-8"), Loader=_UniqueProfileLoader)
+    )
+
+
+def check_worksheet_work(data: bytes, limits: ArchiveLimits, *, dense_rows=False) -> None:
+    """Bound native decoding and sparse-grid work before loading any worksheet."""
+    reader = ExcelReader(BytesIO(data), read_only=True, keep_links=False)
+    with reader.archive as archive:
+        reader.read_manifest()
+        reader.read_workbook()
+        work = 0
+        for _, relation in reader.parser.find_sheets():
+            target = relation.target
+            if "chartsheet" in relation.Type or target not in reader.valid_files:
+                continue
+            rows = set()
+            columns = set()
+            link_bounds = None
+            sheet_ns = f"{{{SHEET_MAIN_NS}}}"
+            row_index = column_index = last_row = 0
+            with archive.open(target) as stream:
+                elements = etree.iterparse(
+                    stream, events=("start", "end"), resolve_entities=False, no_network=True
+                )
+                for event, item in elements:
+                    tag = item.tag
+                    if event == "start":
+                        if tag == sheet_ns + "row":
+                            row_index = int(item.get("r", row_index + 1))
+                            last_row = max(last_row, row_index)
+                            column_index = 0
+                            work += 1
+                        continue
+                    if tag == sheet_ns + "c":
+                        work += 1
+                        if ref := item.get("r"):
+                            row, column_index = coordinate_to_tuple(ref)
+                        else:
+                            row, column_index = row_index, column_index + 1
+                        rows.add(row)
+                        columns.add(column_index)
+                    elif tag in {sheet_ns + name for name in ("mergeCell", "hyperlink", "f")} and (
+                        ref := item.get("ref")
+                    ):
+                        bounds = CellRange(ref)
+                        work += (bounds.max_row - bounds.min_row + 1) * (
+                            bounds.max_col - bounds.min_col + 1
+                        )
+                        if tag == sheet_ns + "hyperlink":
+                            if link_bounds is None:
+                                link_bounds = bounds
+                            else:
+                                link_bounds.union(bounds)
+                    if work > limits.max_worksheet_cells:
+                        raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, target)
+                    item.clear()
+                    while item.getprevious() is not None:
+                        del item.getparent()[0]
+            if dense_rows:
+                work += last_row * max(columns, default=1)
+            else:
+                work += len(rows) * len(columns)
+            if link_bounds is not None:
+                work += (link_bounds.max_row - link_bounds.min_row + 1) * (
+                    link_bounds.max_col - link_bounds.min_col + 1
+                )
+            if work > limits.max_worksheet_cells:
+                raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, target)
 
 
 @dataclass
@@ -121,24 +204,41 @@ def _table_rows(sheet, rows, header_row, profile, extracted):
     labels = {name for names in profile.required_headers.values() for name in names}
     for index, row in enumerate(data_rows):
         values = [sheet.cell(row, col).value for col in rows[row]]
-        if not any(value in scopes for value in values):
-            continue
+        scope_present = any(value in scopes for value in values)
         separate_band = all(value in scopes for value in values) and (
             row - 1 not in rows or len(values) > 1
         )
         known_header = any(
             _raw_text(sheet.cell(row + 1, col)) in labels for col in rows.get(row + 1, ())
         )
-        if separate_band or known_header:
-            remainder = set.union(*(rows[r] for r in data_rows[index:]))
-            start = sheet.cell(row, min(remainder)).coordinate
+        repeated_headers = all(isinstance(value, str) and value in labels for value in values)
+        if repeated_headers or (scope_present and (separate_band or known_header)):
+            start_index = index
+            if repeated_headers and index > 0 and data_rows[index - 1] == row - 1:
+                preceding = data_rows[index - 1]
+                if preceding - 1 not in rows:
+                    start_index -= 1
+            remainder = set.union(*(rows[r] for r in data_rows[start_index:]))
+            start = sheet.cell(data_rows[start_index], min(remainder)).coordinate
             end = sheet.cell(data_rows[-1], max(remainder)).coordinate
             extracted.unsupported_region(f"{sheet.title}!{start}:{end}", "unexpected scope band")
-            return data_rows[:index]
-    return data_rows
+            return data_rows[:start_index], data_rows[start_index:]
+    return data_rows, []
 
 
-def _map_headers(sheet, band_row, columns, profile, unsupported_merges, extracted, formula_cells):
+def _requires_format_review(cell, struck_columns):
+    if cell.font.strike or isinstance(cell.value, CellRichText):
+        return True
+    if cell.has_style:
+        return False
+    sheet = cell.parent
+    row_style = sheet.row_dimensions.get(cell.row)
+    return bool(row_style and row_style.font.strike) or cell.column in struck_columns
+
+
+def _map_headers(
+    sheet, band_row, columns, profile, unsupported_merges, extracted, formula_cells, struck_columns
+):
     # Only a horizontal merge *in the scope band* grants inheritance.
     band_merges = {
         col: region
@@ -165,10 +265,8 @@ def _map_headers(sheet, band_row, columns, profile, unsupported_merges, extracte
         if header.coordinate in formula_cells or scope.coordinate in formula_cells:
             continue
         if scope.data_type == header.data_type == "s" and not (
-            scope.font.strike
-            or header.font.strike
-            or isinstance(scope.value, CellRichText)
-            or isinstance(header.value, CellRichText)
+            _requires_format_review(scope, struck_columns)
+            or _requires_format_review(header, struck_columns)
         ):
             pairs[col] = (scope.value, header.value)
 
@@ -253,8 +351,10 @@ def _formula_caches(sheet, data, rows, columns):
     for cell in formulas:
         if isinstance(cell.value, (ArrayFormula, DataTableFormula)):
             region = CellRange(cell.value.ref)
-            covered_rows = (row for row in rows if region.min_row <= row <= region.max_row)
-            covered_columns = [col for col in columns if region.min_col <= col <= region.max_col]
+            covered_rows = (row for row in range(region.min_row, region.max_row + 1) if row in rows)
+            covered_columns = [
+                col for col in range(region.min_col, region.max_col + 1) if col in columns
+            ]
             for row in covered_rows:
                 for col in covered_columns:
                     owners.setdefault(sheet.cell(row, col).coordinate, cell.coordinate)
@@ -324,7 +424,7 @@ def _assert_row(source, sheet_name, row, observations, profile):
         )
 
 
-def _extract_sheet(sheet, source, profile, extracted, data):
+def _extract_sheet(sheet, source, profile, extracted, data, limits):
     # iter_rows() materializes the bounding rectangle, including distant, unauthored cells.
     # Index the native cells once before requesting blank cells in profiled rows.
     rows = defaultdict(set)
@@ -336,14 +436,26 @@ def _extract_sheet(sheet, source, profile, extracted, data):
         return
     band_row = min(rows)
     header_row = band_row + 1
-    data_rows = _table_rows(sheet, rows, header_row, profile, extracted)
+    data_rows, unresolved_rows = _table_rows(sheet, rows, header_row, profile, extracted)
     columns = sorted(set.union(rows[band_row], rows[header_row], *(rows[r] for r in data_rows)))
+    if len(data_rows) * len(columns) > limits.max_worksheet_cells:
+        raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, sheet.title)
     emit_values = source.parser_version == PARSER_VERSION
-    caches = (
-        _formula_caches(sheet, data, [band_row, header_row, *data_rows], columns)
-        if emit_values
-        else {}
-    )
+    caches = _formula_caches(sheet, data, rows, set.union(*rows.values())) if emit_values else {}
+    trailing_blocks = []
+    for row in unresolved_rows:
+        for column in sorted(rows[row]):
+            cell = sheet.cell(row, column)
+            metadata = {"statement_scope": None, "data_type": cell.data_type}
+            if isinstance(cell.value, (ArrayFormula, DataTableFormula)):
+                metadata["formula_attributes"] = dict(cell.value)
+            if cell.hyperlink:
+                metadata["hyperlink"] = cell.hyperlink.target or cell.hyperlink.location
+            metadata.update(caches.get(cell.coordinate, {}))
+            block = _data_block(cell, source, metadata, True)
+            if cell.coordinate in caches:
+                extracted.formula_review(block)
+            trailing_blocks.append(block)
     # These profiles declare no grouped data rows or merged field labels.
     unsupported_merges = sorted(
         (
@@ -353,15 +465,23 @@ def _extract_sheet(sheet, source, profile, extracted, data):
         ),
         key=str,
     )
+    geometry_checks = len(columns) * (len(data_rows) + 1) * max(1, len(unsupported_merges))
+    if geometry_checks > limits.max_worksheet_cells:
+        raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, sheet.title)
     for region in unsupported_merges:
         extracted.unsupported_region(f"{sheet.title}!{region}", "merge outside the scope band")
+    struck_columns = {
+        col
+        for dimension in sheet.column_dimensions.values()
+        if dimension.font.strike
+        for col in range(dimension.min, dimension.max + 1)
+    }
     contexts = _map_headers(
-        sheet, band_row, columns, profile, unsupported_merges, extracted, caches
+        sheet, band_row, columns, profile, unsupported_merges, extracted, caches, struck_columns
     )
     if not data_rows:
         extracted.mandatory_found = False
         extracted.messages.append(f"{sheet.title}: missing data rows beneath the headers")
-        return
     hidden_band = any(sheet.row_dimensions[r].hidden for r in (band_row, header_row))
     hidden_table = hidden_band or sheet.sheet_state != "visible"
     if hidden_table:
@@ -393,7 +513,7 @@ def _extract_sheet(sheet, source, profile, extracted, data):
                 review = "formula requires value review"
             elif emit_values and not _native_scalar(cell.value):
                 review = "native value requires type review"
-            if cell.font.strike or isinstance(cell.value, CellRichText):
+            if _requires_format_review(cell, struck_columns):
                 review = "effective text requires formatting review"
             if review and not is_formula:
                 extracted.unsupported_region(f"{sheet.title}!{cell.coordinate}", review)
@@ -409,6 +529,7 @@ def _extract_sheet(sheet, source, profile, extracted, data):
             extracted.assertions.extend(
                 _assert_row(source, sheet.title, row, observations, profile)
             )
+    extracted.blocks.extend(trailing_blocks)
 
 
 def parse_xlsx(
@@ -426,6 +547,7 @@ def parse_xlsx(
     data = read_guarded_archive(source, limits)
     extracted = _Extraction()
     try:
+        check_worksheet_work(data, limits)
         with closing(
             load_workbook(BytesIO(data), data_only=False, keep_links=False, rich_text=True)
         ) as book:
@@ -435,9 +557,11 @@ def parse_xlsx(
             if profile.sheet in {sheet.title for sheet in book.worksheets}:
                 sheet = book[profile.sheet]
                 _restore_link_blanks(sheet, data)
-                _extract_sheet(sheet, source, profile, extracted, data)
+                _extract_sheet(sheet, source, profile, extracted, data, limits)
             else:
                 extracted.unsupported_region(profile.sheet, "required worksheet missing")
+    except ArchiveGuardError:
+        raise
     except (OSError, KeyError, ValueError, SyntaxError, TypeError, IndexError) as exc:
         raise ArchiveGuardError("INVALID_XLSX", limits) from exc
 

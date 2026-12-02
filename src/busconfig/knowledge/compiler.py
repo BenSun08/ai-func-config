@@ -29,6 +29,7 @@ from busconfig.domain.contracts import (
 from busconfig.domain.invariants import validate_source_ids
 from busconfig.domain.serialization import canonical_json, reject_duplicate_json_keys
 from busconfig.ingest.file_guard import read_guarded_archive
+from busconfig.ingest.xlsx_parser import check_worksheet_work
 
 TYPES = {
     "BOOLEAN": {"EQ"},
@@ -209,9 +210,11 @@ def _body_fact(body, row, definition):
     cells = defaultdict(lambda: defaultdict(list))
     for block in body:
         loc = block.locator
-        if loc.cell is not None:
-            r, c = loc.cell
-            cells[loc.table_path, r][c].append(block)
+        if loc.cell is not None and block.formatting.get("kind") in {"paragraph", "run"}:
+            _, c = loc.cell
+            table_row, marker, _ = loc.xml_path.rpartition("/w:tc[")
+            if marker:
+                cells[table_row][c].append(block)
     matches = [
         pair
         for pair in cells.values()
@@ -265,6 +268,12 @@ def _assertion(row, index, definitions, units, library, bodies):
     state = ValueState(row["value_state"])
     value = row["value"]
     if state == ValueState.KNOWN:
+        if block.raw_text in {"MISSING", "NOT_APPLICABLE"}:
+            raise _Invalid(
+                "ATTRIBUTE_BODY_DISAGREEMENT",
+                "Native state marker cannot corroborate a known value",
+                (block.block_id,),
+            )
         value = _typed(value, d)
         expected = _typed(block.raw_text, d, native_text=True)
         matches = (
@@ -362,7 +371,9 @@ def import_attributes(workbook: SourceDocument, library: ParseResult) -> Attribu
         units = {u.config_revision_id: u for u in library.configurations}
         if len(units) != len(library.configurations):
             raise _Invalid("LIBRARY_UNRESOLVED", "Ambiguous configuration revision")
-        data = read_guarded_archive(workbook, ArchiveLimits())
+        limits = ArchiveLimits()
+        data = read_guarded_archive(workbook, limits)
+        check_worksheet_work(data, limits, dense_rows=True)
         book = load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
         try:
             rows = read_authoring_rows(
