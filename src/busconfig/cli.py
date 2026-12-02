@@ -6,6 +6,7 @@ import os
 import platform
 import sys
 from importlib.metadata import version
+from pathlib import Path
 from tempfile import TemporaryFile
 
 from busconfig.settings import Settings, SettingsError, load_settings
@@ -68,7 +69,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="busconfig")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="Check local versions, settings and writable data directory")
-    parser.parse_args(argv)
+    knowledge = commands.add_parser("knowledge", help="Compile reviewed local knowledge")
+    actions = knowledge.add_subparsers(dest="action", required=True)
+    compile_parser = actions.add_parser("compile")
+    compile_parser.add_argument("--input", type=Path, required=True)
+    compile_parser.add_argument("--output", type=Path, required=True)
+    compile_parser.add_argument("--publish", action="store_true", help="Write a validated release")
+    args = parser.parse_args(argv)
+    if args.command == "knowledge":
+        from busconfig.knowledge.command import compile_command
+
+        return compile_command(args.input, args.output, publish=args.publish)
     try:
         settings = load_settings()
     except SettingsError as exc:

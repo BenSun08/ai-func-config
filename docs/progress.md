@@ -3,6 +3,68 @@
 Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
 Current milestone: M1 (deterministic baseline)
+Current subtask: T05.3, compile a publishable snapshot
+Verified date: 2026-12-02 (Asia/Shanghai)
+Next subtask: T06.1, build a source-clause ledger
+
+## T05.3 — Local knowledge compilation and release
+
+The release gate binds the effective DOCX library, reviewed attributes,
+typed rules, composition contracts, layout profile and fact-path registry.
+It preserves blocking source disagreements and writes the draft and issue
+report even when an explicit release request is rejected. The fictional
+Mica release contains five functions, 13 configuration revisions, five
+attribute assertions, seven rule revisions, one composition and zero issues.
+
+| Files changed | Purpose |
+| --- | --- |
+| `src/busconfig/cli.py`, `src/busconfig/knowledge/command.py` | Add the offline compile command, atomic output directory installation and explicit local release. |
+| `src/busconfig/knowledge/snapshots.py` | Pin input receipts and compiled content, validate the catalog and source IDs, and load a release by checksum and independently selected snapshot ID. |
+| `src/busconfig/knowledge/compositions.py`, `src/busconfig/knowledge/rules.py` | Validate reviewed cross-function contracts and detect overlapping equal-condition demands that cannot be satisfied under the authored prohibitions. |
+| `templates/composition_templates.yaml`, `templates/knowledge-inputs.json` | Supply a fictional reviewed composition and the pinned input manifest for the example. |
+| `docs/examples/mica-knowledge/{snapshot.json,snapshot.sha256,issues.json}` | Save the replayed local release, file checksum and publication issue list. |
+| `docs/knowledge-authoring.md`, `docs/contracts.md`, `docs/progress.md` | Document authoring, staging, release, loading and observed results. |
+| `tests/unit/test_knowledge_compiler.py` | Exercise blocked publication, every input pin, composition allocation and cardinality, source identity, hard-rule conflict, checksum replay and release preservation. |
+
+### Commands and observed results
+
+Invoked the uv commands below as `UV_CACHE_DIR=/private/tmp/busconfig-uv-cache uv run --offline --frozen …`.
+The smoke in a temporary working directory also set `UV_PROJECT` to this checkout.
+
+| Command or check | Observed result |
+| --- | --- |
+| `git status --short --branch` and `git log -4 --oneline` | Clean `codex/post-m0-review-repairs` at `44eab9a` before edits. |
+| `pytest tests/unit/test_knowledge_compiler.py -k 'blocked_draft_cannot_publish or snapshot_hash_pins_all_inputs' -q --tb=short` | RED after correcting a missing test import. Both tests reached the CLI and failed because the knowledge command was absent. |
+| `pytest tests/unit/test_knowledge_compiler.py -k invalid_composition -q --tb=line` | RED. Both composition defects reached the missing compile entry point. |
+| `pytest tests/unit/test_knowledge_compiler.py -k 'known_rule_conflict or requires_matching_checksum' -q --tb=short` | RED. The local compiler released contradictory rules, and the loader accepted a byte edit. |
+| `pytest tests/unit/test_knowledge_compiler.py -k collides_with_library_block -q --tb=short` | RED. The release gate accepted a document ID matching a native library block ID. |
+| `pytest tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py -q --tb=short` | GREEN. 82 passed. |
+| `pytest tests/unit -q` and `pytest tests/integration -q` | 197 unit tests and 94 integration tests passed. |
+| `pytest -q` | 347 passed across the full suite. |
+| `ruff check .` and `ruff format --check src synthetic evals tests` | Lint passed and all 33 files passed formatting. |
+| `busconfig knowledge compile --input runtime/anchors/knowledge --output runtime/knowledge` | The raw repository anchor pack returned 2 because it lacks the reviewed manifest. The same command returned 0 with the reviewed inputs staged under the same relative path in a temporary working directory. |
+| `busconfig knowledge compile --input runtime/anchors/knowledge --output runtime/final-draft` and the same command with `--output runtime/final-release --publish` | Both returned 0 in the staged working directory. `shasum -a 256 -c snapshot.sha256` passed. `cmp` matched draft and release bytes, and `diff` matched the checked-in snapshot. The loader verified the pinned ID and the stated counts. |
+| `git diff --check`, tracked source diff and `git diff --no-index` for new source and template files | Reviewed the implementation and example scope. The default-sandbox `git add` was denied at `.git/index.lock`. |
+
+The saved snapshot ID is
+`sha256:aaad282b6f6733160c128c8d8f3064aa0675d2a432941f6ad9930bc44f6023f2`.
+
+**Ruling.** Use an explicit reviewed bundle manifest because the T02 fixture
+workbooks use earlier authoring layouts. The guide stages a separate bundle
+from the T05 templates and the same synthetic library. A caller with the raw
+anchor pack needs this staging step.
+
+**Handoff.** T06.1 starts with independently interpreting order source clauses.
+Snapshot compilation checks authored knowledge. Candidate composition
+verification, reviewer authentication and durable publication remain later
+work. Branch-specific rule conflicts continue to be checked against actual
+order facts by the rule evaluator.
+
+# Historical record
+
+Design: Bus_Config_AI_Detailed_Design_EN_v3.md
+Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
+Current milestone: M1 (deterministic baseline)
 Current subtask: post-M0 review repairs for T03 through T05.2
 Status: verified locally on `codex/post-m0-review-repairs`
 Verified date: 2026-12-02 (Asia/Shanghai)

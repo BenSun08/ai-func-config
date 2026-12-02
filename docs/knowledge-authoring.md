@@ -109,7 +109,7 @@ five assertions over three configuration revisions and zero issues. Each asserti
 carries its workbook row cells, reviewed value and effective DOCX block with its
 native location, text span and raw text. In E22, changing a confirmed Boolean to
 the opposite of its source produces `ATTRIBUTE_BODY_DISAGREEMENT` at the edited
-row with the source block ID. Snapshot compilation and publication belong to T05.3.
+row with the source block ID. The full snapshot gate appears below.
 
 ## Authoring experience rules
 
@@ -187,5 +187,73 @@ checks resolved, and a compatible branch. The evaluator checks the partial
 branch with the preferred revision included and withholds the preference if
 that activates a hard blocker or a proposed selection lacks verified checks.
 A model check requires independent evidence with the same outcome for each
-cited requirement. A hint only guides lookup. The compiler produces a draft
-rule set. T05.3 owns whole-snapshot validation and the knowledge CLI.
+cited requirement. A hint only guides lookup. The rule compiler produces a draft rule set for the full snapshot gate.
+
+## Authoring cross-function compositions
+
+Start with the [fictional Mica composition](../templates/composition_templates.yaml).
+List each required clause and allocate it to at least one participating function.
+If several functions contribute to a clause, give each allocation an explicit
+role. Participants are distinct function IDs. Each connection names the
+producer's declared output, the consumer's declared input, signal identity,
+polarity or encoding, timing and reset. Give each input at most one driver.
+Record interface assumptions, the operating domain and any cross-function
+dependencies. Cite the source for each allocation, connection and dependency.
+
+Record the verifier reference or reviewed event trace in `verification_basis`.
+Record the source reference, owner, reviewer and confirmed review state for the
+template revision. A changed contract needs a new revision and review.
+Use plain YAML and quote version strings. The compiler validates the contract's
+structure and catalog references. T08 owns verification of actual candidate pairs,
+including behavior and side effects under the current order.
+
+## Compile and load a snapshot
+
+The compiler reads a directory with a `knowledge-inputs.json` manifest. Each
+source entry names a local filename and pins its document ID, business revision,
+SHA-256, layout and parser version. Pin the bytes of `library-layout.json` and
+register the permitted rule fact paths and types in the manifest. Use distinct
+source IDs. After edits, refresh the relevant byte hashes and review the affected
+rows and locators. If the library changes, attribute rows must also cite the new
+library revision and hash.
+
+Stage the reviewed example in a fresh directory. The raw T02 anchor pack uses
+earlier worksheet layouts and has no reviewed bundle manifest. These commands
+use a separate reviewed input directory and leave the generated anchors available
+for ingestion and evaluation.
+
+```sh
+mkdir -p runtime/reviewed-knowledge
+cp tests/fixtures/anchors/knowledge/function-library.docx runtime/reviewed-knowledge/
+cp templates/configuration_attributes.xlsx runtime/reviewed-knowledge/attributes.xlsx
+cp templates/experience_rules.xlsx runtime/reviewed-knowledge/experience.xlsx
+cp templates/composition_templates.yaml templates/knowledge-inputs.json runtime/reviewed-knowledge/
+cp config/layouts/mica-function-library-v1.json runtime/reviewed-knowledge/library-layout.json
+uv run busconfig knowledge compile --input runtime/reviewed-knowledge --output runtime/knowledge
+uv run busconfig knowledge compile --input runtime/reviewed-knowledge --output runtime/knowledge-release --publish
+(cd runtime/knowledge-release && shasum -a 256 -c snapshot.sha256)
+```
+
+Use a fresh output directory for each invocation. The command writes a
+`draft.json` and an `issues.json` report and prints the draft ID. A completed
+draft compile returns 0 even with blockers. An explicit `--publish` request with
+blockers returns 2 and retains the draft and issue report. On a successful
+local release, the output also includes `snapshot.json` and `snapshot.sha256`.
+Invalid bundle metadata returns 2 and output write failures return 3.
+
+The [saved synthetic snapshot](examples/mica-knowledge/snapshot.json) includes
+exact membership and source receipts, with a
+[file checksum](examples/mica-knowledge/snapshot.sha256) and
+[issue list](examples/mica-knowledge/issues.json). Local consumers call
+`busconfig.knowledge.snapshots.load_published_snapshot(path, expected_snapshot_id=...)`
+with an independently selected snapshot ID. The loader checks the file checksum,
+the canonical content ID and the publication gate. Keep the original pinned
+input files for source replay. Reviewer authentication and durable publication
+belong to later tasks.
+
+The compiler catches a catalog-wide prohibition that overlaps a demand with the
+same equality condition and has no potential reviewed exception. More complex
+applicability and selection-dependent contradictions remain checks of the typed
+rule evaluator against actual order facts. A released attribute describes a
+library candidate. A released rule can derive a demand or guide lookup.
+Conflicting current-order facts remain evidence for independent checks.

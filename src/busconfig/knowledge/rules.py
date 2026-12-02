@@ -3,7 +3,7 @@
 import json
 import operator
 from collections import defaultdict
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from io import BytesIO
 
 from openpyxl import load_workbook
@@ -37,6 +37,7 @@ from busconfig.ingest.file_guard import read_guarded_archive
 from busconfig.ingest.xlsx_parser import check_worksheet_work
 from busconfig.knowledge.compiler import parse_representable_decimal, read_authoring_rows
 from busconfig.knowledge.rule_contracts import (
+    Comparison,
     CompiledRule,
     FactSet,
     Group,
@@ -135,6 +136,68 @@ def _issue(code, scope, target, evidence, message):
         evidence_ids=ids,
         message=message,
     )
+
+
+def known_rule_conflicts(rules: RuleSet) -> tuple[Issue, ...]:
+    """Detect an unconditional-on-selection contradiction for a shared equality.
+
+    Checked effect windows are inclusive. Potential exceptions and conditions
+    requiring additional order facts are resolved by the branch evaluator.
+    """
+    exceptable = {target for rule in rules.rules for target in rule.exceptions}
+    groups = defaultdict(list)
+    catalog = defaultdict(set)
+    for config, owner in rules.config_owners.items():
+        catalog[owner].add(config)
+    for rule in rules.rules:
+        condition = rule.condition
+        action = rule.action
+        if (
+            rule.rule_revision_id not in exceptable
+            and isinstance(condition, Comparison)
+            and condition.op == "eq"
+            and action.type in {"REQUIRE_FUNCTION", "FORBID_CONFIG"}
+        ):
+            groups[(rule.scope, action.function_id, canonical_json(condition))].append(rule)
+
+    issues = []
+    for (scope, owner, _), group in groups.items():
+        if not any(isinstance(rule.action, Demand) for rule in group):
+            continue
+        events = defaultdict(list)
+        for rule in group:
+            events[rule.effective_from].append((True, rule))
+            if rule.effective_through and rule.effective_through < date.max:
+                events[rule.effective_through + timedelta(days=1)].append((False, rule))
+        demands = set()
+        bans = defaultdict(set)
+        for day in sorted(events):
+            for starts, rule in events[day]:
+                action = rule.action
+                if isinstance(action, Demand):
+                    active = demands
+                else:
+                    active = bans[action.config_revision_id]
+                if starts:
+                    active.add(rule.source_block_id)
+                else:
+                    active.remove(rule.source_block_id)
+                    if not active and not isinstance(action, Demand):
+                        del bans[action.config_revision_id]
+            if demands and catalog[owner] <= bans.keys():
+                evidence = demands.union(*bans.values())
+                issues.append(
+                    _issue(
+                        "DEPENDENCY_CONFLICT",
+                        scope,
+                        owner,
+                        evidence,
+                        f"Rules with the same condition require {owner} and forbid all its "
+                        f"revisions on {day.isoformat()}",
+                    )
+                )
+                break
+    return tuple({issue.issue_id: issue for issue in issues}.values())
 
 
 def _truth(node, by_path, types, evidence, unknown, conflicts):

@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "library": {
+    "document_id": "example-function-library",
+    "role": "function-library",
+    "business_revision": "MICA-K1",
+    "byte_hash": "sha256:27c16921215ce6853fb329665de4f2b2adf55b6d52f374630f9ce526893cab80",
+    "original_path": "function-library.docx",
+    "layout_profile": "mica-function-library-v1",
+    "parser_version": "docx-effective-v2"
+  },
+  "attributes": {
+    "document_id": "example-attributes",
+    "role": "attributes",
+    "business_revision": "MICA-K1",
+    "byte_hash": "sha256:5be13d31bef2fcd0abd6334eb9641ad9479c168b53eb9fc4679aac8b18244aad",
+    "original_path": "attributes.xlsx",
+    "layout_profile": "config-attributes-v1",
+    "parser_version": "attributes-v1"
+  },
+  "experience": {
+    "document_id": "MICA-EXPERIENCE",
+    "role": "experience",
+    "business_revision": "1",
+    "byte_hash": "sha256:119c9fe838a707d46d70f9e98aea15697206d4eec0a688676e7e29618fefac74",
+    "original_path": "experience.xlsx",
+    "layout_profile": "experience-rules-v1",
+    "parser_version": "rules-v1"
+  },
+  "compositions": {
+    "document_id": "MICA-COMPOSITIONS",
+    "role": "compositions",
+    "business_revision": "1",
+    "byte_hash": "sha256:d176d0ec6f00121147dec3108bf2913a38549d0e35ef229912c636b663afaf2a",
+    "original_path": "composition_templates.yaml",
+    "layout_profile": "composition-templates-v1",
+    "parser_version": "compositions-v1"
+  },
+  "layout_profile_hash": "sha256:0c28561d3f02e42f7f5f344e906a6d288e9fc2fbede7d39c7d61fd5374c84b48",
+  "fact_paths": {
+    "options.assist": "BOOLEAN",
+    "pulse.count": "INTEGER",
+    "trim.code": "STRING"
+  }
+}

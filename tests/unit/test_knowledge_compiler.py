@@ -1,6 +1,7 @@
 """Attribute import acceptance through the native workbook and effective library body."""
 
 import hashlib
+import json
 from pathlib import Path
 
 import pytest
@@ -461,3 +462,331 @@ def test_attribute_label_and_value_must_share_the_same_native_table(tmp_path):
     report = run_import(path, library)
     assert report.blocked
     assert not report.assertions
+
+
+def _snapshot_bundle(root):
+    from hashlib import sha256
+    from shutil import copyfile
+
+    root.mkdir()
+    sources = {
+        "library": (
+            "function-library.docx",
+            "example-function-library",
+            "function-library",
+            "mica-function-library-v1",
+            "docx-effective-v2",
+            "tests/fixtures/anchors/knowledge/function-library.docx",
+        ),
+        "attributes": (
+            "attributes.xlsx",
+            "example-attributes",
+            "attributes",
+            "config-attributes-v1",
+            "attributes-v1",
+            "templates/configuration_attributes.xlsx",
+        ),
+        "experience": (
+            "experience.xlsx",
+            "example-experience",
+            "experience",
+            "experience-rules-v1",
+            "rules-v1",
+            "templates/experience_rules.xlsx",
+        ),
+        "compositions": (
+            "compositions.yaml",
+            "example-compositions",
+            "compositions",
+            "composition-templates-v1",
+            "compositions-v1",
+            None,
+        ),
+    }
+    (root / "compositions.yaml").write_text("schema_version: '1.0'\ntemplates: []\n")
+    profile = root / "library-layout.json"
+    copyfile("config/layouts/mica-function-library-v1.json", profile)
+    manifest = {
+        "layout_profile_hash": "sha256:" + sha256(profile.read_bytes()).hexdigest(),
+        "fact_paths": {
+            "options.assist": "BOOLEAN",
+            "pulse.count": "INTEGER",
+            "trim.code": "STRING",
+        },
+    }
+    for key, (name, identity, role, layout, parser, original) in sources.items():
+        if original:
+            copyfile(original, root / name)
+        manifest[key] = {
+            "document_id": identity,
+            "role": role,
+            "business_revision": "MICA-K1",
+            "byte_hash": "sha256:" + sha256((root / name).read_bytes()).hexdigest(),
+            "original_path": name,
+            "layout_profile": layout,
+            "parser_version": parser,
+        }
+    return manifest
+
+
+def _run_knowledge(root, manifest, output, *options):
+    import subprocess
+    import sys
+
+    (root / "knowledge-inputs.json").write_text(json.dumps(manifest))
+    return subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "busconfig.cli",
+            "knowledge",
+            "compile",
+            "--input",
+            str(root),
+            "--output",
+            str(output),
+            *options,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_blocked_draft_cannot_publish(tmp_path):
+    from hashlib import sha256
+
+    root = tmp_path / "input"
+    manifest = _snapshot_bundle(root)
+    path = root / "attributes.xlsx"
+    book = load_workbook(path)
+    sheet = book["ConfigAttributes"]
+    headers = {cell.value: cell.column for cell in sheet[1]}
+    for row in range(2, sheet.max_row + 1):
+        cell = sheet.cell(row, headers["value"])
+        if type(cell.value) is bool:
+            cell.value = not cell.value
+            break
+    else:
+        pytest.fail("The reviewed workbook must contain a Boolean example")
+    book.save(path)
+    book.close()
+    manifest["attributes"]["byte_hash"] = "sha256:" + sha256(path.read_bytes()).hexdigest()
+
+    output = tmp_path / "out"
+    result = _run_knowledge(root, manifest, output, "--publish")
+    assert result.returncode == 2
+    assert (output / "draft.json").is_file(), result.stderr
+    issues = json.loads((output / "issues.json").read_text())
+    assert any(i["code"] == "ATTRIBUTE_BODY_DISAGREEMENT" and i["evidence_ids"] for i in issues)
+    assert not (output / "snapshot.json").exists()
+
+
+@pytest.mark.parametrize(
+    "changed_input",
+    [
+        "library",
+        "attributes",
+        "experience",
+        "compositions",
+        "layout",
+        "fact_paths",
+    ],
+)
+def test_snapshot_hash_pins_all_inputs(tmp_path, changed_input):
+    from hashlib import sha256
+    from zipfile import ZipFile
+
+    root = tmp_path / "input"
+    manifest = _snapshot_bundle(root)
+    output = tmp_path / "out"
+    result = _run_knowledge(root, manifest, output, "--publish")
+    assert result.returncode == 0, result.stderr
+    original = (output / "snapshot.json").read_bytes()
+    original_id = json.loads(original)["snapshot_id"]
+    assert (output / "snapshot.sha256").read_text().split()[0] == sha256(original).hexdigest()
+
+    if changed_input == "layout":
+        path = root / "library-layout.json"
+        path.write_bytes(path.read_bytes() + b"\n")
+        manifest["layout_profile_hash"] = "sha256:" + sha256(path.read_bytes()).hexdigest()
+    elif changed_input == "fact_paths":
+        manifest["fact_paths"]["options.spare"] = "BOOLEAN"
+    else:
+        path = root / manifest[changed_input]["original_path"]
+        if changed_input == "compositions":
+            path.write_bytes(path.read_bytes() + b"# Fictional authoring note\n")
+        else:
+            # Change input bytes without editing the native body or reviewed rows.
+            with ZipFile(path, "a") as archive:
+                archive.comment = b"Fictional authoring note"
+        digest = "sha256:" + sha256(path.read_bytes()).hexdigest()
+        manifest[changed_input]["byte_hash"] = digest
+        if changed_input == "library":
+            attrs = root / "attributes.xlsx"
+            book = load_workbook(attrs)
+            sheet = book["ConfigAttributes"]
+            column = next(c.column for c in sheet[1] if c.value == "document_hash")
+            for row in range(2, sheet.max_row + 1):
+                if sheet.cell(row, column).value is not None:
+                    sheet.cell(row, column).value = digest
+            book.save(attrs)
+            book.close()
+            manifest["attributes"]["byte_hash"] = "sha256:" + sha256(attrs.read_bytes()).hexdigest()
+    result = _run_knowledge(root, manifest, output, "--publish")
+    assert result.returncode != 0
+    assert (output / "snapshot.json").read_bytes() == original
+
+    changed = tmp_path / "changed"
+    result = _run_knowledge(root, manifest, changed, "--publish")
+    assert result.returncode == 0, result.stderr
+    assert json.loads((changed / "snapshot.json").read_bytes())["snapshot_id"] != original_id
+
+
+@pytest.mark.parametrize("defect", ["unowned_clause", "repeated_function"])
+def test_invalid_composition_stays_in_draft(tmp_path, defect):
+    root = tmp_path / "input"
+    manifest = _snapshot_bundle(root)
+    template = {
+        "template_id": "CALL-LAMP",
+        "revision": "1",
+        "template_revision_id": "CALL-LAMP.1",
+        "requirement_pattern": "Announce a request",
+        "required_clauses": {"emit": "Emit request", "show": "Show lamp"},
+        "participants": ["F-CALL", "F-LAMP"],
+        "obligations": [
+            {
+                "clause_id": "emit",
+                "function_id": "F-CALL",
+                "role": "producer",
+                "inputs": [],
+                "outputs": ["request"],
+                "behavior": "Emit event",
+                "source_ref": "MICA-TRACE §1",
+            },
+            {
+                "clause_id": "show",
+                "function_id": "F-LAMP",
+                "role": "consumer",
+                "inputs": ["request"],
+                "outputs": [],
+                "behavior": "Light lamp",
+                "source_ref": "MICA-TRACE §2",
+            },
+        ],
+        "connections": [
+            {
+                "producer": "F-CALL",
+                "output": "request",
+                "consumer": "F-LAMP",
+                "input": "request",
+                "signal_identity": "Bench request",
+                "polarity_or_encoding": "Active high",
+                "timing": "Same test cycle",
+                "reset": "Clear test input",
+                "source_ref": "MICA-TRACE §3",
+            }
+        ],
+        "interface_assumptions": "Dedicated event line",
+        "operating_domain": "Powered bench",
+        "dependencies": [],
+        "verification_method": "EVENT_TRACE",
+        "verification_basis": "MICA-TRACE",
+        "source_ref": "MICA-TRACE",
+        "owner": "Mica author",
+        "reviewer": "Mica reviewer",
+        "review_state": "CONFIRMED",
+    }
+    if defect == "unowned_clause":
+        template["required_clauses"]["reset"] = "Reset after clear"
+    else:
+        template["participants"].append("F-CALL")
+    path = root / "compositions.yaml"
+    path.write_text(json.dumps({"schema_version": "1.0", "templates": [template]}))
+    manifest["compositions"]["byte_hash"] = (
+        "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+    )
+    output = tmp_path / "out"
+    result = _run_knowledge(root, manifest, output)
+    assert result.returncode == 0, result.stderr
+    issues = json.loads((output / "issues.json").read_text())
+    expected = {
+        "unowned_clause": "Every required clause needs an explicit obligation owner",
+        "repeated_function": "Composition needs distinct participating functions",
+    }
+    assert any(
+        i["code"] == "COMPOSITION_INVALID" and expected[defect] in i["message"] for i in issues
+    )
+    assert not (output / "snapshot.json").exists()
+
+
+def test_known_rule_conflict_requires_review_before_publication(tmp_path):
+    root = tmp_path / "input"
+    manifest = _snapshot_bundle(root)
+    path = root / "experience.xlsx"
+    book = load_workbook(path)
+    sheet = book["Rules"]
+    headers = [c.value for c in sheet[1]]
+    row = next(
+        dict(zip(headers, values))
+        for values in sheet.iter_rows(min_row=2, values_only=True)
+        if values[headers.index("rule_type")] == "REQUIRE_FUNCTION"
+    )
+    row.update(
+        rule_id="NO-CALL-ALTERNATIVES",
+        rule_revision_id="NO-CALL-ALTERNATIVES.1",
+        rule_type="FORBID_CONFIG",
+        effect=json.dumps({"function_id": "F-CALL", "config_revision_id": "SEND.1"}),
+    )
+    sheet.append([row[key] for key in headers])
+    row.update(
+        rule_id="NO-STORE",
+        rule_revision_id="NO-STORE.1",
+        effect=json.dumps({"function_id": "F-CALL", "config_revision_id": "STORE.1"}),
+    )
+    sheet.append([row[key] for key in headers])
+    book.save(path)
+    book.close()
+    manifest["experience"]["byte_hash"] = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+    output = tmp_path / "out"
+    result = _run_knowledge(root, manifest, output, "--publish")
+    assert result.returncode == 2, result.stderr
+    issues = json.loads((output / "issues.json").read_text())
+    assert any(i["code"] == "DEPENDENCY_CONFLICT" and len(i["evidence_ids"]) == 3 for i in issues)
+    assert not (output / "snapshot.json").exists()
+
+
+def test_load_published_snapshot_requires_matching_checksum_and_pin(tmp_path):
+    from busconfig.knowledge.snapshots import load_published_snapshot
+
+    root = tmp_path / "input"
+    manifest = _snapshot_bundle(root)
+    output = tmp_path / "out"
+    result = _run_knowledge(root, manifest, output, "--publish")
+    assert result.returncode == 0, result.stderr
+    path = output / "snapshot.json"
+    snapshot_id = json.loads(path.read_bytes())["snapshot_id"]
+    snapshot = load_published_snapshot(path, expected_snapshot_id=snapshot_id)
+    assert "SEND.1" in {revision.config_revision_id for revision in snapshot.config_revisions}
+    with pytest.raises(ValueError, match="PIN_MISMATCH"):
+        load_published_snapshot(path, expected_snapshot_id="other-snapshot")
+    path.write_bytes(path.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="CHECKSUM_MISMATCH"):
+        load_published_snapshot(path, expected_snapshot_id=snapshot_id)
+
+
+def test_snapshot_rejects_document_id_that_collides_with_library_block(tmp_path):
+    root = tmp_path / "input"
+    manifest = _snapshot_bundle(root)
+    library = manifest["library"] | {"original_path": str(root / "function-library.docx")}
+    parsed = parse_docx(
+        SourceDocument.model_validate(library),
+        DocxLayoutProfile.model_validate_json((root / "library-layout.json").read_bytes()),
+    )
+    manifest["experience"]["document_id"] = parsed.source_blocks[0].block_id
+    output = tmp_path / "out"
+    result = _run_knowledge(root, manifest, output, "--publish")
+    assert result.returncode == 2, result.stderr
+    issues = json.loads((output / "issues.json").read_text())
+    assert any(i["code"] == "SOURCE_ID_COLLISION" for i in issues)

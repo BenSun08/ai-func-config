@@ -1,0 +1,59 @@
+# Fictional Mica bench example. Declare each required clause and who owns it.
+schema_version: "1.0"
+templates:
+  - template_id: MICA-CALL-ANNUNCIATION
+    revision: "1"
+    template_revision_id: MICA-CALL-ANNUNCIATION.1
+    requirement_pattern: Announce one accepted request and clear the display on reset
+    required_clauses:
+      emit: Emit one request event for each accepted pulse
+      announce: Latch the lamp when a request arrives
+      clear: Extinguish the lamp on a test reset
+    participants: [F-CALL, F-LAMP]
+    obligations:
+      - clause_id: emit
+        function_id: F-CALL
+        role: Producer
+        inputs: [accepted_pulse]
+        outputs: [request_event]
+        behavior: Emit one request event on the rising edge of the accepted pulse
+        source_ref: Fictional Mica bench log r1, step 2
+      - clause_id: announce
+        function_id: F-LAMP
+        role: Consumer
+        inputs: [request_in]
+        outputs: [lamp]
+        behavior: Latch the lamp on arrival of the active-high event
+        source_ref: Fictional Mica bench log r1, step 3
+      - clause_id: clear
+        function_id: F-LAMP
+        role: Reset owner
+        inputs: [bench_reset]
+        outputs: [lamp]
+        behavior: Clear the lamp on a separate bench reset input
+        source_ref: Fictional Mica bench log r1, step 4
+    connections:
+      - producer: F-CALL
+        output: request_event
+        consumer: F-LAMP
+        input: request_in
+        signal_identity: Mica bench request event
+        polarity_or_encoding: Active-high pulse, consumed on rising edge
+        timing: One pulse per accepted request in the same bench cycle
+        reset: Event line returns low after the pulse, lamp reset uses bench_reset
+        source_ref: Fictional Mica bench diagram r1, request line
+    interface_assumptions: Dedicated event line with a shared logic reference
+    operating_domain: Powered bench with one request at a time and a separate reset input
+    dependencies:
+      - when_participating: F-CALL
+        requires: F-LAMP
+        source_ref: Fictional Mica bench diagram r1, annunciation path
+    verification_method: EVENT_TRACE
+    verification_basis: >-
+      Fictional Mica bench log r1, steps 1–4. Start with the lamp off. Accept one
+      pulse, observe one event and a latched lamp, then apply reset and observe
+      the lamp off. Review covers this trace and its stated operating domain.
+    source_ref: Fictional Mica bench log and diagram r1
+    owner: Mica bench team
+    reviewer: Fictional reviewer
+    review_state: CONFIRMED
