@@ -617,6 +617,38 @@ class ParseResult(VersionedModel):
         return self
 
 
+class Predicate(DomainModel):
+    operator: Literal["EQ", "ALL", "ANY", "NOT"]
+    signal: Identifier | None = None
+    value: bool | int | str | None = None
+    operands: tuple["Predicate", ...] = ()
+
+    @model_validator(mode="after")
+    def check_shape(self) -> Self:
+        if self.operator == "EQ":
+            valid = self.signal is not None and self.value is not None and not self.operands
+        else:
+            count = len(self.operands)
+            valid = (
+                self.signal is None
+                and self.value is None
+                and (count == 1 if self.operator == "NOT" else count >= 2)
+            )
+        if not valid:
+            raise ValueError("Invalid predicate operands")
+        return self
+
+
+class OrderBehavior(DomainModel):
+    condition: Predicate
+    output: Identifier
+    value: bool | int | str
+    delay_ms: Annotated[int, Field(ge=0)] | None = None
+    polarity: Literal["ACTIVE_HIGH", "ACTIVE_LOW"] | None = None
+    reset: Predicate | None = None
+    comparison_mode: Literal["SATISFY_SPECIFIED_CONDITIONS"] = "SATISFY_SPECIFIED_CONDITIONS"
+
+
 class Requirement(DomainModel):
     requirement_id: Identifier
     order_snapshot_id: OrderSnapshotId
@@ -626,6 +658,7 @@ class Requirement(DomainModel):
     timing: str | None
     source_assertion_ids: tuple[Identifier, ...]
     extraction_status: Literal["PROPOSED", "CONFIRMED", "UNRESOLVED"]
+    behavior: OrderBehavior | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class OrderSnapshot(VersionedModel):
@@ -727,6 +760,103 @@ class KnowledgeCompilation(VersionedModel):
     issues: tuple[Issue, ...]
 
 
+class SourceSpan(DomainModel):
+    block_id: SourceBlockId
+    text_span: TextSpan
+
+
+class OrderContext(VersionedModel):
+    order_snapshot_id: OrderSnapshotId
+    catalog_function_ids: tuple[FunctionId, ...]
+    signal_ids: tuple[Identifier, ...] = ()
+    baselines: tuple[OrderSnapshot, ...] = ()
+
+    _ids = field_validator("catalog_function_ids", "signal_ids")(sorted_ids)
+
+    @field_validator("baselines")
+    @classmethod
+    def unique_baselines(cls, value):
+        return unique_sorted(value, "snapshot_id")
+
+    @model_validator(mode="after")
+    def other_revisions_only(self) -> Self:
+        if any(b.snapshot_id == self.order_snapshot_id for b in self.baselines):
+            raise ValueError("A baseline must be a different order snapshot")
+        return self
+
+
+class ReviewedAlias(DomainModel):
+    label: Nonblank
+    layout_profile: Identifier
+    location: Nonblank
+    entity_id: Identifier
+    function_id: FunctionId
+    reviewer: Nonblank
+    source_ref: Identifier
+
+
+class CompletenessPolicy(DomainModel):
+    policy_id: Identifier
+    layout_profile: Identifier
+    subject: Nonblank
+    function_id: FunctionId
+    signer: Nonblank
+    reviewer: Nonblank
+    source_ref: Identifier
+
+
+class AliasRegistry(VersionedModel):
+    aliases: Annotated[tuple[ReviewedAlias, ...], BeforeValidator(immutable_sequences)] = ()
+    completeness_policies: Annotated[
+        tuple[CompletenessPolicy, ...], BeforeValidator(immutable_sequences)
+    ] = ()
+
+    @model_validator(mode="after")
+    def unique_scopes(self) -> Self:
+        aliases = {(a.layout_profile, a.label, a.location) for a in self.aliases}
+        policies = {(p.layout_profile, p.subject) for p in self.completeness_policies}
+        if len(aliases) != len(self.aliases) or len(policies) != len(self.completeness_policies):
+            raise ValueError("Duplicate reviewed scope")
+        unique_sorted(self.completeness_policies, "policy_id")
+        return self
+
+
+class SourceClause(DomainModel):
+    clause_id: Identifier
+    source_span: SourceSpan
+    raw_text: str
+    statement_scope: StatementScope | None
+    disposition: Literal["PARSED", "IRRELEVANT", "UNRESOLVED"]
+    kind: Literal["FACT", "BEHAVIOR", "DEMAND", "REFERENCE", "CONTEXT"]
+    basis: Nonblank
+    template_id: Identifier | None = None
+    subject_id: Identifier | None = None
+    assertion_ids: tuple[Identifier, ...] = ()
+    requirement_id: Identifier | None = None
+    function_id: FunctionId | None = None
+    baseline_id: OrderSnapshotId | None = None
+
+
+class ResidualDemand(DomainModel):
+    clause_id: Identifier
+    code: Literal["UNPARSED_REQUIREMENT", "CATALOG_UNKNOWN_REQUIREMENT", "UNMAPPED_REQUIREMENT"]
+    requirement_id: Identifier | None = None
+    function_id: FunctionId | None = None
+
+
+class Clarification(DomainModel):
+    issue_id: Identifier
+    target: Nonblank
+    question: Nonblank
+    evidence_ids: tuple[Identifier, ...]
+
+
+class DemandEvidence(DomainModel):
+    function_id: FunctionId
+    evidence_ids: tuple[Identifier, ...]
+    policy_id: Identifier | None = None
+
+
 class EntityLink(DomainModel):
     link_id: Identifier
     source_entity_id: Identifier
@@ -735,6 +865,10 @@ class EntityLink(DomainModel):
     evidence_ids: tuple[Identifier, ...]
     method: Nonblank
     review_state: Literal["UNREVIEWED", "CONFIRMED", "REJECTED"]
+
+    disposition: Literal["ACCEPTED", "REJECTED", "UNCERTAIN"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
 
 class OrderInterpretation(VersionedModel):
@@ -745,16 +879,131 @@ class OrderInterpretation(VersionedModel):
     unresolved_items: tuple[str, ...]
     issues: tuple[Issue, ...]
 
+    context: OrderContext | None = Field(default=None, exclude_if=lambda v: v is None)
+    source_documents: tuple[SourceDocument, ...] = Field(default=(), exclude_if=lambda v: not v)
+    source_blocks: tuple[SourceBlock, ...] = Field(default=(), exclude_if=lambda v: not v)
+    assertions: tuple[SourceAssertion, ...] = Field(default=(), exclude_if=lambda v: not v)
+    clauses: tuple[SourceClause, ...] = Field(default=(), exclude_if=lambda v: not v)
+
     @model_validator(mode="after")
     def evidence_scope(self) -> Self:
         for item in (*self.facts, *self.requirements):
             if item.order_snapshot_id != self.order_snapshot_id:
                 raise ValueError("Evidence belongs to another order snapshot")
+        if self.context is None:
+            return self
+        if self.context.order_snapshot_id != self.order_snapshot_id:
+            raise ValueError("Order context belongs to another snapshot")
+        from busconfig.domain.invariants import validate_source_ids
+
+        validate_source_ids(
+            list(self.source_documents), list(self.source_blocks), list(self.assertions)
+        )
+        blocks = {block.block_id: block for block in self.source_blocks}
+        assertions = {assertion.assertion_id for assertion in self.assertions}
+        requirements = {requirement.requirement_id for requirement in self.requirements}
+        unique_sorted(self.clauses, "clause_id")
+        unique_sorted(self.requirements, "requirement_id")
+        unique_sorted(self.issues, "issue_id")
+        if {clause.source_span.block_id for clause in self.clauses} != set(blocks):
+            raise ValueError("The clause ledger must account for every native source block")
+        issue_evidence = {
+            ref for i in self.issues if i.code == "UNPARSED_REQUIREMENT" for ref in i.evidence_ids
+        }
+        for clause in self.clauses:
+            block = blocks[clause.source_span.block_id]
+            span = clause.source_span.text_span
+            if (
+                span.end > len(block.raw_text)
+                or clause.raw_text != block.raw_text[span.start : span.end]
+            ):
+                raise ValueError("Clause does not match its native source span")
+            if not assertions.issuperset(clause.assertion_ids):
+                raise ValueError("Clause references an unknown assertion")
+            if clause.disposition == "UNRESOLVED" and clause.clause_id not in issue_evidence:
+                raise ValueError("An unresolved clause requires a blocking issue")
+        cited_requirements = {
+            c.requirement_id for c in self.clauses if c.requirement_id is not None
+        }
+        if requirements != cited_requirements:
+            raise ValueError("Requirements must be retained with their source clauses")
+        for item in (*self.facts, *self.requirements):
+            refs = (
+                item.assertion_ids if isinstance(item, ResolvedFact) else item.source_assertion_ids
+            )
+            if not assertions.issuperset(refs):
+                raise ValueError("Order evidence references an unknown assertion")
         return self
 
 
 class LinkedOrder(OrderInterpretation):
     links: tuple[EntityLink, ...]
+    root_demands: tuple[FunctionAssessment, ...] = Field(default=(), exclude_if=lambda v: not v)
+    residual_demands: tuple[ResidualDemand, ...] = Field(default=(), exclude_if=lambda v: not v)
+    clarifications: tuple[Clarification, ...] = Field(default=(), exclude_if=lambda v: not v)
+    demand_evidence: tuple[DemandEvidence, ...] = Field(default=(), exclude_if=lambda v: not v)
+    linked_baselines: tuple[OrderSnapshotId, ...] = Field(default=(), exclude_if=lambda v: not v)
+
+    @model_validator(mode="after")
+    def keep_open_findings(self) -> Self:
+        if self.context is None:
+            return self
+        catalog = set(self.context.catalog_function_ids)
+        inventory = unique_sorted(self.root_demands, "function_id")
+        if {item.function_id for item in inventory} != catalog:
+            raise ValueError("Root demand inventory must retain every catalog function")
+        if len(self.residual_demands) != len({item.clause_id for item in self.residual_demands}):
+            raise ValueError("Duplicate residual demand")
+        residuals = {item.clause_id: item for item in self.residual_demands}
+        issue_evidence = {
+            (item.code, ref)
+            for item in self.issues
+            if item.severity == "BLOCKING"
+            for ref in item.evidence_ids
+        }
+        clauses = {clause.clause_id: clause for clause in self.clauses}
+        for clause in self.clauses:
+            required = (
+                clause.disposition == "UNRESOLVED"
+                or any(
+                    (code, clause.clause_id) in issue_evidence
+                    for code in ("CATALOG_UNKNOWN_REQUIREMENT", "UNMAPPED_REQUIREMENT")
+                )
+                or (clause.function_id is not None and clause.function_id not in catalog)
+            )
+            if required and clause.clause_id not in residuals:
+                raise ValueError("An unresolved clause or function requires a residual demand")
+        for residual in self.residual_demands:
+            clause = clauses.get(residual.clause_id)
+            if (
+                clause is None
+                or residual.requirement_id != clause.requirement_id
+                or (residual.code, residual.clause_id) not in issue_evidence
+            ):
+                raise ValueError("A residual demand requires its source clause and blocking issue")
+        conflicts = {
+            item.resolution_target for item in self.issues if item.code == "SOURCE_CONFLICT"
+        }
+        if any(
+            f.value_state == ValueState.CONFLICT and f.fact_id not in conflicts for f in self.facts
+        ):
+            raise ValueError("A conflicting fact requires a blocking issue")
+        blockers = {item.issue_id for item in self.issues if item.severity == "BLOCKING"}
+        if (
+            set(self.unresolved_items) != blockers
+            or {q.issue_id for q in self.clarifications} != blockers
+        ):
+            raise ValueError("Blocking issues require unresolved items and clarification questions")
+        available = {b.snapshot_id for b in self.context.baselines}
+        requested = {c.baseline_id for c in self.clauses if c.baseline_id}
+        if set(self.linked_baselines) != requested & available:
+            raise ValueError("Linked baselines must match the requested pinned revisions")
+        missing = {
+            item.resolution_target for item in self.issues if item.code == "BASELINE_MISSING"
+        }
+        if requested - available != missing:
+            raise ValueError("An absent baseline requires a blocking issue")
+        return self
 
 
 class OrderEvidenceContext(LinkedOrder):
@@ -851,11 +1100,6 @@ class CompositionCheck(VersionedModel):
     connection_checks: tuple[CandidateCheck, ...]
     behavior: BehaviorCheck
     remaining_unknowns: tuple[str, ...]
-
-
-class SourceSpan(DomainModel):
-    block_id: SourceBlockId
-    text_span: TextSpan
 
 
 class OrderExtractionProposal(VersionedModel):

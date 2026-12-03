@@ -1,0 +1,270 @@
+"""Classify root demand from order evidence and the supplied catalog ID inventory."""
+
+from collections import defaultdict
+from dataclasses import dataclass
+
+from busconfig.domain.contracts import (
+    DemandEvidence,
+    FunctionAssessment,
+    ResidualDemand,
+    ValueState,
+)
+from busconfig.domain.serialization import canonical_json
+from busconfig.orders.interpreter import issue
+
+
+@dataclass(frozen=True)
+class DemandClaim:
+    subject: str
+    evidence: tuple[str, ...]
+    required: bool
+    policy_id: str | None = None
+    clause_id: str | None = None
+
+
+def _predicate_key(predicate):
+    def normalized(node):
+        children = [normalized(child) for child in node.operands]
+        if node.operator in {"ALL", "ANY"}:
+            children.sort(key=canonical_json)
+        return node.operator, node.signal, node.value, children
+
+    return canonical_json(normalized(predicate))
+
+
+def _behavior_conflicts(order, canonical, issues):
+    requirements = {r.requirement_id: r for r in order.requirements}
+    actions = defaultdict(list)
+    for clause in order.clauses:
+        requirement = requirements.get(clause.requirement_id)
+        if requirement and (behavior := requirement.behavior):
+            subject = canonical.get(clause.subject_id, clause.subject_id)
+            actions[subject, _predicate_key(behavior.condition), behavior.output].append(
+                (clause, behavior)
+            )
+    for (subject, _, output), records in actions.items():
+        values = {canonical_json(b.value) for _, b in records}
+        delays = {b.delay_ms for _, b in records if b.delay_ms is not None}
+        resets = {_predicate_key(b.reset) for _, b in records if b.reset is not None}
+        polarities = {b.polarity for _, b in records if b.polarity is not None}
+        if max(len(values), len(delays), len(resets), len(polarities)) > 1:
+            issues.append(
+                issue(
+                    "SOURCE_CONFLICT",
+                    order.order_snapshot_id,
+                    subject,
+                    [
+                        ref
+                        for clause, _ in records
+                        for ref in (clause.clause_id, clause.source_span.block_id)
+                    ],
+                    f"Confirm the output value, polarity, delay and reset for {output}.",
+                )
+            )
+
+
+def _policy_claims(order, registry, native, observations, canonical, functions, facts, claims):
+    fields = defaultdict(dict)
+    for assertion in native:
+        if assertion.value_state == ValueState.KNOWN:
+            fields[assertion.subject_id][assertion.property] = assertion
+    fact_lookup = {(f.subject_id, f.property): f for f in facts}
+    cited = {
+        c.assertion_ids[0]: c.clause_id
+        for c in order.clauses
+        if c.template_id == "native-field-v1" and c.assertion_ids
+    }
+    absence = defaultdict(list)
+    for clause in order.clauses:
+        if clause.kind == "DEMAND" and not clause.requirement_id:
+            absence[clause.subject_id].append(clause)
+    policies = {
+        (p.layout_profile, p.subject, p.function_id): p for p in registry.completeness_policies
+    }
+    # An incomplete native region may contain a counterexample to an exclusion.
+    incomplete = any(
+        i.severity == "BLOCKING" and i.code != "UNPARSED_REQUIREMENT" for i in order.issues
+    )
+    if incomplete:
+        return
+    for raw_subject, obs in observations.items():
+        subject = canonical.get(raw_subject, raw_subject)
+        function = functions.get(subject)
+        policy = policies.get((obs.profile, obs.label, function))
+        fitted, signed = (fields[raw_subject].get(k) for k in ("Fitted", "Signed by"))
+        fitted_fact = fact_lookup.get((subject, "Fitted"))
+        signed_fact = fact_lookup.get((subject, "Signed by"))
+        if (
+            not policy
+            or not signed
+            or signed.value != policy.signer
+            or signed_fact.value_state != ValueState.KNOWN
+        ):
+            continue
+        if fitted and type(fitted.value) is bool and fitted_fact.value_state == ValueState.KNOWN:
+            claims[function].append(
+                DemandClaim(
+                    subject,
+                    (fitted.assertion_id, signed.assertion_id, policy.source_ref),
+                    fitted.value,
+                    policy.policy_id,
+                    cited[fitted.assertion_id],
+                )
+            )
+        for clause in absence[raw_subject]:
+            if clause.function_id == function:
+                claims[function].append(
+                    DemandClaim(
+                        subject,
+                        (clause.clause_id, signed.assertion_id, policy.source_ref),
+                        False,
+                        policy.policy_id,
+                        clause.clause_id,
+                    )
+                )
+
+
+def _assess(function, entries, instances, uncertain, order, issues):
+    positives = [claim for claim in entries if claim.required]
+    negatives = [claim for claim in entries if not claim.required]
+    policies = tuple(sorted({claim.policy_id for claim in entries if claim.policy_id}))
+    covered = {claim.subject for claim in negatives if claim.policy_id}
+    evidence = tuple(sorted({ref for claim in entries for ref in claim.evidence}))
+    questions = ()
+    if positives and negatives:
+        state, resolution = "UNDETERMINED", "CONFLICT"
+        question = f"Is {function} required? Current demand and absence evidence disagree."
+        issues.append(
+            issue("SOURCE_CONFLICT", order.order_snapshot_id, function, evidence, question)
+        )
+        questions = (question,)
+    elif positives:
+        state, resolution = "REQUIRED", "NEEDS_EVIDENCE"
+    elif (
+        covered
+        and instances <= covered
+        and not covered & uncertain
+        and not any(i.severity == "BLOCKING" for i in order.issues)
+    ):
+        state, resolution = "NOT_REQUIRED", "EXCLUDED"
+    else:
+        state, resolution = "UNDETERMINED", "NEEDS_EVIDENCE"
+        questions = (f"Confirm whether {function} is required for this order.",)
+    return (
+        FunctionAssessment(
+            function_id=function,
+            demand_state=state,
+            resolution=resolution,
+            candidate_revision_ids=(),
+            preferred_config_revision_id=None,
+            unresolved_questions=questions,
+        ),
+        DemandEvidence(
+            function_id=function,
+            evidence_ids=evidence,
+            policy_id=policies[0] if len(policies) == 1 else None,
+        )
+        if evidence
+        else None,
+    )
+
+
+def build_demands(order, registry, native, observations, canonical, instances, facts, issues):
+    scope = order.order_snapshot_id
+    catalog = set(order.context.catalog_function_ids)
+    available = {snapshot.snapshot_id for snapshot in order.context.baselines}
+    baselines, residual = set(), []
+    claims = defaultdict(list)
+    functions = {instance.instance_id: instance.function_id for instance in instances}
+    uncertain = {
+        i.resolution_target for i in issues if i.code in {"AMBIGUOUS_JOIN", "SOURCE_CONFLICT"}
+    }
+    for clause in order.clauses:
+        subject = canonical.get(clause.subject_id, clause.subject_id)
+        function = clause.function_id or functions.get(subject)
+        evidence = (clause.clause_id, clause.source_span.block_id, *clause.assertion_ids)
+        if clause.baseline_id:
+            if clause.baseline_id in available:
+                baselines.add(clause.baseline_id)
+            else:
+                issues.append(
+                    issue(
+                        "BASELINE_MISSING",
+                        scope,
+                        clause.baseline_id,
+                        evidence,
+                        f"Supply the exact pinned baseline revision {clause.baseline_id}.",
+                    )
+                )
+        if clause.disposition == "UNRESOLVED":
+            code = "UNPARSED_REQUIREMENT"
+        elif clause.requirement_id or clause.kind == "DEMAND":
+            if function in catalog:
+                claims[function].append(DemandClaim(subject, evidence, bool(clause.requirement_id)))
+                continue
+            code = "CATALOG_UNKNOWN_REQUIREMENT" if function else "UNMAPPED_REQUIREMENT"
+            question = (
+                f"Which reviewed catalog function covers the demand for {function}?"
+                if function
+                else "Which reviewed catalog function covers this requirement?"
+            )
+            issues.append(issue(code, scope, clause.clause_id, evidence, question))
+        else:
+            continue
+        residual.append(
+            ResidualDemand(
+                clause_id=clause.clause_id,
+                code=code,
+                requirement_id=clause.requirement_id,
+                function_id=function,
+            )
+        )
+    _behavior_conflicts(order, canonical, issues)
+    _policy_claims(order, registry, native, observations, canonical, functions, facts, claims)
+
+    residual_ids = {item.clause_id for item in residual}
+    for function in sorted(set(claims) - catalog):
+        for claim in claims[function]:
+            if claim.clause_id not in residual_ids:
+                code = "CATALOG_UNKNOWN_REQUIREMENT"
+                residual.append(
+                    ResidualDemand(
+                        clause_id=claim.clause_id,
+                        code=code,
+                        function_id=function,
+                    )
+                )
+                issues.append(
+                    issue(
+                        code,
+                        scope,
+                        claim.clause_id,
+                        (*claim.evidence, claim.clause_id),
+                        f"Which reviewed function covers fitment for {function}?",
+                    )
+                )
+                residual_ids.add(claim.clause_id)
+
+    by_function = defaultdict(set)
+    for instance in instances:
+        if instance.function_id:
+            by_function[instance.function_id].add(instance.instance_id)
+    assessments, bases = [], []
+    for function in sorted(catalog):
+        assessment, basis = _assess(
+            function,
+            claims[function],
+            by_function[function],
+            uncertain,
+            order,
+            issues,
+        )
+        assessments.append(assessment)
+        if basis:
+            bases.append(basis)
+    return dict(
+        root_demands=tuple(assessments),
+        residual_demands=tuple(residual),
+        demand_evidence=tuple(bases),
+        linked_baselines=tuple(sorted(baselines)),
+    )

@@ -1,0 +1,18 @@
+# Synthetic order-side review records for the Mica examples only.
+schema_version: "1.0"
+aliases:
+  - label: Aisle beacon key
+    layout_profile: mica-switches-v1
+    location: aisle
+    entity_id: MICA-AISLE-KEY
+    function_id: F-BEACON
+    reviewer: Mica synthetic wiring desk
+    source_ref: MICA-WIRING-ALIAS.1
+completeness_policies:
+  - policy_id: FIT.1
+    layout_profile: mica-trim-v1
+    subject: Route tag
+    function_id: F-TAG
+    signer: trim desk
+    reviewer: Mica synthetic trim desk
+    source_ref: MICA-FIT-SCHEDULE.1

@@ -3,9 +3,70 @@
 Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
 Current milestone: M1 (deterministic baseline)
-Current subtask: T05.3, compile a publishable snapshot
+Current subtask: T06.1–T06.3, independent order interpretation and linking
 Verified date: 2026-12-04 (Asia/Shanghai)
-Next subtask: T06.1, build a source-clause ledger
+Next subtask: T07.1, retrieve support and disconfirmation
+
+## T06.1–T06.3 — Independent order interpretation and linking
+
+The working tree started clean at `c7f5e9b`. The order stage now records a
+versioned source-clause ledger before checking catalog function membership.
+Native assertions retain their source IDs, spans, document byte hashes and business
+revisions, and current, planned or historical scope. Linked-order JSON carries
+root demand by function, residual demand and clarification questions. An
+unresolved clause, a missing baseline, or conflicting current evidence
+continues to block downstream completion.
+
+| Files changed | Purpose |
+| --- | --- |
+| `src/busconfig/orders/{__init__,interpreter,templates}.py` | Add the public interpretation entry point, full-clause English/Chinese grammar and native provenance ledger. |
+| `src/busconfig/orders/{linker,demands}.py` | Resolve scoped entities, keep link alternatives, compare current assertions, record baseline pins and classify root and residual demand. |
+| `src/busconfig/domain/contracts.py` | Add typed order-stage records and enforce ledger, evidence and blocker references on replay. Legacy records can omit the new fields. |
+| `config/aliases.yaml`, `docs/source-language-templates.md` | Document the grammar, entry points and serialization, and supply synthetic review scopes for Mica. |
+| `tests/unit/test_order_interpretation.py`, `tests/unit/test_entity_linking.py` | Exercise E19, E20, E23 and E41, plus provenance, ambiguity, reviewed absence and serialization invariants with synthetic XLSX inputs. |
+| `docs/progress.md` | Record evidence, decisions, limitations and the T07.1 handoff. |
+
+### Commands and evidence
+
+Python commands below used `UV_CACHE_DIR=/private/tmp/busconfig-uv-cache uv run --offline --frozen`.
+
+- Initial red run with
+  `pytest tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py -q --tb=short`
+  collected 13 tests and failed all 13 because the order entry points and
+  reviewed-alias type were missing. The first implementation passed those 13.
+- Follow-up red runs verified dropped residuals and false label conflicts
+  (2 failures), outside-catalog fitment and English/Chinese polarity (3
+  failures), and a factual conflict copied without its blocker (1 failure).
+  The final named command
+  `pytest tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py -q`
+  passed all 26 tests.
+- `pytest tests/unit -q` passed 223 tests, `pytest tests/integration -q`
+  passed 116 tests, and `pytest -q --tb=short` passed 395 tests.
+- `ruff check .`, `ruff format --check src synthetic evals tests` (41 files)
+  and `git diff --cached --check` passed.
+- `python -` smoke loaded `config/aliases.yaml` and parsed the checked-in
+  synthetic M33 trim, M34 trim and M41 logic workbooks with the native
+  profiles. Each linked result round-tripped through canonical JSON.
+  M33 was `NOT_REQUIRED` under reviewed signed false fitment, M34 was
+  `UNDETERMINED` with a blank fitment, and M41 retained both prose clauses
+  as `UNPARSED_REQUIREMENT`.
+- With `PYTHONPATH=tests/unit`, a second `python -` smoke wrote
+  `runtime/t06-example/linked-order.json` from synthetic XLSX files. The
+  validated artifact contains 16 clauses, six link records across all three
+  dispositions, two residual demands and six clarification questions.
+
+### Scope and handoff
+
+There are no implementation blockers for this slice. Reviewed policy scope is
+explicit by layout and item for fitment and by layout, label and location for
+aliases. Link records distinguish the deterministic disposition from human
+review state. Baseline linkage uses an exact supplied snapshot ID. Applying
+baseline values requires a separately reviewed inheritance policy. Prose
+outside the registry requires clarification, and the behavior conflict
+check compares explicit incompatible assignments under the same trigger
+and linked entity. The author reviewed the staged diff inline as requested.
+T07.1 is next. It consumes the linked evidence to retrieve support,
+disconfirmation and missing fields without advancing the selection decision.
 
 ## T05.3 review repairs — 2026-12-04
 

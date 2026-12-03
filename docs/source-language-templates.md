@@ -1,0 +1,94 @@
+# Controlled order language
+
+T06 reads parsed order documents and an order context. Supply the order snapshot
+ID, registered order-side signal IDs, exact baseline snapshots available to
+the run, and function IDs from the caller's pinned catalog. Only linking and
+demand classification consult the function inventory. Behavior extraction uses
+the native source and signal vocabulary.
+
+## Registry `order-language-v1`
+
+Use one complete clause per nonblank line in a prose cell. Within a line,
+spaces and case in keywords follow the forms below. Unsupported prose stays
+in the ledger with its exact text and a blocking `UNPARSED_REQUIREMENT`.
+
+| Template | English | Chinese |
+| --- | --- | --- |
+| `function-demand-v1` | `FUNCTION F-LAMP REQUIRED` or `FUNCTION F-LAMP ABSENT` | `功能 F-LAMP 必需` or `功能 F-LAMP 缺席` |
+| `property-v1` | `SET lens = lilac` | `设置 lens = lilac` |
+| `baseline-v1` | `BASELINE MICA-R0` | `基线 MICA-R0` |
+| `behavior-v1` | `WHEN BUTTON = TRUE THEN SET LAMP = FALSE POLARITY ACTIVE_LOW AFTER 10 ms RESET WHEN ACK = TRUE` | `当 BUTTON = 真 则 设置 LAMP = 假 极性 低有效 延迟 10 毫秒 复位 当 ACK = 真` |
+
+In a behavior clause, polarity, delay, and reset are optional in that order.
+Polarity is either `ACTIVE_HIGH` or `ACTIVE_LOW` in English and `高有效` or
+`低有效` in Chinese. Delays are nonnegative integers in `ms` or `s`, or
+`毫秒` or `秒`. The typed delay is in milliseconds. An omitted delay stays
+unspecified. A reset clause records its trigger. This grammar has no syntax for
+a separate reset output assignment.
+
+Predicates use equality against explicitly registered signals. Group them with
+`ALL(a, b)`, `ANY(a, b)` and `NOT(a)`, or `全部(a, b)`, `任一(a, b)` and
+`非(a)`. The registry recognizes Boolean literals `TRUE`, `FALSE`, `真` and
+`假`, signed decimal integers of up to 18 digits, and unquoted identifier
+tokens such as `OFF`. A Boolean false, numeric zero and the token `OFF` have
+distinct values. A clause may contain up to 4,096 characters and 12 nested
+predicate levels. Range or edge expressions, free-form exceptions,
+multi-line continuations, and arbitrary paraphrases require review.
+
+The ledger also records typed fields already supplied by the native XLSX
+parser, including explicit missing and not-applicable states. Blank cells and
+historical or planned observations retain a disposition and basis. Their
+native assertions, role, location, byte hash and revision remain available.
+Each prose span uses zero-based Unicode character offsets, end-exclusive,
+relative to its native source block.
+
+## Entity and demand scope
+
+Use an explicit `Component ID` for a device, or a reviewed alias with an exact
+layout profile, label and location. Structural pin links use the complete
+`controller/connector.pin` with optional `@hardware-revision`. Structural
+signal links use network, frame ID, frame format, and signal ID. Structural
+matches require compatible device labels and scope. A bare pin token does
+not establish an identity. Ambiguous evidence yields link alternatives and
+a blocking question. Joined rows keep every assertion. Incompatible current
+assertions yield a conflict rather than a preferred source.
+
+Load the review records in [config/aliases.yaml](../config/aliases.yaml) as an
+`AliasRegistry`. They document fictional Mica scope. The trim policy covers
+an exact profile and subject and requires the current signer and a typed
+Boolean fitment value. An exclusion needs adequate source completeness and
+coverage of observed instances. A missing mention remains undetermined. A
+baseline reference links the exact supplied snapshot; inheritance requires a
+separate reviewed policy. A missing baseline is blocking.
+
+## Python entry points and JSON output
+
+```python
+from pathlib import Path
+
+import yaml
+
+from busconfig.domain.contracts import AliasRegistry, OrderContext
+from busconfig.domain.serialization import canonical_json
+from busconfig.orders.interpreter import interpret_order
+from busconfig.orders.linker import resolve_links
+
+# parsed contains ParseResult records from the pinned native order documents.
+aliases = AliasRegistry.model_validate(
+    yaml.safe_load(Path("config/aliases.yaml").read_text(encoding="utf-8"))
+)
+context = OrderContext(
+    order_snapshot_id="DEMO-R1",
+    catalog_function_ids=("F-LAMP", "F-TAG"),
+    signal_ids=("BUTTON", "LAMP", "ACK"),
+)
+interpretation = interpret_order(parsed, context)
+linked = resolve_links(interpretation, aliases)
+Path("linked-order.json").write_bytes(canonical_json(linked))
+```
+
+The linked JSON includes the clause ledger, native source records, assertions,
+typed requirements, accepted/rejected/uncertain links, root demand, residual
+demand, baseline pins and evidence-backed questions. The contract validates
+references across these records when loading JSON. Candidate retrieval,
+engineering checks and approval consume this evidence at later stages.
