@@ -217,20 +217,24 @@ source IDs. After edits, refresh the relevant byte hashes and review the affecte
 rows and locators. If the library changes, attribute rows must also cite the new
 library revision and hash.
 
-Stage the reviewed example in a fresh directory. The raw T02 anchor pack uses
-earlier worksheet layouts and has no reviewed bundle manifest. These commands
-use a separate reviewed input directory and leave the generated anchors available
-for ingestion and evaluation.
+The release reviewer records the exact eligible configuration revision IDs in
+`release_membership.eligible_revisions`. Each value is the lifecycle seen in the
+pinned catalog, including JSON `null` when the source omits it. Record the
+reviewer and source reference alongside the map. A withdrawn revision stays in
+the source evidence. A historical revision can be explicitly included with its
+declared lifecycle. An unknown ID, changed lifecycle, or listed withdrawn revision
+blocks release. Every catalog function remains in the inventory, including a
+function with zero eligible configurations.
+
+Render the example into a fresh directory. The renderer includes the native
+order evidence, the reviewed workbooks, the layout and the pinned manifest.
+It also preserves the original attribute and experience workbooks for ingestion.
+For a pre-T05.3 anchor directory, choose a fresh render destination.
 
 ```sh
-mkdir -p runtime/reviewed-knowledge
-cp tests/fixtures/anchors/knowledge/function-library.docx runtime/reviewed-knowledge/
-cp templates/configuration_attributes.xlsx runtime/reviewed-knowledge/attributes.xlsx
-cp templates/experience_rules.xlsx runtime/reviewed-knowledge/experience.xlsx
-cp templates/composition_templates.yaml templates/knowledge-inputs.json runtime/reviewed-knowledge/
-cp config/layouts/mica-function-library-v1.json runtime/reviewed-knowledge/library-layout.json
-uv run busconfig knowledge compile --input runtime/reviewed-knowledge --output runtime/knowledge
-uv run busconfig knowledge compile --input runtime/reviewed-knowledge --output runtime/knowledge-release --publish
+uv run python -m synthetic.renderers.fixtures --suite anchors --output runtime/anchors
+uv run busconfig knowledge compile --input runtime/anchors/knowledge --output runtime/knowledge
+uv run busconfig knowledge compile --input runtime/anchors/knowledge --output runtime/knowledge-release --publish
 (cd runtime/knowledge-release && shasum -a 256 -c snapshot.sha256)
 ```
 
@@ -239,7 +243,9 @@ Use a fresh output directory for each invocation. The command writes a
 draft compile returns 0 even with blockers. An explicit `--publish` request with
 blockers returns 2 and retains the draft and issue report. On a successful
 local release, the output also includes `snapshot.json` and `snapshot.sha256`.
-Invalid bundle metadata returns 2 and output write failures return 3.
+Invalid bundle metadata returns 2. Output write failures, including exceeding
+the inclusive 64 MiB serialized snapshot budget, return 3 and leave the output
+destination available for a retry.
 
 The [saved synthetic snapshot](examples/mica-knowledge/snapshot.json) includes
 exact membership and source receipts, with a
@@ -247,12 +253,19 @@ exact membership and source receipts, with a
 [issue list](examples/mica-knowledge/issues.json). Local consumers call
 `busconfig.knowledge.snapshots.load_published_snapshot(path, expected_snapshot_id=...)`
 with an independently selected snapshot ID. The loader checks the file checksum,
-the canonical content ID and the publication gate. Keep the original pinned
+the canonical content ID and the publication gate. During replay it reconstructs
+candidate text, lifecycle, attributes and membership from the embedded records.
+It checks source references, rule owners, composition participants and known
+conflicts. Both disk reads and emitted snapshot files use the same size limit.
+Earlier v1 snapshots remain readable as historical compiled records. To use one
+in a new release, supply the reviewed membership and recompile its pinned inputs. Keep the original pinned
 input files for source replay. Reviewer authentication and durable publication
 belong to later tasks.
 
 The compiler catches a catalog-wide prohibition that overlaps a demand with the
-same equality condition and has no potential reviewed exception. More complex
+same typed equality condition during any interval without a potential reviewed
+exception. A numeric operand of 1 and 1.0 has the same meaning on a NUMBER path.
+Exception start and end dates are inclusive. More complex
 applicability and selection-dependent contradictions remain checks of the typed
 rule evaluator against actual order facts. A released attribute describes a
 library candidate. A released rule can derive a demand or guide lookup.

@@ -12,6 +12,7 @@ import pytest
 import yaml
 from docx import Document
 from openpyxl import load_workbook
+from openpyxl.worksheet.formula import ArrayFormula
 
 from evals.types import build_anchor_suite
 from synthetic.inputs import load_order_input
@@ -50,7 +51,13 @@ def native_content(path):
                 s.title,
                 sorted(str(area) for area in s.merged_cells.ranges),
                 [
-                    (c.coordinate, c.data_type, c.value)
+                    (
+                        c.coordinate,
+                        c.data_type,
+                        (c.value.ref, c.value.text)
+                        if isinstance(c.value, ArrayFormula)
+                        else c.value,
+                    )
                     for row in s
                     for c in row
                     if c.value is not None
@@ -58,6 +65,8 @@ def native_content(path):
             )
             for s in book
         ]
+    if path.suffix in {".json", ".yaml"}:
+        return path.read_bytes()
     assert path.suffix == ".docx"
     document = Document(path)
     return [
@@ -73,6 +82,11 @@ def test_fixture_manifest_hashes(tmp_path, world, native_bundle):
         "knowledge/attributes.xlsx",
         "knowledge/experience.xlsx",
         "knowledge/function-library.docx",
+        "knowledge/reviewed-attributes.xlsx",
+        "knowledge/reviewed-experience.xlsx",
+        "knowledge/composition_templates.yaml",
+        "knowledge/library-layout.json",
+        "knowledge/knowledge-inputs.json",
         "orders/M38-r1/submission.xlsx",
         "orders/M42-r2/parent-decision.xlsx",
     }
@@ -263,6 +277,16 @@ def test_gold_is_not_application_input(cases, world, tmp_path):
     shutil.copytree(
         ROOT / "synthetic", tmp_path / "synthetic", ignore=shutil.ignore_patterns("__pycache__")
     )
+    for relative in (
+        "templates/configuration_attributes.xlsx",
+        "templates/experience_rules.xlsx",
+        "templates/composition_templates.yaml",
+        "templates/knowledge-inputs.json",
+        "config/layouts/mica-function-library-v1.json",
+    ):
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / relative, target)
     generated = render_fixtures(tmp_path / "native", cwd=tmp_path)
     assert generated.returncode == 0, generated.stderr
 

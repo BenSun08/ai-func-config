@@ -163,6 +163,9 @@ class RuleSet(VersionedModel):
     source: SourceDocument
     fact_paths: FrozenMap[Identifier, PathType]
     config_owners: FrozenMap[Identifier, Identifier]
+    function_ids: tuple[Identifier, ...] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     rules: Annotated[tuple[CompiledRule, ...], Field(min_length=1)]
 
     @field_validator("rules")
@@ -176,6 +179,12 @@ class RuleSet(VersionedModel):
         identities = set()
         windows = {}
         functions = set(self.config_owners.values())
+        if self.function_ids is not None:
+            if self.function_ids != sorted_ids(self.function_ids) or not functions <= set(
+                self.function_ids
+            ):
+                raise ValueError("Rule owners must belong to the declared catalog")
+            functions = set(self.function_ids)
         for r in self.rules:
             identity = (r.rule_id, r.revision)
             if identity in identities:

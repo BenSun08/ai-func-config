@@ -507,6 +507,9 @@ def _snapshot_bundle(root):
     profile = root / "library-layout.json"
     copyfile("config/layouts/mica-function-library-v1.json", profile)
     manifest = {
+        "release_membership": json.loads(Path("templates/knowledge-inputs.json").read_bytes())[
+            "release_membership"
+        ],
         "layout_profile_hash": "sha256:" + sha256(profile.read_bytes()).hexdigest(),
         "fact_paths": {
             "options.assist": "BOOLEAN",

@@ -9,6 +9,7 @@ from collections import defaultdict
 from io import BytesIO
 from itertools import chain, groupby
 from pathlib import Path
+from shutil import copyfile
 from tempfile import TemporaryDirectory
 from xml.etree.ElementTree import canonicalize
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -288,6 +289,52 @@ def save_native(document, path):
             target.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
 
 
+def stage_reviewed_knowledge(directory):
+    """Add the reviewed Mica authoring bundle alongside the native evidence tables."""
+    project = Path(__file__).resolve().parents[2]
+    templates = project / "templates"
+    manifest_path = templates / "knowledge-inputs.json"
+    manifest = json.loads(manifest_path.read_bytes())
+    folder = directory / "knowledge"
+    entries = []
+
+    def stage(source, name, role, revision, layout):
+        path = folder / name
+        copyfile(source, path)
+        entries.append(
+            {
+                "path": path.relative_to(directory).as_posix(),
+                "role": role,
+                "business_revision": revision,
+                "layout_profile": layout,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            }
+        )
+
+    for role, source, name in (
+        ("attributes", "configuration_attributes.xlsx", "reviewed-attributes.xlsx"),
+        ("experience", "experience_rules.xlsx", "reviewed-experience.xlsx"),
+        ("compositions", "composition_templates.yaml", "composition_templates.yaml"),
+    ):
+        receipt = manifest[role]
+        stage(
+            templates / source,
+            name,
+            "reviewed-" + role,
+            receipt["business_revision"],
+            receipt["layout_profile"],
+        )
+    stage(manifest_path, "knowledge-inputs.json", "knowledge-inputs", "MICA-K1", "knowledge-v2")
+    stage(
+        project / "config/layouts/mica-function-library-v1.json",
+        "library-layout.json",
+        "library-layout",
+        "MICA-K1",
+        manifest["library"]["layout_profile"],
+    )
+    return entries
+
+
 def build(directory, worlds):
     entries = []
     order_folders = set()
@@ -355,6 +402,7 @@ def build(directory, worlds):
             )
         if len(entries) == first_order_entry:
             raise ValueError(f"no native sources for order: {order_id}")
+    entries.extend(stage_reviewed_knowledge(directory))
     manifest = {
         "knowledge_id": world["knowledge_id"],
         "world_sha256": world_hash,

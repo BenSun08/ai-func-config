@@ -16,8 +16,8 @@ For example, `M32-r1 / P32.B` means the full contents of cell B6 on the
 Whole cells preserve the original wording and enclosing conditions. The native manifest
 records the file hashes. Ingestion assigns parser-generated source block IDs.
 
-The only authored application material is the world catalog and the requested
-order. M38 includes the submitted rows under review. M42 includes the prior
+The world loader returns the catalog and the requested order. The renderer also
+packages the reviewed knowledge templates for local compilation. M38 includes the submitted rows under review. M42 includes the prior
 decision that the change request addresses. The [reference file](../evals/gold/anchors.json)
 is a separate, evaluator-only document with source relationships, issue codes,
 the acceptable result and the reasoning for each case. A reference result can
@@ -57,8 +57,8 @@ From the repository root, run:
 uv run python -m synthetic.renderers.fixtures --suite anchors --output runtime/anchors
 ```
 
-The [canonical pack](../tests/fixtures/anchors/manifest.json) contains 22 workbooks
-and one Word library. The command writes the same engineering material to the
+The [canonical pack](../tests/fixtures/anchors/manifest.json) contains 24 workbooks, one Word
+library, and the layout, composition and knowledge-input files used by T05.3. The command writes the same engineering material to the
 requested directory. An identical existing pack can be reused. If a pack was
 edited or contains other files, render to a fresh directory to preserve those edits.
 On retry the renderer compares the full directory and file bytes and checks

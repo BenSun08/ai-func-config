@@ -10,6 +10,13 @@
       "sha256": "8bdfa07faff9dc2a00d8ebc42c41a8fd8486f8acdee83c3b60a98cc8cbfcb8ee"
     },
     {
+      "path": "knowledge/composition_templates.yaml",
+      "role": "reviewed-compositions",
+      "business_revision": "1",
+      "layout_profile": "composition-templates-v1",
+      "sha256": "d176d0ec6f00121147dec3108bf2913a38549d0e35ef229912c636b663afaf2a"
+    },
+    {
       "path": "knowledge/experience.xlsx",
       "role": "experience",
       "business_revision": "MICA-K1",
@@ -22,6 +29,34 @@
       "business_revision": "MICA-K1",
       "layout_profile": "mica-function-library-v1",
       "sha256": "27c16921215ce6853fb329665de4f2b2adf55b6d52f374630f9ce526893cab80"
+    },
+    {
+      "path": "knowledge/knowledge-inputs.json",
+      "role": "knowledge-inputs",
+      "business_revision": "MICA-K1",
+      "layout_profile": "knowledge-v2",
+      "sha256": "d7b4765e1cb637f18c1f5d05e99d8e8fb91e6bda5ba86e8b703fa7020a38095a"
+    },
+    {
+      "path": "knowledge/library-layout.json",
+      "role": "library-layout",
+      "business_revision": "MICA-K1",
+      "layout_profile": "mica-function-library-v1",
+      "sha256": "0c28561d3f02e42f7f5f344e906a6d288e9fc2fbede7d39c7d61fd5374c84b48"
+    },
+    {
+      "path": "knowledge/reviewed-attributes.xlsx",
+      "role": "reviewed-attributes",
+      "business_revision": "MICA-K1",
+      "layout_profile": "config-attributes-v1",
+      "sha256": "5be13d31bef2fcd0abd6334eb9641ad9479c168b53eb9fc4679aac8b18244aad"
+    },
+    {
+      "path": "knowledge/reviewed-experience.xlsx",
+      "role": "reviewed-experience",
+      "business_revision": "1",
+      "layout_profile": "experience-rules-v1",
+      "sha256": "119c9fe838a707d46d70f9e98aea15697206d4eec0a688676e7e29618fefac74"
     },
     {
       "path": "orders/E01/logic.xlsx",

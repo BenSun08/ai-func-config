@@ -113,10 +113,13 @@ def compile_compositions(data: bytes, function_ids: set[str]) -> tuple[Compositi
         if isinstance(token, (yaml.AliasToken, yaml.AnchorToken, yaml.TagToken)):
             raise ValueError("Composition YAML uses plain data without aliases, anchors or tags")
     authored = yaml.load(data, Loader=_UniqueYaml)
-    templates = unique_sorted(
-        _AuthoringFile.model_validate_json(canonical_json(authored)).templates,
-        "template_revision_id",
+    return validated_compositions(
+        _AuthoringFile.model_validate_json(canonical_json(authored)).templates, function_ids
     )
+
+
+def validated_compositions(templates, function_ids):
+    templates = unique_sorted(templates, "template_revision_id")
     if len({(t.template_id, t.revision) for t in templates}) != len(templates):
         raise ValueError("Duplicate composition identity and revision")
     if any(not set(t.participants) <= function_ids for t in templates):

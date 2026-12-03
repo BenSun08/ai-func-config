@@ -1,13 +1,14 @@
 """Validate and pin a complete local knowledge compilation."""
 
 import hashlib
+from itertools import groupby
 from pathlib import Path
 from typing import Literal, Self
 from zipfile import BadZipFile
 
 import yaml
 from openpyxl.utils.exceptions import InvalidFileException
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from busconfig.domain.contracts import (
     ArchiveLimits,
@@ -15,10 +16,12 @@ from busconfig.domain.contracts import (
     ConfigRevision,
     Digest,
     DocxLayoutProfile,
+    DomainModel,
     Identifier,
     Issue,
     KnowledgeCompilation,
     KnowledgeSnapshot,
+    Nonblank,
     ParseResult,
     SourceDocument,
     VersionedModel,
@@ -29,13 +32,24 @@ from busconfig.domain.invariants import (
     source_block_id,
     validate_source_ids,
 )
-from busconfig.domain.serialization import canonical_hash
+from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.docx_parser import parse_docx
-from busconfig.knowledge.compiler import AttributeImportReport, import_attributes
-from busconfig.knowledge.compositions import CompositionTemplate, compile_compositions
+from busconfig.knowledge.compiler import (
+    AttributeImportReport,
+    import_attributes,
+    validate_attribute_sources,
+    validate_authoring_locator,
+)
+from busconfig.knowledge.compositions import (
+    CompositionTemplate,
+    compile_compositions,
+    validated_compositions,
+)
 from busconfig.knowledge.rule_contracts import PathType, RuleSet
+from busconfig.knowledge.rules import COLUMNS as RULE_COLUMNS
 from busconfig.knowledge.rules import compile_rules, known_rule_conflicts
 
+MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024
 LAYOUT_FILE = "library-layout.json"
 MANIFEST_FILE = "knowledge-inputs.json"
 _INPUT_ROLES = {
@@ -46,11 +60,21 @@ _INPUT_ROLES = {
 }
 
 
+class ReleaseMembership(DomainModel):
+    # Bind each deliberate inclusion to the lifecycle seen by the reviewer.
+    eligible_revisions: FrozenMap[Identifier, Nonblank | None]
+    reviewer: Nonblank
+    source_ref: Nonblank
+
+
 class KnowledgeInputs(VersionedModel):
     library: SourceDocument
     attributes: SourceDocument
     experience: SourceDocument
     compositions: SourceDocument
+    release_membership: ReleaseMembership | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     layout_profile_hash: Digest
     fact_paths: FrozenMap[Identifier, PathType]
 
@@ -81,7 +105,7 @@ class SnapshotContents(VersionedModel):
     rules: RuleSet | None
     compositions: tuple[CompositionTemplate, ...]
     issues: tuple[Issue, ...]
-    compiler_version: Literal["knowledge-v1"] = "knowledge-v1"
+    compiler_version: Literal["knowledge-v1", "knowledge-v2"] = "knowledge-v2"
 
 
 class CompiledKnowledgeSnapshot(KnowledgeSnapshot):
@@ -111,7 +135,8 @@ class SnapshotCompilation(KnowledgeCompilation):
         contents = snapshot.contents
         library, attributes, rules = contents.library, contents.attributes, contents.rules
         if (
-            contents.profile is None
+            contents.compiler_version != "knowledge-v2"
+            or contents.profile is None
             or library is None
             or not library.completeness.complete
             or library.effective_content_policy != "WORD_FINAL"
@@ -119,25 +144,57 @@ class SnapshotCompilation(KnowledgeCompilation):
             or attributes is None
             or attributes.blocked
             or rules is None
-            or not snapshot.config_revisions
+            or contents.inputs.release_membership is None
         ):
             raise ValueError("KNOWLEDGE_PUBLICATION_BLOCKED")
         inputs = contents.inputs
         if (
-            library.document != inputs.library
+            inputs.attributes.layout_profile != "config-attributes-v1"
+            or inputs.experience.layout_profile != "experience-rules-v1"
+            or inputs.compositions.layout_profile != "composition-templates-v1"
+            or library.document != inputs.library
             or attributes.library != inputs.library
             or attributes.workbook != inputs.attributes
             or rules.source != inputs.experience
             or rules.fact_paths != inputs.fact_paths
+            or rules.function_ids != snapshot.function_ids
             or rules.config_owners
             != {c.config_revision_id: c.function_id for c in snapshot.config_revisions}
         ):
             raise ValueError("KNOWLEDGE_SOURCE_MISMATCH")
+        functions = _function_ids(contents.profile)
+        eligible = _eligible_units(inputs, contents.profile, library)
+        configs = _catalog(library, attributes, eligible)
+        _validate_sources(inputs, library, attributes, rules)
+        if any(
+            b.block_id != source_block_id(inputs.library, b.locator) for b in library.source_blocks
+        ):
+            raise ValueError("KNOWLEDGE_SOURCE_MISMATCH")
+        validate_attribute_sources(attributes, library)
+        for rule in rules.rules:
+            validate_authoring_locator(rule.locator, "Rules", len(RULE_COLUMNS))
+        if known_rule_conflicts(rules):
+            raise ValueError("KNOWLEDGE_PUBLICATION_BLOCKED")
+        compositions = validated_compositions(contents.compositions, set(functions))
+        expected = _membership(functions, configs, attributes, rules, compositions)
+        if any(
+            canonical_json(getattr(snapshot, key)) != canonical_json(value)
+            for key, value in expected.items()
+        ):
+            raise ValueError("KNOWLEDGE_MEMBERSHIP_MISMATCH")
         return snapshot
 
 
-def read_input(path: Path, expected_hash: str | None = None) -> bytes:
-    limit = ArchiveLimits().max_file_bytes
+def snapshot_bytes(snapshot: CompiledKnowledgeSnapshot) -> bytes:
+    data = canonical_json(snapshot) + b"\n"
+    if len(data) > MAX_SNAPSHOT_BYTES:
+        raise ValueError("KNOWLEDGE_SNAPSHOT_FILE_LIMIT")
+    return data
+
+
+def read_input(
+    path: Path, expected_hash: str | None = None, *, limit: int = ArchiveLimits().max_file_bytes
+) -> bytes:
     with path.open("rb") as stream:
         data = stream.read(limit + 1)
     if len(data) > limit:
@@ -158,7 +215,68 @@ def _issue(code, target, message, evidence=()):
     )
 
 
-def _catalog(library, attributes):
+def _function_ids(profile):
+    ids = tuple(sorted(f.function_id for f in profile.functions.values()))
+    if len(ids) != len(set(ids)):
+        raise ValueError("Duplicate function identity in the library layout")
+    return ids
+
+
+def _eligible_units(inputs, profile, library):
+    if (profile.profile_id, profile.role, profile.effective_content_policy) != (
+        library.document.layout_profile,
+        library.document.role,
+        library.effective_content_policy,
+    ):
+        raise ValueError("Library profile differs from the source receipt")
+    membership = inputs.release_membership
+    if membership is None:
+        raise ValueError(
+            "Supply reviewed release_membership with the eligible revisions and lifecycles"
+        )
+    blocks = {b.block_id: b for b in library.source_blocks}
+    units = {}
+    identities = set()
+    owners = {}
+    for unit in library.configurations:
+        function = profile.functions.get(blocks[unit.function_heading_id].raw_text)
+        heading = blocks[unit.configuration_heading_id].raw_text
+        entry = function.configurations.get(heading) if function else None
+        identity = (unit.configuration_id, unit.revision)
+        if (
+            entry is None
+            or function.function_id != unit.function_id
+            or entry.model_dump() != unit.model_dump(include=set(type(entry).model_fields))
+            or unit.config_revision_id in units
+            or identity in identities
+            or owners.setdefault(unit.configuration_id, unit.function_id) != unit.function_id
+        ):
+            raise ValueError("Configuration identity differs from its pinned catalog heading")
+        units[unit.config_revision_id] = unit
+        identities.add(identity)
+    selected = []
+    for revision, lifecycle in membership.eligible_revisions.items():
+        unit = units.get(revision)
+        if (
+            unit is None
+            or lifecycle != unit.lifecycle
+            or (lifecycle or "").strip().casefold() == "withdrawn"
+        ):
+            raise ValueError(f"Unknown, withdrawn or changed reviewed revision: {revision}")
+        selected.append(unit)
+    return selected
+
+
+def _behavior(body):
+    # Revision markup splits a native paragraph into individually cited runs.
+    # Ordinary paragraphs and structural markers each retain their own boundary.
+    def paragraph(block):
+        return block.formatting.get("paragraph_path") or block.locator.xml_path
+
+    return "\n".join("".join(b.raw_text for b in runs) for _, runs in groupby(body, paragraph))
+
+
+def _catalog(library, attributes, eligible):
     indexed = {}
     for fact in attributes.assertions if attributes else ():
         indexed.setdefault(fact.config_revision_id, {})[f"{fact.scope}/{fact.attribute_code}"] = (
@@ -170,7 +288,7 @@ def _catalog(library, attributes):
             )
         )
     configs = []
-    for unit in library.configurations if library else ():
+    for unit in eligible:
         body = library.effective_configuration_body(unit.configuration_heading_id)
         configs.append(
             ConfigRevision(
@@ -178,13 +296,52 @@ def _catalog(library, attributes):
                 configuration_id=unit.configuration_id,
                 function_id=unit.function_id,
                 revision=unit.revision,
-                behavior="\n".join(block.raw_text for block in body),
+                lifecycle=unit.lifecycle,
+                behavior=_behavior(body),
                 attributes=indexed.get(unit.config_revision_id, {}),
                 applicability="Review against the current order",
                 source_block_ids=(unit.configuration_heading_id, *(b.block_id for b in body)),
             )
         )
     return tuple(sorted(configs, key=lambda config: config.config_revision_id))
+
+
+def _validate_sources(inputs, library, attributes, rules):
+    documents = [getattr(inputs, key) for key in _INPUT_ROLES]
+    blocks = list(library.source_blocks) if library else []
+    assertions = list(library.assertions) if library else []
+    validate_source_ids(documents, blocks, assertions)
+    seen = {d.document_id for d in documents}
+    seen.update(b.block_id for b in blocks)
+    seen.update(a.assertion_id for a in assertions)
+    authoring_row_ids = [r.source_block_id for r in rules.rules] if rules else []
+    if attributes:
+        authoring_row_ids.extend(
+            source_block_id(inputs.attributes, fact.sheet_locator) for fact in attributes.assertions
+        )
+    for row_id in authoring_row_ids:
+        if row_id in seen:
+            raise SourceIdentityError("SOURCE_ID_COLLISION", row_id)
+        seen.add(row_id)
+
+
+def _membership(functions, configs, attributes, rules, compositions):
+    eligible_ids = {c.config_revision_id for c in configs}
+    return {
+        "function_ids": functions,
+        "config_revisions": configs,
+        "attribute_revision_ids": tuple(
+            sorted(
+                canonical_hash(fact)
+                for fact in attributes.assertions
+                if fact.config_revision_id in eligible_ids
+            )
+        )
+        if attributes
+        else (),
+        "rule_revision_ids": tuple(r.rule_revision_id for r in rules.rules) if rules else (),
+        "composition_template_revision_ids": tuple(t.template_revision_id for t in compositions),
+    }
 
 
 def compile_knowledge(
@@ -196,6 +353,8 @@ def compile_knowledge(
     profile = library = attributes = rules = None
     compositions = ()
     configs = ()
+    functions = ()
+    eligible = None
     errors = (
         OSError,
         BadZipFile,
@@ -229,14 +388,12 @@ def compile_knowledge(
             or any(i.severity == "BLOCKING" for i in library.issues)
         ):
             raise ValueError("Supply a complete effective library with configuration revisions")
-        function_ids = [f.function_id for f in profile.functions.values()]
-        if len(function_ids) != len(set(function_ids)):
-            raise ValueError("Duplicate function identity in the library layout")
-        configs = _catalog(library, None)
+        functions = _function_ids(profile)
+        eligible = _eligible_units(inputs, profile, library)
     except errors as exc:
         failed("LIBRARY_INVALID", inputs.library.original_path, exc)
 
-    if configs:
+    if eligible is not None:
         try:
             attributes = import_attributes(local(inputs.attributes), library)
             attributes = attributes.model_copy(update={"workbook": inputs.attributes})
@@ -245,11 +402,14 @@ def compile_knowledge(
             )
         except errors as exc:
             failed("ATTRIBUTE_IMPORT_INVALID", inputs.attributes.original_path, exc)
-        configs = _catalog(library, attributes)
+        configs = _catalog(library, attributes, eligible)
         owners = {c.config_revision_id: c.function_id for c in configs}
         try:
             rules = compile_rules(
-                local(inputs.experience), fact_paths=inputs.fact_paths, config_owners=owners
+                local(inputs.experience),
+                fact_paths=inputs.fact_paths,
+                config_owners=owners,
+                function_ids=functions,
             )
             rules = rules.model_copy(update={"source": inputs.experience})
             issues.extend(known_rule_conflicts(rules))
@@ -263,29 +423,13 @@ def compile_knowledge(
             if source.layout_profile != "composition-templates-v1":
                 raise ValueError("Expected the v1 composition authoring profile")
             compositions = compile_compositions(
-                read_input(directory / source.original_path, source.byte_hash), set(owners.values())
+                read_input(directory / source.original_path, source.byte_hash), set(functions)
             )
         except errors as exc:
             failed("COMPOSITION_INVALID", inputs.compositions.original_path, exc)
 
-    documents = [getattr(inputs, key) for key in _INPUT_ROLES]
-    blocks = list(library.source_blocks) if library else []
-    assertions = list(library.assertions) if library else []
     try:
-        validate_source_ids(documents, blocks, assertions)
-        seen = {d.document_id for d in documents}
-        seen.update(b.block_id for b in blocks)
-        seen.update(a.assertion_id for a in assertions)
-        authoring_row_ids = [r.source_block_id for r in rules.rules] if rules else []
-        if attributes:
-            authoring_row_ids.extend(
-                source_block_id(inputs.attributes, fact.sheet_locator)
-                for fact in attributes.assertions
-            )
-        for row_id in authoring_row_ids:
-            if row_id in seen:
-                raise SourceIdentityError("SOURCE_ID_COLLISION", row_id)
-            seen.add(row_id)
+        _validate_sources(inputs, library, attributes, rules)
     except SourceIdentityError as exc:
         failed("SOURCE_ID_COLLISION", exc.source_id, exc)
 
@@ -300,15 +444,7 @@ def compile_knowledge(
     )
     payload = {
         "schema_version": "1.0",
-        "function_ids": tuple(sorted({c.function_id for c in configs})),
-        "config_revisions": configs,
-        "attribute_revision_ids": tuple(
-            sorted(canonical_hash(fact) for fact in attributes.assertions)
-        )
-        if attributes
-        else (),
-        "rule_revision_ids": tuple(r.rule_revision_id for r in rules.rules) if rules else (),
-        "composition_template_revision_ids": tuple(t.template_revision_id for t in compositions),
+        **_membership(functions, configs, attributes, rules, compositions),
         "contents": contents,
     }
     return SnapshotCompilation(
@@ -319,7 +455,7 @@ def compile_knowledge(
 
 def load_published_snapshot(path: Path, *, expected_snapshot_id: str) -> CompiledKnowledgeSnapshot:
     """Load a local release using an independently pinned snapshot ID."""
-    data = path.read_bytes()
+    data = read_input(path, limit=MAX_SNAPSHOT_BYTES)
     digest = hashlib.sha256(data).hexdigest()
     if read_input(path.with_suffix(".sha256")) != f"{digest}  {path.name}\n".encode():
         raise ValueError("KNOWLEDGE_SNAPSHOT_CHECKSUM_MISMATCH")

@@ -202,7 +202,7 @@ default. Schema validation is not evidence that a result was correctly produced.
 | Boundary | Result and preserved content |
 | --- | --- |
 | Native parsing | `ParseResult`: document, blocks, assertions, issues, `Completeness`; validates source references and ID reuse. |
-| Knowledge compilation | `compile_knowledge(KnowledgeInputs)` returns a `KnowledgeCompilation` with a content-addressed draft and typed issues. The compiled snapshot includes the source receipts, profile, parsed library, attribute report, rules and compositions. `validated_snapshot()` enforces the local release gate. |
+| Knowledge compilation | `compile_knowledge(KnowledgeInputs)` returns a `KnowledgeCompilation` with a content-addressed draft and typed issues. The v2 compiled snapshot includes source receipts, reviewed eligible revision IDs and their source lifecycles, the complete function inventory, the profile, parsed library, attribute report, rules and compositions. Disk replay reconstructs candidate and membership projections and enforces the inclusive 64 MiB snapshot limit. `validated_snapshot()` enforces the local release gate. |
 | Rule evaluation | `RuleEvaluation`: three-valued rule outcomes, derived requirements, branch guards, issues, typed active effects, unresolved applicability questions and excepted rule revision IDs. Empty extension fields are omitted so earlier payloads replay. |
 | Interpretation/linking | `OrderInterpretation`, `LinkedOrder`: facts, requirements, instance scopes, unresolved items, issues and explicit links. |
 | Evidence gathering | `OrderEvidenceContext`: pinned order/knowledge/function, requirements, facts, links, bindings, source excerpts and questions; no candidate-check field. |

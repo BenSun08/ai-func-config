@@ -16,6 +16,7 @@ from busconfig.domain.contracts import (
     ArchiveLimits,
     AttributeValue,
     CatalogConfiguration,
+    DocxLocator,
     DomainModel,
     Identifier,
     Nonblank,
@@ -112,6 +113,21 @@ class _Invalid(ValueError):
         super().__init__(message)
 
 
+def authoring_locator(sheet, row, width):
+    return XlsxLocator(
+        sheet=sheet, cells=tuple(f"{get_column_letter(col)}{row}" for col in range(1, width + 1))
+    )
+
+
+def validate_authoring_locator(locator, sheet, width):
+    first = locator.cells[0]
+    if not first.startswith("A") or not first[1:].isdigit():
+        raise ValueError("Expected a complete authoring row beginning in column A")
+    row = int(first[1:])
+    if row < 2 or row > 1048576 or locator != authoring_locator(sheet, row, width):
+        raise ValueError("Invalid native authoring row locator")
+
+
 def read_authoring_rows(book, name, columns, issues):
     """Read a normalized authoring sheet by exact headers and flag formula/error rows."""
     if name not in book.sheetnames:
@@ -147,6 +163,11 @@ def _definition(row):
             raise ValueError("domain requires a JSON array of enum names")
         row = dict(row, domain=tuple(domain))
     d = AttributeDefinition(**row)
+    _validate_definition(d)
+    return d
+
+
+def _validate_definition(d):
     if d.comparison_operator not in TYPES.get(d.value_type, ()):
         raise ValueError("Unsupported comparison for this value type")
     if d.unit is not None and d.value_type not in {"INTEGER", "DECIMAL"}:
@@ -156,7 +177,6 @@ def _definition(row):
             raise ValueError("An enum needs distinct domain members")
     elif d.domain is not None:
         raise ValueError("Explicit domain lists are supported for enums only")
-    return d
 
 
 def parse_representable_decimal(text):
@@ -266,7 +286,28 @@ def _assertion(row, index, definitions, units, library, bodies):
         )
     block = _body_fact(bodies[unit.config_revision_id], row, d)
     state = ValueState(row["value_state"])
-    value = row["value"]
+    value = _check_body_value(block, d, state, row["value"], from_workbook=True)
+    return AttributeAssertion(
+        schema_version=row["schema_version"],
+        function_id=unit.function_id,
+        config_revision_id=unit.config_revision_id,
+        configuration_id=unit.configuration_id,
+        revision=unit.revision,
+        lifecycle=unit.lifecycle,
+        attribute_code=d.attribute_code,
+        unit=d.unit,
+        scope=row["scope"],
+        value_state=state,
+        value=value,
+        reviewer=row["reviewer"],
+        review_state=row["review_state"],
+        evidence_ids=(block.block_id,),
+        body_block=block,
+        sheet_locator=authoring_locator("ConfigAttributes", index, len(COLUMNS)),
+    )
+
+
+def _check_body_value(block, d, state, value, *, from_workbook=False):
     if state == ValueState.KNOWN:
         if block.raw_text in {"MISSING", "NOT_APPLICABLE"}:
             raise _Invalid(
@@ -274,10 +315,11 @@ def _assertion(row, index, definitions, units, library, bodies):
                 "Native state marker cannot corroborate a known value",
                 (block.block_id,),
             )
-        value = _typed(value, d)
+        if from_workbook:
+            value = _typed(value, d)
         expected = _typed(block.raw_text, d, native_text=True)
         matches = (
-            value == expected
+            type(value) in (int, float) and value == expected
             if d.value_type == "DECIMAL"
             else canonical_json(value) == canonical_json(expected)
         )
@@ -295,27 +337,53 @@ def _assertion(row, index, definitions, units, library, bodies):
             "Indexed value differs from effective body",
             (block.block_id,),
         )
-    return AttributeAssertion(
-        schema_version=row["schema_version"],
-        function_id=unit.function_id,
-        config_revision_id=unit.config_revision_id,
-        configuration_id=unit.configuration_id,
-        revision=unit.revision,
-        lifecycle=unit.lifecycle,
-        attribute_code=d.attribute_code,
-        unit=d.unit,
-        scope=row["scope"],
-        value_state=state,
-        value=value,
-        reviewer=row["reviewer"],
-        review_state=row["review_state"],
-        evidence_ids=(block.block_id,),
-        body_block=block,
-        sheet_locator=XlsxLocator(
-            sheet="ConfigAttributes",
-            cells=tuple(f"{get_column_letter(col)}{index}" for col in range(1, len(COLUMNS) + 1)),
-        ),
-    )
+    return value
+
+
+def validate_attribute_sources(report, library):
+    """Recheck stored assertions against the complete effective library on replay."""
+    definitions = {d.attribute_code: d for d in report.definitions}
+    if not definitions or len(definitions) != len(report.definitions) or not report.assertions:
+        raise ValueError("Missing or duplicate reviewed attribute definitions or assertions")
+    for definition in definitions.values():
+        _validate_definition(definition)
+    units = {u.config_revision_id: u for u in library.configurations}
+    seen = set()
+    bodies = {}
+    for fact in report.assertions:
+        validate_authoring_locator(fact.sheet_locator, "ConfigAttributes", len(COLUMNS))
+        key = (fact.config_revision_id, fact.scope, fact.attribute_code)
+        unit = units.get(fact.config_revision_id)
+        definition = definitions.get(fact.attribute_code)
+        if (
+            key in seen
+            or unit is None
+            or definition is None
+            or fact.unit != definition.unit
+            or (fact.configuration_id, fact.function_id, fact.revision, fact.lifecycle)
+            != (unit.configuration_id, unit.function_id, unit.revision, unit.lifecycle)
+            or fact.review_state != "CONFIRMED"
+            or fact.value_state == ValueState.CONFLICT
+            or not isinstance(fact.body_block.locator, DocxLocator)
+        ):
+            raise ValueError("Invalid reviewed attribute or source membership")
+        seen.add(key)
+        if unit.config_revision_id not in bodies:
+            bodies[unit.config_revision_id] = library.effective_configuration_body(
+                unit.configuration_heading_id
+            )
+        block = _body_fact(
+            bodies[unit.config_revision_id],
+            {
+                "attribute_code": fact.attribute_code,
+                "scope": fact.scope,
+                "source_path": fact.body_block.locator.xml_path,
+            },
+            definition,
+        )
+        if block != fact.body_block or fact.evidence_ids != (block.block_id,):
+            raise ValueError("Attribute evidence differs from the effective library block")
+        _check_body_value(block, definition, fact.value_state, fact.value)
 
 
 def _validated_rows(records, key_fields, sheet, validate, issues):

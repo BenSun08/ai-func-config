@@ -11,6 +11,7 @@ from busconfig.knowledge.snapshots import (
     KnowledgeInputs,
     compile_knowledge,
     read_input,
+    snapshot_bytes,
 )
 
 
@@ -35,17 +36,17 @@ def compile_command(input_dir: Path, output: Path, *, publish: bool) -> int:
         with TemporaryDirectory(dir=output.parent) as staging:
             bundle = Path(staging) / "bundle"
             bundle.mkdir()
-            (bundle / "draft.json").write_bytes(canonical_json(compilation.draft_snapshot) + b"\n")
+            data = snapshot_bytes(compilation.draft_snapshot)
+            (bundle / "draft.json").write_bytes(data)
             (bundle / "issues.json").write_bytes(canonical_json(compilation.issues) + b"\n")
             if release is not None:
-                data = canonical_json(release) + b"\n"
                 (bundle / "snapshot.json").write_bytes(data)
                 digest = hashlib.sha256(data).hexdigest()
                 (bundle / "snapshot.sha256").write_text(
                     f"{digest}  snapshot.json\n", encoding="utf-8"
                 )
             bundle.rename(output)
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         print(f"Cannot write knowledge output: {exc}", file=sys.stderr)
         return 3
     print(compilation.draft_snapshot.snapshot_id)

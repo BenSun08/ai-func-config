@@ -4,10 +4,60 @@ Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
 Current milestone: M1 (deterministic baseline)
 Current subtask: T05.3, compile a publishable snapshot
-Verified date: 2026-12-02 (Asia/Shanghai)
+Verified date: 2026-12-04 (Asia/Shanghai)
 Next subtask: T06.1, build a source-clause ledger
 
-## T05.3 — Local knowledge compilation and release
+## T05.3 review repairs — 2026-12-04
+
+Branch `codex/t05-3-review-fixes` starts at the reviewed commit `ba5b72b`.
+The current synthetic release uses compiler `knowledge-v2` and snapshot ID
+`sha256:aee46323567681d062a860dff5686fe4f05e731adf41eb1dc7b8f90960ec764a`.
+The earlier release and its staging instructions are recorded below as history.
+
+| Review finding | Repair and verification |
+| --- | --- |
+| 1. Word text | The catalog joins current runs within each native paragraph and keeps their source IDs. The synthetic tracked insertion replays as `Reset at 10 ms` in one paragraph. |
+| 2. Eligibility | The manifest records a reviewer, source reference and explicit eligible IDs with the reviewed lifecycle or null. The gate rejects stale and withdrawn inclusions. Historical INK.1 can be deliberately retained. Excluded source assertions stay available in the embedded report. |
+| 3. Empty families | The pinned profile supplies the function inventory for release, rules and compositions. F-EMPTY survives reload with zero candidates. |
+| 4–5. Hard rules | Static conflict checking subtracts inclusive potential exception windows and groups equal numeric operands by evaluator semantics. Tests compare publication with evaluation before, inside and after the window and for 1 versus 1.0. |
+| 6. CLI handoff | The renderer stages five reviewed files alongside the native tables and inventories them. Fresh renderer output feeds the documented compile command directly. Existing older packs need a fresh destination. |
+| 7. Disk replay | The gate checks source and owner references, rebuilds projections, compares typed membership and rechecks conflicts and compositions. Regression cases carry matching checksums and content pins. |
+| 8. Size | The writer and reader use an inclusive 64 MiB snapshot limit. Tests cover exact size, one byte over, bounded reads and clean output on rejection. |
+
+### Commands and evidence
+
+Python checks used the project environment. The uv runs used
+`UV_CACHE_DIR=/private/tmp/busconfig-uv-cache uv run --offline --frozen`.
+
+- `pytest tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py -q` passed 82 tests.
+- `pytest tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py tests/integration/test_knowledge_release.py -q --tb=short` passed 104 tests.
+- The first completed `pytest -q --tb=short` run had 367 passes and two failures.
+  The acceptance harness now compares array formulas by range and text and
+  stages the five reviewed inputs in its isolated checkout. Running
+  `pytest tests/acceptance/test_anchor_integrity.py -k 'fixture_manifest_hashes or gold_is_not_application_input' -q --tb=short`
+  passed both cases.
+- The final `pytest -q --tb=short` run passed all 369 tests. `ruff check .`,
+  `ruff format --check src synthetic evals tests` (34 files) and
+  `git diff --cached --check` passed. A separate SHA-256 comparison verified
+  all 28 files listed in the checked-in anchor manifest.
+- From a fresh temporary directory with the checkout selected by `UV_PROJECT`
+  and on `PYTHONPATH`, ran `python -m synthetic.renderers.fixtures --suite anchors --output runtime/anchors`,
+  `busconfig knowledge compile --input runtime/anchors/knowledge --output runtime/knowledge`
+  and the same compile with `--output runtime/release --publish`. All returned 0.
+  The draft and release matched byte for byte. The release, checksum and issues
+  matched `docs/examples/mica-knowledge`. `shasum -a 256 -c snapshot.sha256`
+  passed. Loading with the expected pin returned five functions, 13 revisions,
+  five attributes, seven rules, one composition and zero issues.
+- Read the original snapshot using `git show ba5b72b:docs/examples/mica-knowledge/snapshot.json`.
+  The historical model verified its original content ID. The current gate
+  requires reviewed membership and recompilation for a new release.
+
+The tracked-text check used native synthetic DOCX and serialized release data.
+Word desktop display and independent human approval of engineering eligibility
+remain unverified. Reviewer attribution is supplied by the author. Keep pinned
+input bytes for original-source replay. T06.1 is the next implementation task.
+
+## Historical T05.3 — Local knowledge compilation and release
 
 The release gate binds the effective DOCX library, reviewed attributes,
 typed rules, composition contracts, layout profile and fact-path registry.

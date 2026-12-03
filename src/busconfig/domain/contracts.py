@@ -662,6 +662,7 @@ class ConfigRevision(DomainModel):
     configuration_id: Identifier
     function_id: FunctionId
     revision: Nonblank
+    lifecycle: Nonblank | None = Field(default=None, exclude_if=lambda value: value is None)
     behavior: str
     attributes: FrozenMap[str, AttributeValue]
     applicability: str

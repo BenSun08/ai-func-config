@@ -3,11 +3,10 @@
 import json
 import operator
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time
 from io import BytesIO
 
 from openpyxl import load_workbook
-from openpyxl.utils import get_column_letter
 from pydantic import TypeAdapter
 
 from busconfig.domain.contracts import (
@@ -25,7 +24,6 @@ from busconfig.domain.contracts import (
     SelectionMap,
     SourceDocument,
     ValueState,
-    XlsxLocator,
 )
 from busconfig.domain.invariants import source_block_id
 from busconfig.domain.serialization import (
@@ -35,7 +33,11 @@ from busconfig.domain.serialization import (
 )
 from busconfig.ingest.file_guard import read_guarded_archive
 from busconfig.ingest.xlsx_parser import check_worksheet_work
-from busconfig.knowledge.compiler import parse_representable_decimal, read_authoring_rows
+from busconfig.knowledge.compiler import (
+    authoring_locator,
+    parse_representable_decimal,
+    read_authoring_rows,
+)
 from busconfig.knowledge.rule_contracts import (
     Comparison,
     CompiledRule,
@@ -68,7 +70,9 @@ COLUMNS = (
 )
 
 
-def compile_rules(source: SourceDocument, *, fact_paths, config_owners) -> RuleSet:
+def compile_rules(
+    source: SourceDocument, *, fact_paths, config_owners, function_ids=None
+) -> RuleSet:
     """Compile every authored row or reject the draft. Registry and catalog are caller inputs."""
     if (source.role, source.layout_profile, source.parser_version) != (
         "experience",
@@ -108,12 +112,7 @@ def compile_rules(source: SourceDocument, *, fact_paths, config_owners) -> RuleS
                         "Effect must supply only the parameters of the named rule type"
                     )
                 row["action"] = dict(type=row.pop("rule_type"), **effect)
-                locator = XlsxLocator(
-                    sheet="Rules",
-                    cells=tuple(
-                        f"{get_column_letter(i)}{index}" for i in range(1, len(COLUMNS) + 1)
-                    ),
-                )
+                locator = authoring_locator("Rules", index, len(COLUMNS))
                 row["locator"] = locator
                 row["source_block_id"] = source_block_id(source, locator)
                 compiled.append(CompiledRule.model_validate_json(canonical_json(row)))
@@ -122,7 +121,11 @@ def compile_rules(source: SourceDocument, *, fact_paths, config_owners) -> RuleS
     finally:
         book.close()
     return RuleSet(
-        source=source, fact_paths=fact_paths, config_owners=config_owners, rules=tuple(compiled)
+        source=source,
+        fact_paths=fact_paths,
+        config_owners=config_owners,
+        function_ids=function_ids,
+        rules=tuple(compiled),
     )
 
 
@@ -144,40 +147,53 @@ def known_rule_conflicts(rules: RuleSet) -> tuple[Issue, ...]:
     Checked effect windows are inclusive. Potential exceptions and conditions
     requiring additional order facts are resolved by the branch evaluator.
     """
-    exceptable = {target for rule in rules.rules for target in rule.exceptions}
+    # Subtract only dates on which a reviewed exception can possibly apply.
+    exceptions = defaultdict(list)
     groups = defaultdict(list)
     catalog = defaultdict(set)
     for config, owner in rules.config_owners.items():
         catalog[owner].add(config)
     for rule in rules.rules:
+        for target in rule.exceptions:
+            exceptions[target].append(rule)
         condition = rule.condition
-        action = rule.action
         if (
-            rule.rule_revision_id not in exceptable
-            and isinstance(condition, Comparison)
+            isinstance(condition, Comparison)
             and condition.op == "eq"
-            and action.type in {"REQUIRE_FUNCTION", "FORBID_CONFIG"}
+            and rule.action.type in {"REQUIRE_FUNCTION", "FORBID_CONFIG"}
         ):
-            groups[(rule.scope, action.function_id, canonical_json(condition))].append(rule)
+            # A registered path has one operand type. Python numeric equality
+            # is also the evaluator's equality for both INTEGER and NUMBER.
+            groups[(rule.scope, rule.action.function_id, condition.path, condition.value)].append(
+                rule
+            )
 
     issues = []
-    for (scope, owner, _), group in groups.items():
+    for (scope, owner, _, _), group in groups.items():
         if not any(isinstance(rule.action, Demand) for rule in group):
             continue
         events = defaultdict(list)
         for rule in group:
-            events[rule.effective_from].append((True, rule))
-            if rule.effective_through and rule.effective_through < date.max:
-                events[rule.effective_through + timedelta(days=1)].append((False, rule))
+            start = rule.effective_from.toordinal()
+            stop = (rule.effective_through or date.max).toordinal() + 1
+            # Half-open ordinal intervals also accommodate inclusive date.max.
+            for exception in sorted(
+                exceptions[rule.rule_revision_id], key=lambda r: r.effective_from
+            ):
+                end = min(stop, exception.effective_from.toordinal())
+                if start < end:
+                    events[start].append((True, rule))
+                    events[end].append((False, rule))
+                start = max(start, (exception.effective_through or date.max).toordinal() + 1)
+            if start < stop:
+                events[start].append((True, rule))
+                events[stop].append((False, rule))
         demands = set()
         bans = defaultdict(set)
         for day in sorted(events):
             for starts, rule in events[day]:
                 action = rule.action
-                if isinstance(action, Demand):
-                    active = demands
-                else:
-                    active = bans[action.config_revision_id]
+                active = demands if isinstance(action, Demand) else bans[action.config_revision_id]
                 if starts:
                     active.add(rule.source_block_id)
                 else:
@@ -185,15 +201,14 @@ def known_rule_conflicts(rules: RuleSet) -> tuple[Issue, ...]:
                     if not active and not isinstance(action, Demand):
                         del bans[action.config_revision_id]
             if demands and catalog[owner] <= bans.keys():
-                evidence = demands.union(*bans.values())
                 issues.append(
                     _issue(
                         "DEPENDENCY_CONFLICT",
                         scope,
                         owner,
-                        evidence,
-                        f"Rules with the same condition require {owner} and forbid all its "
-                        f"revisions on {day.isoformat()}",
+                        demands.union(*bans.values()),
+                        f"Rules with the same condition require {owner} and leave no eligible "
+                        f"revision on {date.fromordinal(day).isoformat()}",
                     )
                 )
                 break
