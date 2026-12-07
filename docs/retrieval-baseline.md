@@ -1,0 +1,101 @@
+# T07 retrieval baseline
+
+T07 operates on a T06 linked order and a pinned T05 knowledge snapshot.
+Pass a snapshot loaded with `load_published_snapshot` and an independently
+pinned ID in production. Retrieval applies the T05 release validation to
+compiled snapshots. Small in-memory `KnowledgeSnapshot` values can express
+synthetic memberships without compiled source materials.
+
+## Discovery and order evidence
+
+`discover_candidates(order, knowledge, policy=..., row_limit=20)` supports
+three policies over the same local lexical index.
+
+| Policy | Query behavior |
+| --- | --- |
+| `function` | Default. Use required or scoped catalog mappings from the linked order and enumerate their full released families. Retain the root inventory and residual demand references. |
+| `row` | Query each substantive current native row or scoped clause. Retain zero-hit dispositions, fixed shortlists and competing link IDs. Expand each resolved family independently of the shortlist. |
+| `hybrid` | Run catalog coverage and add row queries for residual demand, competing links, or unresolved mapping. Union the leads. An unresolved query uses 20 lexical results and broadens once up to 100 revisions by default. |
+
+The index uses exact revision and function IDs, catalog headings, effective
+configuration text, reviewed attributes and their evidence hints. Reviewed
+order aliases and structural identity arrive through T06 links. The broader
+pass also looks for parts of compound tokens. Token overlap and revision ID
+provide a reproducible display order. A tentative hit carries its owning
+function but cannot resolve a mapping or a competing device link.
+
+The trace records each query's source document, scoped native blocks, clauses,
+cell locators, and matched clause-to-revision links. It includes pass sizes,
+cutoffs, hit counts and raw and expanded revision IDs. The raw IDs describe
+row hits, while function leads are recorded as function IDs. When native rows
+are reordered, their cell locators and source IDs change. The ranked revisions
+and scores are stable for the same observations and policy.
+
+`build_order_evidence(order, Function(function_id=...), knowledge)` projects
+the requirements, facts, links, source versions and excerpt spans for that
+assessment. Contrary evidence is scoped to the conflicting assertion or
+clause when available. Competing identities remain unresolved. Historical and
+planned observations remain reference excerpts. Questions identify missing
+reviewed fields and unresolved current evidence. Native endpoints and signal
+identifiers are retained as facts. Directional signal bindings require explicit
+engineering evidence about roles and endpoints.
+
+## Comparison and dependency preparation
+
+`retrieve_candidates(context, knowledge)` accounts for every eligible revision
+of a known family. The only implemented hard prefilter is a typed, unitless
+exact mismatch for a reviewed required configuration attribute with
+unambiguous current evidence. Missing or provisional data and unsupported
+comparators leave the candidate available with open-comparison metadata.
+An uncertain cross-function search returns tentative candidates or
+`NO_MATCH_FOUND`, with scope and budget details. Establishing a library gap
+requires resolved requirements, verified mapping, complete relevant search and
+human confirmation.
+
+`build_comparison_packet(context, candidates, checks)` includes the effective
+configuration body and its native function and configuration headings,
+reviewed rule revisions with exceptions and effective dates, and relevant
+composition templates with their authored obligations. `differences` exposes
+the supplied deterministic check rows, including comparator versions,
+evidence IDs, and operands when the checker supplies them. The packet checks
+that the retrieval and check records bind to the same context hash and that
+cited evidence is in scope. T08/T09 supply engineering checks and allocate
+actual order requirements to reviewed template obligations.
+
+`expand_frontier(order, knowledge, trace, limit=500)` visits potential
+dependency and composition participants reached from retained revisions. It
+also exposes dependency edges from tentative leads without promoting those
+leads into confirmed mappings. The limit counts function contexts. Within a
+visited known context the complete family is still enumerated. The result
+carries pending functions, missing functions or knowledge records, and search
+completeness. It evaluates no branch and makes no selection. A search-pass
+limit applies to the shortlist or materialized revision scope. Building
+postings and ranking their matches are local index work outside that limit.
+
+The trace has signed contributions for later offline replay. An exact typed
+match is +1 and a comparable mismatch is −1. Missing, conflicting,
+inapplicable, display-only and unsupported observations contribute zero with
+a reason. A linked observation contributes once per attribute and typed value.
+Identical unlinked scoped rows share a conservative scoring bucket. Their
+source IDs stay distinct and their device identities remain unresolved. Scores
+do not drive candidate checks or planning. The baseline covers exact scalar
+values without unit conversion. Structured/behavioral checks belong to T08,
+the first paired pipeline smoke to T09.3, and policy adoption to T15.
+
+## Synthetic trace
+
+The local smoke used the released Mica example and a generated XLSX with one
+explicit `F-CALL` demand, one unmapped `SEND.1` mention and one unmapped
+no-hit mention. The first-pass row limit was one.
+
+| Policy | Queries | Zero-hit rows | Raw revisions | After family expansion |
+| --- | ---: | ---: | --- | --- |
+| `function` | 0 | 0 | — | `SEND.1`, `STORE.1` |
+| `row` | 3 | 1 | `SEND.1` | `SEND.1`, `STORE.1` |
+| `hybrid` | 2 | 1 | `SEND.1` | `SEND.1`, `STORE.1` |
+
+The packet contained both call revisions. At a frontier limit of one function,
+`F-LAMP` stayed pending and completeness was false. The named unit suite
+exercises the same boundaries, opposing current source clauses, three copies
+of one observation, 112 known alternatives, and a 120-revision uncertain
+search. Run `uv run pytest tests/unit/test_retrieval.py -q`.

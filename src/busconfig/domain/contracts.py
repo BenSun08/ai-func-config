@@ -1,5 +1,6 @@
 """Shared domain types from design §§2, 8 and 20; no planner/model dependencies."""
 
+from datetime import date
 from enum import StrEnum
 from typing import Annotated, Literal, Self
 
@@ -242,8 +243,11 @@ class CatalogConfiguration(DomainModel):
     lifecycle: Nonblank | None = None
 
 
-class CatalogFunction(DomainModel):
+class Function(DomainModel):
     function_id: FunctionId
+
+
+class CatalogFunction(Function):
     configurations: FrozenMap[Nonblank, CatalogConfiguration]
 
 
@@ -367,6 +371,12 @@ class FunctionAssessment(DomainModel):
         return self
 
 
+class ComparisonOperands(DomainModel):
+    target: Nonblank
+    order_value: FactValue = None
+    candidate_value: FactValue = None
+
+
 class CandidateCheck(DomainModel):
     check_id: Identifier
     config_revision_id: ConfigRevisionId
@@ -376,6 +386,7 @@ class CandidateCheck(DomainModel):
     evidence_ids: tuple[Identifier, ...]
     counterexample: FactValue = None
     applicable: bool | None = None
+    operands: ComparisonOperands | None = Field(default=None, exclude_if=lambda v: v is None)
 
     _references = field_validator("requirement_ids", "evidence_ids")(sorted_ids)
 
@@ -711,6 +722,18 @@ class RuleRevision(DomainModel):
     exceptions: tuple[str, ...]
     evidence_ids: tuple[Identifier, ...]
     review_state: Literal["UNREVIEWED", "CONFIRMED", "REJECTED"]
+    source_document: SourceDocument | None = Field(default=None, exclude_if=lambda v: v is None)
+    source_locator: XlsxLocator | None = Field(default=None, exclude_if=lambda v: v is None)
+    rule_id: Identifier | None = Field(default=None, exclude_if=lambda v: v is None)
+    effective_from: date | None = Field(default=None, exclude_if=lambda v: v is None)
+    effective_through: date | None = Field(default=None, exclude_if=lambda v: v is None)
+    priority_category: Literal["HARD", "PREFERENCE", "HINT", "INFORMATIONAL"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    source_ref: Nonblank | None = Field(default=None, exclude_if=lambda v: v is None)
+    basis: Nonblank | None = Field(default=None, exclude_if=lambda v: v is None)
+    owner: Nonblank | None = Field(default=None, exclude_if=lambda v: v is None)
+    reviewer: Nonblank | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class SignalBinding(DomainModel):
@@ -723,6 +746,85 @@ class SignalBinding(DomainModel):
     interface: str | None
     polarity: str | None
     evidence_ids: tuple[Identifier, ...]
+
+
+class Obligation(DomainModel):
+    clause_id: Identifier
+    function_id: FunctionId
+    role: Nonblank
+    inputs: tuple[Identifier, ...]
+    outputs: tuple[Identifier, ...]
+    behavior: Nonblank
+    source_ref: Nonblank
+
+
+class Connection(DomainModel):
+    producer: FunctionId
+    output: Identifier
+    consumer: FunctionId
+    input: Identifier
+    signal_identity: Nonblank
+    polarity_or_encoding: Nonblank
+    timing: Nonblank
+    reset: Nonblank
+    source_ref: Nonblank
+
+
+class CompositionDependency(DomainModel):
+    when_participating: FunctionId
+    requires: FunctionId
+    source_ref: Nonblank
+
+
+class CompositionTemplate(DomainModel):
+    template_id: Identifier
+    revision: Identifier
+    template_revision_id: Identifier
+    requirement_pattern: Nonblank
+    required_clauses: Annotated[FrozenMap[Identifier, Nonblank], Field(min_length=1)]
+    participants: Annotated[tuple[FunctionId, ...], Field(min_length=2)]
+    obligations: tuple[Obligation, ...]
+    connections: Annotated[tuple[Connection, ...], Field(min_length=1)]
+    interface_assumptions: Nonblank
+    operating_domain: Nonblank
+    dependencies: tuple[CompositionDependency, ...]
+    verification_method: Literal["EVENT_TRACE", "REGISTERED_VERIFIER"]
+    verification_basis: Nonblank
+    source_ref: Nonblank
+    owner: Nonblank
+    reviewer: Nonblank
+    review_state: Literal["CONFIRMED"]
+
+    @model_validator(mode="after")
+    def allocation_and_interfaces(self) -> Self:
+        participants = set(self.participants)
+        if len(participants) != len(self.participants):
+            raise ValueError("Composition needs distinct participating functions")
+        if {o.clause_id for o in self.obligations} != set(self.required_clauses):
+            raise ValueError("Every required clause needs an explicit obligation owner")
+        if {o.function_id for o in self.obligations} != participants:
+            raise ValueError("Obligations must cover exactly the participating functions")
+        allocations = {(o.clause_id, o.function_id, o.role) for o in self.obligations}
+        if len(allocations) != len(self.obligations):
+            raise ValueError("Duplicate composition obligation")
+        outputs = {(o.function_id, port) for o in self.obligations for port in o.outputs}
+        inputs = {(o.function_id, port) for o in self.obligations for port in o.inputs}
+        sinks = set()
+        for link in self.connections:
+            sink = (link.consumer, link.input)
+            if (
+                link.producer == link.consumer
+                or (link.producer, link.output) not in outputs
+                or sink not in inputs
+                or sink in sinks
+            ):
+                raise ValueError("Connection needs two declared endpoints and one driver per input")
+            sinks.add(sink)
+        for dependency in self.dependencies:
+            pair = {dependency.when_participating, dependency.requires}
+            if len(pair) != 2 or not pair <= participants:
+                raise ValueError("Composition dependencies must connect different participants")
+        return self
 
 
 class KnowledgeSnapshot(VersionedModel):
@@ -1052,12 +1154,81 @@ class LinkedOrder(OrderInterpretation):
         return self
 
 
+class EvidenceExcerpt(DomainModel):
+    clause: SourceClause
+    lineage_id: Digest
+    role: Literal["SUPPORT", "CONTRARY", "MISSING", "UNRESOLVED", "REFERENCE"]
+
+
 class OrderEvidenceContext(LinkedOrder):
     knowledge_snapshot_id: KnowledgeSnapshotId
     function_id: FunctionId
     source_blocks: tuple[SourceBlock, ...]
     unanswered_questions: tuple[str, ...]
     bindings: tuple[SignalBinding, ...] = ()
+    order_content_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
+    excerpts: tuple[EvidenceExcerpt, ...] = Field(default=(), exclude_if=lambda v: not v)
+
+    @property
+    def context_hash(self) -> Digest:
+        return canonical_hash(self)
+
+    @model_validator(mode="after")
+    def validate_excerpts(self) -> Self:
+        if self.order_content_hash is None:
+            if self.excerpts:
+                raise ValueError("Retrieval excerpts require a pinned order context")
+            return self
+        from busconfig.domain.invariants import validate_source_ids
+
+        validate_source_ids(
+            list(self.source_documents), list(self.source_blocks), list(self.assertions)
+        )
+        blocks = {b.block_id: b for b in self.source_blocks}
+        assertions = {a.assertion_id for a in self.assertions}
+        requirements = {r.requirement_id for r in self.requirements}
+        for excerpt in self.excerpts:
+            clause = excerpt.clause
+            block = blocks.get(clause.source_span.block_id)
+            span = clause.source_span.text_span
+            if (
+                block is None
+                or span.end > len(block.raw_text)
+                or block.raw_text[span.start : span.end] != clause.raw_text
+            ):
+                raise ValueError("Excerpt does not match its pinned source block and span")
+            if not assertions.issuperset(clause.assertion_ids):
+                raise ValueError("Excerpt references an unknown assertion")
+            if clause.requirement_id is not None and clause.requirement_id not in requirements:
+                raise ValueError("Excerpt references an unknown requirement")
+            if excerpt.role == "SUPPORT" and (
+                clause.statement_scope != "CURRENT_ORDER" or block.effective_status != "CURRENT"
+            ):
+                raise ValueError("Supporting evidence must be effective current-order evidence")
+        for item in (*self.facts, *self.requirements):
+            refs = (
+                item.assertion_ids if isinstance(item, ResolvedFact) else item.source_assertion_ids
+            )
+            if not assertions.issuperset(refs):
+                raise ValueError("Retrieval evidence references an unknown assertion")
+        return self
+
+
+class SearchPass(DomainModel):
+    method: Literal["KNOWN_FAMILY", "LEXICAL", "BROAD"]
+    limit: Annotated[int, Field(ge=1)] | None
+    eligible_count: Annotated[int, Field(ge=0)]
+    revision_ids: tuple[ConfigRevisionId, ...]
+
+    @model_validator(mode="after")
+    def bounded_revision_ids(self) -> Self:
+        sorted_ids(self.revision_ids)
+        count = self.eligible_count
+        if self.limit is not None:
+            count = min(count, self.limit)
+        if len(self.revision_ids) != count:
+            raise ValueError("Search pass does not account for its budget and scope")
+        return self
 
 
 class SearchMetadata(DomainModel):
@@ -1066,22 +1237,104 @@ class SearchMetadata(DomainModel):
     searched_revision_ids: tuple[ConfigRevisionId, ...]
     unresolved_function_ids: tuple[FunctionId, ...]
     nodes_visited: Annotated[int, Field(ge=0)]
+    passes: tuple[SearchPass, ...] = Field(default=(), exclude_if=lambda v: not v)
 
     @model_validator(mode="after")
     def budget_is_not_completeness(self) -> Self:
         if self.complete and self.budget_exhausted:
             raise ValueError("Budget exhaustion cannot establish complete search")
+        if self.passes:
+            final = self.passes[-1]
+            if (
+                self.searched_revision_ids != sorted_ids(final.revision_ids)
+                or self.nodes_visited != len(final.revision_ids)
+                or self.complete != (self.nodes_visited == final.eligible_count)
+                or self.budget_exhausted == self.complete
+            ):
+                raise ValueError("Search metadata disagrees with the recorded passes")
         return self
+
+
+class HardIncompatibility(ComparisonOperands):
+    outcome: Literal["FAIL"] = "FAIL"
+    comparator: Nonblank
+    evidence_ids: tuple[Identifier, ...]
+
+
+class CandidateExclusion(DomainModel):
+    candidate: ConfigRevision
+    comparisons: Annotated[tuple[HardIncompatibility, ...], Field(min_length=1)]
+
+
+class OpenComparison(DomainModel):
+    config_revision_id: ConfigRevisionId
+    attribute: Nonblank
+    reason: Nonblank
+
+
+class CandidateSource(DomainModel):
+    config_revision_id: ConfigRevisionId
+    document: SourceDocument
+    function_heading: SourceBlock
+    configuration_heading: SourceBlock
+    body: tuple[SourceBlock, ...]
 
 
 class CandidateSet(VersionedModel):
     candidates: tuple[ConfigRevision, ...]
     search: SearchMetadata
+    context_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
+    outcome: Literal["KNOWN_FAMILY", "UNRESOLVED_MAPPING", "NO_MATCH_FOUND"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    exclusions: tuple[CandidateExclusion, ...] = Field(default=(), exclude_if=lambda v: not v)
+    sources: tuple[CandidateSource, ...] = Field(default=(), exclude_if=lambda v: not v)
+    rules: tuple[RuleRevision, ...] = Field(default=(), exclude_if=lambda v: not v)
+    composition_templates: tuple[CompositionTemplate, ...] = Field(
+        default=(), exclude_if=lambda v: not v
+    )
+    open_comparisons: tuple[OpenComparison, ...] = Field(default=(), exclude_if=lambda v: not v)
 
     @field_validator("candidates")
     @classmethod
     def unique_configs(cls, value):
         return unique_sorted(value, "config_revision_id")
+
+    @model_validator(mode="after")
+    def account_for_revisions(self) -> Self:
+        if self.outcome is None and self.context_hash is None:
+            return self
+        retained = {c.config_revision_id: c for c in self.candidates}
+        excluded = {e.candidate.config_revision_id: e.candidate for e in self.exclusions}
+        if (
+            retained.keys() & excluded.keys()
+            or len(excluded) != len(self.exclusions)
+            or not self.context_hash
+            or self.outcome is None
+            or not (retained.keys() | excluded.keys()) <= set(self.search.searched_revision_ids)
+        ):
+            raise ValueError(
+                "Retrieval results must account for distinct revisions in the pinned search"
+            )
+        revisions = retained | excluded
+        if self.search.passes and self.search.passes[0].method == "KNOWN_FAMILY":
+            if set(revisions) != set(self.search.searched_revision_ids):
+                raise ValueError("Retrieval must account for the complete known family")
+        elif self.outcome == "KNOWN_FAMILY" or excluded:
+            raise ValueError("Known family results require a recorded family search")
+        if any(item.config_revision_id not in retained for item in self.open_comparisons):
+            raise ValueError("Open comparisons require a retained candidate")
+        for source in unique_sorted(self.sources, "config_revision_id"):
+            revision = revisions.get(source.config_revision_id)
+            blocks = (source.configuration_heading, *source.body)
+            if revision is None or tuple(b.block_id for b in blocks) != revision.source_block_ids:
+                raise ValueError(
+                    "Candidate source context must retain the complete pinned revision"
+                )
+            from busconfig.domain.invariants import validate_source_ids
+
+            validate_source_ids([source.document], [source.function_heading, *blocks])
+        return self
 
 
 class CandidateAssessment(VersionedModel):
@@ -1089,6 +1342,7 @@ class CandidateAssessment(VersionedModel):
     checks: tuple[CandidateCheck, ...]
     evidence_sufficient: bool
     issues: tuple[Issue, ...]
+    context_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def checks_belong_to_candidate(self) -> Self:
@@ -1117,6 +1371,64 @@ class EvidencePacket(VersionedModel):
     assessments: tuple[CandidateAssessment, ...]
     rules: tuple[RuleRevision, ...]
     obligations: tuple[ObligationAllocation, ...]
+    composition_templates: tuple[CompositionTemplate, ...] = Field(
+        default=(), exclude_if=lambda v: not v
+    )
+
+    @property
+    def differences(self) -> tuple[CandidateCheck, ...]:
+        return tuple(check for assessment in self.assessments for check in assessment.checks)
+
+    @model_validator(mode="after")
+    def pinned_components(self) -> Self:
+        if self.context.order_content_hash is None and self.candidates.context_hash is None:
+            return self
+        context_hash = self.context.context_hash
+        if self.candidates.context_hash != context_hash:
+            raise ValueError("Candidates belong to a different evidence context")
+        if (
+            self.rules != self.candidates.rules
+            or self.composition_templates != self.candidates.composition_templates
+        ):
+            raise ValueError("Comparison rule and composition context must match retrieval")
+        revisions = {c.config_revision_id for c in self.candidates.candidates}
+        requirements = {r.requirement_id for r in self.context.requirements}
+        order_evidence = (
+            requirements
+            | {b.block_id for b in self.context.source_blocks}
+            | {a.assertion_id for a in self.context.assertions}
+            | {f.fact_id for f in self.context.facts}
+            | {link.link_id for link in self.context.links}
+            | {b.binding_id for b in self.context.bindings}
+            | {e.clause.clause_id for e in self.context.excerpts}
+        )
+        rule_evidence = {
+            ref for rule in self.rules for ref in (rule.rule_revision_id, *rule.evidence_ids)
+        }
+        candidates = {c.config_revision_id: c for c in self.candidates.candidates}
+        parents = {
+            s.config_revision_id: s.function_heading.block_id for s in self.candidates.sources
+        }
+        for assessment in unique_sorted(self.assessments, "config_revision_id"):
+            if (
+                assessment.config_revision_id not in revisions
+                or assessment.context_hash != context_hash
+            ):
+                raise ValueError("Candidate assessment belongs to a different evidence context")
+            if any(
+                not requirements.issuperset(check.requirement_ids) for check in assessment.checks
+            ):
+                raise ValueError(
+                    "Candidate check references a requirement outside its order context"
+                )
+            candidate = candidates[assessment.config_revision_id]
+            evidence = order_evidence | rule_evidence | set(candidate.source_block_ids)
+            evidence.update(ref for a in candidate.attributes.values() for ref in a.evidence_ids)
+            if candidate.config_revision_id in parents:
+                evidence.add(parents[candidate.config_revision_id])
+            if any(not evidence.issuperset(check.evidence_ids) for check in assessment.checks):
+                raise ValueError("Candidate check references evidence outside its pinned context")
+        return self
 
 
 class BehaviorCheck(VersionedModel):

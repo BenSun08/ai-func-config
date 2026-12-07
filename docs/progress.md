@@ -3,9 +3,60 @@
 Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
 Current milestone: M1 (deterministic baseline)
-Current subtask: T06.1–T06.3 review repairs F01–F07
+Current subtask: T07.1–T07.3 verified
 Verified date: 2026-12-08 (Asia/Shanghai)
-Next subtask: T07.1, retrieve support and disconfirmation
+Next subtask: T08.1, compare engineering attributes
+
+## T07.1–T07.3 — Evidence retrieval and candidate enumeration
+
+Started from a clean checkout at `e9c0a3d` and used the local
+`codex/t07-hybrid-retrieval` branch. The run used synthetic sources and
+the pinned fictional Mica release.
+
+| Files changed | Result |
+| --- | --- |
+| `src/busconfig/retrieval/{__init__,evidence}.py` | Project scoped order facts, requirements, links and versioned excerpts. Preserve contrary evidence, copy lineage and questions. Finalize packets from separately supplied checks. |
+| `src/busconfig/retrieval/candidates.py` | Add three discovery policies, a shared lexical index, full known-family traversal, bounded exploratory search, signed row traces, exclusion and open-comparison metadata, and frontier expansion. |
+| `src/busconfig/domain/contracts.py`, `src/busconfig/knowledge/compositions.py` | Extend retrieval DTOs with provenance, snapshot/context binding, complete candidate parents, and full rule and template context. Preserve the existing composition imports and legacy DTO shapes. |
+| `tests/unit/test_retrieval.py` | Verify source conflict, copy invariance, whole families, uncertainty and truncation, complete candidate parents, packet binding, release gating, and dependency discovery. |
+| `docs/retrieval-baseline.md`, `docs/progress.md` | Record interfaces, the observed synthetic policy trace, limits and handoff. |
+
+### Verification
+
+Commands used `UV_CACHE_DIR=/private/tmp/busconfig-uv-cache uv run --offline --frozen`.
+
+| Command or check | Observed result |
+| --- | --- |
+| `pytest tests/unit/test_retrieval.py -q --tb=short` before runtime edits | 8 failures for missing T07 interfaces and types. |
+| Same focused command on the first implementation | A DTO declaration-order error was corrected, then 7 passed and 1 failed because conflict attribution marked a neighboring clause in the same cell as contrary. |
+| Same focused command with four follow-up tests | 7 passed and 5 failed. The run exposed broad-search and unknown-comparison metadata, exact revision ranking for a tentative dependency, and acceptance of foreign source evidence. After correction, 12 passed. |
+| Same focused command with release and full-rule assertions | 11 passed and 2 failed on a blocked knowledge draft and missing effective dates. After correction, the final named command `pytest tests/unit/test_retrieval.py -q` passed 13. |
+| Same focused command with replay integrity assertions | 11 passed and 2 failed when a replay dropped a known revision or marked a pending frontier complete. Both are rejected after the fix. The named run passed 13. |
+| `pytest tests/unit -q` | 257 passed. |
+| `pytest tests/integration -q` | 116 passed. |
+| `pytest -q` | 429 passed. |
+| `ruff check .`, `ruff format --check src synthetic evals tests`, `git diff --check` | Passed. |
+| `PYTHONPATH=tests/unit` with `python -`, native synthetic XLSX and pinned Mica smoke | The first example's generic labels also matched catalog headings. Invented labels isolated the intended cases. Function, row and hybrid made 0, 3 and 2 queries respectively. Row and hybrid each recorded one zero-hit row. The packet retained `SEND.1` and `STORE.1`, and the one-function frontier preserved pending `F-LAMP`. |
+
+### Handoff
+
+- Adopted exact unitless scalar comparison as the hard retrieval prefilter.
+  Unapproved unit conversions and structured comparisons remain open for T08.
+  Copy grouping uses linked entities or identical scoped row content for
+  scoring. It does not resolve identities.
+- Function-led remains the default from the design. Hybrid adds row queries
+  where mappings or demand are unresolved. Search-pass limits apply to the
+  shortlist and examined revision scope, and the frontier limit counts
+  function contexts. Local indexing and token ranking sit outside those limits.
+- Retained endpoints and signal IDs are source facts. Directional signal
+  binding validation, actual check outcomes, obligation allocation, and the
+  preparation-to-planner integration remain follow-on tasks. Policy adoption
+  and performance comparisons remain unmeasured.
+- Scoped self-review included the failing replay checks above and a staged
+  diff inspection. No blockers to T07 remain. T08.1 is next. Begin with
+  `test_two_positions_are_not_five_states` and
+  `test_missing_critical_attribute_is_unknown`. Consume the same pinned context
+  and return deterministic difference rows with operands and source IDs.
 
 ## T06 review repairs F01–F07
 
