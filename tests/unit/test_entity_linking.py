@@ -250,3 +250,41 @@ def test_different_labels_for_reviewed_same_entity_do_not_conflict(tmp_path):
     assert result.links[0].disposition == "ACCEPTED"
     assert not result.issues
     assert {a.value for a in result.assertions if a.property == "Device"} == {"Lamp", "Marker"}
+
+
+def test_ambiguity_between_canonical_groups_remains_blocking(tmp_path):
+    rows = [
+        {"Component ID": "A", "Device": "Lamp", "Location": loc}
+        for loc in ("front", "front", "rear", "rear")
+    ]
+    result = link(interpret(source(tmp_path, "PINS", rows, role="pins")))
+    uncertain = {r.link_id for r in result.links if r.disposition == "UNCERTAIN"}
+    assert len(uncertain) == 4
+    issues = [i for i in result.issues if i.code == "AMBIGUOUS_JOIN"]
+    assert {i.resolution_target for i in issues} == {i.instance_id for i in result.instances}
+    assert uncertain <= {ref for i in issues for ref in i.evidence_ids}
+    assert {i.issue_id for i in issues} <= {q.issue_id for q in result.clarifications}
+
+
+def test_alias_only_match_records_reviewed_method(tmp_path):
+    from busconfig.domain.contracts import ReviewedAlias
+
+    labels = ("Lamp", "Marker")
+    aliases = tuple(
+        ReviewedAlias(
+            layout_profile="test-pins",
+            label=label,
+            location="front",
+            entity_id="L1",
+            function_id="F-LAMP",
+            reviewer="desk",
+            source_ref="REF-" + label,
+        )
+        for label in labels
+    )
+    rows = [{"Device": label, "Location": "front"} for label in labels]
+    result = link(interpret(source(tmp_path, "PINS", rows, role="pins")), aliases=aliases)
+    [record] = result.links
+    assert record.disposition == "ACCEPTED"
+    assert record.method == "REVIEWED_ALIAS"
+    assert {"REF-Lamp", "REF-Marker"} <= set(record.evidence_ids)

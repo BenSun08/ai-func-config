@@ -1,9 +1,6 @@
 """Build the order-side source ledger before examining the catalog or entity aliases."""
 
-import re
-
 from busconfig.domain.contracts import (
-    Issue,
     OrderContext,
     OrderInterpretation,
     ParseResult,
@@ -15,68 +12,8 @@ from busconfig.domain.contracts import (
     ValueState,
 )
 from busconfig.domain.invariants import validate_source_ids
-from busconfig.domain.serialization import canonical_hash
-from busconfig.orders.templates import FUNCTION, REGISTRY_VERSION, parse_clause
-
-# Recognized fixed columns. Other mapped text still needs a controlled clause.
-NATIVE_FIELDS = frozenset(
-    {
-        "Item",
-        "Device",
-        "Component",
-        "Component ID",
-        "Location",
-        "Function ID",
-        "Current connection",
-        "Signal ID",
-        "Network ID",
-        "Frame ID",
-        "Frame format",
-        "Mechanism",
-        "Preferred lens",
-        "Switch model",
-        "Reset on CLEAR",
-        "Fitted",
-        "Socket",
-        "Signed by",
-    }
-)
-LABEL_FIELDS = ("Item", "Device", "Component")
-
-
-def order_id(prefix, *parts):
-    return f"{prefix}-{canonical_hash(parts).removeprefix('sha256:')}"
-
-
-def issue(code, scope, target, evidence, message):
-    return Issue(
-        issue_id=order_id(code, scope, target, sorted(set(evidence))),
-        code=code,
-        scope=scope,
-        resolution_target=target,
-        evidence_ids=tuple(set(evidence)),
-        message=message,
-    )
-
-
-def _clause_text(block, native):
-    # Data columns and unsupported blocks keep their full native span.
-    if (
-        native is None
-        or native.property in NATIVE_FIELDS
-        or native.statement_scope != "CURRENT_ORDER"
-        or block.effective_status != "CURRENT"
-    ):
-        return ((0, len(block.raw_text), block.raw_text),)
-    spans = []
-    offset = 0
-    for line in block.raw_text.splitlines(keepends=True):
-        stripped = line.strip()
-        if stripped:
-            start = offset + len(line) - len(line.lstrip())
-            spans.append((start, start + len(stripped), stripped))
-        offset += len(line)
-    return spans or [(0, len(block.raw_text), block.raw_text)]
+from busconfig.domain.order_sources import NATIVE_FIELDS, clause_text, issue, order_id
+from busconfig.orders.templates import REGISTRY_VERSION, parse_clause
 
 
 def _ledger(result, context, signals):
@@ -86,7 +23,7 @@ def _ledger(result, context, signals):
         native = primary.get(block.block_id)
         scope = native.statement_scope if native else block.formatting.get("statement_scope")
         subject = native.subject_id if native else None
-        for start, end, raw in _clause_text(block, native):
+        for start, end, raw in clause_text(block, native):
             span = SourceSpan(block_id=block.block_id, text_span=TextSpan(start=start, end=end))
             clause_id = order_id("CLAUSE", context.order_snapshot_id, REGISTRY_VERSION, span)
             disposition, kind, basis = "UNRESOLVED", "CONTEXT", "No supported source clause"
@@ -230,7 +167,3 @@ def interpret_order(parsed: list[ParseResult], context: OrderContext) -> OrderIn
         unresolved_items=tuple(i.issue_id for i in issues if i.severity == "BLOCKING"),
         issues=tuple(issues),
     )
-
-
-def is_function_id(value):
-    return type(value) is str and re.fullmatch(FUNCTION, value) is not None

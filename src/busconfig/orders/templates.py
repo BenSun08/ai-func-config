@@ -5,10 +5,10 @@ from dataclasses import dataclass
 from typing import Literal
 
 from busconfig.domain.contracts import OrderBehavior, Predicate
+from busconfig.domain.order_sources import FUNCTION
 
 REGISTRY_VERSION = "order-language-v1"
 TOKEN = r"[A-Za-z_][A-Za-z0-9_-]*"
-FUNCTION = r"F-[A-Z0-9][A-Z0-9_-]*"
 VALUE = rf"(?:{TOKEN}|-?[0-9]{{1,18}}|真|假)"
 DELAY = r"[0-9]{1,9}"
 PREDICATE_TOKEN = re.compile(rf"\s*(全部|任一|非|{VALUE}|[=(),])")

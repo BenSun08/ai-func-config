@@ -907,6 +907,27 @@ class OrderInterpretation(VersionedModel):
         unique_sorted(self.issues, "issue_id")
         if {clause.source_span.block_id for clause in self.clauses} != set(blocks):
             raise ValueError("The clause ledger must account for every native source block")
+        from busconfig.domain.order_sources import clause_text
+
+        derived = {
+            ref for c in self.clauses if c.template_id == "property-v1" for ref in c.assertion_ids
+        }
+        native = {
+            a.source_block_ids[0]: a for a in self.assertions if a.assertion_id not in derived
+        }
+        expected = sorted(
+            (key, start, end)
+            for key, block in blocks.items()
+            for start, end, _ in clause_text(block, native.get(key))
+        )
+        actual = sorted(
+            (c.source_span.block_id, c.source_span.text_span.start, c.source_span.text_span.end)
+            for c in self.clauses
+        )
+        if actual != expected:
+            raise ValueError(
+                "Clause coverage must match every substantive native span exactly once"
+            )
         issue_evidence = {
             ref for i in self.issues if i.code == "UNPARSED_REQUIREMENT" for ref in i.evidence_ids
         }
@@ -937,6 +958,8 @@ class OrderInterpretation(VersionedModel):
 
 
 class LinkedOrder(OrderInterpretation):
+    registry: AliasRegistry | None = Field(default=None, exclude_if=lambda v: v is None)
+    source_issue_ids: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda v: not v)
     links: tuple[EntityLink, ...]
     root_demands: tuple[FunctionAssessment, ...] = Field(default=(), exclude_if=lambda v: not v)
     residual_demands: tuple[ResidualDemand, ...] = Field(default=(), exclude_if=lambda v: not v)
@@ -947,6 +970,16 @@ class LinkedOrder(OrderInterpretation):
     @model_validator(mode="after")
     def keep_open_findings(self) -> Self:
         if self.context is None:
+            if (
+                self.registry
+                or self.source_issue_ids
+                or self.clauses
+                or self.root_demands
+                or self.residual_demands
+                or self.demand_evidence
+                or self.linked_baselines
+            ):
+                raise ValueError("T06 linked evidence requires order context")
             return self
         catalog = set(self.context.catalog_function_ids)
         inventory = unique_sorted(self.root_demands, "function_id")
@@ -1003,6 +1036,19 @@ class LinkedOrder(OrderInterpretation):
         }
         if requested - available != missing:
             raise ValueError("An absent baseline requires a blocking issue")
+
+        # Recompute from source-stage issues only. Derived blockers must never
+        # become inputs to the next replay or change the completeness decision.
+        from busconfig.domain.order_linking import derive_links
+
+        if self.registry is None:
+            raise ValueError("Rebuild the linked order with its reviewed registry")
+        source_issues = self.issues[: len(self.source_issue_ids)]
+        if tuple(i.issue_id for i in source_issues) != self.source_issue_ids:
+            raise ValueError("Missing or reordered interpretation issues")
+        for name, expected in derive_links(self, self.registry, source_issues).items():
+            if canonical_json(getattr(self, name)) != canonical_json(expected):
+                raise ValueError(f"Linked order {name} disagrees with retained evidence")
         return self
 
 

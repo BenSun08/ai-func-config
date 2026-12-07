@@ -3,9 +3,55 @@
 Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
 Current milestone: M1 (deterministic baseline)
-Current subtask: T06.1–T06.3, independent order interpretation and linking
-Verified date: 2026-12-04 (Asia/Shanghai)
+Current subtask: T06.1–T06.3 review repairs F01–F07
+Verified date: 2026-12-08 (Asia/Shanghai)
 Next subtask: T07.1, retrieve support and disconfirmation
+
+## T06 review repairs F01–F07
+
+Starting point `891a233`. The following repairs supersede the earlier T06
+handoff assessment. All verification used synthetic data.
+
+- F01–F03. The trim policy requires signed Boolean fitment. Prose absence
+  alone cannot exclude a function. Conflicting applicability is reported
+  on the affected function. Source incompleteness prevents exclusions
+  while retaining positive claims and outside-catalog residuals.
+- F04 and F07. Uncertain links create questions for the affected canonical
+  groups. An exact component match requires two supplied native IDs.
+- F05. Extraction and replay share native span segmentation. Missing,
+  duplicated and overlapping substantive spans fail validation.
+- F06. Contextual linked orders retain the registry and interpretation
+  issue IDs. Validation recomputes derived records and rejects disagreement.
+  Shared deterministic logic lives in the domain order modules so validation
+  stays independent of the planner and model. Public interpretation and
+  linking entry points are unchanged.
+
+### Verification
+
+Commands used the existing project virtual environment.
+
+- Initial `.venv/bin/pytest tests/unit/test_{order_interpretation,entity_linking}.py -q --tb=no`
+  reproduced the defects with 16 failures and 26 passes before runtime edits.
+- Final focused run with `--tb=short` passed 47 cases, including five
+  additional replay, compatibility and conflict isolation checks.
+- `.venv/bin/pytest tests/unit -q --tb=short` passed 244 tests.
+- `.venv/bin/pytest tests/integration -q --tb=short` passed 116 tests.
+- `.venv/bin/pytest -q --tb=short` passed 416 tests.
+- `.venv/bin/ruff check .`, `.venv/bin/ruff format --check src synthetic evals tests`
+  and `git diff --check` passed.
+- A temporary XLSX smoke run using `PYTHONHASHSEED=11 PYTHONPATH=tests/unit .venv/bin/python -`
+  passed canonical JSON to a second process with seed 37. Registry-checked
+  replay returned identical bytes for 25 clauses and seven links, preserving
+  ambiguity, conflict and unparsed blockers.
+
+### Handoff
+
+T07.1 is next. Use `replay_linked_order(data, aliases)` with an independently
+pinned registry for persisted input. Regenerate pre-repair contextual T06
+artifacts from pinned sources. Context-free legacy records remain readable
+but cannot pass this replay entry point. Replay verifies consistency against
+retained interpretation inputs. Original source authenticity requires
+separate verification. See [the replay contract](source-language-templates.md#replay-and-compatibility).
 
 ## T06.1–T06.3 — Independent order interpretation and linking
 

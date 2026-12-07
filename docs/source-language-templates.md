@@ -56,8 +56,13 @@ assertions yield a conflict rather than a preferred source.
 Load the review records in [config/aliases.yaml](../config/aliases.yaml) as an
 `AliasRegistry`. They document fictional Mica scope. The trim policy covers
 an exact profile and subject and requires the current signer and a typed
-Boolean fitment value. An exclusion needs adequate source completeness and
-coverage of observed instances. A missing mention remains undetermined. A
+Boolean fitment value. An explicit `ABSENT` clause records a negative claim
+but cannot substitute for signed Boolean false. An exclusion needs complete
+source evidence, coverage of every observed instance of the function, and no
+unresolved identity or fact conflict on those instances. Conflicting fitment
+or signer evidence raises a function clarification. An unrelated incomplete
+source prevents exclusion but preserves positive demand and outside-catalog
+residuals. A missing mention remains undetermined. A
 baseline reference links the exact supplied snapshot; inheritance requires a
 separate reviewed policy. A missing baseline is blocking.
 
@@ -71,7 +76,7 @@ import yaml
 from busconfig.domain.contracts import AliasRegistry, OrderContext
 from busconfig.domain.serialization import canonical_json
 from busconfig.orders.interpreter import interpret_order
-from busconfig.orders.linker import resolve_links
+from busconfig.orders.linker import replay_linked_order, resolve_links
 
 # parsed contains ParseResult records from the pinned native order documents.
 aliases = AliasRegistry.model_validate(
@@ -84,7 +89,11 @@ context = OrderContext(
 )
 interpretation = interpret_order(parsed, context)
 linked = resolve_links(interpretation, aliases)
-Path("linked-order.json").write_bytes(canonical_json(linked))
+path = Path("linked-order.json")
+path.write_bytes(canonical_json(linked))
+
+# Load the registry independently from the pinned, reviewed input.
+verified = replay_linked_order(path.read_bytes(), aliases)
 ```
 
 The linked JSON includes the clause ledger, native source records, assertions,
@@ -92,3 +101,24 @@ typed requirements, accepted/rejected/uncertain links, root demand, residual
 demand, baseline pins and evidence-backed questions. The contract validates
 references across these records when loading JSON. Candidate retrieval,
 engineering checks and approval consume this evidence at later stages.
+
+## Replay and compatibility
+
+The ledger checks exact coverage of the native spans, including every
+substantive line in multiline prose. Linked orders carry the reviewed
+`registry` and the ordered IDs of interpretation issues (`source_issue_ids`).
+These identify the original issues at the start of the issue list so derived
+conflicts are never fed back as source completeness failures.
+
+Loading a contextual `LinkedOrder` recomputes links, facts, instances,
+demand, evidence, residuals, issues and questions using the retained
+interpretation and registry. A mismatch fails validation. For downstream
+use, call `replay_linked_order` with the independently pinned registry. This
+also rejects a substituted registry and legacy context-free records.
+
+Regenerate earlier T06 JSON lacking the registry by rerunning interpretation
+and linking from pinned inputs. Older context-free records remain readable
+through the domain contract. Replay checks internal consistency and registry
+agreement. Authenticating original source bytes and the interpretation
+itself still requires trusted inputs. Treat the embedded registry and source
+text as part of the protected order artifact.

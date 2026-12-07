@@ -9,8 +9,8 @@ from busconfig.domain.contracts import (
     ResidualDemand,
     ValueState,
 )
+from busconfig.domain.order_sources import issue
 from busconfig.domain.serialization import canonical_json
-from busconfig.orders.interpreter import issue
 
 
 @dataclass(frozen=True)
@@ -74,25 +74,14 @@ def _policy_claims(order, registry, native, observations, canonical, functions, 
         for c in order.clauses
         if c.template_id == "native-field-v1" and c.assertion_ids
     }
-    absence = defaultdict(list)
-    for clause in order.clauses:
-        if clause.kind == "DEMAND" and not clause.requirement_id:
-            absence[clause.subject_id].append(clause)
     policies = {
         (p.layout_profile, p.subject, p.function_id): p for p in registry.completeness_policies
     }
-    # An incomplete native region may contain a counterexample to an exclusion.
-    incomplete = any(
-        i.severity == "BLOCKING" and i.code != "UNPARSED_REQUIREMENT" for i in order.issues
-    )
-    if incomplete:
-        return
     for raw_subject, obs in observations.items():
         subject = canonical.get(raw_subject, raw_subject)
         function = functions.get(subject)
         policy = policies.get((obs.profile, obs.label, function))
         fitted, signed = (fields[raw_subject].get(k) for k in ("Fitted", "Signed by"))
-        fitted_fact = fact_lookup.get((subject, "Fitted"))
         signed_fact = fact_lookup.get((subject, "Signed by"))
         if (
             not policy
@@ -101,7 +90,11 @@ def _policy_claims(order, registry, native, observations, canonical, functions, 
             or signed_fact.value_state != ValueState.KNOWN
         ):
             continue
-        if fitted and type(fitted.value) is bool and fitted_fact.value_state == ValueState.KNOWN:
+        # Retain both signed observations of a disputed fitment. The resolved
+        # conflict blocks exclusion below, including when prose also says ABSENT.
+        if fitted and type(fitted.value) is bool:
+            if fitted.assertion_id not in cited:
+                raise ValueError("Fitment requires its native source clause")
             claims[function].append(
                 DemandClaim(
                     subject,
@@ -111,41 +104,23 @@ def _policy_claims(order, registry, native, observations, canonical, functions, 
                     cited[fitted.assertion_id],
                 )
             )
-        for clause in absence[raw_subject]:
-            if clause.function_id == function:
-                claims[function].append(
-                    DemandClaim(
-                        subject,
-                        (clause.clause_id, signed.assertion_id, policy.source_ref),
-                        False,
-                        policy.policy_id,
-                        clause.clause_id,
-                    )
-                )
 
 
-def _assess(function, entries, instances, uncertain, order, issues):
+def _assess(function, entries, instances, uncertain, conflicts, scope, complete, issues):
     positives = [claim for claim in entries if claim.required]
     negatives = [claim for claim in entries if not claim.required]
     policies = tuple(sorted({claim.policy_id for claim in entries if claim.policy_id}))
     covered = {claim.subject for claim in negatives if claim.policy_id}
-    evidence = tuple(sorted({ref for claim in entries for ref in claim.evidence}))
+    evidence = tuple(sorted({ref for claim in entries for ref in claim.evidence} | conflicts))
     questions = ()
-    if positives and negatives:
+    if conflicts or (positives and negatives):
         state, resolution = "UNDETERMINED", "CONFLICT"
-        question = f"Is {function} required? Current demand and absence evidence disagree."
-        issues.append(
-            issue("SOURCE_CONFLICT", order.order_snapshot_id, function, evidence, question)
-        )
+        question = f"Is {function} required? Resolve conflicting current applicability evidence."
+        issues.append(issue("SOURCE_CONFLICT", scope, function, evidence, question))
         questions = (question,)
     elif positives:
         state, resolution = "REQUIRED", "NEEDS_EVIDENCE"
-    elif (
-        covered
-        and instances <= covered
-        and not covered & uncertain
-        and not any(i.severity == "BLOCKING" for i in order.issues)
-    ):
+    elif covered and instances <= covered and not covered & uncertain and complete:
         state, resolution = "NOT_REQUIRED", "EXCLUDED"
     else:
         state, resolution = "UNDETERMINED", "NEEDS_EVIDENCE"
@@ -169,16 +144,15 @@ def _assess(function, entries, instances, uncertain, order, issues):
     )
 
 
-def build_demands(order, registry, native, observations, canonical, instances, facts, issues):
+def build_demands(
+    order, registry, native, observations, canonical, instances, facts, issues, source_issues
+):
     scope = order.order_snapshot_id
     catalog = set(order.context.catalog_function_ids)
     available = {snapshot.snapshot_id for snapshot in order.context.baselines}
     baselines, residual = set(), []
     claims = defaultdict(list)
     functions = {instance.instance_id: instance.function_id for instance in instances}
-    uncertain = {
-        i.resolution_target for i in issues if i.code in {"AMBIGUOUS_JOIN", "SOURCE_CONFLICT"}
-    }
     for clause in order.clauses:
         subject = canonical.get(clause.subject_id, clause.subject_id)
         function = clause.function_id or functions.get(subject)
@@ -245,6 +219,25 @@ def build_demands(order, registry, native, observations, canonical, instances, f
                 )
                 residual_ids.add(claim.clause_id)
 
+    # Completeness limits exclusion only. Never suppress a known positive claim.
+    complete = not any(i.severity == "BLOCKING" for i in source_issues)
+    # Identity and behavior issues target subjects directly. Fact issues
+    # target fact IDs, so use the owning subject for instance coverage.
+    fact_ids = {fact.fact_id for fact in facts}
+    uncertain = {
+        i.resolution_target
+        for i in issues
+        if i.code in {"AMBIGUOUS_JOIN", "SOURCE_CONFLICT"}
+        and i.resolution_target not in fact_ids
+        and i.resolution_target in functions
+    }
+    conflicts = defaultdict(set)
+    for fact in facts:
+        if fact.value_state != ValueState.CONFLICT:
+            continue
+        uncertain.add(fact.subject_id)
+        if fact.property in {"Fitted", "Signed by", "Function ID"}:
+            conflicts[functions.get(fact.subject_id)].update(fact.assertion_ids)
     by_function = defaultdict(set)
     for instance in instances:
         if instance.function_id:
@@ -256,7 +249,9 @@ def build_demands(order, registry, native, observations, canonical, instances, f
             claims[function],
             by_function[function],
             uncertain,
-            order,
+            conflicts[function],
+            scope,
+            complete,
             issues,
         )
         assessments.append(assessment)

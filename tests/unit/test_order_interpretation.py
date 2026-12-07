@@ -1,4 +1,5 @@
 import inspect
+import json
 from hashlib import sha256
 
 import pytest
@@ -365,3 +366,211 @@ def test_explicit_polarity_is_distinct_from_output_value_and_delay(tmp_path, tex
     assert requirement.behavior.polarity == "ACTIVE_LOW"
     assert requirement.behavior.value is False
     assert requirement.behavior.delay_ms == 0
+
+
+def trim_policy():
+    return CompletenessPolicy(
+        policy_id="FIT.1",
+        layout_profile="test-trim",
+        subject="F-LAMP",
+        function_id="F-LAMP",
+        signer="trim desk",
+        reviewer="review desk",
+        source_ref="SYNTH-FIT",
+    )
+
+
+def trim_rows(tmp_path, values, logic=None):
+    return source(
+        tmp_path,
+        "TRIM",
+        [
+            {
+                "Component": "F-LAMP",
+                "Component ID": "L1",
+                "Fitted": value,
+                "Signed by": "trim desk",
+                "Logic": logic,
+            }
+            for value in values
+        ],
+        role="trim",
+    )
+
+
+@pytest.mark.parametrize("value", [None, 0, "N/A"])
+def test_absence_cannot_bypass_fitment(tmp_path, value):
+    parsed = trim_rows(tmp_path, [value], "FUNCTION F-LAMP ABSENT")
+    result = link(interpret(parsed), completeness_policies=(trim_policy(),))
+    assert result.root_demands[0].demand_state == "UNDETERMINED"
+
+
+@pytest.mark.parametrize("logic", [None, "FUNCTION F-LAMP ABSENT"])
+def test_conflicting_fitment_blocks_function(tmp_path, logic):
+    result = link(
+        interpret(trim_rows(tmp_path, [True, False], logic)), completeness_policies=(trim_policy(),)
+    )
+    root = result.root_demands[0]
+    assert (root.demand_state, root.resolution) == ("UNDETERMINED", "CONFLICT")
+    assert root.unresolved_questions
+    assert any(q.target == "F-LAMP" for q in result.clarifications)
+    assert type(result).model_validate_json(canonical_json(result)) == result
+
+
+@pytest.mark.parametrize("catalog", [(), ("F-LAMP",)])
+def test_incomplete_source_preserves_signed_demand(tmp_path, catalog):
+    other = source(tmp_path, "OTHER", [{"Item": "Other", "Logic": "=1+1"}])
+
+    def run(value):
+        return link(
+            interpret(trim_rows(tmp_path, [value]), other, catalog=catalog),
+            completeness_policies=(trim_policy(),),
+        )
+
+    result = run(True)
+    assert any(i.code == "FORMULA_CACHE_MISSING" for i in result.issues)
+    if catalog:
+        assert result.root_demands[0].demand_state == "REQUIRED"
+        assert run(False).root_demands[0].demand_state == "UNDETERMINED"
+    else:
+        assert any(
+            r.function_id == "F-LAMP" and r.code == "CATALOG_UNKNOWN_REQUIREMENT"
+            for r in result.residual_demands
+        )
+
+
+@pytest.mark.parametrize("remove_first", [True, False])
+def test_replay_requires_every_substantive_line(tmp_path, remove_first):
+    lines = ["未登记的要求", "FUNCTION F-LAMP REQUIRED"]
+    if not remove_first:
+        lines.reverse()
+    parsed = source(tmp_path, "LOG", [{"Item": "F-LAMP", "Logic": "  \r\n\u3000".join(lines)}])
+    result = link(interpret(parsed))
+    assert type(result).model_validate_json(canonical_json(result)) == result
+    data = json.loads(canonical_json(result))
+    data["clauses"] = [c for c in data["clauses"] if c["disposition"] != "UNRESOLVED"]
+    for key in ("issues", "clarifications", "residual_demands", "unresolved_items"):
+        data[key] = []
+    with pytest.raises(ValueError, match="coverage"):
+        type(result).model_validate_json(json.dumps(data))
+
+
+def test_replay_rejects_reversing_required_function(tmp_path):
+    result = link(
+        interpret(
+            source(tmp_path, "LOG", [{"Item": "F-LAMP", "Logic": "FUNCTION F-LAMP REQUIRED"}])
+        )
+    )
+    data = json.loads(canonical_json(result))
+    data["root_demands"][0].update(demand_state="NOT_REQUIRED", resolution="EXCLUDED")
+    data["demand_evidence"] = []
+    with pytest.raises(ValueError):
+        type(result).model_validate_json(json.dumps(data))
+
+
+@pytest.mark.parametrize("change", ["missing", "unknown", "wrong_policy", "context"])
+def test_replay_checks_exclusion_basis(tmp_path, change):
+    result = link(interpret(trim_rows(tmp_path, [False])), completeness_policies=(trim_policy(),))
+    assert type(result).model_validate_json(canonical_json(result)) == result
+    data = json.loads(canonical_json(result))
+    if change == "missing":
+        data["demand_evidence"] = []
+    elif change == "unknown":
+        data["demand_evidence"][0]["evidence_ids"] = ["invented"]
+    elif change == "wrong_policy":
+        data["demand_evidence"][0]["policy_id"] = "invented"
+    else:
+        del data["context"]
+    with pytest.raises(ValueError):
+        type(result).model_validate_json(json.dumps(data))
+
+
+def test_replay_requires_matching_external_registry_and_policy_scope(tmp_path):
+    from busconfig.orders.linker import replay_linked_order
+
+    policy = trim_policy()
+    registry = AliasRegistry(completeness_policies=(policy,))
+    result = resolve_links(interpret(trim_rows(tmp_path, [False])), registry)
+    data = canonical_json(result)
+    assert replay_linked_order(data, registry) == result
+    with pytest.raises(ValueError, match="pinned"):
+        replay_linked_order(data, AliasRegistry())
+    wrong_scope = registry.model_copy(
+        update={"completeness_policies": (policy.model_copy(update={"subject": "Other"}),)}
+    )
+    with pytest.raises(ValueError, match="retained evidence"):
+        result.model_copy(update={"registry": wrong_scope})
+
+
+def test_replay_rejects_duplicate_and_overlapping_spans(tmp_path):
+    result = link(
+        interpret(
+            source(
+                tmp_path, "LOG", [{"Item": "F-LAMP", "Logic": "SET lens = amber\nSET lens = blue"}]
+            )
+        )
+    )
+    first = next(c for c in result.clauses if c.raw_text == "SET lens = amber")
+    duplicate = first.model_copy(update={"clause_id": "EXTRA"})
+    with pytest.raises(ValueError, match="coverage"):
+        result.model_copy(update={"clauses": (*result.clauses, duplicate)})
+    span = first.source_span.text_span.model_copy(update={"end": len(first.raw_text) + 1})
+    overlap = first.model_copy(
+        update={
+            "raw_text": first.raw_text + "\n",
+            "source_span": first.source_span.model_copy(update={"text_span": span}),
+        }
+    )
+    with pytest.raises(ValueError, match="coverage"):
+        result.model_copy(
+            update={"clauses": tuple(overlap if c == first else c for c in result.clauses)}
+        )
+
+
+def test_unrelated_fitment_conflict_preserves_other_required_function(tmp_path):
+    other = source(tmp_path, "OTHER", [{"Item": "F-TAG", "Logic": "FUNCTION F-TAG REQUIRED"}])
+    result = link(
+        interpret(trim_rows(tmp_path, [False, True]), other, catalog=("F-LAMP", "F-TAG")),
+        completeness_policies=(trim_policy(),),
+    )
+    assert [(a.function_id, a.demand_state) for a in result.root_demands] == [
+        ("F-LAMP", "UNDETERMINED"),
+        ("F-TAG", "REQUIRED"),
+    ]
+
+
+def test_replay_rejects_exclusion_even_with_valid_negative_basis_when_positive_exists(tmp_path):
+    result = link(
+        interpret(trim_rows(tmp_path, [False], "FUNCTION F-LAMP REQUIRED")),
+        completeness_policies=(trim_policy(),),
+    )
+    [root] = result.root_demands
+    assert root.resolution == "CONFLICT"
+    excluded = root.model_copy(
+        update={
+            "demand_state": "NOT_REQUIRED",
+            "resolution": "EXCLUDED",
+            "unresolved_questions": (),
+        }
+    )
+    with pytest.raises(ValueError, match="retained evidence"):
+        result.model_copy(update={"root_demands": (excluded,)})
+
+
+def test_legacy_linked_order_is_readable_but_ineligible_for_trusted_replay():
+    from busconfig.domain.contracts import LinkedOrder
+    from busconfig.orders.linker import replay_linked_order
+
+    legacy = LinkedOrder(
+        order_snapshot_id="OLD",
+        facts=(),
+        requirements=(),
+        instances=(),
+        unresolved_items=(),
+        issues=(),
+        links=(),
+    )
+    data = canonical_json(legacy)
+    assert LinkedOrder.model_validate_json(data) == legacy
+    with pytest.raises(ValueError, match="pinned"):
+        replay_linked_order(data, AliasRegistry())
