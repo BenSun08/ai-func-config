@@ -726,3 +726,85 @@ def test_context_pins_released_family_even_if_candidate_digest_is_replaced(tmp_p
         with pytest.raises(ValueError, match="pinned family"):
             changed = result.model_copy(update={"material_hash": None, **mutation})
             build_comparison_packet(ctx, changed, [])
+
+
+def test_out_of_scope_copy_cannot_erase_a_comparable_observation(tmp_path, mica):
+    from busconfig.retrieval.candidates import discover_candidates, score_row_hits
+
+    plain = {
+        "Item": "F-BEACON",
+        "Component ID": "CP-1",
+        "Control description": "SET mechanism = latching",
+    }
+    mixed = dict(plain)
+    mixed["Control description"] += "\nFUNCTION F-CALL REQUIRED"
+    for position in range(4):
+        rows = [mixed] * 4
+        rows[position] = plain
+        parsed = source(tmp_path, f"SHARED-{position}", rows)
+        order = link(interpret(parsed, catalog=mica.function_ids))
+        trace = discover_candidates(order, mica, policy="row")
+        signs = [
+            c.sign
+            for q in trace.queries
+            for h in q.hits
+            if h.config_revision_id == "SHADE.1"
+            for c in h.contributions
+        ]
+        assert sorted(signs) == [0, 0, 0, 1]
+        assert trace.scores["SHADE.1"] == 1
+        assert trace.scores["GLINT.1"] == -1
+        assert trace.scores == score_row_hits(trace.queries[::-1])
+
+
+@pytest.mark.parametrize("policy", ["function", "row", "hybrid", "evidence"])
+def test_legacy_order_needs_reinterpretation_before_retrieval(tmp_path, mica, policy):
+    from busconfig.domain.contracts import Function, LinkedOrder
+    from busconfig.retrieval.candidates import discover_candidates
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    row = {"Item": "F-CALL", "Control description": "FUNCTION F-CALL REQUIRED"}
+    current = link(interpret(source(tmp_path, "A", [row]), catalog=mica.function_ids))
+    legacy = LinkedOrder(
+        **{
+            name: getattr(current, name)
+            for name in (
+                "order_snapshot_id",
+                "facts",
+                "instances",
+                "requirements",
+                "issues",
+                "unresolved_items",
+                "links",
+            )
+        }
+    )
+    assert legacy.requirements
+    with pytest.raises(ValueError, match="context and registry"):
+        if policy == "evidence":
+            build_order_evidence(legacy, Function(function_id="F-CALL"), mica)
+        else:
+            discover_candidates(legacy, mica, policy=policy)
+
+
+def test_direct_order_projection_rejects_catalog_mismatch(tmp_path, mica):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    row = {"Item": "F-BEACON", "Control description": "FUNCTION F-BEACON REQUIRED"}
+    current = link(interpret(source(tmp_path, "A", [row]), catalog=("F-X",)))
+    assert current.residual_demands
+    with pytest.raises(ValueError, match="catalog"):
+        build_order_evidence(current, Function(function_id="F-BEACON"), mica)
+
+
+def test_direct_retrieval_rejects_changed_family_scope(tmp_path, mica):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.candidates import retrieve_candidates
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    row = {"Item": "F-CALL", "Control description": "FUNCTION F-CALL REQUIRED"}
+    order = link(interpret(source(tmp_path, "A", [row]), catalog=mica.function_ids))
+    ctx = build_order_evidence(order, Function(function_id="F-CALL"), mica)
+    with pytest.raises(ValueError, match="pinned family"):
+        retrieve_candidates(ctx.model_copy(update={"function_id": "F-LAMP"}), mica)

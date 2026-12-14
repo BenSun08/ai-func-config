@@ -31,6 +31,7 @@ from busconfig.domain.contracts import (
     SourceDocument,
     ValueState,
     VersionedModel,
+    family_digest,
 )
 from busconfig.domain.immutable import FrozenMap
 from busconfig.domain.serialization import canonical_hash, canonical_json
@@ -98,7 +99,7 @@ class DiscoveryTrace(VersionedModel):
     knowledge_snapshot_id: KnowledgeSnapshotId
     policy: Policy
     index_version: Literal["local-lexical-v1"] = "local-lexical-v1"
-    scoring_version: Literal["typed-exact-v1"] = COMPARATOR
+    scoring_version: Literal["typed-exact-v1", "typed-exact-v2"] = "typed-exact-v2"
     row_limit: Annotated[int, Field(ge=1)]
     queries: tuple[RowQuery, ...]
     inventory_function_ids: tuple[FunctionId, ...]
@@ -455,9 +456,14 @@ def _retrieve_candidates(context: OrderEvidenceContext, index: CatalogIndex) -> 
         raise ValueError("Evidence context belongs to a different knowledge snapshot")
     function_id = context.function_id
     known = function_id in knowledge.function_ids
+    if context.order_content_hash is None or known != (context.family_hash is not None):
+        raise ValueError("Retrieval needs the pinned family and order projection")
     exclusions = []
     if known:
         family = index.families.get(function_id, ())
+        sources = tuple(s for c in family if (s := index.sources.source(c)))
+        if family_digest(family, sources) != context.family_hash:
+            raise ValueError("Evidence context differs from the pinned family")
         searched = tuple(c.config_revision_id for c in family)
         search = SearchMetadata(
             complete=True,
@@ -498,6 +504,7 @@ def _retrieve_candidates(context: OrderEvidenceContext, index: CatalogIndex) -> 
         search = search.model_copy(update={"unresolved_function_ids": (function_id,)})
         retained = [index.revisions[ref] for ref, _ in ranked]
         accounted = retained
+        sources = tuple(s for c in accounted if (s := index.sources.source(c)))
     owners = {c.function_id for c in accounted} | {function_id}
     family_fields = {
         owner: tuple(
@@ -523,7 +530,7 @@ def _retrieve_candidates(context: OrderEvidenceContext, index: CatalogIndex) -> 
         if retained
         else "NO_MATCH_FOUND",
         exclusions=tuple(exclusions),
-        sources=tuple(s for c in accounted if (s := index.sources.source(c)) is not None),
+        sources=sources,
         rules=index.related_rules(owners),
         composition_templates=tuple(
             t for t in index.compositions if owners.intersection(t.participants)
@@ -698,17 +705,32 @@ def discover_candidates(
     return _discover(index, catalog, policy, row_limit)
 
 
+def score_row_hits(queries: tuple[RowQuery, ...]) -> dict[ConfigRevisionId, int]:
+    """Replay typed observations without depending on encounter order or multiplicity."""
+    revisions = defaultdict(lambda: defaultdict(set))
+    for query in queries:
+        for hit in query.hits:
+            observations = revisions[hit.config_revision_id]
+            for item in hit.contributions:
+                # A zero supplies no signed observation. Opposite signs cancel
+                # rather than allowing the last copy to decide.
+                observations[item.lineage_id].add(item.sign)
+    return {
+        key: sum(sum(signs) for signs in observations.values())
+        for key, observations in sorted(revisions.items())
+    }
+
+
 def _discover(index, catalog, policy, row_limit):
     order, knowledge = index.order, catalog.knowledge
-    if order.context and order.context.catalog_function_ids != knowledge.function_ids:
-        raise ValueError("Linked order catalog differs from the pinned knowledge catalog")
+    index.require_catalog(knowledge)
     excluded = {a.function_id for a in order.root_demands if a.demand_state == "NOT_REQUIRED"}
     required = {a.function_id for a in order.root_demands if a.demand_state == "REQUIRED"}
     observed = {owner for owners in index.owners.values() for owner in owners if len(owners) == 1}
     confirmed = ((required | observed) - excluded) & set(knowledge.function_ids)
     queries = tuple(_trace_rows(index, catalog, policy, row_limit)) if policy != "function" else ()
-    contributions = defaultdict(dict)
-    raw_ids = set()
+    scores = score_row_hits(queries)
+    raw_ids = set(scores)
     tentative = set()
     explorations = {}
     exploratory_ids = set()
@@ -726,12 +748,6 @@ def _discover(index, catalog, policy, row_limit):
                     tentative.add(revision.function_id)
     for query in queries:
         for hit in query.hits:
-            raw_ids.add(hit.config_revision_id)
-            # Multiple mentions remain in the trace even when a copy has the
-            # same signed contribution. No score is used to select a revision.
-            values = contributions[hit.config_revision_id]
-            for contribution in hit.contributions:
-                values[contribution.lineage_id] = contribution.sign
             if hit.function_id not in confirmed:
                 tentative.add(hit.function_id)
     expanded = (
@@ -752,7 +768,7 @@ def _discover(index, catalog, policy, row_limit):
         tentative_function_ids=tuple(sorted(tentative)),
         raw_revision_ids=tuple(sorted(raw_ids)),
         expanded_revision_ids=tuple(sorted(expanded)),
-        scores={ref: sum(contributions[ref].values()) for ref in sorted(raw_ids)},
+        scores=scores,
         explorations=explorations,
     )
 

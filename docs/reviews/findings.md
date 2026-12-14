@@ -33,3 +33,13 @@ Regression names omit the `test_` prefix in `tests/unit/test_retrieval.py`.
 The separate integration observation on native Mica prose and field mapping is a
 T08/T09 prerequisite. Existing ranks in development references are not runtime
 measurements. Reuse the catalog index during T09 preparation.
+
+Independent re-review `e9c0a3d..8d2f599` passed 30 focused checks and 390
+unit/integration checks. All twelve original probes passed. R01–R12 at their
+original entry points are FIXED_AND_VERIFIED. Re-review also confirmed two
+additional cases that block integration.
+
+| Confirmed ID | Impact and trigger | Repair and regression |
+| --- | --- | --- |
+| R13 P2 C559,732 | A linked copy under multiple owners supplied a zero that erased a comparable observation. Swapping two rows changed −1/+1 to 0/0. | Deduplicate by revision, observation and signed value. Replay in reverse and move the unambiguous copy through four positions in `out_of_scope_copy_cannot_erase_a_comparable_observation`. |
+| R14 P1 C701 E239 | Old DTOs without a registry silently dropped required calls. The direct projection entry also accepted an inconsistent catalog. | Require a replayable T06 order and consistent catalog. Reject changed families at direct retrieval. See `legacy_order_needs_reinterpretation_before_retrieval`, `direct_order_projection_rejects_catalog_mismatch` and `direct_retrieval_rejects_changed_family_scope`. |

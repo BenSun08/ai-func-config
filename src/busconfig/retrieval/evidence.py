@@ -26,6 +26,8 @@ class OrderIndex:
     """Index the native blocks and T06 decisions without resolving any new links."""
 
     def __init__(self, order: LinkedOrder):
+        if order.context is None or order.registry is None:
+            raise ValueError("Rebuild the linked order with its context and registry")
         self.order = order
         self.order_hash = canonical_hash(order)
         self.blocks = {b.block_id: b for b in order.source_blocks}
@@ -137,6 +139,10 @@ class OrderIndex:
                     for c in order.clauses
                     if c.source_span.block_id in issue.evidence_ids
                 )
+
+    def require_catalog(self, knowledge):
+        if self.order.context.catalog_function_ids != knowledge.function_ids:
+            raise ValueError("Linked order catalog differs from the pinned knowledge catalog")
 
     def subject(self, key):
         return self.canonical.get(key, key)
@@ -253,6 +259,7 @@ def _released_knowledge(knowledge: KnowledgeSnapshot) -> KnowledgeSnapshot:
 def _build_order_evidence(
     index: OrderIndex, function: Function, knowledge: KnowledgeSnapshot
 ) -> OrderEvidenceContext:
+    index.require_catalog(knowledge)
     order = index.order
     function_id = function.function_id
     subjects, links, excerpts = index.evidence_for(function_id)

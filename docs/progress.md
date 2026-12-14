@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M1 | T07 retrieval after T05–T06 | IN_REVIEW | 7c6ddd5 on main. Recheck R01–12 and the complete feature. |
+| M1 | T07 retrieval after T05–T06 | IN_REVIEW | Repairs from 8d2f599. Recheck R13–14 and the cumulative changes. |
 | M1 | T08 checks after T05–T07 | TODO | T08.1 typed differences |
 | M1 | T09 planning after T01–T08 | TODO | T09.1 preparation and native handoff |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
@@ -63,6 +63,23 @@ suite observed a mid-edit import mismatch (29 failures). After edits stopped,
 `ruff check .`, `ruff format --check src synthetic evals tests`, `pytest tests -q
 --tb=short` (446 passed in 94.35s) and `git diff --check` passed. Awaiting
 independent replay and local integration. Next is T08.1.
+
+### T07 · Second repair pass
+
+Reviewer replay against `8d2f599` closed the twelve original probes and identified
+R13 and R14. Confirmed both before repair. For R13 `pytest tests/unit/test_retrieval.py
+-k out_of_scope_copy -q` failed (0 instead of 1), then passed along with 31 focused
+checks and 94 interpretation, linking and identity checks. The legacy, direct catalog
+and changed projection probes for R14 failed to reject six invalid calls. After
+repair, 6 focused and 37 retrieval checks passed. `ruff check .`, `ruff format --check
+src synthetic evals tests`, `pytest tests -q --tb=short` (453 passed in 75.30s)
+and `git diff --check` passed. Next re-review and integration before T08.1.
+
+Environment feasibility only. Anonymous downloads of llama.cpp b13170, Qwen2.5
+0.5B Instruct Q4_K_M and Lima 2.3.1 matched pinned SHA-256. A loopback-only,
+offline CPU model probe returned a true Boolean in JSON, 35 prompt and 13 output
+tokens. Verified template and tokenizer endpoints. Stopped the probe server.
+T10 must still measure actual application behavior.
 
 ## Historical record through T07 implementation
 

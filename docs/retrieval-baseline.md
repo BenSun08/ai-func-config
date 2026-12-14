@@ -119,3 +119,11 @@ are scoped to their owners. The shared effective paragraphs between the
 function heading and first revision are indexed and retained in
 `CandidateSource.function_preamble`. The presence of a paragraph only proves
 its source, not automatic verification of its business meaning.
+
+Direct projection and discovery require a linked order with its T06 context
+and alias registry. Reinterpret legacy archives before retrieval. The typed
+scalar comparator is unchanged. Scoring policy `typed-exact-v2` aggregates
+the set of signs for each revision and observation lineage. Zero is neutral,
+duplicate signs count once and opposite signs cancel. Use `score_row_hits`
+on the preserved queries to replay the result. A v1 trace can be read but
+must be regenerated to support v2 frontier expansion.

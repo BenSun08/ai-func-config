@@ -388,3 +388,9 @@ untrusted checksum cannot substitute for a trusted snapshot or input replay.
 Open comparisons carry the instance needing evidence. Identity sources reference
 the reviewed alias or completeness policy. The [retrieval guide](retrieval-baseline.md)
 describes completeness and discovery replay.
+
+Require T06 context, registry and matching function inventory when projecting
+or discovering order evidence. Legacy `LinkedOrder` archives remain readable.
+Current retrieval checks the known-family digest before making exclusions.
+`DiscoveryTrace.scoring_version` defaults to `typed-exact-v2`. See
+[replay and migration](retrieval-baseline.md#t07-review-amendments).
