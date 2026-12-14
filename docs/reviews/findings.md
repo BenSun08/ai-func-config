@@ -228,3 +228,23 @@ reproduced four invalid preferences including explicit negation. Added
 independent corroboration and an all-alternatives control.
 **FIXED_AND_VERIFIED** on the focused reproduction. The v1 output
 remains in the case ledger, including the incorrect suggestion.
+
+## T10 and integrated M2 · Initial review of 59b9115
+
+Independent scope `fe5552a..59b9115`. The first feature reviewer reported
+three confirmed P2s and 147 passing tests before the agent terminated
+without a verdict. All three concern the validity of suggestions. None
+changes a decision or grants approval. Require another full review.
+
+- **T10-R1 P2, FIXED_AND_VERIFIED.** In `models/extract.py:_link_choices`
+  a reviewed front alias disagreed with the native component ID, yet a
+  location cue alone allowed a preferred link. Retain the resolver's
+  conflicts and size limits, block preferences on affected evidence and
+  allow complete unranked alternatives. Reproduced the reviewed alias,
+  neutral response and a second key crossing a 129-row group.
+- **T10-R2 P2, FIXED_AND_VERIFIED.** In `models/extract.py:_targets`
+  and `_supported_pairs` a changed claim could disagree with the retained
+  cell. Reproduced a changed function, rear to front edit and history
+  promoted to current. Replaying the native ledger before either
+  operation rejects all three with zero model calls. Positive controls
+  still admit a current, explicitly supported preference and paraphrase.

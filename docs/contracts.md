@@ -656,3 +656,9 @@ alternative markers, mismatched positions and rival matches. This limited
 filter supplies a cue for human review only. It cannot prove natural
 language equivalence or resolve a link. Returning all possibilities as
 unreviewed alternatives is valid. No change to domain link resolution.
+
+Both order-side operations replay the native ledger before dispatch.
+If a projected value, its location or its scope disagrees, retain a
+`SOURCE_REPLAY_MISMATCH` and send nothing. Carry deterministic identity
+conflicts and oversized link groups through linking, including failed
+calls. A disputed pair can only be listed among the alternatives.

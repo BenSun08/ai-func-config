@@ -18,7 +18,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
-| M2 | T10 semantic assistance after M1 | IN_REVIEW | Two measured comparisons. Independent T10/M2 reviews and whole-suite checks next. |
+| M2 | T10 semantic assistance after M1 | CHANGES_REQUESTED | Source suggestions repaired, recheck candidate exclusions and repeat both reviews. |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
@@ -601,6 +601,13 @@ passed 64. `pytest tests/unit/test_model_comparison.py tests/unit/test_model_sou
 passed 83. `python -m scripts.check_artifacts` checked both M2 runs and
 reproduced M1 and the offline M2 controls. Ruff lint, formatting and diff
 checks passed. Next independent T10 and M2 reviews and full regression.
+
+### T10 review repairs · Source corroboration (T10-R1/R2)
+
+At `59b9115`, `pytest tests/unit/test_model_sources.py -k 'authority or replay or oversized_link' -q --tb=short` failed six regressions before the repair.
+Then 6 and all 39 source cases passed. `pytest tests/unit/test_model_contracts.py tests/integration/test_model_adapter.py -q --tb=short tests/unit/test_model_sources.py tests/unit/test_model_comparison.py` passed 123.
+`pytest tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py tests/unit/test_preparation.py tests/unit/test_identity_contracts.py tests/integration/test_native_demo.py -q --tb=short` passed 147. Ruff lint, format and diff checks passed. See the [review record](reviews/findings.md).
+Next T10-R3 and independent cumulative review.
 
 ## Historical record through T07 implementation
 

@@ -24,6 +24,7 @@ from busconfig.domain.serialization import canonical_hash
 from busconfig.models.client import ModelClient, ModelFailure
 from busconfig.models.contracts import prompt, query, require_coverage
 from busconfig.orders.interpreter import interpret_order
+from busconfig.orders.replay import replay_issue
 
 Intent = Literal["REQUIRE", "EXCLUDE", "CONTROL", "ATTRIBUTE", "UNPARSED"]
 
@@ -206,6 +207,8 @@ def propose_order_interpretation(
     ):
         return empty.model_copy(update={"issues": (_note("NOT_ORDER_SOURCE", scope, ()),)})
     order = interpret_order(parsed, context)
+    if mismatch := replay_issue(order):
+        return empty.model_copy(update={"issues": (*order.issues, mismatch)})
     targets, records = _targets(order)
     if not records:
         return empty.model_copy(update={"issues": order.issues})
@@ -231,8 +234,7 @@ def propose_order_interpretation(
     return result.model_copy(update={"issues": order.issues + result.issues})
 
 
-def _link_choices(order, aliases):
-    links = derive_links(order, aliases, ())["links"]
+def _link_choices(order, aliases, links):
     allowed = {
         f"P{i}": link
         for i, link in enumerate((x for x in links if x.disposition == "UNCERTAIN"), 1)
@@ -385,7 +387,7 @@ def _supported_pairs(order, allowed):
     }
 
 
-def _validate_links(order, allowed, refs, blocks, data):
+def _validate_links(order, allowed, refs, blocks, blockers, data):
     all_choices = data.proposed + data.alternatives
     require_coverage([c.pair for c in all_choices], allowed, "INVALID_LINK_ID")
     used = set()
@@ -400,7 +402,11 @@ def _validate_links(order, allowed, refs, blocks, data):
             used.update(pair)
     if data.proposed:
         supported = _supported_pairs(order, allowed)
-        if any(choice.pair not in supported for choice in data.proposed):
+        disputed = {ref for issue in blockers for ref in issue.evidence_ids}
+        if any(
+            choice.pair not in supported or disputed.intersection(allowed[choice.pair].evidence_ids)
+            for choice in data.proposed
+        ):
             raise ModelFailure("UNSUPPORTED_LINK_PREFERENCE")
     spans = tuple(
         SourceSpan(block_id=key, text_span=TextSpan(start=0, end=len(block.raw_text)))
@@ -423,18 +429,29 @@ def propose_links(
 ) -> LinkProposalSet:
     """Offer scoped alternatives without promoting any of them into the order."""
     empty = LinkProposalSet(proposed_links=(), source_spans=(), alternatives=(), issues=())
-    allowed, refs, blocks, payload = _link_choices(order, aliases)
+    if order.context is None:
+        mismatch = _note("SOURCE_REPLAY_MISMATCH", order.order_snapshot_id, ())
+    else:
+        mismatch = replay_issue(order)
+    if mismatch:
+        return empty.model_copy(update={"issues": (*order.issues, mismatch)})
+    derived = derive_links(order, aliases, order.issues)
+    blockers = tuple(
+        i for i in derived["issues"] if i.code in {"SOURCE_CONFLICT", "LINK_SCOPE_LIMIT"}
+    )
+    allowed, refs, blocks, payload = _link_choices(order, aliases, derived["links"])
     if not allowed:
-        return empty
+        return empty.model_copy(update={"issues": blockers})
     try:
-        return query(
+        result = query(
             client,
             LINK,
             payload,
-            lambda d: _validate_links(order, allowed, refs, blocks, d),
+            lambda d: _validate_links(order, allowed, refs, blocks, blockers, d),
             coverage=tuple(link.link_id for link in allowed.values()),
         )
     except ModelFailure as failure:
-        return empty.model_copy(
+        result = empty.model_copy(
             update={"issues": (_note(failure.code, order.order_snapshot_id, tuple(refs)),)}
         )
+    return result.model_copy(update={"issues": (*blockers, *result.issues)})

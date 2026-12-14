@@ -346,3 +346,120 @@ def test_source_prompt_inventory_counts_cannot_be_authored_by_the_order(tmp_path
 
     result = propose_links(ambiguous(tmp_path), AliasRegistry(), scripted(inspect_pairs))
     assert len(result.alternatives) == 2
+
+
+def prefer_front(request):
+    identified = next(
+        row["ref"] for row in request.payload["observations"] if row["text"] == "front"
+    )
+    preferred, *others = sorted(pairs(request), key=lambda row: identified not in row["evidence"])
+    return json.dumps({"proposed": [preferred], "alternatives": others})
+
+
+@pytest.mark.parametrize("prefer", [True, False])
+def test_conflicting_authority_cannot_prefer_a_device(tmp_path, prefer):
+    from busconfig.domain.contracts import ReviewedAlias
+
+    pins = source(
+        tmp_path,
+        "PINS",
+        [
+            {"Device": "Lamp", "Component ID": "NATIVE-A", "Location": "front"},
+            {"Device": "Lamp", "Component ID": "NATIVE-B", "Location": "rear"},
+        ],
+        role="pins",
+    )
+    logic = source(
+        tmp_path, "LOG", [{"Item": "Lamp", "Control description": "Use the lamp at the front."}]
+    )
+    registry = AliasRegistry(
+        aliases=(
+            ReviewedAlias(
+                label="Lamp",
+                layout_profile="test-pins",
+                location="front",
+                entity_id="ALIAS-C",
+                function_id="F-LAMP",
+                reviewer="fixture",
+                source_ref="ALIAS-ROW-3",
+            ),
+        )
+    )
+    order = interpret(pins, logic)
+    (conflict,) = [i for i in resolve_links(order, registry).issues if i.code == "SOURCE_CONFLICT"]
+    c = scripted(
+        prefer_front if prefer else lambda r: json.dumps({"proposed": [], "alternatives": pairs(r)})
+    )
+    result = propose_links(order, registry, c)
+    assert not result.proposed_links and conflict in result.issues
+    if prefer:
+        assert c.attempts[0].status == "UNSUPPORTED_LINK_PREFERENCE"
+    else:
+        assert len(result.alternatives) == 2
+
+
+def test_oversized_link_group_cannot_be_bypassed_by_a_smaller_endpoint_pair(tmp_path):
+    pins = source(
+        tmp_path,
+        "PINS",
+        [
+            {"Device": "Lamp", "Location": "front", "Current connection": "CTRL-A/K2.7"},
+            *[{"Device": "Lamp", "Location": str(i)} for i in range(128)],
+        ],
+        role="pins",
+    )
+    logic = source(
+        tmp_path,
+        "LOG",
+        [
+            {
+                "Item": "Light",
+                "Control description": "Use the lamp at the front.",
+                "Current connection": "CTRL-A/K2.7",
+            }
+        ],
+    )
+    order = interpret(pins, logic)
+    c = scripted(prefer_front)
+    result = propose_links(order, AliasRegistry(), c)
+    assert not result.proposed_links
+    assert "LINK_SCOPE_LIMIT" in {i.code for i in result.issues}
+    assert c.attempts[0].status == "UNSUPPORTED_LINK_PREFERENCE"
+
+
+def changed_claim(data, field, **updates):
+    return data.model_copy(
+        update={
+            "assertions": tuple(
+                a.model_copy(update=updates) if a.property == field else a for a in data.assertions
+            )
+        }
+    )
+
+
+def test_link_preference_requires_native_replay_before_inference(tmp_path):
+    order = ambiguous(tmp_path, "Use the lamp at the rear.")
+    altered = changed_claim(order, "Control description", value="Use the lamp at the front.")
+    c = scripted(prefer_front)
+    result = propose_links(altered, AliasRegistry(), c)
+    assert not result.proposed_links and not c.attempts
+    assert "SOURCE_REPLAY_MISMATCH" in {i.code for i in result.issues}
+
+
+@pytest.mark.parametrize("field", ["Item", "Control description"])
+def test_extraction_requires_native_replay_before_inference(tmp_path, field):
+    if field == "Item":
+        parsed = changed_claim(prose(tmp_path), field, value="F-LATCH")
+    else:
+        parsed = source(
+            tmp_path,
+            "OLD",
+            [{"Item": "F-LATCH", "Control description": TEXT}],
+            scopes={"CURRENT_ORDER": ("Item",), "HISTORICAL_REFERENCE": (field,)},
+        )
+        parsed = changed_claim(parsed, field, statement_scope="CURRENT_ORDER")
+    context = interpret(parsed, catalog=("F-LAMP", "F-LATCH")).context
+    c = scripted({"items": [item(function_id="F-LATCH")]})
+    result = propose_order_interpretation([parsed], context, c)
+    assert not result.assertions and not result.requirements and not c.attempts
+    assert "SOURCE_REPLAY_MISMATCH" in {i.code for i in result.issues}
