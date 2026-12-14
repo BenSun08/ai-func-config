@@ -9,8 +9,6 @@ from pydantic import Field, model_validator
 from busconfig.domain.contracts import (
     CandidateExclusion,
     CandidateSet,
-    CandidateSource,
-    ConfigRevision,
     ConfigRevisionId,
     Dependency,
     Digest,
@@ -38,7 +36,13 @@ from busconfig.domain.immutable import FrozenMap
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.knowledge.rule_contracts import effect_functions
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
-from busconfig.retrieval.evidence import OrderIndex, _build_order_evidence, _released_knowledge
+from busconfig.retrieval.evidence import (
+    OrderIndex,
+    _build_order_evidence,
+    _released_knowledge,
+    comparison_scopes,
+)
+from busconfig.retrieval.material import LibrarySources
 
 Policy = Literal["function", "row", "hybrid"]
 ROW_LIMIT = 20
@@ -84,6 +88,8 @@ class RowQuery(DomainModel):
     hits: tuple[RowHit, ...]
     matched_revision_count: Annotated[int, Field(ge=0)]
     search: SearchMetadata
+    resolved_owner: FunctionId | None = Field(default=None, exclude_if=lambda v: v is None)
+    identity_sources: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda v: not v)
 
 
 class DiscoveryTrace(VersionedModel):
@@ -102,10 +108,15 @@ class DiscoveryTrace(VersionedModel):
     raw_revision_ids: tuple[ConfigRevisionId, ...]
     expanded_revision_ids: tuple[ConfigRevisionId, ...]
     scores: FrozenMap[ConfigRevisionId, int]
+    explorations: FrozenMap[FunctionId, SearchMetadata] = Field(
+        default_factory=lambda: FrozenMap({}), exclude_if=lambda v: not v
+    )
 
     @property
     def complete(self) -> bool:
-        return all(q.search.complete for q in self.queries)
+        return all(q.search.complete for q in self.queries) and all(
+            search.complete for search in self.explorations.values()
+        )
 
 
 class FrontierEdge(DomainModel):
@@ -167,10 +178,7 @@ class CatalogIndex:
             d.attribute_code: d
             for d in (contents.attributes.definitions if contents and contents.attributes else ())
         }
-        library = contents.library if contents else None
-        self.document = library.document if library else None
-        self.blocks = {b.block_id: b for b in library.source_blocks} if library else {}
-        self.units = {u.config_revision_id: u for u in library.configurations} if library else {}
+        self.sources = LibrarySources(knowledge)
         self.rules = contents.rules.rules if contents and contents.rules else ()
         self.compositions = contents.compositions if contents else ()
         self.dependencies = defaultdict(list)
@@ -204,6 +212,10 @@ class CatalogIndex:
                 "behavior": config.behavior,
                 "applicability": config.applicability,
             }
+            if unit := self.sources.units.get(config.config_revision_id):
+                fields["function_preamble"] = " ".join(
+                    b.raw_text for b in self.sources.preambles[unit.function_heading_id]
+                )
             for key, value in config.attributes.items():
                 code = key.rsplit("/", 1)[-1]
                 definition = self.definitions.get(code)
@@ -278,18 +290,6 @@ class CatalogIndex:
             passes=tuple(passes),
         )
         return ranked[:limit], len(ranked), search
-
-    def source(self, revision: ConfigRevision) -> CandidateSource | None:
-        unit = self.units.get(revision.config_revision_id)
-        if unit is None or self.document is None:
-            return None
-        return CandidateSource(
-            config_revision_id=revision.config_revision_id,
-            document=self.document,
-            function_heading=self.blocks[unit.function_heading_id],
-            configuration_heading=self.blocks[unit.configuration_heading_id],
-            body=tuple(self.blocks[ref] for ref in revision.source_block_ids[1:]),
-        )
 
     def related_rules(self, function_ids) -> tuple[RuleRevision, ...]:
         rule_set = (
@@ -369,6 +369,8 @@ def _comparison(definition, order_state, order_value, attribute) -> tuple[int, s
 
 
 def _hard_incompatibilities(context, config, definitions):
+    if any(i.code in {"LINK_SCOPE_LIMIT", "PARSE_INCOMPLETE"} for i in context.issues):
+        return ()
     supported = {
         ref for e in context.excerpts if e.role == "SUPPORT" for ref in e.clause.assertion_ids
     }
@@ -413,25 +415,32 @@ def _hard_incompatibilities(context, config, definitions):
 
 
 def _open_comparisons(context, config, family_fields, definitions):
+    facts = {(fact.subject_id, fact.property): fact for fact in context.facts}
+    limits = {i.code for i in context.issues if i.code in {"LINK_SCOPE_LIMIT", "PARSE_INCOMPLETE"}}
+    ambiguous = {i.resolution_target for i in context.issues if i.code == "AMBIGUOUS_JOIN"}
     for code in family_fields:
         attribute = config.attributes.get(f"configuration/{code}")
-        facts = [f for f in context.facts if f.property == code]
-        if attribute is None:
-            reasons = {"CANDIDATE_MISSING"}
-        elif not facts:
-            reasons = {"ORDER_MISSING"}
-        else:
-            reasons = set()
-            for fact in facts:
+        for subject in comparison_scopes(context.instances, config.function_id):
+            reasons = limits.copy()
+            if subject in ambiguous:
+                reasons.add("AMBIGUOUS_JOIN")
+            if attribute is None:
+                reasons.add("CANDIDATE_MISSING")
+            if fact := facts.get((subject, code)):
                 sign, reason = _comparison(
                     definitions[code], fact.value_state, fact.value, attribute
                 )
                 if sign == 0:
                     reasons.add(reason)
-        for reason in sorted(reasons):
-            yield OpenComparison(
-                config_revision_id=config.config_revision_id, attribute=code, reason=reason
-            )
+            else:
+                reasons.add("ORDER_MISSING")
+            for reason in sorted(reasons):
+                yield OpenComparison(
+                    config_revision_id=config.config_revision_id,
+                    attribute=code,
+                    reason=reason,
+                    instance_id=subject,
+                )
 
 
 def retrieve_candidates(
@@ -514,7 +523,7 @@ def _retrieve_candidates(context: OrderEvidenceContext, index: CatalogIndex) -> 
         if retained
         else "NO_MATCH_FOUND",
         exclusions=tuple(exclusions),
-        sources=tuple(s for c in accounted if (s := index.source(c)) is not None),
+        sources=tuple(s for c in accounted if (s := index.sources.source(c)) is not None),
         rules=index.related_rules(owners),
         composition_templates=tuple(
             t for t in index.compositions if owners.intersection(t.participants)
@@ -547,6 +556,10 @@ def _row_contributions(order, catalog, clauses, revision):
             state, value = assertion.value_state, assertion.value
         attribute = revision.attributes.get(f"configuration/{assertion.property}")
         sign, reason = _comparison(definition, state, value, attribute)
+        if subject in order.uncertain:
+            sign, reason = 0, "AMBIGUOUS_JOIN"
+        elif order.owners.get(clause.subject_id) != {revision.function_id}:
+            sign, reason = 0, "OUT_OF_SCOPE"
         lineage = canonical_hash(
             (order.lineages[clause.subject_id], assertion.property, state, value)
         )
@@ -596,7 +609,15 @@ def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
         )
         blocks = tuple(order.blocks[ref] for ref in sorted({c.source_span.block_id for c in row}))
         # Unscoped observations get a disposition but cannot contribute current evidence.
-        exact_owners = owners if not competing[row_id] and len(owners) == 1 else set()
+        exact_owners = (
+            owners
+            if (
+                not competing[row_id]
+                and len(owners) == 1
+                and order.subject(row_id) not in order.uncertain
+            )
+            else set()
+        )
         broaden = policy == "hybrid" and not exact_owners
         ranked, matched_count, search = catalog.search(
             " ".join(c.raw_text for c in current),
@@ -620,7 +641,16 @@ def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
                     for c in current
                     for token, field in sorted(fields)
                     if token.casefold() in terms[c.clause_id]
-                    or (field == "exact_owner" and c.function_id == token)
+                    or (
+                        field == "exact_owner"
+                        and (
+                            c.function_id == token
+                            or (
+                                not c.function_id
+                                and order.functions.get(order.subject(row_id)) == token
+                            )
+                        )
+                    )
                 ),
                 contributions=_row_contributions(
                     order, catalog, clauses, catalog.revisions[revision_id]
@@ -633,6 +663,10 @@ def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
             trigger=trigger,
             instance_id=order.subject(row_id) if row[0].subject_id else None,
             competing_link_ids=tuple(sorted(competing[row_id])),
+            identity_sources=tuple(sorted(order.identity_sources[order.subject(row_id)])),
+            resolved_owner=next(iter(exact_owners), None)
+            if not any(c.clause_id in residuals for c in row)
+            else None,
             document=order.documents[blocks[0].document_id],
             clauses=clauses,
             blocks=blocks,
@@ -661,6 +695,13 @@ def discover_candidates(
         raise ValueError("Invalid discovery policy or row limit")
     index = OrderIndex(order)
     catalog = CatalogIndex(knowledge)
+    return _discover(index, catalog, policy, row_limit)
+
+
+def _discover(index, catalog, policy, row_limit):
+    order, knowledge = index.order, catalog.knowledge
+    if order.context and order.context.catalog_function_ids != knowledge.function_ids:
+        raise ValueError("Linked order catalog differs from the pinned knowledge catalog")
     excluded = {a.function_id for a in order.root_demands if a.demand_state == "NOT_REQUIRED"}
     required = {a.function_id for a in order.root_demands if a.demand_state == "REQUIRED"}
     observed = {owner for owners in index.owners.values() for owner in owners if len(owners) == 1}
@@ -669,6 +710,20 @@ def discover_candidates(
     contributions = defaultdict(dict)
     raw_ids = set()
     tentative = set()
+    explorations = {}
+    exploratory_ids = set()
+    if policy in {"function", "hybrid"}:
+        # Aggregate each unknown function once. Anonymous residuals remain in the
+        # inventory and get a separate row query only under row/hybrid discovery.
+        unknown = {d.function_id for d in order.residual_demands if d.function_id}
+        for owner in sorted(unknown - set(knowledge.function_ids)):
+            context = _build_order_evidence(index, Function(function_id=owner), knowledge)
+            leads = _retrieve_candidates(context, catalog)
+            explorations[owner] = leads.search
+            for revision in leads.candidates:
+                exploratory_ids.add(revision.config_revision_id)
+                if revision.function_id not in confirmed:
+                    tentative.add(revision.function_id)
     for query in queries:
         for hit in query.hits:
             raw_ids.add(hit.config_revision_id)
@@ -679,9 +734,11 @@ def discover_candidates(
                 values[contribution.lineage_id] = contribution.sign
             if hit.function_id not in confirmed:
                 tentative.add(hit.function_id)
-    expanded = raw_ids | {
-        c.config_revision_id for owner in confirmed for c in catalog.families[owner]
-    }
+    expanded = (
+        raw_ids
+        | exploratory_ids
+        | {c.config_revision_id for owner in confirmed for c in catalog.families[owner]}
+    )
     return DiscoveryTrace(
         order_snapshot_id=order.order_snapshot_id,
         order_content_hash=index.order_hash,
@@ -696,6 +753,7 @@ def discover_candidates(
         raw_revision_ids=tuple(sorted(raw_ids)),
         expanded_revision_ids=tuple(sorted(expanded)),
         scores={ref: sum(contributions[ref].values()) for ref in sorted(raw_ids)},
+        explorations=explorations,
     )
 
 
@@ -735,10 +793,13 @@ def expand_frontier(
     ):
         raise ValueError("Discovery trace belongs to a different order or knowledge snapshot")
     catalog = CatalogIndex(knowledge)
+    expected = _discover(index, catalog, discovery.policy, discovery.row_limit)
+    if canonical_hash(discovery) != canonical_hash(expected):
+        raise ValueError("Discovery trace does not replay against pinned inputs")
     result = {}
     confirmed = set(discovery.confirmed_function_ids)
     tentative = defaultdict(list)
-    for ref in discovery.raw_revision_ids:
+    for ref in discovery.expanded_revision_ids:
         revision = catalog.revisions[ref]
         if revision.function_id not in confirmed:
             tentative[revision.function_id].append(revision)
@@ -769,6 +830,9 @@ def expand_frontier(
         - {t.template_revision_id for t in catalog.compositions}
     )
     missing_functions = {ref for ref, candidates in result.items() if not candidates.candidates}
+    unresolved_limit = any(
+        not q.search.complete and q.resolved_owner not in confirmed for q in discovery.queries
+    ) or any(not search.complete for search in discovery.explorations.values())
     return RetrievalFrontier(
         order_snapshot_id=order.order_snapshot_id,
         knowledge_snapshot_id=knowledge.snapshot_id,
@@ -786,10 +850,10 @@ def expand_frontier(
             pending
             or missing_knowledge
             or missing_functions
-            or not discovery.complete
+            or unresolved_limit
             or any(not c.search.complete for c in result.values())
         ),
         budget_exhausted=bool(pending)
-        or not discovery.complete
+        or unresolved_limit
         or any(c.search.budget_exhausted for c in result.values()),
     )

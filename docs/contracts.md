@@ -376,3 +376,15 @@ records. The draft has a required unresolved function and no selection.
   "report_hash": "sha256:d19b92f1ea5d62bafd28ac97b1e2e18fd59ce43eedb45bc0949c68c9de6dceb4"
 }
 ```
+
+## Retrieval extension
+
+New known-family contexts carry a `family_hash` over full revision and native
+source projections, including effective function preambles. Each retrieved set
+adds a `material_hash` for its comparison and search records. Both hashes use
+the existing canonical encoding. Legacy data-only records remain readable.
+Regenerate T07 traces from the pinned sources before downstream use. An
+untrusted checksum cannot substitute for a trusted snapshot or input replay.
+Open comparisons carry the instance needing evidence. Identity sources reference
+the reviewed alias or completeness policy. The [retrieval guide](retrieval-baseline.md)
+describes completeness and discovery replay.

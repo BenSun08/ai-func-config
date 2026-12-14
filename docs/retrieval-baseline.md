@@ -99,3 +99,23 @@ The packet contained both call revisions. At a frontier limit of one function,
 exercises the same boundaries, opposing current source clauses, three copies
 of one observation, 112 known alternatives, and a 120-revision uncertain
 search. Run `uv run pytest tests/unit/test_retrieval.py -q`.
+
+## T07 review amendments
+
+The catalog used during interpretation must agree with the pinned inventory.
+A named residual function receives one aggregated lexical search with the
+20/100 limits under function and hybrid policies. Its search is recorded in
+`explorations`, separate from individual row queries. Unnamed residuals stay
+visible in the demand inventory. Row and hybrid modes retain individual hits.
+The frontier verifies every trace against its inputs. Raw shortlist truncation
+is recorded even for a fully enumerated known family. It blocks preparation
+when the mapping remains uncertain.
+
+Each device has its own missing fields. Ambiguous joins, link limits and
+incomplete parsing cannot justify an exclusion. Historical columns cannot add
+score and unrelated functions do not share signed contributions. An order
+block can show multiple functions' text while its individual requirements
+are scoped to their owners. The shared effective paragraphs between the
+function heading and first revision are indexed and retained in
+`CandidateSource.function_preamble`. The presence of a paragraph only proves
+its source, not automatic verification of its business meaning.

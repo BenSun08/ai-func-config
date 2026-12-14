@@ -14,10 +14,12 @@ from busconfig.domain.contracts import (
     OrderEvidenceContext,
     ValueState,
     XlsxLocator,
+    family_digest,
 )
-from busconfig.domain.order_sources import order_id
+from busconfig.domain.order_sources import LABEL_FIELDS, order_id
 from busconfig.domain.serialization import canonical_hash
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
+from busconfig.retrieval.material import LibrarySources
 
 
 class OrderIndex:
@@ -55,9 +57,37 @@ class OrderIndex:
                 owner = clause.function_id or self.functions.get(self.subject(key))
                 if owner:
                     self.owners[key].add(owner)
+        self.identity_sources = defaultdict(set)
         self.lineages = {}
         for subject, clauses in self.rows.items():
             canonical = self.subject(subject)
+            fields = {
+                self.assertions[ref].property: self.assertions[ref].value
+                for c in clauses
+                if c.statement_scope == "CURRENT_ORDER"
+                for ref in c.assertion_ids
+                if c.template_id == "native-field-v1"
+            }
+            if order.registry:
+                profile = self.documents[
+                    self.blocks[clauses[0].source_span.block_id].document_id
+                ].layout_profile
+                labels = {fields.get(key) for key in LABEL_FIELDS}
+                for alias in order.registry.aliases:
+                    if (
+                        alias.layout_profile == profile
+                        and alias.label in labels
+                        and alias.location == fields.get("Location")
+                        and alias.function_id == self.functions.get(canonical)
+                    ):
+                        self.identity_sources[canonical].add(alias.source_ref)
+                for policy in order.registry.completeness_policies:
+                    if (
+                        policy.layout_profile == profile
+                        and policy.subject in labels
+                        and policy.function_id == self.functions.get(canonical)
+                    ):
+                        self.identity_sources[canonical].add(policy.source_ref)
             # Copy grouping is deliberately conservative for scoring. Unlinked
             # identical observations share a scoring bucket without joining devices.
             if subject in self.canonical:
@@ -71,10 +101,12 @@ class OrderIndex:
                             c.raw_text.strip(),
                         )
                         for c in clauses
+                        if c.statement_scope == "CURRENT_ORDER"
                     )
                 )
         self.facts = {(f.subject_id, f.property): f for f in order.facts}
         self.conflict_evidence = set()
+        applicability = {a.function_id for a in order.root_demands if a.resolution == "CONFLICT"}
         for issue in order.issues:
             if issue.code != "SOURCE_CONFLICT":
                 continue
@@ -84,9 +116,27 @@ class OrderIndex:
             for ref in issue.evidence_ids:
                 if ref in self.clauses:
                     refs.discard(self.clauses[ref].source_span.block_id)
+                    refs.difference_update(self.clauses[ref].assertion_ids)
+                    # A behavior also implies demand. Its presence can conflict with
+                    # absence without its output assignment itself being disputed.
+                    if (
+                        issue.resolution_target in applicability
+                        and self.clauses[ref].kind == "BEHAVIOR"
+                    ):
+                        refs.discard(ref)
                 if ref in self.assertions:
                     refs.difference_update(self.assertions[ref].source_block_ids)
             self.conflict_evidence.update(refs)
+        self.uncertain = {
+            issue.resolution_target for issue in order.issues if issue.code == "AMBIGUOUS_JOIN"
+        }
+        for issue in order.issues:
+            if issue.code == "LINK_SCOPE_LIMIT":
+                self.uncertain.update(
+                    self.subject(c.subject_id)
+                    for c in order.clauses
+                    if c.source_span.block_id in issue.evidence_ids
+                )
 
     def subject(self, key):
         return self.canonical.get(key, key)
@@ -151,9 +201,17 @@ class OrderIndex:
         } - selected
         excerpts = sorted(
             (
-                self.excerpt(c, competing=key in competing)
+                self.excerpt(c, competing=key in competing or self.subject(key) in self.uncertain)
                 for key in selected | competing
                 for c in self.rows.get(key, ())
+                if c.function_id in (None, function_id)
+                and (
+                    not c.requirement_id
+                    or (
+                        key not in competing
+                        and (c.function_id or self.functions.get(self.subject(key))) == function_id
+                    )
+                )
             ),
             key=lambda e: e.clause.clause_id,
         )
@@ -212,10 +270,14 @@ def _build_order_evidence(
     evidence_ids = refs | block_ids | requirement_ids | subjects | {function_id}
     evidence_ids.update(e.clause.clause_id for e in excerpts)
     evidence_ids.update(f.fact_id for f in facts)
+    document_ids = {index.blocks[ref].document_id for ref in block_ids}
     issues = tuple(
         i
         for i in order.issues
-        if set(i.evidence_ids) & evidence_ids or i.resolution_target in evidence_ids
+        if set(i.evidence_ids) & evidence_ids
+        or i.resolution_target in evidence_ids
+        or i.scope in document_ids
+        and i.code == "PARSE_INCOMPLETE"
     )
     issue_ids = {i.issue_id for i in issues}
     clarifications = tuple(q for q in order.clarifications if q.issue_id in issue_ids)
@@ -225,23 +287,36 @@ def _build_order_evidence(
     for assessment in order.root_demands:
         if assessment.function_id == function_id:
             questions.update(assessment.unresolved_questions)
+    instances = tuple(i for i in order.instances if i.instance_id in subjects)
     for definition in _required_fields(function_id, knowledge):
-        matching = [f for f in facts if f.property == definition.attribute_code]
-        if not matching or any(
-            f.value_state not in {ValueState.KNOWN, ValueState.NOT_APPLICABLE} for f in matching
-        ):
-            questions.add(
-                f"Confirm {definition.attribute_code} for {function_id} "
-                f"(see {definition.order_evidence_hints})."
-            )
+        for subject in comparison_scopes(instances, function_id):
+            fact = index.facts.get((subject, definition.attribute_code))
+            if (
+                subject in index.uncertain
+                or not fact
+                or fact.value_state not in {ValueState.KNOWN, ValueState.NOT_APPLICABLE}
+            ):
+                questions.add(
+                    f"Confirm {definition.attribute_code} for {function_id} "
+                    f"{subject or '(unmapped device)'} (see {definition.order_evidence_hints})."
+                )
+    family_hash = None
+    if function_id in knowledge.function_ids:
+        sources = LibrarySources(knowledge)
+        family = tuple(c for c in knowledge.config_revisions if c.function_id == function_id)
+        family_hash = family_digest(family, (s for c in family if (s := sources.source(c))))
     return OrderEvidenceContext(
+        family_hash=family_hash,
         order_snapshot_id=order.order_snapshot_id,
         order_content_hash=index.order_hash,
         knowledge_snapshot_id=knowledge.snapshot_id,
         function_id=function_id,
         facts=facts,
         requirements=requirements,
-        instances=tuple(i for i in order.instances if i.instance_id in subjects),
+        instances=instances,
+        identity_sources=tuple(
+            sorted({ref for key in subjects for ref in index.identity_sources[key]})
+        ),
         links=links,
         unresolved_items=tuple(i for i in order.unresolved_items if i in issue_ids),
         issues=issues,
@@ -252,6 +327,11 @@ def _build_order_evidence(
         excerpts=excerpts,
         unanswered_questions=tuple(sorted(questions)),
     )
+
+
+def comparison_scopes(instances, function_id):
+    """A field on one device cannot supply a value for a distinct device."""
+    return tuple(i.instance_id for i in instances if i.function_id == function_id) or (None,)
 
 
 def build_comparison_packet(

@@ -1168,6 +1168,8 @@ class OrderEvidenceContext(LinkedOrder):
     bindings: tuple[SignalBinding, ...] = ()
     order_content_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
     excerpts: tuple[EvidenceExcerpt, ...] = Field(default=(), exclude_if=lambda v: not v)
+    identity_sources: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda v: not v)
+    family_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @property
     def context_hash(self) -> Digest:
@@ -1270,14 +1272,25 @@ class OpenComparison(DomainModel):
     config_revision_id: ConfigRevisionId
     attribute: Nonblank
     reason: Nonblank
+    instance_id: Identifier | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class CandidateSource(DomainModel):
     config_revision_id: ConfigRevisionId
     document: SourceDocument
     function_heading: SourceBlock
+    function_preamble: tuple[SourceBlock, ...] = Field(default=(), exclude_if=lambda v: not v)
     configuration_heading: SourceBlock
     body: tuple[SourceBlock, ...]
+
+
+def family_digest(revisions, sources):
+    return canonical_hash(
+        (
+            unique_sorted(tuple(revisions), "config_revision_id"),
+            unique_sorted(tuple(sources), "config_revision_id"),
+        )
+    )
 
 
 class CandidateSet(VersionedModel):
@@ -1294,6 +1307,7 @@ class CandidateSet(VersionedModel):
         default=(), exclude_if=lambda v: not v
     )
     open_comparisons: tuple[OpenComparison, ...] = Field(default=(), exclude_if=lambda v: not v)
+    material_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @field_validator("candidates")
     @classmethod
@@ -1318,10 +1332,20 @@ class CandidateSet(VersionedModel):
             )
         revisions = retained | excluded
         if self.search.passes and self.search.passes[0].method == "KNOWN_FAMILY":
-            if set(revisions) != set(self.search.searched_revision_ids):
+            if (
+                len(self.search.passes) != 1
+                or self.search.passes[0].limit is not None
+                or set(revisions) != set(self.search.searched_revision_ids)
+            ):
                 raise ValueError("Retrieval must account for the complete known family")
+            if len({r.function_id for r in revisions.values()}) > 1:
+                raise ValueError("Known family candidates must have one owner")
+            if self.outcome != ("KNOWN_FAMILY" if retained else "NO_MATCH_FOUND"):
+                raise ValueError("Candidate status disagrees with known family")
         elif self.outcome == "KNOWN_FAMILY" or excluded:
             raise ValueError("Known family results require a recorded family search")
+        elif bool(retained) != (self.outcome == "UNRESOLVED_MAPPING"):
+            raise ValueError("Candidate status disagrees with exploratory search")
         if any(item.config_revision_id not in retained for item in self.open_comparisons):
             raise ValueError("Open comparisons require a retained candidate")
         for source in unique_sorted(self.sources, "config_revision_id"):
@@ -1333,7 +1357,17 @@ class CandidateSet(VersionedModel):
                 )
             from busconfig.domain.invariants import validate_source_ids
 
-            validate_source_ids([source.document], [source.function_heading, *blocks])
+            validate_source_ids(
+                [source.document], [source.function_heading, *source.function_preamble, *blocks]
+            )
+            if any(b.effective_status != "CURRENT" for b in source.function_preamble):
+                raise ValueError("Candidate parent material is not effective")
+        # Bind the retrieved content as well as the context. Consumer replay against the
+        # trusted snapshot is still necessary, as a checksum alone cannot authenticate it.
+        expected = canonical_hash(self.model_dump(mode="json", exclude={"material_hash"}))
+        if self.material_hash is not None and self.material_hash != expected:
+            raise ValueError("Candidate material hash mismatch")
+        object.__setattr__(self, "material_hash", expected)
         return self
 
 
@@ -1386,6 +1420,23 @@ class EvidencePacket(VersionedModel):
         context_hash = self.context.context_hash
         if self.candidates.context_hash != context_hash:
             raise ValueError("Candidates belong to a different evidence context")
+        if self.context.family_hash is not None:
+            records = (
+                *self.candidates.candidates,
+                *(e.candidate for e in self.candidates.exclusions),
+            )
+            if family_digest(records, self.candidates.sources) != self.context.family_hash:
+                raise ValueError("Candidate definitions differ from the pinned family")
+        if (
+            self.candidates.search.passes
+            and self.candidates.search.passes[0].method == "KNOWN_FAMILY"
+        ):
+            family = (
+                *self.candidates.candidates,
+                *(e.candidate for e in self.candidates.exclusions),
+            )
+            if any(c.function_id != self.context.function_id for c in family):
+                raise ValueError("CONFIG_FUNCTION_MISMATCH")
         if (
             self.rules != self.candidates.rules
             or self.composition_templates != self.candidates.composition_templates
@@ -1395,6 +1446,7 @@ class EvidencePacket(VersionedModel):
         requirements = {r.requirement_id for r in self.context.requirements}
         order_evidence = (
             requirements
+            | set(self.context.identity_sources)
             | {b.block_id for b in self.context.source_blocks}
             | {a.assertion_id for a in self.context.assertions}
             | {f.fact_id for f in self.context.facts}
@@ -1407,7 +1459,11 @@ class EvidencePacket(VersionedModel):
         }
         candidates = {c.config_revision_id: c for c in self.candidates.candidates}
         parents = {
-            s.config_revision_id: s.function_heading.block_id for s in self.candidates.sources
+            s.config_revision_id: {
+                s.function_heading.block_id,
+                *(b.block_id for b in s.function_preamble),
+            }
+            for s in self.candidates.sources
         }
         for assessment in unique_sorted(self.assessments, "config_revision_id"):
             if (
@@ -1425,7 +1481,7 @@ class EvidencePacket(VersionedModel):
             evidence = order_evidence | rule_evidence | set(candidate.source_block_ids)
             evidence.update(ref for a in candidate.attributes.values() for ref in a.evidence_ids)
             if candidate.config_revision_id in parents:
-                evidence.add(parents[candidate.config_revision_id])
+                evidence.update(parents[candidate.config_revision_id])
             if any(not evidence.issuperset(check.evidence_ids) for check in assessment.checks):
                 raise ValueError("Candidate check references evidence outside its pinned context")
         return self

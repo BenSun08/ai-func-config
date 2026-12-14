@@ -2,10 +2,69 @@
 
 Design: Bus_Config_AI_Detailed_Design_EN_v3.md
 Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
-Current milestone: M1 (deterministic baseline)
-Current subtask: T07.1–T07.3 verified
-Verified date: 2026-12-08 (Asia/Shanghai)
-Next subtask: T08.1, compare engineering attributes
+## Persistent goal ledger
+
+The [implementation plan, §6](Bus_Config_AI_Implementation_Plan_EN_v1.md#6-detailed-implementation-tasks)
+defines scope, dependencies, tests and acceptance per subtask. This ledger records
+the state of those same tasks. Each range below includes all three subtasks unless
+split in the dated evidence. The next step is the first open subtask in dependency
+order. Unstarted gates have no results. Git subjects and the entries below identify
+each evidence commit. Local integration is distinct from remote CI or release.
+
+| Gate | Task and dependency | Status | Evidence or next action |
+| --- | --- | --- | --- |
+| M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
+| M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
+| M1 | T07 retrieval after T05–T06 | IN_REVIEW | 7c6ddd5 on main. Recheck R01–12 and the complete feature. |
+| M1 | T08 checks after T05–T07 | TODO | T08.1 typed differences |
+| M1 | T09 planning after T01–T08 | TODO | T09.1 preparation and native handoff |
+| M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
+| M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
+| M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
+| M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
+| M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
+| M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
+| M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
+| Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
+
+## Current execution
+
+### 2026-12-15 · Initial reconciliation and T07 review
+
+Started clean on local main at `7e6fbbc`, identical to the existing T07 branch.
+`git branch --no-merged main` was empty and `git worktree list` showed one checkout.
+All pre-existing branches and ignored outputs are retained. Review range
+`e9c0a3d..7e6fbbc` includes the existing T07 implementation and the goal text.
+Repair branch `codex/fix-t07-handoff`. This goal authorizes local review, commits
+and verified local integration only. No remote action.
+
+Unless specified, Python commands in this execution use
+`UV_CACHE_DIR=/private/tmp/busconfig-uv-cache uv run --offline --frozen`.
+`busconfig doctor` returned 0 with disabled inference, Python 3.12.1 and a writable
+data path. `pytest tests/unit/test_retrieval.py -q` passed 13. The three T01 files
+plus `tests/acceptance/test_anchor_integrity.py` passed 171. No existing CI workflow
+was found. PostgreSQL, Docker and a model server were absent from PATH at startup.
+The earlier T06 registry does not interpret the full Mica language. Extend the
+source-side grammar and released semantics before T09 native acceptance without
+changing the reference answers.
+
+### T07.1–3 · Reconcile evidence, catalog and frontier
+
+The starting suite passed 429 checks. [R01–R12](reviews/findings.md) each gained
+a regression before repair. The initial failing groups in
+`pytest tests/unit/test_retrieval.py -q -k ...` covered catalog and trace,
+instance scope and parents (7), rank and packet integrity (3), conflicts, aliases,
+unknown owners and material (4), and open scope and scoring (3). Corrected the R08
+probe to include the preamble, then reproduced the actual failure. The first
+repair left a shared-cell conflict (28/29). Scope the applicability dispute to
+its clause. An additional digest replacement test failed until the projected
+context pinned the family separately. Focused rerun passed 30. One overlapping
+suite observed a mid-edit import mismatch (29 failures). After edits stopped,
+`ruff check .`, `ruff format --check src synthetic evals tests`, `pytest tests -q
+--tb=short` (446 passed in 94.35s) and `git diff --check` passed. Awaiting
+independent replay and local integration. Next is T08.1.
+
+## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration
 

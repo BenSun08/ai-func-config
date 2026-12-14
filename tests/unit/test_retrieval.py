@@ -415,3 +415,314 @@ def test_blocked_knowledge_draft_cannot_supply_released_families(tmp_path, mica)
     order = link(interpret(source(tmp_path, "A", [row]), catalog=mica.function_ids))
     with pytest.raises(ValueError, match="KNOWLEDGE_PUBLICATION_BLOCKED"):
         discover_candidates(order, draft)
+
+
+@pytest.mark.parametrize("policy", ["function", "row", "hybrid"])
+def test_catalog_mismatch_cannot_drop_required_demand(tmp_path, mica, policy):
+    from busconfig.retrieval.candidates import discover_candidates
+
+    row = {"Item": "F-OTHER", "Control description": "FUNCTION F-OTHER REQUIRED"}
+    order = link(interpret(source(tmp_path, "DIFFERENT", [row]), catalog=("F-OTHER",)))
+    with pytest.raises(ValueError, match="catalog"):
+        discover_candidates(order, mica, policy=policy)
+
+
+def test_frontier_replays_public_trace_against_pinned_inputs(tmp_path, mica):
+    from busconfig.retrieval.candidates import DiscoveryTrace, discover_candidates, expand_frontier
+
+    row = {"Item": "F-CALL", "Control description": "FUNCTION F-CALL REQUIRED"}
+    order = link(interpret(source(tmp_path, "TRACE", [row]), catalog=mica.function_ids))
+    trace = discover_candidates(order, mica, policy="row")
+    replay = DiscoveryTrace.model_validate_json(trace.model_dump_json())
+    assert set(expand_frontier(order, mica, replay).candidate_sets) == {"F-CALL", "F-LAMP"}
+    for change in (
+        {"confirmed_function_ids": ()},
+        {"queries": ()},
+        {"raw_revision_ids": ("FOREIGN",)},
+        {"scores": {"SEND.1": 81}},
+    ):
+        with pytest.raises(ValueError, match="trace"):
+            expand_frontier(order, mica, replay.model_copy(update=change))
+
+
+def test_questions_and_open_comparisons_cover_each_instance(tmp_path, mica):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.candidates import retrieve_candidates
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    rows = [
+        {
+            "Item": "F-BEACON",
+            "Component ID": "B1",
+            "Control description": (
+                "FUNCTION F-BEACON REQUIRED\nSET mechanism = latching\nSET resets_on_clear = TRUE"
+            ),
+        },
+        {
+            "Item": "F-BEACON",
+            "Component ID": "B2",
+            "Control description": "FUNCTION F-BEACON REQUIRED",
+        },
+    ]
+    order = link(interpret(source(tmp_path, "SEPARATE", rows), catalog=mica.function_ids))
+    context = build_order_evidence(order, Function(function_id="F-BEACON"), mica)
+    b2 = next(f.subject_id for f in context.facts if f.value == "B2")
+    assert any(b2 in q and "mechanism" in q for q in context.unanswered_questions)
+    result = retrieve_candidates(context, mica)
+    assert {
+        (item.instance_id, item.attribute, item.reason)
+        for item in result.open_comparisons
+        if item.config_revision_id == "SHADE.1"
+    } == {(b2, "mechanism", "ORDER_MISSING"), (b2, "resets_on_clear", "ORDER_MISSING")}
+
+
+def test_parent_behavior_in_packet_and_lexical_index(tmp_path, mica):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.candidates import discover_candidates, retrieve_candidates
+    from busconfig.retrieval.evidence import build_comparison_packet, build_order_evidence
+
+    rows = [{"Item": "Marble", "Control description": "retrigger"}]
+    order = link(interpret(source(tmp_path, "PARENT", rows), catalog=mica.function_ids))
+    trace = discover_candidates(order, mica, policy="row")
+    assert set(trace.raw_revision_ids) == {"SEND.1", "STORE.1"}
+    ctx = build_order_evidence(order, Function(function_id="F-CALL"), mica)
+    packet = build_comparison_packet(ctx, retrieve_candidates(ctx, mica), [])
+    for unit in packet.candidates.sources:
+        [parent] = unit.function_preamble
+        assert "Holding the button does not retrigger it" in parent.raw_text
+        assert parent in mica.contents.library.source_blocks
+        assert parent.effective_status == "CURRENT"
+    assert len(packet.candidates.sources) == 2
+
+
+def test_different_explicit_demands_share_text_but_not_obligations(tmp_path, mica):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    raw = "FUNCTION F-CALL REQUIRED\nFUNCTION F-BEACON REQUIRED"
+    row = {"Item": "Marble", "Control description": raw}
+    order = link(interpret(source(tmp_path, "SHARED", [row]), catalog=mica.function_ids))
+    for owner in ("F-CALL", "F-BEACON"):
+        ctx = build_order_evidence(order, Function(function_id=owner), mica)
+        assert [r.action for r in ctx.requirements] == [f"Require {owner}"]
+        assert raw in {b.raw_text for b in ctx.source_blocks}
+        assert {
+            e.clause.function_id
+            for e in ctx.excerpts
+            if e.clause.kind == "DEMAND" and e.role == "SUPPORT"
+        } == {owner}
+
+
+def test_resolved_shortlist_limit_does_not_truncate_prepared_family(tmp_path, mica):
+    from busconfig.retrieval.candidates import discover_candidates, expand_frontier
+
+    row = {"Item": "F-CALL", "Control description": "FUNCTION F-CALL REQUIRED"}
+    order = link(interpret(source(tmp_path, "LIMIT", [row]), catalog=mica.function_ids))
+    trace = discover_candidates(order, mica, policy="row", row_limit=1)
+    assert not trace.complete
+    frontier = expand_frontier(order, mica, trace)
+    assert frontier.complete and not frontier.budget_exhausted
+    assert set(frontier.candidate_sets) == {"F-CALL", "F-LAMP"}
+    other = link(
+        interpret(
+            source(tmp_path, "UNMAPPED", [{"Item": "Blue", "Control description": "Call"}]),
+            catalog=mica.function_ids,
+        )
+    )
+    result = expand_frontier(
+        other, mica, discover_candidates(other, mica, policy="row", row_limit=1)
+    )
+    assert not result.complete and result.budget_exhausted
+
+
+def test_unresolved_copies_do_not_gain_score_from_historical_columns(tmp_path, mica):
+    from busconfig.retrieval.candidates import discover_candidates
+
+    rows = [
+        source(
+            tmp_path,
+            label,
+            [
+                {
+                    "Item": "F-BEACON",
+                    "Control description": "SET resets_on_clear = TRUE",
+                    "Old": label,
+                }
+            ],
+            scopes={
+                "CURRENT_ORDER": ("Item", "Control description"),
+                "HISTORICAL_REFERENCE": ("Old",),
+            },
+        )
+        for label in ("oldA", "oldB")
+    ]
+    order = link(interpret(*rows, catalog=mica.function_ids))
+    assert any(i.code == "AMBIGUOUS_JOIN" for i in order.issues)
+    trace = discover_candidates(order, mica, policy="row")
+    assert trace.scores["SHADE.1"] == trace.scores["GLINT.1"] == 0
+    assert {
+        item.reason for row in trace.queries for hit in row.hits for item in hit.contributions
+    } == {"AMBIGUOUS_JOIN"}
+    assert len(trace.queries) == 2
+
+
+def test_known_family_packet_rejects_changed_owners_missing_sources_and_false_status(
+    tmp_path, mica
+):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.candidates import retrieve_candidates
+    from busconfig.retrieval.evidence import build_comparison_packet, build_order_evidence
+
+    row = {"Item": "F-CALL", "Control description": "FUNCTION F-CALL REQUIRED"}
+    order = link(interpret(source(tmp_path, "SOURCE", [row]), catalog=mica.function_ids))
+    ctx = build_order_evidence(order, Function(function_id="F-CALL"), mica)
+    result = retrieve_candidates(ctx, mica)
+    send, store = result.candidates
+    for update in (
+        {"candidates": (send.model_copy(update={"function_id": "F-BEACON"}), store)},
+        {"sources": ()},
+        {"outcome": "NO_MATCH_FOUND"},
+    ):
+        with pytest.raises(ValueError):
+            build_comparison_packet(ctx, result.model_copy(update=update), [])
+    missing = result.sources[0].model_copy(update={"function_preamble": ()})
+    with pytest.raises(ValueError):
+        changed = result.model_copy(update={"sources": (missing, result.sources[1])})
+        build_comparison_packet(ctx, changed, [])
+
+
+def test_demand_conflict_does_not_taint_a_behavior_in_same_native_cell(tmp_path, mica):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    row = {
+        "Item": "F-BEACON",
+        "Control description": "FUNCTION F-BEACON REQUIRED\n"
+        "FUNCTION F-BEACON ABSENT\nWHEN BUTTON = TRUE THEN SET LAMP = FALSE",
+    }
+    order = link(
+        interpret(
+            source(tmp_path, "SAME", [row]),
+            catalog=mica.function_ids,
+            signal_ids=("BUTTON", "LAMP"),
+        )
+    )
+    ctx = build_order_evidence(order, Function(function_id="F-BEACON"), mica)
+    assert {e.role for e in ctx.excerpts if e.clause.kind == "DEMAND"} == {"CONTRARY"}
+    assert {e.role for e in ctx.excerpts if e.clause.kind == "BEHAVIOR"} == {"SUPPORT"}
+
+
+def test_alias_hits_retain_native_scope_and_review_source(tmp_path, mica):
+    from busconfig.domain.contracts import Function, ReviewedAlias
+    from busconfig.retrieval.candidates import discover_candidates
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    row = {"Item": "Znqq", "Location": "ZZ"}
+    alias = ReviewedAlias(
+        label="Znqq",
+        location="ZZ",
+        layout_profile="test-logic",
+        entity_id="Z",
+        function_id="F-BEACON",
+        reviewer="Fictional",
+        source_ref="ALIAS_1",
+    )
+    order = link(
+        interpret(source(tmp_path, "ALIAS", [row]), catalog=mica.function_ids), aliases=(alias,)
+    )
+    trace = discover_candidates(order, mica, policy="row")
+    [query] = trace.queries
+    assert query.hits and all(hit.matches for hit in query.hits)
+    assert all(
+        {m.clause_id for m in h.matches} == {c.clause_id for c in query.clauses} for h in query.hits
+    )
+    assert "ALIAS_1" in trace.model_dump_json()
+    ctx = build_order_evidence(order, Function(function_id="F-BEACON"), mica)
+    assert "ALIAS_1" in ctx.model_dump_json()
+
+
+def test_function_policy_explores_unknown_function_without_promoting_it(tmp_path, mica):
+    from busconfig.retrieval.candidates import discover_candidates, expand_frontier
+
+    rows = [{"Item": "F-X", "Control description": "FUNCTION F-X REQUIRED\nSEND.1"}]
+    order = link(interpret(source(tmp_path, "OUTSIDE", rows), catalog=mica.function_ids))
+    trace = discover_candidates(order, mica)
+    assert trace.tentative_function_ids and "F-CALL" in trace.tentative_function_ids
+    assert trace.confirmed_function_ids == () and trace.queries == ()
+    assert "SEND.1" in trace.expanded_revision_ids
+    assert [step.limit for step in trace.explorations["F-X"].passes] == [20, 100]
+    assert "SEND.1" in expand_frontier(order, mica, trace).tentative_revision_ids
+
+
+def test_link_scope_limit_disables_unsafe_hard_filters(tmp_path, mica):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.candidates import retrieve_candidates
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    rows = [
+        {
+            "Item": "F-BEACON",
+            "Control description": "FUNCTION F-BEACON REQUIRED\nSET resets_on_clear = "
+            + ("TRUE" if n else "FALSE"),
+        }
+        for n in range(129)
+    ]
+    order = link(interpret(source(tmp_path, "MANY", rows), catalog=mica.function_ids))
+    ctx = build_order_evidence(order, Function(function_id="F-BEACON"), mica)
+    assert any(i.code == "LINK_SCOPE_LIMIT" for i in ctx.issues)
+    candidates = retrieve_candidates(ctx, mica)
+    assert not candidates.exclusions
+    assert {c.config_revision_id for c in candidates.candidates} == {"GLINT.1", "SHADE.1"}
+    assert {
+        c.config_revision_id for c in candidates.open_comparisons if c.reason == "LINK_SCOPE_LIMIT"
+    } == {"GLINT.1", "SHADE.1"}
+
+
+def test_partial_document_blockers_reach_affected_context(tmp_path, mica):
+    from busconfig.domain.contracts import Function, LayoutProfile
+    from busconfig.ingest.xlsx_parser import parse_xlsx
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    row = {
+        "Item": "F-CALL",
+        "Control description": "FUNCTION F-CALL REQUIRED",
+        "Unexpected": "Important",
+    }
+    original = source(tmp_path, "PARTIAL", [row])
+    profile = LayoutProfile(
+        profile_id="test-logic",
+        role="logic",
+        sheet="logic",
+        preamble_rows=1,
+        required_headers={"CURRENT_ORDER": tuple(row)[:2]},
+    )
+    partial = parse_xlsx(original.document, profile)
+    order = link(interpret(partial, catalog=mica.function_ids))
+    ctx = build_order_evidence(order, Function(function_id="F-CALL"), mica)
+    assert any(i.code == "PARSE_INCOMPLETE" for i in ctx.issues)
+    assert set(i.issue_id for i in partial.issues) <= set(ctx.unresolved_items)
+
+
+def test_row_score_is_scoped_to_the_observed_function(tmp_path, mica):
+    from busconfig.retrieval.candidates import discover_candidates
+
+    rows = [{"Item": "F-CALL", "Control description": "SET mechanism = latching"}]
+    order = link(interpret(source(tmp_path, "LABEL", rows), catalog=mica.function_ids))
+    trace = discover_candidates(order, mica, policy="row")
+    assert trace.scores["SHADE.1"] == trace.scores["GLINT.1"] == 0
+
+
+def test_context_pins_released_family_even_if_candidate_digest_is_replaced(tmp_path, mica):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.candidates import retrieve_candidates
+    from busconfig.retrieval.evidence import build_comparison_packet, build_order_evidence
+
+    row = {"Item": "F-CALL", "Control description": "FUNCTION F-CALL REQUIRED"}
+    order = link(interpret(source(tmp_path, "REPIN", [row]), catalog=mica.function_ids))
+    ctx = build_order_evidence(order, Function(function_id="F-CALL"), mica)
+    result = retrieve_candidates(ctx, mica)
+    altered = result.candidates[0].model_copy(update={"behavior": "Altered behavior"})
+    for mutation in ({"sources": ()}, {"candidates": (altered, result.candidates[1])}):
+        with pytest.raises(ValueError, match="pinned family"):
+            changed = result.model_copy(update={"material_hash": None, **mutation})
+            build_comparison_packet(ctx, changed, [])
