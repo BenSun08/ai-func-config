@@ -539,3 +539,18 @@ time. No correctness problem or timeout was observed. T13.1 owns
 read-only connection reuse with a bound on connection count and the
 same event validation. This item concerns speed, outside the T12
 correctness gate.
+
+### T12 · Cumulative verdict on 00a196a
+
+**Approved for local integration** after independent verification of the
+five commits and 33 changed files in `245046b..00a196a`. The reviewer
+passed the five review files (68), 19 additional live database checks,
+three separate rule controls, 330 related cases, both Ruff checks and
+cumulative diff whitespace verification. Ten wiring combinations
+distinguished actual bindings from blank, slash, prior and planned
+fields. The independent rule trial activated and withdrew LIGHT.1.
+An unparsed worksheet prevented gap confirmation without any event.
+After a restart, an ordinary gap could be retried exactly once and
+cleared by correction before approval. R01–05 and C01–03 are closed.
+The C04 timing follow-up remains assigned to T13.1. The ledger now
+reflects all three cumulative corrections.

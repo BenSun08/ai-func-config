@@ -20,7 +20,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
-| M3 | T12 review after T09/T11 | IN_REVIEW | R01–05 and C01 repaired. Repeat independent review and full gate. |
+| M3 | T12 review after T09/T11 | VERIFIED | 00a196a approved after R01–05 and C01–03. C04 timing work scheduled for T13.1. |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
@@ -1015,6 +1015,18 @@ UI paths, retaining all evidence checks.
 
 Next, repeat the full gate and request a new verdict on the exact
 candidate before merging into local main.
+
+### T12 · Verified for local integration
+
+Independent cumulative approval covers `245046b..00a196a`, including
+eight closed [findings](reviews/findings.md). On clean `00a196a`,
+`ruff check .`, `ruff format --check src synthetic evals tests scripts`,
+`pytest tests -q --tb=short` (1,140 passed), `python -m scripts.check_artifacts`,
+`git diff --check` and `git diff --check 245046b..HEAD` passed.
+The review flow used actual isolated PostgreSQL transactions. Browser
+and HTTP authorization remain in T13 and workbook generation in T14.
+No remote CI or release. Next fast-forward the documentation gate and
+repeat the review checks on local main before T13.1.
 
 ## Historical record through T07 implementation
 
