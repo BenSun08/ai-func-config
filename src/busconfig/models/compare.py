@@ -53,7 +53,9 @@ def _finding(frame, revision, claim):
     try:
         checks = [
             check_behavior_member(frame.evidence, definition, requirement, c)
-            if len(c.requirement_ids) > 1 and c.method in {"TRUTH_TABLE", "EVENT_TRACE"}
+            if c.proven_failure
+            and len(c.requirement_ids) > 1
+            and c.method in {"TRUTH_TABLE", "EVENT_TRACE"}
             else c
             for c in checks
         ]

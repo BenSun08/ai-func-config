@@ -18,7 +18,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
-| M2 | T10 semantic assistance after M1 | IN_REVIEW | Cumulative T10-C01–06 and M2-INT-01–08 repairs complete. Verify new candidate and repeat both reviews. |
+| M2 | T10 semantic assistance after M1 | IN_REVIEW | Three real measurements, T10-C01–08 and M2-INT-01–08 repaired. Confirm cumulative gate. |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
@@ -696,6 +696,27 @@ regressions before repair. All 9 and the complete 60-test report file
 then passed with Ruff lint, format and diff checks. No reference outcomes
 or archived measurements changed. Next cumulative reviews and final M2
 verification.
+
+### T10 cumulative review · Joint pass and source vocabulary
+
+At clean `e51dfd3`, the full suite passed 985, plus lint, formatting,
+cumulative diff and artifact replay. Ran the same live three-arm command
+as T10.3e with fresh output `/private/tmp/bcfg.aE8HD1/m2-live3`.
+The CLI exited 0 after 172.45 s, the server shut down with exit 0 and
+no listener. `validate_report(require_live=True)`, `code_hash()`,
+`verify_replay` and pairwise `_stable` comparisons verified all 27 rows.
+See [the post-review check](model-endpoint.md#t10-post-review-live-check).
+Archived the exact three files as `evals/reports/m2-verification`.
+The `-k 'edited_m2_capture and verification'` check first failed, then
+all 7 capture-mutation cases passed after adding an independent pin.
+
+On a fresh archive, `pytest tests/unit/test_model_comparison.py tests/integration/test_model_comparison_report.py -q --tb=short -k 'joint_behavior_pass or new_source_reports or joint_behavior_failure'`
+initially failed 4/9. After C07 and C08, all 9 and then the two files
+plus `tests/unit/test_behavior.py` (122) passed. Archive artifact replay
+succeeded. Back in the checkout, repeated the 9 tests, then both
+T10.3e groups (64 and 168), `python -m scripts.check_artifacts` for
+all three captures, Ruff lint/format and diff checks. All passed.
+Next repeat cumulative review and full regression on a clean commit.
 
 ## Historical record through T07 implementation
 

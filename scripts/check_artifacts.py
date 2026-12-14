@@ -112,6 +112,9 @@ def verify_smoke(folder, knowledge_id):
 M2_CAPTURE = "sha256:e619136de15907bf716bb710045589f4b1ecf94c5b056db1c84d66ae8f59f226"
 
 
+M2_VERIFICATION = "sha256:0992519fbb986f5f4a6221241882bdceff04cc7e7d60ed2819425d622a4785ff"
+
+
 def verify_model_results(folder, replay):
     """A reviewed byte pin covers measurements. Reproduce deterministic controls separately."""
     from busconfig.domain.serialization import canonical_hash
@@ -126,6 +129,16 @@ def verify_model_results(folder, replay):
         or canonical_hash([hashlib.sha256(p.read_bytes()).hexdigest() for p in files]) != M2_CAPTURE
     ):
         raise ValueError("M2 capture differs from reviewed results")
+    extra = folder / "m2-verification"
+    verification_files = [extra / f"{part}.json" for part in ("manifest", "records", "summary")]
+    if (
+        any(p.is_symlink() or not p.is_file() for p in verification_files)
+        or canonical_hash([hashlib.sha256(p.read_bytes()).hexdigest() for p in verification_files])
+        != M2_VERIFICATION
+    ):
+        raise ValueError("M2 capture differs from the verification run")
+    verification = read_report(extra)
+    validate_report(verification, require_live=True)
     report = read_report(folder / "m2")
     validate_report(report, require_live=True)
     if replay is None:
@@ -136,6 +149,7 @@ def verify_model_results(folder, replay):
         with TemporaryDirectory() as temp:
             replay = run_cases(development_inputs(Path(temp)), Settings())
     verify_replay(report, replay)
+    verify_replay(verification, replay)
 
 
 def main():
@@ -143,7 +157,7 @@ def main():
     verify_smoke(Path("evals/reports/m1"), pin)
     print("Reproduced the native draft, paired cases, signed scores and recorded summary.")
     verify_model_results(Path("evals/reports"), None)
-    print("Checked both model captures and reproduced the offline controls.")
+    print("Checked all three model captures and reproduced the offline controls.")
 
 
 if __name__ == "__main__":

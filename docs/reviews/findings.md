@@ -366,3 +366,23 @@ replayed 54 decisions and requested two further fixes.
   rehashed report mutations now fail. The actual service texts cannot
   be recovered from redacted hashes. Independent capture pins still
   protect the original bytes.
+
+### Cumulative review of e51dfd3
+
+The M2 integration reviewer approved after 159 tests and independent
+native, adverse outcome and replay probes, including the reversed
+behavior cases. The T10 reviewer ran 223 tests, closed C01–C06 and
+M2-INT-07–08, and requested a further change. Both confirmed the
+previous fixes on isolated copies.
+
+- **T10-C07 P2, FIXED_AND_VERIFIED.** In
+  `models/compare.py:_finding`, a joint PASS check for material outputs
+  L and J had been broken apart. Each member then lacked the other
+  output. Recheck members only to explain a joint failure. Both the
+  exact two-output case and the control without a material output list
+  accept supported findings. Joint failures still veto support.
+- **T10-C08 P3, FIXED_AND_VERIFIED.** The new report validator could
+  admit invalid action vocabulary for source-side results. Restrict
+  these frozen cases to possible source labels and known functions.
+  Reject three impossible labels and retain three permitted but
+  incorrect labels for scoring. The previous byte pins were unaffected.

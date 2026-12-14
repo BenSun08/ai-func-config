@@ -296,9 +296,7 @@ def test_native_dictionary_exclusion_ignores_unclaimed_revision_conditions(load_
     assert c.report()["calls"] == 1
 
 
-def test_joint_behavior_failure_does_not_imply_each_requirement_fails(tmp_path):
-    from test_behavior import eq, inputs, rule, spec
-    from test_order_interpretation import interpret, link, source
+def behavior_knowledge(tmp_path, behavior):
 
     from busconfig.knowledge.snapshots import KnowledgeInputs, compile_knowledge
     from synthetic.renderers.demo import render_demo
@@ -307,11 +305,53 @@ def test_joint_behavior_failure_does_not_imply_each_requirement_fails(tmp_path):
     kb = tmp_path / "demo" / "knowledge"
     fields = json.loads((kb / "knowledge-inputs.json").read_bytes())
     unit = next(u for u in fields["engineering"]["revisions"] if u["config_revision_id"] == "INK.2")
-    behavior = spec(rule(eq("A"))).model_copy(update={"evidence_ids": tuple(unit["citations"])})
+    behavior = behavior.model_copy(update={"evidence_ids": tuple(unit["citations"])})
     unit["formal_behavior"] = behavior.model_dump(mode="json")
-    k = compile_knowledge(
+    return compile_knowledge(
         KnowledgeInputs.model_validate_json(canonical_json(fields)), directory=kb
     ).validated_snapshot()
+
+
+@pytest.mark.parametrize("material", [(), ("L", "J")])
+def test_joint_behavior_pass_covers_both_material_outputs(tmp_path, material):
+    from test_behavior import eq, inputs, rule, spec
+    from test_order_interpretation import interpret, link, source
+
+    from evals.runners.compare_models import _script
+
+    k = behavior_knowledge(tmp_path, spec(rule(eq("A"), "L"), rule(eq("B"), "J")))
+    text = (
+        "WHEN A = TRUE THEN SET L = TRUE\nWHEN B = TRUE THEN SET J = TRUE"
+        "\nSET socket = chalk\nSET while_enabled = TRUE"
+    )
+    p = source(tmp_path, "PASS", [{"Item": "F-TAG", "Control description": text}])
+    order = link(
+        interpret(
+            p,
+            catalog=k.function_ids,
+            signal_ids=("A", "B", "L", "J"),
+            behavior_domain=inputs(material_outputs=material),
+        )
+    )
+    packet = prepare_assessments(order, k).packets["F-TAG"]
+    good = next(a for a in packet.assessments if a.config_revision_id == "INK.2")
+    assert good.eligible and any(
+        len(c.requirement_ids) == 2 and c.outcome == "PASS" for c in good.checks
+    )
+    c = ModelClient(
+        Settings(model_mode="fake", model_context_window=50000, model_input_limit=50000),
+        fake=_script,
+    )
+    result = compare_with_model(packet, c, revision_id="INK.2")
+    assert result.recommendation == "SUPPORT"
+    assert len(result.findings) == 2 and {f.outcome for f in result.findings} == {"AGREEMENT"}
+
+
+def test_joint_behavior_failure_does_not_imply_each_requirement_fails(tmp_path):
+    from test_behavior import eq, inputs, rule, spec
+    from test_order_interpretation import interpret, link, source
+
+    k = behavior_knowledge(tmp_path, spec(rule(eq("A"))))
     text = "\n".join(f"WHEN {key} = TRUE THEN SET L = TRUE" for key in "AB")
     p = source(tmp_path, "ORDER", [{"Item": "F-TAG", "Control description": text}])
     order = link(

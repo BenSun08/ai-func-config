@@ -223,6 +223,7 @@ def test_real_m2_capture_is_integrity_pinned_and_replayed(recorded):
 @pytest.mark.parametrize(
     "asset",
     [
+        "m2-verification/records.json",
         "m2/summary.json",
         "m2/records.json",
         "m2/manifest.json",
@@ -238,6 +239,7 @@ def test_edited_m2_capture_rejected_before_replay(tmp_path, asset):
 
     root = PROJECT / "evals/reports"
     copytree(root / "m2", tmp_path / "m2")
+    copytree(root / "m2-verification", tmp_path / "m2-verification")
     copytree(root / "m2-v1", tmp_path / "m2-v1")
     copyfile(root / "m2-comparison.md", tmp_path / "m2-comparison.md")
     path = tmp_path / asset
@@ -444,3 +446,30 @@ def test_paired_capture_enforces_terminal_states_budget_and_comparison_inventory
     report["summary"] = summarize(report["records"])
     with pytest.raises(ValueError):
         validate_report(report, require_live=True)
+
+
+@pytest.mark.parametrize(
+    "case,advice,allowed",
+    [
+        ("fit", "APPROVE F-LEVEL", False),
+        ("fit", "REQUIRE F-INVENTED", False),
+        ("forward", "APPROVE", False),
+        ("vague", "CONTROL F-LEVEL", True),
+        ("unlocated", "rear", True),
+        ("fit", "EXCLUDE F-LEVEL", True),
+    ],
+)
+def test_new_source_reports_reject_impossible_actions_but_keep_wrong_advice(case, advice, allowed):
+    from evals.runners.model_results import read_report, summarize, validate_report
+
+    report = read_report(PROJECT / "evals/reports/m2")
+    row = next(r for r in report["records"] if r["mode"] == "http" and r["case"] == case)
+    row.update(validity="VALID", error=None, proposal_hash="sha256:" + "3" * 64, suggestion=advice)
+    row["telemetry"]["attempts"][0]["status"] = "VALID_PROPOSAL"
+    report["manifest"]["records_hash"] = canonical_hash(report["records"])
+    report["summary"] = summarize(report["records"])
+    if allowed:
+        assert validate_report(report, require_live=True)["http"]["incorrect_advice"] == 1
+    else:
+        with pytest.raises(ValueError):
+            validate_report(report, require_live=True)

@@ -18,6 +18,7 @@ from busconfig.models.extract import EXTRACT, LINK
 from busconfig.settings import Settings
 from busconfig.validation.candidate import VERSION as FIELD_VERSION
 from busconfig.validation.order import VERSION as ORDER_VERSION
+from synthetic.renderers.assistance import EXTRA
 
 ROOT = Path(__file__).resolve().parents[2]
 REF = ROOT / "evals/gold/semantic_dev.json"
@@ -422,7 +423,20 @@ def _paired_inventory(rows):
                 _check(set(suggestion) == set(baseline["suggestion"]))
         else:
             _check(row["packet_hash"] is None)
-            _check(suggestion is None or isinstance(suggestion, str) and suggestion.strip())
+            if suggestion is not None:
+                _check(row["validity"] == "VALID" and isinstance(suggestion, str))
+                # Check only the source-side wire vocabulary for the fixed
+                # development inputs. A permitted but wrong action still counts.
+                if row["stage"] == "extract":
+                    _check(
+                        suggestion
+                        in {
+                            f"{action} {EXTRA[name][1]}"
+                            for action in ("REQUIRE", "EXCLUDE", "CONTROL", "ATTRIBUTE")
+                        }
+                    )
+                else:
+                    _check(suggestion in {"front", "rear"})
         if row["mode"] == "http":
             actual = row["telemetry"]["attempts"]
             expected = control["telemetry"]["attempts"]

@@ -163,3 +163,28 @@ frozen inputs the initial live obligation inventory must match the scripted
 arm. A complete candidate comparison must use the full baseline candidate
 set and one of SUPPORT, REVIEW or REJECT for each option. A new experiment
 with another inventory needs its own predeclared protocol.
+
+For the two extraction cases, the possible nonempty labels are a named
+intent and the function printed on the source row. The two link cases
+can name a front or rear location. The result check deliberately admits
+a plausible but incorrect suggestion to the scoring step.
+
+### T10 post-review live check
+
+The [separate verification capture](../evals/reports/m2-verification)
+uses the v2 experiment on clean `e51dfd3`. The controls and real CPU
+endpoint reproduced all 27 case records after omitting fresh IDs and
+measured times. Seven requests used 12,512 input and 1,449 output tokens,
+including the one truncated response. Six other outputs failed semantic
+checks. Two cases were blocked before inference. All nine decisions
+matched the disabled arm and none of the eight ineligible orders became
+eligible. No useful live suggestions were measured. Keep inference
+disabled by default.
+
+The total CLI runtime was 172.45 seconds. HTTP-arm orders took 150.71
+seconds and the server's peak RSS was 887,451,648 bytes. Other tests ran
+on the same host, so these times are unsuitable for speed comparisons.
+The earlier measurements remain pinned to their original code and data.
+Changes after this check concern attribution of a successful multi-output
+behavior and validation of newly recorded labels. Neither changes these
+frozen requests. There is no new evidence of generalization.
