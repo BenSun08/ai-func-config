@@ -233,6 +233,26 @@ and a Python `load_published_snapshot` check produced the same local ID
 13 eligible revisions, 10 workbook definitions and 30 body-linked assertions.
 Next T09.1b, exact order-side semantics and aliases before planning.
 
+### T09.1b · Native order replay and scope
+
+`pytest tests/integration/test_native_demo.py -q --tb=short -x` first
+failed on the missing order entry point. A one-sided edit to an assertion
+was rejected by the linked contract. The stronger probe edits both the
+claim and resolved fact, then verifies native replay detects it. A focused
+`-k 'projected_clause or separate_complete or tampered_derived'` run found
+that only the first projected property was scored and the complete schedule
+was missing. All 31 demo tests passed after the changes.
+`pytest tests/unit/test_{order_interpretation,entity_linking,candidate_validation,composition,retrieval,identity_contracts,selection_contracts}.py tests/integration/test_xlsx_parser.py tests/integration/test_native_demo.py tests/acceptance/test_anchor_integrity.py -q --tb=short`
+passed 425. Ruff check and format (62 files), diff check passed.
+
+`python -m synthetic.renderers.demo --output runtime/persistent-m1/demo-b`
+and `cmp runtime/persistent-m1/demo{,-b}/knowledge/knowledge-inputs.json`
+succeeded. Loaded all 14 order folders against the existing release.
+Native replay succeeded for all. Single-row cutoff 1 kept only C/B/D on
+the three-table dial. Current disagreement and duplicate submitted
+choices remain explicit. The jointly driven lamp passed only with current
+interface evidence. Next T09.1c, potential preparation and rule context.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

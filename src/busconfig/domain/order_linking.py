@@ -309,12 +309,7 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
         and a.review_state != "REJECTED"
         and all(blocks[ref].effective_status == "CURRENT" for ref in a.source_block_ids)
     ]
-    derived_ids = {
-        ref
-        for c in order.clauses
-        if c.template_id in {"property-v1", "property-json-v1"}
-        for ref in c.assertion_ids
-    }
+    derived_ids = {ref for c in order.clauses if c.projects_values for ref in c.assertion_ids}
     native = [a for a in current if a.assertion_id not in derived_ids]
     observations, issues, disputed = {}, list(source_issues), set()
     for obs, identity_disputed in _observations(order, aliases, native):

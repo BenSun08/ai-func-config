@@ -13,6 +13,7 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.invariants import validate_source_ids
 from busconfig.domain.order_sources import NATIVE_FIELDS, clause_text, issue, order_id
+from busconfig.orders.mica import COLUMNS, parse_mica, projections
 from busconfig.orders.templates import REGISTRY_VERSION, parse_clause
 
 
@@ -24,6 +25,8 @@ def native_requirement(snapshot, clause_id, subject, refs, match):
         action = f"Set {behavior.output}"
     elif match.composition:
         action = f"Compose {match.composition.pattern}"
+    elif match.fields:
+        action = "Apply " + ", ".join(k for k, _ in match.fields)
     return Requirement(
         requirement_id=order_id("REQ", clause_id),
         order_snapshot_id=snapshot,
@@ -31,6 +34,7 @@ def native_requirement(snapshot, clause_id, subject, refs, match):
         condition=behavior.condition.model_dump_json() if behavior else "always",
         action=action,
         composition=match.composition,
+        property_keys=tuple(k for k, _ in match.fields),
         timing=f"{behavior.delay_ms} ms" if behavior and behavior.delay_ms is not None else None,
         source_assertion_ids=refs,
         extraction_status="CONFIRMED",
@@ -41,9 +45,14 @@ def native_requirement(snapshot, clause_id, subject, refs, match):
 def _ledger(result, context, signals, *, primary=None):
     if primary is None:
         primary = {a.source_block_ids[0]: a for a in result.assertions}
+    documents = (
+        result.source_documents if hasattr(result, "source_documents") else (result.document,)
+    )
+    profiles = {d.document_id: d.layout_profile for d in documents}
     clauses, derived, requirements, issues = [], [], [], []
     for block in result.source_blocks:
         native = primary.get(block.block_id)
+        profile = profiles[block.document_id] if context.language_profile == "mica-v1" else None
         scope = native.statement_scope if native else block.formatting.get("statement_scope")
         subject = native.subject_id if native else None
         for start, end, raw in clause_text(block, native):
@@ -61,6 +70,22 @@ def _ledger(result, context, signals, *, primary=None):
                 disposition, basis = "IRRELEVANT", "Blank value supplies no clause"
             elif scope in {"HISTORICAL_REFERENCE", "PLANNED_USE"}:
                 disposition, basis = "IRRELEVANT", f"{scope} supplies no current-order clause"
+            elif (
+                native
+                and scope == "CURRENT_ORDER"
+                and native.property in COLUMNS.get(profile, ())
+                and native.value_state != ValueState.NOT_APPLICABLE
+            ):
+                if native.value_state == ValueState.KNOWN:
+                    match = parse_mica(
+                        profile, native.property, raw, block.formatting.get("data_type")
+                    )
+                    if (
+                        not match
+                        and native.property == "Control description"
+                        and type(native.value) is str
+                    ):
+                        match = parse_clause(raw, signals)
             elif native and native.property in NATIVE_FIELDS:
                 disposition, kind, basis = "PARSED", "FACT", "Scoped native field"
                 template_id = "native-field-v1"
@@ -69,9 +94,13 @@ def _ledger(result, context, signals, *, primary=None):
             if match:
                 disposition, kind, basis = "PARSED", match.kind, "Registered controlled clause"
                 template_id = match.template_id
+                if match.fields:
+                    projected = projections(match, clause_id, subject, block.block_id, raw)
+                    derived.extend(projected)
+                    refs = tuple(a.assertion_id for a in projected)
                 if kind == "REFERENCE":
                     baseline_id = match.key
-                elif kind == "FACT":
+                elif kind == "FACT" and not match.fields:
                     assertion = SourceAssertion(
                         assertion_id=order_id("ASSERT", clause_id),
                         subject_id=subject,
@@ -85,7 +114,7 @@ def _ledger(result, context, signals, *, primary=None):
                     )
                     derived.append(assertion)
                     refs = (assertion.assertion_id,)
-                elif kind == "BEHAVIOR" or match.value is True:
+                elif kind == "BEHAVIOR" or kind == "DEMAND" and match.value is True:
                     requirement_id = order_id("REQ", clause_id)
                     requirements.append(
                         native_requirement(

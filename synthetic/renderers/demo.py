@@ -338,6 +338,52 @@ def _author(folder, world):
     path.write_text(json.dumps(inputs, indent=2) + "\n", encoding="utf-8")
 
 
+def _additional_orders(folder, world, inventory):
+    """Add one full fit schedule and a distinct cross-table disagreement."""
+    logic = {
+        "A": "Shelf light",
+        "B": "Use DIAL-A with a momentary contact. "
+        "While awake step 0/2/5/0, otherwise ignore presses.",
+    }
+    absent = ("Aisle and desk beacons", "Route tag", "Stop request", "Call lamp")
+    for name, revision, tables in (
+        (
+            "complete",
+            "Mica-full-r1",
+            {
+                "logic": [logic],
+                "trim": [{"A": label, "B": False, "D": "trim desk"} for label in absent],
+            },
+        ),
+        (
+            "E19",
+            "Mica-dispute-r1",
+            {
+                "logic": [logic],
+                "pins": [{"A": "Shelf dial", "B": "DIAL-B"}],
+            },
+        ),
+    ):
+        directory = folder / "orders" / name
+        directory.mkdir()
+        for role, cells in tables.items():
+            rows = {f"{role}-{i}": {"row": i, "cells": values} for i, values in enumerate(cells, 4)}
+            book, locations = fixtures.order_table(revision, role, world["tables"][role], rows)
+            path = directory / (role + ".xlsx")
+            fixtures.save_native(book, path)
+            inventory.append(
+                dict(
+                    path=path.relative_to(folder).as_posix(),
+                    role=role,
+                    business_revision=revision,
+                    layout_profile=f"mica-{role}-v1",
+                    sha256=_digest(path),
+                    **locations,
+                )
+            )
+    inventory.sort(key=lambda e: e["path"])
+
+
 def render_demo(output: Path):
     """Stage a fresh, separate demo. Never replace a historical bundle."""
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -349,6 +395,7 @@ def render_demo(output: Path):
         _, _, world = next(iter_order_inputs(fixtures.WORLDS))
         _author(folder / "knowledge", world)
         inventory = json.loads(manifest.read_bytes())
+        _additional_orders(folder, world, inventory["files"])
         for entry in inventory["files"]:
             path = folder / entry["path"]
             if _digest(path) != entry["sha256"]:

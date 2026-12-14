@@ -7,6 +7,7 @@ from busconfig.domain.invariants import source_block_id
 from busconfig.domain.order_sources import issue, order_id
 from busconfig.domain.serialization import canonical_json
 from busconfig.orders.interpreter import _ledger, native_requirement
+from busconfig.orders.mica import parse_mica, projections
 from busconfig.orders.templates import REGISTRY_VERSION, parse_clause
 
 
@@ -118,7 +119,7 @@ class NativeEvidence:
                 continue
             self.support.update(c.assertion_ids)
             self.block_support.add(b.block_id)
-            if c.requirement_id and (parsed := parse_clause(c.raw_text, self.signals)):
+            if c.requirement_id and (parsed := self._parse(c, b)):
                 if (
                     parsed.kind == "BEHAVIOR" or parsed.kind == "DEMAND" and parsed.value is True
                 ) and (parsed.kind == c.kind and parsed.template_id == c.template_id):
@@ -127,6 +128,16 @@ class NativeEvidence:
                     )
                     self.requirements[expected.requirement_id] = expected
         self.block_support.difference_update(blocked)
+
+    def _parse(self, c, b):
+        if (c.template_id or "").startswith("mica."):
+            return parse_mica(
+                self.documents[b.document_id].layout_profile,
+                b.formatting.get("header"),
+                c.raw_text,
+                b.formatting.get("data_type"),
+            )
+        return parse_clause(c.raw_text, self.signals)
 
     def _located(self, c, b):
         if (
@@ -151,6 +162,14 @@ class NativeEvidence:
             or a.value_state != ValueState.KNOWN
         ):
             return False
+        if c.projects_values and (c.template_id or "").startswith("mica."):
+            parsed = self._parse(c, b)
+            if not parsed or parsed.template_id != c.template_id or parsed.kind != c.kind:
+                return False
+            expected = projections(parsed, c.clause_id, c.subject_id, b.block_id, c.raw_text)
+            return tuple(x.assertion_id for x in expected) == c.assertion_ids and any(
+                canonical_json(a) == canonical_json(x) for x in expected
+            )
         if c.template_id in {"property-v1", "property-json-v1"}:
             parsed = parse_clause(c.raw_text, self.signals)
             return (

@@ -550,10 +550,13 @@ def _retrieve_candidates(context: OrderEvidenceContext, index: CatalogIndex) -> 
 
 def _row_contributions(order, catalog, clauses, revision):
     contributions = []
-    for clause in clauses:
-        if clause.statement_scope != "CURRENT_ORDER" or not clause.assertion_ids:
-            continue
-        assertion = order.assertions[clause.assertion_ids[0]]
+    observations = (
+        (clause, order.assertions[ref])
+        for clause in clauses
+        if clause.statement_scope == "CURRENT_ORDER"
+        for ref in clause.assertion_ids
+    )
+    for clause, assertion in observations:
         definition = catalog.definitions.get(assertion.property)
         if definition is None:
             continue

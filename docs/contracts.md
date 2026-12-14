@@ -443,3 +443,23 @@ effective parent material separately from `source_block_ids`. The
 and each port retain their own citations. Legacy snapshots omit the new
 fields. The [authoring contract](knowledge-authoring.md#reviewed-engineering-supplement)
 also defines `ONE_OF` on an enumerated property.
+
+### Native handoff to assessment preparation
+
+- `OrderContext.language_profile` selects an opt-in order language.
+  `ReviewedAlias.location` can explicitly be null for a location-free
+  layout. The Mica registry has exact scopes and named review references.
+- `Requirement.property_keys` records every obligatory typed comparison
+  from one span. The check includes that requirement and the actual device.
+  A missing reviewed definition is unresolved. `CompositionRequest.interface_property`
+  additionally requires a matching current, replayed interface fact.
+- `OrderContext.selection_sources` retains the separate submitted or
+  historical decision rows in native order. Each row maps to columns A–C
+  starting at row 2 of the recorded sheet. The versioned document carries
+  its byte hash. A historical parent also keeps its Decision sheet row 2,
+  including order, knowledge, root demand and active rules. It creates no
+  current choice. Duplicate submissions are detected before map conversion.
+  Submitted rows require independent review and have no authority to select.
+- The [native profile](source-language-templates.md#mica-native-profile)
+  supplements the original grammar. The original optional fields remain
+  absent from legacy serializations.

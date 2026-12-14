@@ -1,0 +1,273 @@
+"""Read one pinned Mica order without opening other orders or consulting answer data."""
+
+import json
+import re
+from collections.abc import Sequence
+from contextlib import closing
+from io import BytesIO
+from pathlib import Path
+
+from openpyxl import load_workbook
+
+from busconfig.domain.contracts import (
+    ArchiveLimits,
+    KnowledgeSnapshot,
+    LayoutProfile,
+    LinkedOrder,
+    OrderContext,
+    SelectionInput,
+    SelectionSource,
+    SourceDocument,
+)
+from busconfig.domain.invariants import SelectionInvariantError, validate_selection_rows
+from busconfig.domain.order_sources import issue, order_id
+from busconfig.domain.serialization import reject_duplicate_json_keys
+from busconfig.ingest.file_guard import read_guarded_archive
+from busconfig.ingest.xlsx_parser import PARSER_VERSION, check_worksheet_work, parse_xlsx
+from busconfig.orders.interpreter import interpret_order
+from busconfig.orders.linker import resolve_links
+from busconfig.orders.mica import reviewed_aliases
+
+# Pinned v1 layouts shipped with the wheel. Tests check the authoring YAML for drift.
+_COLUMNS = {
+    "pins": ("Device", "Current connection", "Loom note"),
+    "logic": ("Item", "Control description", "Reset on CLEAR"),
+    "switches": ("Component", "Mechanism", "Preferred lens", "Switch model"),
+    "trim": ("Component", "Fitted", "Socket", "Signed by"),
+}
+_EXTRA = {"parent-decision", "submission"}
+_ARCHIVE = ArchiveLimits()
+_DECISION = ("Revision", "Order", "Knowledge", "Scope", "Root demand", "Active rules")
+_HISTORY = ("Parent revision", "Function", "Historical selection")
+_SUBMITTED = ("Submission revision", "Function", "Submitted revision")
+
+
+def mica_layout(role):
+    headers = {"CURRENT_ORDER": _COLUMNS[role]}
+    if role == "pins":
+        headers.update(
+            HISTORICAL_REFERENCE=("Prior order connection",), PLANNED_USE=("Planned use",)
+        )
+    return LayoutProfile(
+        profile_id=f"mica-{role}-v1",
+        role=role,
+        sheet=role,
+        preamble_rows=1,
+        required_headers=headers,
+    )
+
+
+def _rows(sheet, headers):
+    if (
+        sheet.sheet_state != "visible"
+        or sheet.merged_cells.ranges
+        or sheet.max_column != len(headers)
+        or sheet.max_row < 2
+        or any(d.hidden for d in sheet.column_dimensions.values())
+        or any(d.hidden for d in sheet.row_dimensions.values())
+    ):
+        raise ValueError("Unsupported native decision layout")
+    values = []
+    for row in sheet.iter_rows():
+        if any(
+            c.data_type != "s"
+            or c.hyperlink
+            or c.comment
+            or type(c.value) is not str
+            or not c.value.strip()
+            for c in row
+        ):
+            raise ValueError("Only literal decision cells are supported")
+        values.append(tuple(c.value for c in row))
+    if values[0] != headers:
+        raise ValueError("Unexpected native decision headers")
+    return values[1:]
+
+
+def _selection_source(doc, book):
+    parent = doc.role == "parent-decision"
+    if set(book.sheetnames) != ({"Decision", "Selections"} if parent else {"Submission"}):
+        raise ValueError("Unexpected native decision worksheet")
+    meta = {}
+    if parent:
+        [record] = _rows(book["Decision"], _DECISION)
+        if record[0] != doc.business_revision or record[3] != "HISTORICAL_REFERENCE":
+            raise ValueError("Unpinned parent decision revision or scope")
+        rules = json.loads(record[5])
+        if not isinstance(rules, list):
+            raise ValueError("Expected parent rule IDs")
+        meta = dict(
+            parent_order=record[1],
+            parent_knowledge=record[2],
+            parent_demand=record[4],
+            parent_rules=tuple(rules),
+        )
+    sheet = "Selections" if parent else "Submission"
+    rows = _rows(book[sheet], _HISTORY if parent else _SUBMITTED)
+    if any(r[0] != doc.business_revision for r in rows):
+        raise ValueError("Mixed native decision revisions")
+    return SelectionSource(
+        document=doc,
+        sheet=sheet,
+        scope="HISTORICAL_REFERENCE" if parent else "SUBMITTED",
+        rows=tuple(SelectionInput(function_id=r[1], config_revision_id=r[2]) for r in rows),
+        **meta,
+    )
+
+
+def _parse(source):
+    if (
+        source.layout_profile != f"mica-{source.role}-v1"
+        or source.parser_version != PARSER_VERSION
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", source.business_revision)
+    ):
+        raise ValueError("Invalid native order revision or profile")
+    data = read_guarded_archive(source, _ARCHIVE)
+    check_worksheet_work(data, _ARCHIVE, dense_rows=True)
+    stable = source.model_copy(update={"original_path": source.role + ".xlsx"})
+    with closing(load_workbook(BytesIO(data), keep_links=False, data_only=False)) as book:
+        if source.role in _EXTRA:
+            return _selection_source(stable, book)
+        if source.role not in book.sheetnames:
+            raise ValueError("Missing declared worksheet")
+        sheet = book[source.role]
+        if sheet["A1"].value != f"{source.business_revision}  ·  {source.role}" or any(
+            cell.value is not None or cell.hyperlink or cell.comment for cell in sheet[1][1:]
+        ):
+            raise ValueError("Unexpected native title, revision or preamble")
+    # parse_xlsx rechecks the content hash before it consumes any bytes.
+    parsed = parse_xlsx(source, mica_layout(source.role))
+    return parsed.model_copy(update={"document": stable})
+
+
+def read_order_sources(
+    sources: Sequence[SourceDocument], knowledge: KnowledgeSnapshot
+) -> LinkedOrder:
+    """Accept explicit, pinned local files. Callers choose paths, never workbook contents."""
+    roles = {d.role for d in sources}
+    revisions = {d.business_revision for d in sources if d.role in _COLUMNS}
+    if (
+        not roles <= (_COLUMNS.keys() | _EXTRA)
+        or len(roles) != len(sources)
+        or len(revisions) != 1
+        or len({d.document_id for d in sources}) != len(sources)
+    ):
+        raise ValueError("Expected unique known roles and one business revision")
+    parsed, decisions = [], []
+    for source in sorted(sources, key=lambda d: d.role):
+        result = _parse(source)
+        if isinstance(result, SelectionSource):
+            decisions.append(result)
+        else:
+            parsed.append(result)
+    snapshot = order_id("ORDER", [p.document for p in parsed], decisions)
+    context = OrderContext(
+        order_snapshot_id=snapshot,
+        catalog_function_ids=knowledge.function_ids,
+        language_profile="mica-v1",
+        selection_sources=tuple(decisions),
+    )
+    order = interpret_order(parsed, context)
+    issues = list(order.issues)
+    for table in decisions:
+        try:
+            validate_selection_rows(list(table.rows))
+        except SelectionInvariantError as exc:
+            issues.append(
+                issue(
+                    exc.code,
+                    snapshot,
+                    exc.function_id,
+                    (table.document.document_id,),
+                    "Resolve duplicate selections in the original decision rows.",
+                )
+            )
+        else:
+            if table.scope == "SUBMITTED":
+                issues.append(
+                    issue(
+                        "SUBMISSION_REVIEW_REQUIRED",
+                        snapshot,
+                        table.document.document_id,
+                        (table.document.document_id,),
+                        "Review submitted choices independently before applying them.",
+                    )
+                )
+    order = order.model_copy(
+        update={
+            "issues": tuple(issues),
+            "unresolved_items": tuple(i.issue_id for i in issues if i.severity == "BLOCKING"),
+        }
+    )
+    return resolve_links(order, reviewed_aliases())
+
+
+def _inventory(directory):
+    if (
+        directory.parent.name != "orders"
+        or directory.is_symlink()
+        or directory.parent.is_symlink()
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", directory.name)
+    ):
+        raise ValueError("Expected a direct native order directory")
+    manifest = directory.parent.parent / "manifest.json"
+    if manifest.is_symlink() or not manifest.is_file():
+        raise ValueError("Expected a regular order inventory")
+    with manifest.open("rb") as stream:
+        data = stream.read(_ARCHIVE.max_file_bytes + 1)
+    if len(data) > _ARCHIVE.max_file_bytes:
+        raise ValueError("Inventory too large")
+    reject_duplicate_json_keys(data)
+    inventory = json.loads(data)
+    if not isinstance(inventory, dict) or not isinstance(inventory.get("files"), list):
+        raise ValueError("Invalid order inventory")
+    prefix = "orders/" + directory.name + "/"
+    records = {}
+    for entry in inventory["files"]:
+        if not isinstance(entry, dict) or type(entry.get("path")) is not str:
+            raise ValueError("Invalid file inventory record")
+        if not entry["path"].startswith(prefix):
+            continue
+        role = entry.get("role")
+        if (
+            type(role) is not str
+            or role not in (_COLUMNS.keys() | _EXTRA)
+            or role in records
+            or entry["path"] != prefix + role + ".xlsx"
+            or any(
+                type(entry.get(k)) is not str
+                for k in ("layout_profile", "business_revision", "sha256")
+            )
+        ):
+            raise ValueError("Unexpected inventory role, path or duplicate entry")
+        records[role] = entry
+    actual = list(directory.iterdir())
+    if {p.name for p in actual} != {role + ".xlsx" for role in records} or any(
+        p.is_symlink() or not p.is_file() for p in actual
+    ):
+        raise ValueError("Order inventory and native files differ")
+    return records
+
+
+def load_native_order(directory: Path, knowledge: KnowledgeSnapshot) -> LinkedOrder:
+    records = _inventory(directory)
+    revisions = {e["business_revision"] for r, e in records.items() if r in _COLUMNS}
+    sources = []
+    for role, entry in records.items():
+        if role in _EXTRA and (
+            entry.get("order_id") not in revisions
+            or (role == "parent-decision" and entry.get("scope") != "HISTORICAL_REFERENCE")
+        ):
+            raise ValueError("Mismatched parent or submission context")
+        sources.append(
+            SourceDocument(
+                document_id=order_id("DOC", role, entry["business_revision"], entry["sha256"]),
+                role=role,
+                business_revision=entry["business_revision"],
+                byte_hash="sha256:" + entry["sha256"],
+                parser_version=PARSER_VERSION,
+                layout_profile=entry["layout_profile"],
+                original_path=str(directory / (role + ".xlsx")),
+            )
+        )
+    return read_order_sources(sources, knowledge)

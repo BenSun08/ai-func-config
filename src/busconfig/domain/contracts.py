@@ -768,6 +768,7 @@ class CompositionRequest(DomainModel):
     clauses: Annotated[tuple[Identifier, ...], Field(min_length=1)]
     operating_domain: Nonblank
     interface_assumptions: Nonblank
+    interface_property: Identifier | None = Field(default=None, exclude_if=lambda v: v is None)
 
     _distinct = field_validator("clauses")(sorted_ids)
 
@@ -783,6 +784,9 @@ class Requirement(DomainModel):
     extraction_status: Literal["PROPOSED", "CONFIRMED", "UNRESOLVED"]
     behavior: OrderBehavior | None = Field(default=None, exclude_if=lambda v: v is None)
     composition: CompositionRequest | None = Field(default=None, exclude_if=lambda v: v is None)
+    property_keys: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda v: not v)
+
+    _properties = field_validator("property_keys")(sorted_ids)
 
 
 class OrderSnapshot(VersionedModel):
@@ -1051,7 +1055,24 @@ class SourceSpan(DomainModel):
     text_span: TextSpan
 
 
+class SelectionSource(DomainModel):
+    """A separate native decision table. Row i is the range A(i+2):C(i+2)."""
+
+    document: SourceDocument
+    sheet: Literal["Submission", "Selections"]
+    scope: Literal["SUBMITTED", "HISTORICAL_REFERENCE"]
+    rows: Annotated[tuple[SelectionInput, ...], Field(min_length=1)]
+    parent_order: Identifier | None = None
+    parent_knowledge: Identifier | None = None
+    parent_demand: Nonblank | None = None
+    parent_rules: tuple[Identifier, ...] = ()
+
+
 class OrderContext(VersionedModel):
+    language_profile: Literal["mica-v1"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    selection_sources: tuple[SelectionSource, ...] = Field(default=(), exclude_if=lambda v: not v)
     order_snapshot_id: OrderSnapshotId
     catalog_function_ids: tuple[FunctionId, ...]
     signal_ids: tuple[Identifier, ...] = ()
@@ -1075,7 +1096,7 @@ class OrderContext(VersionedModel):
 class ReviewedAlias(DomainModel):
     label: Nonblank
     layout_profile: Identifier
-    location: Nonblank
+    location: Nonblank | None
     entity_id: Identifier
     function_id: FunctionId
     reviewer: Nonblank
@@ -1122,6 +1143,12 @@ class SourceClause(DomainModel):
     requirement_id: Identifier | None = None
     function_id: FunctionId | None = None
     baseline_id: OrderSnapshotId | None = None
+
+    @property
+    def projects_values(self):
+        return self.template_id in {"property-v1", "property-json-v1"} or (
+            self.kind in {"FACT", "BEHAVIOR"} and (self.template_id or "").startswith("mica.")
+        )
 
 
 class ResidualDemand(DomainModel):
@@ -1196,12 +1223,7 @@ class OrderInterpretation(VersionedModel):
             raise ValueError("The clause ledger must account for every native source block")
         from busconfig.domain.order_sources import clause_text
 
-        derived = {
-            ref
-            for c in self.clauses
-            if c.template_id in {"property-v1", "property-json-v1"}
-            for ref in c.assertion_ids
-        }
+        derived = {ref for c in self.clauses if c.projects_values for ref in c.assertion_ids}
         native = {
             a.source_block_ids[0]: a for a in self.assertions if a.assertion_id not in derived
         }

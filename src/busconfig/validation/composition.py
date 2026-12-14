@@ -101,9 +101,20 @@ def _validate_scope(template, order, knowledge, requirements, selected):
     ):
         raise _Unknown("Request is not assigned to a required participant")
     context = _build_order_evidence(index, Function(function_id=owner), knowledge)
-    if req not in context.requirements or not NativeEvidence(context).verified(req):
+    native = NativeEvidence(context)
+    if req not in context.requirements or not native.verified(req):
         raise _Unknown("Unverified order-side composition request")
     request = req.composition
+    interface_refs = ()
+    if request.interface_property:
+        wire = index.facts.get((subject, request.interface_property))
+        if (
+            not wire
+            or wire.value != request.interface_assumptions
+            or not any(native.supports_fact(ref, wire) for ref in wire.assertion_ids)
+        ):
+            raise _Unknown("Missing current interface evidence")
+        interface_refs = wire.assertion_ids
     if set(request.clauses) != set(template.required_clauses):
         raise _Unknown("Unallocated or unmatched composition clause")
     if (
@@ -115,6 +126,7 @@ def _validate_scope(template, order, knowledge, requirements, selected):
         raise _Unknown("UNSUPPORTED_COMPOSITION: no reviewed trace")
     if not _within_budget(template):
         raise _Unknown("Composition trace budget exceeded")
+    return interface_refs
 
 
 def _within_budget(template):
@@ -413,7 +425,7 @@ def verify_composition(
     status = "PASS"
     scope = "Joint trace incomplete"
     try:
-        _validate_scope(template, order, knowledge, requirements, selected)
+        refs.update(_validate_scope(template, order, knowledge, requirements, selected))
         reference = _expected(template)
         drivers = _rules(template, selected)
         checks = tuple(_connection_checks(template, selected, requirements, drivers))

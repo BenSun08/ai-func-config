@@ -22,11 +22,12 @@ ZH = {"全部": "ALL", "任一": "ANY", "非": "NOT"}
 @dataclass(frozen=True)
 class Match:
     template_id: str
-    kind: Literal["DEMAND", "REFERENCE", "FACT", "BEHAVIOR"]
+    kind: Literal["DEMAND", "REFERENCE", "FACT", "BEHAVIOR", "CONTEXT"]
     key: str | None = None
     value: FactValue = None
     behavior: OrderBehavior | None = None
     composition: CompositionRequest | None = None
+    fields: tuple[tuple[str, FactValue], ...] = ()
 
 
 def _value(token):

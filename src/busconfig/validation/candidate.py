@@ -305,7 +305,7 @@ def check_candidate(
     explicit = {
         observations.claims[k].property
         for e in context.excerpts
-        if e.clause.template_id in {"property-v1", "property-json-v1"}
+        if e.clause.projects_values
         for k in e.clause.assertion_ids
     }
     offered = {key.removeprefix("configuration/") for key in candidate.attributes}
@@ -334,11 +334,26 @@ def check_candidate(
             )
         )
     behaviors = defaultdict(list)
+    obligations = defaultdict(set)
     for r in context.requirements:
         if not observations.native.verified(r):
             checks.append(
                 _scope_check(candidate, r.requirement_id, "REQUIREMENT_REPLAY_MISMATCH", r)
             )
+        elif r.extraction_status == "CONFIRMED" and r.property_keys and not r.composition:
+            subject = observations.native.subjects.get(r.scope, r.scope)
+            if subject not in scopes:
+                checks.append(_scope_check(candidate, r.requirement_id, "UNRESOLVED_DEVICE", r))
+                continue
+            for key in r.property_keys:
+                if key not in specs or specs[key].decision_role != "REQUIRED_CONDITION":
+                    checks.append(
+                        _scope_check(
+                            candidate, f"{r.requirement_id}/{key}", "UNCHECKED_REQUIREMENT", r
+                        )
+                    )
+                else:
+                    obligations[subject, key].add(r.requirement_id)
         elif r.extraction_status == "CONFIRMED" and r.behavior:
             subject = observations.native.subjects.get(r.scope, r.scope)
             if subject in scopes:
@@ -347,6 +362,11 @@ def check_candidate(
                 checks.append(_scope_check(candidate, r.requirement_id, "UNRESOLVED_DEVICE", r))
         elif r.extraction_status != "CONFIRMED" or r.action != f"Require {candidate.function_id}":
             checks.append(_scope_check(candidate, r.requirement_id, "UNVERIFIED_BEHAVIOR", r))
+    for position, check in enumerate(checks):
+        if check.method == "EXACT_FIELD" and check.operands:
+            ids = obligations.get((check.instance_id, check.operands.target))
+            if ids:
+                checks[position] = check.model_copy(update={"requirement_ids": tuple(sorted(ids))})
     for subject in scopes:
         checks.extend(
             _behavior_checks(context, candidate, behaviors[subject], observations.native, subject)

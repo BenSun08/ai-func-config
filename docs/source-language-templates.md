@@ -139,3 +139,41 @@ matches an entire clause. Each slot uses a case-sensitive identifier. Duplicate
 clauses are rejected. This records a requirement before consulting the template
 catalog. It gives no authority to select a configuration. See the
 [connected behavior contract](engineering-validation.md#connected-behavior).
+
+## Mica native profile
+
+`load_native_order(directory, knowledge)` reads one direct child of the
+bundle's `orders` directory. The inventory must list every file in that
+directory once. Each workbook must match its hash, role, layout and title
+revision. Paths from the inventory never select files outside that directory.
+`read_order_sources` accepts an explicit pinned list from a local caller.
+The content identity includes the document revisions and hashes, independent
+of the staging directory.
+
+`OrderContext.language_profile = "mica-v1"` enables the exact layout and
+surface forms in [mica.py](../src/busconfig/orders/mica.py). The ordinary
+controlled grammar remains available in the logic description column.
+Only a full registered line may supply fields. Each projected value retains
+its clause, native block and original text. The native assertion remains
+available separately. These rules never read configuration descriptions.
+
+| Column or statement | Order-side meaning |
+| --- | --- |
+| Current connection | A named binding, or the exact reviewed call interface |
+| Mechanism, Switch model | Installed mechanism and the PETAL/CREST dictionary observation. A disagreement retains both assertions. |
+| Preferred lens, Socket, Reset on CLEAR | A preference value, socket identity and a typed Boolean respectively |
+| Dial or Tide step | Ordered steps, awake behavior and, when explicitly present, asleep behavior |
+| Beacon controls | Group of two, contact mechanism where stated, and required reset |
+| Continuous illumination | Enabled-state behavior with no driver restriction |
+| Counter requests | Count once and permitted mode set. The connected request additionally needs the current interface and a released joint trace. |
+| Supply lamp | Independent steady supply requirement |
+| Reed collar | Recognized loom annotation. It contributes no hard field. |
+
+Unregistered sentences or suffixes remain unresolved. The alias registry
+requires exact label, profile and location. A null location matches only an
+absent location. In the separate synthetic fit schedule the trim desk signs
+one Boolean per covered component. A missing entry, slash, unsigned value
+or blank cannot close the corresponding negative demand. The extended
+`complete` example has four explicit exclusions. The original, narrower
+orders retain their undecided functions. The `E19` example places two
+different current bindings on the same reviewed component.

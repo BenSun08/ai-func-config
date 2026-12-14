@@ -1,0 +1,187 @@
+"""Mica order language v1. These rules see no catalog descriptions or candidates."""
+
+import re
+
+from busconfig.domain.contracts import (
+    AliasRegistry,
+    CompletenessPolicy,
+    CompositionRequest,
+    ReviewedAlias,
+    SourceAssertion,
+    ValueState,
+)
+from busconfig.domain.order_sources import order_id
+from busconfig.orders.templates import Match
+
+# A label is a reviewed identity only in the named layout with NO location column.
+# The endpoint labels below are two different physical keys under one function.
+_IDENTITIES = (
+    ("F-LEVEL", "SHELF", "Shelf light", ("logic", "trim")),
+    ("F-LEVEL", "SHELF", "Shelf dial", ("pins", "logic")),
+    ("F-LEVEL", "SHELF", "Shelf dial with petal cap", ("switches",)),
+    ("F-BEACON", "PAIR", "Aisle and desk beacons", ("logic", "pins", "trim")),
+    ("F-BEACON", "PAIR", "Beacon keys", ("switches", "logic")),
+    ("F-BEACON", "AISLE", "Aisle beacon at LOAM/K2.1", ("switches",)),
+    ("F-BEACON", "DESK", "Desk beacon at LOAM/K2.2", ("switches",)),
+    ("F-TAG", "TAG", "Route tag", ("logic", "trim")),
+    ("F-CALL", "BUTTON", "Call button and lamp", ("pins",)),
+    ("F-CALL", "BUTTON", "Stop request", ("logic", "trim")),
+    ("F-CALL", "BUTTON", "Counter change", ("logic",)),
+    ("F-LAMP", "LIGHT", "Call lamp", ("logic", "trim")),
+)
+_REVIEWER = "Fictional Mica wiring desk"
+
+
+def reviewed_aliases() -> AliasRegistry:
+    aliases = []
+    policies = []
+    for owner, device, label, roles in _IDENTITIES:
+        for role in roles:
+            aliases.append(
+                ReviewedAlias(
+                    layout_profile=f"mica-{role}-v1",
+                    location=None,
+                    label=label,
+                    function_id=owner,
+                    entity_id=f"MICA-{device}",
+                    reviewer=_REVIEWER,
+                    source_ref=f"MICA-ALIAS-{device}-{role}.1",
+                )
+            )
+        if "trim" in roles:
+            tag = device == "TAG"
+            policies.append(
+                CompletenessPolicy(
+                    policy_id="FIT.1" if tag else f"FIT-{device}.1",
+                    layout_profile="mica-trim-v1",
+                    subject=label,
+                    function_id=owner,
+                    signer="trim desk",
+                    reviewer=_REVIEWER,
+                    source_ref="MICA-FIT-SCHEDULE.1" if tag else f"MICA-FIT-{device}.1",
+                )
+            )
+    return AliasRegistry(aliases=tuple(aliases), completeness_policies=tuple(policies))
+
+
+INTERFACE = "BUTTON, NACRE/local-event-6, ACK and CALL-LIGHT"
+COLUMNS = {
+    "mica-logic-v1": {"Control description", "Reset on CLEAR"},
+    "mica-switches-v1": {"Mechanism", "Switch model", "Preferred lens"},
+    "mica-trim-v1": {"Socket"},
+    "mica-pins-v1": {"Current connection", "Loom note"},
+}
+
+
+def _rule(code, **values):
+    return Match(f"mica.{code}.1", "BEHAVIOR", fields=tuple(values.items()))
+
+
+def _property(key, value):
+    return Match(f"mica.{key}.1", "FACT", fields=((key, value),))
+
+
+_TEXT = {
+    "While asleep ignore it.": _rule("asleep", ignore_asleep=True),
+    "Set either beacon by momentary contact. Clear both when CLEAR rises.": _rule(
+        "pair", paired_beacons=True, mechanism="momentary", resets_on_clear=True
+    ),
+    "While the harness is powered a rising CLEAR must extinguish both beacons.": _rule(
+        "clear", paired_beacons=True, resets_on_clear=True
+    ),
+    "Illuminate continuously while enabled. Either driver technology is approved.": _rule(
+        "continuous", while_enabled=True
+    ),
+    "Count each press once. Local or announced counting is permitted.": _rule(
+        "count", count_once=True, mode=("local", "announced")
+    ),
+    "Keep lit whenever powered regardless of button or acknowledgement.": _rule(
+        "supply", steady_supply=True, input="supply"
+    ),
+    "Replace announced counting with local-only counting. Emit no pulse. "
+    "There is no separate lamp request.": _rule("local", count_once=True, mode=("local",)),
+    "Powered and initially idle, count on the press edge and light the lamp within 12 ms. "
+    "Hold until ACK, then clear within 12 ms. Input edges are at least 30 ms apart.": Match(
+        "mica.relay.1",
+        "BEHAVIOR",
+        fields=(("count_once", True), ("mode", ("announced",))),
+        composition=CompositionRequest(
+            pattern="COUNT_AND_LIGHT",
+            clauses=("count", "emit", "activate", "clear"),
+            operating_domain="Powered, initially idle. BUTTON and ACK rising edges occur at "
+            "least 30 ms apart.",
+            interface_assumptions=INTERFACE,
+            interface_property="call_interface",
+        ),
+    ),
+}
+_STEPS = r"([0-9]{1,3}(?:/[0-9]{1,3}){1,15})"
+
+
+def _description(raw):
+    if raw in _TEXT:
+        return _TEXT[raw]
+    if match := re.fullmatch(
+        r"Use (DIAL-[A-Z]) with a (momentary|latching) contact\. While awake step "
+        + _STEPS
+        + r", otherwise ignore presses\.",
+        raw,
+    ):
+        return _rule(
+            "dial",
+            binding=match[1],
+            mechanism=match[2],
+            sequence=tuple(map(int, match[3].split("/"))),
+            awake_step=True,
+            ignore_asleep=True,
+        )
+    if match := re.fullmatch(
+        r"Tide step\. While the gallery is awake advance through "
+        + _STEPS
+        + r", once per actuation\.",
+        raw,
+    ):
+        return _rule("awake", sequence=tuple(map(int, match[1].split("/"))), awake_step=True)
+    return None
+
+
+def parse_mica(profile, header, raw, data_type):
+    """Exact profile, data type and full-clause matching, including replay."""
+    if header not in COLUMNS.get(profile, ()) or len(raw) > 4096:
+        return None
+    if header == "Reset on CLEAR" and data_type == "b" and raw in {"True", "False"}:
+        return _property("resets_on_clear", raw == "True")
+    if data_type not in {"s", "inlineStr"}:
+        return None
+    if header == "Control description":
+        return _description(raw)
+    if header == "Loom note" and raw == "Reed collar":
+        return Match("mica.collar.1", "CONTEXT")
+    if header == "Current connection" and raw == INTERFACE:
+        return _property("call_interface", raw)
+    if header == "Mechanism" and raw in {"momentary", "latching"}:
+        return _rule("installed", mechanism=raw)
+    switches = {"PETAL": "momentary", "CREST": "latching"}
+    if header == "Switch model" and raw in switches:
+        return _property("mechanism", switches[raw])
+    names = {"Current connection": "binding", "Preferred lens": "lens", "Socket": "socket"}
+    if header in names and re.fullmatch(r"[A-Za-z0-9_.-]{1,96}", raw):
+        return _property(names[header], raw)
+    return None
+
+
+def projections(match, clause_id, subject, block_id, raw):
+    return tuple(
+        SourceAssertion(
+            assertion_id=order_id("ASSERT", clause_id, key),
+            subject_id=subject,
+            property=key,
+            source_block_ids=(block_id,),
+            statement_scope="CURRENT_ORDER",
+            value_state=ValueState.KNOWN,
+            value=value,
+            raw_text=raw,
+            origin="NATIVE_DOCUMENT",
+        )
+        for key, value in match.fields
+    )
