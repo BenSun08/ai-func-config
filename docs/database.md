@@ -153,3 +153,11 @@ for storage tests. Those drafts cannot establish an approval. An old
 snapshot with no active-context binding remains readable for historical
 inspection. Re-ingest and revalidate before using it as a current native
 input. An upgrade does not rewrite history to guess a context.
+
+The `baselines` key in an older, free-form context may contain ordinary
+metadata. Only a matching native context with structured snapshots and
+documents participates in baseline registration. Migration 003 preserves
+other values without conversion. For a development volume used with an
+unmerged migration candidate, keep the volume stopped and start a fresh
+Compose project using a distinct `-p` name. Never replace migration
+history in a populated volume.

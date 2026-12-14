@@ -440,3 +440,23 @@ review requested changes. Locations refer to that revision.
 | C03 P2, migration 001 lines 96–115 | Aggregation hid a repeated, identical configuration in the raw knowledge list. The retained snapshot could not reload. | Check cardinality against distinct non-null IDs before registration. A duplicate entry with recomputed hash and one set of membership rows fails directly in PostgreSQL. FIXED_AND_VERIFIED. |
 | C04 P3, recommendation, migration 002 lines 44–59 | Different snapshots could reuse a rule or template revision ID with different business meaning. The snapshot still distinguished them. | Chose stable meanings for bare version IDs too. Independently change a rule condition or template obligation in native source, recompile, and verify a conflict on the unchanged version identifier. FIXED_AND_VERIFIED. |
 | C05 P3, `docs/database.md:114–119` | The complete test command omitted new identity checks. | Included every database file and exercised the updated commands. FIXED_AND_VERIFIED. |
+
+### T11 · Reassessment of c114dc0
+
+All five database files passed (74) plus 131 cross-module cases.
+A separate reviewer exercised all six decision writes with missing
+evidence, report only or stale context. All 18 failed cleanly. Both
+upgrade paths registered 31/31 authoring sources. Contradictory authoring
+IDs, baselines and duplicated configurations rolled back with SQLSTATE
+23505, 23505 and 23514. No remaining R01–04 or C01–05 failures.
+
+**T11-C06 · P2 · FIXED_AND_VERIFIED**. At migration 003 lines 30–36 and
+63–65, `json_array_elements` interpreted a free-form `baselines` key as
+a list. For example, `false` in a valid 002 snapshot prevented the
+upgrade and raised SQLSTATE 22023 on new inserts too. Reproduced both
+cases. Recognize the native context, check each array and require the
+document structure. The regression in `test_input_bindings.py` retains
+scalar and nested metadata, distinguishes false, zero, null and blank,
+and checks typed backfill and rollback. A later migration alone would
+never run on the affected installations. The earlier trial checksum was
+confined to an isolated, unpublished feature database.

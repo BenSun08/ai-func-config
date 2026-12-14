@@ -28,12 +28,25 @@ RETURNS TABLE (space text, name text, digest text) LANGUAGE sql STABLE AS $$
     ), knowledge AS MATERIALIZED (
         SELECT body->'contents' AS k FROM doc WHERE storage='knowledge_snapshot'
     ), inputs AS (
-        SELECT body->'context' AS ctx FROM doc WHERE storage='order_snapshot'
+        -- Before the native ledger pin, callers could store arbitrary metadata,
+        -- including an unrelated field called baselines. Only recognize the
+        -- typed OrderContext belonging to this exact snapshot.
+        SELECT body->'context' AS ctx FROM doc
+         WHERE storage='order_snapshot'
+           AND body->'context'->>'order_snapshot_id'=body->>'snapshot_id'
+           AND json_typeof(body->'context'->'catalog_function_ids')='array'
         UNION ALL
         SELECT body->'order'->'context' FROM doc WHERE storage='decision_evidence'
     ), historical AS (
-        SELECT d FROM inputs, json_array_elements(ctx->'baselines') AS b,
-              json_array_elements(b->'documents') AS d
+        SELECT d FROM inputs,
+             json_array_elements(CASE WHEN json_typeof(ctx->'baselines')='array'
+                                      THEN ctx->'baselines' END) AS b,
+             json_array_elements(CASE WHEN json_typeof(b->'documents')='array'
+                                      THEN b->'documents' END) AS d
+         WHERE b::jsonb ?& ARRAY['snapshot_id','order_id','input_generation','context']
+           AND json_typeof(d->'document_id')='string'
+           AND d::jsonb ?& ARRAY['document_id','role','business_revision','byte_hash',
+                                  'original_path','layout_profile','parser_version']
     )
     SELECT * FROM base_bindings(storage, raw)
     UNION ALL

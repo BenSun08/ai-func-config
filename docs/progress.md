@@ -19,7 +19,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
-| M3 | T11 persistence after T09 | IN_REVIEW | R01–04 and C01–05 addressed. Repeat cumulative review and full gate. |
+| M3 | T11 persistence after T09 | IN_REVIEW | R01–04 and C01–06 addressed. Repeat cumulative review and full gate. |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
@@ -868,6 +868,26 @@ examples. That test passed and the complete database command from
 the guide passed 74. Ruff lint, formatting and diff checks passed.
 Next repeat cumulative independent review and regression on a clean
 commit.
+
+### T11 cumulative review · Free-form metadata during upgrade
+
+At clean `c114dc0`, 1,068 tests passed. Reproduced C06 on a fresh archive
+with `python -B -m pytest -p no:cacheprovider tests/integration/test_input_bindings.py -q --tb=short -k 'opaque_baseline or upgrade_preserves_typed'`.
+Two failed with PostgreSQL 22023 on abstract contexts and two passed on
+typed baselines. The unreleased 003 must handle the earlier inputs before
+the next migration can run. Adjusted that candidate directly. Preserved the
+first trial installation in its own stopped volume and started a fresh one
+with `docker compose -p busconfig-dev-v2 --env-file .env.dev.local -f deploy/compose.dev.yaml up -d --wait db`.
+Neither recorded checksums nor old data were changed.
+
+The same four tests passed, including metadata with similar header names.
+The five-file command in [database.md](database.md) passed 78.
+`busconfig db migrate` applied all three on the fresh volume, then
+reported all current. Final 003 SHA-256 is `4b31ccf819cb1248ec32f7c9c9a67e610f88e84159fafc7b17b52610d9f29006`. Wheel installation
+and checksum inspection passed. Ruff flagged I001 in the upgrade test.
+`ruff check --fix tests/integration/test_input_bindings.py` separated the
+imports. Lint, formatting and diff checks then passed.
+Next repeat cumulative independent review and the clean feature gate.
 
 ## Historical record through T07 implementation
 

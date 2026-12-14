@@ -292,3 +292,101 @@ def test_native_input_requires_proof_to_verify_context(db, release, load_case):
         repo.commit_revision(mutation(), result.decision, report=result.validation)
     assert repo.state("MICA-37").working_revision_id is None
     assert repo.prior(mutation()) is None
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+def test_opaque_baseline_metadata_is_not_a_source(monkeypatch, load_case, legacy):
+    from busconfig.persistence import migrate as runner
+    from tests.postgres import isolated_schema
+
+    files = runner.migrations()
+    with isolated_schema(apply=False) as db:
+        with monkeypatch.context() as patch:
+            patch.setattr(runner, "migrations", lambda: files[:2] if legacy else files)
+            runner.migrate(db)
+        repo = PostgresRepository(db)
+        order = load_case("complete")
+        opaque = order.source_documents[0].model_copy(update={"document_id": "plain-metadata"})
+        values = (
+            False,
+            None,
+            0,
+            "",
+            {},
+            [{"documents": 0}],
+            [{"documents": [{"document_id": "unrelated"}]}],
+            [{"documents": [opaque.model_dump(mode="json")]}],
+        )
+        stored = []
+        for ix, value in enumerate(values):
+            item = snapshot(order=f"order-{ix}").model_copy(
+                update={
+                    "documents": order.source_documents if legacy else (),
+                    "context": {"baselines": value, "operator_status": None},
+                }
+            )
+            repo.create(item, "reviewer", "start")
+            stored.append(item)
+        # Even metadata which resembles an order header need not have typed
+        # baseline documents. No arbitrary nested key should break an upgrade.
+        for ix, value in enumerate(values):
+            item = snapshot(order=f"similar-{ix}").model_copy(
+                update={
+                    "context": {
+                        "baselines": value,
+                        "order_snapshot_id": "S0",
+                        "catalog_function_ids": (),
+                    }
+                }
+            )
+            repo.create(item, "reviewer", "start")
+            stored.append(item)
+        runner.migrate(db)
+        assert not runner.migrate(db)
+        for item in stored:
+            assert canonical_json(repo.snapshot(item.order_id, 0)) == canonical_json(item)
+        with db.connect() as connection:
+            assert not connection.execute(
+                "SELECT 1 FROM identity_binding WHERE identifier IN ('unrelated','plain-metadata')"
+            ).fetchall()
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_upgrade_preserves_typed_baseline_checks(monkeypatch, load_case, changed):
+    from psycopg.errors import UniqueViolation
+
+    from busconfig.persistence import migrate as runner
+    from tests.postgres import isolated_schema
+
+    files = runner.migrations()
+    with isolated_schema(apply=False) as db:
+        with monkeypatch.context() as patch:
+            patch.setattr(runner, "migrations", lambda: files[:2])
+            runner.migrate(db)
+        repo = PostgresRepository(db)
+        order = with_baseline(load_case("complete"), changed)
+        old = order.context.baselines[0]
+        if not changed:
+            unique = old.documents[0].model_copy(update={"document_id": "historical-only"})
+            old = old.model_copy(update={"documents": (unique,)})
+        context = order.context.model_copy(update={"baselines": (old,)})
+        # Simulate the 002 API accepting a caller's typed context before the ledger pin.
+        item = input_snapshot("original", 0, order).model_copy(
+            update={"context": context.model_dump(mode="json")}
+        )
+        repo.create(item, "reviewer", "start")
+        if changed:
+            with pytest.raises(UniqueViolation):
+                runner.migrate(db)
+            with db.connect() as connection:
+                assert (
+                    connection.execute("SELECT count(*) AS n FROM schema_migration").fetchone()["n"]
+                    == 2
+                )
+        else:
+            runner.migrate(db)
+            with db.connect() as connection:
+                assert connection.execute(
+                    "SELECT 1 FROM identity_binding WHERE identifier='historical-only'"
+                ).fetchone()
+        assert repo.snapshot("original", 0) == item
