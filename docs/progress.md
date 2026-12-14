@@ -637,6 +637,16 @@ registry and replaying the resolver from source issues only. With the
 additional linked-order variant, `pytest tests/unit/test_model_sources.py tests/unit/test_entity_linking.py -q --tb=short` passed 53, then 54 after adding planned-use scope. Ruff lint, formatting and diff check passed.
 Next close M2-INT-01 and M2-INT-02 for evaluation integrity.
 
+### M2 review repairs · Preserve adverse results and check telemetry
+
+`pytest tests/integration/test_model_comparison_report.py -k 'paired_regressions or inconsistent_measurements' -q --tb=short`
+first failed 20. All 20 passed after repair. The repeated two T10 groups
+passed 64 and 117, followed by successful artifact replay, lint, format
+and diff checks. Added an actual scripted retry and repair trace and
+ran the same selection with `or real_client_retry` (21 passed), then the
+complete report file (51 passed). See [M2-INT-01 and 02](reviews/findings.md).
+Next align explicit function IDs and preserve non-scalar cell evidence.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

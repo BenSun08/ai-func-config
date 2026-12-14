@@ -138,3 +138,21 @@ independently, including the new location corroboration rule in
 outcomes. This measures the combined changes on development inputs.
 It does not provide an untouched estimate or isolate the effect of each
 prompt change.
+
+### Reading an adverse comparison
+
+The writer checks record completeness, usage and identity before saving
+the three files. The command then applies the strict decision gate.
+A measured incorrect acceptance or a changed decision therefore returns
+exit 3 with the evidence left in its fresh output directory. A malformed
+capture can fail before writing. Use `validate_report` for acceptance and
+`verify_replay` with new controls for reproduction. A saved directory or
+a valid records digest alone does not indicate a passing comparison.
+
+Each order uses its own budget. Requests and attempts have globally
+distinct identities within a capture. A retry or schema repair continues
+its previous request, while a split has a new request with a subset of
+the full obligations. Test this with the scripted client. Provider usage
+stays unknown when the service does not report it. Unsent attempts and
+scripted requests have no provider counters. Baseline and serial attempts
+must fit inside wall time, allowing for per-interval rounding.

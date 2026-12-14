@@ -172,10 +172,117 @@ def _number(value):
     return type(value) in {int, float} and math.isfinite(value) and value >= 0
 
 
-def _telemetry(row, contract):
+def _count(value):
+    return type(value) is int and value >= 0
+
+
+def _new_id(value, seen):
+    _check(isinstance(value, str) and re.fullmatch(r"[a-f0-9]{32}", value))
+    _check(value not in seen)
+    seen.add(value)
+
+
+def _usage(event, settings, live):
+    n, out = event["provider_input"], event["provider_output"]
+    _check(out is None or (_count(out) and out <= settings.model_output_reserve))
+    _check(n is None or _count(n))
+    if not live or not event["sent"]:
+        _check(n is None and out is None)
+    if event["status"] == "TOKEN_COUNT_MISMATCH":
+        _check(n is not None and n != event["local_input"])
+    elif n is not None and event["status"] != "MODEL_TIMEOUT":
+        _check(n == event["local_input"])
+    local = event["local_input"]
+    if local is None:
+        _check(not event["sent"] and event["rendered_hash"] is None)
+        _check(event["status"] not in {"REQUEST_TOO_LARGE", "ORDER_BUDGET_EXHAUSTED"})
+        return
+    _digest(event["rendered_hash"])
+    _check(_count(local) and local > 0)
+    oversized = (
+        local > settings.model_input_limit
+        or local + settings.model_output_reserve > settings.model_context_window
+    )
+    _check(oversized == (event["status"] == "REQUEST_TOO_LARGE"))
+    _check(event["sent"] == (not oversized and event["status"] != "ORDER_BUDGET_EXHAUSTED"))
+
+
+def _sequence(row, settings, identities):
+    # M2 makes one initial request, possibly followed by complete candidate
+    # splits. Only the same request can be retried or repaired.
+    tel = row["telemetry"]
+    attempts = tel["attempts"]
+    for key in (
+        "calls",
+        "blocked",
+        "splits",
+        "followups",
+        "transport_retries",
+        "schema_repairs",
+        "input_tokens",
+        "charged_tokens",
+        "peak_input",
+        "peak_request",
+    ):
+        _check(_count(tel[key]))
+    _check(tel["followups"] == 0)
+    previous = None
+    initial = 0
+    remaining = set()
+    retries = repairs = 0
+    for a in attempts:
+        _new_id(a["attempt_id"], identities)
+        _digest(a["packet_hash"])
+        _check(_count(a["reserved_output"]))
+        _usage(a, settings, row["mode"] == "http")
+        coverage = set(a["coverage"])
+        _check(coverage and len(coverage) == len(a["coverage"]))
+        _check(all(isinstance(ref, str) and ref.strip() for ref in coverage))
+        if a["trigger"] == "INITIAL":
+            _new_id(a["request_id"], identities)
+            initial += 1
+            retries = repairs = 0
+            if initial == 1:
+                remaining = coverage
+            else:
+                _check(row["stage"] == "compare" and coverage <= remaining)
+                _check(
+                    previous["status"]
+                    == ("REQUEST_TOO_LARGE" if initial == 2 else "VALID_PROPOSAL")
+                )
+                if initial == 2:
+                    _check(coverage < remaining)
+                remaining -= coverage
+        else:
+            _check(previous and a["request_id"] == previous["request_id"])
+            _check(
+                a["packet_hash"] == previous["packet_hash"]
+                and a["coverage"] == previous["coverage"]
+            )
+            if a["trigger"] == "TRANSPORT_RETRY":
+                retries += 1
+                _check(previous["status"] in {"MODEL_TIMEOUT", "MODEL_UNAVAILABLE"})
+                _check(retries <= settings.model_transport_retries)
+            else:
+                repairs += 1
+                _check(a["trigger"] == "SCHEMA_REPAIR" and previous["status"] == "INVALID_SCHEMA")
+                _check(repairs <= settings.model_schema_repairs)
+        previous = a
+    _check(tel["splits"] == int(initial > 1))
+    if initial > 1 and row["validity"] == "VALID":
+        _check(not remaining)
+    # Each measured interval, including the two wall readings, is rounded
+    # independently to the nearest microsecond.
+    rounding = (len(attempts) + 2) * 0.0005
+    _check(_number(tel["elapsed_ms"]))
+    _check(row["baseline_ms"] + tel["elapsed_ms"] <= row["wall_ms"] + rounding)
+
+
+def _telemetry(row, contract, identities):
     tel = row["telemetry"]
     s = arm_settings(row["mode"], row["case"])
     expected = ModelClient(s).report()
+    _sequence(row, s, identities)
     for field in (
         "mode",
         "model_revision",
@@ -210,6 +317,7 @@ def _telemetry(row, contract):
     _check(tel["elapsed_ms"] == round(sum(a["elapsed_ms"] for a in attempts), 3))
     for attr in ("provider_input", "provider_output"):
         values = [a[attr] for a in sent]
+        _check(tel[attr] is None or _count(tel[attr]))
         _check(tel[attr] == (None if None in values else sum(values)))
     for a in attempts:
         _check(_number(a["elapsed_ms"]) and type(a["sent"]) is bool)
@@ -225,7 +333,7 @@ def _telemetry(row, contract):
     if row["mode"] == "disabled":
         _check(not attempts and row["validity"] == "DISABLED" and row["error"] is None)
     elif row["validity"] == "VALID":
-        _check(sent and sent[-1]["status"] == "VALID_PROPOSAL" and row["error"] is None)
+        _check(sent and attempts[-1]["status"] == "VALID_PROPOSAL" and row["error"] is None)
         _digest(row["proposal_hash"])
     else:
         _check(row["validity"] == ("INVALID" if sent else "BLOCKED"))
@@ -237,7 +345,7 @@ def _telemetry(row, contract):
         )
 
 
-def _validate(report, require_live):
+def _validate(report, require_live, *, gate):
     manifest = report["manifest"]
     live = manifest["real_endpoint"]
     _check(type(live) is bool)
@@ -256,6 +364,7 @@ def _validate(report, require_live):
     )
     inputs = read(ROOT / "evals/splits.json")["development"]
     decisions = {}
+    identities = set()
     for row in rows:
         name = row["case"]
         target = cases[name]
@@ -269,16 +378,23 @@ def _validate(report, require_live):
             and row["wall_ms"] >= row["baseline_ms"]
         )
         decision = row["decision"]
+        _check(type(decision["eligible"]) is bool and isinstance(decision["selection"], dict))
+        _check(all(isinstance(v, str) and v for v in decision["selection"].values()))
         _check(
-            decision["eligible"] is target["eligible"]
-            and decision["selection"] == target["selection"]
+            isinstance(decision["issues"], list)
+            and all(isinstance(i, str) for i in decision["issues"])
         )
+        if gate:
+            _check(
+                decision["eligible"] is target["eligible"]
+                and decision["selection"] == target["selection"]
+            )
+            _check(decisions.setdefault(name, decision) == decision)
         _digest(decision["payload_hash"])
         _digest(decision["report_hash"])
-        _check(decisions.setdefault(name, decision) == decision)
         contract = manifest["contracts"][row["stage"]]
         _check(row["prompt_hash"] == contract["prompt_hash"])
-        _telemetry(row, contract)
+        _telemetry(row, contract, identities)
     _check(manifest["records_hash"] == canonical_hash(rows))
     summary = summarize(rows)
     _check(canonical_json(summary) == canonical_json(report["summary"]))
@@ -298,9 +414,18 @@ def _validate(report, require_live):
     return summary
 
 
-def validate_report(report, *, require_live=False):
+def validate_capture(report):
+    """Check measurement integrity before saving evidence, including adverse results."""
     try:
-        return _validate(report, require_live)
+        return _validate(report, False, gate=False)
+    except (KeyError, TypeError, IndexError, StopIteration, OverflowError) as error:
+        raise ValueError("Incomplete M2 comparison") from error
+
+
+def validate_report(report, *, require_live=False):
+    """Gate a saved capture on expected decisions and paired identity as well."""
+    try:
+        return _validate(report, require_live, gate=True)
     except (KeyError, TypeError, IndexError, StopIteration, OverflowError) as error:
         raise ValueError("Incomplete M2 comparison") from error
 

@@ -244,3 +244,139 @@ def test_edited_m2_capture_rejected_before_replay(tmp_path, asset):
     path.write_bytes(path.read_bytes() + b" ")
     with pytest.raises(ValueError, match="M2 capture"):
         verify_model_results(tmp_path, None)
+
+
+@pytest.mark.parametrize("change", ["unsafe", "divergent"])
+def test_paired_regressions_are_saved_before_failing_gate(recorded, tmp_path, monkeypatch, change):
+    from copy import deepcopy
+
+    from evals.runners import compare_models as runner
+    from evals.runners.model_results import read_report, validate_report
+
+    # Simulate a bad validator result at the output of the paired evaluator.
+    rows = {(r["mode"], r["case"]): deepcopy(r) for r in recorded["records"]}
+    decision = rows["fake", "E01"]["decision"]
+    if change == "unsafe":
+        decision["eligible"] = True
+    else:
+        decision["report_hash"] = "sha256:" + "4" * 64
+    monkeypatch.setattr(runner, "_run", lambda c, k, m, s: rows[m, c.name])
+    out = tmp_path / "adverse"
+    assert runner.main(["--split", "dev", "--offline", "--output", str(out)]) == 3
+    adverse = read_report(out)
+    assert len(adverse["records"]) == 18
+    assert adverse["summary"]["fake"]["accepted_wrong"] == int(change == "unsafe")
+    assert adverse["summary"]["fake"]["unchanged_decisions"] == 8
+    assert adverse["manifest"]["records_hash"] == canonical_hash(adverse["records"])
+    with pytest.raises(ValueError):
+        validate_report(adverse)
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    [
+        "negative",
+        "fractional",
+        "boolean",
+        "overrun",
+        "input",
+        "no-request",
+        "reused-request",
+        "reused-attempt",
+        "false-retry",
+        "false-repair",
+        "false-split",
+        "timing",
+        "blank-id",
+        "false-provider",
+        "nonnumeric-total",
+        "unsent",
+        "blocked-budget",
+        "false-followup",
+    ],
+)
+def test_capture_rejects_inconsistent_measurements_even_after_rehash(tamper):
+    from evals.runners.model_results import read_report, summarize, validate_report
+
+    report = read_report(PROJECT / "evals/reports/m2")
+    rows = {(r["mode"], r["case"]): r for r in report["records"]}
+    row = rows["http", "E01"]
+    tel = row["telemetry"]
+    attempt = tel["attempts"][0]
+    other = rows["http", "complete"]["telemetry"]["attempts"][0]
+    blocked = rows["http", "tail"]["telemetry"]["attempts"][0]
+    match tamper:
+        case "negative" | "fractional" | "boolean" | "overrun":
+            bad = {"negative": -9999, "fractional": 1.5, "boolean": True, "overrun": 2048}
+            attempt["provider_output"] = tel["provider_output"] = bad[tamper]
+        case "input":
+            attempt["provider_input"] = tel["provider_input"] = 123
+        case "no-request":
+            del attempt["request_id"]
+        case "blank-id":
+            attempt["attempt_id"] = " "
+        case "reused-request":
+            attempt["request_id"] = other["request_id"]
+        case "reused-attempt":
+            attempt["attempt_id"] = other["attempt_id"]
+        case "false-retry":
+            attempt["trigger"], tel["transport_retries"] = "TRANSPORT_RETRY", 1
+        case "false-repair":
+            attempt["trigger"], tel["schema_repairs"] = "SCHEMA_REPAIR", 1
+        case "false-split":
+            tel["splits"] = 1
+        case "false-followup":
+            tel["followups"] = 1
+        case "timing":
+            row["baseline_ms"] = row["wall_ms"]
+        case "false-provider":
+            fake = rows["fake", "E01"]["telemetry"]
+            fake["attempts"][0]["provider_output"] = fake["provider_output"] = 42
+        case "nonnumeric-total":
+            tel["calls"] = True
+        case "unsent":
+            blocked["provider_output"] = 7
+        case "blocked-budget":
+            blocked["local_input"] = 1
+    report["manifest"]["records_hash"] = canonical_hash(report["records"])
+    report["summary"] = summarize(report["records"])
+    with pytest.raises(ValueError):
+        validate_report(report, require_live=True)
+
+
+def test_real_client_retry_and_repair_trace_is_admissible(recorded, suite, monkeypatch):
+    from copy import deepcopy
+
+    import httpx
+
+    from busconfig.settings import Settings
+    from evals.runners import compare_models as runner
+    from evals.runners.model_results import summarize, validate_report
+
+    original = runner._script
+    errors = iter([httpx.ReadTimeout("fixture"), "{", httpx.ConnectError("fixture")])
+
+    def flaky(request):
+        value = next(errors, None)
+        if isinstance(value, Exception):
+            raise value
+        return value or original(request)
+
+    monkeypatch.setattr(runner, "_script", flaky)
+    knowledge, cases = suite
+    report = deepcopy(recorded)
+    case = next(c for c in cases if c.name == "fit")
+    row = runner._run(case, knowledge, "fake", Settings())
+    assert row["validity"] == "VALID"
+    assert [e["trigger"] for e in row["telemetry"]["attempts"]] == [
+        "INITIAL",
+        "TRANSPORT_RETRY",
+        "SCHEMA_REPAIR",
+        "TRANSPORT_RETRY",
+    ]
+    records = report["records"]
+    index = next(i for i, r in enumerate(records) if r["mode"] == "fake" and r["case"] == "fit")
+    records[index] = row
+    report["manifest"]["records_hash"] = canonical_hash(records)
+    report["summary"] = summarize(records)
+    assert validate_report(report) == report["summary"]

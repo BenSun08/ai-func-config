@@ -18,6 +18,7 @@ from evals.runners.model_results import (
     arm_settings,
     experiment,
     summarize,
+    validate_capture,
     validate_report,
 )
 from evals.runners.semantic_inputs import development_inputs
@@ -196,7 +197,7 @@ def run_cases(suite, settings, *, log=False):
                 )
     manifest["records_hash"] = canonical_hash(rows)
     report = dict(manifest=manifest, records=rows, summary=summarize(rows))
-    validate_report(report)
+    validate_capture(report)
     return report
 
 

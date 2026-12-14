@@ -272,3 +272,20 @@ changes a decision or grants approval. Require another full review.
   on both linked and interpreted inputs. A changed assertion could supply
   a location or a function absent from its quoted native cell. The fix
   in `3c2e137` now has additional linked-input and planned-use regressions.
+
+### M2 · Measurement integrity at 59b9115
+
+- **M2-INT-01 P2, FIXED_AND_VERIFIED.** A paired eligibility regression
+  was counted but discarded by `compare_models.py:run_cases` before
+  writing the case rows. Separate structural validation from the strict
+  decision gate. Save complete adverse observations first, then fail the
+  CLI. Both simulated false eligibility and a changed report preserve all
+  18 offline rows and return exit 3. No changes to the quality gate.
+- **M2-INT-02 P2, FIXED_AND_VERIFIED.** `model_results.py:_telemetry`
+  trusted impossible provider counts, missing or reused IDs, orphan
+  retries and overlapping serial times in a rehashed new report.
+  Enforce integer counts, provider bounds, budget and ordered request
+  checks including splits, and reconcile measured intervals. Eighteen
+  edited records fail after recomputing digests and totals. The client
+  control with two transport retries separated by a schema repair
+  passes. The original independently pinned HTTP captures were unaffected.
