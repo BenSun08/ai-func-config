@@ -1,0 +1,73 @@
+"""Compare actual before/after validation, retaining both old and new dependency paths."""
+
+from busconfig.domain.contracts import ChangeImpact
+from busconfig.domain.serialization import canonical_hash
+
+
+def _check_index(bundle, report):
+    return {
+        check.check_id: (check.config_revision_id, canonical_hash(check))
+        for check in (
+            *(
+                c
+                for family in bundle.preparation.assessments.values()
+                for assessment in family
+                for c in assessment.checks
+            ),
+            *report.checks,
+        )
+    }
+
+
+def _requirements(bundle):
+    return {
+        r.requirement_id: canonical_hash(r)
+        for r in (*bundle.order.requirements, *bundle.plan.active_derived_requirements)
+    }
+
+
+def _difference(left, right):
+    return {key for key in left.keys() | right.keys() if left.get(key) != right.get(key)}
+
+
+def impact(before, old_report, draft, requested, knowledge):
+    old = before.plan
+    new = draft.plan
+    old_rules = {e.rule_revision_id for e in old.dependency_edges}
+    new_rules = {e.rule_revision_id for e in new.dependency_edges}
+    previous = _check_index(before, old_report)
+    current = _check_index(draft, draft.validation)
+    changed = _difference(previous, current)
+    owners = {c.config_revision_id: c.function_id for c in knowledge.config_revisions}
+    affected = set(requested) | _difference(old.selections, new.selections)
+    # A joint check may address more than one function. When its reference
+    # cannot be attributed to a single owner, invalidate every active owner.
+    for key in changed:
+        ref = (current.get(key) or previous[key])[0]
+        if ref in owners:
+            affected.add(owners[ref])
+        else:
+            affected.update(old.selections.keys() | new.selections.keys())
+
+    def inventory(plan):
+        return {a.function_id: canonical_hash(a) for a in plan.assessments}
+
+    affected.update(_difference(inventory(old), inventory(new)))
+    edges = (*old.dependency_edges, *new.dependency_edges)
+    while True:
+        targets = {e.target_function_id for e in edges if e.source_function_id in affected}
+        if targets <= affected:
+            break
+        affected.update(targets)
+    return ChangeImpact(
+        before=old.selections,
+        after=new.selections,
+        affected_function_ids=tuple(sorted(affected)),
+        removed_rules=tuple(sorted(old_rules - new_rules)),
+        added_rules=tuple(sorted(new_rules - old_rules)),
+        changed_check_ids=tuple(sorted(changed)),
+        changed_requirements=tuple(
+            sorted(_difference(_requirements(before), _requirements(draft)))
+        ),
+        approval_eligible=draft.validation.approval_eligible,
+    )

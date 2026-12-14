@@ -155,6 +155,16 @@ class _Search:
         self.budget = budget
         self.checked = checked
         self.options = _eligible(preparation)
+        self.cleared = set()
+        if problem.order.context and (review := problem.order.context.review):
+            for item in review.choices:
+                owner = item.function_id
+                if item.config_revision_id is None:
+                    self.cleared.add(owner)
+                elif owner in self.options:
+                    self.options[owner] = tuple(
+                        ref for ref in self.options[owner] if ref == item.config_revision_id
+                    )
         self.best = -1
         self.count = 0
         self.witness = {}
@@ -228,7 +238,7 @@ class _Search:
 
     def _visit(self, choices):
         branch = self.problem.branch(choices)
-        pending = branch.required - choices.keys()
+        pending = branch.required - choices.keys() - self.cleared
         missing = pending - self.options.keys()
         if missing:
             self.missing.update(missing)
@@ -373,6 +383,12 @@ def _inventory(search, choices, state, issues, complete):
         questions = root.unresolved_questions
         if selected:
             resolution, questions = "PROPOSED", ()
+        elif owner in search.cleared and demand == "REQUIRED":
+            resolution = "NEEDS_EVIDENCE"
+            questions = (f"Select a valid alternative for the cleared function {owner}.",)
+            issues.append(
+                issue("SELECTION_CLEARED", problem.scope, owner, candidates, questions[0])
+            )
         elif complete and owner in search.ambiguous:
             resolution = "AMBIGUOUS_CHOICE"
             questions = (f"Which globally feasible alternative should be used for {owner}?",)

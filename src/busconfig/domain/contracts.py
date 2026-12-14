@@ -1093,7 +1093,40 @@ class SelectionSource(DomainModel):
     parent_rules: tuple[Identifier, ...] = ()
 
 
+class ReviewedChoice(VersionedModel):
+    request_hash: Digest
+    source_revision_id: DecisionRevisionId
+    reviewer: Identifier
+    reason: Nonblank
+    function_id: FunctionId
+    previous_revision_id: ConfigRevisionId | None
+    config_revision_id: ConfigRevisionId | None
+
+
+class ReviewState(VersionedModel):
+    """Explicit human inputs kept separate from original document claims."""
+
+    choices: tuple[ReviewedChoice, ...] = ()
+
+    @field_validator("choices")
+    @classmethod
+    def one_choice_per_function(cls, items):
+        return unique_sorted(items, "function_id")
+
+
+class ChangeImpact(VersionedModel):
+    before: FrozenMap[FunctionId, ConfigRevisionId]
+    after: FrozenMap[FunctionId, ConfigRevisionId]
+    affected_function_ids: tuple[FunctionId, ...]
+    added_rules: tuple[Identifier, ...]
+    removed_rules: tuple[Identifier, ...]
+    changed_check_ids: tuple[Identifier, ...]
+    changed_requirements: tuple[Identifier, ...]
+    approval_eligible: bool
+
+
 class OrderContext(VersionedModel):
+    review: ReviewState | None = Field(default=None, exclude_if=lambda v: v is None)
     rule_scope: Identifier | None = Field(default=None, exclude_if=lambda v: v is None)
     rule_as_of: date | None = Field(default=None, exclude_if=lambda v: v is None)
     language_profile: Literal["mica-v1"] | None = Field(

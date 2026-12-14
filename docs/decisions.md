@@ -1,5 +1,19 @@
 # Implementation decisions
 
+## T12.1 · Distinguish a choice from a source change — 2026-12-15
+
+A selection is a constraint on a decision. It does not change the
+native input generation. Editing the source facts in place would
+destroy the ability to explain an old result. Appending a second
+selected row would violate the function boundary. Keep the reviewed
+choice on the child and include its digest in the decision, with an
+event carrying actor, reason and time. The native context still owns
+the independent input pin. Preserve the full alternative set so both
+the planner and the independent verifier can reconstruct admissible
+choices. Recompute the whole order for now. The impact record uses
+both dependency graphs to explain changes without assuming that
+unchanged checks can safely be reused.
+
 ## T11.1 · Preserve opaque identities and the exact document — 2026-12-15
 
 The UUIDs in the design fragment illustrate relations. Existing source

@@ -1,0 +1,122 @@
+"""Apply human commands without weakening any independent engineering checks."""
+
+from uuid import uuid4
+
+from busconfig.domain.contracts import DecisionRevision, ReviewedChoice, ReviewState
+from busconfig.domain.serialization import canonical_hash
+from busconfig.persistence.evidence import RevisionEvidence
+from busconfig.persistence.records import Conflict
+from busconfig.persistence.repository import Repository
+from busconfig.persistence.transactions import check_expected
+from busconfig.pipeline import run_pipeline
+from busconfig.review.commands import ClearSelectionCommand, ReplaceSelectionCommand
+from busconfig.review.impact import impact
+
+
+def _base(command, repo):
+    check_expected(command, repo.state(command.order_id))
+    revision = repo.revision(command.expected_revision_id)
+    if revision.payload.input_generation != command.expected_generation:
+        raise Conflict("STALE_GENERATION")
+    evidence = repo.evidence(revision.decision_revision_id)
+    knowledge = repo.knowledge(revision.payload.knowledge_snapshot_id)
+    evidence.check(
+        repo.snapshot(command.order_id, command.expected_generation), revision, knowledge
+    )
+    return revision, evidence, knowledge
+
+
+def _compute(command, repo, order, before, knowledge, targets):
+    plan = before.plan
+    draft = run_pipeline(
+        order,
+        knowledge,
+        policy=plan.discovery_policy,
+        row_limit=plan.row_limit,
+        preparation_limit=plan.preparation_limit,
+        budget=plan.budget,
+        parent_revision_id=command.expected_revision_id,
+        input_generation=command.expected_generation,
+        decision_revision_id=str(uuid4()),
+        authorized_review_hash=canonical_hash(order.context.review),
+    )
+    changes = impact(before, repo.report(command.expected_revision_id), draft, targets, knowledge)
+    proof = RevisionEvidence.from_draft(draft).model_copy(update={"impact": changes})
+    return draft, proof
+
+
+def _proposal(cmd, repo):
+    command = cmd.mutation()
+    previous, before, knowledge = _base(command, repo)
+    function = cmd.function_id
+    selected = previous.payload.selections.get(function)
+    alternative = None
+    if function not in knowledge.function_ids:
+        raise Conflict("UNKNOWN_FUNCTION")
+    if isinstance(cmd, ReplaceSelectionCommand):
+        alternative = cmd.config_revision_id
+        catalog = {c.config_revision_id: c.function_id for c in knowledge.config_revisions}
+        if alternative not in catalog:
+            raise Conflict("CONFIG_NOT_IN_SNAPSHOT")
+        if catalog[alternative] != function:
+            raise Conflict("CONFIG_FUNCTION_MISMATCH")
+        if not any(
+            a.function_id == function and a.demand_state == "REQUIRED"
+            for a in previous.payload.assessments
+        ):
+            raise Conflict("UNJUSTIFIED_SELECTION")
+        packet = before.preparation.packets.get(function)
+        if not packet or not any(
+            a.config_revision_id == alternative and a.eligible for a in packet.assessments
+        ):
+            raise Conflict("INELIGIBLE_SELECTION")
+    elif not isinstance(cmd, ClearSelectionCommand) or not selected:
+        raise Conflict("NO_SELECTION")
+    current = before.order.context.review or ReviewState()
+    record = ReviewedChoice(
+        request_hash=canonical_hash(command),
+        source_revision_id=previous.decision_revision_id,
+        reviewer=cmd.actor,
+        reason=cmd.reason,
+        function_id=function,
+        previous_revision_id=selected,
+        config_revision_id=alternative,
+    )
+    keep = tuple(r for r in current.choices if r.function_id != function)
+    updated = current.model_copy(update={"choices": (*keep, record)})
+    context = before.order.context.model_copy(update={"review": updated})
+    order = before.order.model_copy(update={"context": context})
+    draft, proof = _compute(command, repo, order, before, knowledge, {function})
+    if draft.plan.selections.get(function) != alternative:
+        raise Conflict("SELECTION_CONFLICT")
+    return draft, proof
+
+
+def preview_selection(command: ReplaceSelectionCommand | ClearSelectionCommand, repo: Repository):
+    """Read and recompute from immutable inputs without writing a revision."""
+    return _proposal(command, repo)[1].impact
+
+
+def _submit(command, repo):
+    mutation = command.mutation()
+    if earlier := repo.prior(mutation):
+        return repo.revision(earlier.revision_id)
+    try:
+        draft, proof = _proposal(command, repo)
+        return repo.commit_revision(
+            mutation, draft.decision, evidence=proof, report=draft.validation
+        )
+    except Conflict:
+        # An identical submission can finish between the fast read and
+        # the optimistic base check. Re-read the exact command, never a pointer.
+        if earlier := repo.prior(mutation):
+            return repo.revision(earlier.revision_id)
+        raise
+
+
+def replace_selection(command: ReplaceSelectionCommand, repo: Repository) -> DecisionRevision:
+    return _submit(ReplaceSelectionCommand.model_validate(command), repo)
+
+
+def clear_selection(command: ClearSelectionCommand, repo: Repository) -> DecisionRevision:
+    return _submit(ClearSelectionCommand.model_validate(command), repo)

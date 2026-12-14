@@ -32,6 +32,9 @@ def decision_from_plan(
     references.update(ref for c in plan.coverage_claims for ref in c.result.evidence_ids)
     if order.context:
         references.update(t.document.document_id for t in order.context.selection_sources)
+    if order.context and order.context.review:
+        references.add(canonical_hash(order.context.review))
+        references.update(c.request_hash for c in order.context.review.choices)
     payload = DecisionPayload(
         order_snapshot_id=order.order_snapshot_id,
         knowledge_snapshot_id=knowledge.snapshot_id,

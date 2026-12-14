@@ -19,8 +19,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
-| M3 | T11 persistence after T09 | VERIFIED | R01–04 and C01–06 addressed. Independent approval and clean full gate. Fast-forward pending. |
-| M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
+| M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
+| M3 | T12 review after T09/T11 | IN_PROGRESS | T12.1 verified locally. Next T12.2 clarification and invalidation. |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
@@ -899,6 +899,31 @@ the ten closed [findings](reviews/findings.md). At clean `2573b00`,
 checks ran on real PostgreSQL 16 with per-test schemas. No remote CI
 or deployment was requested. Next fast-forward the documentation gate
 and repeat the database checks on local main before T12.1.
+
+### T11 local integration · T12.1 selection commands
+
+Fast-forwarded `codex/t11-postgres-revisions` to local main `245046b`.
+On that exact HEAD the five database files passed 78 tests, all three
+migrations reported current, Ruff lint, format and diff checks passed,
+and the working tree was clean. Created `codex/t12-human-review` there.
+
+Plan the public service against native Mica inputs and PostgreSQL.
+Preserve the source ledger, compare both dependency graphs and
+independently revalidate every child. The command is authenticated at
+the service boundary in T13. First prove the replacement, clearing,
+wrong-owner, E10, untrusted-review, independent selection and replay
+paths via `pytest tests/integration/test_review_service.py -q --tb=short`.
+The first run failed to collect because `busconfig.review` did not exist.
+After implementation 6 passed and one failed. The proposed SEND/PULSE
+pair lacks the required shared-signal connection template on a standalone
+order. The planner correctly reported RESOURCE_CONFLICT. Kept that rejection
+and separated the M42-r2 historical case from a live change with a new
+synthetic reviewed indicator rule. No reference outcomes changed.
+`-k 'locally_valid or removed_parent or live_replacement or same_review'`
+passed 4, then the full service file passed 10, including simultaneous
+same-key writes. `pytest tests/unit/test_selection_contracts.py tests/unit/test_planner.py tests/unit/test_order_validation.py tests/unit/test_identity_contracts.py tests/integration/test_native_demo.py tests/integration/test_revision_repository.py tests/integration/test_input_bindings.py -q --tb=short`
+passed 227. Ruff, formatting and diff checks passed. Next T12.2, evidence
+clarifications, scoped manual verification and library gaps.
 
 ## Historical record through T07 implementation
 

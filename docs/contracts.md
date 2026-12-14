@@ -757,3 +757,30 @@ inside the root lock. Recheck version pins and authorization for every
 mutation. Read methods close their own transactions. A returned revision
 is a record of a draft or review edit. Only the separate T12 transaction
 can approve it.
+
+## Human decisions and review constraints
+
+`ReplaceSelectionCommand` and `ClearSelectionCommand` carry the order,
+function, authenticated actor, nonblank reason, expected decision ID,
+expected input generation and idempotency key. Replacement requires one
+scalar configuration revision ID. The API translates an explicit null
+into the separate clear command. `preview_selection` derives a read-only
+`ChangeImpact`. `replace_selection` and `clear_selection` take a command
+and a repository and return the committed child `DecisionRevision`.
+
+An optional `OrderContext.review` retains human instructions apart from
+source assertions. Each reviewed choice records the original choice,
+the new scalar value or deliberate clear, parent, actor, reason and
+authenticated command digest. The append-only audit event supplies
+its timestamp. No review is encoded on historical, unreviewed orders.
+A decision includes the active review and command digests as evidence.
+
+Both search and independent challenge honor a reviewed alternative for
+an active function while retaining its whole candidate family and replaying
+hard checks. Clearing a required function creates an unresolved result.
+The service supplies the optional `authorized_review_hash` to
+`run_pipeline` and `validate_order`. Without a matching independent pin,
+validation blocks a reviewed proposal. The pin binds instructions to
+a trusted invocation. It is not an authentication mechanism. A caller
+must derive it from verified review inputs. An order upload or model
+output cannot supply review credentials.

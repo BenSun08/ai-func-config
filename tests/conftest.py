@@ -42,3 +42,23 @@ def db():
 
     with isolated_schema() as database:
         yield database
+
+
+@pytest.fixture(scope="session")
+def review_bundle(tmp_path_factory):
+    from synthetic.renderers.review import render_review
+
+    folder = tmp_path_factory.mktemp("review") / "inputs"
+    render_review(folder)
+    return folder
+
+
+@pytest.fixture(scope="session")
+def review_case(review_bundle, release):
+    from busconfig.orders.native import load_native_order
+
+    @cache
+    def load(name):
+        return load_native_order(review_bundle / "orders" / name, release)
+
+    return load

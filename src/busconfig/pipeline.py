@@ -101,6 +101,7 @@ def run_pipeline(
     input_generation=0,
     decision_revision_id=None,
     parent_revision_id=None,
+    authorized_review_hash=None,
 ):
     discovery = discover_candidates(order, knowledge, policy=policy, row_limit=row_limit)
     preparation = prepare_assessments(order, knowledge, preparation_limit, discovery=discovery)
@@ -113,7 +114,9 @@ def run_pipeline(
         decision_revision_id=decision_revision_id,
         parent_revision_id=parent_revision_id,
     )
-    report = validate_order(order, plan, knowledge, decision=decision)
+    report = validate_order(
+        order, plan, knowledge, decision=decision, authorized_review_hash=authorized_review_hash
+    )
     validate_report_binding(decision, report)
     return Draft(order, discovery, preparation, plan, decision, report, canonical_hash(plan))
 

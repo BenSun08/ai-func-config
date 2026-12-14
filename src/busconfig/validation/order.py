@@ -66,6 +66,13 @@ def _challenge(problem, preparation, checked, choices, budget):
         k: tuple(a.config_revision_id for a in packet.assessments if a.eligible)
         for k, packet in preparation.packets.items()
     }
+    if problem.order.context and (review := problem.order.context.review):
+        # Reconstruct the admissible set from current, independently checked candidates.
+        for item in review.choices:
+            if item.function_id in options:
+                options[item.function_id] = tuple(
+                    ref for ref in options[item.function_id] if ref == item.config_revision_id
+                )
     visited = 0
     stack = [iter(({},))]
     deadline = monotonic() + min(budget.timeout_seconds, 30)
@@ -439,9 +446,25 @@ class _Validation:
                 "Resolve the original source clause.",
             )
 
-    def verify(self):
+    def verify(self, authorized_review_hash=None):
         self.ownership()
         self.prepare()
+        if self.order.context and (review := self.order.context.review):
+            if authorized_review_hash != canonical_hash(review):
+                self.add("UNVERIFIED_REVIEW", "review", (), "Verify the recorded human commands.")
+            for edit in review.choices:
+                self.evidence.add(edit.request_hash)
+                if (
+                    edit.function_id not in self.knowledge.function_ids
+                    or edit.function_id in self.state.required
+                    and self.selected.get(edit.function_id) != edit.config_revision_id
+                ):
+                    self.add(
+                        "REVIEW_CHOICE_MISMATCH",
+                        edit.function_id,
+                        (edit.request_hash,),
+                        "Reconcile the selection with the reviewed alternative.",
+                    )
         self.demand()
         self.candidates()
         self.constraints()
@@ -460,6 +483,7 @@ def validate_order(
     knowledge: KnowledgeSnapshot,
     *,
     decision: DecisionRevision | None = None,
+    authorized_review_hash: str | None = None,
 ) -> ValidationReport:
     """Validate a draft without invoking search code or accepting copied check results."""
     if isinstance(plan.selections, list):
@@ -490,7 +514,7 @@ def validate_order(
     if decision and DecisionRevision.model_validate(decision) != expected:
         raise ValueError("Decision payload does not match the pinned proposal")
     audit = _Validation(order, plan, knowledge)
-    audit.verify()
+    audit.verify(authorized_review_hash)
     return _report(
         expected.decision_revision_id,
         expected.payload_hash,

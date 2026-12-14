@@ -1,7 +1,10 @@
 """The replay bundle is a separate append-only artifact, outside the decision hash."""
 
+from pydantic import Field
+
 from busconfig.domain.contracts import (
     AssessmentPreparation,
+    ChangeImpact,
     Digest,
     LinkedOrder,
     OrderSnapshot,
@@ -19,6 +22,10 @@ def input_snapshot(order_id: str, generation: int, order: LinkedOrder, *, contex
     if order.context is None:
         raise Conflict("EVIDENCE_MISMATCH")
     active = order.context.model_dump(mode="json")
+    # Choice commands are scoped to decisions and change without a new input
+    # generation. All material context remains pinned to the source snapshot.
+    if order.context.review:
+        active.pop("review")
     if context is not None and canonical_json(context) != canonical_json(active):
         raise Conflict("EVIDENCE_MISMATCH")
     # The same document can participate in different baseline, dictionary,
@@ -40,6 +47,7 @@ class RevisionEvidence(VersionedModel):
     preparation: AssessmentPreparation
     plan: SelectionPlan
     validated_plan_hash: Digest
+    impact: ChangeImpact | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @classmethod
     def from_draft(cls, draft: Draft):
