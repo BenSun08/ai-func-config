@@ -4,6 +4,7 @@ import json
 import re
 from collections.abc import Sequence
 from contextlib import closing
+from datetime import date
 from io import BytesIO
 from pathlib import Path
 
@@ -165,6 +166,8 @@ def read_order_sources(
         order_snapshot_id=snapshot,
         catalog_function_ids=knowledge.function_ids,
         language_profile="mica-v1",
+        rule_scope="mica",
+        rule_as_of=date(2026, 1, 1),
         selection_sources=tuple(decisions),
     )
     order = interpret_order(parsed, context)

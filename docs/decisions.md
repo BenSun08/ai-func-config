@@ -1,5 +1,20 @@
 # Implementation decisions
 
+## T09.1 assessment preparation — 2026-12-15
+
+A full-family pass with only proven incompatibilities is a complete
+assessment of that family. Keep the exclusion evidence and all typed
+checks. A missing, unexamined or truncated family blocks completeness.
+Replaying order and knowledge content protects the boundary between
+retrieval and planning. Store local checks under the complete context
+hash including template allocation.
+
+Explicitly allocate the connected lamp's signal input and non-steady
+mode in the reviewed template. Omitting a required field cannot be
+treated as an implicit pass, even if the trace itself is compatible.
+The current demo release therefore has a new digest. Its fixed synthetic
+rule scope and date allow reproducible branch-dependent evaluation.
+
 ## T09.1 native prerequisites — 2026-12-15
 
 - Keep the original demonstration release readable and reproducible. Its

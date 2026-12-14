@@ -18,6 +18,7 @@ from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.orders.replay import NativeEvidence
 from busconfig.validation.behavior import verify_behavior
+from busconfig.validation.composition import check_local_allocation
 from busconfig.validation.conditions import evaluate, signals
 
 VERSION = "typed-engineering-v1"
@@ -116,7 +117,12 @@ def _compare(spec, pair):
 
 
 class _Observations:
-    def __init__(self, context):
+    def __init__(self, context, allocation):
+        self.allocation = allocation
+        self.allocated = defaultdict(dict)
+        if allocation:
+            for key, value in allocation.fields(context.function_id):
+                self.allocated[key][canonical_json(value)] = value
         self.facts = {(f.subject_id, f.property): f for f in context.facts}
         self.claims = {a.assertion_id: a for a in context.assertions}
         self.native = NativeEvidence(context)
@@ -126,6 +132,20 @@ class _Observations:
         )
 
     def read(self, subject, key, evidence):
+        state, raw = self._native(subject, key, evidence)
+        allowed = self.allocated.get(key)
+        if not allowed:
+            return state, raw
+        evidence.update(self.allocation.evidence)
+        if len(allowed) != 1 or state == ValueState.KNOWN and canonical_json(raw) not in allowed:
+            return ValueState.CONFLICT, None
+        if state == ValueState.MISSING and (subject, key) not in self.facts and self.native.intact:
+            value = next(iter(allowed.values()))
+            if value is not None:
+                return ValueState.KNOWN, value
+        return state, raw
+
+    def _native(self, subject, key, evidence):
         fact = self.facts.get((subject, key))
         if not fact:
             return ValueState.MISSING, None
@@ -287,6 +307,12 @@ def check_candidate(
     context: OrderEvidenceContext, candidate: ConfigRevision
 ) -> CandidateAssessment:
     """Compare one whole released revision against every assigned device."""
+    return _check_candidate(context, candidate, None)
+
+
+def _check_candidate(context, candidate, allocation):
+    if allocation and context.allocation_hash != canonical_hash(allocation.obligations):
+        raise ValueError("Participant allocation is outside the prepared context")
     if candidate.function_id != context.function_id:
         raise ValueError("Configuration owner differs from evidence function")
     if (
@@ -296,7 +322,7 @@ def check_candidate(
         != canonical_hash((context.knowledge_snapshot_id, candidate, context.conditions))
     ):
         raise ValueError("Candidate definition differs from the pinned revision")
-    observations = _Observations(context)
+    observations = _Observations(context, allocation)
     scopes = tuple(
         i.instance_id for i in context.instances if i.function_id == context.function_id
     ) or (None,)
@@ -309,7 +335,11 @@ def check_candidate(
         for k in e.clause.assertion_ids
     }
     offered = {key.removeprefix("configuration/") for key in candidate.attributes}
-    unspecified = (explicit - guarded | offered) - set(specs)
+    if allocation:
+        interface = allocation.requirement.composition.interface_property
+        if allocation.requirement in context.requirements:
+            explicit.discard(interface)
+    unspecified = (explicit - guarded | offered | set(observations.allocated)) - set(specs)
     for key in sorted(unspecified):
         specs[key] = AttributeSpec(attribute_code=key)
     checks = [
@@ -335,12 +365,24 @@ def check_candidate(
         )
     behaviors = defaultdict(list)
     obligations = defaultdict(set)
+    if allocation:
+        checks.append(check_local_allocation(allocation, candidate))
+        for key in observations.allocated:
+            for subject in scopes:
+                obligations[subject, key].add(allocation.requirement.requirement_id)
+            if specs[key].decision_role != "REQUIRED_CONDITION":
+                checks.append(_scope_check(candidate, key, "UNCHECKED_ALLOCATION"))
+    elif context.allocation_hash:
+        checks.append(_scope_check(candidate, "allocation", "UNVERIFIED_ALLOCATION"))
     for r in context.requirements:
+        assigned = allocation and allocation.requirement == r
         if not observations.native.verified(r):
             checks.append(
                 _scope_check(candidate, r.requirement_id, "REQUIREMENT_REPLAY_MISMATCH", r)
             )
-        elif r.extraction_status == "CONFIRMED" and r.property_keys and not r.composition:
+        elif r.extraction_status == "CONFIRMED" and (
+            assigned or r.property_keys and not r.composition
+        ):
             subject = observations.native.subjects.get(r.scope, r.scope)
             if subject not in scopes:
                 checks.append(_scope_check(candidate, r.requirement_id, "UNRESOLVED_DEVICE", r))

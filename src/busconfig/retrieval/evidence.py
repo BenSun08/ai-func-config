@@ -4,6 +4,7 @@ import re
 from collections import defaultdict
 
 from busconfig.domain.contracts import (
+    AssessmentPreparation,
     AttributeSpec,
     CandidateAssessment,
     CandidateSet,
@@ -384,7 +385,11 @@ def comparison_scopes(instances, function_id):
 
 
 def build_comparison_packet(
-    context: OrderEvidenceContext, candidates: CandidateSet, checks: list[CandidateAssessment]
+    context: OrderEvidenceContext,
+    candidates: CandidateSet,
+    checks: list[CandidateAssessment],
+    *,
+    obligations=(),
 ) -> EvidencePacket:
     """Carry through independent checks and the full retrieved comparison context."""
     return EvidencePacket(
@@ -392,6 +397,19 @@ def build_comparison_packet(
         candidates=candidates,
         assessments=tuple(sorted(checks, key=lambda a: a.config_revision_id)),
         rules=candidates.rules,
-        obligations=(),  # Proven allocation of order requirements belongs to T08/T09.
+        obligations=obligations,
         composition_templates=candidates.composition_templates,
     )
+
+
+def prepare_assessments(
+    order: LinkedOrder,
+    knowledge: KnowledgeSnapshot,
+    limit: int = 500,
+    *,
+    discovery=None,
+) -> AssessmentPreparation:
+    """Expand and assess possible contexts without activating any parent choice."""
+    from busconfig.retrieval.preparation import prepare
+
+    return prepare(order, knowledge, limit, discovery)

@@ -918,6 +918,9 @@ class SignalBinding(DomainModel):
 
 
 class Obligation(DomainModel):
+    required_fields: FrozenMap[Identifier, FactValue] = Field(
+        default_factory=lambda: FrozenMap({}), exclude_if=lambda v: not v
+    )
     clause_id: Identifier
     function_id: FunctionId
     role: Nonblank
@@ -1069,6 +1072,8 @@ class SelectionSource(DomainModel):
 
 
 class OrderContext(VersionedModel):
+    rule_scope: Identifier | None = Field(default=None, exclude_if=lambda v: v is None)
+    rule_as_of: date | None = Field(default=None, exclude_if=lambda v: v is None)
     language_profile: Literal["mica-v1"] | None = Field(
         default=None, exclude_if=lambda v: v is None
     )
@@ -1088,6 +1093,8 @@ class OrderContext(VersionedModel):
 
     @model_validator(mode="after")
     def other_revisions_only(self) -> Self:
+        if (self.rule_scope is None) != (self.rule_as_of is None):
+            raise ValueError("Rule scope and effective date must be supplied together")
         if any(b.snapshot_id == self.order_snapshot_id for b in self.baselines):
             raise ValueError("A baseline must be a different order snapshot")
         return self
@@ -1371,6 +1378,7 @@ class EvidenceExcerpt(DomainModel):
 
 
 class OrderEvidenceContext(LinkedOrder):
+    allocation_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
     knowledge_snapshot_id: KnowledgeSnapshotId
     function_id: FunctionId
     source_blocks: tuple[SourceBlock, ...]
@@ -1697,6 +1705,29 @@ class EvidencePacket(VersionedModel):
             | {b.binding_id for b in self.context.bindings}
             | {e.clause.clause_id for e in self.context.excerpts}
         )
+        if self.context.allocation_hash or self.obligations:
+            if self.context.allocation_hash != canonical_hash(self.obligations):
+                raise ValueError("Obligations differ from the prepared context")
+            templates = {t.template_revision_id: t for t in self.composition_templates}
+            for allocation in self.obligations:
+                template = templates.get(allocation.template_revision_id)
+                if (
+                    not template
+                    or allocation.function_id != self.context.function_id
+                    or not any(
+                        (o.clause_id, o.function_id, o.role)
+                        == (
+                            allocation.clause_id,
+                            allocation.function_id,
+                            allocation.contribution_role,
+                        )
+                        for o in template.obligations
+                    )
+                ):
+                    raise ValueError("Missing released allocation for this participant")
+                requirements.add(allocation.requirement_id)
+                order_evidence.update(allocation.source_assertion_ids)
+                order_evidence.add(template.template_revision_id)
         rule_evidence = {
             ref for rule in self.rules for ref in (rule.rule_revision_id, *rule.evidence_ids)
         }
@@ -1878,11 +1909,57 @@ class RuleEvaluation(VersionedModel):
 
 
 class AssessmentPreparation(VersionedModel):
+    order_content_hash: Digest
+    knowledge_hash: Digest
+    discovery_hash: Digest
+    policy: Literal["function", "row", "hybrid"]
+    row_limit: Annotated[int, Field(gt=0)]
+    limit: Annotated[int, Field(ge=0)]
+    pending_function_ids: tuple[FunctionId, ...]
+    packets: FrozenMap[FunctionId, EvidencePacket]
     assessments: FrozenMap[Digest, tuple[CandidateAssessment, ...]]
     guards: tuple[BranchGuard, ...]
     allocations: tuple[ObligationAllocation, ...]
     completeness: Completeness
     issues: tuple[Issue, ...]
+    preparation_hash: Digest | None = None
+
+    @model_validator(mode="after")
+    def verify_preparation(self) -> Self:
+        keys = set()
+        allocated = []
+        for owner, packet in self.packets.items():
+            context = packet.context
+            key = context.context_hash
+            keys.add(key)
+            checks = self.assessments.get(key, ())
+            revisions = {c.config_revision_id for c in packet.candidates.candidates}
+            excluded = {e.candidate.config_revision_id for e in packet.candidates.exclusions}
+            if (
+                context.function_id != owner
+                or context.order_content_hash != self.order_content_hash
+                or context.projection_digest() != context.projection_hash
+                or any(c.context_hash != key for c in checks)
+                or {c.config_revision_id for c in checks} != revisions | excluded
+                or len(checks) != len(revisions | excluded)
+                or tuple(c for c in checks if c.config_revision_id in revisions)
+                != packet.assessments
+            ):
+                raise ValueError("Prepared checks differ from the pinned family or context")
+            allocated.extend(packet.obligations)
+        if (
+            keys != set(self.assessments)
+            or len(keys) > self.limit
+            or self.pending_function_ids
+            and self.completeness.complete
+            or tuple(allocated) != self.allocations
+        ):
+            raise ValueError("Inconsistent preparation inventory")
+        digest = canonical_hash(self.model_dump(mode="json", exclude={"preparation_hash"}))
+        if self.preparation_hash is not None and self.preparation_hash != digest:
+            raise ValueError("PREPARATION_HASH_MISMATCH")
+        object.__setattr__(self, "preparation_hash", digest)
+        return self
 
 
 class CoverageLink(DomainModel):

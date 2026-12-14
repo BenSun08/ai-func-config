@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from busconfig.domain.contracts import (
     BehaviorCheck,
@@ -14,9 +15,10 @@ from busconfig.domain.contracts import (
     LinkedOrder,
     ObligationAllocation,
     ObligationResult,
+    Requirement,
     SelectionMap,
 )
-from busconfig.domain.order_sources import order_id
+from busconfig.domain.order_sources import issue, order_id
 from busconfig.domain.serialization import canonical_json
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
 from busconfig.orders.replay import NativeEvidence
@@ -57,7 +59,7 @@ def allocations(template, requirements):
     )
 
 
-def _validate_scope(template, order, knowledge, requirements, selected):
+def _validate_scope(template, order, knowledge, requirements, selected=None):
     if not any(
         canonical_json(t) == canonical_json(template) for t in released_templates(knowledge)
     ):
@@ -66,7 +68,8 @@ def _validate_scope(template, order, knowledge, requirements, selected):
         not order.context
         or order.context.catalog_function_ids != knowledge.function_ids
         or len(requirements) != 1
-        or len(selected) != len(template.participants)
+        or selected is not None
+        and len(selected) != len(template.participants)
     ):
         raise _Unknown("Missing unique order scope or selected participant")
     req = requirements[0]
@@ -86,17 +89,20 @@ def _validate_scope(template, order, knowledge, requirements, selected):
     ):
         raise _Unknown("Unresolved evidence in the composition scope")
     if any(
-        a.demand_state == "NOT_REQUIRED" and a.function_id in selected for a in order.root_demands
+        a.demand_state == "NOT_REQUIRED" and a.function_id in template.participants
+        for a in order.root_demands
     ):
         raise _Unknown("Excluded composition participant")
-    if any((c.lifecycle or "").strip().casefold() == "withdrawn" for c in selected.values()):
+    if selected and any(
+        (c.lifecycle or "").strip().casefold() == "withdrawn" for c in selected.values()
+    ):
         raise _Mismatch(reason="Withdrawn composition participant")
     if not order.registry:
         raise _Unknown("Missing order link registry")
     index = OrderIndex(order)
     subject = index.subject(req.scope)
     owner = index.functions.get(subject)
-    if owner not in selected or not any(
+    if owner not in template.participants or not any(
         a.function_id == owner and a.demand_state == "REQUIRED" for a in order.root_demands
     ):
         raise _Unknown("Request is not assigned to a required participant")
@@ -127,6 +133,116 @@ def _validate_scope(template, order, knowledge, requirements, selected):
     if not _within_budget(template):
         raise _Unknown("Composition trace budget exceeded")
     return interface_refs
+
+
+@dataclass(frozen=True)
+class LocalAllocation:
+    template: CompositionTemplate
+    requirement: Requirement
+    obligations: tuple[ObligationAllocation, ...]
+
+    @property
+    def evidence(self):
+        return (self.template.template_revision_id, *self.obligations[0].source_assertion_ids)
+
+    def fields(self, owner):
+        for item in self.template.obligations:
+            if item.function_id == owner:
+                yield from item.required_fields.items()
+
+
+def applicable_compositions(order, knowledge):
+    """Resolve each required allocation before inspecting the participants' choices."""
+    by_owner = {}
+    issues = []
+    for req in order.requirements:
+        if not req.composition:
+            continue
+        templates = [
+            t
+            for t in released_templates(knowledge)
+            if req.composition.pattern == t.requirement_pattern
+        ]
+        try:
+            if len(templates) != 1:
+                raise _Unknown("Missing or ambiguous released composition")
+            [template] = templates
+            requests = matching_requirements(template, order)
+            extra = _validate_scope(template, order, knowledge, requests)
+            _expected(template)
+            if set(template.participants).intersection(by_owner):
+                raise _Unknown("Overlapping compositions need a joint verifier")
+            for owner in template.participants:
+                refs = tuple(sorted(set(req.source_assertion_ids) | set(extra)))
+                local = tuple(
+                    a.model_copy(update={"source_assertion_ids": refs})
+                    for a in allocations(template, requests)
+                    if a.function_id == owner
+                )
+                by_owner[owner] = LocalAllocation(template, req, local)
+        except _Unknown as exc:
+            issues.append(
+                issue(
+                    "UNSUPPORTED_COMPOSITION",
+                    order.order_snapshot_id,
+                    req.requirement_id,
+                    req.source_assertion_ids,
+                    str(exc),
+                )
+            )
+    return by_owner, tuple(issues)
+
+
+def check_local_allocation(local, candidate):
+    """A participant must implement its own declared inputs, outputs and ports.
+
+    Passing this structural check never establishes the joint event trace.
+    """
+    owner = candidate.function_id
+    template = local.template
+    evidence = set(local.evidence)
+    outcome, reason, example = "PASS", "LOCAL_ALLOCATION", None
+    try:
+        _rules(template, {owner: candidate})
+        evidence.update(candidate.formal_behavior.evidence_ids)
+        for connection in template.connections:
+            if connection.producer == owner:
+                port = _port(candidate, connection.output, "OUT")
+            elif connection.consumer == owner:
+                port = _port(candidate, connection.input, "IN")
+            else:
+                continue
+            if not port:
+                raise _Unknown("Missing released participant port")
+            evidence.update(port.evidence_ids)
+            for key in CONNECTION_FIELDS:
+                if getattr(port, key) != getattr(connection, key):
+                    raise _Mismatch(
+                        field=key, expected=getattr(connection, key), observed=getattr(port, key)
+                    )
+    except _Mismatch as exc:
+        outcome, reason, example = "FAIL", "INCOMPATIBLE_ALLOCATION", exc.example
+    except _Unknown as exc:
+        outcome, reason = "UNKNOWN", str(exc)
+    return CandidateCheck(
+        check_id=order_id(
+            "CHECK",
+            VERSION,
+            template.template_revision_id,
+            candidate.config_revision_id,
+            local.requirement.requirement_id,
+        ),
+        config_revision_id=candidate.config_revision_id,
+        applicable=True,
+        requirement_ids=(local.requirement.requirement_id,),
+        outcome=outcome,
+        reason=reason,
+        method="APPROVED_RULE",
+        comparator=VERSION + "/participant",
+        evidence_ids=tuple(evidence),
+        counterexample=example,
+        verification_scope="Local obligations only. Joint behavior must be checked separately.",
+    )
 
 
 def _within_budget(template):
@@ -259,6 +375,22 @@ def _rules(template, selected):
             raise _Unknown("Unsupported or unbound participant behavior")
         _validate_timers(spec, spec)
         obligations = [o for o in template.obligations if o.function_id == owner]
+        for obligation in obligations:
+            for key, required in obligation.required_fields.items():
+                actual = c.attributes.get(f"configuration/{key}")
+                if (
+                    required is None
+                    or not actual
+                    or actual.value_state != "KNOWN"
+                    or actual.review_state != "CONFIRMED"
+                    or not actual.evidence_ids
+                    or not set(actual.evidence_ids) <= c.definition_ids
+                ):
+                    raise _Unknown(f"Unverified allocated field {key}")
+                if canonical_json(actual.value) != canonical_json(required):
+                    raise _Mismatch(
+                        function=owner, field=key, expected=required, observed=actual.value
+                    )
         expected = {key for o in obligations for key in o.outputs}
         actual = {r.output for r in spec.rules} | set(spec.defaults)
         if actual - expected:
@@ -428,6 +560,9 @@ def verify_composition(
         refs.update(_validate_scope(template, order, knowledge, requirements, selected))
         reference = _expected(template)
         drivers = _rules(template, selected)
+        for o in template.obligations:
+            for key in o.required_fields:
+                refs.update(selected[o.function_id].attributes[f"configuration/{key}"].evidence_ids)
         checks = tuple(_connection_checks(template, selected, requirements, drivers))
         for check in checks:
             if check.outcome == "FAIL":

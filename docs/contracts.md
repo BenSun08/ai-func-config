@@ -463,3 +463,34 @@ also defines `ONE_OF` on an enumerated property.
 - The [native profile](source-language-templates.md#mica-native-profile)
   supplements the original grammar. The original optional fields remain
   absent from legacy serializations.
+
+### AssessmentPreparation v1
+
+`prepare_assessments(order, knowledge, limit=500, *, discovery=None)`
+verifies a supplied discovery trace by replay. With no explicit trace it
+uses function discovery. Preparation pins the order and knowledge content
+hashes, discovery hash, settings, pending functions and evidence packets.
+The assessment map includes each tested revision, including hard exclusions.
+Each packet presents its retained candidates, exclusions, local obligations
+and checks. Context hashes bind the order, family and allocation. A separate
+preparation digest covers the inventory, checks, issues and limits.
+
+Completeness measures the search context. A completely checked family can
+have zero eligible alternatives. An absent family, an unprepared reachable
+function, unavailable rule or unmatched required allocation blocks a
+completeness claim. Source conflicts can exist in a fully prepared context
+and still block selection and approval. The limit counts functions and is
+independent of the planner's node and elapsed-time budgets.
+
+The Mica profile declares scope `mica` with synthetic effective date
+2026-01-01. Only a single verified subject can supply a scalar order fact
+to a reviewed rule. The effective date is pinned in the order, never read
+from the wall clock during replay. Every branch evaluates effects from the
+original facts. A guarded parent alone does not activate a dependency.
+
+A released composition may allocate exact typed `required_fields` on an
+obligation. These require a confirmed native candidate field plus matching
+definition evidence. They never replace a conflicting order fact. Template
+and order references travel with each allocation. The local check verifies
+a participant's own fields, inputs, outputs and port contract. Success is
+provisional until the independent joint trace passes with the actual pair.

@@ -127,3 +127,15 @@ the set of signs for each revision and observation lineage. Zero is neutral,
 duplicate signs count once and opposite signs cancel. Use `score_row_hits`
 on the preserved queries to replay the result. A v1 trace can be read but
 must be regenerated to support v2 frontier expansion.
+
+## T09 preparation
+
+The [assessment contract](contracts.md#assessmentpreparation-v1) connects
+the T07 frontier to T08 checks. The public T07 diagnostic identifies empty
+retained sets. The preparation step distinguishes fully tested exclusions
+from a missing family. Additional roots expose possible rule-driven demand
+even without an order row. Template participants are pulled into the
+frontier. Only an applicable, uniquely matched template receives actual
+allocations. Local traces for the connected Mica request carry the reviewed
+lamp input and latched mode plus native interface references. Preparation
+never promotes a raw row lead or score into a demand or a choice.

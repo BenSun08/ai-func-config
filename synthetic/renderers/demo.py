@@ -258,6 +258,9 @@ def _composition(folder, inputs, world):
                 inputs=[signal],
                 outputs=[output],
                 behavior=reviewed["obligations"][owner],
+                required_fields={"input": "CALL-EDGE", "steady_supply": False}
+                if clause == "activate"
+                else {},
                 source_ref="Mica bench R1",
             )
         )

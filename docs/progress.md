@@ -17,7 +17,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
-| M1 | T09 planning after T01–T08 | IN_PROGRESS | T09.1 native prerequisites, then preparation. |
+| M1 | T09 planning after T01–T08 | IN_PROGRESS | T09.1 preparation implemented. Verify propagation in T09.2. |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
@@ -252,6 +252,27 @@ Native replay succeeded for all. Single-row cutoff 1 kept only C/B/D on
 the three-table dial. Current disagreement and duplicate submitted
 choices remain explicit. The jointly driven lamp passed only with current
 interface evidence. Next T09.1c, potential preparation and rule context.
+
+### T09.1c · Potential assessment closure
+
+`pytest tests/unit/test_preparation.py -q --tb=short -x` first failed
+on the missing interface. The first eight passed, including a real 501
+function input at the default 500 limit. The added
+`-k 'joint_trace or stale_settings or unsupported_allocation'` group
+caught a standalone joint trace passing with an unverified allocated
+attribute. Requiring the same released field evidence inside the joint
+verification fixed it. The full file passed 11. The affected run
+`pytest tests/unit/test_{retrieval,composition,candidate_validation,rules,knowledge_compiler,identity_contracts}.py tests/integration/test_{native_demo,knowledge_release}.py -q --tb=short`
+passed 339. Ruff check, format check (66 files) and diff check passed.
+
+`python -m synthetic.renderers.demo --output runtime/persistent-m1/live/bundle`
+and `busconfig knowledge compile --input runtime/persistent-m1/live/bundle/knowledge --output runtime/persistent-m1/live/knowledge --publish`
+produced the allocation-aware local release
+`sha256:3af2c1ee19512da76c2457a14e0718498ea09e53365ac7d20b77de8ae5ea1480`.
+A Python loop reloaded it and prepared all 14 orders. The connected lamp
+and counter have one locally eligible choice each. The alternative-mode
+counter retains two before whole-order search. Next T09.2, including
+the planner-side preparation propagation test before closing T09.1.
 
 ## Historical record through T07 implementation
 

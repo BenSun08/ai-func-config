@@ -797,7 +797,12 @@ def _outgoing_edges(catalog, function_id, revisions):
 
 
 def expand_frontier(
-    order: LinkedOrder, knowledge: KnowledgeSnapshot, discovery: DiscoveryTrace, *, limit: int = 500
+    order: LinkedOrder,
+    knowledge: KnowledgeSnapshot,
+    discovery: DiscoveryTrace,
+    *,
+    limit: int = 500,
+    additional_roots: tuple[str, ...] = (),
 ) -> RetrievalFrontier:
     """Expand potential branch dependencies without evaluating or selecting a branch."""
     if type(limit) is not int or limit < 0:
@@ -818,7 +823,9 @@ def expand_frontier(
     if canonical_hash(discovery) != canonical_hash(expected):
         raise ValueError("Discovery trace does not replay against pinned inputs")
     result = {}
-    confirmed = set(discovery.confirmed_function_ids)
+    if not set(additional_roots) <= set(knowledge.function_ids):
+        raise ValueError("Unknown potential function")
+    confirmed = set(discovery.confirmed_function_ids) | set(additional_roots)
     tentative = defaultdict(list)
     for ref in discovery.expanded_revision_ids:
         revision = catalog.revisions[ref]
@@ -832,7 +839,7 @@ def expand_frontier(
         for edge in _outgoing_edges(catalog, owner, revisions)
     ]
     reachable = {edge.required_function_id for edge in edges} - confirmed
-    pending = deque((*discovery.confirmed_function_ids, *sorted(reachable)))
+    pending = deque((*sorted(confirmed), *sorted(reachable)))
     seen = set(pending)
     while pending and len(result) < limit:
         function_id = pending.popleft()
