@@ -13,7 +13,6 @@ from busconfig.domain.contracts import (
     RuleEvaluation,
 )
 from busconfig.domain.order_sources import issue, order_id
-from busconfig.domain.serialization import canonical_json
 from busconfig.knowledge.rule_contracts import FactSet
 from busconfig.knowledge.rules import evaluate_rules
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
@@ -21,6 +20,7 @@ from busconfig.orders.mica import scope_issues
 from busconfig.orders.replay import NativeEvidence
 from busconfig.retrieval.evidence import OrderIndex, _build_order_evidence
 from busconfig.validation.composition import applicable_compositions, verify_composition
+from busconfig.validation.drives import drive_signature
 
 
 def _rule_facts(index, knowledge, rules):
@@ -123,28 +123,6 @@ class Branch:
     issues: tuple[Issue, ...]
 
 
-def _drive_definition(candidate, name):
-    """Normalize logical output aliases to a reviewed physical signal before comparison."""
-    outputs = [p for p in candidate.ports if p.direction == "OUT" and p.signal_identity == name]
-    interface = sorted((p.polarity_or_encoding, p.timing, p.reset) for p in outputs)
-    spec = candidate.formal_behavior
-    if not spec:
-        return canonical_json(interface)
-    aliases = {name, *(p.name for p in outputs)}
-    rules = [r.model_copy(update={"output": name}) for r in spec.rules if r.output in aliases]
-    defaults = [spec.defaults[key] for key in sorted(aliases) if key in spec.defaults]
-    if not rules and not defaults:
-        return canonical_json(interface)
-    # Different physical wiring, polarities and timing remain distinct even if
-    # the transition text happens to use the same local variable names.
-    inputs = sorted(
-        (p.name, p.signal_identity, p.polarity_or_encoding, p.timing, p.reset)
-        for p in candidate.ports
-        if p.direction == "IN"
-    )
-    return canonical_json((interface, inputs, spec.mode, rules, defaults))
-
-
 class OrderConstraints:
     """Pure branch checks. No choice, ranking, search history or model calls."""
 
@@ -164,6 +142,7 @@ class OrderConstraints:
         self.excluded = {
             a.function_id for a in order.root_demands if a.demand_state == "NOT_REQUIRED"
         }
+        self.drives = {}
         self.material = defaultdict(set)
         for req in order.requirements:
             if req.behavior:
@@ -251,19 +230,6 @@ class OrderConstraints:
         for owner, revision in sorted(choices.items()):
             candidate = self.catalog[revision]
             claims = set()
-            spec = candidate.formal_behavior
-            if (
-                spec
-                and any(r.sharing == "ARBITRATED" for r in candidate.resources)
-                and (spec.unsupported or not set(spec.evidence_ids) <= candidate.definition_ids)
-            ):
-                yield issue(
-                    "UNVERIFIED_RESOURCE",
-                    self.scope,
-                    owner,
-                    (revision, *spec.evidence_ids),
-                    "Verify the formal drive behavior behind the arbitration policy.",
-                )
             for claim in candidate.resources:
                 if (
                     claim.resource_id in claims
@@ -277,6 +243,18 @@ class OrderConstraints:
                         "Check resource ownership against the candidate definition.",
                     )
                 claims.add(claim.resource_id)
+                if claim.sharing == "ARBITRATED":
+                    key = revision, claim.resource_id
+                    if key not in self.drives:
+                        self.drives[key] = drive_signature(candidate, claim.resource_id)
+                    if self.drives[key] is None:
+                        yield issue(
+                            "UNVERIFIED_RESOURCE",
+                            self.scope,
+                            owner,
+                            (revision, *claim.evidence_ids),
+                            "Verify the individual drive, bindings and arbitration inputs.",
+                        )
                 if claim.material_action and claim.material_action not in self.material[owner]:
                     yield issue(
                         "UNWANTED_SHARED_OUTPUT",
@@ -307,9 +285,9 @@ class OrderConstraints:
                 if a.sharing == b.sharing == "ARBITRATED" and a.arbitration == b.arbitration:
                     # A policy name grants ownership. It cannot resolve conflicting
                     # drive behavior without a supported joint arbitration contract.
-                    first = _drive_definition(self.catalog[choices[left]], name)
-                    second = _drive_definition(self.catalog[choices[right]], name)
-                    if first == second:
+                    first = self.drives[choices[left], name]
+                    second = self.drives[choices[right], name]
+                    if first is not None and first == second:
                         continue
                 refs = (choices[left], choices[right], *a.evidence_ids, *b.evidence_ids)
                 yield issue(

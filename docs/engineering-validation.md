@@ -138,3 +138,19 @@ actual driver and receiver semantics and the connected graph. A synchronized
 external input cannot witness an unused wire. Remaining unknowns include
 allocation-level uncertainty, even when the joint outcome is a failure.
 A complex predicate outside this subset requires independent review.
+
+## Shared output consistency
+
+For each `ARBITRATED` output, check the declared port map and its formal
+behavior independently before comparing owners. Resolve output aliases
+to physical identities. Contradictory defaults, an unbound target, unsupported
+expressions, partial formalizations or missing definition evidence prevent a
+pass. For combinational Boolean drivers, the independent verifier checks
+the normalized rules over all Boolean input assignments, within the same
+12-input and 4,096-combination limits. This is a consistency check. It
+cannot establish that a driver meets an order requirement. Constant outputs
+can be compared directly. A shared timed drive needs a separately supported
+arbitration contract. Identical signatures cannot resolve ambiguous internal
+priority. A reviewed ownership claim without a formal program retains its
+separate policy check. All results are scoped to the immutable order and
+catalog of one `OrderConstraints` instance.

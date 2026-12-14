@@ -656,8 +656,9 @@ An input shared by several functions is not automatically a conflict. Two output
 
 One physical identity joins a claim and a port even when only one side has
 declared a sharing policy. When both claims cite the same arbitration policy,
-differing formal drive behavior on that output still requires a supported
-arbitration check. In the absence of such a contract the pair remains blocked.
+each individual formal drive must first be internally consistent after
+resolving logical ports and default assignments. Compare only supported
+definitions. Divergent drives still require a supported arbitration check. In the absence of such a contract the pair remains blocked.
 For a truncated search keep one feasible witness. A provisional tie does not
 establish final ambiguity. A claim's scope, behavior, method, version, result
 and evidence must all replay before approval.

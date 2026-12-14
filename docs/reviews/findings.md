@@ -182,3 +182,22 @@ Both reviewers requested changes for three additional confirmed findings.
 | I11 P1 | validation/constraints.py 126–133,278–285. Drive names differing from the physical output bypassed arbitration checks, allowing opposing commands. | Resolve the destination using OUT ports. Compare normalized transitions, defaults and interface parameters. Verify formal source membership. `test_shared_outputs.py` checks equal and opposite drives, aliases, fallback and encoding. **FIXED_AND_VERIFIED**. |
 | I12 P2 | evals/runners/ablate_retrieval.py 249–279,316–357. Empty or foreign candidate IDs, empty checks and removed failure details could still be accepted. | Verify the raw and expanded inventories, independent hard checks and counts. Recompute score failure details and reproduce every case. `retains_candidate`. **FIXED_AND_VERIFIED**. |
 | INT-09 P2 | scripts/check_artifacts.py 86–107. A changed split or strategy and a false summary with a fresh digest passed. | Verify split and default policy, reconstruct the summary and rerun the native example. `regenerated_manifests`. **FIXED_AND_VERIFIED**. |
+
+### M1 and T09 · Reproduction at 7694a7b
+
+The M1 reviewer approved this cumulative archive after 28 tests, independent
+replay of E01 and the four-case comparison, 14 native controls and eight
+drive combinations. The T09 reviewer verified the original I01–12 failures,
+six altered candidate inventories and 48 enumeration controls. The complete
+artifact verifier also detected a synchronized change to every comparison.
+The reviewer requested one more repair and local integration remained blocked.
+
+**I13 P1, confirmed.** In `validation/constraints.py:125–146,307–313` both
+drivers could have the same internally inconsistent definitions, for example
+assigning both true and false to one output under the same guard. The same
+problem applied to differing defaults under an output's logical and physical
+names. Moved normalization and individual verification into
+`validation/drives.py`. Test each driver before comparing the two owners.
+`matching_but_contradictory` covers eight negative cases and
+`disjoint_or_constant` covers two positive controls. **FIXED_AND_VERIFIED**
+in focused tests. Final cumulative review follows.
