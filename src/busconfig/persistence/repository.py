@@ -1,7 +1,10 @@
-"""One connection per call. Writers serialize only on the affected order."""
+"""Bounded read sessions. Writers serialize only on the affected order."""
 
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
+
+from psycopg import IsolationLevel
 
 from busconfig.domain.contracts import Approval, DecisionRevision, OrderSnapshot, ValidationReport
 from busconfig.domain.serialization import canonical_hash, canonical_json
@@ -9,6 +12,7 @@ from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
 from busconfig.persistence import approvals, catalog
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.evidence import RevisionEvidence
+from busconfig.persistence.history import History
 from busconfig.persistence.migrate import Database
 from busconfig.persistence.records import Conflict, Event, Mutation, OrderState
 
@@ -17,6 +21,7 @@ from busconfig.persistence.records import Conflict, Event, Mutation, OrderState
 class Repository(Protocol):
     """Domain operations. The implementation owns commit, rollback and connection lifetime."""
 
+    def history(self) -> AbstractContextManager[History]: ...
     def approve(self, command: Mutation) -> Approval: ...
     def approval(self, revision_id: str) -> Approval: ...
     def current_approval(self, order_id: str) -> Approval | None: ...
@@ -49,8 +54,16 @@ class PostgresRepository:
     def install(self, release):
         return catalog.install(self.db, release)
 
+    @contextmanager
+    def history(self):
+        with self.db.connect() as connection:
+            connection.read_only = True
+            connection.isolation_level = IsolationLevel.REPEATABLE_READ
+            yield History(connection)
+
     def knowledge(self, snapshot_id):
-        return catalog.load(self.db, snapshot_id)
+        with self.history() as history:
+            return history.knowledge(snapshot_id)
 
     def create(self, snapshot, actor, key):
         item = OrderSnapshot.model_validate(snapshot)
@@ -92,12 +105,8 @@ class PostgresRepository:
             return tx.prior(connection, command)
 
     def events(self, order_id):
-        with self.db.connect() as connection:
-            rows = connection.execute(
-                "SELECT * FROM change_event WHERE order_id=%s ORDER BY sequence",
-                (order_id,),
-            ).fetchall()
-        return tuple(tx.event(row) for row in rows)
+        with self.history() as history:
+            return history.events(order_id)
 
     def revision(self, revision_id):
         with self.db.connect() as connection:
@@ -128,17 +137,8 @@ class PostgresRepository:
         return item
 
     def evidence(self, revision_id):
-        with self.db.connect() as connection:
-            row = tx.require(
-                connection.execute(
-                    "SELECT body,body_hash FROM decision_evidence WHERE decision_revision_id=%s",
-                    (revision_id,),
-                )
-            )
-        proof = RevisionEvidence.model_validate_json(row["body"])
-        if canonical_hash(proof) != row["body_hash"]:
-            raise Conflict("EVIDENCE_MISMATCH")
-        return proof
+        with self.history() as history:
+            return history.evidence(revision_id)
 
     def commit_revision(self, command, revision, *, report=None, evidence=None):
         command = Mutation.model_validate(command)

@@ -20,8 +20,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
-| M3 | T12 review after T09/T11 | VERIFIED | 00a196a approved after R01–05 and C01–03. C04 timing work scheduled for T13.1. |
-| M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
+| M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
+| M3 | T13 application after T10–T12 | IN_PROGRESS | T12-C04 addressed. T13.1 durable stages next. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1027,6 +1027,40 @@ The review flow used actual isolated PostgreSQL transactions. Browser
 and HTTP authorization remain in T13 and workbook generation in T14.
 No remote CI or release. Next fast-forward the documentation gate and
 repeat the review checks on local main before T13.1.
+
+### T12 integration and T13.1 prerequisite · One history connection
+
+Advanced local main from `245046b` to `fac20a2` by fast-forward.
+Confirmed the SHA, migration status, Ruff, formatting, clean status and
+`git diff --check`. Repeated the five-file T12 suite against PostgreSQL
+on main (68 passed). No remote changes. Started
+`codex/t13-durable-review-app` from this verified commit.
+
+T13 targets durable re-entry, authenticated HTTP commands and the
+browser flow. Enqueue and publish against the same pinned source and
+knowledge. Keep the reviewed work visible after failed execution.
+Implement workbook contents in T14. Before worker integration address
+the measured T12-C04 handoff.
+
+During the prior gate a separate archive of `00a196a` needed 13 database
+connections for one replay of four changes and a fact correction.
+A one-connection experiment passed the same test. Repeated on the T13
+branch, `pytest tests/integration/test_review_reads.py -q --tb=short`
+initially reported two failures, 13 connections and no history context.
+Readers now share one read-only repeatable-read snapshot
+per history replay, including event, parent, source, context and knowledge
+retrieval. All hash and domain checks remain active. A concurrent writer
+can advance the order while an existing reader retains the original
+history. The same test file passed both cases. The T12 and T11
+suites below also passed, with Ruff, formatting and whitespace clean.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_review_reads.py -q --tb=short  # 2 passed
+uv run --offline --frozen pytest tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/unit/test_review_values.py tests/integration/test_review_preconditions.py -q --tb=short  # 68 passed
+uv run --offline --frozen pytest tests/integration/test_repository.py tests/integration/test_concurrency.py tests/integration/test_revision_repository.py tests/integration/test_persistent_identity.py tests/integration/test_input_bindings.py -q --tb=short  # 78 passed
+```
+
+All checks used disposable schemas for database operations. Next T13.1 durable worker.
 
 ## Historical record through T07 implementation
 

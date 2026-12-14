@@ -51,7 +51,5 @@ def read_bytes(connection, identity):
     )["body"]
 
 
-def load(db, identity):
-    with db.connect() as connection:
-        raw = read_bytes(connection, identity)
-    return checked(CompiledKnowledgeSnapshot.model_validate_json(raw))
+def read_snapshot(connection, identity):
+    return checked(CompiledKnowledgeSnapshot.model_validate_json(read_bytes(connection, identity)))

@@ -821,3 +821,11 @@ the order pointer and the audit event.
 approved decision remains the current working revision at the current
 generation with the same latest passing report. A successful retry
 returns the original approval without granting current status again.
+
+### History reads
+
+`Repository.history()` opens one PostgreSQL repeatable-read,
+read-only transaction. Its reader provides `revision`, `events`,
+`snapshot`, `knowledge` and `evidence` for the lifetime of the
+context. Review replay consumes these together. The subsequent write
+transaction still locks the order and checks the expected pointers.

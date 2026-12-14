@@ -128,7 +128,8 @@ def _reconstruct(repo, events, revision):
 
 def verified_review_hash(repo, order_id, revision, proof):
     try:
-        active = _reconstruct(repo, repo.events(order_id), revision)
+        with repo.history() as history:
+            active = _reconstruct(history, history.events(order_id), revision)
     except (ValueError, Missing, TypeError):
         raise Conflict("UNVERIFIED_REVIEW") from None
     if canonical_json(proof.order.context.review) != canonical_json(active):

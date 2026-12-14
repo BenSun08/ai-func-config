@@ -554,3 +554,13 @@ After a restart, an ordinary gap could be retried exactly once and
 cleared by correction before approval. R01–05 and C01–03 are closed.
 The C04 timing follow-up remains assigned to T13.1. The ledger now
 reflects all three cumulative corrections.
+
+### T12-C04 · T13.1 follow-up · FIXED_AND_VERIFIED
+
+Replaced independent parent reads with one read-only repeatable-read
+transaction in `persistence/history.py` and `review/lineage.py`.
+`test_review_reads.py` measured 13 connections before the change and one
+after it for the same five actions. The reader closes on both success
+and rejection. A concurrent edit succeeds and stays outside the existing
+reader's snapshot. The CPU work to replay all earlier events still grows
+with history depth. This closes the earlier deferral.

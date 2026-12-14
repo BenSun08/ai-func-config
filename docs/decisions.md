@@ -1,5 +1,16 @@
 # Implementation decisions
 
+## T13.1 prerequisite · Review history read session — 2026-12-15
+
+A five-action replay opened 13 connections. The earlier 16-action
+experiment also measured a benefit from connection reuse. Read the
+event list and all referenced immutable objects in one read-only
+repeatable-read transaction. This keeps the sequence consistent and
+bounds connection setup without caching authorization decisions across
+commands. Validate the complete chain every time. The separate writer
+retains its order lock and stale revision checks. Recheck CPU cost on
+longer production-like histories before setting a latency target.
+
 ## T12 review · Evidence needed before a change — 2026-12-15
 
 Use the same history checks before a preview, a review write and
