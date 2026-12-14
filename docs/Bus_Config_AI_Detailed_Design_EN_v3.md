@@ -585,6 +585,11 @@ For Boolean combinational cases, enumerate valid input combinations and compare 
 
 For stateful cases, use timestamped event traces: input changes, timer expiry, output changes, and reset events. Test boundaries immediately before, at, and after a specified threshold, with tolerance represented explicitly. A trace suite demonstrates behavior on those traces; it is not an exhaustive proof of an arbitrary state machine.
 
+The [implemented verification subset](engineering-validation.md) includes
+source-ledger replay, per-instance checks, bounded predicate evaluation and
+observed pulse propagation. Exact joint verification currently requires
+direct Boolean edges. A more general timed interaction stays unverified.
+
 ### 11.4 Required versus unspecified behavior
 
 Each formal requirement has a comparison mode:

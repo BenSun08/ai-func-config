@@ -102,4 +102,16 @@ repair before integration. The following locations refer to `80bd3b4`.
 
 The allocation bound also suppresses per-obligation diagnostics over the
 limit. `oversized_allocation` checks the unknown result without expanding
-an oversized trace. R17–R21 await cumulative re-review.
+an oversized trace. R17–R21 are **FIXED_AND_VERIFIED**.
+
+### T08 · Integration decision
+
+Independent read-only cumulative review of `3afb549..7d0994c` approved local
+integration. The reviewer used a third archive and replayed all seven probe
+scripts. Results included 128 T08 and 288 affected tests, 162 independent
+Boolean comparisons, 180 timing-window checks and a canonical round trip of
+the native field and connected-trace positive controls. Eight unique port
+checks and three allocation results passed. The 257-allocation probe stayed
+unknown with no expansion. All 36 runtime modules were checked for evaluation
+imports. No new blocking findings. The integrating run covered all 590 tests.
+The caller still supplies the original sources, input domain and catalog.

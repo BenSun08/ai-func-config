@@ -2,11 +2,11 @@
 
 Synthetic-data application following the [detailed design](docs/Bus_Config_AI_Detailed_Design_EN_v3.md)
 and [implementation plan](docs/Bus_Config_AI_Implementation_Plan_EN_v1.md).
-T01.1 establishes the Python package and local environment diagnostic. T01.2 adds
-typed selection inputs, duplicate-function rejection and explicit fact value
-states. T01.3 adds versioned source/result contracts, canonical identity and
-separate immutable decision/report hashes; see [contracts.md](docs/contracts.md).
-Parsing, planning, persistence and model execution are subsequent tasks.
+Local work through T08 covers immutable [contracts](docs/contracts.md), native
+XLSX and DOCX ingestion, reviewed [knowledge](docs/knowledge-authoring.md),
+[order interpretation](docs/source-language-templates.md), [retrieval](docs/retrieval-baseline.md)
+and [engineering validation](docs/engineering-validation.md). The
+[progress ledger](docs/progress.md) tracks remaining integration work.
 
 ## Local setup
 

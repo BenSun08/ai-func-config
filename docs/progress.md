@@ -16,7 +16,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
-| M1 | T08 checks after T05–T07 | IN_REVIEW | T08.1–3 and T05 interaction implemented. Await cumulative verification. |
+| M1 | T08 checks after T05–T07 | VERIFIED | Through 7d0994c, R01–21 closed. Verify the local fast-forward. |
 | M1 | T09 planning after T01–T08 | TODO | T09.1 preparation and native handoff |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
@@ -193,6 +193,14 @@ passed. Next repeat the cumulative independent review. A separate `python -`
 probe parsed the four profiled table types for 12 rendered anchor orders.
 All original ledgers replayed. The 11 unparsed native clauses remain an
 explicit T09 prerequisite alongside the full reviewed field index.
+
+### T08 · Integration gate
+
+Independent verification of `3afb549..7d0994c` approved local integration.
+All 21 findings are FIXED_AND_VERIFIED. The [review record](reviews/findings.md#t08--integration-decision)
+distinguishes the independent checks from the 590-test integrating run.
+Only documentation changed after the last code review. Next fast-forward
+and verify on local main, then start the native prerequisite for T09.1.
 
 ## Historical record through T07 implementation
 
