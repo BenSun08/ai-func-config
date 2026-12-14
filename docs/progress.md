@@ -548,6 +548,23 @@ calls. Seven scripted calls returned valid examples, two cases blocked
 before dispatch. This run cannot satisfy the live gate. Next T10.3c,
 run on a fixed commit with the actual local endpoint and retain all failures.
 
+### T10.3c · First real comparison at 2fd23e9
+
+With the documented launch and live variables, ran `/usr/bin/time -l uv run --offline --frozen python -m evals.runners.compare_models --split dev --output evals/reports/m2`
+on clean `2fd23e9`. Exit 0 in 118.91 s. `validate_report(require_live=True)`
+and `verify_replay` against the separate offline CLI output passed. The
+runtime source digest also matched. Preserved the [first measurement](../evals/reports/m2-v1/observation.md)
+under m2-v1. The server logged no truncation on any of eight completions,
+including preflight. Ctrl-C reached both the time wrapper and server.
+The wrapper returned 1 after a second interrupt and printed the RSS
+statistics. `lsof -nP -iTCP:18193 -sTCP:LISTEN` showed no remaining listener.
+
+Six live outputs failed semantic validation. One admitted, unreviewed
+link was unsupported on an ambiguous order. All decisions were unchanged.
+Keep these adverse results. Next reproduce the missing discriminating
+evidence, harden proposal admission and rerun on the identical development
+orders without changing any reference answers.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration
