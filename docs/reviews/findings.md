@@ -460,3 +460,14 @@ scalar and nested metadata, distinguishes false, zero, null and blank,
 and checks typed backfill and rollback. A later migration alone would
 never run on the affected installations. The earlier trial checksum was
 confined to an isolated, unpublished feature database.
+
+### T11 · Cumulative verdict on 2573b00
+
+Independent reviewer **approved local integration** of
+`ee40219..2573b00`. R01–04 and C01–06 are closed. A fresh archive passed
+the 78 database checks and both Ruff commands. Additional probes round
+tripped 48 old and new metadata payloads byte-for-byte. None registered
+spurious document identities. Both valid upgrades, all three conflict
+rollbacks and 18 rejected evidence mutations were repeated. The prior
+131 cross-module checks apply to the unchanged Python runtime. Scope is
+the persistence layer. The T12 approval service has a separate gate.

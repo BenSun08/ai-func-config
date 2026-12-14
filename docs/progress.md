@@ -19,7 +19,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
-| M3 | T11 persistence after T09 | IN_REVIEW | R01–04 and C01–06 addressed. Repeat cumulative review and full gate. |
+| M3 | T11 persistence after T09 | VERIFIED | R01–04 and C01–06 addressed. Independent approval and clean full gate. Fast-forward pending. |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
@@ -888,6 +888,17 @@ and checksum inspection passed. Ruff flagged I001 in the upgrade test.
 `ruff check --fix tests/integration/test_input_bindings.py` separated the
 imports. Lint, formatting and diff checks then passed.
 Next repeat cumulative independent review and the clean feature gate.
+
+### T11 · Verified for local integration
+
+Independent cumulative approval covers `ee40219..2573b00`, including
+the ten closed [findings](reviews/findings.md). At clean `2573b00`,
+`ruff check .`, `ruff format --check src synthetic evals tests scripts`,
+`pytest tests -q --tb=short` (1,072 passed), `python -m scripts.check_artifacts`,
+`git diff --check` and `git diff --check ee40219..HEAD` passed. All database
+checks ran on real PostgreSQL 16 with per-test schemas. No remote CI
+or deployment was requested. Next fast-forward the documentation gate
+and repeat the database checks on local main before T12.1.
 
 ## Historical record through T07 implementation
 
