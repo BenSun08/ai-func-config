@@ -653,15 +653,17 @@ class ParseResult(VersionedModel):
 
 
 class Predicate(DomainModel):
-    operator: Literal["EQ", "ALL", "ANY", "NOT"]
+    operator: Literal["EQ", "GT", "GE", "LT", "LE", "ALL", "ANY", "NOT"]
     signal: Identifier | None = None
     value: bool | int | str | None = None
     operands: tuple["Predicate", ...] = ()
 
     @model_validator(mode="after")
     def check_shape(self) -> Self:
-        if self.operator == "EQ":
+        if self.operator in {"EQ", "GT", "GE", "LT", "LE"}:
             valid = self.signal is not None and self.value is not None and not self.operands
+            if self.operator != "EQ":
+                valid = valid and type(self.value) is int
         else:
             count = len(self.operands)
             valid = (
@@ -672,6 +674,46 @@ class Predicate(DomainModel):
         if not valid:
             raise ValueError("Invalid predicate operands")
         return self
+
+
+SignalValue = bool | int | Nonblank
+Milliseconds = Annotated[int, Field(ge=0)]
+
+
+class TimedInput(DomainModel):
+    ms: Milliseconds
+    changes: FrozenMap[Identifier, SignalValue]
+
+
+class InputDomain(DomainModel):
+    values: FrozenMap[Identifier, tuple[SignalValue, ...]]
+    valid_when: Predicate | None = None
+    traces: tuple[tuple[TimedInput, ...], ...] = ()
+    material_outputs: tuple[Identifier, ...] = ()
+    evidence_ids: tuple[Identifier, ...] = ()
+
+
+class Transition(DomainModel):
+    condition: Predicate
+    output: Identifier
+    value: SignalValue
+    effect: Literal["ASSIGN", "FORBID"] = "ASSIGN"
+    trigger: Literal["LEVEL", "RISING", "FALLING"] = "LEVEL"
+    polarity: Literal["ACTIVE_HIGH", "ACTIVE_LOW"] | None = None
+    delay_ms: Milliseconds | None = None
+    tolerance_ms: Milliseconds = 0
+    reset: Predicate | None = None
+    reset_value: SignalValue | None = None
+    reset_delay_ms: Milliseconds | None = None
+    timeout_ms: Annotated[int, Field(gt=0)] | None = None
+
+
+class BehaviorSpec(DomainModel):
+    rules: tuple[Transition, ...]
+    mode: Literal["EXACT_WITHIN_DOMAIN", "SATISFY_SPECIFIED_CONDITIONS"] = "EXACT_WITHIN_DOMAIN"
+    defaults: FrozenMap[Identifier, SignalValue] = Field(default_factory=lambda: FrozenMap({}))
+    evidence_ids: Annotated[tuple[Identifier, ...], Field(min_length=1)]
+    unsupported: tuple[Nonblank, ...] = ()
 
 
 class OrderBehavior(DomainModel):
@@ -770,6 +812,7 @@ class ConfigRevision(DomainModel):
     applicability: str
     source_block_ids: tuple[SourceBlockId, ...]
     conditions: tuple[AttributeSpec, ...] = Field(default=(), exclude_if=lambda v: not v)
+    formal_behavior: BehaviorSpec | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class RuleRevision(DomainModel):
@@ -931,6 +974,7 @@ class OrderContext(VersionedModel):
     catalog_function_ids: tuple[FunctionId, ...]
     signal_ids: tuple[Identifier, ...] = ()
     baselines: tuple[OrderSnapshot, ...] = ()
+    behavior_domain: InputDomain | None = Field(default=None, exclude_if=lambda v: v is None)
 
     _ids = field_validator("catalog_function_ids", "signal_ids")(sorted_ids)
 
@@ -1227,6 +1271,7 @@ class OrderEvidenceContext(LinkedOrder):
     function_id: FunctionId
     source_blocks: tuple[SourceBlock, ...]
     unanswered_questions: tuple[str, ...]
+    behavior_domain: InputDomain | None = Field(default=None, exclude_if=lambda v: v is None)
     bindings: tuple[SignalBinding, ...] = ()
     order_content_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
     excerpts: tuple[EvidenceExcerpt, ...] = Field(default=(), exclude_if=lambda v: not v)

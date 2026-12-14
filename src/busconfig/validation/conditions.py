@@ -1,5 +1,7 @@
 """Three-valued evaluation of typed predicates. No expression strings."""
 
+from operator import ge, gt, le, lt
+
 from busconfig.domain.contracts import Predicate
 from busconfig.domain.serialization import canonical_json
 
@@ -19,6 +21,10 @@ def evaluate(condition: Predicate | None, inputs) -> bool | None:
         value = inputs.get(condition.signal)
         if value is None or type(value) is not type(condition.value):
             return None
+        if condition.operator != "EQ":
+            return {"GE": ge, "GT": gt, "LE": le, "LT": lt}[condition.operator](
+                value, condition.value
+            )
         return canonical_json(value) == canonical_json(condition.value)
     results = [evaluate(child, inputs) for child in condition.operands]
     if condition.operator == "NOT":

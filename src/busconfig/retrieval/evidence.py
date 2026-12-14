@@ -349,6 +349,7 @@ def _build_order_evidence(
             for c in family
         },
         conditions=conditions,
+        behavior_domain=order.context.behavior_domain,
         order_snapshot_id=order.order_snapshot_id,
         order_content_hash=index.order_hash,
         knowledge_snapshot_id=knowledge.snapshot_id,

@@ -404,3 +404,11 @@ readable. `CandidateCheck` adds method, role, reason, optional instance and scop
 `ComparisonOperands` can retain both states and units. The derived
 `CandidateAssessment.eligible` property requires positive verification of all
 applicable hard conditions. See [engineering validation](engineering-validation.md).
+
+`BehaviorSpec` groups typed `Transition` rules, defaults, evidence, comparison
+mode and unsupported features. `InputDomain` declares allowed values,
+restrictions, material outputs and timestamped inputs. The optional
+`OrderContext.behavior_domain` is projected before checking a
+`ConfigRevision.formal_behavior`. Existing unformalized records remain
+readable and cannot confirm a behavior requirement on their own. See the
+[finite verification boundary](engineering-validation.md#truth-tables-and-event-traces).

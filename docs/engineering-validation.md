@@ -42,3 +42,43 @@ The E15 native test supplies two physical positions and the five-entry sequence
 and swapping the middle entries causes two separate failures with both
 operand pairs retained. Run `uv run pytest tests/unit/test_candidate_validation.py
 -q` to generate and verify these rows from synthetic XLSX.
+
+## Truth tables and event traces
+
+`verify_behavior(requirement, candidate, domain)` consumes typed predicates
+and transitions. It never executes expressions in source text. Each behavior
+definition must cite evidence. An extracted order clause can be compared
+only with a formal candidate definition tied to that candidate's source
+blocks and a domain supplied independently of the candidate.
+
+The supported finite domain includes Booleans, enumerated modes and integer
+thresholds with EQ, LT, LE, GT, GE, ALL, ANY and NOT predicates. Combinational
+rules assign a typed value or forbid a value. Defaults apply only to undriven
+outputs. At most 12 Boolean inputs and 4,096 combinations **before** filtering
+are enumerated. Empty, ill-typed, contradictory, uncovered and over-budget
+domains cannot prove a pass.
+
+Exact comparison includes extra outputs. Specified-condition comparison
+checks required and prohibited outputs and identifies the rest as unassessed.
+An unassessed material output needs review. Unknown polarity is distinct
+from a known reversal. The E16 OR/AND probe finds A true and B false with
+the required output true and no assignment from AND.
+
+A timed trace starts with all inputs at zero milliseconds and explicit initial
+output values. A sample updates the named inputs together. A rising or falling
+edge requires a prior sample. A level triggers at each active sample. A rising
+reset cancels a pending timer. A timeout runs from assignment. After the last
+sample, inputs remain fixed until pending timers expire. The verifier compares
+the ordered output changes, time tolerance and levels immediately before,
+at and after required boundaries. It does not infer priority for simultaneous
+commands or retriggers. Coverage requires observed assignments and each
+required reset and timeout. Per check the limits are 128 rules across both
+definitions, 64 named inputs, 128 traces and 4,096 total input steps. Timed
+prohibitions and competing timed drivers are outside this subset.
+
+E17 raises the input at 5 ms. The required 3-second timer changes state at
+3,005 ms. The 30-second alternative changes at 30,005 ms. At 3,004, 3,005 and
+3,006 ms the expected levels are false, true, true. All three observed levels
+are false. E18 missing reset or timeout information leaves UNKNOWN.
+`uv run pytest tests/unit/test_behavior.py -q` checks these records. Event
+coverage is limited to the named traces and declared domain.

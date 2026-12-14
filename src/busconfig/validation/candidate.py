@@ -4,15 +4,18 @@ from collections.abc import Mapping
 
 from busconfig.domain.contracts import (
     AttributeSpec,
+    BehaviorSpec,
     CandidateAssessment,
     CandidateCheck,
     ComparisonOperands,
     ConfigRevision,
     OrderEvidenceContext,
+    Transition,
     ValueState,
 )
 from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
+from busconfig.validation.behavior import verify_behavior
 from busconfig.validation.conditions import evaluate, signals
 
 VERSION = "typed-engineering-v1"
@@ -216,6 +219,60 @@ def _scope_check(candidate, target, reason, requirement=None):
     )
 
 
+def _behavior_checks(context, candidate, requirements):
+    definition = candidate.formal_behavior
+    domain = context.behavior_domain
+    supported = {e.clause.requirement_id for e in context.excerpts if e.role == "SUPPORT"}
+    native = {
+        a.assertion_id
+        for a in context.assertions
+        if a.origin == "NATIVE_DOCUMENT"
+        and a.review_state != "REJECTED"
+        and a.statement_scope == "CURRENT_ORDER"
+    }
+    if not requirements:
+        return
+    refs = {ref for r in requirements for ref in r.source_assertion_ids}
+    if (
+        not definition
+        or not domain
+        or not refs
+        or not refs <= native
+        or any(r.requirement_id not in supported for r in requirements)
+        or not set(definition.evidence_ids) <= set(candidate.source_block_ids)
+        or not set(domain.evidence_ids) <= native | {b.block_id for b in context.source_blocks}
+    ):
+        for req in requirements:
+            yield _scope_check(candidate, req.requirement_id, "UNVERIFIED_BEHAVIOR", req)
+        return
+    required = BehaviorSpec(
+        mode="SATISFY_SPECIFIED_CONDITIONS",
+        rules=tuple(
+            Transition(**r.behavior.model_dump(exclude={"comparison_mode"})) for r in requirements
+        ),
+        evidence_ids=tuple(sorted(refs)),
+    )
+    verdict = verify_behavior(required, definition, domain)
+    ids = tuple(sorted(r.requirement_id for r in requirements))
+    yield CandidateCheck(
+        check_id=order_id("CHECK", verdict.verifier_version, candidate.config_revision_id, ids),
+        config_revision_id=candidate.config_revision_id,
+        requirement_ids=ids,
+        evidence_ids=verdict.evidence_ids,
+        outcome=verdict.outcome,
+        comparator=verdict.verifier_version,
+        method="EVENT_TRACE" if "event trace" in verdict.verification_scope else "TRUTH_TABLE",
+        counterexample=verdict.counterexample,
+        reason=", ".join(verdict.unknowns) or verdict.outcome,
+        verification_scope=verdict.verification_scope,
+        operands=ComparisonOperands(
+            target="behavior",
+            order_value=required.model_dump(mode="json"),
+            candidate_value=definition.model_dump(mode="json"),
+        ),
+    )
+
+
 def check_candidate(
     context: OrderEvidenceContext, candidate: ConfigRevision
 ) -> CandidateAssessment:
@@ -254,13 +311,13 @@ def check_candidate(
         checks.append(_scope_check(candidate, "applicability", "UNSUPPORTED_APPLICABILITY"))
     if (candidate.lifecycle or "").strip().casefold() == "withdrawn":
         checks.append(_scope_check(candidate, "lifecycle", "INELIGIBLE_REVISION"))
+    behaviors = []
     for r in context.requirements:
-        if (
-            r.extraction_status != "CONFIRMED"
-            or r.behavior
-            or r.action != f"Require {candidate.function_id}"
-        ):
+        if r.extraction_status == "CONFIRMED" and r.behavior:
+            behaviors.append(r)
+        elif r.extraction_status != "CONFIRMED" or r.action != f"Require {candidate.function_id}":
             checks.append(_scope_check(candidate, r.requirement_id, "UNVERIFIED_BEHAVIOR", r))
+    checks.extend(_behavior_checks(context, candidate, behaviors))
     if not any(
         c.decision_role == "REQUIRED_CONDITION" and c.outcome != "NOT_APPLICABLE" for c in checks
     ):

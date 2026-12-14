@@ -16,7 +16,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
-| M1 | T08 checks after T05–T07 | IN_PROGRESS | T08.1 IMPLEMENTED. T08.2 next. T08.3 follows behavior checks. |
+| M1 | T08 checks after T05–T07 | IN_PROGRESS | T08.1–2 IMPLEMENTED. T08.3 next, verify reviewed compositions. |
 | M1 | T09 planning after T01–T08 | TODO | T09.1 preparation and native handoff |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
@@ -115,6 +115,18 @@ the compiled Mica release, a native packet round trip and E15.
 passed 279. Fixed a Ruff import order and a line length, then `ruff check .`,
 `ruff format --check src synthetic evals tests` and `git diff --check` passed.
 Behavior requirements remain unknown until verified. Next T08.2.
+
+### T08.2 · Finite comparison
+
+Started at `8a9fb83`. The OR/AND probe failed for missing Transition and then
+the missing verifier. One reset probe initially supplied the same predicate
+twice through its helper. Fixed the test input. Added red probes for trigger
+mismatch, measured boundary levels and native candidate integration, then
+implemented each. `pytest tests/unit/test_behavior.py -q --tb=short` passed
+19 including E16–E18. Candidate tests passed 42 and the same seven unit
+files plus release integration as T08.1 passed 279. Ruff check, format
+check (54 files) and diff check passed. See [measured cases and scope](engineering-validation.md).
+Next T08.3, allocate and verify reviewed compositions. No real-order claims.
 
 ## Historical record through T07 implementation
 
