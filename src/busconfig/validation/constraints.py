@@ -124,13 +124,25 @@ class Branch:
 
 
 def _drive_definition(candidate, name):
+    """Normalize logical output aliases to a reviewed physical signal before comparison."""
+    outputs = [p for p in candidate.ports if p.direction == "OUT" and p.signal_identity == name]
+    interface = sorted((p.polarity_or_encoding, p.timing, p.reset) for p in outputs)
     spec = candidate.formal_behavior
     if not spec:
-        return None
-    rules = [r for r in spec.rules if r.output == name]
-    if rules or name in spec.defaults:
-        return canonical_json((rules, name in spec.defaults, spec.defaults.get(name)))
-    return None
+        return canonical_json(interface)
+    aliases = {name, *(p.name for p in outputs)}
+    rules = [r.model_copy(update={"output": name}) for r in spec.rules if r.output in aliases]
+    defaults = [spec.defaults[key] for key in sorted(aliases) if key in spec.defaults]
+    if not rules and not defaults:
+        return canonical_json(interface)
+    # Different physical wiring, polarities and timing remain distinct even if
+    # the transition text happens to use the same local variable names.
+    inputs = sorted(
+        (p.name, p.signal_identity, p.polarity_or_encoding, p.timing, p.reset)
+        for p in candidate.ports
+        if p.direction == "IN"
+    )
+    return canonical_json((interface, inputs, spec.mode, rules, defaults))
 
 
 class OrderConstraints:
@@ -239,6 +251,19 @@ class OrderConstraints:
         for owner, revision in sorted(choices.items()):
             candidate = self.catalog[revision]
             claims = set()
+            spec = candidate.formal_behavior
+            if (
+                spec
+                and any(r.sharing == "ARBITRATED" for r in candidate.resources)
+                and (spec.unsupported or not set(spec.evidence_ids) <= candidate.definition_ids)
+            ):
+                yield issue(
+                    "UNVERIFIED_RESOURCE",
+                    self.scope,
+                    owner,
+                    (revision, *spec.evidence_ids),
+                    "Verify the formal drive behavior behind the arbitration policy.",
+                )
             for claim in candidate.resources:
                 if (
                     claim.resource_id in claims
@@ -261,8 +286,11 @@ class OrderConstraints:
                         f"Confirm extra action {claim.material_action} on {claim.resource_id}.",
                     )
                 groups[claim.resource_id].append((owner, claim))
+            port_names = set()
             for port in candidate.ports:
-                if not set(port.evidence_ids) <= candidate.definition_ids:
+                if (port.direction, port.name) in port_names or not set(
+                    port.evidence_ids
+                ) <= candidate.definition_ids:
                     yield issue(
                         "UNVERIFIED_RESOURCE",
                         self.scope,
@@ -270,6 +298,7 @@ class OrderConstraints:
                         (revision, *port.evidence_ids),
                         "Verify the signal port against the candidate definition.",
                     )
+                port_names.add((port.direction, port.name))
                 signals[port.signal_identity].append((owner, port))
         for name, members in sorted(groups.items()):
             for (left, a), (right, b) in combinations(members, 2):

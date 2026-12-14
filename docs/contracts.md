@@ -572,3 +572,8 @@ A digest confirms consistency with its trusted producer. To verify the
 underlying engineering claim, resolve the original order and knowledge and
 run independent validation again. A received directory cannot establish its
 own authenticity.
+
+For an arbitrated resource, a declared output port's logical name denotes
+its `signal_identity`. Compare the drive conditions and default commands
+using the common physical identity. Matching policy names cannot authorize
+opposite commands, unresolved formal definitions or mismatched encodings.

@@ -17,7 +17,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
-| M1 | T09 planning after T01–T08 | IN_REVIEW | Repairs after 58bacfb. Cumulative T09 and M1 re-review next. |
+| M1 | T09 planning after T01–T08 | CHANGES_REQUESTED | I11 repaired after fc3e34b. I12 and INT-09 next. |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
@@ -388,6 +388,25 @@ Other tests were running concurrently, so elapsed values do not establish
 a throughput ranking. `python -m scripts.check_artifacts` passed again.
 Next cumulative independent T09 and M1 reviews and the full regression and
 milestone checks on the repaired candidate.
+
+### T09 re-review · Arbitration across named outputs
+
+Independent cumulative reviews at `fc3e34b` confirmed the first 11 issues
+fixed. Reopened the gate for [I11, I12 and INT-09](reviews/findings.md).
+`pytest tests/unit/test_shared_outputs.py -q --tb=short` first failed
+10/11. Reversing the foreign-definition case to leave the verified alternative
+available still failed the two negative cases. After normalizing the physical
+drive identity all 11 passed. `pytest tests/unit/test_planner.py tests/unit/test_order_validation.py tests/unit/test_composition.py -q --tb=short`
+passed 84. Ruff and diff checks passed. The concurrent 730-test invocation
+started from `fc3e34b` and overlapped this work. Repeat it on a fixed commit.
+
+A separate `PYTHONPATH=src:.:tests/unit uv run --offline --frozen python -B /private/tmp/bcfg.aE8HD1/m1_stress.py`
+probe used a temporary synthetic native table with 24 required functions.
+The last 15 had two alternatives, and the first and last shared an exclusive
+output. The planner reached 10,000 nodes, retained 4,992 rejected branches,
+blocked approval and serialized a 6,826,665-byte plan. Process high-water RSS
+was 174 MiB through serialization. This is one observed point, not a peak
+guarantee at 500 functions. Next repair the comparison and summary checks.
 
 ## Historical record through T07 implementation
 

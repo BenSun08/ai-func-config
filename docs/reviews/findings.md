@@ -167,3 +167,18 @@ These three rows are **FIXED_AND_VERIFIED** in the T09 suite. The M1
 review's exit-code severity takes precedence because §5.5 specifies it.
 The initial 10 and 8 findings represent 11 distinct confirmed problems.
 No gold answer changed. Independent review of the repaired code follows.
+
+### T09 and integrated M1 · Cumulative re-review at fc3e34b
+
+Two new fixed-archive passes verified I01–10, INT-01–08 and the wiring
+risk. T09 passed 48 targeted tests, three hidden-column tests, 48 enumerated
+resource cases, output error probes and the exact CLI comparison. M1
+verified six additional native CLI variants, simulated and real file size
+failures with exit 3, the 14 normal orders and the four paired cases.
+Both reviewers requested changes for three additional confirmed findings.
+
+| Confirmed ID and severity | Location and trigger | Repair and regression |
+| --- | --- | --- |
+| I11 P1 | validation/constraints.py 126–133,278–285. Drive names differing from the physical output bypassed arbitration checks, allowing opposing commands. | Resolve the destination using OUT ports. Compare normalized transitions, defaults and interface parameters. Verify formal source membership. `test_shared_outputs.py` checks equal and opposite drives, aliases, fallback and encoding. **FIXED_AND_VERIFIED**. |
+| I12 P2 | evals/runners/ablate_retrieval.py 249–279,316–357. Empty or foreign candidate IDs, empty checks and removed failure details could still be accepted. | Reproduce the full inventory and verify checks, counts, evidence and fixed pool. Regression in progress. |
+| INT-09 P2 | scripts/check_artifacts.py 86–107. A changed split or strategy and a false summary with a fresh digest passed. | Verify the outer metadata and reconstruct the summary. Regression in progress. |
