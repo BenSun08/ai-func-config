@@ -358,7 +358,7 @@ Register `[project.scripts] busconfig = "busconfig.cli:main"` in T01; implement 
 | T09.3 | `uv run busconfig run --order runtime/anchors/orders/E01 --knowledge runtime/knowledge --model disabled --output runtime/runs/E01` | Draft decision JSON, independent validation JSON, readable Markdown |
 | T11.1 | `uv run busconfig db migrate` | Applies unapplied checksummed SQL migrations once |
 | T13.1 | `uv run busconfig worker` | Polls durable jobs with leases and bounded concurrency |
-| T13.2 | `uv run uvicorn busconfig.api.app:app --host 127.0.0.1 --port 8000` | API/UI reachable on loopback |
+| T13.2 | `uv run uvicorn busconfig.api.app:app --factory --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --ws none` | API/UI reachable on loopback |
 | T15.1 | `uv run python -m evals.runners.run_suite --split test` | Case results, metrics, manifest; nonzero exit if a mandatory gate fails |
 | T16.2 | `uv run busconfig backup --output runtime/backups/demo` | Consistent DB/file backup and verified manifest |
 | T16.2 | `uv run busconfig restore --input runtime/backups/demo --target-env .env.restore.local` | Restores only to a verified empty, isolated target |

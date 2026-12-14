@@ -1,5 +1,21 @@
 # Implementation decisions
 
+## T13.2 · Local identities and request bounds — 2026-12-15
+
+Use explicit operator-provisioned role tokens for personal use.
+The application derives the actor at the boundary and ignores
+forwarded identity headers. A browser exchanges its token for a
+random, revocable session handle. A short-lived session table in
+one server process avoids persisting login secrets or needing a
+shared signing key. The trade-off is a fresh login after a restart.
+Cookie writes require the actual origin and a separate CSRF value.
+
+Authenticate before buffering a capped request. Limit concurrent
+bodies, parsing time, field counts and expanded archive work. Run
+blocking handlers outside the event loop. FastAPI and server-rendered
+HTML keep browser and API on one origin. Uvicorn uses an explicit
+factory so imports never open a database or read application credentials.
+
 ## T13.1 · Durable stages and review reads — 2026-12-15
 
 Use PostgreSQL for the queue, lease clock, attempt record and transaction

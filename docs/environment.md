@@ -86,3 +86,11 @@ from port 15432 to guest loopback 5432. No shared host paths, published
 non-loopback database ports or existing application credentials were needed.
 The image replaces neither the project's external backups nor the need
 to validate the next upgrade on an isolated restored copy.
+
+## Local review application environment
+
+The T13 lock adds FastAPI 0.168.1, Starlette 1.10.0, Uvicorn 0.57.0,
+Jinja2 3.1.6 and python-multipart 0.0.34. Development dependencies
+include Playwright 1.66.0 and pytest-playwright 0.10.0. A browser
+binary is a separate prerequisite for UI checks. See the
+[application guide](api.md) for the server, access file and worker.

@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | IN_PROGRESS | T13.1 worker, CLI and outage recovery verified. Next T13.2 authenticated API. |
+| M3 | T13 application after T10–T12 | IN_PROGRESS | e98c014 worker. T13.2 authentication, size limits and startup verified. Next source and knowledge APIs. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1105,6 +1105,41 @@ The last three also passed with explicit checks on the selection and
 report after CLI restart. Fixed an import order and a long docstring.
 Ruff, format and whitespace checks passed. Migration 004 has only run
 in disposable schemas at this stage. Next T13.2 authenticated API.
+
+### T13.2 · HTTP boundary and access
+
+After `e98c014`, added the plan's API dependencies and a development
+browser driver using the offline cache. No change to existing direct
+requirements. The frozen lock matched the prior isolated dependency
+trial. Changed the server command to use a factory with no forwarded
+identity, WebSocket or access-log handling. This allows importing test
+routes without reading operational credentials.
+
+```bash
+export UV_OFFLINE=1
+uv add --no-sync fastapi "uvicorn[standard]" jinja2 python-multipart && uv add --no-sync --dev pytest-playwright
+uv sync --frozen
+```
+
+The HTTP tests first failed collection on the missing API package.
+Nine initial tests passed over a real loopback Uvicorn socket with
+disposable PostgreSQL schemas. The setup test then failed collection
+on the missing access-file generator. Added an exclusive owner-only
+file and checked that retries preserve existing content. Exercised
+the application factory, spoofed role headers, origin and CSRF checks,
+expiry and logout, duplicate keys and streaming limits.
+
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_auth.py tests/unit/test_local_access.py -q --tb=short -k 'application_factory or owner_only'  # 2 passed
+uv run --offline --frozen pytest tests/integration/test_auth.py tests/integration/test_http_boundary.py tests/unit/test_local_access.py -q --tb=short  # 11 passed
+uv run --offline --frozen pytest tests/unit/test_settings.py tests/integration/test_repository.py tests/integration/test_workflow_api.py tests/integration/test_worker_advice.py -q --tb=short  # 66 passed
+```
+
+Ruff, formatting and diff checks passed. The authorization middleware
+already rejects the planned privileged routes. Recheck those operations
+against actual records once the handlers exist. Next T13.2 source and
+knowledge imports, followed by run, review and export requests.
 
 ## Historical record through T07 implementation
 

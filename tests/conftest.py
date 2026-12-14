@@ -62,3 +62,11 @@ def review_case(review_bundle, release):
         return load_native_order(review_bundle / "orders" / name, release)
 
     return load
+
+
+@pytest.fixture
+def site(db, tmp_path):
+    from tests.http_cases import Session, with_server
+
+    with with_server(Session(db, tmp_path / "api")) as session:
+        yield session

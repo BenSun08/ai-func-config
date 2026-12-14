@@ -100,3 +100,67 @@ a changed endpoint. A valid comparison is retained with the checkpoint
 as advice. The planner and independent validator only consume their
 deterministic input. Cancelling the job can discard a late response
 while the HTTP request itself is still in progress.
+
+## Local HTTP service
+
+Run a single application process on loopback. With the database
+migrated and the data directory set as above, create a random reviewer
+token once from the repository root. The generator refuses to
+overwrite an existing file. Keep the file in the owner-only local
+environment. Supply just the intended variables to each process.
+
+```bash
+uv run --frozen python -m scripts.local_access
+export BUSCONFIG_REVIEWER_TOKEN="$(sed -n 's/^BUSCONFIG_REVIEWER_TOKEN=//p' .env.access.local)"
+uv run --frozen uvicorn busconfig.api.app:app --factory --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --ws none
+```
+
+A second terminal uses the same application database and data
+directory for `busconfig worker`. The worker needs no HTTP access token.
+The uncredentialed `GET /health/live` checks service availability.
+`GET /health/ready` checks schema compatibility and temporary storage.
+Neither requires a model endpoint. Use `127.0.0.1` or `localhost`
+consistently in the browser. This configuration supports a single
+personal environment. Shared access requires a separate TLS and
+identity deployment review.
+
+| Service role | Allowed work |
+| --- | --- |
+| viewer | Read local orders, evidence, knowledge, jobs and authorized reports |
+| editor | Viewer access plus order creation, source and context changes, run and cancel, and importing draft knowledge |
+| reviewer | Editor access plus reviewed changes, knowledge release, approval and export requests |
+
+`BUSCONFIG_REVIEWER_TOKEN` is required. Optional `BUSCONFIG_EDITOR_TOKEN`
+and `BUSCONFIG_VIEWER_TOKEN` must be distinct. Generate random values
+of the same quality for each. The server owns the role and actor name.
+Requests cannot assign them. Command-line clients use a single
+`Authorization` header with the Bearer scheme. Keep tokens out of
+URLs, the source tree, shell history, exported artifacts and logs.
+
+The browser sends a JSON token to `POST /session` from the same origin.
+The server returns the role and CSRF value, setting a random HttpOnly,
+SameSite Strict session cookie. The one-hour sessions live in the
+application process. Restarting it signs everyone out. `GET /session`
+returns the current identity. Supply the current `X-CSRF-Token` and
+matching Origin for cookie-authorized writes including `DELETE /session`.
+Logout immediately revokes the server session.
+
+Business writes require one `Idempotency-Key` of up to 160 characters
+using ASCII letters, digits, dot, underscore, colon, tilde or hyphen.
+Reuse the same key for a retry of one action. A changed request with
+the same key conflicts. JSON bodies use `application/json` with unique
+keys, strict types and no additional fields. The service caps JSON
+at 64 KiB and multipart requests at 32 MiB, including framing. It
+checks both advertised size and bytes received. Error responses carry
+a short `code`. HTTP 401 denotes missing or invalid identity, 403
+denotes denied access, 404 denotes missing records, 409 denotes
+conflict, 413 denotes excessive size and 422 denotes invalid input.
+
+```json
+{"schema_version":"1.0","order_id":"TRIAL","context":{"label":"合成条件核查","signal_ids":[]}}
+```
+
+Send this body to `POST /orders`. Optionally supply a published
+`knowledge_snapshot_id`. A successful creation returns HTTP 201
+and generation zero. `GET /orders?offset=0` returns up to 50 orders
+and the next offset if another page exists.
