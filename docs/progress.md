@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M1 | T07 retrieval after T05–T06 | IN_REVIEW | Repairs from 8d2f599. Recheck R13–14 and the cumulative changes. |
+| M1 | T07 retrieval after T05–T06 | VERIFIED | eb5f3ed cleared R01–14. Fast-forward and check local main. |
 | M1 | T08 checks after T05–T07 | TODO | T08.1 typed differences |
 | M1 | T09 planning after T01–T08 | TODO | T09.1 preparation and native handoff |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
@@ -80,6 +80,13 @@ Environment feasibility only. Anonymous downloads of llama.cpp b13170, Qwen2.5
 offline CPU model probe returned a true Boolean in JSON, 35 prompt and 13 output
 tokens. Verified template and tokenizer endpoints. Stopped the probe server.
 T10 must still measure actual application behavior.
+
+### T07 · Integration gate
+
+Independent cumulative re-review of `e9c0a3d..eb5f3ed` approved local integration.
+All fourteen confirmed issues are FIXED_AND_VERIFIED with [probe evidence](reviews/findings.md).
+The implementation is unchanged since the 453-test run. Only the review record
+and this ledger change at the gate. Next verify the fast-forward and begin T08.1.
 
 ## Historical record through T07 implementation
 

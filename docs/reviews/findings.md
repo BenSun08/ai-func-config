@@ -43,3 +43,10 @@ additional cases that block integration.
 | --- | --- | --- |
 | R13 P2 C559,732 | A linked copy under multiple owners supplied a zero that erased a comparable observation. Swapping two rows changed −1/+1 to 0/0. | Deduplicate by revision, observation and signed value. Replay in reverse and move the unambiguous copy through four positions in `out_of_scope_copy_cannot_erase_a_comparable_observation`. |
 | R14 P1 C701 E239 | Old DTOs without a registry silently dropped required calls. The direct projection entry also accepted an inconsistent catalog. | Require a replayable T06 order and consistent catalog. Reject changed families at direct retrieval. See `legacy_order_needs_reinterpretation_before_retrieval`, `direct_order_projection_rejects_catalog_mismatch` and `direct_retrieval_rejects_changed_family_scope`. |
+
+**Disposition at `eb5f3ed`** All R01–R14 FIXED_AND_VERIFIED. The independent
+reviewer approved local integration of the cumulative feature from `e9c0a3d`.
+In a fresh archive, 37 retrieval and 138 affected tests passed. Both fixed-byte
+row permutations now scored −1/+1, even on repeated, reversed replay. Context,
+catalog, family and old-trace bypasses were rejected. Valid three-policy closure
+and packet JSON round trip passed. No outstanding T07 blockers.
