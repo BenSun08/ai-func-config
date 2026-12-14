@@ -278,3 +278,115 @@ def test_exclusions_need_exact_independent_evidence_before_any_request(packet, c
 def test_partial_pinned_family_copy_cannot_reach_the_model(packet):
     with pytest.raises(ValueError, match="account for the complete known family"):
         packet.candidates.model_copy(update={"exclusions": ()})
+
+
+def test_native_dictionary_exclusion_ignores_unclaimed_revision_conditions(load_case, release):
+    from evals.runners.compare_models import _script
+
+    packet = prepare_assessments(load_case("M41-r1"), release).packets["F-LAMP"]
+    (exclusion,) = packet.candidates.exclusions
+    assert {c.target for c in exclusion.comparisons} == {"input"}
+    assert "steady_supply" in {s.attribute_code for s in packet.context.conditions}
+    c = ModelClient(
+        Settings(model_mode="fake", model_context_window=32768, model_input_limit=32768),
+        fake=_script,
+    )
+    (result,) = compare_family(packet, c)
+    assert result.candidate_config_revision_id == "DC.1" and result.recommendation == "SUPPORT"
+    assert c.report()["calls"] == 1
+
+
+def test_joint_behavior_failure_does_not_imply_each_requirement_fails(tmp_path):
+    from test_behavior import eq, inputs, rule, spec
+    from test_order_interpretation import interpret, link, source
+
+    from busconfig.knowledge.snapshots import KnowledgeInputs, compile_knowledge
+    from synthetic.renderers.demo import render_demo
+
+    render_demo(tmp_path / "demo")
+    kb = tmp_path / "demo" / "knowledge"
+    fields = json.loads((kb / "knowledge-inputs.json").read_bytes())
+    unit = next(u for u in fields["engineering"]["revisions"] if u["config_revision_id"] == "INK.2")
+    behavior = spec(rule(eq("A"))).model_copy(update={"evidence_ids": tuple(unit["citations"])})
+    unit["formal_behavior"] = behavior.model_dump(mode="json")
+    k = compile_knowledge(
+        KnowledgeInputs.model_validate_json(canonical_json(fields)), directory=kb
+    ).validated_snapshot()
+    text = "\n".join(f"WHEN {key} = TRUE THEN SET L = TRUE" for key in "AB")
+    p = source(tmp_path, "ORDER", [{"Item": "F-TAG", "Control description": text}])
+    order = link(
+        interpret(p, catalog=k.function_ids, signal_ids=("A", "B", "L"), behavior_domain=inputs())
+    )
+    packet = prepare_assessments(order, k).packets["F-TAG"]
+    original = next(x for x in packet.assessments if x.config_revision_id == "INK.2")
+    assert any(c.proven_failure and len(c.requirement_ids) == 2 for c in original.checks)
+
+    def ask(for_a, advice="REJECT"):
+        def reply(request):
+            findings = [
+                dict(
+                    requirement=r["requirement"],
+                    evidence=[r["group"], request.payload["definitions"][0]["group"]],
+                    outcome=for_a if "WHEN A" in r["source"][0] else "DIFFERENCE",
+                )
+                for r in request.payload["requirements"]
+            ]
+            return json.dumps(
+                dict(
+                    function_id="F-TAG",
+                    comparisons=[
+                        dict(
+                            candidate_config_revision_id="INK.2",
+                            findings=findings,
+                            recommendation=advice,
+                        )
+                    ],
+                )
+            )
+
+        return ModelClient(
+            Settings(model_mode="fake", model_context_window=50000, model_input_limit=50000),
+            fake=reply,
+        )
+
+    with pytest.raises(ModelFailure, match="UNSUPPORTED_CLAIM"):
+        compare_with_model(packet, ask("DIFFERENCE"), revision_id="INK.2")
+    result = compare_with_model(packet, ask("AGREEMENT"), revision_id="INK.2")
+    assert result.recommendation == "REJECT"
+    assert {f.outcome for f in result.findings} == {"AGREEMENT", "DIFFERENCE"}
+    with pytest.raises(ModelFailure, match="HARD_FAILURE"):
+        compare_with_model(packet, ask("AGREEMENT", "SUPPORT"), revision_id="INK.2")
+
+
+def test_local_steady_supply_cannot_substitute_for_a_dictionary_exclusion(load_case, release):
+    from busconfig.domain.contracts import EvidencePacket
+    from busconfig.validation.candidate import check_candidate
+
+    packet = prepare_assessments(load_case("M41-r1"), release).packets["F-LAMP"]
+    (exclusion,) = packet.candidates.exclusions
+    revision = exclusion.candidate
+    local = next(
+        c
+        for c in check_candidate(packet.context, revision).checks
+        if c.operands and c.operands.target == "steady_supply"
+    )
+    assert local.proven_failure
+    fact = next(f for f in packet.context.facts if f.property == "steady_supply")
+    evidence = sorted(
+        set(fact.assertion_ids)
+        | set(revision.attributes["configuration/steady_supply"].evidence_ids)
+    )
+    data = json.loads(canonical_json(packet))
+    record = data["candidates"]["exclusions"][0]["comparisons"][0]
+    record.update(
+        target="steady_supply",
+        order_value=fact.value,
+        candidate_value=local.operands.candidate_value,
+        evidence_ids=evidence,
+    )
+    data["candidates"]["material_hash"] = None
+    altered = EvidencePacket.model_validate_json(json.dumps(data))
+    c = fake(model_context_window=64000, model_input_limit=64000)
+    with pytest.raises(ModelFailure, match="UNVERIFIED_COMPARISON"):
+        compare_family(altered, c)
+    assert not c.attempts

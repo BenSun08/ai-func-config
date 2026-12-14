@@ -303,6 +303,21 @@ def _behavior_checks(context, candidate, requirements, native, subject):
     )
 
 
+def check_behavior_member(context, candidate, requirement, joint: CandidateCheck) -> CandidateCheck:
+    """Check one cited condition for explanation. Keep the joint verdict for eligibility."""
+    native = NativeEvidence(context)
+    if (
+        joint.config_revision_id != candidate.config_revision_id
+        or requirement.requirement_id not in joint.requirement_ids
+        or not requirement.behavior
+        or not native.verified(requirement)
+        or joint.instance_id != native.subjects.get(requirement.scope, requirement.scope)
+    ):
+        raise ValueError("Requirement outside the verified behavior group")
+    (result,) = _behavior_checks(context, candidate, (requirement,), native, joint.instance_id)
+    return result
+
+
 def check_candidate(
     context: OrderEvidenceContext, candidate: ConfigRevision
 ) -> CandidateAssessment:

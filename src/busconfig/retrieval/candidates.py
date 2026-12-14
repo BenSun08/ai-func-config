@@ -386,7 +386,12 @@ def _hard_incompatibilities(context, config, definitions, native):
     )
     scoped = {i.instance_id for i in context.instances if i.function_id == config.function_id}
     mismatches = []
+    # A reviewed engineering claim belongs to independent candidate
+    # validation. Only workbook dictionary fields are retrieval exclusions.
+    local = {s.attribute_code for s in config.conditions if s.scope == "configuration"}
     for fact in context.facts:
+        if fact.property in local:
+            continue
         definition = definitions.get(fact.property)
         attribute = config.attributes.get(f"configuration/{fact.property}")
         if (

@@ -338,3 +338,18 @@ replayed 54 decisions and requested two further fixes.
   complete shared cell context, retaining individual spans and coverage.
   The 257, 513 and 1,025 clause controls show bounded growth and zero
   dispatches, preserving all source issues.
+
+### Cumulative review of 8e179c8 · Candidate comparisons
+
+- **T10-C02 P2, FIXED_AND_VERIFIED.** `models/compare.py:_finding`
+  attributed a joint failure to every requirement. INK.2 satisfying A
+  and missing B could be described as failing both. Recheck each cited
+  member on the same input domain. Individual findings now distinguish
+  a matching A from a failing B, with no change to the joint veto.
+- **M2-INT-08 P2, FIXED_AND_VERIFIED.** At `8e179c8` exclusion replay
+  mixed engineering conditions with dictionary fields. M41's F-LAMP
+  packet, accepted at `59b9115`, incorrectly lost its DC.1 comparison.
+  The shared retrieval predicate now omits local conditions. Independent
+  validation still checks them. Native M41 passes, substituting the real
+  engineering failure for the dictionary field is rejected, and all
+  five falsified E01 exclusion tests still block dispatch.

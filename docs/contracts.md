@@ -693,3 +693,10 @@ controlling header in `SourceBlock.formatting.blank_inapplicable_if_false`.
 Replay uses this additive metadata to reconstruct the applicable flag,
 including when an assertion has lost its second reference. Reparse older
 inputs with such mappings before relying on them for assistance.
+
+A joint behavior check still decides whole-option eligibility. An
+individual explanation re-evaluates the cited condition within its
+original group and input domain. This allows a matching member and a
+failing member to be reported separately. An individual match cannot
+overrule a failed joint obligation. Engineering conditions are checked
+independently and cannot supply or replace a dictionary exclusion.

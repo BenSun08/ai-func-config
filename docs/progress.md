@@ -674,6 +674,20 @@ also failed. After fixing C01/C04/C05/C06, 15 focused and 70 source tests
 passed. Repeated the affected 200-test suite above. Ruff lint, format and
 diff checks passed. Next individual behavior comparisons and report integrity.
 
+### T10 cumulative review · Independent failure attribution
+
+In the isolated `8e179c8` archive,
+`pytest tests/unit/test_model_comparison.py -q --tb=short -k 'joint_behavior_failure or native_dictionary_exclusion'`
+failed twice. The first probe used the wrong definition handle, corrected
+to the one for INK.2 before observing the missing rejection. After the
+first repair 7 focused and 181 affected tests passed. A further
+`-k local_steady_supply` probe showed that checking only claimed fields
+allowed a different engineering failure to substitute for an actual
+dictionary exclusion. Corrected the shared predicate and replayed the
+entire inventory. `pytest tests/unit/test_model_comparison.py -k 'native_dictionary or joint_behavior_failure or exclusions_need or local_steady_supply' -q --tb=short`
+passed 8. `pytest tests/unit/test_model_comparison.py tests/unit/test_candidate_validation.py tests/unit/test_behavior.py tests/unit/test_retrieval.py tests/unit/test_preparation.py -q --tb=short` passed 182.
+Lint, formatting and diff checks passed. Next close C03 and INT-07.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

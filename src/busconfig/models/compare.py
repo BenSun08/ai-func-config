@@ -11,6 +11,7 @@ from busconfig.domain.contracts import (
 from busconfig.models.client import ModelClient, ModelFailure
 from busconfig.models.contracts import prompt, query, require_coverage
 from busconfig.models.packet import Frame
+from busconfig.validation.candidate import check_behavior_member
 
 
 class _Claim(DomainModel):
@@ -46,6 +47,18 @@ def _finding(frame, revision, claim):
         if c.decision_role == "REQUIRED_CONDITION"
         and requirement.requirement_id in c.requirement_ids
     ]
+    # A joint failure does not identify the failing clause. Recheck the
+    # member against the same formal behavior, input domain and native row.
+    # The original group still controls the candidate-level recommendation.
+    try:
+        checks = [
+            check_behavior_member(frame.evidence, definition, requirement, c)
+            if len(c.requirement_ids) > 1 and c.method in {"TRUTH_TABLE", "EVENT_TRACE"}
+            else c
+            for c in checks
+        ]
+    except ValueError:
+        raise ModelFailure("UNVERIFIED_COMPARISON") from None
     failed = [c for c in checks if c.proven_failure]
     if claim.outcome == "AGREEMENT":
         if failed:

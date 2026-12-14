@@ -159,6 +159,7 @@ class Frame:
         self.function = packet.context.function_id
         self.revisions, self.checked, sources = _active(packet)
         context = packet.context
+        self.evidence = context
         self.requirements = {f"R{i}": r for i, r in enumerate(context.requirements, 1)}
         self.order_groups, records = _order(context, self.requirements)
         self.definition_groups = {key: f"D{i}" for i, key in enumerate(self.revisions, 1)}
