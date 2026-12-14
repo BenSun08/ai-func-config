@@ -510,3 +510,87 @@ def test_bound_registry_and_component_conflicts_survive_rechecking_links(tmp_pat
         result = propose_links(linked, AliasRegistry(), c)
         assert not result.proposed_links and not c.attempts
         assert "REGISTRY_MISMATCH" in {i.code for i in result.issues}
+
+
+@pytest.mark.parametrize("native", ["LAMP7", "F-Lamp", "lamp", "F-LAMP"])
+@pytest.mark.parametrize("match", [True, False])
+def test_explicit_function_id_is_binding_outside_label_grammar(tmp_path, native, match):
+    parsed = source(
+        tmp_path, "LOG", [{"Item": "Light", "Function ID": native, "Control description": TEXT}]
+    )
+    order = interpret(parsed, catalog=(native, "F-LATCH"))
+    assert {i.function_id for i in resolve_links(order, AliasRegistry()).instances} == {native}
+    c = scripted({"items": [item(function_id=native if match else "F-LATCH")]})
+    result = propose_order_interpretation([parsed], order.context, c)
+    if match:
+        assert result.requirements[0].action == f"REQUIRE {native}"
+    else:
+        assert not result.requirements and not result.assertions
+        assert "SOURCE_FUNCTION_MISMATCH" in {i.code for i in result.issues}
+
+
+def applicability_row(tmp_path, fitted, connection):
+    from busconfig.domain.contracts import LayoutProfile
+    from busconfig.ingest.xlsx_parser import parse_xlsx
+
+    row = {
+        "Item": "F-LAMP",
+        "Fitted": fitted,
+        "Current connection": connection,
+        "Control description": TEXT,
+    }
+    parsed = source(tmp_path, "ROW", [row])
+    return parse_xlsx(
+        parsed.document,
+        LayoutProfile(
+            profile_id=parsed.document.layout_profile,
+            role="logic",
+            sheet="logic",
+            preamble_rows=1,
+            required_headers={"CURRENT_ORDER": tuple(row)},
+            blank_inapplicable_if_false={"CURRENT_ORDER": {"Current connection": "Fitted"}},
+        ),
+    )
+
+
+def test_typed_row_context_preserves_native_blanks_slash_and_inapplicability(tmp_path):
+    seen = []
+    packets = set()
+
+    def observe(request):
+        seen.append(
+            json.loads(canonical_json(request.payload))["clauses"][0]["row"]["Current connection"]
+        )
+        return json.dumps({"items": [item()]})
+
+    for fitted, connection in [(False, "/"), (True, "/"), (True, None), (True, False), (True, 0)]:
+        p = applicability_row(tmp_path, fitted, connection)
+        c = scripted(observe)
+        assert propose_order_interpretation([p], interpret(p).context, c).requirements
+        packets.add(c.attempts[0].packet_hash)
+    na, slash, blank, boolean, zero = seen
+    assert len(packets) == 5
+    assert na["value_state"] == "NOT_APPLICABLE" and na["raw_text"] == "/"
+    assert [r["locator"]["cells"] for r in na["evidence"]] == [["C4"], ["B4"]]
+    assert na["evidence"][1]["raw_text"] == "False" and na["evidence"][1]["field"] == "Fitted"
+    assert slash["value_state"] == blank["value_state"] == "MISSING"
+    assert slash["raw_text"] == "/" and blank["raw_text"] == ""
+    assert boolean is False and type(zero) is int and zero == 0
+
+
+@pytest.mark.parametrize("alter", ["no-flag", "non-flag", "hide-flag"])
+def test_invalid_applicability_basis_cannot_reach_model(tmp_path, alter):
+    parsed = applicability_row(tmp_path, False, "/")
+    native = next(a for a in parsed.assertions if a.property == "Current connection")
+    label = next(a for a in parsed.assertions if a.property == "Item")
+    if alter == "no-flag":
+        updates = dict(source_block_ids=native.source_block_ids[:1])
+    elif alter == "non-flag":
+        updates = dict(source_block_ids=(native.source_block_ids[0], *label.source_block_ids))
+    else:
+        updates = dict(value_state=ValueState.MISSING)
+    parsed = changed_claim(parsed, "Current connection", **updates)
+    c = scripted({"items": [item()]})
+    result = propose_order_interpretation([parsed], interpret(parsed).context, c)
+    assert not c.attempts and not result.requirements
+    assert "SOURCE_REPLAY_MISMATCH" in {i.code for i in result.issues}

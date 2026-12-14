@@ -63,6 +63,25 @@ def replay_issue(order):
             and (not a or not _matches_cell(doc, b, a))
         ):
             bad.add(b.block_id)
+    active = {b.block_id for b in order.source_blocks if b.effective_status == "CURRENT"}
+    for key, assertion in primary.items():
+        if key not in active:
+            continue
+        extra = assertion.source_block_ids[1:]
+        if assertion.value_state == ValueState.NOT_APPLICABLE:
+            # Native XLSX inapplicability requires one explicit false flag on
+            # the same row and scope. Never accept a blank or zero as a flag.
+            flag = primary.get(extra[0]) if len(extra) == 1 else None
+            if not (
+                flag
+                and extra[0] in active
+                and flag.subject_id == assertion.subject_id
+                and flag.statement_scope == assertion.statement_scope
+                and flag.value is False
+            ):
+                bad.add(key)
+        elif extra:
+            bad.add(key)
     clauses, derived, requirements, _ = _ledger(
         order, order.context, frozenset(order.context.signal_ids), primary=primary
     )

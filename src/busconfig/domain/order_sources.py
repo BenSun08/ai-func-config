@@ -6,6 +6,7 @@ from busconfig.domain.contracts import Issue
 from busconfig.domain.serialization import canonical_hash
 
 FUNCTION = r"F-[A-Z0-9][A-Z0-9_-]*"
+NATIVE_ID = r"[A-Za-z0-9_-]+"
 
 # Recognized fixed columns. Other mapped text still needs a controlled clause.
 NATIVE_FIELDS = frozenset(
@@ -66,6 +67,11 @@ def clause_text(block, native):
             spans.append((start, start + len(stripped), stripped))
         offset += len(line)
     return spans or [(0, len(block.raw_text), block.raw_text)]
+
+
+def is_explicit_function_id(value):
+    """An explicit Function ID cell may use a wider grammar than a label."""
+    return type(value) is str and re.fullmatch(NATIVE_ID, value) is not None
 
 
 def is_function_id(value):

@@ -20,7 +20,13 @@ from busconfig.domain.contracts import (
     ValueState,
 )
 from busconfig.domain.order_linking import derive_links
-from busconfig.domain.order_sources import LABEL_FIELDS, is_function_id, issue, order_id
+from busconfig.domain.order_sources import (
+    LABEL_FIELDS,
+    is_explicit_function_id,
+    is_function_id,
+    issue,
+    order_id,
+)
 from busconfig.domain.serialization import canonical_hash
 from busconfig.models.client import ModelClient, ModelFailure
 from busconfig.models.contracts import prompt, query, require_coverage
@@ -66,6 +72,24 @@ def _note(code, scope, evidence):
     )
 
 
+def _row_value(assertion, blocks):
+    if assertion.value_state == ValueState.KNOWN:
+        return assertion.value
+    return {
+        "value_state": assertion.value_state,
+        "raw_text": assertion.raw_text,
+        "evidence": [
+            {
+                "block_id": block.block_id,
+                "locator": block.locator,
+                "field": block.formatting.get("header"),
+                "raw_text": block.raw_text,
+            }
+            for block in (blocks[k] for k in assertion.source_block_ids)
+        ],
+    }
+
+
 def _targets(order):
     blocks = {b.block_id: b for b in order.source_blocks}
     documents = {d.document_id: d for d in order.source_documents}
@@ -81,7 +105,7 @@ def _targets(order):
             in (*LABEL_FIELDS, "Location", "Component ID", "Function ID", "Current connection")
             and all(blocks[b].effective_status == "CURRENT" for b in a.source_block_ids)
         ):
-            fields.setdefault(a.subject_id, {})[a.property] = a.value
+            fields.setdefault(a.subject_id, {})[a.property] = _row_value(a, blocks)
     records = []
     for c in order.clauses:
         b = blocks[c.source_span.block_id]
@@ -106,7 +130,8 @@ def _targets(order):
         pins = {
             v
             for k, v in scope.items()
-            if k in (*LABEL_FIELDS, "Function ID") and type(v) is str and is_function_id(v)
+            if (k in LABEL_FIELDS and is_function_id(v))
+            or (k == "Function ID" and is_explicit_function_id(v))
         }
         ref = f"S{len(records) + 1}"
         eligible[ref] = (c, pins)

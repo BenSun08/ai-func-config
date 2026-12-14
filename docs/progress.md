@@ -18,7 +18,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
-| M2 | T10 semantic assistance after M1 | CHANGES_REQUESTED | T10-R1–R3 fixed. Resolve M2 integration findings and repeat independent reviews. |
+| M2 | T10 semantic assistance after M1 | IN_REVIEW | T10-R1–R3, M2-INT-01–06 repaired. Repeat independent cumulative reviews and whole-suite acceptance. |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
@@ -646,6 +646,20 @@ and diff checks. Added an actual scripted retry and repair trace and
 ran the same selection with `or real_client_retry` (21 passed), then the
 complete report file (51 passed). See [M2-INT-01 and 02](reviews/findings.md).
 Next align explicit function IDs and preserve non-scalar cell evidence.
+
+### M2 review repairs · Explicit pins and typed native evidence
+
+`pytest tests/unit/test_model_sources.py -k explicit_function_id -q --tb=short`
+first failed 3/8. The shared explicit-ID predicate preserved M1 behavior.
+Then 8 focused, 51 source and the T10-R1/R2 affected suite (147) passed.
+`pytest tests/unit/test_model_sources.py -k 'typed_row or applicability_basis' -q --tb=short`
+first failed 4. All 4, all 55 source tests and the same affected suite
+plus `tests/integration/test_xlsx_parser.py` (200) passed after repair.
+Lint, format and diff checks passed. The first T10 reviewer reported
+R1–R3 but terminated before a final verdict. Integration requested changes
+on INT-01–06. Repeat the whole feature review independently, the M1→M2
+review and the full verification. Captures remain pinned to their actual
+measurement revisions.
 
 ## Historical record through T07 implementation
 

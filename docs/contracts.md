@@ -673,3 +673,11 @@ A previously linked order binds the reviewed alias and completeness
 registry. Passing a different registry to `propose_links` produces
 `REGISTRY_MISMATCH` without contacting the model. A change of registry
 requires a new independent resolution.
+
+The explicit Function ID column uses the resolver's native identifier
+grammar. Labels retain their narrower F-prefixed grammar. Extraction row
+context carries known scalars directly. A non-known field carries its
+value state, original text, locator and native evidence, including the
+cited false flag for a not-applicable blank. Check flag type, row and
+scope during replay. The mapping from a header to its controlling field
+remains the parser profile's responsibility.

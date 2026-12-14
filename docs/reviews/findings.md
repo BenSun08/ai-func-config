@@ -289,3 +289,23 @@ changes a decision or grants approval. Require another full review.
   edited records fail after recomputing digests and totals. The client
   control with two transport retries separated by a schema repair
   passes. The original independently pinned HTTP captures were unaffected.
+
+### M2 · Explicit identifiers and non-applicable values
+
+The integration reviewer requested changes on six issues in
+`fe5552a..59b9115`. Their 183 tests, M1-only replay against all 54 rows,
+original code fingerprints and independent capture checks passed. This
+verifies the history, without claiming an independent second live run.
+
+- **M2-INT-05 P2, FIXED_AND_VERIFIED.** `models/extract.py:_targets`
+  incorrectly applied label syntax to explicit `Function ID` cells.
+  Native LAMP7, F-Lamp and lamp therefore allowed the wrong function
+  suggestion. Use the same explicit identifier grammar as deterministic
+  linking. Test exact matches and mismatches for all three and F-LAMP.
+- **M2-INT-06 P2, FIXED_AND_VERIFIED.** The same projection erased
+  blank, slash and inapplicable fields as JSON null. Keep state, raw text,
+  cell identity and native applicability evidence for non-known values.
+  Require the cited false flag on the same current row and scope.
+  Five distinct input states now have five distinct packet hashes.
+  Dropping, substituting or concealing the applicability evidence blocks
+  the request. Known false and zero remain different.

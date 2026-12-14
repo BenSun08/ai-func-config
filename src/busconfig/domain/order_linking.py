@@ -18,14 +18,15 @@ from busconfig.domain.order_demands import build_demands
 from busconfig.domain.order_sources import (
     LABEL_FIELDS,
     NATIVE_FIELDS,
+    NATIVE_ID,
+    is_explicit_function_id,
     is_function_id,
     issue,
     order_id,
 )
 from busconfig.domain.serialization import canonical_json
 
-_ID = r"[A-Za-z0-9_-]+"
-_ENDPOINT = re.compile(rf"{_ID}/{_ID}\.{_ID}(?:@{_ID})?")
+_ENDPOINT = re.compile(rf"{NATIVE_ID}/{NATIVE_ID}\.{NATIVE_ID}(?:@{NATIVE_ID})?")
 _IDENTITY_FIELDS = frozenset(
     {
         *LABEL_FIELDS,
@@ -84,12 +85,12 @@ def _observations(order, registry, native):
         location = text("Location")
         alias = reviewed.get((profile, label, location))
         native_id = text("Component ID")
-        native_id = native_id if native_id and re.fullmatch(_ID, native_id) else None
+        native_id = native_id if native_id and re.fullmatch(NATIVE_ID, native_id) else None
         policy = policies.get((profile, label)) if subject in fitment_rows else None
         supplied_function = text("Function ID")
         function = (
             supplied_function
-            if supplied_function and re.fullmatch(_ID, supplied_function)
+            if is_explicit_function_id(supplied_function)
             else label
             if is_function_id(label)
             else None
