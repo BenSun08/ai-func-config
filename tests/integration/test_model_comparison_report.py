@@ -56,3 +56,159 @@ def test_m1_baseline_is_retained_on_the_extended_orders(suite):
             assert "UNPARSED_REQUIREMENT" in {i.code for i in case.order.issues}
         if case.name == "tail":
             assert "UNPARSED_REQUIREMENT" in {i.code for i in draft.validation.issues}
+
+
+@pytest.fixture(scope="module")
+def recorded(suite):
+    from busconfig.settings import Settings
+    from evals.runners.compare_models import run_cases
+
+    return run_cases(suite, Settings())
+
+
+def test_model_comparison_manifest_is_complete(recorded):
+    from evals.runners.model_results import validate_report
+
+    report = recorded
+    assert validate_report(report) == report["summary"]
+    assert report["manifest"]["modes"] == ["disabled", "fake"]
+    assert report["manifest"]["real_endpoint"] is False
+    assert len(report["records"]) == 18
+    for row in report["records"]:
+        assert row["input_hash"].startswith("sha256:")
+        assert row["prompt_hash"].startswith("sha256:")
+        assert row["telemetry"]["model_revision"]
+        assert row["telemetry"]["settings"]["model_order_call_limit"] > 0
+        assert row["validity"] in {"DISABLED", "VALID", "BLOCKED", "INVALID"}
+        assert "source_text" not in json.dumps(row["telemetry"])
+    return_result = report["summary"]["fake"]
+    assert return_result["accepted_wrong"] == 0
+    assert return_result["unchanged_decisions"] == 9
+    assert return_result["useful"] == {"extract": 1, "link": 1, "compare": 3}
+    assert return_result["calls"] > 0
+    assert report["summary"]["disabled"]["calls"] == 0
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    [
+        "case",
+        "double",
+        "eligibility",
+        "paid",
+        "serve",
+        "fake-as-http",
+        "hash",
+        "schema",
+        "model",
+        "counts",
+        "timeout",
+        "answer",
+        "recommendation",
+        "template",
+        "decision",
+        "truncated",
+    ],
+)
+def test_report_rejects_changed_experiment_or_rewritten_result(recorded, tamper):
+    from copy import deepcopy
+
+    from evals.runners.model_results import validate_report
+
+    report = deepcopy(recorded)
+    rows = report["records"]
+    row = next(row for row in rows if row["mode"] == "fake" and row["case"] == "E01")
+    tel = row["telemetry"]
+    match tamper:
+        case "case":
+            rows.pop()
+        case "double":
+            rows[1] = rows[0]
+        case "eligibility":
+            row["decision"]["eligible"] = True
+        case "paid":
+            tel["settings"]["model_order_call_limit"] = 9999
+        case "serve":
+            report["manifest"]["real_endpoint"] = True
+        case "fake-as-http":
+            row["mode"] = "http"
+        case "hash":
+            row["input_hash"] = "sha256:" + "0" * 64
+        case "schema":
+            tel["attempts"][0]["schema_hash"] = "x"
+        case "model":
+            del tel["model_revision"]
+        case "counts":
+            tel["calls"] = 0
+        case "timeout":
+            tel["attempts"][0]["elapsed_ms"] = -1
+        case "answer":
+            row["validity"] = "INVALID"
+        case "recommendation":
+            row["suggestion"]["LEVEL-D.1"] = "SUPPORT"
+        case "template":
+            del row["prompt_hash"]
+        case "decision":
+            row["decision"]["selection"].clear()
+        case "truncated":
+            report["summary"]["fake"]["calls"] = 0
+    with pytest.raises(ValueError):
+        validate_report(report)
+
+
+def test_offline_report_is_not_real_evidence(recorded):
+    from evals.runners.model_results import validate_report
+
+    with pytest.raises(ValueError, match="LIVE_EVIDENCE_REQUIRED"):
+        validate_report(recorded, require_live=True)
+
+
+def test_predeclared_live_limit_cannot_increase_a_user_cap():
+    from busconfig.models.endpoint import SERVED
+    from busconfig.settings import Settings
+    from evals.runners.model_results import arm_settings
+
+    cfg = Settings(
+        model_mode="http",
+        model_base_url="http://127.0.0.1:18193/v1",
+        model_name=SERVED,
+        model_context_window=1024,
+    )
+    with pytest.raises(ValueError, match="FROZEN_SETTINGS_REQUIRED"):
+        arm_settings("http", "E01", cfg)
+
+
+def test_output_path_and_inference_opt_in(monkeypatch, tmp_path):
+    from evals.runners.compare_models import main
+
+    monkeypatch.setenv("BUSCONFIG_MODEL_MODE", "disabled")
+    path = tmp_path / "out"
+    args = ["--split", "dev", "--output", str(path)]
+    assert main(args) == 3 and not path.exists()
+    path.mkdir()
+    existing = path / "proof"
+    existing.write_text("untouched")
+    assert main([*args, "--offline"]) == 3
+    assert existing.read_text() == "untouched"
+
+
+def test_paired_replay_catches_coordinated_edits_even_after_rehash(recorded):
+    from copy import deepcopy
+
+    from evals.runners.model_results import summarize, verify_replay
+
+    verify_replay(recorded, recorded)
+    for key in ("suggestion", "proposal_hash", "packet_hash", "decision"):
+        altered = deepcopy(recorded)
+        for r in altered["records"]:
+            if r["case"] == "E01":
+                if key == "suggestion":
+                    r[key]["LEVEL-D.1"] = "SUPPORT"
+                elif key == "decision":
+                    r[key]["issues"] = []
+                else:
+                    r[key] = "sha256:" + "c" * 64
+        altered["manifest"]["records_hash"] = canonical_hash(altered["records"])
+        altered["summary"] = summarize(altered["records"])
+        with pytest.raises(ValueError):
+            verify_replay(altered, recorded)

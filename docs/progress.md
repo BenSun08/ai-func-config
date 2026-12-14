@@ -531,6 +531,23 @@ Regenerated knowledge and native evidence twice with equal identities.
 M1 matched every predeclared selection and eligibility. Next T10.3b,
 instrument and verify all arms including invalid replies and no-call cases.
 
+### T10.3b · Paired runner and trace validation
+
+Development targets pinned at `5798ccc`. `pytest tests/integration/test_model_comparison_report.py -q --tb=short -k manifest -x` failed
+first on the missing runner. The first two manifest and offline tests
+passed after implementation. A new cap test reproduced an unintended
+increase for a custom 1,024-token setting. Reject a non-frozen HTTP
+configuration before preflight. The coordinated tamper test first failed
+on missing replay. The full file passed 23 after repair. Ruff removed two
+unused imports and fixed import ordering. `pytest tests/unit/test_model_contracts.py tests/integration/test_model_adapter.py tests/unit/test_model_sources.py tests/unit/test_model_comparison.py tests/unit/test_identity_contracts.py tests/unit/test_settings.py tests/integration/test_native_demo.py -q --tb=short`
+passed 223. Ruff check, format (99 files) and diff check passed.
+
+`python -m evals.runners.compare_models --split dev --output /private/tmp/bcfg.aE8HD1/m2-offline1 --offline`
+finished both nine-order controls with unchanged decisions. Zero disabled
+calls. Seven scripted calls returned valid examples, two cases blocked
+before dispatch. This run cannot satisfy the live gate. Next T10.3c,
+run on a fixed commit with the actual local endpoint and retain all failures.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration
