@@ -878,6 +878,9 @@ The function comparison view contains original source excerpts, normalized requi
 
 A separate instance panel shows front/rear or other physical scopes. It never introduces independent selection controls for the same function. A change preview explains which dependent functions will be rechecked.
 
+The [local review walkthrough](review-demo.md) illustrates these screens,
+including the two-tab stale edit case, and links the inspected captures.
+
 ### 16.2 Initial HTTP endpoints
 
 | Method and route | Contract |

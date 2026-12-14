@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | IN_PROGRESS | T13.1 durable jobs and T13.2 HTTP verified. T13.3 review UI next. Rendering runs in T14. |
+| M3 | T13 application after T10–T12 | CHANGES_REQUESTED | T13.3 browser checks passed. Review of 213afbf identified R01–10. Reproduce, repair and re-review the cumulative candidate. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1178,6 +1178,47 @@ uv run --offline --frozen pytest tests/integration/test_review_service.py tests/
 ```
 
 Ruff, format, whitespace passed. Next T13.3 live review pages and browser acceptance.
+
+### T13.3 · Local review application and browser acceptance
+
+Base `213afbf` on `codex/t13-durable-review-app`. Built the local
+[review flow](review-demo.md) and inspected [11 captures](examples/ui/README.md).
+No external web resources or live inference are needed. The first
+keyboard test could not find 访问令牌. Early runs also exposed the missing
+stylesheet, ambiguous knowledge selector, clipped second candidate at
+320 px and focus after Escape. Added explicit labels and focus return,
+then inspected 320, 768, 1024 and 1440 px. Two additional tests reproduced
+opening an obsolete revision and losing a confirmed action's reply.
+Now an order opens only its current generation, and retry uses the
+original key. Demo construction and distinct presentations of zero
+and string zero initially failed. Both are covered in the passing run.
+
+Local PostgreSQL, Chrome 158 and real Uvicorn. Used the evidence
+directory setting documented in the walkthrough for the browser suite.
+
+```bash
+uv run --offline --frozen pytest tests/browser/test_other_review_paths.py -q --tb=short -k 'upload_leaves or retry_after_lost'  # 2 passed
+uv run --offline --frozen pytest tests/integration/test_review_demo.py tests/unit/test_ui_values.py -q --tb=short  # 3 passed
+uv run --offline --frozen pytest tests/browser -q --tb=short -s  # 10 passed
+uv run --offline --frozen pytest tests/integration/test_workflow_api.py tests/integration/test_worker_advice.py tests/integration/test_auth.py tests/integration/test_http_boundary.py tests/unit/test_local_access.py tests/integration/test_http_api.py tests/integration/test_review_http.py tests/integration/test_export_api.py tests/integration/test_review_demo.py tests/unit/test_ui_values.py -q --tb=short  # 66 passed
+uv run --offline --frozen pytest tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/integration/test_review_preconditions.py tests/integration/test_review_reads.py tests/integration/test_native_demo.py -q --tb=short  # 104 passed
+uv run --offline --frozen python -m synthetic.renderers.review --output runtime/persistent-m3/ui
+uv build --offline --wheel --out-dir /private/tmp/bcfg.aE8HD1/wheel-t13
+node --check src/busconfig/ui/assets/app.js && node --check src/busconfig/ui/assets/inputs.js
+uv run --offline --frozen ruff check . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+```
+
+The final three suites ran in order, 110.72 s, 233.97 s and
+331.07 s. JavaScript syntax, Ruff, format and patch checks passed.
+Compiled all 14 templates. An isolated Python import from the
+extracted wheel (`uv run --offline --frozen python -I -`) verified
+the 21 UI files byte for byte, 14 templates and six SQL migrations.
+
+Next on the same branch, address R01–10 from the independent review
+of the worker and HTTP implementation. The first twelve probes against
+the fixed archive failed, including a sorting error when both concurrent
+requests returned 200. Correct that test and verify the fixes before
+the cumulative review and integration gate. T14 rendering remains open.
 
 ## Historical record through T07 implementation
 

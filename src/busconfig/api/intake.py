@@ -240,7 +240,10 @@ def rebind(request: Request, order_id: PublicId):
 
 @router.get("/orders/{order_id}/imports/{import_id}")
 def preview(request: Request, order_id: PublicId, import_id: PublicId):
-    runner = request.app.state.runner
+    return import_view(request.app.state.runner, order_id, import_id)
+
+
+def import_view(runner, order_id, import_id):
     prefix, _, number = import_id.partition("-")
     if prefix != "IN" or not number.isascii() or not number.isdigit() or len(number) > 18:
         raise Problem(422, "INVALID_REQUEST")

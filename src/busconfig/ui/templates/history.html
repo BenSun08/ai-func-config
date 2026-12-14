@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import mark %}
+{% block content %}
+<section class="panel">
+  <div class="section-title"><h2>导出文件</h2><a href="/app/orders/{{ order.order_id|part }}/history">刷新状态</a></div>
+  <p>最多显示最近 100 次申请。导出文件始终绑定申请时的决策与校验记录。</p>
+  {% for job in order.exports %}
+    <article class="item">
+      <div class="line">
+        <b>{{ '批准版' if job.kind=='APPROVED' else '草稿' }}</b>
+        {{ mark(job.status) }} <small>{{ job.created_at|stamp }}</small>
+        {% if job.status=='READY' %}<a class="button secondary" href="/exports/{{ job.export_id|part }}?download=true" download>下载 {{ '批准版' if job.kind=='APPROVED' else '草稿' }}</a>{% endif %}
+      </div>
+      <p>第 {{ job.input_generation }} 版 ·
+        <a href="/app/decisions/{{ job.decision_revision_id|part }}">{{ job.decision_revision_id|short }}</a>
+        {% if job.scope=='HISTORICAL' or job.decision_revision_id != order.current_revision_id or (job.kind=='APPROVED' and not order.current_approval) %} · 历史版本{% endif %}
+      </p>
+      {% if job.error_code %}<p class="note">未生成文件 · {{ job.error_code }}。请核对版本和存储后重新申请。</p>{% endif %}
+      <details><summary>文件详情</summary>
+        <dl class="meta"><dt>申请编号</dt><dd>{{ job.export_id }}</dd><dt>文件指纹</dt><dd>{{ job.file_hash or '待生成' }}</dd>
+        <dt>校验指纹</dt><dd>{{ job.validation_hash }}</dd><dt>决策编号</dt><dd>{{ job.decision_revision_id }}</dd></dl>
+      </details>
+    </article>
+  {% else %}<p>还没有导出申请。请在全单审核中选择一个明确版本。</p>{% endfor %}
+</section>
+<section class="panel">
+  <h2>决策与审批</h2><p>最近 100 个决策版本 · 北京时间</p>
+  {% for rev in order.revisions %}
+    <a class="row-link" href="/app/decisions/{{ rev.decision_revision_id|part }}">
+      <div><code>{{ rev.decision_revision_id|short }}</code>
+        <p>{{ rev.occurred_at|stamp }} · 第 {{ rev.input_generation }} 版 · {{ rev.action|name }}</p>
+        {% if rev.reviewer %}<small>{{ rev.reviewer|name }} · {{ rev.approved_at|stamp }}</small>{% endif %}
+      </div>
+      <div class="line">
+        {% if rev.reviewer and order.current_approval and order.current_approval.decision_revision_id == rev.decision_revision_id %}
+          {{ mark('APPROVED') }}
+        {% elif rev.reviewer %}<span class="status">历史批准</span>
+        {% elif rev.decision_revision_id==order.current_revision_id %}{{ mark('CURRENT') }}
+        {% else %}{{ mark('SUPERSEDED') }}{% endif %}
+        {{ icon('arrow') }}
+      </div>
+    </a>
+  {% else %}<p>尚未生成决策</p>{% endfor %}
+</section>
+<section class="panel">
+  <h2>最近运行</h2><p>最多显示 50 次</p>
+  {% for item in order.runs %}
+    <a class="row-link" href="/app/runs/{{ item.run_id|part }}">
+      <div><code>{{ item.run_id|short }}</code>
+        <p>第 {{ item.input_generation }} 版 · {{ item.changed_at|stamp }}</p></div>
+      <div class="line">{{ mark(item.status) }} {{ icon('arrow') }}</div>
+    </a>
+  {% else %}<a href="/app/orders/{{ order.order_id|part }}/sources">前往订单资料</a>{% endfor %}
+</section>
+{% endblock %}

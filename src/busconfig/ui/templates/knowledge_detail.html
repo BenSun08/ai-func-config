@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import document,raw,reason %}
+{% block badge %}<b class="status {{ 'PASS' if published else 'UNKNOWN' }}">{{ '已发布' if published else '待核对' if contents else '发布受阻' }}</b>{% endblock %}
+{% block content %}
+<section class="panel">
+  <h2>导入清单</h2>
+  <p class="fingerprint">{{ draft.snapshot_id }}</p>
+  <p>{{ draft.functions|length }} 项功能，{{ draft.configurations|length }} 个配置版本。请核对原始文件、适用条件和规则冲突。</p>
+  {% for doc in draft.documents %}{{ document(doc) }}{% endfor %}
+  {{ raw("全部文件指纹",draft.inventory) }}
+  {% for i in draft.issues %}<p class="note">{{ i.severity|name }} · {{ i.code }} · {{ i.evidence_ids|join(" / ") }}</p>{% endfor %}
+</section>
+<section class="panel">
+  <h2>功能与配置</h2>
+  {% if contents %}
+    {% for fid in contents.function_ids %}
+      <h3>{{ fid|name }}　<code>{{ fid }}</code></h3>
+      {% for cfg in contents.config_revisions if cfg.function_id==fid %}
+        <details class="receipt"><summary>{{ cfg.config_revision_id }}</summary>
+          <p>{{ cfg.applicability }}</p><pre>{{ cfg.behavior }}</pre>
+          {{ raw("属性和证据",cfg.attributes) }}
+        </details>
+      {% else %}<p>无候选配置</p>{% endfor %}
+    {% endfor %}
+    {{ raw("完整定义、适用规则和引用",contents) }}
+  {% else %}<p>请先在原文件中修正问题，再导入新版本。</p>{% endif %}
+</section>
+<section class="panel">
+  {% if published %}<h2>已发布</h2><p>{{ published.reviewer|name }} · {{ published.reason }}</p>
+  {% elif contents and reviewer %}
+    <form data-operation="release" method="post" data-import="{{ draft.import_id }}" data-snapshot="{{ draft.snapshot_id }}">
+      {{ reason('发布依据') }}
+      <button>发布此版本</button>
+    </form>
+  {% elif not reviewer %}<p>仅审核员可发布知识库。</p>{% endif %}
+  <a href="/app/knowledge">返回版本列表</a>
+</section>
+{% endblock %}

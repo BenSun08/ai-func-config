@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import issues,pin,document,raw,reason,mark %}
+{% block badge %}{% if receipt %}<span class="status {{ 'PASS' if receipt.complete else 'FAIL' }}">{{ '资料解析完整' if receipt.complete else '资料解析不完整' }}</span>{% endif %}{% endblock %}
+{% block content %}
+<div class="columns">
+<div>
+{% if editor %}
+<details class="panel" {% if not receipt %}open{% endif %}>
+  <summary>{{ '更新订单工作簿' if receipt else '上传合成资料' }}</summary>
+  <p>同时选择本单的 .xlsx 文件。可按文件名识别角色，请在导入前复核。业务版本须与表头一致。</p>
+  {% if receipt %}<p class="note">更改资料将产生新版本，原有批件仅作历史记录。</p>{% endif %}
+  <form method="post" data-operation="upload">
+    <label>订单工作簿<input type="file" required multiple name="workbooks" accept=".xlsx"></label>
+    <div id="roles"></div>
+    <label>业务版本<input name="business" required maxlength="128" placeholder="例如 Mica-review-tag-R1"></label>
+    {% if receipt %}
+      <label>更新范围<select aria-label="更新范围" name="replace"><option value="false">替换同角色文件，保留其余资料</option>
+        <option value="true">以本次上传的文件替换全部资料</option></select></label>
+      {{ reason('更新原因') }}
+    {% endif %}
+    <button>导入并检查</button>
+  </form>
+</details>
+{% endif %}
+{% if receipt %}
+<section class="panel">
+  <h2>资料映射</h2>
+  <p>导入时识别到 {{ receipt.requirement_count }} 条需求、{{ receipt.assertion_count }} 条断言。解析完整性仅针对已上传的文件。</p>
+  {% for doc in receipt.documents %}
+    <div class="mapping">
+      <div class="line"><b>{{ doc.original_path }}</b><code>{{ doc.role }}</code></div>
+      {% for m in receipt.mapping if m.document_id == doc.document_id %}
+        <p>已映射　{{ m.completeness.mapped_columns|join(" · ") or "无" }}</p>
+        {% if m.completeness.unmapped_columns %}<p class="note">未映射　{{ m.completeness.unmapped_columns|join(" · ") }}</p>{% endif %}
+        {{ raw("区域完整性",m.completeness) }}
+      {% endfor %}
+      {{ document(doc) }}
+    </div>
+  {% endfor %}
+  {% if receipt.selections %}{{ raw("外部选择与历史范围", receipt.selections) }}{% endif %}
+  {{ issues(receipt.issues) }}
+</section>
+{% else %}
+<section class="panel"><h2>资料映射</h2><p>导入资料后可查看有效区域、映射列和未处理问题。</p></section>
+{% endif %}
+</div>
+<div>
+<section class="panel">
+<h2>运行选配</h2>
+<p>从本次订单资料及指定知识库生成新提案。成功后当前批件将移入历史。</p>
+{% if order.knowledge_snapshot_id %}<code class="fingerprint">{{ order.knowledge_snapshot_id }}</code>{% else %}<p class="note">请在导入资料后关联知识库。</p>{% endif %}
+{% if order.signal_ids %}<p>可用信号　{{ order.signal_ids|join(" · ") }}</p>{% endif %}
+{% if editor %}
+  <form method="post" data-operation="start" data-snapshot="{{ order.knowledge_snapshot_id or '' }}">
+    <button {% if not receipt or not order.knowledge_snapshot_id %}disabled{% endif %}>开始运行</button>
+  </form>
+  {% if receipt and releases %}
+  <details class="receipt" {% if not order.knowledge_snapshot_id %}open{% endif %}><summary>更改知识库</summary>
+    <form method="post" data-operation="rebind">
+      {{ pin(releases,order.knowledge_snapshot_id) }}{{ reason('关联原因') }}
+      <p>将重新解析资料、更新资料版本并停用当前审批。</p><button class="secondary">保存关联</button>
+    </form>
+  </details>
+  {% endif %}
+{% endif %}
+{% if order.runs %}<a href="/app/runs/{{ order.runs[0].run_id|part }}">最近运行 · {{ order.runs[0].status|name }}</a>{% endif %}
+</section>
+</div></div>
+{% endblock %}

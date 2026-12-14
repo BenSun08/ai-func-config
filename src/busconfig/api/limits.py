@@ -6,7 +6,7 @@ import re
 
 from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, RedirectResponse
 
 from busconfig.api.boundary import Problem, error_response, mutation_key
 
@@ -92,6 +92,12 @@ class Boundary:
             response = JSONResponse({"code": "REQUEST_TIMEOUT"}, 408)
         except Problem as exc:
             response = error_response(exc)
+            if (
+                exc.status == 401
+                and request.method == "GET"
+                and (scope["path"] == "/app" or scope["path"].startswith("/app/"))
+            ):
+                response = RedirectResponse("/?expired=1", status_code=303)
         except Exception as exc:
             _LOG.error("Local request failed (%s)", type(exc).__name__)
             response = JSONResponse({"code": "SERVICE_ERROR"}, 500)

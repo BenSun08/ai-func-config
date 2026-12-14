@@ -319,3 +319,52 @@ HTTP 202 means queued. An unfinished job returns 409 on download.
 A successful download checks the private file digest. The order
 history lists the latest requests. T13 implements the durable request
 and read boundary. The T14 renderer and reload verifier remain planned.
+
+### Review interface contract
+
+A Chinese-language workbench for one local engineer. The first screen
+identifies the current order, its input generation and what prevents
+approval. The engineer can inspect a cited source, compare alternatives
+for one function, preview a change and verify the resulting revision
+without losing the previous one.
+
+- Use a narrow ink sidebar, a quiet warm-white work surface, dark teal
+  for actions, amber for missing evidence and red for blocking findings.
+  Every status has a text label. Display IDs in a system monospace font.
+  Avoid decorative images and remote fonts.
+- Keep the inventory and change controls visible beside the evidence on
+  wide screens. Give each comparison table an accessible name and its
+  own horizontal scroll area. On small screens stack the same controls
+  in reading order with a compact navigation bar.
+- Use native headings, anchors, radio groups and labeled inputs. A visible
+  keyboard focus ring, skip link and live action status accompany each
+  step. Explain disabled buttons. Empty, busy, denied, stale and offline
+  states retain a next action and preserve unsent input.
+- Exercise 320, 768, 1024 and 1440 CSS pixels, long Chinese labels,
+  keyboard-only selection and a second tab superseding the first.
+  Keep one radio group per function. Instances add evidence only.
+  Approval and download must identify both decision and label.
+
+The [interactive walkthrough](review-demo.md) includes setup, original
+files, run and review steps, an old-tab conflict and automated replay.
+`GET /` offers sign-in. The protected pages live below `/app`. Expired
+page visits return to sign-in. API calls return a typed 401. The
+browser needs JavaScript for mutations. All frontend assets ship in
+the wheel and use only same-origin requests.
+
+`GET /orders` and `GET /orders/{order_id}` expose the last
+`working_revision_id` and a generation-matched `current_revision_id`.
+After an upload, the latter can be null. The browser opens the new
+source mapping in this case and keeps the old result accessible.
+Use the **working** pointer when submitting a new run. History shows
+up to 50 recent runs and 100 recent revisions and export requests per
+order. The complete immutable store remains accessible by exact ID.
+
+Keep a pending tab open on an uncertain network response. A retry
+of the unchanged form uses the same request key. For a confirmed
+selection or approval with a lost reply use **重试已确认的操作**.
+It resends the original request and key without a new preview.
+Editing the form invalidates that recovery action. Navigating away
+loses the in-memory key. Check the order history before issuing a
+fresh command. Status notifications are transient. The verified
+order and approval records are authoritative.

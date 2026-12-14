@@ -173,3 +173,45 @@ def render_lamp_demand(folder: Path):
     inputs["fact_paths"] = {"socket": "STRING"}
     path.write_text(json.dumps(inputs, indent=2) + "\n", encoding="utf-8")
     return path
+
+
+def export_review(output: Path):
+    """Keep the historical fixtures and stage only the six pinned files for browser intake."""
+    from shutil import copyfile
+    from tempfile import TemporaryDirectory
+
+    output.parent.mkdir(exist_ok=True, parents=True)
+    if output.exists() or output.is_symlink():
+        raise FileExistsError("Choose a fresh directory for the review demonstration")
+    with TemporaryDirectory(dir=output.parent) as temp:
+        folder = Path(temp) / "review"
+        render_review(folder)
+        library = folder / "knowledge"
+        inputs = json.loads((library / "knowledge-inputs.json").read_bytes())
+        names = ["knowledge-inputs.json", "library-layout.json"]
+        names.extend(
+            inputs[role]["original_path"]
+            for role in ("library", "attributes", "experience", "compositions")
+        )
+        target = folder / "upload-knowledge"
+        target.mkdir()
+        for name in names:
+            copyfile(library / name, target / name)
+        folder.rename(output)
+    return output / "manifest.json"
+
+
+def main():
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        print(export_review(args.output))
+    except (ValueError, OSError) as error:
+        parser.exit(2, str(error) + "\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -94,3 +94,15 @@ Jinja2 3.1.6 and python-multipart 0.0.34. Development dependencies
 include Playwright 1.66.0 and pytest-playwright 0.10.0. A browser
 binary is a separate prerequisite for UI checks. See the
 [application guide](api.md) for the server, access file and worker.
+
+For these checks the Playwright driver ran a local headless Chrome
+158 binary on macOS, with temporary browser data and no external UI
+requests. To select a binary set `BUSCONFIG_CHROMIUM_PATH` to the path
+of a compatible Chromium or Chrome executable. By default tests try
+`chromium`, `google-chrome`, the macOS Google Chrome application and
+finally Playwright's installed Chromium. With no local binary install
+a compatible one before testing, for example using
+`uv run --frozen playwright install chromium` in a connected setup.
+There is no automatic skip. The local server and browser checks need
+permission to open loopback sockets. See the
+[replay and inspection notes](review-demo.md).

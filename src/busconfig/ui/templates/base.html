@@ -1,0 +1,80 @@
+{% from 'macros.html' import icon,brand,mark %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  {% if user %}<meta name="csrf" content="{{ user.csrf }}">{% endif %}
+  <title>{{ title }}{% if order %} · {{ order.order_id }}{% endif %} | Mica</title>
+  <link rel="icon" href="/assets/icons.svg">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" type="module"></script>
+</head>
+<body class="{{ nav }}"
+  {% if order %}data-order="{{ order.order_id }}" data-generation="{{ d.input_generation if d else order.input_generation }}"
+  data-revision="{{ d.decision_revision_id if d else order.working_revision_id or '' }}"{% endif %}
+  {% if d %}data-payload="{{ d.payload_hash }}" data-validation="{{ d.validation_hash }}"{% endif %}
+  {% if nav=='function' %}data-function="{{ detail.function_id }}"{% endif %}>
+<a class="skip" href="#main">跳到主要内容</a>
+{% if user %}
+<aside class="rail" aria-label="工作区">
+  {{ brand() }}
+  <nav aria-label="主要导航">
+    <a href="/app" {% if nav=='orders' %}aria-current="page"{% endif %}>{{ icon('orders') }}订单工作台</a>
+    <a href="/app/knowledge" {% if nav.startswith('knowledge') %}aria-current="page"{% endif %}>{{ icon('book') }}知识库</a>
+    {% if order %}
+      <span class="nav-title">订单 <b>{{ order.order_id }}</b></span>
+      <a href="/app/orders/{{ order.order_id|part }}/sources" {% if nav=='sources' %}aria-current="page"{% endif %}>{{ icon('file') }}订单资料</a>
+      {% if d or order.working_revision_id %}
+        <a href="/app/decisions/{{ (d.decision_revision_id if d else order.working_revision_id)|part }}"
+          {% if nav in ('decision','function') %}aria-current="page"{% endif %}>{{ icon('list') }}{{ '全单审核' if d or order.current_revision_id else '上次决策' }}</a>
+      {% endif %}
+      <a href="/app/orders/{{ order.order_id|part }}/history" {% if nav=='history' %}aria-current="page"{% endif %}>{{ icon('clock') }}版本与导出</a>
+    {% endif %}
+  </nav>
+  <div class="account">
+    <span>{{ icon('person') }}{{ user.role|name }}</span>
+    <form data-operation="logout" method="post"><button>退出</button></form>
+  </div>
+</aside>
+{% endif %}
+<main id="main" tabindex="-1">
+{% if user %}
+  <header class="context">
+    <div class="line">
+      {% if order %}<a href="/app/orders/{{ order.order_id|part }}">{{ order.order_id }}</a><span class="slash">/</span>
+      <span>资料第 {{ d.input_generation if d else order.input_generation }} 版</span>
+      {% if d %}<span class="slash">/</span><code title="{{ d.decision_revision_id }}">{{ d.decision_revision_id|short }}</code>{% endif %}
+      {% else %}<span>本地工作区</span>{% endif %}
+    </div>
+    <span class="local">{{ icon('stack') }}合成数据</span>
+  </header>
+{% endif %}
+<div class="canvas">
+  <noscript>请启用 JavaScript 以登录或提交操作。</noscript>
+  <div class="feedback" role="alert" tabindex="-1" hidden><span></span>
+    {% if order %}<a id="latest" hidden href="/app/orders/{{ order.order_id|part }}">读取最新版本</a>{% endif %}
+    <button id="retry-confirmed" type="button" class="secondary" hidden>重试已确认的操作</button>
+    <a id="reauth" hidden href="/" target="_blank" rel="noopener">在新标签页登录</a>
+  </div>
+  <div class="notice" role="status" aria-live="polite" hidden></div>
+  {% if user %}
+    <div class="page-head">
+      <div>
+        {% if nav=='function' %}<div class="kicker">功能审核　<code>{{ detail.function_id }}</code></div>{% endif %}
+        <h1>{{ title }}</h1>
+        {% if order and order.label %}<p class="order-label">{{ order.label }}</p>{% endif %}
+      </div>
+      {% block badge %}{% endblock %}
+    </div>
+    {% if not editor or (d and not reviewer) %}<p class="note"><b>只读模式</b>　当前身份无权更改{{ '审核结论' if d else '资料' }}。</p>{% endif %}
+    {% if d and not d.current %}
+      <p class="note"><b>历史版本</b>　此处保留原始证据与选择，变更请前往 <a href="/app/orders/{{ order.order_id|part }}">当前订单</a>。</p>
+    {% endif %}
+  {% endif %}
+  {% block content %}{% endblock %}
+</div>
+</main>
+</body>
+</html>

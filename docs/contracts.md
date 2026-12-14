@@ -881,3 +881,19 @@ label and scope. The route supplies the decision ID and the server
 supplies actor and key. `exports.enqueue` owns one order transaction.
 Status and authenticated download use the export ID. See
 [the application guide](api.md) for the HTTP contracts.
+
+### Application reads
+
+The collection and detail projections expose both `working_revision_id`
+and `current_revision_id`. The former is the last working pointer
+and remains the expected parent for processing newer inputs. The
+latter is null until the working revision matches the current input
+generation. Neither identifies an approval. `current_approval`
+requires the separate, matching approval and latest report.
+
+Server-rendered pages consume those projections and the same verified
+decision and function views as API clients. Radio choices and previews
+carry only IDs, input generation and reason. Manual verification
+requires the exact check digest, and gap confirmation the recorded
+search digest. All requests are independently authorized and checked
+at the HTTP and command boundaries. See [browser replay](review-demo.md).

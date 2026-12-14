@@ -26,12 +26,21 @@ class Cancel(DomainModel):
 
 @router.get("/orders/{order_id}")
 def order(request: Request, order_id: PublicId):
-    with request.app.state.runner.repo.history() as h:
+    return order_view(request.app.state.runner.repo, order_id)
+
+
+def order_view(repo, order_id):
+    with repo.history() as h:
         c = h.connection
         root = tx.state(c, order_id)
         initial, pin, source = current_source(c, order_id, root.input_generation)
         snapshot = h.snapshot(order_id, root.input_generation)
         active = approvals.current(c, order_id)
+        current = c.execute(
+            """SELECT id FROM decision_revision WHERE id=%s
+                AND order_id=%s AND input_generation=%s""",
+            (root.working_revision_id, order_id, root.input_generation),
+        ).fetchone()
         runs = c.execute(
             """SELECT id AS run_id,stage,status,input_generation,result_revision_id,
             changed_at,error_code,unresolved_count,search_limits,model_failures,stale_responses
@@ -50,6 +59,7 @@ def order(request: Request, order_id: PublicId):
         return {
             **asdict(root),
             "current_approval": active,
+            "current_revision_id": current["id"] if current else None,
             "revisions": revisions,
             "label": initial.get("label"),
             "signal_ids": initial.get("signal_ids", ()),

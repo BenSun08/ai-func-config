@@ -160,7 +160,11 @@ def detail(request: Request, import_id: PublicId):
 
 @router.get("/knowledge/imports")
 def imports(request: Request):
-    with request.app.state.runner.repo.db.connect() as c:
+    return imports_view(request.app.state.runner.repo.db)
+
+
+def imports_view(db):
+    with db.connect() as c:
         rows = c.execute("""SELECT i.id AS import_id,i.actor,i.snapshot_id,i.created_at,
             (document(i.receipt)->>'releasable')::boolean AS releasable,
             r.reviewer FROM knowledge_import i LEFT JOIN knowledge_release r USING(snapshot_id)
@@ -168,7 +172,7 @@ def imports(request: Request):
     return {"imports": rows}
 
 
-def _reviewed_bytes(runner, recorded):
+def reviewed_bytes(runner, recorded):
     if not recorded["releasable"]:
         raise Conflict("KNOWLEDGE_PUBLICATION_BLOCKED")
     files = {k: runner.store.read(v, limit=MAX_FILE) for k, v in recorded["inventory"].items()}
@@ -184,7 +188,7 @@ def _reviewed_bytes(runner, recorded):
 def contents(request: Request, import_id: PublicId):
     runner = request.app.state.runner
     draft = get_import(runner.repo.db, import_id)
-    return _reviewed_bytes(runner, draft).model_dump(mode="json")
+    return reviewed_bytes(runner, draft).model_dump(mode="json")
 
 
 def _receipt(c, key, fingerprint):
@@ -211,7 +215,7 @@ def release(request: Request):
     recorded = get_import(runner.repo.db, command.import_id)
     if recorded["snapshot_id"] != command.knowledge_snapshot_id or not recorded["releasable"]:
         raise Conflict("KNOWLEDGE_PUBLICATION_BLOCKED")
-    snapshot = _reviewed_bytes(runner, recorded)
+    snapshot = reviewed_bytes(runner, recorded)
     with tx.transaction(runner.repo.db) as c:
         c.execute("SELECT pg_advisory_xact_lock(7362503,hashtext(current_schema()))")
         if prior := _receipt(c, key, fingerprint):
@@ -228,7 +232,11 @@ def release(request: Request):
 
 @router.get("/knowledge/releases")
 def releases(request: Request):
-    with request.app.state.runner.repo.db.connect() as c:
+    return releases_view(request.app.state.runner.repo.db)
+
+
+def releases_view(db):
+    with db.connect() as c:
         items = c.execute("""SELECT k.id AS snapshot_id,r.reviewer,r.import_id,r.created_at,
             r.reason FROM knowledge_snapshot k LEFT JOIN knowledge_release r ON r.snapshot_id=k.id
             ORDER BY r.created_at DESC NULLS LAST,k.id LIMIT 50""").fetchall()

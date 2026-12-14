@@ -1,0 +1,184 @@
+"""Read authenticated projections. Changes always use the same versioned HTTP API."""
+
+from pathlib import Path
+from urllib.parse import quote
+
+from fastapi import APIRouter, Request
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from starlette.responses import HTMLResponse, RedirectResponse
+from starlette.staticfiles import StaticFiles
+
+from busconfig.api import intake, knowledge, orders, runs, views
+from busconfig.api.boundary import Problem, PublicId
+from busconfig.persistence.artifacts import load_artifacts
+from busconfig.ui import presentation as p
+
+_ROOT = Path(__file__).parent
+_TEMPLATES = Environment(
+    loader=FileSystemLoader(_ROOT / "templates"),
+    autoescape=True,
+    undefined=StrictUndefined,
+    trim_blocks=True,
+    lstrip_blocks=True,
+)
+_TEMPLATES.filters.update(
+    name=p.label,
+    guidance=p.guidance,
+    short=p.short,
+    show=p.display,
+    stamp=p.local_time,
+    pretty=p.raw_json,
+    part=lambda value: quote(value, safe=""),
+)
+router = APIRouter(prefix="/app")
+
+
+def _page(request, template, title, *, order=None, decision=None, **data):
+    user = request.state.user
+    return HTMLResponse(
+        _TEMPLATES.get_template(template + ".html").render(
+            title=title,
+            nav=template,
+            user=user,
+            order=order,
+            d=decision,
+            editor=bool(user and user.role in {"editor", "reviewer"}),
+            reviewer=bool(user and user.role == "reviewer"),
+            **data,
+        )
+    )
+
+
+def install(app, accounts):
+    @app.get("/")
+    def home(request: Request):
+        try:
+            accounts.identity(request)
+        except Problem:
+            return _page(request, "login", "登录", expired="expired" in request.query_params)
+        return RedirectResponse("/app", 303)
+
+    app.mount("/assets", StaticFiles(directory=_ROOT / "assets"), name="assets")
+    app.include_router(router)
+
+
+@router.get("")
+def dashboard(request: Request, offset: int = 0):
+    repo = request.app.state.runner.repo
+    return _page(
+        request,
+        "orders",
+        "订单工作台",
+        page=orders.order_rows(repo, offset),
+        offset=offset,
+        **knowledge.releases_view(repo.db),
+    )
+
+
+@router.get("/knowledge")
+def catalog(request: Request):
+    db = request.app.state.runner.repo.db
+    return _page(
+        request, "knowledge", "知识库", **knowledge.imports_view(db), **knowledge.releases_view(db)
+    )
+
+
+@router.get("/knowledge/{identity}")
+def inspect(request: Request, identity: PublicId):
+    runner = request.app.state.runner
+    draft = knowledge.get_import(runner.repo.db, identity)
+    validated = knowledge.reviewed_bytes(runner, draft) if draft["releasable"] else None
+    with runner.repo.db.connect() as c:
+        published = c.execute(
+            "SELECT reviewer,reason FROM knowledge_release WHERE snapshot_id=%s",
+            (draft["snapshot_id"],),
+        ).fetchone()
+    return _page(
+        request,
+        "knowledge_detail",
+        "核对知识版本",
+        draft=draft,
+        contents=validated,
+        published=published,
+    )
+
+
+@router.get("/orders/{order_id}")
+def open_order(request: Request, order_id: PublicId):
+    order = runs.order_view(request.app.state.runner.repo, order_id)
+    current = order["current_revision_id"]
+    return RedirectResponse(
+        "/app/decisions/" + quote(current, safe="")
+        if current
+        else "/app/orders/" + quote(order_id, safe="") + "/sources",
+        303,
+    )
+
+
+@router.get("/orders/{order_id}/sources")
+def sources(request: Request, order_id: PublicId):
+    runner = request.app.state.runner
+    order = runs.order_view(runner.repo, order_id)
+    receipt = order["import_id"]
+    data = intake.import_view(runner, order_id, receipt) if receipt else None
+    return _page(
+        request,
+        "sources",
+        "订单资料",
+        order=order,
+        receipt=data,
+        **knowledge.releases_view(runner.repo.db),
+    )
+
+
+@router.get("/orders/{order_id}/history")
+def history(request: Request, order_id: PublicId):
+    order = runs.order_view(request.app.state.runner.repo, order_id)
+    return _page(request, "history", "版本与导出", order=order)
+
+
+@router.get("/runs/{run_id}")
+def run(request: Request, run_id: PublicId):
+    runner = request.app.state.runner
+    run = runner.status(run_id)
+    return _page(
+        request, "run", "运行记录", order=runs.order_view(runner.repo, run.order_id), job=run
+    )
+
+
+def _data(request, rid):
+    repo = request.app.state.runner.repo
+    artifacts = load_artifacts(repo, rid)
+    decision = views.decision_summary(artifacts)
+    # The navigation may link to a newer order. All review actions bind the pinned decision.
+    order = runs.order_view(repo, decision["order_id"])
+    return artifacts, decision, order
+
+
+@router.get("/decisions/{rid}")
+def decision_page(request: Request, rid: PublicId):
+    artifacts, decision, order = _data(request, rid)
+    return _page(
+        request,
+        "decision",
+        "全单审核",
+        order=order,
+        decision=decision,
+        inventory=p.inventory(decision),
+        links=artifacts.evidence.plan.coverage_claims,
+    )
+
+
+@router.get("/decisions/{rid}/functions/{fid}")
+def function_page(request: Request, rid: PublicId, fid: PublicId):
+    artifacts, decision, order = _data(request, rid)
+    detail = views.function_detail(artifacts, fid)
+    return _page(
+        request,
+        "function",
+        p.label(fid),
+        order=order,
+        decision=decision,
+        detail=detail,
+        **p.comparison(detail),
+    )

@@ -11,6 +11,8 @@ provides advisory proposals. See the [measured comparison](evals/reports/m2-comp
 See the [local PostgreSQL setup](docs/database.md) for schema migrations.
 The [worker guide](docs/api.md) covers the durable queue, restart
 demonstration, model fallback and shared artifact directory.
+The [interactive demo](docs/review-demo.md) walks through local sign-in,
+native import, evidence comparison, replacement and approval in a browser.
 The [progress ledger](docs/progress.md) tracks remaining integration work.
 
 ## Local setup
@@ -75,7 +77,9 @@ engineering inputs may be used in this independent project.
 ## Verification
 
 Integration and full-suite checks require the dedicated PostgreSQL test
-URL from the [database guide](docs/database.md). Unit tests and the
+URL from the [database guide](docs/database.md). Browser checks require a
+[compatible Chromium binary](docs/environment.md#local-review-application-environment).
+Unit tests and the
 model-free command above run independently.
 
 Run the grouped local checks and inspect the [paired results](evals/reports/m1/summary.md).

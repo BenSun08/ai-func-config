@@ -1,0 +1,48 @@
+{% if detail.differences or detail.exclusions or detail.search %}
+<section class="panel">
+  <h2>约束检查</h2>
+  {% for chk in detail.differences %}
+    <details class="check" {% if chk.outcome in ('FAIL','UNKNOWN') %}open{% endif %}>
+      <summary>
+        {{ mark(chk.outcome) }} <code>{{ chk.config_revision_id }}</code>
+        {{ chk.operands.target|name if chk.get('operands') else chk.comparator }}
+      </summary>
+      {% if chk.get('operands') %}
+        {% set op=chk.operands %}
+        <p>订单　{{ op.order_value|show(op.get('order_state')) }} {{ op.get('order_unit','') }}<br>
+        候选　{{ op.candidate_value|show(op.get('candidate_state')) }} {{ op.get('candidate_unit','') }}</p>
+      {% endif %}
+      <p>{{ chk.get('reason') or chk.comparator }}
+        {% if chk.manual_available %} · 可提交人工核验{% endif %}</p>
+      {% if chk.counterexample is not none %}<p>反例　{{ chk.counterexample|show }}</p>{% endif %}
+      {{ raw("检查证据与范围",chk) }}
+    </details>
+  {% endfor %}
+  {% for ex in detail.exclusions %}
+    <article class="issue">
+      <b>{{ ex.candidate.config_revision_id }} · 硬条件不符</b>
+      {% for miss in ex.comparisons %}
+        <p>{{ miss.target|name }}　订单 {{ miss.order_value|show(miss.order_state) }} {{ miss.order_unit or '' }} / 候选 {{ miss.candidate_value|show(miss.candidate_state) }} {{ miss.candidate_unit or '' }}</p>
+      {% endfor %}
+      {{ raw("排除依据",ex.comparisons) }}
+    </article>
+  {% endfor %}
+  {% if detail.search %}
+    <p>共检索 {{ detail.search.searched_revision_ids|length }} 个版本，{{ '已完成' if detail.search.complete else '搜索未完成，仍需检查' }}。</p>
+    {{ raw("检索范围与限制",detail.search) }}
+  {% endif %}
+  {% if detail.packet %}
+    {% for source in detail.packet.candidates.sources %}
+      <details class="receipt"><summary>{{ source.config_revision_id }} · 定义出处</summary>
+        <p>{{ source.document.original_path }} · {{ source.document.business_revision }}</p>
+        {% for block in source.body %}
+          <p>{{ block.raw_text }} · {{ block.effective_status|name }}</p>
+          <small>{{ block.locator.heading_path|join(' / ') }} · {{ block.locator.xml_path }}</small>
+        {% endfor %}
+        {{ raw("标题与原文定位",source) }}
+      </details>
+    {% endfor %}
+  {% endif %}
+</section>
+{% endif %}
+{% if d.issues %}<section class="panel"><h2>全单问题</h2>{{ issues(d.issues) }}</section>{% endif %}

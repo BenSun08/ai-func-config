@@ -11,6 +11,8 @@ printf '%s\n' 'Running unit tests'
 run_locked pytest tests/unit -q
 printf '%s\n' 'Running integration tests'
 run_locked pytest tests/integration -q
+printf '%s\n' 'Running browser tests'
+run_locked pytest tests/browser -q
 printf '%s\n' 'Running acceptance tests'
 run_locked pytest tests/acceptance -q
 printf '%s\n' 'Checking recorded artifacts'

@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import mark %}
+{% block content %}
+{% if editor %}
+<section class="panel">
+  <h2>导入待核对版本</h2>
+  <p>同时选择知识目录中的 6 份文件。包括清单、版式、定义、属性、经验规则和组合模板。导入后请审核员核对并发布。</p>
+  <form method="post" data-operation="knowledge" class="line">
+    <label class="grow">知识库文件<input name="files" type="file" required multiple accept=".xlsx,.docx,.json,.yaml,.yml"></label>
+    <button>检查并导入</button>
+  </form>
+</section>
+{% endif %}
+<section class="panel">
+  <h2>导入记录</h2>
+  {% for item in imports %}
+  <a class="row-link" href="/app/knowledge/{{ item.import_id|part }}">
+    <div><code>{{ item.snapshot_id|short }}</code><p>{{ item.created_at|stamp }} · {{ item.actor|name }}</p></div>
+    <div class="line">{{ '已发布' if item.reviewer else '可核对' if item.releasable else '待修正' }} {{ icon('arrow') }}</div>
+  </a>
+  {% else %}<p class="empty">尚无导入记录</p>{% endfor %}
+</section>
+<section class="panel">
+  <h2>可用版本</h2>
+  {% for item in releases %}
+    <details class="receipt"><summary>{{ item.snapshot_id }}</summary>
+      <p>{{ item.reason or '管理员安装' }} · {{ item.reviewer|name if item.reviewer else '本地' }}</p>
+      {% if item.import_id %}<a href="/app/knowledge/{{ item.import_id|part }}">核对原始导入</a>{% endif %}
+    </details>
+  {% else %}<p>尚无可用版本。已有订单始终使用各自关联的知识库。</p>{% endfor %}
+</section>
+{% endblock %}

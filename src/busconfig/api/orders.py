@@ -57,15 +57,22 @@ def create_order(request: Request):
 
 @router.get("/orders")
 def list_orders(request: Request, offset: int = 0):
+    return order_rows(request.app.state.runner.repo, offset)
+
+
+def order_rows(repo, offset):
     if offset < 0 or offset > 1000000:
         raise ValueError("Invalid page")
-    with request.app.state.runner.repo.db.connect() as c:
+    with repo.db.connect() as c:
         rows = c.execute(
             """SELECT r.id AS order_id, r.input_generation,
              document(s.body)->'context'->>'label' AS label,
-             r.working_decision_revision_id AS working_revision_id
+             r.working_decision_revision_id AS working_revision_id,
+             d.id AS current_revision_id
              FROM order_root r JOIN order_snapshot s
                ON r.id=s.order_id AND s.input_generation=0
+             LEFT JOIN decision_revision d ON d.id=r.working_decision_revision_id
+               AND d.order_id=r.id AND d.input_generation=r.input_generation
              ORDER BY r.id LIMIT 51 OFFSET %s""",
             (offset,),
         ).fetchall()

@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import mark,issues,raw,document,reason,export_button %}
+{% set blockers=d.issues|selectattr("severity","equalto","BLOCKING")|list %}
+{% block badge %}{{ mark(d.state) }}{% endblock %}
+{% block content %}
+<div class="columns">
+<div>
+<section class="panel inventory">
+  <div class="section-title"><h2>功能清单</h2><span>已选 {{ d.selections|length }} 项 / 共 {{ inventory|length }} 项</span></div>
+  {% if blockers %}<p class="note">仍有 {{ blockers|length }} 项问题阻止审批，请先检查下方标记的功能或补充资料。</p>
+  {% elif d.approval_eligible %}<p class="ok">全单校验通过。已排除的功能无需选择。</p>{% endif %}
+  {% for a in inventory %}
+    <a class="function-link" aria-label="审核 {{ a.function_id }}" href="/app/decisions/{{ d.decision_revision_id|part }}/functions/{{ a.function_id|part }}">
+      <div><strong>{{ a.function_id|name }}</strong><div class="line"><code>{{ a.function_id }}</code><small>{{ a.demand_state|name }}</small></div></div>
+      <div class="line">
+        {% if a.function_id in d.selections %}<code class="chosen">{{ d.selections[a.function_id] }}</code>{% endif %}
+        {{ mark(a.resolution) }} {{ icon('arrow') }}
+      </div>
+    </a>
+  {% endfor %}
+</section>
+{% if d.issues or d.residual_demands or d.clarifications %}
+<section class="panel">
+  <h2>待处理问题与提示</h2>
+  {{ issues(d.issues) }}
+  {% if d.residual_demands %}{{ raw("未覆盖的原始需求",d.residual_demands) }}{% endif %}
+  {% for ask in d.clarifications %}<p>{{ ask.question }} · {{ ask.target }}</p>{% endfor %}
+</section>
+{% endif %}
+<section class="panel">
+  <h2>需求覆盖与证据</h2>
+  {% for link in links %}
+    <details class="receipt">
+      <summary>{{ link.config_revision_id }} · {{ link.result.outcome|name }} · {{ link.verification_method }}</summary>
+      <p>{{ link.covered_behavior }}</p><pre>{{ link|pretty }}</pre>
+    </details>
+  {% else %}<p>暂无已记录的需求覆盖关系。</p>{% endfor %}
+  {% for doc in d.documents %}{{ document(doc) }}{% endfor %}
+  {% if d.review %}{{ raw("人工复核记录",d.review) }}{% endif %}
+  {% if d.impact %}{{ raw("本次变更影响",d.impact) }}{% endif %}
+  {{ raw("完整校验报告",d.report) }}
+</section>
+</div>
+<div>
+<section class="panel">
+  <h2>审批与导出</h2>
+  {% if d.approval %}
+    <p><b>{{ '当前批准' if d.state=='APPROVED' else '历史批准' }}</b></p>
+    <p>{{ d.approval.reviewer|name }} · {{ d.approval.timestamp|stamp }}</p>
+    {{ raw("审批凭据",d.approval) }}
+  {% elif d.current %}
+    <form method="post" data-operation="approve">
+      {% if not d.can_approve %}<p>请先解决全部阻断项，再审批此版本。</p>{% endif %}
+      {% if d.can_approve and reviewer %}{{ reason("审批理由","说明已核对的范围和依据") }}{% endif %}
+      <button {% if not reviewer or not d.can_approve %}disabled{% endif %}>批准此版本</button>
+    </form>
+    {% if d.can_approve and reviewer %}
+    <dialog aria-labelledby="confirm-title" id="approval">
+      <h2 id="confirm-title">确认审批</h2>
+      <p>审批仅适用于以下决策与校验结果。此后的修改会产生新的待审版本。</p>
+      <dl class="meta"><dt>订单</dt><dd>{{ d.order_id }}</dd><dt>决策</dt><dd>{{ d.decision_revision_id }}</dd>
+        <dt>校验指纹</dt><dd>{{ d.validation_hash }}</dd><dt>理由</dt><dd id="approval-reason"></dd></dl>
+      <div class="line"><button data-confirm type="button">确认批准</button><button class="secondary" data-dismiss type="button">返回</button></div>
+    </dialog>
+    {% endif %}
+  {% endif %}
+  {% if reviewer %}
+    <hr>
+    {% if d.approval %}
+      {{ export_button('APPROVED',d.approval.validation_hash,'CURRENT' if d.state=='APPROVED' else 'HISTORICAL') }}
+    {% endif %}
+    {{ export_button('DRAFT',d.validation_hash,'CURRENT' if d.current else 'HISTORICAL') }}
+    <p class="hint">草稿仅供复核。可在“版本与导出”查看处理状态及下载文件。</p>
+  {% endif %}
+</section>
+<section class="panel">
+  <h2>版本信息</h2>
+  <p>{{ d.action|name }} · {{ d.actor|name }}<br>{{ d.created_at|stamp }} · 北京时间</p>
+  <p>{{ d.reason }}</p>
+  <details class="receipt"><summary>版本编号与指纹</summary>
+    <dl class="meta"><dt>决策</dt><dd>{{ d.decision_revision_id }}</dd>
+      <dt>资料</dt><dd>{{ d.order_snapshot_id }}</dd><dt>知识库</dt><dd>{{ d.knowledge_snapshot_id }}</dd>
+      <dt>内容</dt><dd>{{ d.payload_hash }}</dd><dt>校验</dt><dd>{{ d.validation_hash }}</dd>
+    </dl>
+  </details>
+  {% if d.parent_revision_id %}<p><a href="/app/decisions/{{ d.parent_revision_id|part }}">查看上一版本</a></p>{% endif %}
+</section>
+</div>
+</div>
+{% endblock %}

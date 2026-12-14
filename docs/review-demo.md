@@ -1,0 +1,116 @@
+# Local review demonstration
+
+This walkthrough uses invented Mica documents. It requires the
+[project database](database.md) and a single-user account. It works
+with model inference disabled. A successful programmatic check can
+also be replayed without populating the application database.
+
+## Prepare once
+
+Follow [database setup](database.md) through migration. From the
+repository root, run the following once, using new output paths.
+
+```bash
+uv run --frozen python -m synthetic.renderers.review --output runtime/review-demo
+uv run --frozen python -m scripts.local_access
+```
+
+The first command creates a native source archive, a file manifest
+and a convenience folder named `upload-knowledge`. This folder
+contains only the six inputs named by the release contract. The
+archive preserves earlier synthetic materials separately. The second
+command generates a private local login file. If you already created
+`.env.access.local`, keep it and skip the second command.
+
+## Start two local processes
+
+In both terminals use the environment produced by the database setup.
+The worker and HTTP process must share the same private data directory.
+Run these lines from the root **in both terminals**.
+
+```bash
+export BUSCONFIG_DATABASE_URL="$(sed -n 's/^BUSCONFIG_DATABASE_URL=//p' .env.dev.local)"
+export BUSCONFIG_DATA_DIR="$PWD/runtime/review-store"
+export BUSCONFIG_MODEL_MODE=disabled
+```
+
+In the first terminal start the worker.
+
+```bash
+uv run --frozen busconfig worker
+```
+
+In the second terminal start the local server.
+
+```bash
+export BUSCONFIG_REVIEWER_TOKEN="$(sed -n 's/^BUSCONFIG_REVIEWER_TOKEN=//p' .env.access.local)"
+uv run --frozen uvicorn busconfig.api.app:app --factory --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --ws none
+```
+
+Visit [Mica](http://127.0.0.1:8000/) in a local browser. Use the
+value of `BUSCONFIG_REVIEWER_TOKEN` from the private file in the
+password field. Never paste it into an address, screenshot or log.
+
+## Review an order
+
+1. Open **知识库**. Select all six files from
+   `runtime/review-demo/upload-knowledge`. Choose **检查并导入**.
+   Check five functions, 13 configuration revisions, the cited
+   documents, rules, and the two alternative drivers. Provide a
+   reason in **发布依据** and choose **发布此版本**. On subsequent
+   runs use the verified release already listed.
+2. Return to **订单工作台**. Open **新建订单**, create a fresh
+   `TRIAL` order with your choice of synthetic name and select the
+   released knowledge. Leave the optional signals blank for this case.
+3. In **订单资料** choose `logic.xlsx` and `trim.xlsx` together
+   from `runtime/review-demo/orders/review-tag`. Confirm the two role
+   suggestions and enter the business revision `Mica-review-tag-R1`.
+   Choose **导入并检查**. Check the mapped headers, version and
+   completeness. Then choose **开始运行**. Follow the four stages,
+   wait for **待审核**, and open **查看审核结果**.
+4. The four signed exclusions need no configuration. The route tag
+   still needs one. Open **站牌照明**, compare `logic · B4` and
+   `trim · C4` with the two alternatives. The chalk socket rules out
+   `INK.1`. The two remaining drivers are linear and switched.
+   Choose `INK.2`, enter a reason, preview and confirm the change.
+5. Open this decision in a second tab. In the first tab switch to
+   `WAX.1`, enter a reason and check the before/after selections,
+   affected functions and eligibility before confirming. A submission
+   from the old tab is rejected with a stale version. Its reason
+   remains visible. Choose **读取最新版本**.
+6. In **全单审核** inspect the coverage, checks and hashes. Enter an
+   approval reason and confirm the exact decision. Inspect the
+   approval in **版本与导出**. Use a draft request for unfinished work
+   or an approved request for the approved revision. T13 records the
+   queue request. Workbook publication is planned for T14.
+7. To see the historical distinction, return to the approved
+   function, enter a reason, select **清空选择** and confirm the
+   preview. The child has no selected alternative. Current approval
+   is empty and **版本与导出** still identifies the older approval.
+
+For a separate missing-field example use a fresh order, the files
+from `orders/review-missing` and `Mica-review-missing-R1`. Open
+**补充或更正事实** for **站牌照明**, choose **Socket · 缺失**,
+enter `slate`, a synthetic inspection basis and a reason. Save and
+verify the new input generation and `INK.1`. Use only observed facts
+when filling a field. The raw source remains unchanged.
+
+Use **退出** to end the session. Stop both foreground processes
+with Ctrl-C. Keep the database and store together for the next run.
+See [database setup](database.md) for stopping the local database.
+
+## Automated replay
+
+With the [local browser prerequisite](environment.md#local-review-application-environment)
+and the dedicated test database, the following uses separate random schemas,
+temporary HTTP ports and fresh browser contexts. Each test creates its own
+synthetic inputs. The optional screenshot variable should point to a fresh
+private directory.
+
+```bash
+export BUSCONFIG_TEST_DATABASE_URL="$(sed -n 's/^BUSCONFIG_TEST_DATABASE_URL=//p' .env.dev.local)"
+BUSCONFIG_UI_EVIDENCE_DIR="$PWD/runtime/browser-evidence" uv run --frozen pytest tests/browser -q -s
+```
+
+The [inspection notes](examples/ui/README.md) link to captured application
+screens. The [HTTP guide](api.md) lists exact payloads and failure codes.

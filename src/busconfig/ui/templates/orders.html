@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import pin %}
+{% block content %}
+{% if editor %}
+  <details class="panel create">
+    <summary>新建订单</summary>
+    <form method="post" data-operation="create" class="fields">
+      <label>订单编号<input name="order" required maxlength="160" placeholder="例如 MICA-01"></label>
+      <label>订单名称<input name="label" maxlength="240"></label>
+      {{ pin(releases,optional=true) }}
+      <label>可用信号编号<input name="signals" placeholder="多个编号用英文逗号隔开"></label>
+      <div class="line"><button>创建订单</button>
+      {% if not releases %}<a href="/app/knowledge">先导入知识库</a>{% endif %}</div>
+    </form>
+  </details>
+{% endif %}
+<section class="panel">
+  <div class="section-title"><h2>订单列表</h2><span>每页最多 50 条</span></div>
+  {% for item in page.orders %}
+    <a class="row-link" aria-label="打开 {{ item.order_id }}" href="/app/orders/{{ item.order_id|part }}">
+      <div><strong>{{ item.order_id }}</strong><p>{{ item.label or '未命名订单' }}</p></div>
+      <div class="line"><small>资料第 {{ item.input_generation }} 版</small>
+        <span>{{ '打开审核' if item.current_revision_id else '查看资料' if item.input_generation else '待导入' }}</span>
+        {{ icon('arrow') }}</div>
+    </a>
+  {% else %}
+    <div class="empty">{{ icon('orders') }}<h3>还没有订单</h3>
+    <p>{{ '请先导入知识库，再创建订单并上传合成工作簿。' if editor else '已创建的合成订单会显示在这里。' }}</p></div>
+  {% endfor %}
+  <div class="line">
+    {% if offset %}<a href="/app?offset={{ [0,offset-50]|max }}">上一页</a>{% endif %}
+    {% if page.next %}<a href="/app?offset={{ page.next }}">下一页</a>{% endif %}
+  </div>
+</section>
+{% endblock %}

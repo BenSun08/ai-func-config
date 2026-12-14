@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+  <div class="entry">{{ brand() }}
+    <section>
+      <h1>登录工作台</h1>
+      <p>{{ '登录已过期，请重新验证身份。' if expired else '查看订单证据，复核配置并审批。' }}</p>
+      <form method="post" data-operation="login">
+        <label>访问令牌<input required name="token" maxlength="256" type="password" autocomplete="off" spellcheck="false"></label>
+        <button>进入工作台 {{ icon('arrow') }}</button>
+      </form>
+    </section>
+    <p class="hint">仅限本地合成数据。使用本机生成的访问令牌，关闭共享设备前请退出。</p>
+  </div>
+{% endblock %}

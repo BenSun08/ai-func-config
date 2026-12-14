@@ -1,5 +1,20 @@
 # Implementation decisions
 
+## T13.3 · Review the displayed revision — 2026-12-15
+
+Render escaped HTML from the local read services. Use native forms,
+radio groups, a modal comparison and same-origin requests through the
+existing HTTP boundary for changes. The browser keeps a retry key in
+memory for the same operation and payload when a reply is lost. Edits
+change that key. Session cookies require CSRF validation on writes.
+Keep the immutable revision, validation hash and expected generation
+on the displayed page even if a second tab advances the order.
+The order entrance distinguishes a current revision from the last
+working pointer. The latter can refer to an older input after upload,
+and remains useful in history and for the next run's concurrency check.
+Use Chinese labels for operators and preserve original evidence values,
+identifiers, source locators and machine-readable status codes.
+
 ## T13.2 · Read and export exactly one decision — 2026-12-15
 
 Read the decision and its review evidence, report, historical approval,

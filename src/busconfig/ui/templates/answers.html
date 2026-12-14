@@ -1,0 +1,66 @@
+{% set demand=detail.assessment.demand_state=='UNDETERMINED' or demand_reviewed %}
+{% if corrections or manual or demand or detail.can_confirm_gap %}
+<section class="panel answers">
+  <h2>补充核验</h2>
+  <p>新证据将触发重新校验，原始记录仍可追溯。</p>
+  {% if corrections %}
+    <details class="receipt">
+      <summary>补充或更正事实</summary>
+      <form method="post" data-operation="fact">
+        <label>需更正的字段<select aria-label="需更正的字段" name="fact" required>
+          <option value="">请选择字段</option>
+          {% for f,spec in corrections %}
+            <option value="{{ f.fact_id }}" data-type="{{ spec.value_type }}" data-unit="{{ spec.unit or '' }}" data-domain="{{ (spec.domain or [])|join(' / ') }}">{{ f.property }} · {{ f.value|show(f.value_state) }}{% if duplicates[f.property]>1 %} · {{ f.subject_id|short }}{% endif %}</option>
+          {% endfor %}
+        </select></label>
+        <label>更正值<input name="value" required aria-describedby="type-note" autocomplete="off"></label>
+        <p class="hint" id="type-note">请选择字段以查看类型与允许值。</p>
+        <label>事实依据<input required name="basis"></label>
+        {{ reason("更正理由") }}
+        <button>保存并重新校验</button>
+      </form>
+    </details>
+  {% endif %}
+  {% if demand %}
+    <details class="receipt">
+      <summary>确认适用范围</summary>
+      <form method="post" data-operation="demand">
+        <label>是否需要此功能<select aria-label="是否需要此功能" name="required" required>
+          <option value="">请选择结论</option><option value="yes">需要</option><option value="no">不需要</option>
+        </select></label>
+        <label>需求依据<input required name="basis"></label>
+        {{ reason("确认理由") }}
+        <button>确认需求</button>
+      </form>
+    </details>
+  {% endif %}
+  {% if manual %}
+    <details class="receipt">
+      <summary>提交人工核验</summary>
+      <form method="post" data-operation="manual">
+        <label>待核验检查<select aria-label="待核验检查" name="check" required>
+          <option value="">请选择检查</option>
+          {% for chk in manual %}
+            <option value="{{ chk.check_id }}" data-config="{{ chk.config_revision_id }}" data-hash="{{ chk.check_hash }}">{{ chk.config_revision_id }} · {{ chk.comparator }} · {{ chk.check_id|short }}</option>
+          {% endfor %}
+        </select></label>
+        <label>实测范围<input name="scope" required></label>
+        <label>实测依据<input name="basis" required></label>
+        <label>核验结论<select aria-label="核验结论" name="conclusion" required><option value="">请选择结论</option>
+          <option value="PASS">通过</option><option value="FAIL">不通过</option></select></label>
+        {{ reason("核验说明") }}
+        <button>记录核验</button>
+      </form>
+    </details>
+  {% endif %}
+  {% if detail.can_confirm_gap %}
+    <details class="receipt">
+      <summary>确认知识库缺口</summary>
+      <p>请先核对完整搜索记录。确认缺口后仍然不能批准此订单。</p>
+      <form method="post" data-operation="gap" data-search="{{ detail.search_hash }}">
+        {{ reason("缺口依据") }}<button>确认缺口</button>
+      </form>
+    </details>
+  {% endif %}
+</section>
+{% endif %}

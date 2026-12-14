@@ -1,0 +1,59 @@
+{% macro icon(name) -%}
+<svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro mark(value) -%}
+<span class="status {{ value }}">{{ value|name }}</span>
+{%- endmacro %}
+
+{% macro issues(items) %}
+{% for issue in items %}
+<article class="issue">
+  <div class="line">{{ mark(issue.severity) }} <code>{{ issue.code }}</code></div>
+  <p>{{ issue|guidance }}</p>
+  <details><summary>定位与证据</summary>
+    {% if issue|guidance != issue.message %}<p>{{ issue.message }}</p>{% endif %}
+    <dl class="meta"><dt>处理对象</dt><dd>{{ issue.resolution_target }}</dd>
+    <dt>适用范围</dt><dd>{{ issue.scope }}</dd>
+    <dt>证据编号</dt><dd>{{ issue.evidence_ids|join(" · ") or '未提供' }}</dd></dl>
+  </details>
+</article>
+{% endfor %}
+{% endmacro %}
+
+{% macro pin(releases,selected=none,optional=false) -%}
+<label>关联知识库<select aria-label="关联知识库" name="snapshot" {% if not optional %}required{% endif %}>
+  {% if optional %}<option value="">稍后关联</option>{% endif %}
+  {% for item in releases %}
+    <option value="{{ item.snapshot_id }}" {% if item.snapshot_id == selected %}selected{% endif %}>
+      {{ item.snapshot_id|short }} · {{ item.created_at|stamp if item.created_at else '已安装' }}
+    </option>
+  {% endfor %}
+</select></label>
+{%- endmacro %}
+
+{% macro document(doc) %}
+<details class="receipt"><summary>{{ doc.original_path }}　{{ doc.role }}</summary>
+  <dl class="meta"><dt>业务版本</dt><dd>{{ doc.business_revision }}</dd>
+  <dt>文档</dt><dd>{{ doc.document_id }}</dd><dt>内容指纹</dt><dd>{{ doc.byte_hash }}</dd>
+  <dt>读取规则</dt><dd>{{ doc.layout_profile }} · {{ doc.parser_version }}</dd></dl>
+</details>
+{% endmacro %}
+
+{% macro raw(title,obj) %}
+<details class="receipt"><summary>{{ title }}</summary><pre>{{ obj|pretty }}</pre></details>
+{% endmacro %}
+
+{% macro reason(label,placeholder='记录核对依据，便于复查') %}
+<label>{{ label }}<textarea name="reason" rows="2" required maxlength="1500" placeholder="{{ placeholder }}"></textarea></label>
+{% endmacro %}
+
+{% macro export_button(kind,validation,scope) -%}
+<form method="post" data-operation="export" data-kind="{{ kind }}" data-validation="{{ validation }}" data-scope="{{ scope }}">
+  <button class="secondary">{{ icon('down') }}导出{{ '批准版' if kind=='APPROVED' else '草稿' }}</button>
+</form>
+{%- endmacro %}
+
+{% macro brand() -%}
+<div class="brand">{{ icon('bus') }}<span>Mica <b>配置审核</b></span></div>
+{%- endmacro %}

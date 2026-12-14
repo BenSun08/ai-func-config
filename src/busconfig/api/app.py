@@ -16,6 +16,7 @@ from busconfig.api.limits import Boundary
 from busconfig.domain.contracts import DomainModel
 from busconfig.persistence.migrate import SchemaError, check_current
 from busconfig.persistence.records import Conflict, Missing
+from busconfig.ui import routes as pages
 
 
 class Login(DomainModel):
@@ -83,6 +84,7 @@ def create_app(runner, accounts):
     app.include_router(views.router)
     app.include_router(exports.router)
     app.include_router(review.router)
+    pages.install(app, accounts)
     return app
 
 
