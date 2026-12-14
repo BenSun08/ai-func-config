@@ -1,0 +1,477 @@
+"""Reconstruct a proposed decision from native requirements and released engineering data."""
+
+from collections import Counter
+from time import monotonic
+
+from busconfig.domain.contracts import (
+    CandidateCheck,
+    DecisionRevision,
+    KnowledgeSnapshot,
+    LinkedOrder,
+    SelectionPlan,
+    ValidationReport,
+)
+from busconfig.domain.decisions import decision_from_plan
+from busconfig.domain.invariants import SelectionInvariantError, validate_selection_rows
+from busconfig.domain.order_sources import issue, order_id
+from busconfig.domain.serialization import canonical_hash
+from busconfig.retrieval.candidates import discover_candidates
+from busconfig.retrieval.evidence import prepare_assessments
+from busconfig.retrieval.preparation import allocated_context
+from busconfig.validation.candidate import _check_candidate
+from busconfig.validation.constraints import OrderConstraints
+
+VERSION = "whole-order-v1"
+
+
+def _report(revision, digest, checks, issues, evidence):
+    checks = {c.check_id: c for c in checks}
+    findings = {i.issue_id: i for i in issues}
+    evidence = set(evidence)
+    evidence.update(x for c in checks.values() for x in c.evidence_ids)
+    evidence.update(x for i in findings.values() for x in i.evidence_ids)
+    return ValidationReport(
+        report_id=order_id("REPORT", revision, digest, VERSION, checks, findings),
+        decision_revision_id=revision,
+        payload_hash=digest,
+        validator_version=VERSION,
+        checks=tuple(checks.values()),
+        issues=tuple(findings.values()),
+        evidence_ids=tuple(evidence),
+        approval_eligible=not any(i.severity == "BLOCKING" for i in findings.values())
+        and all(
+            c.independently_supported
+            for c in checks.values()
+            if c.decision_role == "REQUIRED_CONDITION"
+        ),
+    )
+
+
+def _preference(choices, checked, branch):
+    fields = sum(checked[ref].preference_count for ref in choices.values())
+    rules = {
+        e.rule_revision_id
+        for e in branch.rules.effects
+        if e.action.type == "PREFER_CONFIG"
+        and choices.get(e.action.function_id) == e.action.config_revision_id
+    }
+    return fields + len(rules)
+
+
+def _challenge(problem, preparation, checked, choices, budget):
+    """Try to disprove an automatic winner independently of the planner's search trace."""
+    scope = problem.scope
+    threshold = _preference(choices, checked, problem.branch(choices))
+    options = {
+        k: tuple(a.config_revision_id for a in packet.assessments if a.eligible)
+        for k, packet in preparation.packets.items()
+    }
+    visited = 0
+    stack = [iter(({},))]
+    deadline = monotonic() + min(budget.timeout_seconds, 30)
+    while stack:
+        prefix = next(stack[-1], None)
+        if prefix is None:
+            stack.pop()
+            continue
+        visited += 1
+        if visited > min(budget.max_nodes, 10000) or monotonic() >= deadline:
+            return issue(
+                "SEARCH_LIMIT_REACHED",
+                scope,
+                "verification",
+                (),
+                "Automatic choice could not be independently confirmed within budget.",
+            )
+        state = problem.branch(prefix)
+        if any(problem.resource_issues(prefix)):
+            continue
+        todo = state.required - prefix.keys()
+        if todo:
+            if not todo <= options.keys():
+                return issue(
+                    "MISSING_ASSESSMENT_CONTEXT",
+                    scope,
+                    "verification",
+                    todo,
+                    "A potential branch lacks complete evidence.",
+                )
+            owner = min(todo, key=lambda f: (len(options[f]), f))
+            stack.append(_extensions(prefix, owner, options[owner]))
+            continue
+        if (
+            prefix == choices
+            or state.issues
+            or state.required != prefix.keys()
+            or _preference(prefix, checked, state) < threshold
+        ):
+            continue
+        if any(r.behavior.outcome != "PASS" for r in problem.joint_checks(prefix)):
+            continue
+        code = (
+            "AMBIGUOUS_CHOICE"
+            if _preference(prefix, checked, state) == threshold
+            else "PREFERENCE_MISMATCH"
+        )
+        return issue(
+            code,
+            scope,
+            "selection",
+            prefix.values(),
+            "Another feasible choice matches or exceeds the submitted preference.",
+        )
+    if monotonic() >= deadline:
+        return issue(
+            "SEARCH_LIMIT_REACHED",
+            scope,
+            "verification",
+            (),
+            "Independent verification exceeded its time budget.",
+        )
+    return None
+
+
+def _extensions(prefix, owner, options):
+    for ref in options:
+        yield {**prefix, owner: ref}
+
+
+class _Validation:
+    def __init__(self, order, plan, knowledge):
+        self.order = order
+        self.scope = order.order_snapshot_id
+        self.plan = plan
+        self.knowledge = knowledge
+        self.issues = list((*order.issues, *plan.issues))
+        self.checks = []
+        self.evidence = {r.requirement_id for r in order.requirements}
+        self.evidence.update(s.document_id for s in order.source_documents)
+        self.evidence.update(x for d in order.demand_evidence for x in d.evidence_ids)
+        self.selected = {}
+        self.local = {}
+        self.covered = {}
+
+    def add(self, code, target, refs, message):
+        self.issues.append(issue(code, self.scope, target, refs, message))
+
+    def ownership(self):
+        catalog = {c.config_revision_id: c for c in self.knowledge.config_revisions}
+        for owner, ref in self.plan.selections.items():
+            if ref not in catalog:
+                self.add("UNKNOWN_CONFIG_REVISION", owner, (ref,), "Unknown released revision.")
+            elif owner != catalog[ref].function_id:
+                self.add("CONFIG_FUNCTION_MISMATCH", owner, (ref,), "Wrong configuration owner.")
+            else:
+                self.selected[owner] = ref
+        if self.plan.knowledge_hash != canonical_hash(
+            self.knowledge
+        ) or self.plan.order_content_hash != canonical_hash(self.order):
+            self.add(
+                "SNAPSHOT_MISMATCH",
+                "snapshots",
+                (),
+                "The proposal does not reference these exact order and knowledge snapshots.",
+            )
+
+    def prepare(self):
+        plan = self.plan
+        trace = discover_candidates(
+            self.order, self.knowledge, policy=plan.discovery_policy, row_limit=plan.row_limit
+        )
+        result = prepare_assessments(
+            self.order, self.knowledge, plan.preparation_limit, discovery=trace
+        )
+        self.issues.extend(result.issues)
+        self.checked = {
+            c.config_revision_id: c for family in result.assessments.values() for c in family
+        }
+        self.preparation = result
+        if (
+            not result.completeness.complete
+            or result.preparation_hash != plan.preparation_hash
+            or tuple(sorted(self.checked)) != plan.search.searched_revision_ids
+        ):
+            self.add(
+                "INCOMPLETE_PREPARATION",
+                "preparation",
+                result.pending_function_ids,
+                "Preparation does not replay in full against the pinned inputs.",
+            )
+        if plan.search.budget_exhausted:
+            self.add("SEARCH_LIMIT_REACHED", "selection", (), "Exhausted selection budget.")
+        if (
+            not plan.search.complete
+            or not plan.preference_optimal
+            or not len(self.selected) + 1 <= plan.search.nodes_visited <= plan.budget.max_nodes
+            or not plan.budget.timeout_seconds
+            or plan.best_plan_count != 1
+        ):
+            self.add(
+                "INCOMPLETE_SELECTION",
+                "selection",
+                (),
+                "The proposal lacks a uniquely justified complete selection.",
+            )
+        self.problem = OrderConstraints(self.order, self.knowledge, self.checked.values())
+        self.state = self.problem.branch(self.selected)
+
+    def demand(self):
+        required = self.state.required
+        records = {r.function_id: r for r in self.plan.assessments}
+        if len(records) != len(self.plan.assessments) or records.keys() != set(
+            self.knowledge.function_ids
+        ):
+            self.add(
+                "ASSESSMENT_MISMATCH",
+                "inventory",
+                (),
+                "Restore one assessment per catalog function.",
+            )
+        unresolved = []
+        for root in self.order.root_demands:
+            key = root.function_id
+            chosen = self.selected.get(key)
+            state = "REQUIRED" if key in required else root.demand_state
+            if key in self.problem.excluded and chosen:
+                self.add(
+                    "EXCLUDED_FUNCTION_SELECTED",
+                    key,
+                    (chosen,),
+                    "The signed schedule excludes this function.",
+                )
+            if state == "REQUIRED" and not chosen:
+                self.add(
+                    "MISSING_REQUIRED_SELECTION",
+                    key,
+                    (key,),
+                    "A mandatory function has no selection.",
+                )
+            if state == "UNDETERMINED":
+                self.add("DEMAND_UNDETERMINED", key, (key,), f"Resolve applicability of {key}.")
+            if not chosen and state != "NOT_REQUIRED":
+                unresolved.append(key)
+            expected = self.preparation.packets.get(key)
+            ids = expected.candidates.search.searched_revision_ids if expected else ()
+            record = records.get(key)
+            if (
+                not record
+                or record.demand_state != state
+                or record.candidate_revision_ids != ids
+                or record.preferred_config_revision_id != chosen
+                or chosen
+                and record.resolution != "PROPOSED"
+                or not chosen
+                and record.resolution == "PROPOSED"
+                or state == "NOT_REQUIRED"
+                and record.resolution != "EXCLUDED"
+            ):
+                self.add(
+                    "ASSESSMENT_MISMATCH",
+                    key,
+                    ids,
+                    "The function inventory contradicts the evidence.",
+                )
+        if tuple(sorted(unresolved)) != self.plan.search.unresolved_function_ids:
+            self.add(
+                "ASSESSMENT_MISMATCH", "inventory", unresolved, "Incorrect unresolved inventory."
+            )
+
+    def candidates(self):
+        for owner, ref in sorted(self.selected.items()):
+            allocation = self.problem.local.get(owner)
+            context = allocated_context(self.problem.index, owner, self.knowledge, allocation)
+            candidate = self.problem.catalog[ref]
+            result = _check_candidate(context, candidate, allocation)
+            self.local[owner] = (context, result)
+            self.checks.extend(result.checks)
+            self.issues.extend(result.issues)
+            self.evidence.update(context.identity_sources)
+            self.evidence.update(candidate.definition_ids)
+            packet = self.preparation.packets.get(owner)
+            if (
+                not result.eligible
+                or not packet
+                or ref not in {a.config_revision_id for a in packet.assessments if a.eligible}
+            ):
+                self.add(
+                    "INELIGIBLE_SELECTION",
+                    owner,
+                    (ref, *(c.check_id for c in result.checks)),
+                    "The submitted revision does not pass all required checks.",
+                )
+            if owner not in self.state.required:
+                self.add(
+                    "UNJUSTIFIED_SELECTION",
+                    owner,
+                    (ref,),
+                    "No active demand justifies this selection.",
+                )
+
+    def constraints(self):
+        self.issues.extend(self.state.issues)
+        self.issues.extend(self.problem.resource_issues(self.selected))
+        self.issues.extend(self.problem.allocation_issues)
+        for effect in self.state.rules.effects:
+            self.evidence.update(effect.evidence_ids)
+        if (
+            self.state.edges != self.plan.dependency_edges
+            or self.state.rules.derived_requirements != self.plan.active_derived_requirements
+        ):
+            self.add(
+                "DEPENDENCY_REPLAY_MISMATCH",
+                "dependencies",
+                (),
+                "The submitted branch does not carry the current guarded obligations.",
+            )
+
+    def coverage(self):
+        for owner, (context, result) in self.local.items():
+            if not result.eligible or owner not in self.state.required:
+                continue
+            for r in context.requirements:
+                if r.composition:
+                    continue
+                checks = [
+                    c
+                    for c in result.checks
+                    if c.independently_supported
+                    and c.decision_role == "REQUIRED_CONDITION"
+                    and (r.requirement_id in c.requirement_ids or r.action == f"Require {owner}")
+                ]
+                fields = {c.operands.target for c in checks if c.operands and c.outcome == "PASS"}
+                if checks and set(r.property_keys) <= fields:
+                    refs = set(r.source_assertion_ids)
+                    refs.update(k for c in checks for k in c.evidence_ids)
+                    self.covered[r.requirement_id, result.config_revision_id] = refs
+        for result in self.problem.joint_checks(self.selected):
+            self.checks.extend(result.connection_checks)
+            verdict = result.behavior
+            self.evidence.update(verdict.evidence_ids)
+            template = self.problem.templates[result.template_revision_id]
+            if (
+                verdict.outcome != "PASS"
+                or result.remaining_unknowns
+                or any(
+                    k not in self.local or not self.local[k][1].eligible
+                    for k in template.participants
+                )
+            ):
+                self.add(
+                    "COMPOSITION_FAILED"
+                    if verdict.outcome == "FAIL"
+                    else "UNSUPPORTED_COMPOSITION",
+                    result.template_revision_id,
+                    verdict.evidence_ids,
+                    "The connected selection does not establish the complete required behavior.",
+                )
+                continue
+            for owner in template.participants:
+                request = self.problem.local[owner].requirement
+                revision = self.selected[owner]
+                self.covered[request.requirement_id, revision] = set(verdict.evidence_ids)
+                self.checks.append(
+                    CandidateCheck(
+                        check_id=order_id(
+                            "JOINT", result.template_revision_id, revision, request.requirement_id
+                        ),
+                        config_revision_id=revision,
+                        requirement_ids=(request.requirement_id,),
+                        outcome="PASS",
+                        comparator=verdict.verifier_version,
+                        method="EVENT_TRACE",
+                        evidence_ids=verdict.evidence_ids,
+                        applicable=True,
+                        verification_scope=verdict.verification_scope,
+                    )
+                )
+        verified = {k for k, _ in self.covered}
+        for req in self.order.requirements:
+            if req.requirement_id not in verified:
+                self.add(
+                    "UNCOVERED_REQUIREMENT",
+                    req.requirement_id,
+                    req.source_assertion_ids,
+                    "At least one original requirement is unsupported.",
+                )
+        proposed = Counter(
+            (c.requirement_id, c.config_revision_id) for c in self.plan.coverage_claims
+        )
+        if proposed != Counter(self.covered.keys()) or any(
+            c.result.outcome != "PASS"
+            or set(c.result.evidence_ids)
+            != self.covered.get((c.requirement_id, c.config_revision_id))
+            for c in self.plan.coverage_claims
+        ):
+            self.add(
+                "COVERAGE_REPLAY_MISMATCH",
+                "coverage",
+                verified,
+                "Claimed coverage differs from current independently verified evidence.",
+            )
+        for r in self.order.residual_demands:
+            self.add(
+                "RESIDUAL_DEMAND",
+                r.clause_id,
+                (r.clause_id,),
+                "Resolve the original source clause.",
+            )
+
+    def verify(self):
+        self.ownership()
+        self.prepare()
+        self.demand()
+        self.candidates()
+        self.constraints()
+        self.coverage()
+        if not any(i.severity == "BLOCKING" for i in self.issues):
+            alternative = _challenge(
+                self.problem, self.preparation, self.checked, self.selected, self.plan.budget
+            )
+            if alternative:
+                self.issues.append(alternative)
+
+
+def validate_order(
+    order: LinkedOrder,
+    plan: SelectionPlan,
+    knowledge: KnowledgeSnapshot,
+    *,
+    decision: DecisionRevision | None = None,
+) -> ValidationReport:
+    """Validate a draft without invoking search code or accepting copied check results."""
+    if isinstance(plan.selections, list):
+        try:
+            validate_selection_rows(plan.selections)
+        except SelectionInvariantError as exc:
+            finding = issue(
+                exc.code,
+                order.order_snapshot_id,
+                exc.function_id,
+                (),
+                "Reject duplicate submitted selections before map conversion.",
+            )
+            digest = canonical_hash(plan.selections)
+            return _report(order_id("REJECTED", digest), digest, (), (finding,), ())
+    plan = SelectionPlan.model_validate(plan)
+    order = LinkedOrder.model_validate(order)
+    metadata = (
+        {}
+        if not decision
+        else dict(
+            input_generation=decision.payload.input_generation,
+            parent_revision_id=decision.payload.parent_revision_id,
+            decision_revision_id=decision.decision_revision_id,
+        )
+    )
+    expected = decision_from_plan(order, plan, knowledge, **metadata)
+    if decision and DecisionRevision.model_validate(decision) != expected:
+        raise ValueError("Decision payload does not match the pinned proposal")
+    audit = _Validation(order, plan, knowledge)
+    audit.verify()
+    return _report(
+        expected.decision_revision_id,
+        expected.payload_hash,
+        audit.checks,
+        audit.issues,
+        audit.evidence,
+    )

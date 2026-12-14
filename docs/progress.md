@@ -292,6 +292,22 @@ remained unselected. The connected case retained both distinct owners.
 No validation report or approval follows from these planner results alone.
 Next T09.3, independent validation, native CLI and paired smoke gate.
 
+### T09.3a · Independent validation
+
+`pytest tests/unit/test_order_validation.py -q --tb=short -x` failed
+first on the missing decision constructor. The first 14 passed, including
+forged coverage, ambiguous winner, wrong owner, duplicate external rows,
+orphan dependency, omitted residual, stale budget and extra output probes.
+Corrected two lint findings. The expanded file passed 16, including report
+binding and an independently detectable lower-preference automatic choice.
+`pytest tests/unit/test_{planner,selection_contracts,identity_contracts,preparation}.py -q --tb=short`
+passed 122. Ruff check, format check (72 files) and diff check passed.
+
+Complete signed inventory can pass independent validation. Unknown
+applicability elsewhere still blocks approval on narrow examples. The
+validator uses no planner or model calls. Next T09.3b, native CLI and
+hash-bound draft artifacts, then paired experiments and M1 verification.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

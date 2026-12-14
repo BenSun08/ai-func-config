@@ -521,3 +521,26 @@ A common pin or a port label alone grants no permission. Material actions
 outside the assigned behavior surface for review. Connected ports require
 a matching released connection. Device counts never change the number
 of selection slots.
+
+### Independent order validation
+
+`decision_from_plan(order, plan, knowledge)` creates an immutable draft
+from the selected map, inventory, source facts, issues and cited IDs.
+The default offline revision ID is a UUID derived from the canonical payload.
+Persistence may supply a revision ID, input generation and parent. Validation
+content and search telemetry stay outside the payload.
+
+`validate_order(order, plan, knowledge, *, decision=None)` rebuilds
+the native comparisons, rule context, applicable allocations and connected
+checks without importing the planner. Its report binds to that exact
+decision payload. Supplying a different revision's content fails. Injected
+duplicate rows receive a rejection report with a separate rejected-input
+digest, never an authoritative selected map.
+
+An automatic complete proposal must survive an independent search for an
+equally good or better feasible alternative, with at most 10,000 visited
+states and 30 seconds. Missing demand, unknown applicability anywhere in
+the pinned catalog, unexplained selections, incomplete search, stale evidence,
+uncovered requirements and conflicting resources block approval. The
+`approval_eligible` field records only the validation result. An approval
+requires a separate authorized transition.
