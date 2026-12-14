@@ -5,7 +5,7 @@ from uuid import uuid4
 from busconfig.domain.contracts import Approval, DecisionRevision, ReviewedChoice, ReviewState
 from busconfig.domain.serialization import canonical_hash
 from busconfig.persistence.evidence import RevisionEvidence, input_snapshot
-from busconfig.persistence.records import Conflict
+from busconfig.persistence.records import Conflict, Missing
 from busconfig.persistence.repository import Repository
 from busconfig.persistence.transactions import check_expected
 from busconfig.pipeline import run_pipeline
@@ -19,6 +19,7 @@ from busconfig.review.commands import (
     ReplaceSelectionCommand,
 )
 from busconfig.review.impact import impact
+from busconfig.review.lineage import verified_review_hash
 
 
 def _base(command, repo):
@@ -30,15 +31,23 @@ def _source(command, repo):
     revision = repo.revision(command.expected_revision_id)
     if revision.payload.input_generation != command.expected_generation:
         raise Conflict("STALE_GENERATION")
-    evidence = repo.evidence(revision.decision_revision_id)
+    try:
+        report = repo.report(revision.decision_revision_id)
+    except Missing:
+        raise Conflict("VALIDATION_REQUIRED") from None
+    try:
+        evidence = repo.evidence(revision.decision_revision_id)
+    except Missing:
+        raise Conflict("EVIDENCE_REQUIRED") from None
     knowledge = repo.knowledge(revision.payload.knowledge_snapshot_id)
     evidence.check(
         repo.snapshot(command.order_id, command.expected_generation), revision, knowledge
     )
-    return revision, evidence, knowledge
+    verified_review_hash(repo, command.order_id, revision, evidence)
+    return revision, evidence, knowledge, report
 
 
-def _compute(command, repo, order, before, knowledge, targets):
+def _compute(command, report, order, before, knowledge, targets):
     plan = before.plan
     draft = run_pipeline(
         order,
@@ -52,14 +61,14 @@ def _compute(command, repo, order, before, knowledge, targets):
         decision_revision_id=str(uuid4()),
         authorized_review_hash=canonical_hash(order.context.review),
     )
-    changes = impact(before, repo.report(command.expected_revision_id), draft, targets, knowledge)
+    changes = impact(before, report, draft, targets, knowledge)
     proof = RevisionEvidence.from_draft(draft).model_copy(update={"impact": changes})
     return draft, proof
 
 
 def _proposal(cmd, repo):
     command = cmd.mutation()
-    previous, before, knowledge = _base(command, repo)
+    previous, before, knowledge, report = _base(command, repo)
     function = cmd.function_id
     selected = previous.payload.selections.get(function)
     alternative = None
@@ -98,7 +107,7 @@ def _proposal(cmd, repo):
     updated = current.model_copy(update={"choices": (*keep, record)})
     context = before.order.context.model_copy(update={"review": updated})
     order = before.order.model_copy(update={"context": context})
-    draft, proof = _compute(command, repo, order, before, knowledge, {function})
+    draft, proof = _compute(command, report, order, before, knowledge, {function})
     if draft.plan.selections.get(function) != alternative:
         raise Conflict("SELECTION_CONFLICT")
     return draft, proof
@@ -146,11 +155,11 @@ def _answer(cmd, repo):
     try:
         # Validate a repeat from its immutable parent, even if the first write
         # already advanced the generation. The root is rechecked for both writes.
-        previous, before, knowledge = _source(change, repo)
+        _, before, knowledge, report = _source(change, repo)
         order, affected = apply_answer(cmd, before, knowledge)
         repo.advance(change, input_snapshot(cmd.order_id, new_generation, order))
         check_expected(applied, repo.state(cmd.order_id))
-        draft, proof = _compute(applied, repo, order, before, knowledge, affected)
+        draft, proof = _compute(applied, report, order, before, knowledge, affected)
         return repo.commit_revision(
             applied, draft.decision, report=draft.validation, evidence=proof
         )
@@ -180,9 +189,9 @@ def confirm_gap(command: ConfirmGapCommand, repo: Repository) -> DecisionRevisio
     if earlier := repo.prior(mutation):
         return repo.revision(earlier.revision_id)
     try:
-        _, before, knowledge = _base(mutation, repo)
+        _, before, knowledge, report = _base(mutation, repo)
         order = gap_order(command, before, knowledge)
-        draft, proof = _compute(mutation, repo, order, before, knowledge, {command.function_id})
+        draft, proof = _compute(mutation, report, order, before, knowledge, {command.function_id})
         return repo.commit_revision(
             mutation, draft.decision, evidence=proof, report=draft.validation
         )

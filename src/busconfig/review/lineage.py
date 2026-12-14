@@ -2,6 +2,7 @@
 
 from busconfig.domain.contracts import ReviewedChoice, ReviewState
 from busconfig.domain.serialization import canonical_hash, canonical_json
+from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict, Missing
 from busconfig.review.clarifications import apply_answer, gap_order
 from busconfig.review.commands import (
@@ -37,12 +38,13 @@ def _answer_kind(request):
     return ManualVerificationCommand
 
 
-def _apply(repo, request, active):
+def _apply(repo, request, active, knowledge_id):
     parent = repo.revision(request.expected_revision_id)
     source = repo.evidence(parent.decision_revision_id)
     if (
         canonical_json(source.order.context.review) != canonical_json(active)
         or parent.payload.input_generation != request.expected_generation
+        or parent.payload.knowledge_snapshot_id != knowledge_id
     ):
         raise Conflict("UNVERIFIED_REVIEW")
     if request.action in {"REPLACE", "CLEAR"}:
@@ -65,6 +67,11 @@ def _apply(repo, request, active):
     knowledge = repo.knowledge(parent.payload.knowledge_snapshot_id)
     if request.action == "CLARIFY":
         order, _ = apply_answer(_decode(request, _answer_kind(request)), source, knowledge)
+        generation = request.expected_generation + 1
+        expected = input_snapshot(request.order_id, generation, order)
+        actual = repo.snapshot(request.order_id, generation)
+        if canonical_json(expected) != canonical_json(actual):
+            raise Conflict("UNVERIFIED_REVIEW")
     else:
         order = gap_order(_decode(request, ConfirmGapCommand), source, knowledge)
     return order.context.review
@@ -105,7 +112,7 @@ def _reconstruct(repo, events, revision):
         if last and last != request.expected_revision_id:
             raise Conflict("UNVERIFIED_REVIEW")
         if request.action in {"REPLACE", "CLEAR", "CONFIRM", "CLARIFY"}:
-            active = _apply(repo, request, active)
+            active = _apply(repo, request, active, revision.payload.knowledge_snapshot_id)
             if request.action == "CLARIFY":
                 pending = request.model_copy(
                     update={"action": "REVIEW", "expected_generation": event.generation}

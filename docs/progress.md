@@ -20,7 +20,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
-| M3 | T12 review after T09/T11 | IN_REVIEW | T12.1–3 implemented. Cumulative review and full regression next. |
+| M3 | T12 review after T09/T11 | IN_REVIEW | R01–05 repaired. New independent cumulative review and full regression next. |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
@@ -954,6 +954,27 @@ passed 3 more. The four-file [review suite](review-transitions.md)
 passed 50 and the five-file [persistence suite](database.md) passed 78.
 Ruff lint, formatting and diff checks passed. Next run the complete clean
 gate and independent review against the full feature.
+
+### T12 independent findings · Preflight and exact parent replay
+
+Clean `2c7043f` passed Ruff, format, `pytest tests -q --tb=short`
+(1,122), `python -m scripts.check_artifacts` and the cumulative
+diff check. Independent review reproduced R01–04 but ended before a
+verdict. See [findings](reviews/findings.md) for the evidence including
+a fifth local finding. In a separate `git archive 2c7043f`, the regression
+file `tests/integration/test_review_preconditions.py` failed 8 cases
+with `python -B -m pytest -p no:cacheprovider -q --tb=short` and one
+each as added with `-k entire_generation` and `-k change_parent_knowledge`.
+The latter two permitted an approval despite an unintended change in
+the native source or knowledge release.
+
+After the repairs, `pytest tests/integration/test_review_preconditions.py -q --tb=short`
+passed 10. Repeated the four T12.3 files (50 passed).
+`pytest tests/unit/test_entity_linking.py tests/unit/test_order_interpretation.py tests/unit/test_order_validation.py tests/unit/test_preparation.py -q --tb=short`
+passed 84. All five persistence files (78), Ruff lint and formatting
+and diff checks passed. Used the same locked environment and disposable
+PostgreSQL database. Next, rerun the full gate and obtain a new independent
+verdict on the entire T12 diff. No integration yet.
 
 ## Historical record through T07 implementation
 

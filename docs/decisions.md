@@ -1,5 +1,22 @@
 # Implementation decisions
 
+## T12 review · Evidence needed before a change — 2026-12-15
+
+Use the same history checks before a preview, a review write and
+approval. Require the source report before advancing a generation so
+a pending validation cannot partially accept an answer. Once accepted,
+the two-transaction crash recovery rule still applies. Check each
+clarification's reconstructed input against the next recorded snapshot,
+including the native ledger, and retain the knowledge revision during
+the review. Answer identity alone cannot distinguish two source files
+that pose the same demand question.
+
+Compare reviewed demand against the original claims and current Mica
+connections while rebuilding demand. A partial negative claim can
+contradict a positive answer without sufficient evidence for automatic
+exclusion. Keep the ordinary unresolved state until an answer agrees
+with the retained sources.
+
 ## T12.3 · Reproduce the signed result before locking — 2026-12-15
 
 A structurally well-formed, hash-bound report can still assert an incorrect

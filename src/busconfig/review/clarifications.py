@@ -9,7 +9,7 @@ from busconfig.domain.contracts import (
     ValueState,
 )
 from busconfig.domain.order_sources import order_id
-from busconfig.domain.reviews import MISSING_MICA, gap_supported
+from busconfig.domain.reviews import MISSING_MICA, DemandConflict, gap_supported
 from busconfig.domain.serialization import canonical_hash
 from busconfig.persistence.records import Conflict
 from busconfig.review.commands import ClarifyFactCommand, ConfirmDemandCommand
@@ -149,6 +149,8 @@ def apply_answer(cmd, proof, knowledge):
     )
     try:
         return resolve_links(base, order.registry), {item.function_id}
+    except DemandConflict:
+        raise Conflict("DEMAND_CONFLICT") from None
     except ValueError:
         raise Conflict("INVALID_CLARIFICATION") from None
 

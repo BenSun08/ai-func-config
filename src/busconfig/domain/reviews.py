@@ -56,7 +56,11 @@ def apply_fact_answers(order, facts, issues):
     return tuple(resolved.values()), [i for i in issues if i.resolution_target not in targets]
 
 
-def apply_demand_answers(order, result):
+class DemandConflict(ValueError):
+    """Active claims do not permit this human applicability answer."""
+
+
+def apply_demand_answers(order, result, claims, connections):
     review = order.context.review
     if not review or not review.demands:
         return result
@@ -65,8 +69,17 @@ def apply_demand_answers(order, result):
     for answer in review.demands:
         owner = answer.function_id
         source = roots.get(owner)
-        if not source or source.resolution == "CONFLICT" or source.demand_state != "UNDETERMINED":
-            raise ValueError("Reviewed demand contradicts the active sources")
+        # An incomplete negative claim is insufficient for exclusion yet
+        # still contradicts a positive answer. A Mica connection is not spare.
+        if (
+            not source
+            or source.resolution == "CONFLICT"
+            or source.demand_state != "UNDETERMINED"
+            or any(c.required != answer.required for c in claims[owner])
+            or not answer.required
+            and connections.get(owner)
+        ):
+            raise DemandConflict("Reviewed demand contradicts the active sources")
         roots[owner] = source.model_copy(
             update={
                 "demand_state": "REQUIRED" if answer.required else "NOT_REQUIRED",
@@ -78,7 +91,13 @@ def apply_demand_answers(order, result):
         bases[owner] = DemandEvidence(
             function_id=owner,
             evidence_ids=tuple(
-                sorted({answer.request_hash, *(previous.evidence_ids if previous else ())})
+                sorted(
+                    {
+                        answer.request_hash,
+                        *connections.get(owner, ()),
+                        *(previous.evidence_ids if previous else ()),
+                    }
+                )
             ),
             policy_id="REVIEWED_DEMAND",
         )

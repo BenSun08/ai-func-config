@@ -275,12 +275,19 @@ def build_demands(
         uncertain.add(fact.subject_id)
         if fact.property in {"Fitted", "Signed by", "Function ID"}:
             conflicts[functions.get(fact.subject_id)].update(fact.assertion_ids)
+    connections = defaultdict(set)
     if order.context.language_profile == "mica-v1":
         # The Mica profile has no independent declaration of spare wiring.
         # Keep active connections visible against signed exclusions.
         for fact in facts:
+            owner = functions.get(fact.subject_id)
+            if (
+                owner
+                and fact.property in {"Current connection", "binding"}
+                and fact.value_state in {ValueState.KNOWN, ValueState.CONFLICT}
+            ):
+                connections[owner].update(fact.assertion_ids)
             if fact.property == "Current connection" and fact.value_state == ValueState.KNOWN:
-                owner = functions.get(fact.subject_id)
                 if owner and any(
                     c.subject == fact.subject_id and not c.required and c.policy_id
                     for c in claims.get(owner, ())
@@ -305,9 +312,12 @@ def build_demands(
         assessments.append(assessment)
         if basis:
             bases.append(basis)
-    return dict(
+    from busconfig.domain.reviews import apply_demand_answers
+
+    result = dict(
         root_demands=tuple(assessments),
         residual_demands=tuple(residual),
         demand_evidence=tuple(bases),
         linked_baselines=tuple(sorted(baselines)),
     )
+    return apply_demand_answers(order, result, claims, connections)

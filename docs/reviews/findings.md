@@ -471,3 +471,22 @@ spurious document identities. Both valid upgrades, all three conflict
 rollbacks and 18 rejected evidence mutations were repeated. The prior
 131 cross-module checks apply to the unchanged Python runtime. Scope is
 the persistence layer. The T12 approval service has a separate gate.
+
+## T12 · Independent review of 2c7043f
+
+The first reviewer reported 50 passing review tests on an archive of
+`245046b..2c7043f`. They reproduced R01–04 with synthetic native orders
+and real database writes. Their session ended without a verdict. An
+additional check on the knowledge pin reproduced R05. All locations
+refer to the initial candidate. The ten cases in
+`tests/integration/test_review_preconditions.py` failed in a separate
+archive, then passed against the changes below. A fresh cumulative
+review is required.
+
+| Finding | Trigger and consequence | Remedy and regression |
+| --- | --- | --- |
+| T12-R01 P1, `review/clarifications.py:77–90`, `domain/reviews.py:59–89` | An unsettled root could have an active connection or an explicit ABSENT clause. An opposite answer made either eligible, even for another row naming the function. | Rebuild demand with active claims and current Mica connections across all instances. Test all three combinations, unchanged state on rejection, consistent answers and a later reversal. FIXED_AND_VERIFIED. |
+| T12-R02 P2, `review/service.py:29–38,55,149–155` | A worker stored evidence with validation pending. Clarification advanced the generation and only then reported NOT_FOUND. | Fetch the source report before any write. Verify VALIDATION_REQUIRED on clarification, preview, replace and clear, unchanged events and successful retries after attachment. FIXED_AND_VERIFIED. |
+| T12-R03 P2, `review/service.py:29–38,53` | An unrecorded choice in a blocked run became an apparently approvable preview and child through an ordinary replacement. Final approval still rejected it. | Reconstruct review authority before changes. Preview, replace and clarification fail without events on that parent. FIXED_AND_VERIFIED. |
+| T12-R04 P1, `review/lineage.py:65–70,107–129` | A lower-level writer stored the same answer on a different native order under CLARIFY. Approval accepted unrelated evidence without an upload. | Reproduce the complete expected next snapshot from the recorded parent. Regress equal answers with different native order IDs and assert no approval. FIXED_AND_VERIFIED. |
+| T12-R05 P1, same replay path, additional local finding | A clarification reused the correct answer on the same order but recomputed with a second compiled release. The earlier checks approved this unrecorded knowledge switch. | Require the parent's knowledge pin throughout the active review. Exercise a second valid rule release, a passing engineering result and rejection at approval. FIXED_AND_VERIFIED. |

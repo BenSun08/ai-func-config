@@ -11,6 +11,9 @@ action.
 
 1. Read the original evidence, knowledge snapshot, report and search
    parameters. Check the input context, native ledger and decision hash.
+   Missing validation or evidence blocks the action before any write.
+   Replay the parent's recorded choices and answers for both the
+   preview and the submitted change.
 2. Choose a single eligible alternative for a required function or clear
    an existing choice. Its function owns the selection, including every
    instance. Neither the original claims nor the existing decision change.
@@ -48,6 +51,11 @@ including the parent revision, reviewer and timestamp.
 | Supply manual verification | A named unknown behavior check on an exact revision and instance, digest of the original check, tested scope, evidence and PASS or FAIL. | A known failure, unknown type, missing input, unsupported structure, changed check or another configuration. |
 | Confirm gap | A mapped required function, resolved material requirements and an exhaustive family search witnessing a hard failure for each revision. | Incomplete search, unknown conditions, an eligible revision or residual demands. A confirmed gap is still unconfigured. |
 
+A current exclusion can contradict a positive answer even when it
+has insufficient coverage to exclude the function unaided. For Mica,
+a current connection on any mapped instance also prevents a negative
+answer. Recheck both directions from the original claims on every edit.
+
 The service separates acceptance from recomputation. The CLARIFY
 transaction records the material change and immediately prevents
 current approval of the old decision. Using the retained source-stage
@@ -71,6 +79,10 @@ order, current decision, generation, payload and validation digests. The
 service verifies the evidence against the exact compiled knowledge snapshot
 and order snapshot. It reads recorded actions up to this decision and
 reconstructs the active choices and answers from their immutable parents.
+Each reconstructed clarification must reproduce the complete next input
+snapshot, including the native ledger and context. An answer cannot
+switch the parent's pinned knowledge. A separate change of context and
+fresh evaluation is required to change that pin during review.
 A model response or a self-asserted reviewer digest cannot supply a missing
 event. The independent validator replays all required checks and inventory
 and must reproduce the complete passing report.
@@ -102,5 +114,5 @@ Exercise the transitions against the isolated database from
 [the PostgreSQL guide](database.md).
 
 ```bash
-uv run --frozen pytest tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/unit/test_review_values.py -q
+uv run --frozen pytest tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/integration/test_review_preconditions.py tests/unit/test_review_values.py -q
 ```
