@@ -128,6 +128,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="busconfig")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="Check local versions, settings and writable data directory")
+    database = commands.add_parser("db", help="Manage PostgreSQL schema versions")
+    database.add_subparsers(dest="action", required=True).add_parser("migrate")
     knowledge = commands.add_parser("knowledge", help="Compile reviewed local knowledge")
     actions = knowledge.add_subparsers(dest="action", required=True)
     compile_parser = actions.add_parser("compile")
@@ -143,6 +145,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--row-limit", type=int, default=20)
     run.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command == "db":
+        from busconfig.persistence.migrate import migrate_command
+
+        return migrate_command()
     if args.command == "run":
         return _run(args)
     if args.command == "knowledge":

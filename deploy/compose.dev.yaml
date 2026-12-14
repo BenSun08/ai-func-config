@@ -1,0 +1,21 @@
+name: busconfig-dev
+services:
+  db:
+    image: postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+    environment:
+      POSTGRES_DB: busconfig
+      POSTGRES_PASSWORD: ${BUSCONFIG_ADMIN_PASSWORD:?Set a disposable administrator password}
+      BUSCONFIG_DB_PASSWORD: ${BUSCONFIG_DB_PASSWORD:?Set the application password}
+      BUSCONFIG_TEST_DB_PASSWORD: ${BUSCONFIG_TEST_DB_PASSWORD:?Set a separate test password}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./init-dev.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "busconfig", "-d", "busconfig"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  db_data:

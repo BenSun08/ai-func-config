@@ -789,6 +789,12 @@ CREATE TABLE selection (
 );
 ```
 
+The implementation uses text keys for opaque domain identifiers, including
+prefixed content hashes. The identity, uniqueness and foreign-key
+relationships in this fragment apply unchanged. Canonical bytes and
+relational projections must agree before the transaction can commit.
+See [the operating notes](database.md).
+
 Required parent invariants:
 
 - `decision_revision` has unique `(id, knowledge_snapshot_id)` and `(id, order_id)`.

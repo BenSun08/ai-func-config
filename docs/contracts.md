@@ -702,3 +702,55 @@ intact because testing each rule alone can lose material output coverage.
 An individual match cannot overrule a failed joint obligation.
 Engineering conditions are checked
 independently and cannot supply or replace a dictionary exclusion.
+
+## T11 · Persistence contract
+
+Planned operations for T11.2–3, before the first service caller.
+
+The application opens an explicit PostgreSQL URL. Each public write owns
+one short transaction. Migrations take a transaction-scoped advisory
+lock and verify the checksum and version of every applied file. Every
+test uses a separate schema in the marked disposable database. IDs are
+opaque text. They include UUIDs, external identifiers and prefixed
+content digests. Ownership never follows from an ID prefix.
+
+### Repository operations
+
+- `create(snapshot, actor, key) -> OrderSnapshot` registers an initial
+  immutable input and creates the order root. Its generation is zero.
+  `state(order_id) -> OrderState` reads generation, working revision and
+  historical approved pointer in one query. `snapshot(order_id, generation)`
+  returns the original input. `install(release)` accepts a validated
+  compiled snapshot, pins all configuration owners and memberships and
+  returns its ID. `knowledge(snapshot_id)` reconstructs and verifies it.
+- `advance(command, snapshot) -> OrderSnapshot` installs the next input
+  generation under the root lock and records its change event. Previous
+  revisions stay readable. Generation mismatch prevents current approval
+  or export even before a replacement run finishes.
+- `commit_revision(command, revision, *, evidence=None, report=None)
+  -> DecisionRevision` checks the expected parent, generation and snapshot,
+  inserts the complete scalar map and updates the pointer atomically.
+  Optional immutable supporting evidence contains the linked order,
+  discovery trace, preparation and plan. Keep it separate from decision
+  content. Attach a supplied validation in the same write or enqueue
+  durable validation. `revision(id)`, `evidence(id)` and
+  `report(id, report_hash=None)` read the retained artifacts.
+- `attach_report(order_id, report)` appends a report bound to its
+  revision and payload digest. Exact repetitions do not duplicate
+  records. This operation never moves a working or approval pointer.
+  `events(order_id)` returns the ordered audit trail.
+- A `Mutation` carries order, action, actor, idempotency key, expected
+  working revision (including explicit null), expected generation,
+  reason and action-specific inputs. `prior(command)` checks an earlier
+  result for service retries before expensive work. A locked writer
+  repeats the check. Keys are scoped by order and action. The canonical
+  request includes the authenticated actor and command inputs. A retry
+  returns the recorded result even after later changes. A changed request
+  returns a conflict. Generated IDs, server timestamps and computed
+  results do not change the user command.
+
+No file parsing, inference, planning or independent validation runs
+inside the root lock. Recheck version pins and authorization for every
+mutation. Read methods close their own transactions. A returned revision
+is a record of a draft or review edit. Only the separate T12 transaction
+can approve it.

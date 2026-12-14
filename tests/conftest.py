@@ -34,3 +34,11 @@ def load_case(native_bundle, release):
         return load_native_order(native_bundle / "orders" / name, release)
 
     return read
+
+
+@pytest.fixture
+def db():
+    from tests.postgres import isolated_schema
+
+    with isolated_schema() as database:
+        yield database

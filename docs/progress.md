@@ -18,8 +18,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
-| M2 | T10 semantic assistance after M1 | VERIFIED | Three real measurements, both cumulative reviews approved afbb4d5. Fast-forward and verify locally. |
-| M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
+| M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
+| M3 | T11 persistence after T09 | IN_PROGRESS | T11.1 migration and ownership. Next T11.2 atomic writes. |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
@@ -739,6 +739,54 @@ Allow 5–9 active hours for M3 including real transactions, application,
 browser and workbook checks. Main uncertainties are review propagation,
 worker recovery and the browser/office environment. Next fast-forward to
 local main, verify and start T11.1.
+
+### Local M2 integration and T11 scope
+
+Fast-forwarded `codex/t10-model-adapter` to local main at
+`ee40219eca97a5f96804ad8de23810132dca3e7e`. On clean main repeated both
+T10.3e groups (64 + 168 passing), `python -m scripts.check_artifacts`
+including the three live captures, Ruff lint, format and diff checks.
+All passed. No remote action. T11 branches here. First pin the
+PostgreSQL schema, project database roles and migration checksums.
+Then implement locked writes and prove recovery, concurrent replacement,
+generation changes and report isolation under design §14. Review, workflow
+and export belong to T12–14.
+
+### T11.1 · PostgreSQL identity and migration
+
+Preflighted the project-only VM, checked Docker/Compose versions,
+`docker compose --env-file .env.dev.local -f deploy/compose.dev.yaml up -d db`
+and `ps` inside it, the two non-superuser logins and the disposable marker.
+Matched both configuration digests to the checkout. Loopback inside the
+host sandbox was denied, so the project database checks below ran with
+approved access to the private tunnel. A first offline lock attempt in a
+temporary copy lacked cached HTTPX metadata. Resolved the lock there and
+cached the driver, then `uv add --offline "psycopg[binary]"` in the
+checkout produced the identical metadata and lock (3.3.10). Documented
+the repository protocol before service callers.
+
+A fresh isolated schema first reported `42P01` when selecting from
+`selection`. `pytest tests/integration/test_revision_repository.py -q --tb=short`
+failed to import persistence. After implementation all 20 passed.
+A bulk insert probe timed the final commit after inserting 40/200/500
+synthetic catalog rows via `unnest` in one statement (1,200 padding
+characters per configuration). The first shell wrapper missed the heredoc
+terminator. Corrected and measured 0.0124/0.1358/0.9274 s. Checking touched
+parents per statement plus a complete deferred check preserved all 20
+tests. Repeating the probe took 0.0027/0.0031/0.0538 s. These single
+measurements are diagnostic only.
+
+Expanded the file to 23 passing tests including concurrency, rollback,
+projection, both cross-order pointers with an existing approval and
+immutable records. `busconfig db migrate` twice on the fresh application
+database returned applied then current for `001_core.sql`,
+`sha256:a1d381f19b345d30164848f243f8c9edee81a50f00e5691fde4c3d9c66591e76`.
+`pytest tests/unit/test_settings.py tests/unit/test_identity_contracts.py tests/unit/test_selection_contracts.py tests/acceptance/test_m1_pipeline.py -q --tb=short` passed 151.
+`uv build --offline --wheel --out-dir "$out"`, isolated
+`uv pip install --offline --target "$out/installed" --no-deps "$out"/*.whl`,
+`uv pip check --offline` (27 packages) and a wheel import outside the
+checkout reproduced the checksum. No evaluation data was packaged.
+Ruff lint/format and diff checks passed. Next T11.2.
 
 ## Historical record through T07 implementation
 

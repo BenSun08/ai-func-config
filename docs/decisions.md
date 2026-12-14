@@ -1,5 +1,26 @@
 # Implementation decisions
 
+## T11.1 · Preserve opaque identities and the exact document — 2026-12-15
+
+The UUIDs in the design fragment illustrate relations. Existing source
+keys and knowledge hashes are opaque strings. Use PostgreSQL text keys,
+preserve the composite constraints and store the canonical UTF-8 bytes
+alongside normalized ownership and selection tables. Database byte
+digests can then bind revisions and reports without relying on JSONB
+number formatting. On commit, check the relational selections and catalog
+membership against the pinned documents. The typed Python boundary
+validates the rest. Two orders may share the same native file identity.
+Distinguish submissions by order and generation and use unique revision
+IDs. A UUID-only schema or a single mutable JSON per order would lose
+these guarantees.
+
+Apply packaged checksummed SQL in a transaction under an advisory lock
+per schema. Tests use private schemas in a separately marked database
+with its own owner. The application database never participates in test
+cleanup. The DDL guards ordinary writes. Database administrators, schema
+owners who deliberately disable constraints and modification of release
+files remain outside the local trust boundary.
+
 ## T10.1 · Keep inference local and optional — 2026-12-15
 
 No existing private inference service was available. A pinned, small Qwen

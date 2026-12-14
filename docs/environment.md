@@ -72,3 +72,17 @@ artifact hashes and checks whitespace. Set `UV_OFFLINE=1` for an existing
 local cache. This is a local verification entry point suitable for CI.
 It neither dispatches remote CI nor grants publication authority. See
 [the demonstration](m1-demo.md) and [evaluation protocol](evaluation-protocol.md).
+
+## 2026-12-15 · T11 local PostgreSQL
+
+This workstation used a dedicated disposable Linux VM (Lima 2.3.1,
+Ubuntu 24.04 amd64, no host mounts). Docker Engine 29.1.3 and Compose
+2.40.3 ran the same [development definition](../deploy/compose.dev.yaml)
+as the [local setup](database.md). Used
+`postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37`
+with server PostgreSQL 16.16. Verified the health check and both
+non-superuser roles from the host through private loopback forwarding
+from port 15432 to guest loopback 5432. No shared host paths, published
+non-loopback database ports or existing application credentials were needed.
+The image replaces neither the project's external backups nor the need
+to validate the next upgrade on an isolated restored copy.
