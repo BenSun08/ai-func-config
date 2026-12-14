@@ -18,7 +18,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
-| M2 | T10 semantic assistance after M1 | IN_PROGRESS | T10.1 verified, next T10.2 evidence-bound adapters. |
+| M2 | T10 semantic assistance after M1 | IN_PROGRESS | T10.1–2 locally verified. Next T10.3 development comparison. |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
@@ -500,6 +500,21 @@ passed 136. Ruff check, format check (91 files) and diff check passed.
 Repeated the M1 isolated wheel build/install and imported both packaged
 prompts outside the checkout. They matched the source bytes (679 and 554
 characters). Next T10.2b, whole-candidate comparison and split integrity.
+
+### T10.2b · Validate complete comparisons
+
+`pytest tests/unit/test_model_comparison.py tests/unit/test_model_contracts.py -q --tb=short -x`
+first failed on the missing module. The next run exposed a test setup
+error. E01 needed 11,684 scripted input bytes grouped and 8,843 for the
+first part, so the default byte window blocked dispatch before the invalid
+citation could be tested. Gave just the semantic tests a 32,000-byte
+fixture budget. Kept the independent one-byte-over, small-window and
+exhaustion tests. The two files passed 54. The four T10 files passed 110.
+Repeated isolated wheel installation outside the repository with all three
+prompt byte comparisons passing. `pytest tests/unit/test_preparation.py tests/unit/test_retrieval.py tests/unit/test_candidate_validation.py tests/unit/test_order_validation.py tests/unit/test_planner.py tests/acceptance/test_m1_pipeline.py -q --tb=short`
+passed 215 in 84.21 s. Ruff lint, format (94 files) and diff checks passed.
+Next T10.3, predeclare held development cases and run the actual local
+comparison.
 
 ## Historical record through T07 implementation
 

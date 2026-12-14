@@ -226,3 +226,60 @@ def test_source_instruction_has_no_tool_authority(tmp_path):
     assert "INVALID_SCHEMA" in {i.code for i in result.issues}
     assert "Ignore limits" not in str(c.report())
     assert canonical_hash(parsed) == before
+
+
+@pytest.fixture(scope="module")
+def level_packet(load_case, release):
+    from busconfig.retrieval.evidence import prepare_assessments
+
+    return prepare_assessments(load_case("E01"), release).packets["F-LEVEL"]
+
+
+def comparison(*, revision="LEVEL-A.1", outcome="AGREEMENT", advice="SUPPORT", cites=("O1", "D1")):
+    return {
+        "function_id": "F-LEVEL",
+        "comparisons": [
+            {
+                "candidate_config_revision_id": revision,
+                "findings": [{"requirement": "R1", "outcome": outcome, "evidence": list(cites)}],
+                "recommendation": advice,
+            }
+        ],
+    }
+
+
+def semantic_client(**kwargs):
+    # Budget boundaries have separate byte-counter tests. Here the complete
+    # E01 packet must reach semantic validation, including the reply citation.
+    return client(
+        json.dumps(comparison(**kwargs)), model_context_window=32000, model_input_limit=32000
+    )
+
+
+def test_hallucinated_evidence_id_rejected(level_packet):
+    from busconfig.models.compare import compare_with_model
+
+    c = semantic_client(cites=("O1", "D1", "D404"))
+    with pytest.raises(ModelFailure, match="INVALID_EVIDENCE_ID"):
+        compare_with_model(level_packet, c)
+    assert c.attempts[0].status == "INVALID_EVIDENCE_ID"
+
+
+def test_model_cannot_override_hard_fail(level_packet):
+    from busconfig.models.compare import compare_with_model
+
+    c = semantic_client(revision="LEVEL-D.1", cites=("O1", "D2"))
+    before = canonical_hash(level_packet)
+    with pytest.raises(ModelFailure, match="HARD_FAILURE"):
+        compare_with_model(level_packet, c, revision_id="LEVEL-D.1")
+    assert canonical_hash(level_packet) == before
+    assert not level_packet.assessments[1].eligible
+
+
+def test_model_claim_needs_semantic_validation(level_packet):
+    from busconfig.models.compare import compare_with_model
+
+    c = semantic_client(outcome="DIFFERENCE", advice="REJECT")
+    with pytest.raises(ModelFailure, match="UNSUPPORTED_CLAIM"):
+        compare_with_model(level_packet, c)
+    assert c.report()["calls"] == 1

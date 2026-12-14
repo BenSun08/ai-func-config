@@ -617,3 +617,30 @@ The [source prompts](../prompts) link to the packaged resources under
 `src/busconfig/prompts`. Each trusted contract has a versioned name and
 content hash. Source strings in the user JSON cannot create new message
 roles or invoke tools.
+
+### T10.2 · Candidate comparison
+
+`compare_with_model(packet, client)` checks one whole revision. Pass
+`revision_id` to name it explicitly. The default is the first ID in
+canonical order, with no score or decision meaning. `followup=True`
+charges one of two targeted evidence follow-ups for that function.
+`compare_family(packet, client)` requires a complete set of individual
+comparisons of the retained family. Each call includes all allowed IDs.
+A request too large for the context window may split by whole revision.
+Every part retains the complete order context, parent and local clauses,
+bindings, conditions and deterministic differences for its target. No
+partial result escapes an exhausted split. An unfit single revision,
+missing obligations or unsupported connected allocation remains unresolved
+with a typed `ModelFailure`. The separate composition validator still runs.
+
+R, O and D numbers are local handles for requirements, corresponding order
+citations and full candidate definitions within a packet. The adapter
+expands both citation groups to pinned IDs. It requires the same function,
+the requested revisions and an exact-once finding for each requirement,
+then checks the claims against independently regenerated candidate checks.
+Only supported comparisons can yield AGREEMENT. DIFFERENCE needs a proven
+failure. SUPPORT requires every finding to agree and an eligible candidate.
+REJECT requires a verified difference. REVIEW retains unresolved questions.
+Generate concise summaries from validated findings. Free-form assertions
+and approval fields are outside the wire schema. Advisory labels cannot
+alter a packet, search result or validation report.
