@@ -353,3 +353,16 @@ replayed 54 decisions and requested two further fixes.
   validation still checks them. Native M41 passes, substituting the real
   engineering failure for the dictionary field is rejected, and all
   five falsified E01 exclusion tests still block dispatch.
+
+### Cumulative review of 8e179c8 · Rehashed report controls
+
+- **T10-C03 / M2-INT-07 P2, FIXED_AND_VERIFIED.** Both reviewers found
+  `evals/runners/model_results.py` allowed an impossible first-call
+  budget failure and contradictory status/error pairs. The integration
+  reviewer also demonstrated a partial obligation list, an unknown
+  candidate and an APPROVE label. Recompute available budget in order,
+  validate allowed status by stage, distinguish preflight and dispatched
+  errors and reconcile the initial inventory with the control. Nine
+  rehashed report mutations now fail. The actual service texts cannot
+  be recovered from redacted hashes. Independent capture pins still
+  protect the original bytes.

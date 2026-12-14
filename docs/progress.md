@@ -18,7 +18,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
-| M2 | T10 semantic assistance after M1 | CHANGES_REQUESTED | Second review repairs. Close T10-C02/03 and M2-INT-07/08, then re-review. |
+| M2 | T10 semantic assistance after M1 | IN_REVIEW | Cumulative T10-C01–06 and M2-INT-01–08 repairs complete. Verify new candidate and repeat both reviews. |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
@@ -687,6 +687,15 @@ dictionary exclusion. Corrected the shared predicate and replayed the
 entire inventory. `pytest tests/unit/test_model_comparison.py -k 'native_dictionary or joint_behavior_failure or exclusions_need or local_steady_supply' -q --tb=short`
 passed 8. `pytest tests/unit/test_model_comparison.py tests/unit/test_candidate_validation.py tests/unit/test_behavior.py tests/unit/test_retrieval.py tests/unit/test_preparation.py -q --tb=short` passed 182.
 Lint, formatting and diff checks passed. Next close C03 and INT-07.
+
+### M2 cumulative review · Dispatch and reporting consistency
+
+The `8e179c8` archive failed all nine
+`pytest tests/integration/test_model_comparison_report.py -q --tb=short -k paired_capture_enforces`
+regressions before repair. All 9 and the complete 60-test report file
+then passed with Ruff lint, format and diff checks. No reference outcomes
+or archived measurements changed. Next cumulative reviews and final M2
+verification.
 
 ## Historical record through T07 implementation
 

@@ -380,3 +380,67 @@ def test_real_client_retry_and_repair_trace_is_admissible(recorded, suite, monke
     report["manifest"]["records_hash"] = canonical_hash(records)
     report["summary"] = summarize(records)
     assert validate_report(report) == report["summary"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "contradiction",
+        "fiction",
+        "foreign-choice",
+        "invalid-advice",
+        "partial-choice",
+        "missing-coverage",
+        "bad-preflight",
+        "impossible-exhaustion",
+        "missing-status",
+    ],
+)
+def test_paired_capture_enforces_terminal_states_budget_and_comparison_inventory(change):
+    from evals.runners.model_results import read_report, summarize, validate_report
+
+    report = read_report(PROJECT / "evals/reports/m2")
+    row = next(r for r in report["records"] if r["mode"] == "http" and r["case"] == "E01")
+    t = row["telemetry"]
+    a = t["attempts"][0]
+    match change:
+        case "contradiction":
+            row["error"] = a["status"] = "VALID_PROPOSAL"
+        case "fiction":
+            row["error"] = a["status"] = "UNKNOWN_STATUS"
+        case "missing-status":
+            row["error"] = a["status"] = 1
+        case "missing-coverage":
+            a["coverage"] = a["coverage"][:1]
+        case "bad-preflight" | "impossible-exhaustion":
+            if change == "bad-preflight":
+                a["local_input"] = a["rendered_hash"] = None
+                row["error"] = a["status"] = "INVALID_EVIDENCE_ID"
+            else:
+                row["error"] = a["status"] = "ORDER_BUDGET_EXHAUSTED"
+            row["validity"] = "BLOCKED"
+            a["sent"] = False
+            a["provider_input"] = a["provider_output"] = None
+            for key in [
+                "calls",
+                "charged_tokens",
+                "input_tokens",
+                "peak_input",
+                "peak_request",
+                "provider_input",
+                "provider_output",
+            ]:
+                t[key] = 0
+            t["blocked"] = 1
+        case _:
+            row.update(validity="VALID", error=None, proposal_hash="sha256:" + "3" * 64)
+            a["status"] = "VALID_PROPOSAL"
+            row["suggestion"] = {
+                "foreign-choice": {"INVENTED.1": "REVIEW", "LEVEL-D.1": "REJECT"},
+                "invalid-advice": {"LEVEL-A.1": "APPROVE", "LEVEL-D.1": "REJECT"},
+                "partial-choice": {"LEVEL-A.1": "REVIEW"},
+            }[change]
+    report["manifest"]["records_hash"] = canonical_hash(report["records"])
+    report["summary"] = summarize(report["records"])
+    with pytest.raises(ValueError):
+        validate_report(report, require_live=True)

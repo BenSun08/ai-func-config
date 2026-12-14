@@ -207,6 +207,59 @@ def _usage(event, settings, live):
     _check(event["sent"] == (not oversized and event["status"] != "ORDER_BUDGET_EXHAUSTED"))
 
 
+_TRANSPORT = {"MODEL_TIMEOUT", "MODEL_UNAVAILABLE", "ENDPOINT_REJECTED", "INVALID_ENVELOPE"}
+_RETURNED = _TRANSPORT | {
+    "INVALID_SCHEMA",
+    "TOKEN_COUNT_MISMATCH",
+    "INCOMPLETE_RESPONSE",
+    "VALID_PROPOSAL",
+    "DUPLICATE_PROPOSAL",
+    "INCOMPLETE_PROPOSAL",
+}
+_CONTRACT_ERRORS = {
+    "compare": {
+        "UNSUPPORTED_CLAIM",
+        "HARD_FAILURE",
+        "INVALID_CANDIDATE_ID",
+        "INVALID_REQUIREMENT_ID",
+        "INVALID_EVIDENCE_ID",
+        "INVALID_FUNCTION_ID",
+        "UNVERIFIED_COMPARISON",
+    },
+    "extract": {
+        "INVALID_SOURCE_REFERENCE",
+        "INVALID_SOURCE_SPAN",
+        "INVALID_FUNCTION_ID",
+        "SOURCE_FUNCTION_MISMATCH",
+    },
+    "link": {
+        "INVALID_SOURCE_REFERENCE",
+        "COMPETING_LINKS",
+        "UNSUPPORTED_LINK_PREFERENCE",
+        "INVALID_LINK_ID",
+    },
+}
+
+
+def _dispatch(a, settings, stage, calls, charged):
+    status = a["status"]
+    if a["sent"]:
+        _check(status in _RETURNED or status in _CONTRACT_ERRORS[stage])
+        return calls + 1, charged + a["local_input"] + a["reserved_output"]
+    if a["local_input"] is None:
+        _check(status in _TRANSPORT | {"ENDPOINT_DRIFT", "TOKENIZER_UNAVAILABLE"})
+    elif status == "ORDER_BUDGET_EXHAUSTED":
+        _check(
+            calls >= settings.model_order_call_limit
+            or (
+                charged + a["local_input"] + a["reserved_output"] > settings.model_order_token_limit
+            )
+        )
+    else:
+        _check(status == "REQUEST_TOO_LARGE")
+    return calls, charged
+
+
 def _sequence(row, settings, identities):
     # M2 makes one initial request, possibly followed by complete candidate
     # splits. Only the same request can be retried or repaired.
@@ -227,6 +280,7 @@ def _sequence(row, settings, identities):
         _check(_count(tel[key]))
     _check(tel["followups"] == 0)
     previous = None
+    calls = charged = 0
     initial = 0
     remaining = set()
     retries = repairs = 0
@@ -235,6 +289,7 @@ def _sequence(row, settings, identities):
         _digest(a["packet_hash"])
         _check(_count(a["reserved_output"]))
         _usage(a, settings, row["mode"] == "http")
+        calls, charged = _dispatch(a, settings, row["stage"], calls, charged)
         coverage = set(a["coverage"])
         _check(coverage and len(coverage) == len(a["coverage"]))
         _check(all(isinstance(ref, str) and ref.strip() for ref in coverage))
@@ -332,17 +387,49 @@ def _telemetry(row, contract, identities):
             _check(a["packet_hash"] == row["packet_hash"])
     if row["mode"] == "disabled":
         _check(not attempts and row["validity"] == "DISABLED" and row["error"] is None)
+        _check(row["proposal_hash"] is None)
     elif row["validity"] == "VALID":
         _check(sent and attempts[-1]["status"] == "VALID_PROPOSAL" and row["error"] is None)
         _digest(row["proposal_hash"])
     else:
         _check(row["validity"] == ("INVALID" if sent else "BLOCKED"))
-        _check(row["error"] and row["suggestion"] is None and row["proposal_hash"] is None)
+        _check(row["error"] and row["error"] != "VALID_PROPOSAL")
+        _check(row["suggestion"] is None and row["proposal_hash"] is None)
         _check(
             attempts[-1]["status"] == row["error"]
             if attempts
-            else row["error"] == "INCOMPLETE_COMPARISON"
+            else row["stage"] == "compare"
+            and row["error"] in {"INCOMPLETE_COMPARISON", "UNVERIFIED_COMPARISON"}
         )
+
+
+def _paired_inventory(rows):
+    """Reconcile declarations across arms without using correctness as a filter."""
+    arms = {(r["mode"], r["case"]): r for r in rows}
+    for row in rows:
+        name = row["case"]
+        baseline = arms["disabled", name]
+        control = arms["fake", name]
+        suggestion = row["suggestion"]
+        if row["stage"] == "compare":
+            _digest(row["packet_hash"])
+            _check(row["packet_hash"] == baseline["packet_hash"])
+            if row["validity"] == "VALID" or suggestion is not None:
+                _check(isinstance(suggestion, dict) and suggestion)
+                _check(all(v in {"SUPPORT", "REVIEW", "REJECT"} for v in suggestion.values()))
+                # These frozen comparison cases have complete baseline labels
+                # whenever a suggestion fits. Never infer which label is right.
+                _check(set(suggestion) == set(baseline["suggestion"]))
+        else:
+            _check(row["packet_hash"] is None)
+            _check(suggestion is None or isinstance(suggestion, str) and suggestion.strip())
+        if row["mode"] == "http":
+            actual = row["telemetry"]["attempts"]
+            expected = control["telemetry"]["attempts"]
+            _check(bool(actual) == bool(expected))
+            if expected:
+                _check(actual[0]["packet_hash"] == expected[0]["packet_hash"])
+                _check(tuple(actual[0]["coverage"]) == tuple(expected[0]["coverage"]))
 
 
 def _validate(report, require_live, *, gate):
@@ -395,6 +482,7 @@ def _validate(report, require_live, *, gate):
         contract = manifest["contracts"][row["stage"]]
         _check(row["prompt_hash"] == contract["prompt_hash"])
         _telemetry(row, contract, identities)
+    _paired_inventory(rows)
     _check(manifest["records_hash"] == canonical_hash(rows))
     summary = summarize(rows)
     _check(canonical_json(summary) == canonical_json(report["summary"]))
