@@ -18,7 +18,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
-| M2 | T10 semantic assistance after M1 | IN_REVIEW | Three real measurements, T10-C01–08 and M2-INT-01–08 repaired. Confirm cumulative gate. |
+| M2 | T10 semantic assistance after M1 | VERIFIED | Three real measurements, both cumulative reviews approved afbb4d5. Fast-forward and verify locally. |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
@@ -717,6 +717,28 @@ succeeded. Back in the checkout, repeated the 9 tests, then both
 T10.3e groups (64 and 168), `python -m scripts.check_artifacts` for
 all three captures, Ruff lint/format and diff checks. All passed.
 Next repeat cumulative review and full regression on a clean commit.
+
+### T10 and M2 · Local milestone gate
+
+`fe5552a..afbb4d5` passed both independent cumulative reviews, including
+the separate M1→M2 probes in [the findings](reviews/findings.md).
+On the clean candidate, ran `ruff check .`, `ruff format --check src synthetic evals tests scripts`,
+`pytest tests -q --tb=short` (994 passing in 210.31 s), `python -m scripts.check_artifacts`,
+`git diff --check` and `git diff --check fe5552a..HEAD`. All passed.
+Verified HEAD and the unmodified worktree before and after the run.
+
+The [paired development report](../evals/reports/m2-comparison.md) and
+[third capture](model-endpoint.md#t10-post-review-live-check) show no live
+gain. The measured optional endpoint stays off. Three measurements use
+the same nine cases. They provide boundary evidence only. The third
+measurement used `e51dfd3`, with offline replay on the reviewed candidate.
+
+Approximately 1.2 elapsed hours of active M2 work included about 0.75 h
+of measurement-driven changes, review and rework. Human effort is unknown.
+Allow 5–9 active hours for M3 including real transactions, application,
+browser and workbook checks. Main uncertainties are review propagation,
+worker recovery and the browser/office environment. Next fast-forward to
+local main, verify and start T11.1.
 
 ## Historical record through T07 implementation
 

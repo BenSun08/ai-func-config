@@ -386,3 +386,25 @@ previous fixes on isolated copies.
   these frozen cases to possible source labels and known functions.
   Reject three impossible labels and retain three permitted but
   incorrect labels for scoring. The previous byte pins were unaffected.
+
+### M2 · Final independent decisions on afbb4d5
+
+Both reviewers independently approved the cumulative local integration
+`fe5552a..afbb4d5` from separate clean archives. No blocking items remain.
+
+- The T10 reviewer ran all five model files (232 passing), varied the
+  order of answers/conditions, challenged the failure attribution and
+  checked attribution to the measured code. Three impossible labels
+  failed closed and four wrong but admissible labels counted as errors.
+- The M1→M2 reviewer ran the comparison, report and behavior files
+  (123 passing), `scripts.check_artifacts`, `compare_models --split dev --offline`
+  and separate probes. Joint PASS and FAIL were preserved with either
+  output order. Of 27 source-label probes, 12 illegal labels were rejected
+  and nine admissible errors counted. Two injected wrong exclusions on
+  native sources remained errors. Two unsupported location links failed
+  closed. Eligibility and all decisions were unchanged.
+
+Both also passed cumulative whitespace checks and verified the third
+archive against `e51dfd3`. These were offline rechecks. Only the three
+recorded runs in the [endpoint notes](../model-endpoint.md) used real
+inference. Keep inference optional and disabled by default.
