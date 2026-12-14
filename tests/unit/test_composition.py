@@ -1,0 +1,287 @@
+"""Reviewed pulse-to-latch composition including allocation and end-to-end trace."""
+
+import pytest
+from test_behavior import eq, rule, spec
+from test_order_interpretation import interpret, link, source
+from test_retrieval import catalog, config
+
+from busconfig.domain.contracts import CompositionTemplate
+
+CHOICES = {"F-CALL": "S1", "F-LAMP": "L1"}
+PORT = {
+    "signal_identity": "Request",
+    "polarity_or_encoding": "rising",
+    "timing": "pulse-8ms",
+    "reset": "low-after-pulse",
+}
+
+
+def template_data():
+    return dict(
+        template_id="BENCH",
+        revision="1",
+        template_revision_id="BENCH.1",
+        requirement_pattern="ANNOUNCE",
+        required_clauses={"emit": "Publish", "activate": "Latch", "clear": "Reset"},
+        participants=("F-CALL", "F-LAMP"),
+        obligations=tuple(
+            dict(
+                clause_id=clause,
+                function_id=owner,
+                role=role,
+                inputs=(inp,),
+                outputs=(out,),
+                behavior=role,
+                source_ref="BENCH-1",
+            )
+            for clause, owner, role, inp, out in (
+                ("emit", "F-CALL", "rising pulse", "press", "event"),
+                ("activate", "F-LAMP", "latch", "request", "lamp"),
+                ("clear", "F-LAMP", "acknowledge", "ack", "lamp"),
+            )
+        ),
+        connections=(
+            dict(
+                producer="F-CALL",
+                output="event",
+                consumer="F-LAMP",
+                input="request",
+                **PORT,
+                source_ref="BENCH-2",
+            ),
+        ),
+        operating_domain="powered",
+        interface_assumptions="dedicated",
+        dependencies=(),
+        verification_method="EVENT_TRACE",
+        verification_basis="Synthetic bench trace",
+        source_ref="BENCH-3",
+        owner="synthetic",
+        reviewer="review",
+        review_state="CONFIRMED",
+    )
+
+
+def prepare(
+    tmp_path,
+    *,
+    clauses="emit,activate,clear",
+    port=None,
+    delay=8,
+    extra=False,
+    change=None,
+    missing=False,
+    interface="dedicated",
+    unreleased=False,
+):
+    from busconfig.domain.contracts import CompositionStep, SignalPort
+
+    data = template_data()
+    data["trace"] = tuple(
+        CompositionStep(ms=ms, inputs=inp, changes=out, witnesses=witnesses)
+        for ms, inp, out, witnesses in (
+            (0, {"press": False, "ack": False}, {"event": False, "lamp": False}, ()),
+            (20, {"press": True}, {"event": True}, ("emit",)),
+            (28, {}, {"event": False, "lamp": True}, ("activate",)),
+            (60, {"ack": True}, {}, ()),
+            (72, {}, {"lamp": False}, ("clear",)),
+            (100, {"press": False}, {}, ()),
+        )
+    )
+    if change:
+        data.update(change)
+    template = CompositionTemplate(**data)
+    emitter = rule(
+        eq("press"), "event", trigger="RISING", delay_ms=0, timeout_ms=8, reset_value=False
+    )
+    lamp = rule(
+        eq("request"),
+        "lamp",
+        trigger="RISING",
+        delay_ms=delay,
+        reset=eq("ack"),
+        reset_delay_ms=12,
+        reset_value=False,
+    )
+    drivers = (
+        (lamp, rule(eq("ack"), "UNWANTED", trigger="RISING", delay_ms=0)) if extra else (lamp,)
+    )
+    revisions = []
+    for key, owner, rules, ports in (
+        (
+            "S1",
+            "F-CALL",
+            (emitter,),
+            (SignalPort(name="event", direction="OUT", evidence_ids=("RAW",), **PORT),),
+        ),
+        (
+            "L1",
+            "F-LAMP",
+            drivers,
+            (
+                SignalPort(
+                    name="request", direction="IN", evidence_ids=("RAW",), **(PORT | (port or {}))
+                ),
+            ),
+        ),
+    ):
+        behavior = spec(*rules, defaults={r.output: False for r in rules})
+        revisions.append(
+            config(key, owner).model_copy(
+                update={
+                    "source_block_ids": ("RAW",),
+                    "ports": ports,
+                    "formal_behavior": None if missing and owner == "F-LAMP" else behavior,
+                }
+            )
+        )
+    knowledge = catalog(revisions, *CHOICES)
+    if not unreleased:
+        knowledge = knowledge.model_copy(
+            update={
+                "composition_template_revision_ids": ("BENCH.1",),
+                "composition_templates": (template,),
+            }
+        )
+    row = {
+        "Item": "F-CALL",
+        "Control description": (
+            f"COMPOSE ANNOUNCE CLAUSES {clauses} DOMAIN powered INTERFACE {interface}"
+        ),
+    }
+    order = link(interpret(source(tmp_path, "BENCH", [row]), catalog=knowledge.function_ids))
+    assert not order.residual_demands and order.requirements
+    return template, dict(CHOICES), order, knowledge
+
+
+def verify(tmp_path, **kwargs):
+    from busconfig.validation.composition import verify_composition
+
+    verdict = verify_composition(*prepare(tmp_path, **kwargs))
+    assert type(verdict).model_validate_json(verdict.model_dump_json()) == verdict
+    return verdict
+
+
+def test_same_function_composition_rejected(tmp_path):
+    data = template_data()
+    with pytest.raises(ValueError, match="distinct"):
+        CompositionTemplate(**(data | {"participants": ("F-CALL", "F-CALL")}))
+    from busconfig.validation.composition import verify_composition
+
+    template, choices, order, k = prepare(tmp_path)
+    with pytest.raises(ValueError, match="scalar|selection"):
+        verify_composition(template, {"F-CALL": ["S1", "S1"]}, order, k)
+    with pytest.raises(ValueError, match="owner|FUNCTION"):
+        verify_composition(template, choices | {"F-LAMP": "S1"}, order, k)
+
+
+def test_complete_allocation_connects_the_actual_selected_outputs(tmp_path):
+    row = verify(tmp_path)
+    assert row.behavior.outcome == "PASS" and not row.remaining_unknowns
+    assert len(row.obligation_results) == 3
+    assert {r.allocation.function_id for r in row.obligation_results} == set(CHOICES)
+    assert all(
+        r.result.outcome == "PASS" and r.allocation.source_assertion_ids
+        for r in row.obligation_results
+    )
+    assert all(c.outcome == "PASS" and c.evidence_ids for c in row.connection_checks)
+    assert "20" in row.behavior.verification_scope and "72" in row.behavior.verification_scope
+
+
+def test_unallocated_obligation_blocks_composition(tmp_path):
+    data = template_data()
+    with pytest.raises(ValueError, match="owner"):
+        CompositionTemplate(**(data | {"obligations": data["obligations"][:-1]}))
+    for text in ("emit,activate,clear,flash", "emit,activate"):
+        record = verify(tmp_path, clauses=text)
+        assert record.remaining_unknowns and record.behavior.outcome == "UNKNOWN"
+
+
+@pytest.mark.parametrize("key", PORT)
+def test_signal_connection_mismatch_fails(tmp_path, key):
+    record = verify(tmp_path, port={key: "other"})
+    assert record.behavior.outcome == "FAIL"
+    assert any(c.outcome == "FAIL" and c.counterexample for c in record.connection_checks)
+
+
+@pytest.mark.parametrize("change", [{"delay": 18}, {"extra": True}])
+def test_matching_names_cannot_hide_joint_timing_or_extra_behavior(tmp_path, change):
+    record = verify(tmp_path, **change)
+    assert record.behavior.outcome == "FAIL" and record.behavior.counterexample
+    assert any(r.result.outcome != "PASS" for r in record.obligation_results)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"missing": True},
+        {"interface": "different"},
+        {"unreleased": True},
+        {"change": {"trace": ()}},
+    ],
+)
+def test_unsupported_and_unverified_compositions_remain_open(tmp_path, change):
+    record = verify(tmp_path, **change)
+    assert record.remaining_unknowns and record.behavior.outcome == "UNKNOWN"
+
+
+def test_template_and_all_participants_must_be_pinned(tmp_path):
+    from busconfig.validation.composition import verify_composition
+
+    template, choices, order, k = prepare(tmp_path)
+    altered = template.model_copy(update={"verification_basis": "modified"})
+    for t, selected in ((template, {"F-CALL": "S1"}), (altered, choices)):
+        result = verify_composition(t, selected, order, k)
+        assert result.remaining_unknowns and result.behavior.outcome == "UNKNOWN"
+
+
+def test_witness_must_exercise_the_allocated_input_and_output(tmp_path):
+    from busconfig.validation.composition import verify_composition
+
+    template, choices, order, k = prepare(tmp_path)
+    record = verify_composition(template, choices, order, k)
+    assert len({o.result.verification_scope for o in record.obligation_results}) == 3
+    swapped = template.model_copy(
+        update={
+            "trace": tuple(
+                step.model_copy(
+                    update={"witnesses": ("clear",) if step.ms == 28 else ("activate",)}
+                )
+                if step.ms in {28, 72}
+                else step
+                for step in template.trace
+            )
+        }
+    )
+    k = k.model_copy(update={"composition_templates": (swapped,)})
+    assert verify_composition(swapped, choices, order, k).behavior.outcome == "UNKNOWN"
+
+
+def test_conflicting_applicability_prevents_a_composition_pass(tmp_path):
+    from busconfig.validation.composition import verify_composition
+
+    template, choices, _, k = prepare(tmp_path)
+    row = {
+        "Item": "F-CALL",
+        "Control description": (
+            "COMPOSE ANNOUNCE CLAUSES emit,activate,clear DOMAIN powered INTERFACE dedicated\n"
+            "FUNCTION F-CALL ABSENT"
+        ),
+    }
+    order = link(interpret(source(tmp_path, "CONFLICT", [row]), catalog=k.function_ids))
+    assert any(i.code == "SOURCE_CONFLICT" for i in order.issues)
+    assert verify_composition(template, choices, order, k).behavior.outcome == "UNKNOWN"
+
+
+def test_unwitnessed_driver_and_changed_native_scope_remain_unresolved(tmp_path):
+    from busconfig.validation.composition import verify_composition
+
+    template, choices, order, k = prepare(tmp_path, interface="shared")
+    [req] = order.requirements
+    replacement = req.model_copy(
+        update={
+            "composition": req.composition.model_copy(update={"interface_assumptions": "dedicated"})
+        }
+    )
+    altered = order.model_copy(update={"requirements": (replacement,)})
+    assert verify_composition(template, choices, altered, k).behavior.outcome == "UNKNOWN"

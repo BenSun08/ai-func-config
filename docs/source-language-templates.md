@@ -131,3 +131,11 @@ must fit the existing 4,096-character bound. Only arrays or objects can be
 roots. Duplicate keys, nulls, non-finite values, lossy decimals and depth over
 eight remain unparsed. The order ledger retains the entire native span.
 The contents are data and cannot execute an expression or choose a comparator.
+
+## Composition request
+
+`COMPOSE ANNOUNCE CLAUSES emit,activate,clear DOMAIN powered INTERFACE dedicated`
+matches an entire clause. Each slot uses a case-sensitive identifier. Duplicate
+clauses are rejected. This records a requirement before consulting the template
+catalog. It gives no authority to select a configuration. See the
+[connected behavior contract](engineering-validation.md#connected-behavior).

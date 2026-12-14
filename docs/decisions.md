@@ -1,5 +1,16 @@
 # Implementation decisions
 
+## T08.2–3 — 2026-12-15
+
+- Separate exhaustive finite predicates from event schedules. Missing event
+  priority, delays or resets keep verification open. Record typed witnesses
+  and boundary measurements so a draft can explain why a condition failed.
+- Limit composition to a reviewed, acyclic trace with named contribution
+  witnesses. Drive downstream inputs from actual upstream outputs. Replaying
+  expected inputs at both ends independently could hide a broken connection.
+  Preserve text-only template records for review. Add typed trace data to a
+  separately reviewed profile before using those records for automated passes.
+
 ## T08.1 — 2026-12-15
 
 - Project the released field dictionary into order evidence and bind it to

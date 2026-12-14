@@ -73,7 +73,12 @@ def _ledger(result, context, signals):
                             condition=behavior.condition.model_dump_json()
                             if behavior
                             else "always",
-                            action=f"Set {behavior.output}" if behavior else f"Require {match.key}",
+                            action=f"Set {behavior.output}"
+                            if behavior
+                            else f"Compose {match.composition.pattern}"
+                            if match.composition
+                            else f"Require {match.key}",
+                            composition=match.composition,
                             timing=(
                                 f"{behavior.delay_ms} ms"
                                 if behavior and behavior.delay_ms is not None

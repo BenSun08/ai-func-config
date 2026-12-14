@@ -412,3 +412,13 @@ restrictions, material outputs and timestamped inputs. The optional
 `ConfigRevision.formal_behavior`. Existing unformalized records remain
 readable and cannot confirm a behavior requirement on their own. See the
 [finite verification boundary](engineering-validation.md#truth-tables-and-event-traces).
+
+`Requirement.composition` records the requested pattern, clauses, domain and
+assumptions. A released `CompositionTemplate.trace` carries typed inputs,
+expected changes and clause witnesses. Each `ObligationAllocation` records the
+clause and template revision alongside its source assertions. Ports on selected
+revisions retain their native evidence. In-memory synthetic catalogs can
+supply typed `KnowledgeSnapshot.composition_templates` matching their membership.
+A compiled release takes its templates exclusively from its hashed contents.
+[Connected verification](engineering-validation.md#connected-behavior) describes
+which revisions can be verified and when review remains necessary.

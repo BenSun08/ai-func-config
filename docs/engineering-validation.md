@@ -82,3 +82,33 @@ E17 raises the input at 5 ms. The required 3-second timer changes state at
 are false. E18 missing reset or timeout information leaves UNKNOWN.
 `uv run pytest tests/unit/test_behavior.py -q` checks these records. Event
 coverage is limited to the named traces and declared domain.
+
+## Connected behavior
+
+The `compose-v1` order grammar describes a need independently of revisions.
+The example in `tests/unit/test_composition.py` uses
+`COMPOSE ANNOUNCE CLAUSES emit,activate,clear DOMAIN powered INTERFACE dedicated`.
+The order records one source-backed requirement. The verifier resolves it to
+one reviewed template, compares the allocation against all requested clauses
+and checks each selected port's identity, encoding, timing and reset contract.
+A changed template with a reused ID is rejected. One scalar revision per
+distinct participating function is mandatory.
+
+For this first verifier the template must include a finite, timestamped
+`trace` with typed external `inputs`, expected output `changes` and named
+clause `witnesses`. Step zero declares all initial levels. Simulator inputs
+come only from the external schedule and the selected producers. A receiver
+gets the **observed** transition times of its producer. Each declared witness
+must exercise its allocated input and change the corresponding output.
+Compare every emitted change including unrequested effects. The trace limit
+is 4,096 steps, 64 participants and 256 allocations. Feedback, ambiguous
+drivers, missing formalizations, multiple matching order scopes and text-only
+verification procedures stay open.
+
+The E40 probe starts idle. A press at 20 ms raises the event line. At 28 ms
+the pulse ends and the lamp comes on. Acknowledgment at 60 ms turns the lamp
+off at 72 ms. The held button does not emit another pulse through 100 ms.
+The three obligations retain separate native and template references. An
+18 ms receiver delay instead of 8 ms fails the comparison at 28 ms. The
+partial-order and mismatched-domain probes return UNKNOWN. Reproduce with
+`uv run pytest tests/unit/test_composition.py -q`.

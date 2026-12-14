@@ -113,6 +113,8 @@ class CompiledKnowledgeSnapshot(KnowledgeSnapshot):
 
     @model_validator(mode="after")
     def verify_content_hash(self) -> Self:
+        if self.composition_templates:
+            raise ValueError("Compiled templates must come from released contents")
         payload = self.model_dump(mode="json", exclude={"snapshot_id"})
         if self.snapshot_id != canonical_hash(payload):
             raise ValueError("KNOWLEDGE_SNAPSHOT_HASH_MISMATCH")

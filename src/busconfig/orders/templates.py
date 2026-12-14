@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from busconfig.domain.contracts import FactValue, OrderBehavior, Predicate
+from busconfig.domain.contracts import CompositionRequest, FactValue, OrderBehavior, Predicate
 from busconfig.domain.order_sources import FUNCTION
 from busconfig.domain.serialization import parse_representable_decimal, reject_duplicate_json_keys
 
@@ -26,6 +26,7 @@ class Match:
     key: str | None = None
     value: FactValue = None
     behavior: OrderBehavior | None = None
+    composition: CompositionRequest | None = None
 
 
 def _value(token):
@@ -139,6 +140,23 @@ def parse_clause(text: str, signals: frozenset[str]) -> Match | None:
             return Match("property-json-v1", "FACT", match[1], _structured(match[2]))
         except (RecursionError, ValueError):
             return None
+    if match := re.fullmatch(
+        rf"COMPOSE ({TOKEN}) CLAUSES ({TOKEN}(?:,{TOKEN})*) DOMAIN ({TOKEN}) INTERFACE ({TOKEN})",
+        text,
+    ):
+        clauses = tuple(match[2].split(","))
+        if len(clauses) != len(set(clauses)):
+            return None
+        return Match(
+            "compose-v1",
+            "BEHAVIOR",
+            composition=CompositionRequest(
+                pattern=match[1],
+                clauses=clauses,
+                operating_domain=match[3],
+                interface_assumptions=match[4],
+            ),
+        )
     for pattern, operators in _BEHAVIORS:
         if (match := pattern.fullmatch(text)) and match[2] in signals:
             try:

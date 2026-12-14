@@ -726,6 +726,15 @@ class OrderBehavior(DomainModel):
     comparison_mode: Literal["SATISFY_SPECIFIED_CONDITIONS"] = "SATISFY_SPECIFIED_CONDITIONS"
 
 
+class CompositionRequest(DomainModel):
+    pattern: Nonblank
+    clauses: Annotated[tuple[Identifier, ...], Field(min_length=1)]
+    operating_domain: Nonblank
+    interface_assumptions: Nonblank
+
+    _distinct = field_validator("clauses")(sorted_ids)
+
+
 class Requirement(DomainModel):
     requirement_id: Identifier
     order_snapshot_id: OrderSnapshotId
@@ -736,6 +745,7 @@ class Requirement(DomainModel):
     source_assertion_ids: tuple[Identifier, ...]
     extraction_status: Literal["PROPOSED", "CONFIRMED", "UNRESOLVED"]
     behavior: OrderBehavior | None = Field(default=None, exclude_if=lambda v: v is None)
+    composition: CompositionRequest | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class OrderSnapshot(VersionedModel):
@@ -801,6 +811,16 @@ class AttributeSpec(DomainModel):
         return self.attribute_code if self.scope == "configuration" else self.key
 
 
+class SignalPort(DomainModel):
+    name: Identifier
+    direction: Literal["IN", "OUT"]
+    signal_identity: Nonblank
+    polarity_or_encoding: Nonblank
+    timing: Nonblank
+    reset: Nonblank
+    evidence_ids: Annotated[tuple[Identifier, ...], Field(min_length=1)]
+
+
 class ConfigRevision(DomainModel):
     config_revision_id: ConfigRevisionId
     configuration_id: Identifier
@@ -810,6 +830,7 @@ class ConfigRevision(DomainModel):
     behavior: str
     attributes: FrozenMap[str, AttributeValue]
     applicability: str
+    ports: tuple[SignalPort, ...] = Field(default=(), exclude_if=lambda v: not v)
     source_block_ids: tuple[SourceBlockId, ...]
     conditions: tuple[AttributeSpec, ...] = Field(default=(), exclude_if=lambda v: not v)
     formal_behavior: BehaviorSpec | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -878,6 +899,13 @@ class CompositionDependency(DomainModel):
     source_ref: Nonblank
 
 
+class CompositionStep(DomainModel):
+    ms: Milliseconds
+    inputs: FrozenMap[Identifier, SignalValue]
+    changes: FrozenMap[Identifier, SignalValue]
+    witnesses: tuple[Identifier, ...]
+
+
 class CompositionTemplate(DomainModel):
     template_id: Identifier
     revision: Identifier
@@ -892,6 +920,7 @@ class CompositionTemplate(DomainModel):
     dependencies: tuple[CompositionDependency, ...]
     verification_method: Literal["EVENT_TRACE", "REGISTERED_VERIFIER"]
     verification_basis: Nonblank
+    trace: tuple[CompositionStep, ...] = Field(default=(), exclude_if=lambda v: not v)
     source_ref: Nonblank
     owner: Nonblank
     reviewer: Nonblank
@@ -936,6 +965,9 @@ class KnowledgeSnapshot(VersionedModel):
     attribute_revision_ids: tuple[Identifier, ...]
     rule_revision_ids: tuple[Identifier, ...]
     composition_template_revision_ids: tuple[Identifier, ...]
+    composition_templates: tuple[CompositionTemplate, ...] = Field(
+        default=(), exclude_if=lambda v: not v
+    )
 
     _membership = field_validator(
         "function_ids",
@@ -951,6 +983,14 @@ class KnowledgeSnapshot(VersionedModel):
 
     @model_validator(mode="after")
     def owners_in_catalog(self) -> Self:
+        if self.composition_templates:
+            templates = unique_sorted(self.composition_templates, "template_revision_id")
+            if tuple(
+                t.template_revision_id for t in templates
+            ) != self.composition_template_revision_ids or any(
+                not set(t.participants) <= set(self.function_ids) for t in templates
+            ):
+                raise ValueError("Template membership differs from the pinned catalog")
         owners = {}
         for config in self.config_revisions:
             owner = owners.setdefault(config.configuration_id, config.function_id)
@@ -1516,6 +1556,8 @@ class CandidateAssessment(VersionedModel):
 
 class ObligationAllocation(DomainModel):
     requirement_id: Identifier
+    clause_id: Identifier | None = Field(default=None, exclude_if=lambda v: v is None)
+    template_revision_id: Identifier | None = Field(default=None, exclude_if=lambda v: v is None)
     function_id: FunctionId
     contribution_role: Nonblank
     source_assertion_ids: tuple[Identifier, ...]

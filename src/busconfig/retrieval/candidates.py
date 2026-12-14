@@ -181,7 +181,7 @@ class CatalogIndex:
         }
         self.sources = LibrarySources(knowledge)
         self.rules = contents.rules.rules if contents and contents.rules else ()
-        self.compositions = contents.compositions if contents else ()
+        self.compositions = contents.compositions if contents else knowledge.composition_templates
         self.dependencies = defaultdict(list)
         for rule in self.rules:
             if isinstance(action := rule.action, Dependency):

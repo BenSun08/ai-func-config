@@ -1,0 +1,390 @@
+"""Verify a released, acyclic composition by driving its actual selected interfaces."""
+
+from collections import defaultdict
+from collections.abc import Mapping
+
+from busconfig.domain.contracts import (
+    BehaviorCheck,
+    CandidateCheck,
+    ComparisonOperands,
+    CompositionCheck,
+    CompositionTemplate,
+    KnowledgeSnapshot,
+    LinkedOrder,
+    ObligationAllocation,
+    ObligationResult,
+    SelectionMap,
+)
+from busconfig.domain.order_sources import order_id
+from busconfig.domain.serialization import canonical_json
+from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
+from busconfig.orders.templates import parse_clause
+from busconfig.validation.behavior import _Mismatch, _simulate, _Unknown, _validate_timers
+from busconfig.validation.conditions import signals
+
+VERSION = "connected-trace-v1"
+CONNECTION_FIELDS = ("signal_identity", "polarity_or_encoding", "timing", "reset")
+
+
+def released_templates(knowledge):
+    if isinstance(knowledge, CompiledKnowledgeSnapshot):
+        return knowledge.contents.compositions
+    return knowledge.composition_templates
+
+
+def matching_requirements(template, order):
+    return tuple(
+        r
+        for r in order.requirements
+        if r.composition and r.composition.pattern == template.requirement_pattern
+    )
+
+
+def allocations(template, requirements):
+    return tuple(
+        ObligationAllocation(
+            requirement_id=r.requirement_id,
+            clause_id=o.clause_id,
+            template_revision_id=template.template_revision_id,
+            function_id=o.function_id,
+            contribution_role=o.role,
+            source_assertion_ids=r.source_assertion_ids,
+        )
+        for r in requirements
+        for o in template.obligations
+    )
+
+
+def _validate_scope(template, order, knowledge, requirements, selected):
+    if not any(
+        canonical_json(t) == canonical_json(template) for t in released_templates(knowledge)
+    ):
+        raise _Unknown("UNSUPPORTED_COMPOSITION: no exact released template")
+    if (
+        not order.context
+        or order.context.catalog_function_ids != knowledge.function_ids
+        or len(requirements) != 1
+        or len(selected) != len(template.participants)
+    ):
+        raise _Unknown("Missing unique order scope or selected participant")
+    req = requirements[0]
+    evidence = set(req.source_assertion_ids) | {
+        req.requirement_id,
+        req.scope,
+        *template.participants,
+    }
+    if any(
+        i.severity == "BLOCKING"
+        and (
+            i.code in {"PARSE_INCOMPLETE", "LINK_SCOPE_LIMIT"}
+            or i.resolution_target in evidence
+            or evidence.intersection(i.evidence_ids)
+        )
+        for i in order.issues
+    ):
+        raise _Unknown("Unresolved evidence in the composition scope")
+    if any(
+        a.demand_state == "NOT_REQUIRED" and a.function_id in selected for a in order.root_demands
+    ):
+        raise _Unknown("Excluded composition participant")
+    claims = {
+        a.assertion_id
+        for a in order.assertions
+        if a.statement_scope == "CURRENT_ORDER"
+        and a.origin == "NATIVE_DOCUMENT"
+        and a.review_state != "REJECTED"
+    }
+    if (
+        req.extraction_status != "CONFIRMED"
+        or not req.source_assertion_ids
+        or not set(req.source_assertion_ids) <= claims
+        or not any(
+            c.requirement_id == req.requirement_id
+            and c.kind == "BEHAVIOR"
+            and c.disposition == "PARSED"
+            and c.statement_scope == "CURRENT_ORDER"
+            and c.assertion_ids == req.source_assertion_ids
+            and (parsed := parse_clause(c.raw_text, frozenset(order.context.signal_ids)))
+            is not None
+            and parsed.composition == req.composition
+            for c in order.clauses
+        )
+    ):
+        raise _Unknown("Unverified order-side composition request")
+    request = req.composition
+    if set(request.clauses) != set(template.required_clauses):
+        raise _Unknown("Unallocated or unmatched composition clause")
+    if (
+        request.operating_domain != template.operating_domain
+        or request.interface_assumptions != template.interface_assumptions
+    ):
+        raise _Unknown("Unverified operating domain or interface assumptions")
+    if not template.trace or template.verification_method != "EVENT_TRACE":
+        raise _Unknown("UNSUPPORTED_COMPOSITION: no reviewed trace")
+    if (
+        len(template.trace) > 4096
+        or len(template.participants) > 64
+        or len(template.obligations) > 256
+    ):
+        raise _Unknown("Composition trace budget exceeded")
+
+
+def _port(candidate, name, direction):
+    ports = [p for p in candidate.ports if p.name == name and p.direction == direction]
+    if len(ports) != 1 or not set(ports[0].evidence_ids) <= set(candidate.source_block_ids):
+        return None
+    return ports[0]
+
+
+def _connection_checks(template, selected, requirements):
+    ids = tuple(r.requirement_id for r in requirements)
+    for link in template.connections:
+        producer, consumer = selected[link.producer], selected[link.consumer]
+        source = _port(producer, link.output, "OUT")
+        sink = _port(consumer, link.input, "IN")
+        refs = {template.template_revision_id}
+        refs.update(i for r in requirements for i in r.source_assertion_ids)
+        refs.update(i for p in (source, sink) if p for i in p.evidence_ids)
+        for key in CONNECTION_FIELDS:
+            target = f"{link.producer}/{link.output}->{link.consumer}/{link.input}/{key}"
+            expected = getattr(link, key)
+            pair = tuple(getattr(p, key, None) for p in (source, sink))
+            result = (
+                "FAIL"
+                if any(v is not None and v != expected for v in pair)
+                else "UNKNOWN"
+                if None in pair
+                else "PASS"
+            )
+            yield CandidateCheck(
+                check_id=order_id(
+                    "PORT",
+                    template.template_revision_id,
+                    target,
+                    producer.config_revision_id,
+                    consumer.config_revision_id,
+                ),
+                config_revision_id=consumer.config_revision_id,
+                requirement_ids=ids,
+                evidence_ids=tuple(refs),
+                outcome=result,
+                method="EXACT_FIELD",
+                comparator=VERSION,
+                reason=key,
+                operands=ComparisonOperands(
+                    target=target, order_value=expected, candidate_value=pair
+                ),
+                counterexample={"expected": expected, "observed": pair}
+                if result == "FAIL"
+                else None,
+            )
+
+
+def _expected(template):
+    trace = template.trace
+    if trace[0].ms != 0 or any(a.ms >= b.ms for a, b in zip(trace, trace[1:])):
+        raise _Unknown("Invalid reviewed trace timestamps")
+    if trace[0].witnesses:
+        raise _Unknown("Initial state cannot witness an obligation")
+    evidence = set()
+    outputs = {p for o in template.obligations for p in o.outputs}
+    if outputs != set(trace[0].changes):
+        raise _Unknown("Every declared output needs an initial level")
+    states = dict(trace[0].changes)
+    for step in trace[1:]:
+        if not set(step.inputs) <= set(trace[0].inputs):
+            raise _Unknown("Trace does not initialize every external input")
+        for name, value in step.changes.items():
+            if name not in states or canonical_json(value) == canonical_json(states[name]):
+                raise _Unknown("Trace contains an invalid output change")
+            states[name] = value
+        for clause in step.witnesses:
+            owners = [o for o in template.obligations if o.clause_id == clause]
+            if not owners or not all(set(o.outputs) & step.changes.keys() for o in owners):
+                raise _Unknown("Witness has no corresponding declared output change")
+            evidence.add(clause)
+    if evidence != set(template.required_clauses):
+        raise _Unknown("Missing trace witness for an allocated obligation")
+    return {step.ms: dict(step.changes) for step in trace if step.changes}
+
+
+def _rules(template, selected):
+    drivers = {}
+    for owner, c in selected.items():
+        spec = c.formal_behavior
+        if (
+            not spec
+            or spec.unsupported
+            or spec.mode != "EXACT_WITHIN_DOMAIN"
+            or not set(spec.evidence_ids) <= set(c.source_block_ids)
+        ):
+            raise _Unknown("Unsupported or unbound participant behavior")
+        _validate_timers(spec, spec)
+        obligations = [o for o in template.obligations if o.function_id == owner]
+        expected = {key for o in obligations for key in o.outputs}
+        actual = {r.output for r in spec.rules} | set(spec.defaults)
+        if actual - expected:
+            raise _Mismatch(function=owner, unexpected_outputs=sorted(actual - expected))
+        if expected != {r.output for r in spec.rules}:
+            raise _Unknown("Incomplete output obligation")
+        used = defaultdict(set)
+        for r in spec.rules:
+            if r.output in drivers:
+                raise _Mismatch(output=r.output, reason="Multiple output owners")
+            used[r.output] = signals(r.condition) | signals(r.reset)
+            drivers[r.output] = (owner, r, spec.defaults[r.output])
+        for o in obligations:
+            if (
+                not o.inputs
+                or not o.outputs
+                or not set(o.inputs) <= set().union(*(used[k] for k in o.outputs))
+            ):
+                raise _Unknown("An assigned input is unused by its stated output")
+        declared = {k for o in obligations for k in o.inputs}
+        if set().union(*used.values()) - declared:
+            raise _Unknown("Undeclared interaction")
+    return drivers
+
+
+def _joint_trace(template, selected):
+    reference = _expected(template)
+    drivers = _rules(template, selected)
+    external = set(template.trace[0].inputs)
+    links = {(c.consumer, c.input): c.output for c in template.connections}
+    if external.intersection(drivers) or any(key in external for _, key in links):
+        raise _Unknown("Conflicting external and driven signal names")
+    changes = defaultdict(dict)
+    pending = sorted(drivers)
+    computed = {}
+    while pending:
+        ready = []
+        for name in pending:
+            owner, rule, initial = drivers[name]
+            inputs = signals(rule.condition) | signals(rule.reset)
+            internal = {key: links[owner, key] for key in inputs if (owner, key) in links}
+            if not set(internal.values()) <= computed.keys():
+                continue
+            if inputs - internal.keys() - external:
+                raise _Unknown("Unknown external input")
+            # Never inject expected output changes as simulated events.
+            timeline = defaultdict(dict)
+            for step in template.trace:
+                if step.inputs:
+                    timeline[step.ms].update({k: v for k, v in step.inputs.items() if k in inputs})
+            for key, origin in internal.items():
+                timeline[0][key] = drivers[origin][2]
+                for event in computed[origin]:
+                    timeline[event.ms][key] = event.value
+            states = []
+            state = {}
+            for ms, delta in sorted(timeline.items()):
+                if delta:
+                    state.update(delta)
+                    states.append((ms, dict(state)))
+            if not states or states[0][0] != 0 or len(states) > 4096:
+                raise _Unknown("Incomplete initial state or joint event budget exceeded")
+            events, _ = _simulate(rule, initial, states)
+            changes[0][name] = initial
+            for event in events:
+                changes[event.ms][name] = event.value
+            computed[name] = events
+            ready.append(name)
+        if not ready:
+            raise _Unknown("Feedback or unresolved connection")
+        pending = [name for name in pending if name not in computed]
+    for ms in sorted(reference.keys() | changes.keys()):
+        expected = reference.get(ms, {})
+        actual = changes.get(ms, {})
+        if canonical_json(expected) != canonical_json(actual):
+            raise _Mismatch(ms=ms, expected=expected, actual=actual)
+    causes = {}
+    for name, events in computed.items():
+        _, rule, _ = drivers[name]
+        for event in events:
+            causes[name, event.ms] = signals(
+                rule.reset if event.kind == "reset" else rule.condition
+            )
+    for step in template.trace:
+        for clause in step.witnesses:
+            for o in template.obligations:
+                if o.clause_id == clause and not any(
+                    set(o.inputs) <= causes.get((output, step.ms), set()) for output in o.outputs
+                ):
+                    raise _Unknown("Witness does not exercise the allocated input")
+    times = [step.ms for step in template.trace][:64]
+    return f"Connected trace in ms {times}, {len(template.trace)} steps"
+
+
+def _allocation_result(template, allocation, result):
+    times = [s.ms for s in template.trace if allocation.clause_id in s.witnesses]
+    title = f"{allocation.function_id} {allocation.clause_id} {allocation.contribution_role}"
+    details = f"{title} at reviewed ms {times[:64]}. {result.verification_scope}"
+    update = {"verification_scope": details}
+    # Do not blame every participant for one mismatched connection or output.
+    if result.outcome == "FAIL" and result.counterexample.get("ms") not in times:
+        update.update(
+            outcome="UNKNOWN",
+            counterexample=None,
+            unknowns=("Joint verification failed outside this obligation",),
+        )
+    return ObligationResult(allocation=allocation, result=result.model_copy(update=update))
+
+
+def verify_composition(
+    template: CompositionTemplate,
+    selections: SelectionMap,
+    order: LinkedOrder,
+    knowledge: KnowledgeSnapshot,
+) -> CompositionCheck:
+    if not isinstance(selections, Mapping) or any(type(v) is not str for v in selections.values()):
+        raise ValueError("One scalar selection required per function")
+    if isinstance(knowledge, CompiledKnowledgeSnapshot):
+        SnapshotCompilation(
+            draft_snapshot=knowledge, issues=knowledge.contents.issues
+        ).validated_snapshot()
+    revisions = {c.config_revision_id: c for c in knowledge.config_revisions}
+    selected = {}
+    for owner, ref in selections.items():
+        if ref not in revisions or revisions[ref].function_id != owner:
+            raise ValueError("Configuration owner or snapshot mismatch")
+        if owner in template.participants:
+            selected[owner] = revisions[ref]
+    requirements = matching_requirements(template, order)
+    refs = {template.template_revision_id}
+    refs.update(ref for r in requirements for ref in r.source_assertion_ids)
+    refs.update(ref for c in selected.values() for ref in c.source_block_ids)
+    checks = ()
+    unknowns = ()
+    example = None
+    status = "PASS"
+    scope = "Joint trace incomplete"
+    try:
+        _validate_scope(template, order, knowledge, requirements, selected)
+        checks = tuple(_connection_checks(template, selected, requirements))
+        for check in checks:
+            if check.outcome == "FAIL":
+                raise _Mismatch(connection=check.operands.target, difference=check.counterexample)
+        if any(c.outcome == "UNKNOWN" for c in checks):
+            raise _Unknown("Missing released port declaration")
+        scope = _joint_trace(template, selected)
+    except _Mismatch as mismatch:
+        status, example = "FAIL", mismatch.example
+    except _Unknown as problem:
+        status, unknowns = "UNKNOWN", (str(problem),)
+    result = BehaviorCheck(
+        outcome=status,
+        verifier_version=VERSION,
+        verification_scope=scope,
+        evidence_ids=tuple(sorted(refs)),
+        counterexample=example,
+        unknowns=unknowns,
+    )
+    return CompositionCheck(
+        template_revision_id=template.template_revision_id,
+        obligation_results=tuple(
+            _allocation_result(template, a, result) for a in allocations(template, requirements)
+        ),
+        connection_checks=checks,
+        behavior=result,
+        remaining_unknowns=unknowns,
+    )

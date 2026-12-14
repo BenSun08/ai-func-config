@@ -270,3 +270,12 @@ applicability and selection-dependent contradictions remain checks of the typed
 rule evaluator against actual order facts. A released attribute describes a
 library candidate. A released rule can derive a demand or guide lookup.
 Conflicting current-order facts remain evidence for independent checks.
+
+## Executable composition traces
+
+For the deterministic T08 verifier include the approved event schedule described
+in [connected behavior](engineering-validation.md#connected-behavior).
+The authoring fields for the domain, assumptions, allocation and native sources
+remain mandatory. Template prose alone preserves the review record and cannot
+prove an executable result. Inputs and outputs are named separately. A missing
+participant formalization or port leaves the joint check open.
