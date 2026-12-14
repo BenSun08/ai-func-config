@@ -628,6 +628,15 @@ passed 128. Repeated the two T10.3e pytest commands (64 and 95 passed),
 artifact replay and Ruff/diff checks. Next M2 result capture validation
 and linked-order registry consistency.
 
+### M2 review repairs · Registry and original issue inventory
+
+`pytest tests/unit/test_model_sources.py -q --tb=short -k bound_registry`
+first failed 2, reproducing a new preference with an empty registry and
+a duplicated conflict after R1. Both passed after preserving the original
+registry and replaying the resolver from source issues only. With the
+additional linked-order variant, `pytest tests/unit/test_model_sources.py tests/unit/test_entity_linking.py -q --tb=short` passed 53, then 54 after adding planned-use scope. Ruff lint, formatting and diff check passed.
+Next close M2-INT-01 and M2-INT-02 for evaluation integrity.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

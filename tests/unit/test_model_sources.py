@@ -437,8 +437,11 @@ def changed_claim(data, field, **updates):
     )
 
 
-def test_link_preference_requires_native_replay_before_inference(tmp_path):
+@pytest.mark.parametrize("linked", [False, True])
+def test_link_preference_requires_native_replay_before_inference(tmp_path, linked):
     order = ambiguous(tmp_path, "Use the lamp at the rear.")
+    if linked:
+        order = resolve_links(order, AliasRegistry())
     altered = changed_claim(order, "Control description", value="Use the lamp at the front.")
     c = scripted(prefer_front)
     result = propose_links(altered, AliasRegistry(), c)
@@ -446,20 +449,64 @@ def test_link_preference_requires_native_replay_before_inference(tmp_path):
     assert "SOURCE_REPLAY_MISMATCH" in {i.code for i in result.issues}
 
 
-@pytest.mark.parametrize("field", ["Item", "Control description"])
-def test_extraction_requires_native_replay_before_inference(tmp_path, field):
-    if field == "Item":
-        parsed = changed_claim(prose(tmp_path), field, value="F-LATCH")
+@pytest.mark.parametrize("scope", [None, "HISTORICAL_REFERENCE", "PLANNED_USE"])
+def test_extraction_requires_native_replay_before_inference(tmp_path, scope):
+    if scope is None:
+        parsed = changed_claim(prose(tmp_path), "Item", value="F-LATCH")
     else:
         parsed = source(
             tmp_path,
             "OLD",
             [{"Item": "F-LATCH", "Control description": TEXT}],
-            scopes={"CURRENT_ORDER": ("Item",), "HISTORICAL_REFERENCE": (field,)},
+            scopes={"CURRENT_ORDER": ("Item",), scope: ("Control description",)},
         )
-        parsed = changed_claim(parsed, field, statement_scope="CURRENT_ORDER")
+        parsed = changed_claim(parsed, "Control description", statement_scope="CURRENT_ORDER")
     context = interpret(parsed, catalog=("F-LAMP", "F-LATCH")).context
     c = scripted({"items": [item(function_id="F-LATCH")]})
     result = propose_order_interpretation([parsed], context, c)
     assert not result.assertions and not result.requirements and not c.attempts
     assert "SOURCE_REPLAY_MISMATCH" in {i.code for i in result.issues}
+
+
+@pytest.mark.parametrize("conflict", [False, True])
+def test_bound_registry_and_component_conflicts_survive_rechecking_links(tmp_path, conflict):
+    from busconfig.domain.contracts import ReviewedAlias
+
+    pins = source(
+        tmp_path,
+        "PINS",
+        [{"Device": "Lamp", "Location": "front", "Component ID": None if conflict else "LAMP-B"}],
+        role="pins",
+    )
+    logic = source(
+        tmp_path,
+        "LOG",
+        [{"Item": "Lamp", "Location": "front", "Component ID": "LAMP-B" if conflict else None}],
+    )
+    registry = AliasRegistry(
+        aliases=(
+            ReviewedAlias(
+                label="Lamp",
+                layout_profile="test-logic",
+                location="front",
+                entity_id="LAMP-J",
+                function_id="F-LAMP",
+                reviewer="fixture",
+                source_ref="R",
+            ),
+        )
+    )
+    linked = resolve_links(interpret(pins, logic), registry)
+    c = scripted(prefer_front)
+    if conflict:
+        assert linked.links[0].disposition == "UNCERTAIN"
+        result = propose_links(linked, registry, c)
+        assert not result.proposed_links
+        assert len([i for i in result.issues if i.code == "SOURCE_CONFLICT"]) == 1
+        assert c.attempts[0].status == "UNSUPPORTED_LINK_PREFERENCE"
+    else:
+        assert linked.links[0].disposition == "REJECTED"
+        assert not propose_links(linked, registry, c).proposed_links and not c.attempts
+        result = propose_links(linked, AliasRegistry(), c)
+        assert not result.proposed_links and not c.attempts
+        assert "REGISTRY_MISMATCH" in {i.code for i in result.issues}

@@ -668,3 +668,8 @@ for excluded revisions against the same evidence and dictionary. Every
 claimed exclusion must also match a hard independent field failure
 including the operands and native evidence. A rebuilt packet digest
 alone cannot prove those exclusions.
+
+A previously linked order binds the reviewed alias and completeness
+registry. Passing a different registry to `propose_links` produces
+`REGISTRY_MISMATCH` without contacting the model. A change of registry
+requires a new independent resolution.

@@ -7,6 +7,7 @@ from typing import Literal
 from busconfig.domain.contracts import (
     AliasRegistry,
     DomainModel,
+    LinkedOrder,
     LinkProposalSet,
     OrderContext,
     OrderExtractionProposal,
@@ -435,7 +436,13 @@ def propose_links(
         mismatch = replay_issue(order)
     if mismatch:
         return empty.model_copy(update={"issues": (*order.issues, mismatch)})
-    derived = derive_links(order, aliases, order.issues)
+    source_issues = order.issues
+    if isinstance(order, LinkedOrder):
+        if order.registry != aliases:
+            issue = _note("REGISTRY_MISMATCH", order.order_snapshot_id, ())
+            return empty.model_copy(update={"issues": (*order.issues, issue)})
+        source_issues = order.issues[: len(order.source_issue_ids)]
+    derived = derive_links(order, aliases, source_issues)
     blockers = tuple(
         i for i in derived["issues"] if i.code in {"SOURCE_CONFLICT", "LINK_SCOPE_LIMIT"}
     )

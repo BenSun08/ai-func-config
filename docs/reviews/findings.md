@@ -258,3 +258,17 @@ changes a decision or grants approval. Require another full review.
   comparator and duplicate comparisons now stop before inference. The
   original complete family still passes. The domain contract already
   rejects dropping all excluded rows from the known-family inventory.
+
+### M2 · Native source integration at 59b9115
+
+- **M2-INT-03 P2, FIXED_AND_VERIFIED.** The independent reviewer
+  reproduced R1 from the other table and found a second path.
+  `models/extract.py:propose_links` could reconsider a REJECTED pair by
+  supplying a different registry on a linked order. Reject this call
+  before inference and replay the resolver from the original source
+  issues only. Both same-location paths tested. Preserve the one
+  original conflict without making a second copy.
+- **M2-INT-04 P2, FIXED_AND_VERIFIED.** Independently reproduced R2
+  on both linked and interpreted inputs. A changed assertion could supply
+  a location or a function absent from its quoted native cell. The fix
+  in `3c2e137` now has additional linked-input and planned-use regressions.
