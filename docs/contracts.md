@@ -866,3 +866,18 @@ knowledge pin. A null pin requires binding before execution.
 without owning the transaction. The web publisher uses it to commit
 the reviewer receipt with the release. `repo.install` still owns its
 own transaction for an operator installation. See [request shapes](api.md).
+
+### Decision projections and outputs
+
+`load_artifacts(repo, revision_id, report_hash=None)` reads one order,
+decision, generating event, evidence, native source snapshot, knowledge,
+requested or latest report, approval and effective approval together.
+It verifies the decision and evidence binding. Historical approval,
+currency and report eligibility are different predicates. A subsequent
+write always checks the current order state in its own transaction.
+
+`ExportRequest` identifies one decision's generation, payload, report,
+label and scope. The route supplies the decision ID and the server
+supplies actor and key. `exports.enqueue` owns one order transaction.
+Status and authenticated download use the export ID. See
+[the application guide](api.md) for the HTTP contracts.

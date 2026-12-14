@@ -242,3 +242,80 @@ for status, version, generation, stage, public attempt IDs, digests,
 timings, errors, counters and result revision. POST an empty JSON
 object to `/runs/{run_id}/cancel` to stop an active run. Retrying
 a run request with its original key returns that run's current status.
+
+## Decision and review routes
+
+`GET /decisions/{revision_id}` returns assessments, a scalar selection
+map, typed facts, open issues and impact,
+source metadata, validation checks and hashes, recorded actor, any
+historical approval and current state. The validation flag describes
+that revision's report. `current` and `can_approve` also consider the
+working pointer, generation, existing approval and report freshness.
+A superseded approval remains evidence for its own decision.
+
+`GET /decisions/{revision_id}/functions/{function_id}` returns the
+pinned packet when prepared, instances, excerpts, typed facts,
+definitions, excluded configurations and checks. Use the single
+function owner in the URL for edits. A check includes `check_hash`
+and `manual_available`. The search hash and gap eligibility relate
+only to the recorded complete family. An absent packet gives no
+authority to choose an alternative.
+
+For example, after generating review-tag send the following JSON to
+`POST /orders/TRIAL/functions/F-TAG/selection/preview`, substituting
+the ID of the current working decision.
+
+```json
+{
+  "expected_decision_revision_id": "REV-EXAMPLE",
+  "expected_generation": 1,
+  "config_revision_id": "INK.2",
+  "reason": "Reviewed the fitting and driver options"
+}
+```
+
+The preview computes the before and after maps, affected functions,
+requirements, checks, rules and validation eligibility. Commit with
+`PUT /orders/TRIAL/functions/F-TAG/selection` and the same content.
+Set the configuration ID to null to clear. If generation is omitted,
+the service uses the expected decision's own generation. An explicit
+null generation, array, joined IDs or wrong type is invalid. Stale
+decisions and semantic conflicts return 409. The result names the new
+decision, input generation, selections and impact. Refresh the current
+order after a conflict. A successful retry returns the original child.
+
+`POST /orders/{order_id}/clarifications` accepts one tagged request.
+All types need the exact expected decision and generation above and
+a nonblank reason. Additional fields are
+
+| kind | Required fields |
+| --- | --- |
+| fact | `fact_id`, typed `value`, `basis` |
+| demand | `function_id`, Boolean `required`, `basis` |
+| manual | `config_revision_id`, `check_id`, `expected_check_hash`, `tested_scope`, `basis`, `conclusion` of PASS or FAIL |
+| gap | `function_id`, `expected_search_hash` |
+
+A material answer first records a new input generation. If processing
+is interrupted, retry the same command, actor and key. A confirmed gap
+does not authorize a configuration or an approval.
+
+`POST /decisions/{revision_id}/approvals` requires `expected_generation`,
+`payload_hash`, `validation_hash` and `reason`. Only a reviewer can
+approve. A current passing report is revalidated against the retained
+sources and knowledge. The browser cannot supply its own report.
+
+## Export requests
+
+`POST /decisions/{revision_id}/exports` accepts `kind` of DRAFT or
+APPROVED, `scope` of CURRENT or HISTORICAL, the decision's
+`expected_generation`, `payload_hash` and `validation_hash`.
+For a historical approval use the hashes from that approval. The
+queue rejects an unapproved revision under an approved label, even
+when its validation passed. The default scope is CURRENT.
+
+Use `GET /exports/{export_id}` for the pinned job and
+`GET /exports/{export_id}?download=true` for an authenticated download.
+HTTP 202 means queued. An unfinished job returns 409 on download.
+A successful download checks the private file digest. The order
+history lists the latest requests. T13 implements the durable request
+and read boundary. The T14 renderer and reload verifier remain planned.

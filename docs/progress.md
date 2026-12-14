@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | IN_PROGRESS | e98c014 worker, feebc15 access. Intake and queue HTTP verified. Next review commands and exports. |
+| M3 | T13 application after T10–T12 | IN_PROGRESS | T13.1 durable jobs and T13.2 HTTP verified. T13.3 review UI next. Rendering runs in T14. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1164,6 +1164,20 @@ uv run --offline --frozen pytest tests/integration/test_auth.py tests/integratio
 
 Ruff, formatting and whitespace checks passed. Next T13.2 review,
 approval and export HTTP commands with exact version checks.
+
+### T13.2 · HTTP review commands and export admission
+
+Started at `2b09a49`. Eight initial review tests (array_selection_rejected, stale_edit, clarify_and_approve) failed on missing decision routes. Added consistent, verified artifact projections and reuse of T12 commands. Twelve initial review HTTP cases passed, then two additional demand and typed fact cases. Two export admission tests failed with missing routes, then passed. Concurrent retries with the same request identity created one queued job. Superseding the decision blocked a fresh current export while still allowing an explicitly historical approved job. Pending downloads are denied. Actual workbook publication and downloads remain planned for T14.
+
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_review_http.py -q --tb=short -k 'explicit_demand or fact_false'  # 2 passed
+uv run --offline --frozen pytest tests/integration/test_export_api.py -q --tb=short  # 2 passed
+uv run --offline --frozen pytest tests/integration/test_workflow_api.py tests/integration/test_worker_advice.py tests/integration/test_auth.py tests/integration/test_http_boundary.py tests/unit/test_local_access.py tests/integration/test_http_api.py tests/integration/test_review_http.py tests/integration/test_export_api.py -q --tb=short  # 63 passed
+uv run --offline --frozen pytest tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/unit/test_review_values.py tests/integration/test_review_preconditions.py tests/integration/test_review_reads.py tests/integration/test_concurrency.py tests/integration/test_revision_repository.py -q --tb=short  # 102 passed
+```
+
+Ruff, format, whitespace passed. Next T13.3 live review pages and browser acceptance.
 
 ## Historical record through T07 implementation
 

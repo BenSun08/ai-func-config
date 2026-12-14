@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request
 from busconfig.api.boundary import PublicId, read
 from busconfig.api.intake import Expected, current_source
 from busconfig.domain.contracts import Digest, DomainModel, SearchBudget
-from busconfig.persistence import approvals
+from busconfig.persistence import approvals, exports
 from busconfig.persistence import transactions as tx
 from busconfig.workflow.records import StartRun
 
@@ -58,6 +58,7 @@ def order(request: Request, order_id: PublicId):
             "import_id": f"IN-{source}" if source is not None else None,
             "documents": snapshot.documents,
             "runs": runs,
+            "exports": exports.history(c, order_id),
         }
 
 

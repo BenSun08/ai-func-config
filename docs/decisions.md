@@ -1,5 +1,19 @@
 # Implementation decisions
 
+## T13.2 · Read and export exactly one decision — 2026-12-15
+
+Read the decision and its review evidence, report, historical approval,
+effective approval, source inventory and order root on one snapshot.
+Compute display state separately from report eligibility. The server
+resolves a decision's actual order from the immutable revision table.
+An edit uses only the verified actor and the supplied exact base.
+
+Keep workbook admission separate from rendering. Each request binds a
+label, scope, generation and pair of hashes. A historical export needs
+an explicit historical request. A current request must match current
+pointers at admission and again before publication. Repeated admission
+returns the original job. Rendering and reload verification are T14.
+
 ## T13.2 · Preserve intake receipts — 2026-12-15
 
 An operator can inspect roles and parser completeness before a catalog

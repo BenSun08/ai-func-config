@@ -179,3 +179,8 @@ and publication constraints. Migration 005 stores knowledge import
 receipts and reviewed release metadata. The application and worker
 require matching migration checksums and private object storage. See
 [the application guide](api.md).
+
+Migration 006 registers immutable export requests and their queue.
+A composite foreign key restricts approved labels to a real approval
+with the same decision and hashes. An export cannot replace the
+working decision or change approval state.
