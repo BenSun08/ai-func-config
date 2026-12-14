@@ -19,7 +19,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
-| M3 | T11 persistence after T09 | IN_REVIEW | R01–04 fixed. Repeat cumulative review and full gate. |
+| M3 | T11 persistence after T09 | IN_REVIEW | R01–04 and C01–05 addressed. Repeat cumulative review and full gate. |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
@@ -842,6 +842,32 @@ database. Migration 002 was applied then current, SHA-256
 `3aa946f8eb02cb4b6e585e464ecf9b5a87e22aecf22e57d409d77b8b68a8bd31`. The wheel check above also found both
 checksums after installation. Ruff lint, format and diff checks passed.
 Next a fresh cumulative feature review and full regression.
+
+### T11 cumulative review · Active input context
+
+Full local gate at clean `54a3011` passed 1,053 tests, artifact replay,
+Ruff and cumulative diff checks. The second review confirmed C01–03,
+suggested C04 and identified the missing check in C05. Reproduced eight
+failures against a fresh archive via
+`python -B -m pytest -p no:cacheprovider tests/integration/test_input_bindings.py -q --tb=short`.
+On the same version `-k 'duplicate_configuration or published_rule'`
+failed three more times. Migration 003 and independent context
+reconstruction passed all 11, then 13 after adding backfill and
+deferred rollback checks. The five database files listed in
+[the operating guide](database.md) passed 73, including a simultaneous
+upload and pointer change. Applied migration 003 to the project-only
+development database and confirmed a repeat returned current on all
+three. SHA-256 for 003 was `94c38fccf4554b5913f4c5bc29a73dd71602f360a8de10daf5ded1bcdae6c0d8`.
+`pytest tests/unit/test_identity_contracts.py tests/integration/test_knowledge_release.py tests/unit/test_order_validation.py tests/unit/test_order_interpretation.py -q --tb=short`
+passed 131.
+
+In another check using the `54a3011` archive,
+`-k native_input_requires` exposed the risk of omitting evidence on
+a native order. Guarded that case while preserving non-native storage
+examples. That test passed and the complete database command from
+the guide passed 74. Ruff lint, formatting and diff checks passed.
+Next repeat cumulative independent review and regression on a clean
+commit.
 
 ## Historical record through T07 implementation
 

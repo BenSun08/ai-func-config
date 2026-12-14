@@ -169,6 +169,10 @@ class PostgresRepository:
                 raise Conflict("STALE_REVISION")
             if data.input_generation != command.expected_generation:
                 raise Conflict("STALE_GENERATION")
+            if encoded is None:
+                source = tx.snapshot(connection, command.order_id, data.input_generation)
+                if source.documents or "linked_order_v1" in source.context:
+                    raise Conflict("EVIDENCE_REQUIRED")
             tx.insert_revision(connection, command.order_id, revision)
             if encoded is not None:
                 connection.execute(

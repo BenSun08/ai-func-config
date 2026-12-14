@@ -114,8 +114,7 @@ together. A service restarting after a lost response should
 Run the full database checks after following the setup above.
 
 ```bash
-uv run --frozen pytest tests/integration/test_repository.py tests/integration/test_concurrency.py -q
-uv run --frozen pytest tests/integration/test_revision_repository.py -q
+uv run --frozen pytest tests/integration/test_repository.py tests/integration/test_concurrency.py tests/integration/test_revision_repository.py tests/integration/test_persistent_identity.py tests/integration/test_input_bindings.py -q
 ```
 
 ## Durable identity registration
@@ -135,3 +134,22 @@ evidence with the same checks. A collision aborts the whole migration.
 Retain that database and its backup. Investigate which source or catalog
 ID was reused and reconcile the conflicting records in an isolated copy
 with an explicit migration. Never edit checksums to force an upgrade.
+
+Migration 003 checks unique configuration IDs before aggregation. It
+registers source IDs from the attribute and rule workbooks and from
+baseline documents. A rule or composition revision ID retains the same
+meaning across releases. A changed predicate, action, verifier or
+obligation needs a newly reviewed version. Changing a rule's cell
+locator alone does not change its engineering meaning. Continue to
+name the knowledge snapshot alongside individual references.
+
+Native inputs also pin the active order context and the linked ledger.
+Use `input_snapshot` on the actual linked order. The optional `context`
+argument can confirm the same native context. In particular, changing
+a baseline, rule scope or effective date requires a new generation.
+A native revision must carry its matching evidence. The low-level
+repository also supports abstract snapshots without native bindings
+for storage tests. Those drafts cannot establish an approval. An old
+snapshot with no active-context binding remains readable for historical
+inspection. Re-ingest and revalidate before using it as a current native
+input. An upgrade does not rewrite history to guess a context.

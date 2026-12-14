@@ -117,3 +117,24 @@ def test_parallel_uploads_one_new_generation(db, release, monkeypatch):
     assert repo.snapshot("MICA-37", 1) in results
     assert repo.state("MICA-37").input_generation == 1
     assert len(repo.events("MICA-37")) == 3
+
+
+def test_racing_generation_and_pointer_can_advance_only_one(db, release, monkeypatch):
+    repo = registered(db, release)
+
+    def upload(current):
+        return current.advance(mutation("docs", "R1", action="UPLOAD"), snapshot(1, identity="S1"))
+
+    def replace(current):
+        return current.commit_revision(mutation("run", "R1"), revision(release, "R2", None, "R1"))
+
+    a, b = simultaneous(db, monkeypatch, [upload, replace])
+    current = repo.state("MICA-37")
+    if a == "STALE_REVISION":
+        assert current.working_revision_id == b.decision_revision_id == "R2"
+        assert current.input_generation == 0
+    else:
+        assert b == "STALE_GENERATION"
+        assert current.working_revision_id == "R1"
+        assert current.input_generation == a.input_generation == 1
+    assert len(repo.events("MICA-37")) == 3

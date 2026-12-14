@@ -16,13 +16,21 @@ from busconfig.retrieval.candidates import DiscoveryTrace
 
 
 def input_snapshot(order_id: str, generation: int, order: LinkedOrder, *, context=None):
-    decisions = order.context.selection_sources if order.context else ()
+    if order.context is None:
+        raise Conflict("EVIDENCE_MISMATCH")
+    active = order.context.model_dump(mode="json")
+    if context is not None and canonical_json(context) != canonical_json(active):
+        raise Conflict("EVIDENCE_MISMATCH")
+    # The same document can participate in different baseline, dictionary,
+    # signal, rule or date contexts. Pin the source-derived ledger as well.
+    active["linked_order_v1"] = canonical_hash(order.model_dump(mode="json", exclude={"context"}))
+    decisions = order.context.selection_sources
     return OrderSnapshot(
         order_id=order_id,
         snapshot_id=order.order_snapshot_id,
         input_generation=generation,
         documents=(*order.source_documents, *(record.document for record in decisions)),
-        context={} if context is None else context,
+        context=active,
     )
 
 
@@ -46,9 +54,7 @@ class RevisionEvidence(VersionedModel):
 
     def check(self, item, revision, knowledge):
         payload = revision.payload
-        source = input_snapshot(
-            item.order_id, item.input_generation, self.order, context=item.context
-        )
+        source = input_snapshot(item.order_id, item.input_generation, self.order)
         try:
             check_components(
                 self.order,

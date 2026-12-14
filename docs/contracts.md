@@ -731,9 +731,11 @@ content digests. Ownership never follows from an ID prefix.
 - `commit_revision(command, revision, *, evidence=None, report=None)
   -> DecisionRevision` checks the expected parent, generation and snapshot,
   inserts the complete scalar map and updates the pointer atomically.
-  Optional immutable supporting evidence contains the linked order,
-  discovery trace, preparation and plan. Keep it separate from decision
-  content. Attach a supplied validation in the same write or enqueue
+  Native orders require immutable supporting evidence with the linked order,
+  discovery trace, preparation and plan. The proof can be omitted only
+  for abstract storage examples with no native binding or documents.
+  Recompute the active context and linked evidence digest from the actual
+  order at submission. Keep the proof separate from decision content. Attach a supplied validation in the same write or enqueue
   durable validation. `revision(id)`, `evidence(id)` and
   `report(id, report_hash=None)` read the retained artifacts.
 - `attach_report(order_id, report)` appends a report bound to its

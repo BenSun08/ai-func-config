@@ -424,3 +424,19 @@ separate regression cases locally, including an isolated archive.
 | T11-R02 P2 | `transactions.py:125–130` allowed a retained document ID to point at other bytes on a later upload. The same lineage could then describe different inputs. | Bind document identity across snapshots, blocks and assertions. Test hash, role and business revision changes, same-content relocation, cross-kind reuse, valid backfill and contradictory history. FIXED_AND_VERIFIED. |
 | T11-R03 P2 | `001_core.sql:42–55` did not bind a stable configuration to one owner across releases. A different revision of LEVEL-A was published for F-BEACON after F-LEVEL. | Bind the stable ID to its function and the pair of stable ID and revision to one version ID. Test changing the owner in two independently compiled releases and reassigning a version slot via SQL. FIXED_AND_VERIFIED. |
 | T11-R04 P2 | `001_core.sql:7–9,73–76` projected the last duplicate object key with JSONB. Direct SQL could install two F keys and a matching last selection, then the strict reader refused that revision. | Validate unique keys on the original bytes of every JSON record. `test_duplicate_selection_key_rejected_before_jsonb_projection` uses a recomputed digest and direct SQL. FIXED_AND_VERIFIED. |
+
+### T11 · Cumulative review on 54a3011
+
+The new reviewer used a separate archive and confirmed the original
+R01–04 regressions among 59 passing checks. They ran 131 affected
+tests, four concurrent upload/replacement trials with both winner
+orders and a deferred failure that left no partial writes. The
+review requested changes. Locations refer to that revision.
+
+| Finding | Trigger and consequence | Resolution |
+| --- | --- | --- |
+| C01 P2, migration 002 lines 31–59 | Rule and attribute row IDs could be reused as document IDs. A historical document could conflict with a current one. | Migration 003 includes all three sources. Test either import order, upgrade, conflict and same-byte reuse in `test_input_bindings.py`. FIXED_AND_VERIFIED. |
+| C02 P1, `persistence/evidence.py:18–26,47–76` | A new generation changed the active rule scope. An eligible calculation from the old scope stamped with the new generation replaced the working pointer. No approval was recorded. The check copied the stored context instead of deriving it. | Pin the active context and linked source ledger. Rebuild both from evidence and require a proof for native data. Regress the unreviewed scope, changed baseline, divergent metadata and absent proof. Failed writes leave no event, validation job, decision, pointer or report. FIXED_AND_VERIFIED. |
+| C03 P2, migration 001 lines 96–115 | Aggregation hid a repeated, identical configuration in the raw knowledge list. The retained snapshot could not reload. | Check cardinality against distinct non-null IDs before registration. A duplicate entry with recomputed hash and one set of membership rows fails directly in PostgreSQL. FIXED_AND_VERIFIED. |
+| C04 P3, recommendation, migration 002 lines 44–59 | Different snapshots could reuse a rule or template revision ID with different business meaning. The snapshot still distinguished them. | Chose stable meanings for bare version IDs too. Independently change a rule condition or template obligation in native source, recompile, and verify a conflict on the unchanged version identifier. FIXED_AND_VERIFIED. |
+| C05 P3, `docs/database.md:114–119` | The complete test command omitted new identity checks. | Included every database file and exercised the updated commands. FIXED_AND_VERIFIED. |
