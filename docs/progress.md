@@ -565,6 +565,20 @@ Keep these adverse results. Next reproduce the missing discriminating
 evidence, harden proposal admission and rerun on the identical development
 orders without changing any reference answers.
 
+### T10.3d · Verify link preferences and version the prompts
+
+First results retained at `09ce844`. `pytest tests/unit/test_model_sources.py -q --tb=short -k 'preference_needs or both_unresolved or ambiguous_device'`
+first failed 4/6. Added a positive corroborating location to the existing
+span control and exercised the former no-location input separately.
+All 6 and then all 32 passed after fixing [M2-S01](reviews/findings.md).
+`pytest tests/unit/test_model_comparison.py tests/unit/test_model_sources.py -q --tb=short -k 'response_slots or inventory_counts'`
+failed 2 before adding trusted response reference groups and explicit
+counts, then passed 2. All five T10 files passed 140. `pytest tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py tests/unit/test_preparation.py tests/unit/test_identity_contracts.py tests/integration/test_native_demo.py -q --tb=short`
+passed 147. Lint, format (100 files), diff check and isolated wheel prompt
+byte comparisons passed. The previous offline command to a fresh m2-offline2
+path retained all decisions. Next repeat the live comparison under
+[protocol v2](model-endpoint.md#development-comparison-protocol-v2).
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

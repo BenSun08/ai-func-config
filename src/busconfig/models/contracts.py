@@ -8,7 +8,7 @@ from busconfig.models.client import Contract, ModelFailure
 
 def prompt(name, output):
     content = files("busconfig").joinpath("prompts", name + ".txt").read_text(encoding="utf-8")
-    return Contract(name + "-v1", content, output)
+    return Contract(name + "-v2", content, output)
 
 
 def query(client, contract, payload, validate, **options):

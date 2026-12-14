@@ -174,6 +174,16 @@ class Frame:
         return {
             **self.context,
             "targets": targets,
+            "response_slots": [
+                {
+                    "revision": target,
+                    "required": [
+                        {"requirement": r, "evidence": [group, self.definition_groups[target]]}
+                        for r, (group, _) in self.order_groups.items()
+                    ],
+                }
+                for target in targets
+            ],
             "definitions": [self.views[key] for key in targets],
         }
 

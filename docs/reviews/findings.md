@@ -215,3 +215,16 @@ cases including 12 contradictions, forced the conflicting selection through
 the validator, passed 30 tests and replayed the artifacts. Both used the
 fixed source archive. The integrator separately checked the entire suite,
 M1 gate and packaged CLI. The sign-off applies to local M1 only.
+
+### M2 · First development run
+
+**M2-S01 P2, confirmed by integrator.** At `2fd23e9`,
+`models/extract.py:_validate_links` checked complete input references
+but admitted a preference on an unlocated two-device order. The real
+service proposed the front unit with no supporting location clue.
+Both links remained uncertain and there was no decision change.
+`test_preference_needs_distinguishing_evidence_even_with_all_citations`
+reproduced four invalid preferences including explicit negation. Added
+independent corroboration and an all-alternatives control.
+**FIXED_AND_VERIFIED** on the focused reproduction. The v1 output
+remains in the case ledger, including the incorrect suggestion.

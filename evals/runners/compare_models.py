@@ -27,7 +27,7 @@ def _script(request):
     """Exercise wire formats using visible prompt inputs. Never consult references."""
     data = request.payload
     name = request.execution_settings["contract"]
-    if name == "order_extract-v1":
+    if name == CONTRACTS["extract"].name:
         readings = []
         for clause in data["clauses"]:
             equip = "equip" in clause["text"].lower()
@@ -41,7 +41,7 @@ def _script(request):
                 )
             )
         return json.dumps({"items": readings})
-    if name == "link_proposal-v1":
+    if name == CONTRACTS["link"].name:
         result = {"proposed": [], "alternatives": []}
         text = {o["ref"]: o["text"] for o in data["observations"]}
         for pair in data["pairs"]:

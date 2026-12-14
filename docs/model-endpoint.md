@@ -123,3 +123,18 @@ caps, validation rules and no cache across all cases. Record the
 individual settings. The model stays optional even if one of these small
 diagnostics improves. Validation and untouched families are reserved for
 the M4 comparison.
+
+## Development comparison protocol v2
+
+Keep the v1 sample, gold, model, templates for chat framing, scoring
+criteria, engineering checks, call and token budgets. [The first pass](../evals/reports/m2-v1/observation.md)
+admitted an unsupported device preference and rejected six malformed
+semantic proposals. For one bounded development iteration use version 2
+of the three task prompts, emit the exact count of clause and pair targets
+and list the required candidate/requirement reference groups. These
+references carry no recommendation or outcome. Validate all responses
+independently, including the new location corroboration rule in
+[contracts](contracts.md). Run the same nine cases again. Keep both
+outcomes. This measures the combined changes on development inputs.
+It does not provide an untouched estimate or isolate the effect of each
+prompt change.

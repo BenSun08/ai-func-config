@@ -644,3 +644,15 @@ REJECT requires a verified difference. REVIEW retains unresolved questions.
 Generate concise summaries from validated findings. Free-form assertions
 and approval fields are outside the wire schema. Advisory labels cannot
 alter a packet, search result or validation report.
+
+### T10.3 · Corroborating an advisory link preference
+
+Even if its citations are complete, a model preference needs a unique
+shared location. A current location value can be repeated in the
+counterpart's location field or explicitly named in a current control
+description or loom note. Recognize only literal English `at` or `in`
+location phrases here. Block the supported negation, conditional and
+alternative markers, mismatched positions and rival matches. This limited
+filter supplies a cue for human review only. It cannot prove natural
+language equivalence or resolve a link. Returning all possibilities as
+unreviewed alternatives is valid. No change to domain link resolution.

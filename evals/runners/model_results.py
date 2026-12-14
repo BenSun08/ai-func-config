@@ -74,7 +74,7 @@ def code_hash():
 
 def _manifest(live):
     return dict(
-        version="semantic-dev-v1",
+        version="semantic-dev-v2",
         split="development",
         real_endpoint=live,
         modes=["disabled", "fake"] + (["http"] if live else []),

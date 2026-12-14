@@ -1,5 +1,7 @@
 """Restricted order-side proposals. Never insert model data into the resolved ledger."""
 
+import re
+from collections import Counter
 from typing import Literal
 
 from busconfig.domain.contracts import (
@@ -212,6 +214,7 @@ def propose_order_interpretation(
         "functions": context.catalog_function_ids,
         "signals": context.signal_ids,
         "clauses": records,
+        "item_count": len(records),
     }
     coverage = tuple(c.clause_id for c, _ in targets.values())
     try:
@@ -320,10 +323,66 @@ def _link_choices(order, aliases):
     payload = {
         "snapshot": order.order_snapshot_id,
         "pairs": pairs,
+        "pair_count": len(pairs),
         "observations": observations,
         "reviewed_aliases": reviewed,
     }
     return allowed, refs, blocks, payload
+
+
+def _supported_pairs(order, allowed):
+    """Conservative hints for review. Never merge device identities."""
+    members = {s for p in allowed.values() for s in (p.source_entity_id, p.target_entity_id)}
+    cited = {ref for p in allowed.values() for ref in p.evidence_ids}
+    locations = {s: set() for s in members}
+    notes = {s: [] for s in members}
+    for a in order.assertions:
+        if (
+            a.subject_id not in members
+            or a.origin != "NATIVE_DOCUMENT"
+            or a.statement_scope != "CURRENT_ORDER"
+            or a.review_state == "REJECTED"
+            or a.source_block_ids[0] not in cited
+            or type(a.value) is not str
+        ):
+            continue
+        value = a.value.casefold().strip()
+        if a.property == "Location" and value:
+            locations[a.subject_id].add(value)
+        if a.property in {"Control description", "Loom note"}:
+            notes[a.subject_id].append(value)
+    known = set().union(*locations.values())
+    for key in members:
+        # A literal positive location reference can support a *proposal*.
+        # Unknown language, disagreement and competing locations stay open.
+        body = " ".join(notes[key])
+        if re.search(
+            r"\b(?:not|no|never|without|except|exclude|either|or|unless|if|avoid|ignore)\b|n't\b",
+            body,
+        ):
+            locations[key].clear()
+            continue
+        mentions = {
+            place for place in known if re.search(r"(?<!\w)" + re.escape(place) + r"(?!\w)", body)
+        }
+        if len(mentions) > 1 or mentions and locations[key] and locations[key] != mentions:
+            locations[key].clear()
+        elif mentions and not locations[key]:
+            place = next(iter(mentions))
+            if re.search(r"\b(?:at|in) (?:the )?" + re.escape(place) + r"(?!\w)", body):
+                locations[key].add(place)
+    counts = Counter()
+    supported = set()
+    for code, pair in allowed.items():
+        a, b = pair.source_entity_id, pair.target_entity_id
+        if len(locations[a]) == 1 and locations[a] == locations[b]:
+            counts.update((a, b))
+            supported.add(code)
+    return {
+        key
+        for key in supported
+        if counts[allowed[key].source_entity_id] == 1 and counts[allowed[key].target_entity_id] == 1
+    }
 
 
 def _validate_links(order, allowed, refs, blocks, data):
@@ -339,6 +398,10 @@ def _validate_links(order, allowed, refs, blocks, data):
             if pair & used or link.method != "INSUFFICIENT_SCOPE":
                 raise ModelFailure("COMPETING_LINKS")
             used.update(pair)
+    if data.proposed:
+        supported = _supported_pairs(order, allowed)
+        if any(choice.pair not in supported for choice in data.proposed):
+            raise ModelFailure("UNSUPPORTED_LINK_PREFERENCE")
     spans = tuple(
         SourceSpan(block_id=key, text_span=TextSpan(start=0, end=len(block.raw_text)))
         for key, block in sorted(blocks.items())

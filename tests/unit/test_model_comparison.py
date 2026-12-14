@@ -217,3 +217,22 @@ def test_small_window_leaves_a_long_trailing_exception_unresolved(
     assert small.report()["calls"] == 0
     assert canonical_hash(prep) == before
     assert any(i.code == "UNPARSED_REQUIREMENT" for i in order.issues)
+
+
+def test_response_slots_identify_required_citations_without_outcome_or_score(packet):
+    seen = []
+
+    def inspect(request):
+        slots = request.payload["response_slots"]
+        seen.extend(json.loads(canonical_json(slots)))
+        return scripted(request)
+
+    c = ModelClient(
+        Settings(model_mode="fake", model_context_window=32000, model_input_limit=32000),
+        fake=inspect,
+    )
+    compare_family(packet, c)
+    assert seen == [
+        {"revision": "LEVEL-A.1", "required": [{"requirement": "R1", "evidence": ["O1", "D1"]}]},
+        {"revision": "LEVEL-D.1", "required": [{"requirement": "R1", "evidence": ["O1", "D2"]}]},
+    ]
