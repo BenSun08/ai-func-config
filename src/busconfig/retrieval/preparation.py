@@ -25,6 +25,24 @@ def allocated_context(index, owner, knowledge, allocation):
     return context
 
 
+def replay_preparation(order, knowledge, settings):
+    """Rebuild checks from their named policy and inputs, ignoring supplied verdicts."""
+    trace = discover_candidates(
+        order,
+        knowledge,
+        policy=settings.policy
+        if isinstance(settings, AssessmentPreparation)
+        else settings.discovery_policy,
+        row_limit=settings.row_limit,
+    )
+    limit = (
+        settings.limit
+        if isinstance(settings, AssessmentPreparation)
+        else settings.preparation_limit
+    )
+    return prepare(order, knowledge, limit, trace, settings.candidate_pool is not None)
+
+
 def prepare(order, knowledge, limit, discovery, freeze_row_pool):
     if type(limit) is not int or limit < 0:
         raise ValueError("Invalid preparation limit")

@@ -88,7 +88,12 @@ def check_worksheet_work(data: bytes, limits: ArchiveLimits, *, dense_rows=False
                             column_index = 0
                             work += 1
                         continue
-                    if tag == sheet_ns + "c":
+                    if tag == sheet_ns + "col":
+                        start, end = int(item.get("min", "0")), int(item.get("max", "0"))
+                        if not 1 <= start <= end <= 16384:
+                            raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, target)
+                        work += end - start + 1
+                    elif tag == sheet_ns + "c":
                         work += 1
                         if ref := item.get("r"):
                             row, column_index = coordinate_to_tuple(ref)
@@ -237,7 +242,15 @@ def _requires_format_review(cell, struck_columns):
 
 
 def _map_headers(
-    sheet, band_row, columns, profile, unsupported_merges, extracted, formula_cells, struck_columns
+    sheet,
+    band_row,
+    columns,
+    profile,
+    unsupported_merges,
+    extracted,
+    formula_cells,
+    struck_columns,
+    hidden_columns,
 ):
     # Only a horizontal merge *in the scope band* grants inheritance.
     band_merges = {
@@ -260,6 +273,15 @@ def _map_headers(
             "scope_range": str(merge) if merge else None,
             "statement_scope": None,
         }
+        if col in hidden_columns or scope.column in hidden_columns:
+            if col in hidden_columns:
+                contexts[col]["column_hidden"] = True
+            if scope.column in hidden_columns:
+                contexts[col]["scope_hidden"] = True
+            extracted.unsupported_region(
+                f"{sheet.title}!{header.coordinate}", "hidden column or scope"
+            )
+            continue
         if any(header.coordinate in r or scope.coordinate in r for r in unsupported_merges):
             continue
         if header.coordinate in formula_cells or scope.coordinate in formula_cells:
@@ -476,8 +498,22 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits):
         if dimension.font.strike
         for col in range(dimension.min, dimension.max + 1)
     }
+    hidden_columns = {
+        col
+        for dimension in sheet.column_dimensions.values()
+        if dimension.hidden
+        for col in range(dimension.min, dimension.max + 1)
+    }
     contexts = _map_headers(
-        sheet, band_row, columns, profile, unsupported_merges, extracted, caches, struck_columns
+        sheet,
+        band_row,
+        columns,
+        profile,
+        unsupported_merges,
+        extracted,
+        caches,
+        struck_columns,
+        hidden_columns,
     )
     if not data_rows:
         extracted.mandatory_found = False

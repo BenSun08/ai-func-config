@@ -4,7 +4,6 @@ import json
 import re
 from collections.abc import Sequence
 from contextlib import closing
-from datetime import date
 from io import BytesIO
 from pathlib import Path
 
@@ -20,14 +19,13 @@ from busconfig.domain.contracts import (
     SelectionSource,
     SourceDocument,
 )
-from busconfig.domain.invariants import SelectionInvariantError, validate_selection_rows
-from busconfig.domain.order_sources import issue, order_id
+from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import reject_duplicate_json_keys
 from busconfig.ingest.file_guard import read_guarded_archive
 from busconfig.ingest.xlsx_parser import PARSER_VERSION, check_worksheet_work, parse_xlsx
 from busconfig.orders.interpreter import interpret_order
 from busconfig.orders.linker import resolve_links
-from busconfig.orders.mica import reviewed_aliases
+from busconfig.orders.mica import RULE_AS_OF, decision_issues, native_order_id, reviewed_aliases
 
 # Pinned v1 layouts shipped with the wheel. Tests check the authoring YAML for drift.
 _COLUMNS = {
@@ -161,41 +159,17 @@ def read_order_sources(
             decisions.append(result)
         else:
             parsed.append(result)
-    snapshot = order_id("ORDER", [p.document for p in parsed], decisions)
+    snapshot = native_order_id([p.document for p in parsed], decisions)
     context = OrderContext(
         order_snapshot_id=snapshot,
         catalog_function_ids=knowledge.function_ids,
         language_profile="mica-v1",
         rule_scope="mica",
-        rule_as_of=date(2026, 1, 1),
+        rule_as_of=RULE_AS_OF,
         selection_sources=tuple(decisions),
     )
     order = interpret_order(parsed, context)
-    issues = list(order.issues)
-    for table in decisions:
-        try:
-            validate_selection_rows(list(table.rows))
-        except SelectionInvariantError as exc:
-            issues.append(
-                issue(
-                    exc.code,
-                    snapshot,
-                    exc.function_id,
-                    (table.document.document_id,),
-                    "Resolve duplicate selections in the original decision rows.",
-                )
-            )
-        else:
-            if table.scope == "SUBMITTED":
-                issues.append(
-                    issue(
-                        "SUBMISSION_REVIEW_REQUIRED",
-                        snapshot,
-                        table.document.document_id,
-                        (table.document.document_id,),
-                        "Review submitted choices independently before applying them.",
-                    )
-                )
+    issues = [*order.issues, *decision_issues(snapshot, decisions)]
     order = order.model_copy(
         update={
             "issues": tuple(issues),

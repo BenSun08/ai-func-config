@@ -626,3 +626,24 @@ def test_merge_geometry_counts_before_editable_loading(tmp_path, monkeypatch):
     profile = load_layout_profile(ROOT / "config/layouts/mica-pins-v1.yaml")
     with pytest.raises(ArchiveGuardError, match="XLSX_WORKSHEET_LIMIT"):
         parse_xlsx(source, profile, limits=ArchiveLimits(max_worksheet_cells=100))
+
+
+@pytest.mark.parametrize("columns", ["B", "B:C", "A"])
+def test_hidden_column_or_merged_scope_origin_is_unresolved(tmp_path, columns):
+    book = load_workbook(ANCHOR / "logic.xlsx", keep_links=False)
+    sheet = book["logic"]
+    if ":" in columns:
+        sheet.column_dimensions.group("B", "C", hidden=True)
+    else:
+        sheet.column_dimensions[columns].hidden = True
+    path = tmp_path / "columns.xlsx"
+    book.save(path)
+    book.close()
+    result = parse(path, "logic")
+    target = next(b for b in result.source_blocks if b.locator.cells == ("B8",))
+    assert not result.completeness.complete and target.effective_status == "UNRESOLVED"
+    key = "scope_hidden" if columns == "A" else "column_hidden"
+    assert target.formatting[key] is True and "While asleep" in target.raw_text
+    assert "B8" not in assertions_by_cell(result)
+    if columns == "B:C":
+        assert "C8" not in assertions_by_cell(result)

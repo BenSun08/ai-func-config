@@ -18,6 +18,7 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.order_sources import issue
 from busconfig.domain.serialization import canonical_hash
+from busconfig.retrieval.preparation import replay_preparation
 from busconfig.validation.constraints import OrderConstraints
 
 
@@ -68,6 +69,12 @@ def _required_contexts(problem, preparation):
 
 def _audit(problem, preparation):
     missing = _required_contexts(problem, preparation) - preparation.packets.keys()
+    if (
+        not missing
+        and replay_preparation(problem.order, problem.knowledge, preparation).preparation_hash
+        != preparation.preparation_hash
+    ):
+        missing.add("preparation-replay")
     if preparation.guards != problem.rule_context.evaluate({}).guards:
         missing.add("branch-guards")
     for owner, packet in preparation.packets.items():
@@ -150,6 +157,7 @@ class _Search:
         self.options = _eligible(preparation)
         self.best = -1
         self.count = 0
+        self.witness = {}
         self.consensus = {}
         self.ambiguous = set()
         self.failures = []
@@ -208,6 +216,7 @@ class _Search:
         )
         if score > self.best:
             self.best, self.count = score, 1
+            self.witness = choices.copy()
             self.consensus = choices.copy()
             self.ambiguous.clear()
         elif score == self.best:
@@ -276,7 +285,7 @@ class _Search:
 
     def draft(self):
         """Keep only independently justified consensus. Never retain an orphan."""
-        selected = self.consensus.copy()
+        selected = (self.witness if self.exhausted else self.consensus).copy()
         while selected:
             state = self.problem.branch(selected)
             discard = selected.keys() - state.required
@@ -364,7 +373,7 @@ def _inventory(search, choices, state, issues, complete):
         questions = root.unresolved_questions
         if selected:
             resolution, questions = "PROPOSED", ()
-        elif owner in search.ambiguous:
+        elif complete and owner in search.ambiguous:
             resolution = "AMBIGUOUS_CHOICE"
             questions = (f"Which globally feasible alternative should be used for {owner}?",)
             issues.append(issue("AMBIGUOUS_CHOICE", problem.scope, owner, candidates, questions[0]))

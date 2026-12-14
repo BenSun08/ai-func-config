@@ -120,7 +120,11 @@ IDs, resolution method and review state. Configuration `AttributeValue` records
 also require explicit value state, evidence IDs and review status.
 
 The XLSX parser version `xlsx-values-v2` emits one unreviewed native assertion
-per structurally mapped, visible data cell. Its subject identifies the row in
+per structurally mapped, visible data cell. Single and grouped hidden columns
+carry `column_hidden` in the retained unresolved block. `scope_hidden` marks
+a hidden origin in the header band. These cells do not emit current assertions.
+The parser bounds the work of expanding column intervals before loading.
+Its subject identifies the row in
 the pinned document revision. Its property and scope come from the validated
 field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around

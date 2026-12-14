@@ -591,6 +591,13 @@ demo bundle, project the full Mica field and behavior vocabulary, and verify
 native source replay before integrating preparation. Preserve the historical
 release, native anchors and independently written answers.
 
+**M1 review prerequisites.** Native probes at T09.3 exposed two earlier
+assumptions. Reject hidden and grouped columns and hidden scope headings
+as current evidence (T03). Retain a positive fitment even without a covered
+label and question contradictory current wiring (T06). Replay submitted rows
+and the fixed rule date, and independently challenge draft and experiment
+integrity. See [the review evidence](reviews/findings.md).
+
 **Depends on:** T01–T08. **Design:** [§9](Bus_Config_AI_Detailed_Design_EN_v3.md#9-cross-document-linking-and-requirement-construction), [§12](Bus_Config_AI_Detailed_Design_EN_v3.md#12-single-choice-selection-and-whole-order-validation). **Skills/plugins:** Common + CR at the M1 gate; no service plugin.
 
 **Files:** `src/busconfig/selection/planner.py`, `src/busconfig/validation/order.py`, complete `src/busconfig/retrieval/evidence.py`, extend `src/busconfig/cli.py`, `tests/unit/test_planner.py`, `tests/unit/test_order_validation.py`, `tests/acceptance/test_m1_pipeline.py`.

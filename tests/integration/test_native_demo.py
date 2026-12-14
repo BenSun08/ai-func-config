@@ -343,3 +343,89 @@ def test_separate_complete_schedule_and_disputed_current_tables(demo, knowledge)
         "DIAL-B",
     }
     assert {i.code for i in conflict.issues} == {"SOURCE_CONFLICT"}
+
+
+@pytest.mark.parametrize("label", ["F-NEW", "Weather lamp", None, "F-LEVEL"])
+def test_orphan_fit_cannot_disappear_from_a_complete_order(demo, knowledge, tmp_path, label):
+    from busconfig.pipeline import run_pipeline
+
+    def append(sheet, _item):
+        sheet.append((label, True, None, "trim desk"))
+
+    mutate_native(demo, tmp_path, "complete", "trim", append)
+    order = native(tmp_path, "complete", knowledge)
+    draft = run_pipeline(order, knowledge)
+    assert not draft.validation.approval_eligible
+    block = next(
+        b for b in order.source_blocks if b.locator.sheet == "trim" and b.locator.cells == ("B8",)
+    )
+    clause = next(c for c in order.clauses if c.source_span.block_id == block.block_id)
+    assert any(r.clause_id == clause.clause_id for r in order.residual_demands)
+    assert any(
+        i.code in ("UNMAPPED_REQUIREMENT", "CATALOG_UNKNOWN_REQUIREMENT")
+        and block.block_id in i.evidence_ids
+        for i in draft.validation.issues
+    )
+
+
+@pytest.mark.parametrize("role,grouped", [("trim", False), ("trim", True), ("logic", False)])
+def test_hidden_demand_or_exclusion_cannot_pass_approval(demo, knowledge, tmp_path, role, grouped):
+    from busconfig.pipeline import run_pipeline
+
+    def change(sheet, item):
+        if grouped:
+            sheet.column_dimensions.group("B", "D", hidden=True)
+        else:
+            sheet.column_dimensions["B"].hidden = True
+
+    mutate_native(demo, tmp_path, "complete", role, change)
+    order = native(tmp_path, "complete", knowledge)
+    report = run_pipeline(order, knowledge).validation
+    assert not report.approval_eligible and "PARSE_INCOMPLETE" in {i.code for i in report.issues}
+    assert all(a.demand_state != "NOT_REQUIRED" for a in order.root_demands)
+
+
+def test_current_connection_conflicts_with_signed_exclusion(demo, knowledge, tmp_path):
+    import shutil
+
+    from openpyxl import load_workbook
+
+    from busconfig.pipeline import run_pipeline
+
+    src = demo / "orders" / "complete"
+    dst = tmp_path / "orders" / "complete"
+    shutil.copytree(src, dst)
+    inventory = json.loads((demo / "manifest.json").read_bytes())
+    entry = next(e for e in inventory["files"] if e["path"] == "orders/M36-r1/pins.xlsx")
+    example = next(e for e in inventory["files"] if e["path"] == "orders/complete/trim.xlsx")
+    revision = example["business_revision"]
+    book = load_workbook(demo / entry["path"])
+    book.active["A1"] = f"{revision}  ·  pins"
+    book.save(dst / "pins.xlsx")
+    book.close()
+    replacement = {
+        **entry,
+        "path": "orders/complete/pins.xlsx",
+        "business_revision": revision,
+        "sha256": sha256((dst / "pins.xlsx").read_bytes()).hexdigest(),
+    }
+    inventory["files"].append(replacement)
+    (tmp_path / "manifest.json").write_text(json.dumps(inventory))
+    result = run_pipeline(native(tmp_path, "complete", knowledge), knowledge)
+    beacon = next(a for a in result.plan.assessments if a.function_id == "F-BEACON")
+    assert beacon.demand_state == "UNDETERMINED"
+    assert not result.validation.approval_eligible
+    assert any(
+        i.resolution_target == "F-BEACON" and i.code == "SOURCE_CONFLICT" and i.evidence_ids
+        for i in result.validation.issues
+    )
+
+
+@pytest.mark.parametrize("folder", ["complete", "M38-r1", "M42-r2"])
+def test_approved_profile_reloads_submission_and_historical_evidence(demo, knowledge, folder):
+    from busconfig.domain.serialization import canonical_json
+    from busconfig.orders.linker import replay_linked_order
+    from busconfig.orders.mica import reviewed_aliases
+
+    order = native(demo, folder, knowledge)
+    assert replay_linked_order(canonical_json(order), reviewed_aliases()) == order

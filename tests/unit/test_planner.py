@@ -257,3 +257,74 @@ def test_no_approval_hint_when_search_stops_before_root(load_case, release):
     assert not result.selections and not result.search.complete
     assert result.search.budget_exhausted and result.search.nodes_visited == 0
     assert not result.preference_optimal and "SEARCH_LIMIT_REACHED" in codes(result)
+
+
+@pytest.mark.parametrize("tamper", ["checks", "policy", "raw-hash"])
+def test_rehashing_a_changed_preparation_cannot_certify_a_draft(load_case, release, tamper):
+    order = load_case("complete")
+    prep = prepare_assessments(order, release)
+    packet = prep.packets["F-LEVEL"]
+    key = packet.context.context_hash
+
+    def change(a):
+        if a.config_revision_id == "LEVEL-A.1":
+            return a.model_copy(update={"evidence_sufficient": False})
+        if a.config_revision_id == "LEVEL-D.1":
+            checks = tuple(
+                c.model_copy(update={"outcome": "PASS", "counterexample": None}) for c in a.checks
+            )
+            return a.model_copy(update={"evidence_sufficient": True, "checks": checks})
+        return a
+
+    altered = packet.model_copy(update={"assessments": tuple(map(change, packet.assessments))})
+    edit = {
+        "checks": {
+            "packets": {"F-LEVEL": altered},
+            "assessments": {key: tuple(map(change, prep.assessments[key]))},
+        },
+        "policy": {"policy": "row"},
+        "raw-hash": {"discovery_hash": "sha256:" + "0" * 64},
+    }[tamper]
+    altered = prep.model_copy(update={**edit, "preparation_hash": None})
+    result = select(order, release, preparation=altered)
+    assert not result.selections and not result.search.complete and not result.preference_optimal
+    assert "MISSING_ASSESSMENT_CONTEXT" in codes(result)
+
+
+def test_exhausted_tie_retains_a_witness_without_final_ambiguity(tmp_path):
+    from busconfig.validation.order import validate_order
+
+    order, k = resources_example(tmp_path, shared=True)
+    a, b, c = k.config_revisions
+    best = a.model_copy(update={"config_revision_id": "C3", "configuration_id": "C3"})
+    a = a.model_copy(update={"attributes": b.attributes})
+    k = k.model_copy(update={"config_revisions": (a, b, c, best)})
+    partial = select(order, k, max_nodes=4)
+    assert partial.best_plan_count == 2 and partial.search.budget_exhausted
+    assert dict(partial.selections) == {"F-CALL": "C1", "F-LAMP": "L1"}
+    assert "AMBIGUOUS_CHOICE" not in codes(partial)
+    assert not validate_order(order, partial, k).approval_eligible
+    full = select(order, k, max_nodes=5)
+    assert dict(full.selections) == {"F-CALL": "C3", "F-LAMP": "L1"}
+    assert full.best_plan_count == 1 and validate_order(order, full, k).approval_eligible
+
+
+def test_named_arbitration_does_not_verify_opposed_drive_behavior(tmp_path):
+    from test_behavior import eq, rule
+
+    from busconfig.domain.contracts import BehaviorSpec
+    from busconfig.validation.order import validate_order
+
+    order, k = resources_example(tmp_path, arbitration="SCHEDULED")
+    a, b, c = k.config_revisions
+
+    def driven(candidate, value):
+        spec = BehaviorSpec(evidence_ids=("K-1",), rules=(rule(eq("A"), "LOAM/P.1", value=value),))
+        return candidate.model_copy(update={"formal_behavior": spec})
+
+    k = k.model_copy(update={"config_revisions": (driven(a, True), b, driven(c, False))})
+    plan = select(order, k)
+    assert dict(plan.selections) == {"F-CALL": "C2", "F-LAMP": "L1"}
+    forced = plan.model_copy(update={"selections": {"F-CALL": "C1", "F-LAMP": "L1"}})
+    report = validate_order(order, forced, k)
+    assert not report.approval_eligible and "RESOURCE_CONFLICT" in {i.code for i in report.issues}

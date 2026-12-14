@@ -474,6 +474,14 @@ For relevant functions, group all applicable physical instances under the same a
 
 Before selection search, expand a **potential dependency frontier** from every retained candidate's declared dependencies and applicable composition templates. For each newly reachable function, collect evidence and assess its eligible configurations; repeat to a fixed point over the finite pinned catalog. This is preparation, not a declaration that all reachable functions are required. A configurable per-run preparation limit defaults to 500 functions; exhaustion creates `PREPARATION_LIMIT_REACHED` and blocks a completeness claim. Actual required functions and derived obligations are recomputed from root demands within each tentative selection branch. Only the branch's active dependencies justify final selections. If a critical candidate condition can only be evaluated after choices are known, preserve it as a branch-checkable guard; evidence-missing conditions remain unknown.
 
+For Mica v1 the receipt covers all current workbook revisions, the literal
+decision tables, the reviewed registry and the fixed rule date 2026-01-01.
+Check those inputs again on replay. An unmapped positive fitment is a residual
+demand even when no instance could be identified. A signed exclusion with a
+current connection on the same reviewed device needs clarification. The
+profile does not certify that a current connection is spare wiring. Hidden
+columns and values under a hidden scope heading cannot authorize decisions.
+
 ### 9.5 Clarifications have engineering targets
 
 Ask a concrete question linked to the blocked decision: for example, “Is the switch momentary or latching?” Include conflicting source excerpts when applicable. Human answers become reviewed assertions with their own IDs and timestamp; they do not overwrite original evidence. New answers invalidate affected facts, candidate checks, selection, and approval eligibility.
@@ -645,6 +653,14 @@ Validate in this order:
 8. Residual unmapped requirements, unresolved source conflicts, and unsupported checks.
 
 An input shared by several functions is not automatically a conflict. Two outputs using a common physical resource require a declared compatible ownership/arbitration policy; a shared pin token alone cannot establish compatibility.
+
+One physical identity joins a claim and a port even when only one side has
+declared a sharing policy. When both claims cite the same arbitration policy,
+differing formal drive behavior on that output still requires a supported
+arbitration check. In the absence of such a contract the pair remains blocked.
+For a truncated search keep one feasible witness. A provisional tie does not
+establish final ambiguity. A claim's scope, behavior, method, version, result
+and evidence must all replay before approval.
 
 ### 12.5 Why no candidate is different from a library gap
 

@@ -17,7 +17,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
-| M1 | T09 planning after T01–T08 | IN_REVIEW | T09.1–3 locally tested. Independent T09 and cross-feature M1 reviews next. |
+| M1 | T09 planning after T01–T08 | CHANGES_REQUESTED | Initial T09 and cross-feature M1 findings at 58bacfb. Artifact and CLI repairs next. |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
@@ -352,6 +352,23 @@ All four records matched except the excluded elapsed measurements.
 `pytest tests/unit tests/integration/test_xlsx_parser.py tests/integration/test_docx_parser.py tests/acceptance/test_m1_pipeline.py -q --tb=short`
 passed 580. Next independent review of T09 and integrated M1, then adjudicate
 and rerun regressions before local integration.
+
+### T09 and M1 · Repair source, planning and validation counterexamples
+
+Two isolated reviewers of `6df2fd4..58bacfb` requested changes. The original
+`pytest tests -q --tb=short` run finished with 689 checks. That run overlapped
+the start of repairs and does not certify them. See [the findings](reviews/findings.md).
+
+- `pytest tests/unit/test_order_validation.py -q --tb=short -k 'coverage_certification or unresolved_question or metadata_replay or exclusive_claim'` failed 9 then passed 9.
+- `pytest tests/integration/test_native_demo.py -q --tb=short -k orphan_fit` failed 4 then passed 4.
+- `pytest tests/unit/test_planner.py tests/unit/test_order_validation.py -q --tb=short -k 'rehashing_a_changed or removed_submission or replay_cannot_change'` failed 6 and passed the newly covered restored duplicate. `pytest tests/unit/test_planner.py -q --tb=short -k exhausted_tie` failed. The union passed 8 after repair. Adding preparation, native demo, order interpretation and retrieval to both files passed 171.
+- `pytest tests/integration/test_xlsx_parser.py tests/integration/test_native_demo.py -q --tb=short -k 'hidden_column or hidden_demand'` failed 6 then passed 6. Both files plus order interpretation passed 127.
+- `pytest tests/unit/test_planner.py tests/integration/test_native_demo.py -q --tb=short -k 'opposed_drive or current_connection_conflicts'` reproduced both risks and then passed 2. Added conservative checks for opposed shared drives and withheld exclusion where current connections need clarification. `pytest tests/integration/test_native_demo.py -k approved_profile -q --tb=short` passed 3.
+
+`pytest tests/unit/test_planner.py tests/unit/test_order_validation.py tests/unit/test_preparation.py tests/integration/test_native_demo.py tests/integration/test_xlsx_parser.py tests/unit/test_order_interpretation.py tests/unit/test_retrieval.py tests/unit/test_candidate_validation.py -q --tb=short`
+passed 307. Ruff lint and formatting plus `git diff --check` passed.
+Next close the draft consistency, experiment and exit-code findings before
+the cumulative re-review.
 
 ## Historical record through T07 implementation
 

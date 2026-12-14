@@ -196,7 +196,44 @@ def build_demands(
     _behavior_conflicts(order, canonical, issues)
     _policy_claims(order, registry, native, observations, canonical, functions, facts, claims)
 
+    # Positive fitment outside the reviewed completeness policy still needs
+    # a human mapping. A missing label may have prevented any instance at all.
+    mapped = {c.clause_id for group in claims.values() for c in group if c.policy_id}
+    positives = {
+        a.assertion_id
+        for a in native
+        if a.statement_scope == "CURRENT_ORDER"
+        and a.property == "Fitted"
+        and a.value_state == ValueState.KNOWN
+        and a.value is True
+    }
     residual_ids = {item.clause_id for item in residual}
+    for clause in order.clauses:
+        if (
+            clause.template_id != "native-field-v1"
+            or not positives.intersection(clause.assertion_ids)
+            or clause.clause_id in mapped
+            or clause.clause_id in residual_ids
+        ):
+            continue
+        key = canonical.get(clause.subject_id, clause.subject_id)
+        owner = functions.get(key)
+        code = (
+            "CATALOG_UNKNOWN_REQUIREMENT"
+            if owner and owner not in catalog
+            else "UNMAPPED_REQUIREMENT"
+        )
+        residual.append(ResidualDemand(clause_id=clause.clause_id, code=code, function_id=owner))
+        issues.append(
+            issue(
+                code,
+                scope,
+                clause.clause_id,
+                (clause.clause_id, clause.source_span.block_id, *clause.assertion_ids),
+                "Confirm the fitted component's identity and reviewed schedule coverage.",
+            )
+        )
+        residual_ids.add(clause.clause_id)
     for function in sorted(set(claims) - catalog):
         for claim in claims[function]:
             if claim.clause_id not in residual_ids:
@@ -238,6 +275,17 @@ def build_demands(
         uncertain.add(fact.subject_id)
         if fact.property in {"Fitted", "Signed by", "Function ID"}:
             conflicts[functions.get(fact.subject_id)].update(fact.assertion_ids)
+    if order.context.language_profile == "mica-v1":
+        # The Mica profile has no independent declaration of spare wiring.
+        # Keep active connections visible against signed exclusions.
+        for fact in facts:
+            if fact.property == "Current connection" and fact.value_state == ValueState.KNOWN:
+                owner = functions.get(fact.subject_id)
+                if owner and any(
+                    c.subject == fact.subject_id and not c.required and c.policy_id
+                    for c in claims.get(owner, ())
+                ):
+                    conflicts[owner].update(fact.assertion_ids)
     by_function = defaultdict(set)
     for instance in instances:
         if instance.function_id:

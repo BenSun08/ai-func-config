@@ -115,3 +115,42 @@ checks and three allocation results passed. The 257-allocation probe stayed
 unknown with no expansion. All 36 runtime modules were checked for evaluation
 imports. No new blocking findings. The integrating run covered all 590 tests.
 The caller still supplies the original sources, input domain and catalog.
+
+## T09 and integrated M1 · First review
+
+Two independent reviewers inspected `6df2fd4..58bacfb` on 2026-12-15 from
+separate archives. Both requested changes. The T09 reviewer passed 91 focused
+checks, independently enumerated 48 small problems (20 unique, 15 ties, 13
+infeasible), and regenerated the E01 CLI example. The M1 reviewer passed the
+580-test gate plus 109 other checks, examined 14 native orders and reproduced
+both experiments. Both found failures outside those tests. Duplicate findings
+are listed together. **I** numbers refer to T09 and **INT** numbers to
+M1-INT. Locations refer to the original candidate. The tables record the
+specific counterexample, impact, remediation and regression. Source paths
+are under `src/busconfig` unless otherwise indicated.
+
+### Order, planning and independent validation
+
+| Confirmed ID and severity | Location and trigger | Repair and regression |
+| --- | --- | --- |
+| I01 / INT-06 P1 | orders/native.py 164–205, orders/replay.py 48–84. Attach M38's duplicate submission to a complete schedule, or strip the original issue on reload. Approval remained possible. | Reconstruct identity, role, scope and submission findings at replay and preparation. `metadata_replay`, `removed_submission`. |
+| I02 / INT-05 P1 | validation/constraints.py 67–110. A forged earlier date disables FOLLOW.1, allowing SEND.1 with DC.1. | Pin the effective date to the reviewed Mica registry on first read, reload and decision. `metadata_replay`, `local_tie_resolved_globally`. |
+| I03 / INT-04 P2 | validation/order.py 268–289,339–422. Changed methods, behaviors, unknowns and questions passed with old evidence. | Rebuild full coverage records and reject unresolved questions on closed assessments. `coverage_certification`, `unresolved_question`. |
+| I04 / INT-01 P1 | domain/order_demands.py 69–105,166–225. A positive trim row without a reviewed mapping disappeared from a complete order. | Preserve its native assertion and cell in an open residual. `orphan_fit` covers blank, unknown and explicit labels. |
+| I05 P1 | validation/constraints.py 236–318. A bare OUT port bypassed the other owner's exclusive claim on the same identity. | Reconcile claim and port direction and ownership together. `exclusive_claim` checks backtracking and forced validation. |
+| I07 P2 | selection/planner.py 69–90,422–435. Rehashing a falsified candidate check could produce a complete draft with LEVEL-D.1, though validation failed. | Rebuild preparation from actual discovery before search. `rehashing_a_changed_preparation`. |
+| I08 P2 | selection/planner.py 209–218,277–294,365–370. A cutoff after two ties dropped the witness and announced final ambiguity before the winning third option. | Keep a provisional best witness and block approval on exhaustion. `exhausted_tie` compares four and five nodes. |
+| INT-08 P1 | ingest/xlsx_parser.py 473–530. Hidden B or grouped B:D columns supplied current assertions and false exclusions. | Bound column expansion, preserve hidden cells as unresolved and suppress current assertions. `hidden_column`, `hidden_demand`. |
+
+The engineering owner also tested both **plausible risks**. I05's arbitration
+example produced opposing simultaneous drives on one output. INT-R1's
+connected beacon remained excluded by a signed negative line. Both now
+require independent support. The named arbitration policy does not establish
+compatible formal drives. The Mica profile has no signed rule for spare wiring.
+`opposed_drive` and `current_connection_conflicts` cover these decisions.
+The reviewer did not establish the worst-case memory hypothesis for rejection
+traces. T15 resource measurement will report actual use and its scope.
+
+The eight confirmed rows and the two additional safety checks are
+**FIXED_AND_VERIFIED** in focused and affected tests. Cumulative independent
+approval is still required.

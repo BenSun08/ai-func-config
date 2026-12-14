@@ -1,6 +1,7 @@
 """Mica order language v1. These rules see no catalog descriptions or candidates."""
 
 import re
+from datetime import date
 
 from busconfig.domain.contracts import (
     AliasRegistry,
@@ -10,8 +11,79 @@ from busconfig.domain.contracts import (
     SourceAssertion,
     ValueState,
 )
-from busconfig.domain.order_sources import order_id
+from busconfig.domain.invariants import SelectionInvariantError, validate_selection_rows
+from busconfig.domain.order_sources import issue, order_id
 from busconfig.orders.templates import Match
+
+RULE_AS_OF = date(2026, 1, 1)
+
+
+def native_order_id(documents, decisions):
+    return order_id("ORDER", sorted(documents, key=lambda d: d.role), decisions)
+
+
+def decision_issues(snapshot, decisions):
+    for table in decisions:
+        try:
+            validate_selection_rows(list(table.rows))
+        except SelectionInvariantError as exc:
+            yield issue(
+                exc.code,
+                snapshot,
+                exc.function_id,
+                (table.document.document_id,),
+                "Resolve duplicate selections in the original decision rows.",
+            )
+        else:
+            if table.scope == "SUBMITTED":
+                yield issue(
+                    "SUBMISSION_REVIEW_REQUIRED",
+                    snapshot,
+                    table.document.document_id,
+                    (table.document.document_id,),
+                    "Review submitted choices independently before applying them.",
+                )
+
+
+def scope_issues(order):
+    """Recheck profile metadata even when the proposal carries a fresh content hash."""
+    ctx = order.context
+    tables = ctx.selection_sources
+    docs = order.source_documents
+    if not (
+        ctx.language_profile or tables or any(d.layout_profile == f"mica-{d.role}-v1" for d in docs)
+    ):
+        return
+    targets = [(d.role, d.document_id) for d in (*docs, *(t.document for t in tables))]
+    if (
+        ctx.language_profile != "mica-v1"
+        or order.registry != reviewed_aliases()
+        or ctx.rule_scope != "mica"
+        or ctx.rule_as_of != RULE_AS_OF
+        or len({role for role, _ in targets}) != len(targets)
+        or len({ref for _, ref in targets}) != len(targets)
+        or len({d.business_revision for d in docs}) != 1
+        or any(d.layout_profile != f"mica-{d.role}-v1" for d in docs)
+        or any(
+            (t.document.role, t.scope, t.sheet)
+            not in {
+                ("submission", "SUBMITTED", "Submission"),
+                ("parent-decision", "HISTORICAL_REFERENCE", "Selections"),
+            }
+            or t.document.layout_profile != f"mica-{t.document.role}-v1"
+            for t in tables
+        )
+        or order.order_snapshot_id != native_order_id(docs, tables)
+    ):
+        yield issue(
+            "UNVERIFIED_ORDER_SCOPE",
+            order.order_snapshot_id,
+            "profile",
+            tuple(ref for _, ref in targets),
+            "Restore the Mica source inventory, registry, rule scope and effective date.",
+        )
+    yield from decision_issues(order.order_snapshot_id, tables)
+
 
 # A label is a reviewed identity only in the named layout with NO location column.
 # The endpoint labels below are two different physical keys under one function.

@@ -1,5 +1,18 @@
 # Implementation decisions
 
+## T09 review · Recheck inputs at decision boundaries — 2026-12-15
+
+A self-supplied digest can be recomputed after a change. Rebuild preparation
+before public planning and independently before validation. This costs a
+second preparation pass at planning time but keeps callers with serialized
+data on the same path as native inputs. Reject altered Mica dates and
+unreconciled submission tables. Record an uncovered positive fitment for
+review even if it names no known function. Current connections and signed
+exclusions may represent spare wiring. This profile has no declaration of
+spares, so ask for clarification. Treat policy names as permission to share
+a resource, with separate evidence required for divergent formal drives.
+
+
 ## T09.3 M1 validation and comparison — 2026-12-15
 
 Validate a proposed revision against the original order and knowledge, including

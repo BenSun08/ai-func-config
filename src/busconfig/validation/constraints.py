@@ -13,10 +13,11 @@ from busconfig.domain.contracts import (
     RuleEvaluation,
 )
 from busconfig.domain.order_sources import issue, order_id
+from busconfig.domain.serialization import canonical_json
 from busconfig.knowledge.rule_contracts import FactSet
 from busconfig.knowledge.rules import evaluate_rules
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
-from busconfig.orders.mica import reviewed_aliases
+from busconfig.orders.mica import scope_issues
 from busconfig.orders.replay import NativeEvidence
 from busconfig.retrieval.evidence import OrderIndex, _build_order_evidence
 from busconfig.validation.composition import applicable_compositions, verify_composition
@@ -74,18 +75,7 @@ class RuleContext:
         self.facts = None
         if index.replay_issue:
             self.issues.append(index.replay_issue)
-        if order.context.language_profile == "mica-v1" and (
-            order.registry != reviewed_aliases() or order.context.rule_scope != "mica"
-        ):
-            self.issues.append(
-                issue(
-                    "UNVERIFIED_ORDER_SCOPE",
-                    order.order_snapshot_id,
-                    "registry",
-                    (),
-                    "Restore the pinned Mica registry and rule scope.",
-                )
-            )
+        self.issues.extend(scope_issues(order))
         if not self.rule_set:
             if knowledge.rule_revision_ids:
                 self.issues.append(
@@ -131,6 +121,16 @@ class Branch:
     rules: RuleEvaluation
     edges: tuple[DependencyEdge, ...]
     issues: tuple[Issue, ...]
+
+
+def _drive_definition(candidate, name):
+    spec = candidate.formal_behavior
+    if not spec:
+        return None
+    rules = [r for r in spec.rules if r.output == name]
+    if rules or name in spec.defaults:
+        return canonical_json((rules, name in spec.defaults, spec.defaults.get(name)))
+    return None
 
 
 class OrderConstraints:
@@ -273,10 +273,15 @@ class OrderConstraints:
                 signals[port.signal_identity].append((owner, port))
         for name, members in sorted(groups.items()):
             for (left, a), (right, b) in combinations(members, 2):
-                if a.sharing == b.sharing == "SHARED_INPUT" or (
-                    a.sharing == b.sharing == "ARBITRATED" and a.arbitration == b.arbitration
-                ):
+                if a.sharing == b.sharing == "SHARED_INPUT":
                     continue
+                if a.sharing == b.sharing == "ARBITRATED" and a.arbitration == b.arbitration:
+                    # A policy name grants ownership. It cannot resolve conflicting
+                    # drive behavior without a supported joint arbitration contract.
+                    first = _drive_definition(self.catalog[choices[left]], name)
+                    second = _drive_definition(self.catalog[choices[right]], name)
+                    if first == second:
+                        continue
                 refs = (choices[left], choices[right], *a.evidence_ids, *b.evidence_ids)
                 yield issue(
                     "RESOURCE_CONFLICT",
@@ -286,8 +291,20 @@ class OrderConstraints:
                     f"Resolve incompatible resource ownership by {left} and {right}.",
                 )
         for name, ports in sorted(signals.items()):
+            members = {owner: claim for owner, claim in groups[name]}
+            for owner, port in ports:
+                claim = members.get(owner)
+                if (members and not claim) or (
+                    claim and claim.direction != ("INPUT" if port.direction == "IN" else "OUTPUT")
+                ):
+                    yield issue(
+                        "RESOURCE_CONFLICT",
+                        self.scope,
+                        name,
+                        (choices[owner], *port.evidence_ids, *(choices[k] for k in members)),
+                        "A signal port conflicts with declared ownership or direction.",
+                    )
             for (left, a), (right, b) in combinations(ports, 2):
-                members = {owner: claim for owner, claim in groups[name]}
                 if a.direction == b.direction:
                     if (
                         left != right

@@ -4,7 +4,9 @@ from collections import Counter
 from time import monotonic
 
 from busconfig.domain.contracts import (
+    BehaviorCheck,
     CandidateCheck,
+    CoverageLink,
     DecisionRevision,
     KnowledgeSnapshot,
     LinkedOrder,
@@ -15,9 +17,7 @@ from busconfig.domain.decisions import decision_from_plan
 from busconfig.domain.invariants import SelectionInvariantError, validate_selection_rows
 from busconfig.domain.order_sources import issue, order_id
 from busconfig.domain.serialization import canonical_hash
-from busconfig.retrieval.candidates import discover_candidates
-from busconfig.retrieval.evidence import prepare_assessments
-from busconfig.retrieval.preparation import allocated_context
+from busconfig.retrieval.preparation import allocated_context, replay_preparation
 from busconfig.validation.candidate import _check_candidate
 from busconfig.validation.constraints import OrderConstraints
 
@@ -175,16 +175,7 @@ class _Validation:
 
     def prepare(self):
         plan = self.plan
-        trace = discover_candidates(
-            self.order, self.knowledge, policy=plan.discovery_policy, row_limit=plan.row_limit
-        )
-        result = prepare_assessments(
-            self.order,
-            self.knowledge,
-            plan.preparation_limit,
-            discovery=trace,
-            freeze_row_pool=plan.candidate_pool is not None,
-        )
+        result = replay_preparation(self.order, self.knowledge, plan)
         self.issues.extend(result.issues)
         self.checked = {
             c.config_revision_id: c for family in result.assessments.values() for c in family
@@ -267,6 +258,8 @@ class _Validation:
             record = records.get(key)
             if (
                 not record
+                or (chosen or state == "NOT_REQUIRED")
+                and record.unresolved_questions
                 or record.demand_state != state
                 or record.candidate_revision_ids != ids
                 or record.preferred_config_revision_id != chosen
@@ -354,7 +347,21 @@ class _Validation:
                 if checks and set(r.property_keys) <= fields:
                     refs = set(r.source_assertion_ids)
                     refs.update(k for c in checks for k in c.evidence_ids)
-                    self.covered[r.requirement_id, result.config_revision_id] = refs
+                    self.covered[r.requirement_id, result.config_revision_id] = CoverageLink(
+                        requirement_id=r.requirement_id,
+                        config_revision_id=result.config_revision_id,
+                        covered_behavior=r.action,
+                        verification_method="INDEPENDENT_LOCAL_CHECKS",
+                        result=BehaviorCheck(
+                            outcome="PASS",
+                            verifier_version="selection-coverage-v1",
+                            evidence_ids=tuple(sorted(refs)),
+                            counterexample=None,
+                            verification_scope=r.scope,
+                            unknowns=(),
+                            applicable=True,
+                        ),
+                    )
         for result in self.problem.joint_checks(self.selected):
             self.checks.extend(result.connection_checks)
             verdict = result.behavior
@@ -380,7 +387,13 @@ class _Validation:
             for owner in template.participants:
                 request = self.problem.local[owner].requirement
                 revision = self.selected[owner]
-                self.covered[request.requirement_id, revision] = set(verdict.evidence_ids)
+                self.covered[request.requirement_id, revision] = CoverageLink(
+                    requirement_id=request.requirement_id,
+                    config_revision_id=revision,
+                    covered_behavior=request.action,
+                    verification_method="CONNECTED_TRACE",
+                    result=verdict,
+                )
                 self.checks.append(
                     CandidateCheck(
                         check_id=order_id(
@@ -409,9 +422,7 @@ class _Validation:
             (c.requirement_id, c.config_revision_id) for c in self.plan.coverage_claims
         )
         if proposed != Counter(self.covered.keys()) or any(
-            c.result.outcome != "PASS"
-            or set(c.result.evidence_ids)
-            != self.covered.get((c.requirement_id, c.config_revision_id))
+            c != self.covered.get((c.requirement_id, c.config_revision_id))
             for c in self.plan.coverage_claims
         ):
             self.add(

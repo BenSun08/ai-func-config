@@ -177,3 +177,11 @@ or blank cannot close the corresponding negative demand. The extended
 `complete` example has four explicit exclusions. The original, narrower
 orders retain their undecided functions. The `E19` example places two
 different current bindings on the same reviewed component.
+
+The profile fixes the rule date to 2026-01-01. Restoring a linked order
+checks the scoped registry and document inventory and reconstructs decision
+table findings. A positive fitment lacking a reviewed label or signature
+stays in the residual queue with its cell reference. An active connection
+and a signed exclusion of the same component require clarification. Planned
+and historical connections do not establish an active connection. A joined
+signal port must respect the declared physical ownership of that identity.

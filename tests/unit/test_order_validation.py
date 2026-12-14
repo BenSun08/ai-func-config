@@ -242,3 +242,95 @@ def test_reviewed_resources_can_pass_and_unpreferred_automatic_choice_is_challen
     )
     report = validate(order, proposed, k)
     assert not report.approval_eligible and "PREFERENCE_MISMATCH" in issues(report)
+
+
+@pytest.mark.parametrize("field", ["method", "behavior", "details"])
+def test_coverage_certification_checks_entire_claim(complete, release, field):
+    order, plan = complete
+    first, *other = plan.coverage_claims
+    edit = {
+        "method": {"verification_method": "ASSUMED"},
+        "behavior": {"covered_behavior": "Different action"},
+        "details": {"result": first.result.model_copy(update={"unknowns": ("not confirmed",)})},
+    }[field]
+    wrong = first.model_copy(update=edit)
+    proposal = plan.model_copy(update={"coverage_claims": (wrong, *other)})
+    report = validate(order, proposal, release)
+    assert "COVERAGE_REPLAY_MISMATCH" in issues(report)
+    assert not report.approval_eligible
+
+
+@pytest.mark.parametrize("chosen", [True, False])
+def test_unresolved_question_blocks_approval_even_when_status_is_closed(complete, release, chosen):
+    order, plan = complete
+    inventory = tuple(
+        a.model_copy(update={"unresolved_questions": ("Still needs a reviewer",)})
+        if bool(a.preferred_config_revision_id) == chosen
+        else a
+        for a in plan.assessments
+    )
+    report = validate(order, plan.model_copy(update={"assessments": inventory}), release)
+    assert "ASSESSMENT_MISMATCH" in issues(report)
+    assert not report.approval_eligible
+
+
+@pytest.mark.parametrize("change", ["date", "submission", "without_profile"])
+def test_mica_metadata_replay_cannot_change_a_valid_schedule(load_case, release, complete, change):
+    from datetime import date
+
+    order, _ = complete
+    changed = {
+        "date": {"rule_as_of": date(2023, 1, 1)},
+        "submission": {"selection_sources": load_case("M38-r1").context.selection_sources},
+        "without_profile": {"language_profile": None},
+    }[change]
+    try:
+        altered = order.model_copy(update={"context": order.context.model_copy(update=changed)})
+    except ValueError as exc:
+        assert "evidence" in str(exc) or "context" in str(exc)
+        return
+    from busconfig.orders.linker import replay_linked_order
+
+    with pytest.raises(ValueError, match="scope"):
+        replay_linked_order(canonical_json(altered), order.registry)
+    candidate = select(altered, release)
+    report = validate(altered, candidate, release)
+    assert not report.approval_eligible
+    assert not candidate.selections and "UNVERIFIED_ORDER_SCOPE" in issues(report)
+
+
+def test_exclusive_claim_cannot_be_bypassed_by_an_undeclared_port(tmp_path):
+    from busconfig.domain.contracts import SignalPort
+
+    order, k = resources_example(tmp_path)
+    a, b, c = k.config_revisions
+    out = SignalPort(
+        name="DRIVE",
+        direction="OUT",
+        signal_identity="LOAM/P.1",
+        polarity_or_encoding="high",
+        timing="immediate",
+        reset="off",
+        evidence_ids=("K-1",),
+    )
+    c = c.model_copy(update={"resources": (), "ports": (out,)})
+    k = k.model_copy(update={"config_revisions": (a, b, c)})
+    plan = select(order, k)
+    assert dict(plan.selections) == {"F-CALL": "C2", "F-LAMP": "L1"}
+    forced = plan.model_copy(update={"selections": {"F-CALL": "C1", "F-LAMP": "L1"}})
+    report = validate(order, forced, k)
+    assert "RESOURCE_CONFLICT" in issues(report) and not report.approval_eligible
+
+
+def test_removed_submission_issue_is_reconstructed_from_the_original_rows(load_case, release):
+    from busconfig.domain.contracts import OrderInterpretation
+    from busconfig.orders.linker import resolve_links
+
+    order = load_case("M38-r1")
+    data = {k: getattr(order, k) for k in OrderInterpretation.model_fields}
+    base = OrderInterpretation(**{**data, "issues": (), "unresolved_items": ()})
+    altered = resolve_links(base, order.registry)
+    assert not any(i.code == "MULTIPLE_CONFIGS_FOR_FUNCTION" for i in altered.issues)
+    plan = select(altered, release)
+    assert "MULTIPLE_CONFIGS_FOR_FUNCTION" in {i.code for i in plan.issues}
+    assert "MULTIPLE_CONFIGS_FOR_FUNCTION" in issues(validate(altered, plan, release))
