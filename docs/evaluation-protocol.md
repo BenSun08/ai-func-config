@@ -54,3 +54,11 @@ individual choice. It remains ineligible for approval. File verification
 checks the policy inventory, order pins, reference and budget, checked
 candidate set, signed scores and zero model usage. The native acceptance
 rerun compares every field other than measured elapsed milliseconds.
+
+The standalone artifact check renders the native sources into a temporary
+directory and recompiles the release. It compares the resulting example
+byte for byte and repeats the full paired comparison. Only the five
+measured durations per case can vary. The checked-in summary must reproduce
+from those recorded durations and outcomes, with the development split and
+function default. Matching the outer file digest alone cannot establish the
+reported outcome.

@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter_ns
 
-from busconfig.domain.contracts import SearchBudget
+from busconfig.domain.contracts import CandidateCheck, SearchBudget
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.xlsx_parser import PARSER_VERSION
 from busconfig.knowledge.snapshots import KnowledgeInputs, compile_knowledge
@@ -189,7 +189,12 @@ def fixed_replay(case, order, knowledge, raw):
     )
     checked.update(pool=list(preparation.candidate_pool), missing_ids=missing)
     hypothetical["missing_ids"] = missing
-    hypothetical["hard_failures"] = {
+    hypothetical["hard_failures"] = _hard_failures(hypothetical, checked)
+    return dict(score_only=hypothetical, checked=checked)
+
+
+def _hard_failures(hypothetical, checked):
+    return {
         owner: [
             c["operands"]["target"] if c.get("operands") else c.get("reason")
             for c in checked["checks"].get(ref, ())
@@ -198,7 +203,6 @@ def fixed_replay(case, order, knowledge, raw):
         ]
         for owner, ref in hypothetical["selections"].items()
     }
-    return dict(score_only=hypothetical, checked=checked)
 
 
 def paired_case(case, order, knowledge, limit):
@@ -259,6 +263,10 @@ def _check_result(case, output, *, fixed=False):
                 "service_cost",
             )
         )
+        or output["checked_ids"] != output["raw_ids" if fixed else "expanded_ids"]
+        or resources["considered_definitions"] != len(output["checked_ids"])
+        or resources["candidate_checks"] != sum(len(rows) for rows in output["checks"].values())
+        or output["residuals"] != []
         or set(output["checks"]) != set(output["checked_ids"])
         or not set(output["selections"].values()) <= set(output["checked_ids"])
         or output["approval_eligible"] is not False
@@ -274,8 +282,19 @@ def _check_result(case, output, *, fixed=False):
     ):
         raise ValueError("Incorrect reference comparison, check scope or usage")
     for ref, rows in output["checks"].items():
-        if any(c["config_revision_id"] != ref for c in rows):
-            raise ValueError("Mismatched local check owner")
+        checks = [CandidateCheck.model_validate_json(canonical_json(c)) for c in rows]
+        hard = [c for c in checks if c.decision_role == "REQUIRED_CONDITION"]
+        if (
+            not hard
+            or len({c.check_id for c in checks}) != len(checks)
+            or any(c.config_revision_id != ref for c in checks)
+            or (
+                ref in output["selections"].values()
+                and not all(c.independently_supported for c in hard)
+            )
+            or (case.outcome.kind == "abstain" and not any(c.proven_failure for c in hard))
+        ):
+            raise ValueError("Missing or contradictory engineering checks")
 
 
 def _expected_smoke(manifest):
@@ -305,6 +324,7 @@ def _expected_smoke(manifest):
 def validate_pair(record):
     """Fail closed on missing policies, changed pins, differing hits or an expanded replay."""
     try:
+        measured_result(record)
         manifest = record["manifest"]
         case = _expected_smoke(manifest)
         discovery = record["discovery"]
@@ -338,6 +358,8 @@ def validate_pair(record):
             ):
                 raise ValueError("Discovery identity or budget changed")
         row = discovery["row"]
+        if any(output["checks"] != row["checks"] for output in discovery.values()):
+            raise ValueError("Discovery policies disagree on identical candidate checks")
         if row["trace_hash"] != manifest["raw_artifact_hash"]:
             raise ValueError("Unpinned row artifact")
         checked = record["fixed"]["checked"]
@@ -349,7 +371,9 @@ def validate_pair(record):
         if canonical_hash({k: score[k] for k in replayed}) != canonical_hash(replayed):
             raise ValueError("Incorrect signed-score replay")
         if (
-            not set(checked["checks"]) <= set(row["raw_ids"])
+            score["hard_failures"] != _hard_failures(score, checked)
+            or checked["checks"] != {k: row["checks"][k] for k in row["raw_ids"]}
+            or not set(checked["checks"]) <= set(row["raw_ids"])
             or checked["approval_eligible"]
             or checked["policy"] != "row"
             or checked["raw_ids"] != row["raw_ids"]
@@ -371,6 +395,20 @@ def validate_pair(record):
                 raise ValueError("Row replay changed identity or pool")
     except (KeyError, TypeError) as exc:
         raise ValueError("Missing paired case data") from exc
+
+
+def measured_result(record):
+    """Comparable domain output, omitting only the five wall-clock observations."""
+    from math import isfinite
+
+    result = _json(record)
+    measured = [v["resources"] for v in result["discovery"].values()]
+    measured += [result["fixed"]["checked"]["resources"], result["fixed"]["score_only"]]
+    for resource in measured:
+        ms = resource.pop("elapsed_ms", None)
+        if type(ms) not in (float, int) or not isfinite(ms) or ms < 0:
+            raise ValueError("Invalid measurement")
+    return canonical_json(result)
 
 
 def _summary(records):

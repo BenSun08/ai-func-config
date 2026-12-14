@@ -17,7 +17,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
-| M1 | T09 planning after T01–T08 | CHANGES_REQUESTED | I11 repaired after fc3e34b. I12 and INT-09 next. |
+| M1 | T09 planning after T01–T08 | IN_REVIEW | Second repairs locally checked. Final cumulative T09 and M1 reviews next. |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
@@ -407,6 +407,18 @@ output. The planner reached 10,000 nodes, retained 4,992 rejected branches,
 blocked approval and serialized a 6,826,665-byte plan. Process high-water RSS
 was 174 MiB through serialization. This is one observed point, not a peak
 guarantee at 500 functions. Next repair the comparison and summary checks.
+
+### M1 re-review · Reconstruct recorded artifacts
+
+`pytest tests/acceptance/test_m1_pipeline.py -q --tb=short -k 'regenerated or retains_candidate'`
+first failed 10/11. One altered coverage test initially failed closed for
+noncanonical file formatting. Rewriting with canonical JSON and a final
+newline exposed the missed coverage change as intended. The full group then
+passed 11 after repair. `-k 'retains_candidate or falsified'` passed 13.
+`python -m scripts.check_artifacts` reproduced the native draft and paired
+cases from fresh fixtures and recompiled knowledge. The complete M1
+acceptance file passed 36. Ruff check, format check (80 files) and diff
+check passed. Next cumulative independent review and fresh M1 gate.
 
 ## Historical record through T07 implementation
 

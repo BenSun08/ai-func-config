@@ -10,7 +10,7 @@ import pytest
 
 from busconfig.domain.contracts import AssessmentPreparation, DecisionRevision, ValidationReport
 from busconfig.domain.invariants import validate_report_binding
-from busconfig.domain.serialization import canonical_hash
+from busconfig.domain.serialization import canonical_hash, canonical_json
 
 
 @pytest.fixture(scope="module")
@@ -280,7 +280,7 @@ def test_draft_splice_is_rejected_before_display_or_writing(sources, tmp_path, p
 def replace_record(folder, key, change):
     record = read(folder, key)
     change(record)
-    data = json.dumps(record, ensure_ascii=False).encode()
+    data = canonical_json(record) + b"\n"
     (folder / (key + ".json")).write_bytes(data)
     manifest = read(folder, "manifest")
     manifest["files"][key + ".json"] = "sha256:" + hashlib.sha256(data).hexdigest()
@@ -359,3 +359,60 @@ def test_draft_storage_failure_has_operational_exit_code(
     diagnostic = capsys.readouterr().err
     assert code == 3 and "output" in diagnostic
     assert "untrusted path details" not in diagnostic and not (tmp_path / "output").exists()
+
+
+@pytest.mark.parametrize("edit", ["split", "default_policy", "summary", "scope"])
+def test_regenerated_manifests_cannot_change_the_experiment_or_coverage(tmp_path, edit, release):
+    import shutil
+
+    from scripts.check_artifacts import verify_example, verify_smoke
+
+    root = Path(__file__).resolve().parents[2]
+    copy = tmp_path / "artifacts"
+    if edit == "scope":
+        shutil.copytree(root / "docs/examples/m1/E01", copy)
+        replace_record(
+            copy, "plan", lambda x: x["coverage_claims"][0].update(verification_method="OTHER")
+        )
+        with pytest.raises(ValueError):
+            verify_example(copy)
+        return
+    shutil.copytree(root / "evals/reports/m1", copy)
+    m = read(copy, "manifest")
+    if edit == "summary":
+        path = copy / "summary.md"
+        path.write_text(path.read_text().replace("1/4 orders", "0/4 orders"))
+        m["files"]["summary.md"] = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+    else:
+        m[edit] = "test" if edit == "split" else "row"
+    (copy / "manifest.json").write_text(json.dumps(m))
+    with pytest.raises(ValueError):
+        verify_smoke(copy, release.snapshot_id)
+
+
+@pytest.mark.parametrize(
+    "edit", ["missing", "foreign", "empty", "residual", "fixed", "failures", "count"]
+)
+def test_paired_report_retains_candidate_check_inventory(edit):
+    from evals.runners.ablate_retrieval import validate_pair
+
+    root = Path(__file__).resolve().parents[2]
+    record = read(root / "evals/reports/m1", "E04.positive")
+    run = record["discovery"]["function"]
+    if edit in {"missing", "foreign", "fixed"}:
+        if edit == "fixed":
+            run = record["fixed"]["checked"]
+        run["checked_ids"] = ["OTHER"] if edit == "foreign" else []
+        run["checks"] = {k: [] for k in run["checked_ids"]}
+        run["resources"]["candidate_checks"] = 0
+        run["resources"]["considered_definitions"] = len(run["checked_ids"])
+    elif edit == "empty":
+        run["checks"]["GLINT.1"] = []
+    elif edit == "residual":
+        run["residuals"] = ["LOST"]
+    elif edit == "failures":
+        record["fixed"]["score_only"]["hard_failures"] = {}
+    else:
+        run["resources"]["candidate_checks"] += 1
+    with pytest.raises(ValueError):
+        validate_pair(record)
