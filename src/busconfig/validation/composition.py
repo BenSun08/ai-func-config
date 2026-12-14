@@ -9,6 +9,7 @@ from busconfig.domain.contracts import (
     ComparisonOperands,
     CompositionCheck,
     CompositionTemplate,
+    Function,
     KnowledgeSnapshot,
     LinkedOrder,
     ObligationAllocation,
@@ -18,7 +19,8 @@ from busconfig.domain.contracts import (
 from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import canonical_json
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
-from busconfig.orders.templates import parse_clause
+from busconfig.orders.replay import NativeEvidence
+from busconfig.retrieval.evidence import OrderIndex, _build_order_evidence
 from busconfig.validation.behavior import _Mismatch, _simulate, _Unknown, _validate_timers
 from busconfig.validation.conditions import signals
 
@@ -87,29 +89,19 @@ def _validate_scope(template, order, knowledge, requirements, selected):
         a.demand_state == "NOT_REQUIRED" and a.function_id in selected for a in order.root_demands
     ):
         raise _Unknown("Excluded composition participant")
-    claims = {
-        a.assertion_id
-        for a in order.assertions
-        if a.statement_scope == "CURRENT_ORDER"
-        and a.origin == "NATIVE_DOCUMENT"
-        and a.review_state != "REJECTED"
-    }
-    if (
-        req.extraction_status != "CONFIRMED"
-        or not req.source_assertion_ids
-        or not set(req.source_assertion_ids) <= claims
-        or not any(
-            c.requirement_id == req.requirement_id
-            and c.kind == "BEHAVIOR"
-            and c.disposition == "PARSED"
-            and c.statement_scope == "CURRENT_ORDER"
-            and c.assertion_ids == req.source_assertion_ids
-            and (parsed := parse_clause(c.raw_text, frozenset(order.context.signal_ids)))
-            is not None
-            and parsed.composition == req.composition
-            for c in order.clauses
-        )
+    if any((c.lifecycle or "").strip().casefold() == "withdrawn" for c in selected.values()):
+        raise _Mismatch(reason="Withdrawn composition participant")
+    if not order.registry:
+        raise _Unknown("Missing order link registry")
+    index = OrderIndex(order)
+    subject = index.subject(req.scope)
+    owner = index.functions.get(subject)
+    if owner not in selected or not any(
+        a.function_id == owner and a.demand_state == "REQUIRED" for a in order.root_demands
     ):
+        raise _Unknown("Request is not assigned to a required participant")
+    context = _build_order_evidence(index, Function(function_id=owner), knowledge)
+    if req not in context.requirements or not NativeEvidence(context).verified(req):
         raise _Unknown("Unverified order-side composition request")
     request = req.composition
     if set(request.clauses) != set(template.required_clauses):
@@ -136,6 +128,31 @@ def _port(candidate, name, direction):
     return ports[0]
 
 
+def _pulse_contract(link, producer, consumer):
+    """Recognize only finite active-high impulses with an explicit pulse length."""
+    if not producer.formal_behavior or not consumer.formal_behavior:
+        return None
+    sources = [r for r in producer.formal_behavior.rules if r.output == link.output]
+    sinks = [r for r in consumer.formal_behavior.rules if link.input in signals(r.condition)]
+    if len(sources) != 1 or not sinks or link.polarity_or_encoding not in {"rising", "ACTIVE_HIGH"}:
+        return None
+    r = sources[0]
+    if r.polarity == "ACTIVE_LOW" or r.value is not True:
+        return {"polarity_or_encoding": r.polarity or "non-high"}
+    if (
+        r.reset_value is not False
+        or producer.formal_behavior.defaults.get(link.output) is not False
+    ):
+        return {"reset": "missing low level"}
+    if r.timeout_ms is None or r.reset or link.reset != "low-after-pulse":
+        return None
+    if any(s.condition.operator != "EQ" for s in sinks):
+        return None
+    if any(s.trigger != "RISING" or s.condition.value is not True for s in sinks):
+        return {"polarity_or_encoding": "not a high rising-edge receiver"}
+    return {"timing": f"pulse-{r.timeout_ms}ms"}
+
+
 def _connection_checks(template, selected, requirements):
     ids = tuple(r.requirement_id for r in requirements)
     for link in template.connections:
@@ -145,15 +162,18 @@ def _connection_checks(template, selected, requirements):
         refs = {template.template_revision_id}
         refs.update(i for r in requirements for i in r.source_assertion_ids)
         refs.update(i for p in (source, sink) if p for i in p.evidence_ids)
+        observed = _pulse_contract(link, producer, consumer)
         for key in CONNECTION_FIELDS:
             target = f"{link.producer}/{link.output}->{link.consumer}/{link.input}/{key}"
             expected = getattr(link, key)
             pair = tuple(getattr(p, key, None) for p in (source, sink))
+            if observed and key in observed:
+                pair += (observed[key],)
             result = (
                 "FAIL"
                 if any(v is not None and v != expected for v in pair)
                 else "UNKNOWN"
-                if None in pair
+                if None in pair or (observed is None and key == "polarity_or_encoding")
                 else "PASS"
             )
             yield CandidateCheck(
@@ -229,6 +249,13 @@ def _rules(template, selected):
             raise _Unknown("Incomplete output obligation")
         used = defaultdict(set)
         for r in spec.rules:
+            if r.tolerance_ms:
+                raise _Unknown("Exact trace cannot certify a nonzero timing tolerance")
+            if r.trigger != "RISING" or any(
+                p and (p.operator != "EQ" or type(p.value) is not bool)
+                for p in (r.condition, r.reset)
+            ):
+                raise _Unknown("Only direct Boolean edge witnesses are supported")
             if r.output in drivers:
                 raise _Mismatch(output=r.output, reason="Multiple output owners")
             used[r.output] = signals(r.condition) | signals(r.reset)
@@ -249,6 +276,13 @@ def _rules(template, selected):
 def _joint_trace(template, selected):
     reference = _expected(template)
     drivers = _rules(template, selected)
+    connected = {template.participants[0]}
+    for _ in template.participants:
+        for link in template.connections:
+            if connected.intersection((link.consumer, link.producer)):
+                connected.update((link.consumer, link.producer))
+    if connected != set(template.participants):
+        raise _Unknown("Disconnected participant")
     external = set(template.trace[0].inputs)
     links = {(c.consumer, c.input): c.output for c in template.connections}
     if external.intersection(drivers) or any(key in external for _, key in links):
@@ -301,9 +335,10 @@ def _joint_trace(template, selected):
     for name, events in computed.items():
         _, rule, _ = drivers[name]
         for event in events:
-            causes[name, event.ms] = signals(
-                rule.reset if event.kind == "reset" else rule.condition
-            )
+            if event.kind != "timeout":
+                causes[name, event.ms] = signals(
+                    rule.reset if event.kind == "reset" else rule.condition
+                )
     for step in template.trace:
         for clause in step.witnesses:
             for o in template.obligations:
@@ -379,12 +414,15 @@ def verify_composition(
         counterexample=example,
         unknowns=unknowns,
     )
+    obligations = tuple(
+        _allocation_result(template, a, result) for a in allocations(template, requirements)
+    )
     return CompositionCheck(
         template_revision_id=template.template_revision_id,
-        obligation_results=tuple(
-            _allocation_result(template, a, result) for a in allocations(template, requirements)
-        ),
+        obligation_results=obligations,
         connection_checks=checks,
         behavior=result,
-        remaining_unknowns=unknowns,
+        remaining_unknowns=tuple(
+            sorted(set(unknowns) | {u for r in obligations for u in r.result.unknowns})
+        ),
     )

@@ -511,3 +511,25 @@ def test_explicit_model_method_cannot_masquerade_as_native(tmp_path):
     untrusted = base.checks[0].model_copy(update={"method": "MODEL_COMPARISON"})
     candidate = base.model_copy(update={"checks": (untrusted,)})
     assert not active(evaluate(rules, fact(), assessments=(candidate,)))
+
+
+@pytest.mark.parametrize(
+    "method,evidence,blocked",
+    [
+        ("MODEL_COMPARISON", ("MODEL",), False),
+        ("EXACT_FIELD", (), False),
+        ("EXACT_FIELD", ("NATIVE",), True),
+    ],
+)
+def test_only_independently_proven_failures_can_prune(tmp_path, method, evidence, blocked):
+    rules = compile_rows(tmp_path, row("prefer", "PREFER_CONFIG", PULSE))
+    base = assessment("FAIL")
+    check = base.checks[0].model_copy(update={"method": method, "evidence_ids": evidence})
+    result = evaluate(
+        rules,
+        fact(),
+        selections={"F-LAMP": "PULSE.1"},
+        assessments=(base.model_copy(update={"checks": (check,)}),),
+    )
+    assert any(i.code == "DEPENDENCY_CONFLICT" for i in result.issues) is blocked
+    assert not active(result)

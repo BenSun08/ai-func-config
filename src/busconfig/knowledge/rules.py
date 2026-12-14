@@ -283,7 +283,7 @@ def _constraints(active, rules, selections, facts):
         if owner is None:
             continue
         for check in assessment.checks:
-            if check.decision_role == "REQUIRED_CONDITION" and check.outcome == "FAIL":
+            if check.proven_failure:
                 domains[owner].discard(config)
                 provenance[owner].update((check.check_id, *check.evidence_ids))
     for owner, selected in selections.items():
@@ -329,12 +329,7 @@ def _verified_assessment(assessment):
         or any(c.outcome in {"FAIL", "UNKNOWN"} for c in required)
     ):
         return False
-    independent = {"EXACT_FIELD", "APPROVED_RULE", "TRUTH_TABLE", "EVENT_TRACE", "MANUAL_REVIEW"}
-    verified = [
-        check
-        for check in required
-        if (check.method or check.comparator) in independent and check.evidence_ids
-    ]
+    verified = [check for check in required if check.independently_supported]
     covered = {
         (requirement, check.outcome) for check in verified for requirement in check.requirement_ids
     }

@@ -16,6 +16,28 @@ from busconfig.domain.order_sources import NATIVE_FIELDS, clause_text, issue, or
 from busconfig.orders.templates import REGISTRY_VERSION, parse_clause
 
 
+def native_requirement(snapshot, clause_id, subject, refs, match):
+    """Shared projection for extraction and source replay at a trust boundary."""
+    behavior = match.behavior
+    action = f"Require {match.key}"
+    if behavior:
+        action = f"Set {behavior.output}"
+    elif match.composition:
+        action = f"Compose {match.composition.pattern}"
+    return Requirement(
+        requirement_id=order_id("REQ", clause_id),
+        order_snapshot_id=snapshot,
+        scope=subject,
+        condition=behavior.condition.model_dump_json() if behavior else "always",
+        action=action,
+        composition=match.composition,
+        timing=f"{behavior.delay_ms} ms" if behavior and behavior.delay_ms is not None else None,
+        source_assertion_ids=refs,
+        extraction_status="CONFIRMED",
+        behavior=behavior,
+    )
+
+
 def _ledger(result, context, signals):
     primary = {a.source_block_ids[0]: a for a in result.assertions}
     clauses, derived, requirements, issues = [], [], [], []
@@ -64,29 +86,9 @@ def _ledger(result, context, signals):
                     refs = (assertion.assertion_id,)
                 elif kind == "BEHAVIOR" or match.value is True:
                     requirement_id = order_id("REQ", clause_id)
-                    behavior = match.behavior
                     requirements.append(
-                        Requirement(
-                            requirement_id=requirement_id,
-                            order_snapshot_id=context.order_snapshot_id,
-                            scope=subject,
-                            condition=behavior.condition.model_dump_json()
-                            if behavior
-                            else "always",
-                            action=f"Set {behavior.output}"
-                            if behavior
-                            else f"Compose {match.composition.pattern}"
-                            if match.composition
-                            else f"Require {match.key}",
-                            composition=match.composition,
-                            timing=(
-                                f"{behavior.delay_ms} ms"
-                                if behavior and behavior.delay_ms is not None
-                                else None
-                            ),
-                            source_assertion_ids=refs,
-                            extraction_status="CONFIRMED",
-                            behavior=behavior,
+                        native_requirement(
+                            context.order_snapshot_id, clause_id, subject, refs, match
                         )
                     )
                 if kind == "DEMAND":

@@ -37,6 +37,7 @@ from busconfig.domain.immutable import FrozenMap
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.knowledge.rule_contracts import effect_functions
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
+from busconfig.orders.replay import NativeEvidence
 from busconfig.retrieval.evidence import (
     OrderIndex,
     _build_order_evidence,
@@ -369,12 +370,9 @@ def _comparison(definition, order_state, order_value, attribute) -> tuple[int, s
     return (1, "TYPED_MATCH") if order_value == attribute.value else (-1, "TYPED_MISMATCH")
 
 
-def _hard_incompatibilities(context, config, definitions):
+def _hard_incompatibilities(context, config, definitions, native):
     if any(i.code in {"LINK_SCOPE_LIMIT", "PARSE_INCOMPLETE"} for i in context.issues):
         return ()
-    supported = {
-        ref for e in context.excerpts if e.role == "SUPPORT" for ref in e.clause.assertion_ids
-    }
     uncertain = {
         endpoint
         for link in context.links
@@ -396,7 +394,10 @@ def _hard_incompatibilities(context, config, definitions):
             or definition.decision_role != "REQUIRED_CONDITION"
             or fact.subject_id not in scoped
             or fact.subject_id in uncertain
-            or not set(fact.assertion_ids) & supported
+            or not attribute
+            or not attribute.evidence_ids
+            or not set(attribute.evidence_ids) <= set(config.source_block_ids)
+            or not any(native.supports_fact(ref, fact) for ref in fact.assertion_ids)
         ):
             continue
         sign, _ = _comparison(definition, fact.value_state, fact.value, attribute)
@@ -481,8 +482,9 @@ def _retrieve_candidates(context: OrderEvidenceContext, index: CatalogIndex) -> 
             ),
         )
         retained = []
+        native = NativeEvidence(context)
         for revision in family:
-            if comparisons := _hard_incompatibilities(context, revision, index.definitions):
+            if comparisons := _hard_incompatibilities(context, revision, index.definitions, native):
                 exclusions.append(CandidateExclusion(candidate=revision, comparisons=comparisons))
             else:
                 retained.append(revision)

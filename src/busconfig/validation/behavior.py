@@ -8,7 +8,7 @@ from math import prod
 
 from busconfig.domain.contracts import BehaviorCheck, BehaviorSpec, InputDomain
 from busconfig.domain.serialization import canonical_json
-from busconfig.validation.conditions import evaluate, signals
+from busconfig.validation.conditions import evaluate
 
 VERSION = "finite-behavior-v1"
 LIMIT = 4096
@@ -46,6 +46,8 @@ def _validate(requirement, candidate, domain):
         raise _Unknown("Candidate behavior is incomplete")
     if len(requirement.rules) + len(candidate.rules) > 128 or len(domain.values) > 64:
         raise _Unknown("Local rule or signal bound exceeded")
+    if not domain.values or sum(map(len, domain.values.values())) > LIMIT:
+        raise _Unknown("Supply 1–4096 declared signal values")
     for key, values in domain.values.items():
         if (
             not values
@@ -53,12 +55,23 @@ def _validate(requirement, candidate, domain):
             or len({type(v) for v in values}) != 1
         ):
             raise _Unknown(f"Invalid finite domain for {key}")
-    names = set(domain.values)
-    used = signals(domain.valid_when)
-    for r in (*requirement.rules, *candidate.rules):
-        used.update(signals(r.condition) | signals(r.reset))
-    if used - names:
-        raise _Unknown("Unknown input signal")
+    for predicate in (
+        domain.valid_when,
+        *(p for r in (*requirement.rules, *candidate.rules) for p in (r.condition, r.reset)),
+    ):
+        _check_types(predicate, domain.values)
+
+
+def _check_types(condition, domains):
+    if condition is None:
+        return
+    if condition.signal:
+        if condition.signal not in domains or type(condition.value) is not type(
+            domains[condition.signal][0]
+        ):
+            raise _Unknown("Undeclared or ill-typed predicate operand")
+    for part in condition.operands:
+        _check_types(part, domains)
 
 
 def _apply(spec, inputs, seen):
@@ -185,7 +198,7 @@ def _validate_timers(requirement, candidate):
             )
 
 
-def _states(trace, domain):
+def _states(trace, domain, allowed):
     state = {}
     previous = -1
     if not trace or trace[0].ms != 0:
@@ -195,8 +208,8 @@ def _states(trace, domain):
             raise _Unknown("Trace timestamps must strictly increase")
         state.update(step.changes)
         if (
-            state.keys() != domain.values.keys()
-            or any(not any(_same(x, v) for x in domain.values[k]) for k, v in state.items())
+            state.keys() != allowed.keys()
+            or any((type(v), v) not in allowed[k] for k, v in state.items())
             or not _holds(domain.valid_when, state)
         ):
             raise _Unknown("Invalid or incomplete input trace")
@@ -270,7 +283,7 @@ def _levels(events, initial, times):
     return tuple(at(ms) for ms in times)
 
 
-def _compare_timeline(expected, actual, rule, index, initial):
+def _compare_timeline(expected, actual, rule, index, initial, jitter):
     for i, wanted in enumerate(expected):
         got = actual[i] if i < len(actual) else None
         times = _window(wanted.ms)
@@ -280,7 +293,7 @@ def _compare_timeline(expected, actual, rule, index, initial):
             got is None
             or not _same(wanted.value, got.value)
             or wanted.kind != got.kind
-            or abs(wanted.ms - got.ms) > rule.tolerance_ms
+            or abs(wanted.ms - got.ms) + jitter > rule.tolerance_ms
             or (
                 not rule.tolerance_ms
                 and canonical_json(required_levels) != canonical_json(observed_levels)
@@ -291,6 +304,7 @@ def _compare_timeline(expected, actual, rule, index, initial):
                 output=rule.output,
                 event=wanted.kind,
                 expected_ms=wanted.ms,
+                candidate_tolerance_ms=jitter,
                 actual_ms=got.ms if got else None,
                 expected=wanted.value,
                 actual=got.value if got else None,
@@ -324,8 +338,9 @@ def _events(requirement, candidate, domain):
     seen = defaultdict(set)
     boundaries = set()
     cancellations = 0
+    allowed = {k: {(type(v), v) for v in values} for k, values in domain.values.items()}
     for idx, trace in enumerate(domain.traces):
-        states = tuple(_states(trace, domain))
+        states = tuple(_states(trace, domain, allowed))
         for r in requirement.rules:
             key = r.output
             initial = requirement.defaults[key]
@@ -335,7 +350,7 @@ def _events(requirement, candidate, domain):
             seen[key].update(e.kind for e in wanted)
             for e in wanted:
                 boundaries.update(_window(e.ms))
-            _compare_timeline(wanted, actual, r, idx, initial)
+            _compare_timeline(wanted, actual, r, idx, initial, by_output[key].tolerance_ms)
     for r in requirement.rules:
         covered = seen[r.output]
         if (

@@ -414,6 +414,34 @@ class CandidateCheck(DomainModel):
 
     _references = field_validator("requirement_ids", "evidence_ids")(sorted_ids)
 
+    @property
+    def independent_evidence(self):
+        return (self.method or self.comparator) in {
+            "EXACT_FIELD",
+            "APPROVED_RULE",
+            "TRUTH_TABLE",
+            "EVENT_TRACE",
+            "MANUAL_REVIEW",
+        } and bool(self.evidence_ids)
+
+    @property
+    def proven_failure(self):
+        return (
+            self.decision_role == "REQUIRED_CONDITION"
+            and self.independent_evidence
+            and self.outcome == "FAIL"
+            and self.applicable is not False
+        )
+
+    @property
+    def independently_supported(self):
+        return self.independent_evidence and (
+            self.outcome == "NOT_APPLICABLE"
+            and self.applicable is False
+            or self.outcome == "PASS"
+            and self.applicable is not False
+        )
+
     @model_validator(mode="after")
     def explicit_applicability(self) -> Self:
         if self.outcome == "NOT_APPLICABLE" and self.applicable is not False:
@@ -503,6 +531,8 @@ class ValidationReport(VersionedModel):
                 and (
                     check.outcome in ("FAIL", "UNKNOWN")
                     or (check.method or check.comparator) == "MODEL_COMPARISON"
+                    or check.method is not None
+                    and not check.independently_supported
                 )
                 for check in self.checks
             )
@@ -1318,6 +1348,7 @@ class OrderEvidenceContext(LinkedOrder):
     function_id: FunctionId
     source_blocks: tuple[SourceBlock, ...]
     unanswered_questions: tuple[str, ...]
+    signal_ids: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda v: not v)
     behavior_domain: InputDomain | None = Field(default=None, exclude_if=lambda v: v is None)
     bindings: tuple[SignalBinding, ...] = ()
     order_content_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -1540,19 +1571,18 @@ class CandidateAssessment(VersionedModel):
     def eligible(self) -> bool:
         required = [c for c in self.checks if c.decision_role == "REQUIRED_CONDITION"]
         return (
-            bool(required)
+            any(c.outcome == "PASS" for c in required)
             and self.evidence_sufficient
             and not any(i.severity == "BLOCKING" for i in self.issues)
-            and all(
-                c.outcome == "NOT_APPLICABLE"
-                or (c.outcome == "PASS" and c.method not in {None, "MODEL_COMPARISON"})
-                for c in required
-            )
+            and all(c.independently_supported for c in required)
         )
 
     @property
     def preference_count(self) -> int:
-        return sum(c.decision_role == "PREFERENCE" and c.outcome == "PASS" for c in self.checks)
+        return sum(
+            c.decision_role == "PREFERENCE" and c.outcome == "PASS" and c.independently_supported
+            for c in self.checks
+        )
 
     @model_validator(mode="after")
     def checks_belong_to_candidate(self) -> Self:

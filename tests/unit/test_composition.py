@@ -285,3 +285,99 @@ def test_unwitnessed_driver_and_changed_native_scope_remain_unresolved(tmp_path)
     )
     altered = order.model_copy(update={"requirements": (replacement,)})
     assert verify_composition(template, choices, altered, k).behavior.outcome == "UNKNOWN"
+
+
+@pytest.mark.parametrize("defect", ["withdrawn", "inverted_pulse"])
+def test_ineligible_or_inverted_source_cannot_drive_a_composition(tmp_path, defect):
+    from busconfig.validation.composition import verify_composition
+
+    template, choices, order, k = prepare(tmp_path)
+    configs = []
+    for c in k.config_revisions:
+        if c.function_id == "F-CALL":
+            behavior = c.formal_behavior
+            flipped = behavior.rules[0].model_copy(update={"polarity": "ACTIVE_LOW"})
+            c = c.model_copy(
+                update={"lifecycle": "withdrawn"}
+                if defect == "withdrawn"
+                else {"formal_behavior": behavior.model_copy(update={"rules": (flipped,)})}
+            )
+        configs.append(c)
+    k = k.model_copy(update={"config_revisions": tuple(configs)})
+    assert verify_composition(template, choices, order, k).behavior.outcome != "PASS"
+
+
+def test_request_must_be_allocated_from_a_participating_owner(tmp_path):
+    from busconfig.validation.composition import verify_composition
+
+    template, choices, _, k = prepare(tmp_path)
+    k = k.model_copy(update={"function_ids": (*k.function_ids, "F-OTHER")})
+    row = {
+        "Item": "F-OTHER",
+        "Control description": (
+            "COMPOSE ANNOUNCE CLAUSES emit,activate,clear DOMAIN powered INTERFACE dedicated"
+        ),
+    }
+    order = link(interpret(source(tmp_path, "OTHER", [row]), catalog=k.function_ids))
+    assert verify_composition(template, choices, order, k).behavior.outcome == "UNKNOWN"
+
+
+def test_a_dead_input_in_a_predicate_is_not_a_witness(tmp_path):
+    from busconfig.domain.contracts import Predicate
+    from busconfig.validation.composition import verify_composition
+
+    t, c, o, k = prepare(tmp_path)
+    off = Predicate(operator="ALL", operands=(eq("request"), eq("request", False)))
+    bypass = Predicate(operator="ANY", operands=(eq("bypass"), off))
+    drivers = []
+    for revision in k.config_revisions:
+        if revision.function_id == "F-LAMP":
+            spec = revision.formal_behavior
+            bad = spec.rules[0].model_copy(update={"condition": bypass})
+            revision = revision.model_copy(
+                update={"formal_behavior": spec.model_copy(update={"rules": (bad,)})}
+            )
+        drivers.append(revision)
+    template = t.model_copy(
+        update={
+            "obligations": tuple(
+                x.model_copy(update={"inputs": ("request", "bypass")})
+                if x.clause_id == "activate"
+                else x
+                for x in t.obligations
+            ),
+            "trace": tuple(
+                x.model_copy(update={"inputs": dict(x.inputs) | {"bypass": x.ms == 20}})
+                if x.ms in (0, 20)
+                else x
+                for x in t.trace
+            ),
+        }
+    )
+    key = k.model_copy(
+        update={"config_revisions": tuple(drivers), "composition_templates": (template,)}
+    )
+    assert verify_composition(template, c, o, key).behavior.outcome != "PASS"
+
+
+@pytest.mark.parametrize("detail", [{"polarity": "ACTIVE_LOW"}, {"tolerance_ms": 4}])
+def test_connected_candidate_must_honor_declared_electrical_and_temporal_contract(tmp_path, detail):
+    from busconfig.validation.composition import verify_composition
+
+    t, c, o, k = prepare(tmp_path)
+    drivers = []
+    for revision in k.config_revisions:
+        config = revision.formal_behavior
+        updates = {
+            "ports": tuple(
+                p.model_copy(update={"polarity_or_encoding": "ACTIVE_HIGH"}) for p in revision.ports
+            )
+        }
+        if revision.function_id == "F-CALL":
+            actual = config.rules[0].model_copy(update=detail)
+            updates["formal_behavior"] = config.model_copy(update={"rules": (actual,)})
+        drivers.append(revision.model_copy(update=updates))
+    link_ = t.connections[0].model_copy(update={"polarity_or_encoding": "ACTIVE_HIGH"})
+    t = t.model_copy(update={"connections": (link_,)})
+    k = k.model_copy(update={"config_revisions": tuple(drivers), "composition_templates": (t,)})
+    assert verify_composition(t, c, o, k).behavior.outcome != "PASS"

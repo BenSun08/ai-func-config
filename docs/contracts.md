@@ -403,7 +403,10 @@ typed fixture catalogs. Omitting the new fields keeps existing v1 snapshots
 readable. `CandidateCheck` adds method, role, reason, optional instance and scope.
 `ComparisonOperands` can retain both states and units. The derived
 `CandidateAssessment.eligible` property requires positive verification of all
-applicable hard conditions. See [engineering validation](engineering-validation.md).
+applicable hard conditions, including at least one applicable pass. Independent
+support needs an explicit evidence reference and a non-model method. Only such
+a required failure can remove a branch. `OrderEvidenceContext.signal_ids` pins
+the native grammar for replay. See [engineering validation](engineering-validation.md).
 
 `BehaviorSpec` groups typed `Transition` rules, defaults, evidence, comparison
 mode and unsupported features. `InputDomain` declares allowed values,

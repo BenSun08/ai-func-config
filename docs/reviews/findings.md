@@ -50,3 +50,37 @@ In a fresh archive, 37 retrieval and 138 affected tests passed. Both fixed-byte
 row permutations now scored −1/+1, even on repeated, reversed replay. Context,
 catalog, family and old-trace bypasses were rejected. Valid three-policy closure
 and packet JSON round trip passed. No outstanding T07 blockers.
+
+## T08 · Engineering verification
+
+Independent read-only review of `3afb549..8ef5fdf` on 2026-12-15. Changes
+requested after 79 focused and 536 full tests passed in a separate archive.
+Five independent synthetic probes identified the cases below. Locations
+refer to `src/busconfig`, with C, B and J denoting `validation/candidate.py`,
+`behavior.py` and `composition.py`. Regression names are searchable stems
+in the corresponding unit tests. All sixteen were reproduced at the behavior
+boundary. Confirmed fixes listed here require a second cumulative review.
+
+| Confirmed ID | Trigger and impact | Required correction and regression |
+| --- | --- | --- |
+| R01 P1 C116–141,222–255 | Replacing the parsed ANY with ALL or changing a derived SET value converted a mismatch to a pass. | Replay the registered source, identity and operands before validation and pruning. `mutated_native_requirement`, `agreed_derived_value`, `modified_derived_value`. |
+| R02 P1 C152–181 | A missing block certified a released attribute. | Require evidence from the candidate's own source blocks. `foreign_evidence`. |
+| R03 P2 domain/serialization.py:11 | A JSON number with an excessive exponent aborted native interpretation. | Convert unsupported decimal precision to an unparsed residual. `excessive_decimal`. |
+| R04 P1 domain/contracts.py:1539–1556 | Inapplicability alone, a model verdict or an evidence-free check could confer eligibility or preference. | Require at least one independently supported applicable hard pass and independent support for each count. `eligibility_requires`. |
+| R05 P1 J211–246,333–369 | A withdrawn producer still passed a trace. | Reject withdrawn participants. `ineligible_or_inverted_source`. |
+| R06 P1 J139–179 | Opposite actual output polarity passed matching port labels. | Compare formal levels, edge, width and reset with both declarations. `connected_candidate`. |
+| R07 P1 J300–313 | A synchronized bypass hid a dead signal predicate. | Restrict joint witnesses to direct input edges on a connected graph. `dead_input`. |
+| R08 P1 J58–123 | A request for an unrelated third owner passed. | Require native replay for a resolved, required participant. `request_must_be_allocated`. |
+| R09 P1 B273–287 | Nominal delay agreement hid a wider tolerance. | Check interval containment and the exact trace assumption. `candidate_tolerance`, `connected_candidate`. |
+| R10 P1 C225–244 | A historical block could restrict the domain to hide a mismatch. | Check both assertion and block references against current supporting evidence. `reference_only_block`. |
+| R11 P2 C41–55,87–99 | Whitespace-only set and sequence members matched. | Preserve unknown status for blank entries. `blank_member`. |
+| R12 P2 B38–61,116–136 | Empty domains and a hidden ill-typed ANY branch could pass. | Validate every predicate operand and finite domain before simulation. `empty_domains`, `bad_predicate_types`. |
+| R13 P2 C22,66–86 | Integer zero from a DECIMAL workbook definition became unknown. | Accept integers and finite represented decimals for EQ and ranges and exclude Boolean values. `decimal_follows`. |
+| R14 P1 knowledge/rules.py:282–288 | Model failure alone removed a choice and raised dependency conflict. | Only independently proven required failures prune. `only_independently_proven`. |
+| R15 P1 C222–235,314–320 | A field match concealed an unassessed material output with no positive behavior clause. | Flag material outputs even in that case. `no_positive_clause`. |
+| R16 P1 C222–256 | Two devices' rules masked one another's unassessed actions. | Group behavior by resolved device and keep one shared revision. `behavior_is_verified_per_resolved_instance`. |
+
+Additional observations addressed in this repair include indexing bounded
+signal sets, keeping unprojected bindings open (`declared_binding`) and
+collecting unknown allocation reasons after joint failure. A native delay
+without an initial state or complete reset metadata remains unknown by design.

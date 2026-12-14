@@ -1,5 +1,6 @@
 """Versioned engineering differences from an independently constructed evidence context."""
 
+from collections import defaultdict
 from collections.abc import Mapping
 
 from busconfig.domain.contracts import (
@@ -15,11 +16,12 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
+from busconfig.orders.replay import NativeEvidence
 from busconfig.validation.behavior import verify_behavior
 from busconfig.validation.conditions import evaluate, signals
 
 VERSION = "typed-engineering-v1"
-SCALARS = {"BOOLEAN": bool, "INTEGER": int, "DECIMAL": float, "STRING_ID": str, "ENUM": str}
+SCALARS = {"BOOLEAN": bool, "INTEGER": int, "DECIMAL": (int, float), "STRING_ID": str, "ENUM": str}
 
 
 def _quantity(spec, value):
@@ -49,7 +51,7 @@ def _members(spec, items):
                 isinstance(item.get(k), str) and item[k].strip() for k in spec.binding_fields
             ):
                 return None
-    if any(item is None or item == "" for item in items):
+    if any(item is None or isinstance(item, str) and not item.strip() for item in items):
         return None
     keys = {canonical_json(item) for item in items}
     return keys if len(keys) == len(items) else None
@@ -65,19 +67,20 @@ def _compare(spec, pair):
         return None, "BEHAVIOR_REQUIRES_VERIFICATION"
     if kind in SCALARS and operator in {"EQ", "RANGE_WITHIN"}:
         scalar = SCALARS[kind]
-        if type(right) is not scalar:
+        accepted = scalar if isinstance(scalar, tuple) else (scalar,)
+        if type(right) not in accepted:
             return None, "CANDIDATE_TYPE"
         if operator == "RANGE_WITHIN":
             if (
                 kind not in {"INTEGER", "DECIMAL"}
                 or not isinstance(left, tuple)
                 or len(left) != 2
-                or any(type(v) is not scalar for v in left)
+                or any(type(v) not in accepted for v in left)
                 or left[0] > left[1]
             ):
                 return None, "RANGE_UNRESOLVED"
             return left[0] <= right <= left[1], operator
-        if type(left) is not scalar or scalar is str and (not left.strip() or not right.strip()):
+        if type(left) not in accepted or scalar is str and (not left.strip() or not right.strip()):
             return None, "ORDER_OR_CANDIDATE_TYPE"
         if kind == "ENUM" and (
             not spec.domain or left not in spec.domain or right not in spec.domain
@@ -88,7 +91,7 @@ def _compare(spec, pair):
         if not all(
             isinstance(v, tuple)
             and v
-            and all(type(x) in {bool, int, str, float} and x != "" for x in v)
+            and all(type(x) in {bool, int, float} or type(x) is str and x.strip() for x in v)
             for v in (left, right)
         ):
             return None, "SEQUENCE_UNRESOLVED"
@@ -105,9 +108,7 @@ class _Observations:
     def __init__(self, context):
         self.facts = {(f.subject_id, f.property): f for f in context.facts}
         self.claims = {a.assertion_id: a for a in context.assertions}
-        self.support = {
-            ref for e in context.excerpts if e.role == "SUPPORT" for ref in e.clause.assertion_ids
-        }
+        self.native = NativeEvidence(context)
         self.uncertain = {i.resolution_target for i in context.issues if i.code == "AMBIGUOUS_JOIN"}
         self.partial = any(
             i.code in {"LINK_SCOPE_LIMIT", "PARSE_INCOMPLETE"} for i in context.issues
@@ -125,7 +126,7 @@ class _Observations:
         for ref in fact.assertion_ids:
             a = self.claims[ref]
             if (
-                ref in self.support
+                self.native.comparable(ref, subject)
                 and a.statement_scope == "CURRENT_ORDER"
                 and a.review_state != "REJECTED"
                 and a.property == key
@@ -175,7 +176,11 @@ def _field(observations, subject, revision, spec, missing_definition):
         reason = f"ORDER_{state}"
     elif not own or own.value_state != ValueState.KNOWN:
         reason = f"CANDIDATE_{pair.candidate_state}"
-    elif own.review_state != "CONFIRMED" or not own.evidence_ids:
+    elif (
+        own.review_state != "CONFIRMED"
+        or not own.evidence_ids
+        or not set(own.evidence_ids) <= set(revision.source_block_ids)
+    ):
         reason = "CANDIDATE_UNVERIFIED"
     else:
         matched, reason = _compare(spec, pair)
@@ -198,10 +203,11 @@ def _field(observations, subject, revision, spec, missing_definition):
     )
 
 
-def _scope_check(candidate, target, reason, requirement=None):
+def _scope_check(candidate, target, reason, requirement=None, *, subject=None, references=()):
     return CandidateCheck(
-        check_id=order_id("CHECK", VERSION, candidate.config_revision_id, target),
+        check_id=order_id("CHECK", VERSION, candidate.config_revision_id, target, subject),
         config_revision_id=candidate.config_revision_id,
+        instance_id=subject,
         method="MANUAL_REVIEW",
         requirement_ids=(requirement.requirement_id,) if requirement else (),
         outcome="UNKNOWN",
@@ -209,6 +215,7 @@ def _scope_check(candidate, target, reason, requirement=None):
         reason=reason,
         evidence_ids=tuple(
             set(candidate.source_block_ids)
+            | set(references)
             | (set(requirement.source_assertion_ids) if requirement else set())
         ),
         operands=ComparisonOperands(
@@ -219,31 +226,34 @@ def _scope_check(candidate, target, reason, requirement=None):
     )
 
 
-def _behavior_checks(context, candidate, requirements):
+def _behavior_checks(context, candidate, requirements, native, subject):
     definition = candidate.formal_behavior
     domain = context.behavior_domain
-    supported = {e.clause.requirement_id for e in context.excerpts if e.role == "SUPPORT"}
-    native = {
-        a.assertion_id
-        for a in context.assertions
-        if a.origin == "NATIVE_DOCUMENT"
-        and a.review_state != "REJECTED"
-        and a.statement_scope == "CURRENT_ORDER"
-    }
     if not requirements:
+        if definition and domain:
+            actual = {r.output for r in definition.rules} | set(definition.defaults)
+            for output in sorted(actual.intersection(domain.material_outputs)):
+                yield _scope_check(
+                    candidate,
+                    f"material/{output}",
+                    "UNASSESSED_MATERIAL_OUTPUT",
+                    subject=subject,
+                    references=domain.evidence_ids,
+                )
         return
     refs = {ref for r in requirements for ref in r.source_assertion_ids}
     if (
         not definition
         or not domain
         or not refs
-        or not refs <= native
-        or any(r.requirement_id not in supported for r in requirements)
+        or not refs <= native.support
         or not set(definition.evidence_ids) <= set(candidate.source_block_ids)
-        or not set(domain.evidence_ids) <= native | {b.block_id for b in context.source_blocks}
+        or not set(domain.evidence_ids) <= native.support | native.block_support
     ):
         for req in requirements:
-            yield _scope_check(candidate, req.requirement_id, "UNVERIFIED_BEHAVIOR", req)
+            yield _scope_check(
+                candidate, req.requirement_id, "UNVERIFIED_BEHAVIOR", req, subject=subject
+            )
         return
     required = BehaviorSpec(
         mode="SATISFY_SPECIFIED_CONDITIONS",
@@ -258,6 +268,7 @@ def _behavior_checks(context, candidate, requirements):
         check_id=order_id("CHECK", verdict.verifier_version, candidate.config_revision_id, ids),
         config_revision_id=candidate.config_revision_id,
         requirement_ids=ids,
+        instance_id=subject,
         evidence_ids=verdict.evidence_ids,
         outcome=verdict.outcome,
         comparator=verdict.verifier_version,
@@ -311,13 +322,34 @@ def check_candidate(
         checks.append(_scope_check(candidate, "applicability", "UNSUPPORTED_APPLICABILITY"))
     if (candidate.lifecycle or "").strip().casefold() == "withdrawn":
         checks.append(_scope_check(candidate, "lifecycle", "INELIGIBLE_REVISION"))
-    behaviors = []
+    for binding in context.bindings:
+        checks.append(
+            _scope_check(
+                candidate,
+                f"binding/{binding.binding_id}",
+                "UNVERIFIED_BINDING",
+                subject=binding.source_entity_id,
+                references=binding.evidence_ids,
+            )
+        )
+    behaviors = defaultdict(list)
     for r in context.requirements:
-        if r.extraction_status == "CONFIRMED" and r.behavior:
-            behaviors.append(r)
+        if not observations.native.verified(r):
+            checks.append(
+                _scope_check(candidate, r.requirement_id, "REQUIREMENT_REPLAY_MISMATCH", r)
+            )
+        elif r.extraction_status == "CONFIRMED" and r.behavior:
+            subject = observations.native.subjects.get(r.scope, r.scope)
+            if subject in scopes:
+                behaviors[subject].append(r)
+            else:
+                checks.append(_scope_check(candidate, r.requirement_id, "UNRESOLVED_DEVICE", r))
         elif r.extraction_status != "CONFIRMED" or r.action != f"Require {candidate.function_id}":
             checks.append(_scope_check(candidate, r.requirement_id, "UNVERIFIED_BEHAVIOR", r))
-    checks.extend(_behavior_checks(context, candidate, behaviors))
+    for subject in scopes:
+        checks.extend(
+            _behavior_checks(context, candidate, behaviors[subject], observations.native, subject)
+        )
     if not any(
         c.decision_role == "REQUIRED_CONDITION" and c.outcome != "NOT_APPLICABLE" for c in checks
     ):

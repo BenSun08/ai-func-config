@@ -403,3 +403,179 @@ def test_report_preserves_soft_differences_and_blocks_critical_failures(tmp_path
     ):
         with pytest.raises(ValueError, match="eligible"):
             report.model_copy(update={"checks": (row,), "report_hash": None})
+
+
+def test_foreign_evidence_cannot_support_a_candidate(tmp_path):
+    offered = reviewed("A").model_copy(update={"evidence_ids": ("MISSING-BLOCK",)})
+    result = assess(tmp_path, {"pin": "A"}, {"pin": offered})
+    assert not result.eligible and field(result, "pin").outcome == "UNKNOWN"
+
+
+def test_excessive_decimal_exponent_remains_unparsed(tmp_path):
+    row = {"Item": "F-LAMP", "Control description": "SET times = JSON [1e999999999999999999999]"}
+    order = link(interpret(source(tmp_path, "OVERFLOW", [row])))
+    assert not order.facts and order.residual_demands[0].code == "UNPARSED_REQUIREMENT"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"outcome": "NOT_APPLICABLE", "applicable": False, "method": "MODEL_COMPARISON"},
+        {"outcome": "NOT_APPLICABLE", "applicable": False},
+        {"evidence_ids": ()},
+        {"applicable": False},
+    ],
+)
+def test_eligibility_requires_an_independent_applicable_pass(tmp_path, change):
+    result = assess(tmp_path, {"pin": "A"}, {"pin": "A"})
+    row = result.checks[0].model_copy(update=change)
+    assert not result.model_copy(update={"checks": (row,)}).eligible
+    preference = row.model_copy(
+        update={"decision_role": "PREFERENCE", "method": "MODEL_COMPARISON"}
+    )
+    assert result.model_copy(update={"checks": (*result.checks, preference)}).preference_count == 0
+
+
+def test_agreed_derived_value_must_still_match_the_source_clause(tmp_path):
+    from busconfig.validation.candidate import check_candidate
+
+    ctx, c = sample(tmp_path, {"pin": "B"}, {"pin": "A"})
+    claims = tuple(
+        a.model_copy(update={"value": "A"}) if a.property == "pin" else a for a in ctx.assertions
+    )
+    facts = tuple(
+        f.model_copy(update={"value": "A"}) if f.property == "pin" else f for f in ctx.facts
+    )
+    changed = ctx.model_copy(update={"facts": facts, "assertions": claims})
+    assert not check_candidate(changed, c).eligible
+
+
+@pytest.mark.parametrize(
+    "kind,op", [("ORDERED_SEQUENCE", "SEQUENCE_EQUALS"), ("SET", "SET_EQUALS")]
+)
+def test_blank_member_is_not_a_confirmed_value(tmp_path, kind, op):
+    value = {"seq": [" "]}
+    assert not assess(
+        tmp_path, value, value, definitions={"seq": {"value_type": kind, "comparison_operator": op}}
+    ).eligible
+
+
+@pytest.mark.parametrize(
+    "value,offered,operator,status",
+    [
+        (0, 0, "EQ", "PASS"),
+        (0, 0.0, "EQ", "PASS"),
+        (False, 0, "EQ", "UNKNOWN"),
+        (0, False, "EQ", "UNKNOWN"),
+        ([0, 1.5], 1, "RANGE_WITHIN", "PASS"),
+        ([0, 1.5], 2, "RANGE_WITHIN", "FAIL"),
+        ([False, 1.5], 1, "RANGE_WITHIN", "UNKNOWN"),
+    ],
+)
+def test_decimal_follows_released_integer_and_float_contract(
+    tmp_path, value, offered, operator, status
+):
+    row = assess(
+        tmp_path,
+        {"delay_ms": value},
+        {"delay_ms": offered},
+        definitions={
+            "delay_ms": {"value_type": "DECIMAL", "unit": "ms", "comparison_operator": operator}
+        },
+    )
+    assert field(row, "delay_ms").outcome == status
+
+
+def test_declared_binding_cannot_be_silently_skipped(tmp_path):
+    from busconfig.domain.contracts import SignalBinding
+    from busconfig.validation.candidate import check_candidate
+
+    ctx, cand = sample(
+        tmp_path, {"controller": "C1", "pin": "P1"}, {"controller": "C1", "pin": "P1"}
+    )
+    binding = SignalBinding(
+        binding_id="E",
+        signal_role="button",
+        source_entity_id=ctx.instances[0].instance_id,
+        target_entity_id="P1",
+        controller_id="C2",
+        network_id=None,
+        interface="HARDWIRE",
+        polarity="HIGH",
+        evidence_ids=(ctx.assertions[0].assertion_id,),
+    )
+    result = check_candidate(ctx.model_copy(update={"bindings": (binding,)}), cand)
+    assert not result.eligible and any(
+        c.outcome == "UNKNOWN" and c.reason == "UNVERIFIED_BINDING" for c in result.checks
+    )
+
+
+@pytest.mark.parametrize("material", [True, False])
+def test_no_positive_clause_does_not_clear_material_output(tmp_path, material):
+    from test_behavior import eq, inputs, rule, spec
+
+    from busconfig.retrieval.evidence import build_order_evidence
+    from busconfig.validation.candidate import check_candidate
+
+    _, cand = sample(tmp_path, {"pin": "P1"}, {"pin": "P1"})
+    behavior = spec(rule(eq("A"), "SHARED")).model_copy(update={"evidence_ids": ("K-1",)})
+    cand = cand.model_copy(update={"formal_behavior": behavior})
+    k = catalog([cand], "F-LAMP")
+    row = {"Item": "F-LAMP", "Control description": "FUNCTION F-LAMP REQUIRED\nSET pin = P1"}
+    order = link(
+        interpret(
+            source(tmp_path, "MAT", [row]),
+            signal_ids=("A", "L", "SHARED"),
+            behavior_domain=inputs(
+                {"A": (True, False)}, material_outputs=("SHARED",) if material else ()
+            ),
+        )
+    )
+    ctx = build_order_evidence(order, Function(function_id="F-LAMP"), k)
+    result = check_candidate(ctx, cand)
+    assert result.eligible is not material
+    if material:
+        assert any(
+            c.reason == "UNASSESSED_MATERIAL_OUTPUT" and "SHARED" in c.operands.target
+            for c in result.checks
+        )
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_behavior_is_verified_per_resolved_instance(tmp_path, same):
+    from test_behavior import eq, inputs, rule, spec
+
+    from busconfig.domain.contracts import Predicate
+    from busconfig.retrieval.evidence import build_order_evidence
+    from busconfig.validation.candidate import check_candidate
+
+    behavior = spec(rule(Predicate(operator="ANY", operands=(eq("A"), eq("B")))))
+    cand = config("C", "F-LAMP").model_copy(
+        update={
+            "applicability": "always",
+            "source_block_ids": ("RAW",),
+            "formal_behavior": behavior,
+        }
+    )
+    k = catalog([cand], "F-LAMP")
+
+    def row(key, signal):
+        return {
+            "Item": "F-LAMP",
+            "Component ID": key,
+            "Control description": f"WHEN {signal} = TRUE THEN SET L = TRUE",
+        }
+
+    order = link(
+        interpret(
+            source(tmp_path, "FRONT", [row("P1", "A")]),
+            source(tmp_path, "REAR", [row("P1" if same else "P2", "B")]),
+            signal_ids=("A", "B", "L"),
+            behavior_domain=inputs(material_outputs=("L",)),
+        )
+    )
+    ctx = build_order_evidence(order, Function(function_id="F-LAMP"), k)
+    assert len(ctx.instances) == (1 if same else 2)
+    result = check_candidate(ctx, cand)
+    assert result.eligible is same
+    assert {c.instance_id for c in result.checks} == {i.instance_id for i in ctx.instances}

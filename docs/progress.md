@@ -152,6 +152,28 @@ after fixing domain pruning. T08 passed 79. `pytest tests/unit/test_{rules,ident
 passed 199. Ruff check, format check (56) and diff check passed. Next independent
 cumulative review from `3afb549`.
 
+### T08 · Changes requested and first repair
+
+The independent review of `3afb549..8ef5fdf` ran 536 tests in isolation
+and raised [sixteen findings](reviews/findings.md#t08--engineering-verification).
+They include twelve P1 and four P2. Kept the branch separate. The first
+four groups of red probes in the T08 files recorded 10, 1, 5 and 5 failures
+for source replay, evidence, applicability, behavior, wiring and scope.
+The candidate/rules/retrieval group with
+`-k 'decimal_follows or independently_proven or resolved_instance or positive_clause or declared_binding or hide_a_viable'`
+failed 10 of 16 before its repair and passed all 16 after it. Intermediate
+candidate, behavior and retrieval checks passed 114. Added conservative
+replay of native values and requirements. Retained material extra effects
+per resolved instance. Narrowed exact joint verification to evidenced
+direct edge interactions and made timing uncertainty explicit.
+
+`pytest tests/unit/test_composition.py -q --tb=short` passed 23. T08's
+three files passed 112. `pytest tests/unit/test_{retrieval,order_interpretation,entity_linking,knowledge_compiler,rules,identity_contracts,selection_contracts}.py tests/integration/test_knowledge_release.py -q --tb=short`
+passed 287. Fixed two import-order findings and a long test line from Ruff.
+Repeated T08 (112), `ruff check .`, `ruff format --check src synthetic evals tests`
+(57 files), `pytest tests -q --tb=short` (573 passed, 79.61s) and
+`git diff --check`. Next cumulative independent re-review before local integration.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

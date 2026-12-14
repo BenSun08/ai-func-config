@@ -3,7 +3,7 @@
 import hashlib
 import json
 from collections.abc import Mapping
-from decimal import Decimal
+from decimal import Decimal, DecimalException
 from enum import Enum
 
 from pydantic import BaseModel
@@ -11,7 +11,11 @@ from pydantic import BaseModel
 
 def parse_representable_decimal(text):
     number = float(text)
-    if Decimal(str(number)) != Decimal(text):
+    try:
+        exact = Decimal(text)
+    except DecimalException as error:
+        raise ValueError("Invalid decimal precision") from error
+    if not exact.is_finite() or Decimal(str(number)) != exact:
         raise ValueError("Decimal exceeds the precision of the attribute value contract")
     return number
 

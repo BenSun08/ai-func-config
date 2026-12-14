@@ -808,3 +808,22 @@ def test_direct_retrieval_rejects_changed_family_scope(tmp_path, mica):
     ctx = build_order_evidence(order, Function(function_id="F-CALL"), mica)
     with pytest.raises(ValueError, match="pinned family"):
         retrieve_candidates(ctx.model_copy(update={"function_id": "F-LAMP"}), mica)
+
+
+def test_modified_derived_value_cannot_hide_a_viable_revision(tmp_path, mica):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.candidates import retrieve_candidates
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    row = {"Item": "F-BEACON", "Control description": "SET resets_on_clear = FALSE"}
+    raw = interpret(source(tmp_path, "DERIVED", [row]), catalog=mica.function_ids)
+    forged = raw.model_copy(
+        update={
+            "assertions": tuple(
+                a.model_copy(update={"value": True}) if a.property == "resets_on_clear" else a
+                for a in raw.assertions
+            )
+        }
+    )
+    context = build_order_evidence(link(forged), Function(function_id="F-BEACON"), mica)
+    assert not retrieve_candidates(context, mica).exclusions

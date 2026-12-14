@@ -112,3 +112,27 @@ The three obligations retain separate native and template references. An
 18 ms receiver delay instead of 8 ms fails the comparison at 28 ms. The
 partial-order and mismatched-domain probes return UNKNOWN. Reproduce with
 `uv run pytest tests/unit/test_composition.py -q`.
+
+## Evidence replay and bounds
+
+Before comparing, replay each supported native operand and registered clause
+from its current-order span. Check the native row identity, assertion,
+template interpretation and resolved instance. A domain restriction cannot
+use a historical or conflicting block as support. Joint and per-device
+results preserve the input evidence. An explicit binding outside the typed
+binding-list grammar remains a question. Model statements alone cannot
+satisfy a required check, earn preference credit or eliminate an alternative.
+
+DECIMAL accepts exact integers and represented decimal values. Boolean false
+and numeric zero remain distinct. The finite signal lists together may name
+at most 4,096 typed values. All predicate leaves must be well-typed even
+when another operand determines the result. The offered time window must
+fit inside the required one. A bare native AFTER clause with no initial
+state does not establish the metadata needed by the timed verifier.
+
+The joint verifier supports direct Boolean rising edges with active-high
+pulses, explicit widths, a return to low and an exact schedule. It verifies
+actual driver and receiver semantics and the connected graph. A synchronized
+external input cannot witness an unused wire. Remaining unknowns include
+allocation-level uncertainty, even when the joint outcome is a failure.
+A complex predicate outside this subset requires independent review.
