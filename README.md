@@ -2,12 +2,13 @@
 
 Synthetic-data application following the [detailed design](docs/Bus_Config_AI_Detailed_Design_EN_v3.md)
 and [implementation plan](docs/Bus_Config_AI_Implementation_Plan_EN_v1.md).
-Local work through T09 covers immutable [contracts](docs/contracts.md), native
+Local work through T10 covers immutable [contracts](docs/contracts.md), native
 XLSX and DOCX ingestion, reviewed [knowledge](docs/knowledge-authoring.md),
 [order interpretation](docs/source-language-templates.md), [retrieval](docs/retrieval-baseline.md),
 [engineering validation](docs/engineering-validation.md) and
-[model-free drafts](docs/m1-demo.md). The
-[progress ledger](docs/progress.md) tracks remaining integration work.
+[model-free drafts](docs/m1-demo.md). An optional [local model adapter](docs/model-endpoint.md)
+provides advisory proposals. See the [measured comparison](evals/reports/m2-comparison.md).
+The [progress ledger](docs/progress.md) tracks remaining integration work.
 
 ## Local setup
 
@@ -57,11 +58,12 @@ BUSCONFIG_DATA_DIR=./runtime/local-data BUSCONFIG_MODEL_MODE=disabled uv run bus
 ```
 
 Supported diagnostic mode names are `disabled` (default), `fake`, and `http`.
-Only `http` requires a non-placeholder model name and an HTTP(S) base URL. These
-are settings checks; fake and HTTP clients arrive in T10. Timeouts, concurrency,
-preparation limits and search budgets must be positive and finite; optional retry,
-repair and follow-up counts may be zero. Credentials and endpoint values are
-omitted from reports, and credential values embedded in diagnostic paths are
+The doctor checks that `http` has a model name and HTTP(S) URL. The inference
+client additionally requires the pinned local model on an explicit loopback
+port. One request runs at a time. The default deadline is 120 seconds,
+with up to two transport retries, one format repair and two optional
+follow-ups per function. Preparation and search limits must be positive.
+Credentials and endpoint values are omitted from diagnostic reports, and credential values embedded in diagnostic paths are
 redacted. Invalid settings report field names without input values.
 
 Keep actual credentials in an untracked environment or secret store. Only invented

@@ -1,4 +1,4 @@
-"""Reproduce M1 artifacts from the native synthetic inputs and independent references."""
+"""Reproduce native artifacts and check the recorded local inference measurements."""
 
 import hashlib
 import json
@@ -109,10 +109,41 @@ def verify_smoke(folder, knowledge_id):
             raise ValueError("Recorded performance case differs from fresh native replay")
 
 
+M2_CAPTURE = "sha256:e619136de15907bf716bb710045589f4b1ecf94c5b056db1c84d66ae8f59f226"
+
+
+def verify_model_results(folder, replay):
+    """A reviewed byte pin covers measurements. Reproduce deterministic controls separately."""
+    from busconfig.domain.serialization import canonical_hash
+    from evals.runners.model_results import read_report, validate_report, verify_replay
+
+    files = [folder / "m2" / f"{part}.json" for part in ("manifest", "records", "summary")]
+    files.extend(folder / "m2-v1" / f"{part}.json" for part in ("manifest", "records", "summary"))
+    files.append(folder / "m2-v1" / "observation.md")
+    files.append(folder / "m2-comparison.md")
+    if (
+        any(p.is_symlink() or not p.is_file() for p in files)
+        or canonical_hash([hashlib.sha256(p.read_bytes()).hexdigest() for p in files]) != M2_CAPTURE
+    ):
+        raise ValueError("M2 capture differs from reviewed results")
+    report = read_report(folder / "m2")
+    validate_report(report, require_live=True)
+    if replay is None:
+        from busconfig.settings import Settings
+        from evals.runners.compare_models import run_cases
+        from evals.runners.semantic_inputs import development_inputs
+
+        with TemporaryDirectory() as temp:
+            replay = run_cases(development_inputs(Path(temp)), Settings())
+    verify_replay(report, replay)
+
+
 def main():
     pin = verify_example(Path("docs/examples/m1/E01"))
     verify_smoke(Path("evals/reports/m1"), pin)
     print("Reproduced the native draft, paired cases, signed scores and recorded summary.")
+    verify_model_results(Path("evals/reports"), None)
+    print("Checked both model captures and reproduced the offline controls.")
 
 
 if __name__ == "__main__":

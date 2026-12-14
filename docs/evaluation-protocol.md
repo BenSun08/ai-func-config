@@ -62,3 +62,28 @@ measured durations per case can vary. The checked-in summary must reproduce
 from those recorded durations and outcomes, with the development split and
 function default. Matching the outer file digest alone cannot establish the
 reported outcome.
+
+## M2 side-by-side development comparison
+
+With a clean checkout, provision the [pinned loopback endpoint](model-endpoint.md)
+and execute its positive and negative probes first. In another shell with
+the same three model variables and a fresh output directory run
+
+```sh
+uv run --frozen python -m evals.runners.compare_models --split dev --output runtime/model-study
+```
+
+A live comparison requires evidence of actual inference for each stage.
+A failure on one order stays in the ledger. Exit 3 means setup or
+verification failed. Review the per-order output and the process status.
+For disabled and scripted controls only, use a different directory.
+
+```sh
+uv run --frozen python -m evals.runners.compare_models --split dev --offline --output runtime/model-controls
+uv run --frozen python -m scripts.check_artifacts
+```
+
+The offline check verifies the reviewed measurements against a separate
+byte digest and replays the deterministic controls. It does not execute
+the model or regenerate recorded timings. See the [M2 report](../evals/reports/m2-comparison.md)
+for coverage, retained failures and limits. Stop the server afterward.

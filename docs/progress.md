@@ -18,7 +18,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
-| M2 | T10 semantic assistance after M1 | IN_PROGRESS | T10.1–2 locally verified. Next T10.3 development comparison. |
+| M2 | T10 semantic assistance after M1 | IN_REVIEW | Two measured comparisons. Independent T10/M2 reviews and whole-suite checks next. |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
@@ -578,6 +578,29 @@ passed 147. Lint, format (100 files), diff check and isolated wheel prompt
 byte comparisons passed. The previous offline command to a fresh m2-offline2
 path retained all decisions. Next repeat the live comparison under
 [protocol v2](model-endpoint.md#development-comparison-protocol-v2).
+
+### T10.3e · Repeat live M2 and verify measurements
+
+Ran the identical three-arm CLI at clean `9cd6a22` after the versioned
+change, with the same CPU, tokenizer and endpoint. Exit 0, 126.51 s for
+the whole command. HTTP consumed 12,512 input and 1,449 output tokens in
+7 calls. One response reached its output limit. All six complete responses
+failed semantic checks. No final decision changed and none of eight
+ineligible orders was accepted. The server exited 0 and its parent logged
+a child RSS high-water mark of 883,482,624 bytes. Details and limitations
+are in the [paired report](../evals/reports/m2-comparison.md). Direct
+Python checks matched all 27 order/decision identities and frozen settings
+against v1, verified the runner's reported source digest against its exact
+tree, then matched the disabled/scripted records to a separate offline
+capture. Keep optional inference disabled.
+
+`pytest tests/integration/test_model_comparison_report.py -q --tb=short -k edited_m2_capture -x`
+failed on the missing capture check. The expanded capture group passed 7.
+`pytest tests/unit/test_model_contracts.py tests/integration/test_model_adapter.py -q --tb=short`
+passed 64. `pytest tests/unit/test_model_comparison.py tests/unit/test_model_sources.py tests/integration/test_model_comparison_report.py -q --tb=short`
+passed 83. `python -m scripts.check_artifacts` checked both M2 runs and
+reproduced M1 and the offline M2 controls. Ruff lint, formatting and diff
+checks passed. Next independent T10 and M2 reviews and full regression.
 
 ## Historical record through T07 implementation
 

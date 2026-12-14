@@ -725,6 +725,24 @@ Budget each rendered request with the pinned tokenizer and chat template. Includ
 
 Track peak input tokens per request separately from total input/output tokens and call count per order. Include retries, cache hits, splits, unsent oversize packets and elapsed time. Report locally counted input separately from provider-reported usage and mark unavailable usage explicitly. Record zero calls for disabled mode. Freeze model, tokenizer, window, output reserve, per-order token/call caps and cache policy for paired comparisons. Reaching a cap preserves unfinished work as unresolved.
 
+#### Local M2 profile
+
+The [measured local profile](model-endpoint.md) uses a single
+hash-checked Qwen GGUF on CPU. It retains the schema 1.0 request,
+response and proposal envelopes. The wire schemas have fewer writable
+fields. The application expands short, packet-specific citation handles
+and constructs summaries from verified facts. Version 2 requires literal
+location corroboration for an advisory preference on uncertain pairs.
+It does not change deterministic link resolution.
+
+The model-free draft remains the default. Model work runs as a separate
+opt-in comparison on the same order. Only whole-revision splitting is
+enabled. One oversized revision, missing comparison context or connected
+multi-function allocation goes to review. The deterministic connected
+behavior checks run independently. No calibration, automatic link
+confirmation, clarification or approval follows from an advisory label.
+For the observed results and limitations see the [paired M2 report](../evals/reports/m2-comparison.md).
+
 ### 13.4 Confidence and automation eligibility
 
 Initial evidence grades:
@@ -1320,12 +1338,12 @@ Start each task with its named behavior test, observe the intended failure, impl
 
 **Execution steps:** [T10 detailed steps, prompts, and verification](Bus_Config_AI_Implementation_Plan_EN_v1.md#t10-model-adapter-and-bounded-semantic-assistance).
 
-**Files:** Create `src/busconfig/models/client.py`, `src/busconfig/models/compare.py`, `src/busconfig/models/extract.py`, `tests/unit/test_model_contract.py`, `evals/runners/compare_models.py`.
+**Files:** Create `src/busconfig/models/client.py`, `src/busconfig/models/compare.py`, `src/busconfig/models/extract.py`, `tests/unit/test_model_contracts.py`, `evals/runners/compare_models.py`.
 
 **Consumes:** Parsed order sources/context for extraction, order interpretation/aliases for linking, and finalized evidence packets for comparison. **Produces:** `propose_order_interpretation(...) -> OrderExtractionProposal`, `propose_links(...) -> LinkProposalSet`, `compare_with_model(...) -> SemanticComparison`; HTTP adapter implementing `ModelClient`.
 
 - [ ] Write tests for timeout, malformed JSON, invented IDs, missing evidence, source-embedded instructions, a response attempting to overrule a hard failure, paraphrased order clauses with exact span references, and ambiguous-device link alternatives that cannot become approved automatically.
-- [ ] Run `uv run pytest tests/unit/test_model_contract.py -q`; observe intended failures using controlled fake responses.
+- [ ] Run `uv run pytest tests/unit/test_model_contracts.py -q`; observe intended failures using controlled fake responses.
 - [ ] Implement bounded retries and schema/evidence validation for all three adapters. Extraction must not receive candidate definitions; preserve unknown proposals until corroboration/review. Add one real-model integration path behind explicit endpoint configuration.
 - [ ] Rerun contract tests, then execute a frozen anchor comparison with the actual configured model. Record real and fake runs separately.
 - [ ] Commit. Gate: model assistance improves or explains designated semantic cases without weakening deterministic constraints; no fabricated benchmark numbers.

@@ -212,3 +212,35 @@ def test_paired_replay_catches_coordinated_edits_even_after_rehash(recorded):
         altered["summary"] = summarize(altered["records"])
         with pytest.raises(ValueError):
             verify_replay(altered, recorded)
+
+
+def test_real_m2_capture_is_integrity_pinned_and_replayed(recorded):
+    from scripts.check_artifacts import verify_model_results
+
+    verify_model_results(PROJECT / "evals/reports", recorded)
+
+
+@pytest.mark.parametrize(
+    "asset",
+    [
+        "m2/summary.json",
+        "m2/records.json",
+        "m2/manifest.json",
+        "m2-comparison.md",
+        "m2-v1/observation.md",
+        "m2-v1/records.json",
+    ],
+)
+def test_edited_m2_capture_rejected_before_replay(tmp_path, asset):
+    from shutil import copyfile, copytree
+
+    from scripts.check_artifacts import verify_model_results
+
+    root = PROJECT / "evals/reports"
+    copytree(root / "m2", tmp_path / "m2")
+    copytree(root / "m2-v1", tmp_path / "m2-v1")
+    copyfile(root / "m2-comparison.md", tmp_path / "m2-comparison.md")
+    path = tmp_path / asset
+    path.write_bytes(path.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="M2 capture"):
+        verify_model_results(tmp_path, None)
