@@ -408,8 +408,9 @@ def prepare_assessments(
     limit: int = 500,
     *,
     discovery=None,
+    freeze_row_pool: bool = False,
 ) -> AssessmentPreparation:
     """Expand and assess possible contexts without activating any parent choice."""
     from busconfig.retrieval.preparation import prepare
 
-    return prepare(order, knowledge, limit, discovery)
+    return prepare(order, knowledge, limit, discovery, freeze_row_pool)

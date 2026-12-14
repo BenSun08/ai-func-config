@@ -1122,6 +1122,16 @@ render_workbook(decision: DecisionRevision, report: ValidationReport, destinatio
 
 Before building a function evidence context, T07's discovery step consumes the pinned parsed blocks, linked order, knowledge snapshot and policy. It returns tentative leads plus the §10.5 trace. At T09 the run coordinator supplies these to assessment preparation through an optional discovery input, preserving the function-led call above as the default. Resolve leads against the linked order before family expansion. Keep ranked hits in the trace and pass the unique full revisions through the existing `CandidateSet` boundary.
 
+T09 binds the native Mica profile and reviewed condition mappings to the locally
+compiled release. Composition templates can allocate named required fields to
+different owners. Replay the source, allocation and context checks against that
+release before authorizing a revision. The independent order validator rebuilds
+preparation and checks competing branches without calling the planner. Its
+bounded challenge must be complete before it certifies a unique best outcome.
+A separate diagnostic mode freezes preparation to IDs in the raw row trace for
+offline evaluation. Missing family members remain visible and every such replay
+blocks approval. See [the M1 protocol](evaluation-protocol.md).
+
 ## 21. Implementation plan and acceptance gates
 
 ### Bus Function Configuration AI Implementation Plan
@@ -1279,12 +1289,12 @@ Start each task with its named behavior test, observe the intended failure, impl
 
 **Execution steps:** [T09 detailed steps, prompts, and verification](Bus_Config_AI_Implementation_Plan_EN_v1.md#t09-single-choice-planning-and-independent-order-validation).
 
-**Files:** Create `src/busconfig/selection/planner.py`, `src/busconfig/validation/order.py`, `tests/unit/test_selection_planner.py`, `tests/acceptance/test_deterministic_order.py`; extend `src/busconfig/retrieval/evidence.py` with dependency-frontier preparation using the T08 validators.
+**Files:** Create `src/busconfig/selection/planner.py`, `src/busconfig/validation/order.py`, `tests/unit/test_preparation.py`, `tests/unit/test_planner.py`, `tests/unit/test_order_validation.py`, `tests/acceptance/test_m1_pipeline.py`; extend `src/busconfig/retrieval/evidence.py` with dependency-frontier preparation using the T08 validators.
 
 **Consumes:** Linked order, complete `AssessmentPreparation` including guards/allocations/completeness/issues, knowledge rules/composition templates and search budget. **Produces:** `prepare_assessments(...) -> AssessmentPreparation`, `plan_selection(...) -> SelectionPlan`, `validate_order(...) -> ValidationReport`.
 
 - [ ] Write E04/E05/E08/E09/E10/E34/E37/E42 tests. Assert same-function composition is rejected, cross-function composition is checked, dependency conflicts backtrack, removed parents remove derived demands, locally tied candidates survive for global disambiguation, previously inactive dependency functions are prepared, and exhausted search is not proven infeasibility.
-- [ ] Run `uv run pytest tests/unit/test_selection_planner.py tests/acceptance/test_deterministic_order.py -q`; observe failures.
+- [ ] Run `uv run pytest tests/unit/test_planner.py tests/unit/test_order_validation.py tests/acceptance/test_m1_pipeline.py -q`; observe failures.
 - [ ] Implement potential-dependency closure, bounded backtracking and independent validation, including branch-scoped obligations, reverse justification and material extra behavior. Reject duplicate selection rows before mapping; pass the whole preparation result to search and assert preparation limits propagate to the plan/report as blocking incomplete outcomes.
 - [ ] Rerun; add a case where the locally preferred choice causes a cross-function conflict and a less-preferred eligible alternative makes the order feasible.
 - [ ] Commit. Gate: M1 produces a correct draft or correct unresolved report from native files without model calls.

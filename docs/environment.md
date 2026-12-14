@@ -61,3 +61,12 @@ then succeeded. No application-network permission or service connection is neede
 
 Only this macOS/Python combination has been exercised. Other platforms, a clean
 machine, Docker, model inference and database connectivity remain unverified.
+
+## Model-free verification
+
+From a synced checkout, `bash scripts/verify.sh` checks Ruff, runs the
+unit, integration and acceptance groups separately, verifies recorded M1
+artifact hashes and checks whitespace. Set `UV_OFFLINE=1` for an existing
+local cache. This is a local verification entry point suitable for CI.
+It neither dispatches remote CI nor grants publication authority. See
+[the demonstration](m1-demo.md) and [evaluation protocol](evaluation-protocol.md).

@@ -179,7 +179,11 @@ class _Validation:
             self.order, self.knowledge, policy=plan.discovery_policy, row_limit=plan.row_limit
         )
         result = prepare_assessments(
-            self.order, self.knowledge, plan.preparation_limit, discovery=trace
+            self.order,
+            self.knowledge,
+            plan.preparation_limit,
+            discovery=trace,
+            freeze_row_pool=plan.candidate_pool is not None,
         )
         self.issues.extend(result.issues)
         self.checked = {
@@ -188,6 +192,7 @@ class _Validation:
         self.preparation = result
         if (
             not result.completeness.complete
+            or result.candidate_pool != plan.candidate_pool
             or result.preparation_hash != plan.preparation_hash
             or tuple(sorted(self.checked)) != plan.search.searched_revision_ids
         ):
@@ -251,7 +256,14 @@ class _Validation:
             if not chosen and state != "NOT_REQUIRED":
                 unresolved.append(key)
             expected = self.preparation.packets.get(key)
-            ids = expected.candidates.search.searched_revision_ids if expected else ()
+            ids = (
+                tuple(
+                    c.config_revision_id
+                    for c in self.preparation.assessments[expected.context.context_hash]
+                )
+                if expected
+                else ()
+            )
             record = records.get(key)
             if (
                 not record

@@ -25,11 +25,15 @@ def allocated_context(index, owner, knowledge, allocation):
     return context
 
 
-def prepare(order, knowledge, limit, discovery):
+def prepare(order, knowledge, limit, discovery, freeze_row_pool):
     if type(limit) is not int or limit < 0:
         raise ValueError("Invalid preparation limit")
     if discovery is None:
         discovery = discover_candidates(order, knowledge)
+    if freeze_row_pool and discovery.policy != "row":
+        raise ValueError("A fixed pool needs replayable row discovery")
+    pool = discovery.raw_revision_ids if freeze_row_pool else None
+    outside = set()
     catalog = CatalogIndex(knowledge)
     index = OrderIndex(order)
     evaluator = RuleContext(order, knowledge, index=index)
@@ -57,6 +61,9 @@ def prepare(order, knowledge, limit, discovery):
         family = (*candidates.candidates, *(e.candidate for e in candidates.exclusions))
         if not family or not candidates.search.complete:
             missing.add(owner)
+        if pool is not None:
+            outside.update(c.config_revision_id for c in family if c.config_revision_id not in pool)
+            family = tuple(c for c in family if c.config_revision_id in pool)
         checked = tuple(
             _check_candidate(context, revision, allocation)
             for revision in sorted(family, key=lambda r: r.config_revision_id)
@@ -100,8 +107,29 @@ def prepare(order, knowledge, limit, discovery):
                 "Restore the missing family, rule or search context.",
             )
         )
-    incomplete = bool(missing or pending or allocation_issues or evaluator.issues)
+    if pool is not None:
+        issues.append(
+            issue(
+                "REPLAY_ONLY",
+                scope,
+                "pool",
+                pool,
+                "A diagnostic row-pool replay cannot authorize a business decision.",
+            )
+        )
+        if outside:
+            issues.append(
+                issue(
+                    "INCOMPLETE_CANDIDATE_POOL",
+                    scope,
+                    "pool",
+                    outside,
+                    "The raw hits omit family members or potential dependencies.",
+                )
+            )
+    incomplete = bool(missing or pending or allocation_issues or evaluator.issues or outside)
     return AssessmentPreparation(
+        candidate_pool=pool,
         order_content_hash=index.order_hash,
         knowledge_hash=canonical_hash(knowledge),
         discovery_hash=frontier.discovery_hash,
@@ -116,7 +144,7 @@ def prepare(order, knowledge, limit, discovery):
         completeness=Completeness(
             complete=not incomplete,
             supported_regions=tuple(packets),
-            unsupported_regions=tuple(sorted(missing | set(pending))),
+            unsupported_regions=tuple(sorted(missing | set(pending) | outside)),
             mapped_columns=(),
             unmapped_columns=(),
             mandatory_sections_found=not incomplete,

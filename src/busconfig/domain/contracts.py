@@ -1931,6 +1931,9 @@ class RuleEvaluation(VersionedModel):
 
 
 class AssessmentPreparation(VersionedModel):
+    candidate_pool: tuple[ConfigRevisionId, ...] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     order_content_hash: Digest
     knowledge_hash: Digest
     discovery_hash: Digest
@@ -1957,6 +1960,11 @@ class AssessmentPreparation(VersionedModel):
             checks = self.assessments.get(key, ())
             revisions = {c.config_revision_id for c in packet.candidates.candidates}
             excluded = {e.candidate.config_revision_id for e in packet.candidates.exclusions}
+            if self.candidate_pool is not None:
+                if self.policy != "row" or self.candidate_pool != sorted_ids(self.candidate_pool):
+                    raise ValueError("A fixed pool requires unique row hits")
+                revisions.intersection_update(self.candidate_pool)
+                excluded.intersection_update(self.candidate_pool)
             if (
                 context.function_id != owner
                 or context.order_content_hash != self.order_content_hash
@@ -2012,6 +2020,9 @@ class RejectedBranch(DomainModel):
 
 
 class SelectionPlan(VersionedModel):
+    candidate_pool: tuple[ConfigRevisionId, ...] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     order_content_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
     knowledge_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
     preparation_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)

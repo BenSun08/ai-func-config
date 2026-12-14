@@ -1,5 +1,17 @@
 # Implementation decisions
 
+## T09.3 M1 validation and comparison — 2026-12-15
+
+Validate a proposed revision against the original order and knowledge, including
+a separate bounded search for competing solutions. Keep the limits on both
+searches explicit. A timeout or incomplete context prevents a uniqueness claim.
+Use human-readable drafts and hash-bound JSON with a separate local compilation
+receipt. Report candidate loss before family expansion and decision errors on
+a fixed row pool. The three-table control demonstrated a cutoff loss and the
+positive beacon case demonstrated a score-only false selection. Keep function
+discovery as the application default pending the frozen T15 comparison.
+
+
 ## T09.1 assessment preparation — 2026-12-15
 
 A full-family pass with only proven incompatibilities is a complete

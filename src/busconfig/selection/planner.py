@@ -75,6 +75,8 @@ def _audit(problem, preparation):
         local = problem.local.get(owner)
         expected = local.obligations if local else ()
         family = {c.config_revision_id for c in problem.catalog.values() if c.function_id == owner}
+        if preparation.candidate_pool is not None:
+            family.intersection_update(preparation.candidate_pool)
         if (
             owner not in problem.knowledge.function_ids
             or context.knowledge_snapshot_id != problem.knowledge.snapshot_id
@@ -349,7 +351,14 @@ def _inventory(search, choices, state, issues, complete):
         owner = root.function_id
         selected = choices.get(owner)
         packet = prepared.get(owner)
-        candidates = packet.candidates.search.searched_revision_ids if packet else ()
+        candidates = (
+            tuple(
+                c.config_revision_id
+                for c in search.preparation.assessments[packet.context.context_hash]
+            )
+            if packet
+            else ()
+        )
         demand = "REQUIRED" if owner in state.required else root.demand_state
         resolution = root.resolution
         questions = root.unresolved_questions
@@ -432,7 +441,22 @@ def plan_selection(
     }
     if (
         not search.missing
-        and preparation.completeness.complete
+        and (
+            preparation.completeness.complete
+            or (
+                preparation.candidate_pool is not None
+                and not preparation.pending_function_ids
+                and not any(
+                    i.code
+                    in {
+                        "MISSING_ASSESSMENT_CONTEXT",
+                        "MISSING_RULE_CONTEXT",
+                        "UNSUPPORTED_COMPOSITION",
+                    }
+                    for i in issues
+                )
+            )
+        )
         and not any(i.code in blocked for i in issues)
     ):
         search.explore()
@@ -472,6 +496,7 @@ def plan_selection(
         sorted(a.function_id for a in assessments if a.resolution not in {"PROPOSED", "EXCLUDED"})
     )
     return SelectionPlan(
+        candidate_pool=preparation.candidate_pool,
         order_content_hash=preparation.order_content_hash,
         knowledge_hash=preparation.knowledge_hash,
         preparation_hash=preparation.preparation_hash,

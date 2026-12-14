@@ -69,7 +69,12 @@ engineering inputs may be used in this independent project.
 
 ## Verification
 
+Run the grouped local checks and inspect the [paired results](evals/reports/m1/summary.md).
+[The evaluation protocol](docs/evaluation-protocol.md) explains how to reproduce
+the row, function and hybrid comparisons from native sources.
+
 ```sh
+bash scripts/verify.sh
 uv run pytest tests/unit/test_identity_contracts.py -q
 uv run pytest tests/unit/test_selection_contracts.py tests/unit/test_settings.py -q
 uv run pytest tests/unit -q

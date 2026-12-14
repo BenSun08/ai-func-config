@@ -1,0 +1,47 @@
+# Evaluation protocol
+
+## M1 development comparison
+
+Use a new output directory. This is a local model-free comparison of two
+scenario families with two orders each. References and source addresses
+are authored in [the independent anchors](../evals/gold/anchors.json).
+The original native order bytes are unchanged. The demonstration knowledge
+release adds reviewed field definitions, interpretations and a connected
+trace. No gold values enter the installed application or the native bundle.
+
+```sh
+uv run python -m evals.runners.ablate_retrieval --split dev --output runtime/paired-demo
+uv run python -m scripts.check_artifacts
+```
+
+The [recorded summary](../evals/reports/m1/summary.md) links to the
+[case files and manifest](../evals/reports/m1/). The checks cover the
+reference scope and required issue codes. Approval eligibility also requires
+a complete inventory. The two measurements have different denominators.
+
+1. Run row, function and hybrid discovery against the same order and
+   knowledge. Use cutoff one for both shelf orders and two for both beacon
+   orders. Every checked policy completes known families before comparison.
+   Keep the full native row hits, including duplicates and zero-hit queries.
+   Counts before expansion denote row hits. Function-only discovery has no
+   row queries. The expanded IDs are the candidates located by the policy.
+2. Serialize the raw row discovery once. Give each replay an independent
+   copy of the same bytes. The diagnostic score policy deduplicates
+   observation lineages and selects only a unique positive leader. A
+   supported equality contributes one, a disagreement subtracts one and
+   unsupported comparisons contribute zero. The checked branch uses
+   typed checks, active-demand search and independent validation with
+   exactly the raw pool. Log omitted candidates, missing dependencies,
+   conflicting requirements, raw repeated hits and multi-alternative
+   proposals. Neither branch may fill a shortlist hole. Compare missed
+   abstentions and wrong choices before any correction.
+
+Each case pins parser, index, comparator, scoring, validator, planner,
+budgets, family, split, input and release hashes. A case file carries
+both experiments. The outer manifest hashes the case files and summary.
+Elapsed time varies between reruns and is excluded from business identity.
+Measured time covers discovery through validation per checked policy,
+without native authoring or order parsing. The replay times start after
+serialization. No model cost was incurred. Active human review seconds
+and corrections are unknown. Keep function discovery as the baseline.
+T15 owns the separately frozen adoption experiment and untouched test set.

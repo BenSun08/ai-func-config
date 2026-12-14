@@ -4,6 +4,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -99,6 +100,10 @@ def test_m1_native_files_to_draft(
     assert all(ref in text for ref in choices.values())
     assert all(code in text for code in expected)
     assert "logic!B" in text
+    if name == "E01":
+        sample = Path(__file__).resolve().parents[2] / "docs/examples/m1/E01"
+        for filename in [*manifest["files"], "manifest.json"]:
+            assert (sample / filename).read_bytes() == (out / filename).read_bytes()
 
 
 def test_cli_replays_deterministically_without_model_or_overwriting(
@@ -151,3 +156,97 @@ def test_corrupt_order_and_disabled_budget_are_visible_without_partial_output(
     assert not result["approval_eligible"] and "SEARCH_LIMIT_REACHED" in {
         i["code"] for i in result["issues"]
     }
+
+
+@pytest.mark.parametrize("name,k", [("E01", 1), ("M32-r1", 1), ("M36-r1", 2)])
+def test_frozen_row_pool_can_never_pull_in_an_expanded_revision(load_case, release, name, k):
+    from busconfig.retrieval.candidates import discover_candidates
+    from busconfig.retrieval.evidence import prepare_assessments
+    from busconfig.selection.planner import plan_selection
+    from busconfig.validation.order import validate_order
+
+    order = load_case(name)
+    trace = discover_candidates(order, release, policy="row", row_limit=k)
+    preparation = prepare_assessments(order, release, discovery=trace, freeze_row_pool=True)
+    plan = plan_selection(order, preparation, release)
+    report = validate_order(order, plan, release)
+    assert plan.candidate_pool == trace.raw_revision_ids == preparation.candidate_pool
+    assert set(plan.search.searched_revision_ids) == set(trace.raw_revision_ids)
+    assert set(plan.selections.values()) <= set(trace.raw_revision_ids)
+    assert all(c.config_revision_id in trace.raw_revision_ids for c in report.checks)
+    codes = {i.code for i in report.issues}
+    assert not report.approval_eligible and "REPLAY_ONLY" in codes
+    if name == "M36-r1":
+        assert not plan.selections and "SAME_FUNCTION_COMPOSITION_FORBIDDEN" in codes
+        assert preparation.completeness.complete and "INCOMPLETE_CANDIDATE_POOL" not in codes
+    else:
+        assert not preparation.completeness.complete and not plan.search.complete
+        assert "INCOMPLETE_CANDIDATE_POOL" in codes
+        assert dict(plan.selections) == ({"F-LEVEL": "LEVEL-A.1"} if name == "E01" else {})
+
+
+def test_freezing_requires_a_real_row_trace(load_case, release):
+    from busconfig.retrieval.evidence import prepare_assessments
+
+    with pytest.raises(ValueError, match="row"):
+        prepare_assessments(load_case("E01"), release, freeze_row_pool=True)
+
+
+def test_paired_smoke_uses_identical_hits_and_reports_real_abstentions(
+    native_bundle, release, tmp_path
+):
+    from copy import deepcopy
+
+    from evals.runners.ablate_retrieval import run_smoke, validate_pair
+
+    results = run_smoke(native_bundle, release, tmp_path / "report")
+    assert {r["case_id"] for r in results} == {"E01", "E01.three-table", "E04", "E04.positive"}
+
+    def measured_values_removed(value):
+        if isinstance(value, dict):
+            return {k: measured_values_removed(v) for k, v in value.items() if k != "elapsed_ms"}
+        if isinstance(value, list):
+            return list(map(measured_values_removed, value))
+        return value
+
+    sample = Path(__file__).resolve().parents[2] / "evals/reports/m1"
+    for record in results:
+        expected = read(sample, record["case_id"])
+        assert measured_values_removed(record) == measured_values_removed(expected)
+        assert set(record["discovery"]) == {"row", "hybrid", "function"}
+        for output in record["discovery"].values():
+            assert output["matches_reference"] and output["resources"]["model_calls"] == 0
+            assert output["checks"] and output["expanded_ids"]
+            assert output["order_hash"] == record["manifest"]["order_hash"]
+        checked = record["fixed"]["checked"]
+        score = record["fixed"]["score_only"]
+        row = record["discovery"]["row"]
+        assert score["row_hit_hash"] == checked["row_hit_hash"] == row["row_hit_hash"]
+        assert checked["pool"] == score["pool"] == row["raw_ids"]
+        assert set(checked["checks"]) <= set(score["pool"])
+        if record["case_id"] == "E01.three-table":
+            assert "LEVEL-A.1" not in row["raw_ids"]
+            assert "LEVEL-A.1" in row["expanded_ids"] and not checked["selections"]
+            assert checked["missing_ids"] == ["LEVEL-A.1"]
+            assert row["selections"] == {"F-LEVEL": "LEVEL-A.1"}
+        if record["case_id"] == "E04.positive":
+            assert score["scores"] == {"GLINT.1": 2, "SHADE.1": 0}
+            assert score["selections"] == {"F-BEACON": "GLINT.1"}
+            assert score["missed_abstention"] and score["wrong_selection"]
+            assert not checked["selections"] and "UNCOVERED_REQUIREMENT" in checked["issues"]
+            assert "F-BEACON" in score["duplicate_functions"]
+            assert checked["matches_reference"]
+        for change in ("order", "hits", "policy", "pool"):
+            broken = deepcopy(record)
+            if change == "order":
+                broken["discovery"]["hybrid"]["order_hash"] = "different"
+            elif change == "hits":
+                broken["fixed"]["score_only"]["row_hit_hash"] = "different"
+            elif change == "policy":
+                del broken["discovery"]["row"]
+            else:
+                broken["fixed"]["checked"]["pool"] = []
+            with pytest.raises(ValueError):
+                validate_pair(broken)
+    assert (tmp_path / "report" / "summary.md").is_file()
+    assert read(tmp_path / "report", "manifest")["default_policy"] == "function"

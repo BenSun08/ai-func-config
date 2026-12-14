@@ -363,6 +363,13 @@ Register `[project.scripts] busconfig = "busconfig.cli:main"` in T01; implement 
 | T16.2 | `uv run busconfig backup --output runtime/backups/demo` | Consistent DB/file backup and verified manifest |
 | T16.2 | `uv run busconfig restore --input runtime/backups/demo --target-env .env.restore.local` | Restores only to a verified empty, isolated target |
 
+Use separate output directories for the T05 draft and T09 exercise. For T09
+generate the extended release inputs with
+`uv run python -m synthetic.renderers.demo --output runtime/demo` and run
+`uv run busconfig knowledge compile --input runtime/demo/knowledge --output runtime/knowledge --publish`
+in a fresh destination. This is a local compilation receipt. The smaller T05
+draft lacks several reviewed conditions. See [the M1 guide](m1-demo.md).
+
 Use exit codes consistently: `0` for a successfully completed operation, `2` for invalid input/settings, `3` for an operational failure. A successfully generated unresolved draft returns `0` and carries its unresolved state in the output. The evaluation runner returns nonzero for gate failure. Do not confuse business abstention with process failure.
 
 ## 6. Detailed implementation tasks

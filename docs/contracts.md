@@ -544,3 +544,17 @@ the pinned catalog, unexplained selections, incomplete search, stale evidence,
 uncovered requirements and conflicting resources block approval. The
 `approval_eligible` field records only the validation result. An approval
 requires a separate authorized transition.
+
+### Diagnostic fixed candidate pool
+
+For a paired decision experiment, `prepare_assessments(..., discovery=row_trace,
+freeze_row_pool=True)` uses the unique IDs actually returned by row queries.
+It cannot accept an arbitrary subset. The full retrieval records remain
+available to diagnose omissions. The checks eligible for search are limited
+to the recorded pool. Both preparation and plan carry its IDs. Missing
+family members or dependencies produce `INCOMPLETE_CANDIDATE_POOL` and
+an incomplete search, even if a partial draft can be formed. The validator
+reconstructs the pool from the pinned row trace. Every diagnostic branch
+carries `REPLAY_ONLY` and cannot authorize approval. The CLI exposes only
+normal, family-completing discovery. Score-only choices live in the offline
+runner and never enter a decision payload.
