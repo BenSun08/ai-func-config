@@ -27,14 +27,31 @@ class Settings(BaseModel):
     model_mode: Literal["disabled", "fake", "http"] = "disabled"
     model_base_url: str | None = None
     model_name: str | None = None
-    model_timeout_seconds: float = Field(default=120, gt=0)
-    model_transport_retries: int = Field(default=2, ge=0)
-    model_schema_repairs: int = Field(default=1, ge=0)
-    evidence_followups: int = Field(default=2, ge=0)
-    model_concurrency: int = Field(default=1, gt=0)
+    model_timeout_seconds: float = Field(default=120, gt=0, le=120)
+    model_transport_retries: int = Field(default=2, ge=0, le=2)
+    model_schema_repairs: int = Field(default=1, ge=0, le=1)
+    evidence_followups: int = Field(default=2, ge=0, le=2)
+    model_concurrency: int = Field(default=1, ge=1, le=1)
+    model_context_window: int = Field(default=8192, gt=0)
+    model_input_limit: int = Field(default=8192, gt=0)
+    model_output_reserve: int = Field(default=512, gt=0, validate_default=True)
+    model_output_limit: int = Field(default=1024, gt=0, validate_default=True)
+    model_order_call_limit: int = Field(default=32, gt=0)
+    model_order_token_limit: int = Field(default=65536, gt=0)
+
     preparation_limit: int = Field(default=500, gt=0)
     search_max_nodes: int = Field(default=10000, gt=0)
     search_timeout_seconds: float = Field(default=30, gt=0)
+
+    @field_validator("model_output_reserve", "model_output_limit", mode="after")
+    @classmethod
+    def valid_output_budget(cls, value, info):
+        if info.field_name == "model_output_reserve":
+            if value >= info.data.get("model_context_window", value + 1):
+                raise ValueError("Output reserve needs room for input")
+        elif value < info.data.get("model_output_reserve", 0):
+            raise ValueError("Output cap is below the output reserve")
+        return value
 
     @field_validator("data_dir", mode="before")
     @classmethod
@@ -48,7 +65,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
     """Read only supported fields, validating enabled features before use.
 
     Credentials are not needed by the local doctor and are not loaded into this
-    object. T10/T11 will add secret-bearing settings at their owning boundaries.
+    object. The isolated HTTP model adapter uses no authentication.
     """
     environ = os.environ if environ is None else environ
     values = {

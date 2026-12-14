@@ -1,0 +1,89 @@
+# Synthetic model assistance on loopback
+
+The deterministic CLI, planning, independent validation and artifact checks
+run with inference disabled. The optional experiment uses a single CPU
+server and synthetic data on a trusted, single-user development machine.
+No remote API, API key, browser client, credentials or tool calls are used.
+Stop the server after the experiment. It has no authentication. Never
+publish its port or use it on a shared host.
+
+## Reproduce the local endpoint
+
+Use the locked Python environment from the repository root. Retain the
+upstream licenses. Keep both downloads and extracted binaries outside the
+worktree. The observed Intel macOS setup used the following files.
+
+- [llama.cpp b13170 macOS x64 archive](https://github.com/ggml-org/llama.cpp/releases/download/b13170/llama-b13170-bin-macos-x64.tar.gz)
+  (MIT, see bundled license). SHA-256
+  `4cf88a6ee9c217901d6e7c574f6299acb85839a81bb8ea35678387f8bae35ddb`.
+  Extract and keep the companion libraries with `llama-server`. The
+  [pinned server routes](https://github.com/ggml-org/llama.cpp/blob/b13170/tools/server/README.md)
+  are required, including the template and tokenizer routes.
+- [Qwen2.5-0.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e/qwen2.5-0.5b-instruct-q4_k_m.gguf)
+  from revision `6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e` under
+  [Apache 2.0](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF).
+  SHA-256 `74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db`.
+  The launcher verifies the weight bytes and sets a digest-specific name.
+
+In one terminal, substitute the absolute paths to the extracted executable
+and the GGUF. Check the archive hash before executing it.
+
+```sh
+uv run --frozen python -m scripts.serve_model --server "$SERVER" --weights "$WEIGHTS"
+```
+
+In another terminal, set these process variables explicitly. Leave them
+unset when running the deterministic application.
+
+```sh
+export BUSCONFIG_MODEL_MODE=http
+export BUSCONFIG_MODEL_BASE_URL=http://127.0.0.1:18193/v1
+export BUSCONFIG_MODEL_NAME=qwen-m2-74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db
+uv run --frozen python -m busconfig.models.probe --exercise-failures
+```
+
+Expect a true Boolean, two intentional local schema rejections and three
+0.1 s timeouts. A machine fast enough to answer within that deliberate
+test deadline reports `TIMEOUT_NOT_REPRODUCED`. The local schema test
+deliberately refuses both Boolean values after parsing, exercising the one
+repair path. These negative controls do not measure natural error frequency.
+Use Ctrl-C in the server terminal to stop. Verify the log reports cleanup.
+
+## Budget and failure semantics
+
+The launcher uses `127.0.0.1:18193`, one slot, three CPU threads, no GPU
+offload, no UI, same-origin CORS and offline mode. Before each inference
+attempt the client checks the served name, build `b13170-b03a763b5`,
+context size and chat template SHA-256
+`4e9918361c284a93880606d182d64da6a9fe97cdc1f5c5a78c1c8840444246fc`.
+The name identifies the launcher-verified weights. A process claiming that
+name is not cryptographic proof of its contents. Use the supplied launcher.
+
+The local tokenizer bundled in that GGUF counts the result of
+`/apply-template` using `/tokenize` with special-token parsing and addition.
+This includes the entire system message, JSON schema, evidence and chat
+framing. The same messages and strict JSON schema go to
+`/v1/chat/completions`. Reject a reported input count mismatch, truncation,
+tool request, invalid JSON or unexpected identity. No proxy or redirect.
+Temperature 0, seed 11, no prompt cache. The configured maximum of 8,192
+input plus output tokens includes a 512-token output reservation. Separate
+input and output caps are 8,192 and 1,024. Each order has at most 32 calls
+and 65,536 charged tokens. These values are adjustable in
+[the settings example](../.env.example). Every sent attempt charges all
+input plus the full reservation, including a timeout or repair. A blocked
+attempt remains visible but consumes no inference tokens. Local sizing
+requests are counted separately from inference through the attempt records.
+Provider usage absent for any dispatched attempt makes that provider total
+unknown. Disabled mode has zero inference calls and zero usage. The fake
+client measures serialized message bytes for reproducible boundary tests.
+Those units do not estimate Qwen tokens.
+
+A process-wide lock serializes attempts. Each attempt has a 120 s default
+deadline including preflight. Transport retry backoff is 50 ms then 100 ms.
+One independent format repair adds a trusted reminder without copying the
+bad response. The total per logical request is at most four attempts.
+A failure returns a typed code and request ID to the adapter. No prompt,
+source body, raw reply, private reasoning, URL or credentials enter the
+diagnostic report. Trace elapsed time sums the measured attempts and
+excludes retry backoff and time queued for the lock. Measure full wall
+time independently for comparisons.

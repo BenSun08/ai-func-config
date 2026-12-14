@@ -59,8 +59,10 @@ resolution with that cache hit blocked DNS; approved `uv sync` outside the sandb
 then succeeded. No application-network permission or service connection is needed.
 `uv build --out-dir /tmp/busconfig-t011-dist` also succeeded using the build backend.
 
-Only this macOS/Python combination has been exercised. Other platforms, a clean
-machine, Docker, model inference and database connectivity remain unverified.
+At T01.1 only this macOS/Python combination was exercised. For the later
+T10.1 offline CPU server, exact hashes, probe and controlled failures see
+[model endpoint](model-endpoint.md). This is separate from any GPU or
+shared service qualification.
 
 ## Model-free verification
 

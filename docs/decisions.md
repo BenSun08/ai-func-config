@@ -1,5 +1,18 @@
 # Implementation decisions
 
+## T10.1 · Keep inference local and optional — 2026-12-15
+
+No existing private inference service was available. A pinned, small Qwen
+GGUF on the development CPU can exercise a real structured-output protocol
+without acquiring a GPU, uploading orders or changing the Python dependency
+lock. A generic chat URL alone cannot establish the token count. Use the
+same isolated llama.cpp process for rendering, tokenization and inference.
+Verify template, build, served revision name and the context before sending
+an inference request. Use the launcher to check the weight digest itself.
+A new backend requires its own tested tokenizer, framing and usage adapter.
+Charge the entire reservation to protect the order budget when usage is
+unknown. A dataclass trace contains content hashes and counters only.
+
 ## T09 review · Recheck inputs at decision boundaries — 2026-12-15
 
 A self-supplied digest can be recomputed after a change. Rebuild preparation

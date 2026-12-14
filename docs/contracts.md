@@ -214,7 +214,7 @@ default. Schema validation is not evidence that a result was correctly produced.
 | Comparison input | `EvidencePacket`: context, full candidates, assessments, full `RuleRevision` records including exceptions, and obligations. |
 | Verification | `BehaviorCheck`, `CompositionCheck`: outcomes, counterexamples, verification scope, allocated obligations, connection checks and remaining unknowns. NOT_APPLICABLE requires explicit false applicability. |
 | Model extraction/linking | `OrderExtractionProposal`, `LinkProposalSet`: exact source spans, alternatives, issues and unreviewed proposals. They cannot claim human confirmation. |
-| Model adapter/comparison | `ModelRequest`, `ModelResponse`, `SemanticComparison` are separate. Semantic outcomes are AGREEMENT/DIFFERENCE/INSUFFICIENT_EVIDENCE; recommendations SUPPORT/REJECT/REVIEW are advisory, not candidate check outcomes. No client exists. |
+| Model adapter/comparison | `ModelRequest`, `ModelResponse`, `SemanticComparison` are separate. Semantic outcomes are AGREEMENT/DIFFERENCE/INSUFFICIENT_EVIDENCE; recommendations SUPPORT/REJECT/REVIEW are advisory, not candidate check outcomes. See [the T10 client](model-endpoint.md). |
 | Assessment preparation | `AssessmentPreparation`: assessments keyed by context hash, guards, obligation allocations, completeness and issues. |
 | Selection | `SelectionPlan`: scalar map, assessments, coverage claims, active derived requirements, dependency edges, issues and search-completeness metadata. Budget exhaustion cannot imply complete search. |
 | Validation/revision | `ValidationReport`, `DecisionRevision`: independent hashed records as described above. |
@@ -577,3 +577,15 @@ For an arbitrated resource, a declared output port's logical name denotes
 its `signal_identity`. Compare the drive conditions and default commands
 using the common physical identity. Matching policy names cannot authorize
 opposite commands, unresolved formal definitions or mismatched encodings.
+
+## T10.1 · Model boundary
+
+Construct one `ModelClient` per order. Pass a trusted versioned `Contract`
+and data to `client.request`, then call `complete(request)` once on that
+client. The request binds the schema, instruction hash, generation settings,
+source packet hash, obligation coverage and optional follow-up function.
+Replayed or changed requests are rejected. A response carries the local
+request ID, a fresh response ID, pinned model revision and schema-validated
+content. It still needs independent adapter validation against the supplied
+evidence. `ModelFailure` carries a safe reason code, with a request ID for
+dispatch failures. See [budgets and failure semantics](model-endpoint.md).

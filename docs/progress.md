@@ -17,8 +17,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
-| M1 | T09 planning after T01–T08 | VERIFIED | f5b50ef approved in two reviews, M1 gate passed. Local merge next. |
-| M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
+| M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
+| M2 | T10 semantic assistance after M1 | IN_PROGRESS | T10.1 verified, next T10.2 evidence-bound adapters. |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
@@ -461,6 +461,32 @@ work including overlapping tests and about 0.45 h for T09 review/rework.
 Prior implementation hours and human effort are unknown. Allow another
 2–4 active hours for M2 including real CPU runs and review, subject to
 measured packet latency. Next integrate locally and begin T10.1.
+
+### Local M1 integration and T10.1 · Model client
+
+Fast-forwarded `codex/t09-single-choice-planning` to local main at
+`fe5552a46e4e2306670c5317699a0b20c6dfd8ed`. On clean main
+`pytest tests/unit/test_planner.py tests/unit/test_order_validation.py tests/acceptance/test_m1_pipeline.py -q --tb=short`
+passed 87 in 66.72 s. `python -m scripts.check_artifacts` and
+`git diff --check` passed. Started `codex/t10-model-adapter` there.
+
+`pytest tests/unit/test_model_contracts.py tests/integration/test_model_adapter.py -q --tb=short -x`
+first failed on the missing module. With a scripted client and mock HTTP,
+56 passed. Three new launcher/probe tests failed before implementation,
+then 59 passed. The real backend warned about default cross-origin access.
+The new `-k local_launcher` initially failed. Locked it to same origin
+and disabled the UI. All 60 passed. `pytest tests/unit/test_settings.py tests/unit/test_identity_contracts.py tests/unit/test_behavior.py tests/acceptance/test_m1_pipeline.py -q --tb=short`
+passed 132. Ruff lint, format check (88 files) and diff check passed.
+
+The [local server and probe commands](model-endpoint.md) ran twice with
+the hash-checked Qwen model. After the CORS change, the positive probe
+returned true in 703.85 ms (59 calculated and reported input tokens,
+13 output). An intentional local schema rejection after the real call
+exhausted exactly one repair (129/12 tokens across two attempts).
+The 0.1 s fault injection reached three real dispatches, two retries,
+177 calculated inputs and unknown provider counts. Stopped both server
+instances and confirmed clean exit. No inference quality claim here.
+Next T10.2, evidence-bound adapters and missing-context handling.
 
 ## Historical record through T07 implementation
 
