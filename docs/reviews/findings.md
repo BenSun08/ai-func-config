@@ -154,3 +154,16 @@ traces. T15 resource measurement will report actual use and its scope.
 The eight confirmed rows and the two additional safety checks are
 **FIXED_AND_VERIFIED** in focused and affected tests. Cumulative independent
 approval is still required.
+
+### Draft, experiment and operating boundary
+
+| Confirmed ID and severity | Location and trigger | Repair and regression |
+| --- | --- | --- |
+| I06 / INT-02 P2 | pipeline.py 31–38,90–118,160–201. Another plan could appear with the original decision's eligibility. | Check the validated plan digest and cross-file identities and data before rendering or writing. Regenerate the manifest and Markdown during file verification. `draft_splice`, `rewritten_example`. |
+| I09 / INT-03 P2 | evals/runners/ablate_retrieval.py 36–46,225–278 and scripts/check_artifacts.py 65–92. Wrong choices, conflicts, incomplete search or fixed-arm model calls passed when the outer digest was refreshed. | Recompute reference and signed-score judgments and verify settings, candidate IDs and usage independently. `falsified_paired_result`. |
+| I10 P3 / INT-07 P2 | cli.py 97–115. Disk exhaustion during write returned invalid-input code 2. | Treat storage failure as operational exit 3, retaining redaction and no partial output. `storage_failure`. |
+
+These three rows are **FIXED_AND_VERIFIED** in the T09 suite. The M1
+review's exit-code severity takes precedence because §5.5 specifies it.
+The initial 10 and 8 findings represent 11 distinct confirmed problems.
+No gold answer changed. Independent review of the repaired code follows.

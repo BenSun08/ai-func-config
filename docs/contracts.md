@@ -562,3 +562,13 @@ reconstructs the pool from the pinned row trace. Every diagnostic branch
 carries `REPLAY_ONLY` and cannot authorize approval. The CLI exposes only
 normal, family-completing discovery. Score-only choices live in the offline
 runner and never enter a decision payload.
+
+### M1 draft binding
+
+`run_pipeline` returns a frozen `Draft` with the validated plan's digest.
+`markdown` and `write_draft` check its order content, discovery, preparation,
+decision selections, facts, assessments, issues and validation binding.
+A digest confirms consistency with its trusted producer. To verify the
+underlying engineering claim, resolve the original order and knowledge and
+run independent validation again. A received directory cannot establish its
+own authenticity.

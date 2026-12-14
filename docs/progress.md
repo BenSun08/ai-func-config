@@ -17,7 +17,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
-| M1 | T09 planning after T01–T08 | CHANGES_REQUESTED | Initial T09 and cross-feature M1 findings at 58bacfb. Artifact and CLI repairs next. |
+| M1 | T09 planning after T01–T08 | IN_REVIEW | Repairs after 58bacfb. Cumulative T09 and M1 re-review next. |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
@@ -369,6 +369,25 @@ the start of repairs and does not certify them. See [the findings](reviews/findi
 passed 307. Ruff lint and formatting plus `git diff --check` passed.
 Next close the draft consistency, experiment and exit-code findings before
 the cumulative re-review.
+
+### T09 and M1 · Repair output validation and comparison integrity
+
+The draft and recorded experiment tests
+`pytest tests/acceptance/test_m1_pipeline.py -q --tb=short -k 'splice or rewritten or falsified or incomplete_comparison'`
+failed 11 then passed 11. `-k storage_failure` reproduced exit 2 on ENOSPC.
+The CLI now returns 3 on output failures and verifies the draft before
+writing. `-k 'storage_failure or splice or rewritten or native_files'` passed
+11. `-k 'paired_smoke or E01' -x` passed 3. `pytest tests/unit/test_planner.py tests/unit/test_order_validation.py tests/acceptance/test_m1_pipeline.py -q --tb=short`
+passed 76. Ruff checks (79 formatted), artifact and diff checks passed.
+
+Reran `python -m evals.runners.ablate_retrieval --split dev --output runtime/persistent-m1/review-1/paired`
+and the §5.5 E01 command with fresh output `runtime/persistent-m1/review-1/E01`.
+`diff -qr` found no draft differences. All four case files agreed outside
+elapsed time. Replaced the measurements and manifest with the verified rerun.
+Other tests were running concurrently, so elapsed values do not establish
+a throughput ranking. `python -m scripts.check_artifacts` passed again.
+Next cumulative independent T09 and M1 reviews and the full regression and
+milestone checks on the repaired candidate.
 
 ## Historical record through T07 implementation
 

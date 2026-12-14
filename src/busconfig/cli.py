@@ -94,10 +94,6 @@ def _run(args) -> int:
                 max_nodes=settings.search_max_nodes, timeout_seconds=settings.search_timeout_seconds
             ),
         )
-        result = write_draft(draft, args.output)
-    except FileExistsError:
-        print("Choose a new output directory.", file=sys.stderr)
-        return 3
     except (
         OSError,
         ValueError,
@@ -113,6 +109,17 @@ def _run(args) -> int:
             file=sys.stderr,
         )
         return 2
+    try:
+        result = write_draft(draft, args.output)
+    except FileExistsError:
+        print("Choose a new output directory.", file=sys.stderr)
+        return 3
+    except (OSError, ValueError):
+        print(
+            "Cannot write the verified draft. Check the output directory and storage.",
+            file=sys.stderr,
+        )
+        return 3
     print(json.dumps(result, ensure_ascii=False))
     return 0
 

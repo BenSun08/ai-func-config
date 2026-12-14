@@ -250,3 +250,112 @@ def test_paired_smoke_uses_identical_hits_and_reports_real_abstentions(
                 validate_pair(broken)
     assert (tmp_path / "report" / "summary.md").is_file()
     assert read(tmp_path / "report", "manifest")["default_policy"] == "function"
+
+
+@pytest.fixture(scope="module")
+def sources(load_case, release):
+    from busconfig.pipeline import run_pipeline
+
+    return tuple(run_pipeline(load_case(n), release) for n in ("complete", "E01"))
+
+
+@pytest.mark.parametrize("part", ["plan", "discovery", "preparation", "order"])
+def test_draft_splice_is_rejected_before_display_or_writing(sources, tmp_path, part):
+    from dataclasses import replace
+
+    from busconfig.pipeline import markdown, write_draft
+
+    complete, other = sources
+    data = getattr(other, part)
+    if part == "plan":
+        data = complete.plan.model_copy(update={"selections": {"F-LEVEL": "LEVEL-B.1"}})
+    mixed = replace(complete, **{part: data})
+    with pytest.raises(ValueError, match="draft"):
+        write_draft(mixed, tmp_path / "mixed")
+    assert not (tmp_path / "mixed").exists()
+    with pytest.raises(ValueError, match="draft"):
+        markdown(mixed)
+
+
+def replace_record(folder, key, change):
+    record = read(folder, key)
+    change(record)
+    data = json.dumps(record, ensure_ascii=False).encode()
+    (folder / (key + ".json")).write_bytes(data)
+    manifest = read(folder, "manifest")
+    manifest["files"][key + ".json"] = "sha256:" + hashlib.sha256(data).hexdigest()
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+
+
+def test_rewritten_example_fails_even_if_outer_digest_is_refreshed(tmp_path):
+    import shutil
+
+    from scripts.check_artifacts import verify_example
+
+    src = Path(__file__).resolve().parents[2] / "docs/examples/m1/E01"
+    folder = tmp_path / "copy"
+    shutil.copytree(src, folder)
+    replace_record(folder, "plan", lambda p: p["selections"].update({"F-LEVEL": "LEVEL-D.1"}))
+    with pytest.raises(ValueError):
+        verify_example(folder)
+
+
+@pytest.mark.parametrize("edit", ["wrong", "calls", "conflict", "incomplete", "score", "pins"])
+def test_falsified_paired_result_is_rejected(tmp_path, release, edit):
+    import shutil
+
+    from evals.runners.ablate_retrieval import validate_pair
+    from scripts.check_artifacts import verify_smoke
+
+    folder = tmp_path / "report"
+    shutil.copytree(Path(__file__).resolve().parents[2] / "evals/reports/m1", folder)
+
+    def alter(record):
+        row = record["discovery"]["row"]
+        if edit == "wrong":
+            row["selections"]["F-LEVEL"] = "LEVEL-B.1"
+        elif edit == "calls":
+            record["fixed"]["checked"]["resources"]["model_calls"] = 5
+        elif edit == "conflict":
+            row["issues"].append("SOURCE_CONFLICT")
+        elif edit == "incomplete":
+            row["search_complete"] = False
+        elif edit == "score":
+            record["fixed"]["score_only"]["scores"]["LEVEL-A.1"] = -1
+        else:
+            record["manifest"]["search_budget"]["max_nodes"] = 2
+
+    replace_record(folder, "E01", alter)
+    with pytest.raises(ValueError):
+        validate_pair(read(folder, "E01"))
+    with pytest.raises(ValueError):
+        verify_smoke(folder, release.snapshot_id)
+
+
+def test_draft_storage_failure_has_operational_exit_code(
+    native_bundle, published, tmp_path, monkeypatch, capsys
+):
+    import errno
+
+    from busconfig import cli, pipeline
+
+    def full(*args, **kwargs):
+        raise OSError(errno.ENOSPC, "untrusted path details")
+
+    monkeypatch.setattr(pipeline, "write_draft", full)
+    code = cli.main(
+        [
+            "run",
+            "--order",
+            str(native_bundle / "orders/E01"),
+            "--knowledge",
+            str(published),
+            "--model",
+            "disabled",
+            "--output",
+            str(tmp_path / "output"),
+        ]
+    )
+    diagnostic = capsys.readouterr().err
+    assert code == 3 and "output" in diagnostic
+    assert "untrusted path details" not in diagnostic and not (tmp_path / "output").exists()

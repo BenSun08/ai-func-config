@@ -33,8 +33,24 @@ def _json(value):
     return json.loads(canonical_json(value))
 
 
-def _matches(case, choices, issues, assessment):
+def _matches(case, choices, issues, assessment, complete, fixed):
     target = case.outcome
+    allowed = {"DEMAND_UNDETERMINED", *case.expected_issues}
+    if target.kind == "abstain":
+        allowed.update(("MISSING_REQUIRED_SELECTION", "INCOMPLETE_SELECTION"))
+    if fixed:
+        allowed.update(
+            (
+                "REPLAY_ONLY",
+                "INCOMPLETE_CANDIDATE_POOL",
+                "INCOMPLETE_PREPARATION",
+                "INCOMPLETE_SELECTION",
+            )
+        )
+    if not set(issues) <= allowed or (
+        complete is not True and not (fixed and "INCOMPLETE_CANDIDATE_POOL" in issues)
+    ):
+        return False
     if not set(case.expected_issues) <= set(issues):
         return False
     if target.kind == "select":
@@ -98,7 +114,14 @@ def _checked(case, order, trace, preparation, plan, report, start):
         selections=choices,
         issues=issues,
         approval_eligible=report.approval_eligible,
-        matches_reference=_matches(case, choices, issues, assessments),
+        matches_reference=_matches(
+            case,
+            choices,
+            issues,
+            assessments,
+            plan.search.complete,
+            plan.candidate_pool is not None,
+        ),
         search_complete=plan.search.complete,
         preparation_hash=preparation.preparation_hash,
         report_hash=report.report_hash,
@@ -222,10 +245,68 @@ def paired_case(case, order, knowledge, limit):
     return record
 
 
+def _check_result(case, output, *, fixed=False):
+    resources = output["resources"]
+    if (
+        any(
+            type(resources[name]) is not int or resources[name] != 0
+            for name in (
+                "model_calls",
+                "total_input_tokens",
+                "total_output_tokens",
+                "peak_input_tokens",
+                "splits",
+                "service_cost",
+            )
+        )
+        or set(output["checks"]) != set(output["checked_ids"])
+        or not set(output["selections"].values()) <= set(output["checked_ids"])
+        or output["approval_eligible"] is not False
+        or output["matches_reference"]
+        is not _matches(
+            case,
+            output["selections"],
+            output["issues"],
+            output["assessments"],
+            output["search_complete"],
+            fixed,
+        )
+    ):
+        raise ValueError("Incorrect reference comparison, check scope or usage")
+    for ref, rows in output["checks"].items():
+        if any(c["config_revision_id"] != ref for c in rows):
+            raise ValueError("Mismatched local check owner")
+
+
+def _expected_smoke(manifest):
+    case = next((c for c in build_anchor_suite().cases if c.case_id == manifest["case_id"]), None)
+    if case is None or case.case_id not in SMOKE or case.split_id != "development":
+        raise ValueError("Unknown development case")
+    expected = dict(
+        schema_version="1.0",
+        family=case.family_id,
+        split=case.split_id,
+        reference_hash=canonical_hash(case),
+        parser_version=PARSER_VERSION,
+        weights={"match": 1, "mismatch": -1, "unknown": 0},
+        row_limit=SMOKE_LIMITS[case.family_id],
+        planner_version="bounded-selection-v1",
+        comparator_version=FIELD_VERSION,
+        validator_version=VALIDATOR_VERSION,
+        search_budget=SearchBudget().model_dump(),
+        preparation_limit=500,
+        cache="off",
+    )
+    if canonical_hash(expected) != canonical_hash({k: manifest[k] for k in expected}):
+        raise ValueError("Changed reference or protocol settings")
+    return case
+
+
 def validate_pair(record):
     """Fail closed on missing policies, changed pins, differing hits or an expanded replay."""
     try:
         manifest = record["manifest"]
+        case = _expected_smoke(manifest)
         discovery = record["discovery"]
         if (
             record["case_id"] != manifest["case_id"]
@@ -235,10 +316,14 @@ def validate_pair(record):
         ):
             raise ValueError("Unpaired experiment")
         for policy, output in discovery.items():
+            _check_result(case, output)
             doc = record["traces"][policy]
             trace = DiscoveryTrace.model_validate_json(canonical_json(doc))
             if (
                 trace.policy != policy
+                or trace.order_snapshot_id != manifest["order_snapshot_id"]
+                or trace.index_version != manifest["index"]
+                or trace.scoring_version != manifest["scoring"]
                 or output["policy"] != policy
                 or canonical_hash(trace) != output["trace_hash"]
                 or canonical_hash(trace.queries) != output["row_hit_hash"]
@@ -257,9 +342,19 @@ def validate_pair(record):
             raise ValueError("Unpinned row artifact")
         checked = record["fixed"]["checked"]
         score = record["fixed"]["score_only"]
+        _check_result(case, checked, fixed=True)
+        trace = DiscoveryTrace.model_validate_json(canonical_json(record["traces"]["row"]))
+        replayed = score_only(trace, case)
+        replayed.pop("elapsed_ms")
+        if canonical_hash({k: score[k] for k in replayed}) != canonical_hash(replayed):
+            raise ValueError("Incorrect signed-score replay")
         if (
             not set(checked["checks"]) <= set(row["raw_ids"])
             or checked["approval_eligible"]
+            or checked["policy"] != "row"
+            or checked["raw_ids"] != row["raw_ids"]
+            or checked["expanded_ids"] != row["expanded_ids"]
+            or checked["missing_ids"] != sorted(set(row["checked_ids"]) - set(row["raw_ids"]))
             or checked["trace_hash"] != row["trace_hash"]
             or checked["missing_ids"] != score["missing_ids"]
             or "REPLAY_ONLY" not in checked["issues"]

@@ -36,6 +36,32 @@ class Draft:
     plan: SelectionPlan
     decision: DecisionRevision
     validation: ValidationReport
+    validated_plan_hash: str
+
+    def check_binding(self):
+        validate_report_binding(self.decision, self.validation)
+        data = self.decision.payload
+        trace, prep, plan = self.discovery, self.preparation, self.plan
+        if (
+            self.validated_plan_hash != canonical_hash(plan)
+            or data.order_snapshot_id != self.order.order_snapshot_id
+            or data.knowledge_snapshot_id != trace.knowledge_snapshot_id
+            or trace.order_snapshot_id != data.order_snapshot_id
+            or trace.order_content_hash != canonical_hash(self.order)
+            or prep.discovery_hash != canonical_hash(trace)
+            or prep.order_content_hash != trace.order_content_hash
+            or prep.preparation_hash != plan.preparation_hash
+            or plan.order_content_hash != prep.order_content_hash
+            or plan.knowledge_hash != prep.knowledge_hash
+            or plan.candidate_pool is not None
+            or (plan.discovery_policy, plan.row_limit, plan.preparation_limit)
+            != (trace.policy, trace.row_limit, prep.limit)
+            or data.selections != plan.selections
+            or data.assessments != tuple(sorted(plan.assessments, key=lambda a: a.function_id))
+            or data.issues != tuple(sorted(plan.issues, key=lambda i: i.issue_id))
+            or data.facts != tuple(sorted(self.order.facts, key=lambda f: f.fact_id))
+        ):
+            raise ValueError("The draft artifacts do not describe one verified decision")
 
 
 def load_release(directory: Path, expected_id: str | None = None):
@@ -78,7 +104,7 @@ def run_pipeline(
     )
     report = validate_order(order, plan, knowledge, decision=decision)
     validate_report_binding(decision, report)
-    return Draft(order, discovery, preparation, plan, decision, report)
+    return Draft(order, discovery, preparation, plan, decision, report, canonical_hash(plan))
 
 
 def _text(value):
@@ -88,6 +114,7 @@ def _text(value):
 
 
 def markdown(draft):
+    draft.check_binding()
     report = draft.validation
     order = draft.order
     plan = draft.plan
@@ -158,7 +185,7 @@ def markdown(draft):
 
 
 def write_draft(draft: Draft, destination: Path):
-    validate_report_binding(draft.decision, draft.validation)
+    rendered = markdown(draft).encode()
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("Choose a new output directory")
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -173,7 +200,7 @@ def write_draft(draft: Draft, destination: Path):
 
         for key in ("order", "discovery", "preparation", "plan", "decision", "validation"):
             write(key + ".json", canonical_json(getattr(draft, key)) + b"\n")
-        write("draft.md", markdown(draft).encode())
+        write("draft.md", rendered)
         run_id = order_id(
             "RUN",
             "offline-v1",

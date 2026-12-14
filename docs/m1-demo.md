@@ -60,3 +60,10 @@ Worker leases use independent live attempt tokens. The CLI honors positive
 `BUSCONFIG_PREPARATION_LIMIT`, `BUSCONFIG_SEARCH_MAX_NODES` and
 `BUSCONFIG_SEARCH_TIMEOUT_SECONDS`. A limited search cannot certify a
 complete decision.
+
+The renderer checks the plan, evidence trace, preparation, decision and
+validation together before it creates the output. If a destination is
+already in use or writing fails, the process returns 3. Choose a fresh
+directory and verify write access and space. The diagnostic omits raw
+storage exception text. `uv run python -m scripts.check_artifacts` also
+checks the archived demonstration and regenerates its visible draft.

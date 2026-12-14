@@ -13,9 +13,9 @@ shares the raw shortlist and cannot issue an approval.
 
 ## Measured results
 
-- Row matched 4/4 reference outcomes in 2.229 seconds across these orders.
-- Function matched 4/4 reference outcomes in 2.120 seconds across these orders.
-- Hybrid matched 4/4 reference outcomes in 2.133 seconds across these orders.
+- Row matched 4/4 reference outcomes in 4.884 seconds across these orders.
+- Function matched 4/4 reference outcomes in 4.607 seconds across these orders.
+- Hybrid matched 4/4 reference outcomes in 5.276 seconds across these orders.
 - Score-only replay proposed a wrong choice on 1/4 orders and missed 1/2 required abstentions.
 
 The three-table shelf control loses its compatible revision at cutoff one.

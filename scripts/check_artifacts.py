@@ -3,14 +3,22 @@
 import hashlib
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from busconfig.domain.contracts import AssessmentPreparation, DecisionRevision, ValidationReport
+from busconfig.domain.contracts import (
+    AssessmentPreparation,
+    DecisionRevision,
+    LinkedOrder,
+    SelectionPlan,
+    ValidationReport,
+)
 from busconfig.domain.invariants import validate_report_binding
 from busconfig.domain.serialization import (
     canonical_hash,
     canonical_json,
     reject_duplicate_json_keys,
 )
+from busconfig.pipeline import Draft, write_draft
 from busconfig.retrieval.candidates import DiscoveryTrace
 from evals.runners.ablate_retrieval import SMOKE, score_only, validate_pair
 from evals.types import build_anchor_suite
@@ -53,6 +61,13 @@ def verify_example(folder):
     validate_report_binding(d, report)
     p = AssessmentPreparation.model_validate_json((folder / "preparation.json").read_bytes())
     trace = DiscoveryTrace.model_validate_json((folder / "discovery.json").read_bytes())
+    order = LinkedOrder.model_validate_json((folder / "order.json").read_bytes())
+    plan = SelectionPlan.model_validate_json((folder / "plan.json").read_bytes())
+    draft = Draft(order, trace, p, plan, d, report, canonical_hash(plan))
+    with TemporaryDirectory() as directory:
+        replay = write_draft(draft, Path(directory) / "draft")
+        if replay != m:
+            raise ValueError("Unexpected example metadata, rendering or decision bindings")
     if (
         dict(d.payload.selections) != {"F-LEVEL": "LEVEL-A.1"}
         or report.approval_eligible

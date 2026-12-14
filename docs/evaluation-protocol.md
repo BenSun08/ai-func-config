@@ -45,3 +45,12 @@ without native authoring or order parsing. The replay times start after
 serialization. No model cost was incurred. Active human review seconds
 and corrections are unknown. Keep function discovery as the baseline.
 T15 owns the separately frozen adoption experiment and untouched test set.
+
+A smoke success is recomputed from the independent choices and issue codes.
+A full checked run must complete its search. Only the declared unrelated
+applicability questions and expected abstention diagnostics are permitted.
+The frozen branch may carry missing-pool diagnostics and still match an
+individual choice. It remains ineligible for approval. File verification
+checks the policy inventory, order pins, reference and budget, checked
+candidate set, signed scores and zero model usage. The native acceptance
+rerun compares every field other than measured elapsed milliseconds.
