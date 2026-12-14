@@ -130,3 +130,21 @@ Run `uv run pytest tests/acceptance/test_anchor_integrity.py -q` for the
 reference integrity checks. Offline callers can load the hand-authored cases
 with `from evals.types import build_anchor_suite`. The loader reads the
 reference file without invoking retrieval, scoring or planning.
+
+## Reviewed demo bundle
+
+Use fresh output directories in the following example.
+
+```sh
+uv run python -m synthetic.renderers.demo --output runtime/demo
+uv run busconfig knowledge compile --input runtime/demo/knowledge --output runtime/knowledge --publish
+```
+
+The demo preserves all original order workbook bytes. It adds a separate
+engineering review to the knowledge inputs, supplies the complete typed
+Mica field index, and authors FOLLOW.1 and the RELAY.1 trace from the
+input-only world. The original T05 example with its smaller review sample
+and other bench rules remains a separate historical release. The demo
+manifest records file hashes and distinct review revisions. The renderer
+refuses to replace an existing directory. The `--publish` flag creates a
+local validated knowledge artifact. It sends no data to a service.

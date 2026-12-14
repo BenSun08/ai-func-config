@@ -833,7 +833,7 @@ class AttributeSpec(DomainModel):
     unit: Nonblank | None = None
     domain: tuple[Nonblank, ...] | None = None
     comparison_operator: Literal[
-        "EQ", "SET_CONTAINS", "SET_EQUALS", "RANGE_WITHIN", "SEQUENCE_EQUALS"
+        "EQ", "ONE_OF", "SET_CONTAINS", "SET_EQUALS", "RANGE_WITHIN", "SEQUENCE_EQUALS"
     ] = "EQ"
     decision_role: DecisionRole = "REQUIRED_CONDITION"
     applies_when: Predicate | None = None
@@ -871,6 +871,11 @@ class ConfigRevision(DomainModel):
     source_block_ids: tuple[SourceBlockId, ...]
     conditions: tuple[AttributeSpec, ...] = Field(default=(), exclude_if=lambda v: not v)
     formal_behavior: BehaviorSpec | None = Field(default=None, exclude_if=lambda v: v is None)
+    parent_block_ids: tuple[SourceBlockId, ...] = Field(default=(), exclude_if=lambda v: not v)
+
+    @property
+    def definition_ids(self) -> set[str]:
+        return set(self.source_block_ids) | set(self.parent_block_ids)
 
 
 class RuleRevision(DomainModel):
@@ -1553,6 +1558,10 @@ class CandidateSet(VersionedModel):
             validate_source_ids(
                 [source.document], [source.function_heading, *source.function_preamble, *blocks]
             )
+            if revision.parent_block_ids and revision.parent_block_ids != tuple(
+                b.block_id for b in source.function_preamble
+            ):
+                raise ValueError("Candidate parent material differs from the released revision")
             if any(b.effective_status != "CURRENT" for b in source.function_preamble):
                 raise ValueError("Candidate parent material is not effective")
         # Bind the retrieved content as well as the context. Consumer replay against the

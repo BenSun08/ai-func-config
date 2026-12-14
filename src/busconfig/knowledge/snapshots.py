@@ -45,6 +45,7 @@ from busconfig.knowledge.compositions import (
     compile_compositions,
     validated_compositions,
 )
+from busconfig.knowledge.engineering import EngineeringReview, enrich_catalog
 from busconfig.knowledge.rule_contracts import PathType, RuleSet
 from busconfig.knowledge.rules import COLUMNS as RULE_COLUMNS
 from busconfig.knowledge.rules import compile_rules, known_rule_conflicts
@@ -68,6 +69,7 @@ class ReleaseMembership(DomainModel):
 
 
 class KnowledgeInputs(VersionedModel):
+    engineering: EngineeringReview | None = Field(default=None, exclude_if=lambda v: v is None)
     library: SourceDocument
     attributes: SourceDocument
     experience: SourceDocument
@@ -166,7 +168,9 @@ class SnapshotCompilation(KnowledgeCompilation):
             raise ValueError("KNOWLEDGE_SOURCE_MISMATCH")
         functions = _function_ids(contents.profile)
         eligible = _eligible_units(inputs, contents.profile, library)
-        configs = _catalog(library, attributes, eligible)
+        configs = enrich_catalog(
+            inputs.engineering, library, _catalog(library, attributes, eligible)
+        )
         _validate_sources(inputs, library, attributes, rules)
         if any(
             b.block_id != source_block_id(inputs.library, b.locator) for b in library.source_blocks
@@ -405,6 +409,10 @@ def compile_knowledge(
         except errors as exc:
             failed("ATTRIBUTE_IMPORT_INVALID", inputs.attributes.original_path, exc)
         configs = _catalog(library, attributes, eligible)
+        try:
+            configs = enrich_catalog(inputs.engineering, library, configs)
+        except errors as exc:
+            failed("ENGINEERING_REVIEW_INVALID", inputs.library.original_path, exc)
         owners = {c.config_revision_id: c.function_id for c in configs}
         try:
             rules = compile_rules(

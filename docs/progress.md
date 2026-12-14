@@ -16,8 +16,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
-| M1 | T08 checks after T05–T07 | VERIFIED | Through 7d0994c, R01–21 closed. Verify the local fast-forward. |
-| M1 | T09 planning after T01–T08 | TODO | T09.1 preparation and native handoff |
+| M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
+| M1 | T09 planning after T01–T08 | IN_PROGRESS | T09.1 native prerequisites, then preparation. |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
@@ -201,6 +201,37 @@ All 21 findings are FIXED_AND_VERIFIED. The [review record](reviews/findings.md#
 distinguishes the independent checks from the 590-test integrating run.
 Only documentation changed after the last code review. Next fast-forward
 and verify on local main, then start the native prerequisite for T09.1.
+
+### T08 merged · T09.1 planning
+
+Local main advanced from `3afb549` to `6df2fd4`. Verified the merged HEAD with
+`pytest tests/unit/test_{candidate_validation,behavior,composition,rules,retrieval}.py -q --tb=short`
+(206 passed), Ruff check, diff check and clean status. Created
+`codex/t09-single-choice-planning` at that SHA. T09.1 starts with two bounded
+prerequisites. First compile a separate reviewed Mica bundle and verify
+attribute coverage and native proof of behavior. Then interpret the
+remaining registered phrases, columns and reviewed aliases from the native
+orders. Keep the original artifacts independently reproducible. Next integrate
+discovery, checks, composition allocations and potential dependencies.
+T09.2 owns bounded search. T09.3 owns independent validation, CLI, the paired
+replay and M1 acceptance. Follow the named tests in plan §6 and gates in §8.
+
+### T09.1a · Reviewed native demo
+
+First `pytest tests/integration/test_native_demo.py -q --tb=short -x`
+failed on the missing renderer. All 8 passed after implementation, including
+two independent renders, legacy byte equality, release replay and corrupt
+review probes. `pytest tests/unit/test_candidate_validation.py -q --tb=short -k one_of`
+failed 3 of 8 before implementing enum permission and passed all 8 after it.
+Repeated the demo tests. `pytest tests/unit/test_{candidate_validation,behavior,composition,knowledge_compiler,rules,retrieval}.py tests/integration/test_knowledge_release.py tests/acceptance/test_anchor_integrity.py -q --tb=short`
+passed 342. Ruff check, format check (60 files) and diff check passed.
+
+`python -m synthetic.renderers.demo --output runtime/persistent-m1/demo`,
+`busconfig knowledge compile --input runtime/persistent-m1/demo/knowledge --output runtime/persistent-m1/knowledge --publish`
+and a Python `load_published_snapshot` check produced the same local ID
+`sha256:7ccb3f0bf3578ff469bef96a87bf3629f0e8f5108273eefe5ed1762e1478df4d`.
+13 eligible revisions, 10 workbook definitions and 30 body-linked assertions.
+Next T09.1b, exact order-side semantics and aliases before planning.
 
 ## Historical record through T07 implementation
 

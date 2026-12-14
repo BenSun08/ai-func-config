@@ -279,3 +279,29 @@ The authoring fields for the domain, assumptions, allocation and native sources
 remain mandatory. Template prose alone preserves the review record and cannot
 prove an executable result. Inputs and outputs are named separately. A missing
 participant formalization or port leaves the joint check open.
+
+## Reviewed engineering supplement
+
+The inherited example release remains loadable without extra fields. The
+[operational Mica example](synthetic-data.md#reviewed-demo-bundle) supplies
+an optional `engineering` record in `knowledge-inputs.json`. It names the
+exact DOCX hash, review source and reviewer, and accounts for each eligible
+revision once. Each reviewed Boolean interpretation of prose, typed port
+and finite behavior cites the full effective source text by block ID.
+Only the revision body and its own function preamble are eligible. Adding
+a Boolean interpretation cannot replace a normalized workbook entry.
+The compiler and published-snapshot loader repeat the projection and
+membership checks. A changed source, mismatched owner or missing revision
+requires a new review.
+
+The reviewed enumeration operator `ONE_OF` accepts a single registered
+option or a nonempty distinct list of registered options on the order side.
+A candidate supplies one member. Unknown members leave an open question.
+The Mica counter supports an order allowing either local or announced
+operation. Feasibility may narrow that choice.
+
+The demo's CALL-EDGE interpretation covers the released one-press bench
+trace from idle. It proves a single count with no retrigger while held
+on that trace. It does not model arithmetic accumulation over arbitrary
+sequences. Approval of the fictional review record is a synthetic input,
+not authentication of an actual reviewer.

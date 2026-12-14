@@ -128,7 +128,7 @@ def _within_budget(template):
 
 def _port(candidate, name, direction):
     ports = [p for p in candidate.ports if p.name == name and p.direction == direction]
-    if len(ports) != 1 or not set(ports[0].evidence_ids) <= set(candidate.source_block_ids):
+    if len(ports) != 1 or not set(ports[0].evidence_ids) <= candidate.definition_ids:
         return None
     return ports[0]
 
@@ -242,7 +242,7 @@ def _rules(template, selected):
             not spec
             or spec.unsupported
             or spec.mode != "EXACT_WITHIN_DOMAIN"
-            or not set(spec.evidence_ids) <= set(c.source_block_ids)
+            or not set(spec.evidence_ids) <= c.definition_ids
         ):
             raise _Unknown("Unsupported or unbound participant behavior")
         _validate_timers(spec, spec)
@@ -406,7 +406,7 @@ def verify_composition(
     requirements = matching_requirements(template, order)
     refs = {template.template_revision_id}
     refs.update(ref for r in requirements for ref in r.source_assertion_ids)
-    refs.update(ref for c in selected.values() for ref in c.source_block_ids)
+    refs.update(ref for c in selected.values() for ref in c.definition_ids)
     checks = ()
     unknowns = ()
     example = None

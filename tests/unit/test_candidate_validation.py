@@ -687,3 +687,33 @@ def test_human_origin_cannot_replace_native_proof(tmp_path):
     result = check_candidate(ctx, candidate)
     assert not result.eligible and field(result, "pin").outcome == "UNKNOWN"
     assert any(i.code == "SOURCE_REPLAY_MISMATCH" for i in result.issues)
+
+
+@pytest.mark.parametrize(
+    "options,actual,outcome",
+    [
+        (["local", "announced"], "announced", "PASS"),
+        (["local"], "announced", "FAIL"),
+        ("local", "local", "PASS"),
+        ([], "local", "UNKNOWN"),
+        (["local", "other"], "local", "UNKNOWN"),
+        (["local", "local"], "local", "UNKNOWN"),
+        ([False], "local", "UNKNOWN"),
+        (["local"], "unlisted", "UNKNOWN"),
+    ],
+)
+def test_one_of_is_a_reviewed_enum_choice(tmp_path, options, actual, outcome):
+    record = assess(
+        tmp_path,
+        {"mode": options},
+        {"mode": actual},
+        definitions={
+            "mode": {
+                "value_type": "ENUM",
+                "domain": ("local", "announced"),
+                "comparison_operator": "ONE_OF",
+            }
+        },
+    )
+    assert field(record, "mode").outcome == outcome
+    assert record.eligible == (outcome == "PASS")

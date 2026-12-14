@@ -433,3 +433,13 @@ Legacy checks with no method retain their named comparator. An independent
 required pass with evidence is necessary before applying preferences. Keep
 preference and display differences in review reports without counting those
 as failed hard conditions. A model method cannot supply the required pass.
+
+## Reviewed engineering material
+
+`KnowledgeInputs.engineering` optionally binds a complete reviewed revision
+list to the library hash. `ConfigRevision.parent_block_ids` identifies
+effective parent material separately from `source_block_ids`. The
+`definition_ids` union is used by evidence checks. Both formal behavior
+and each port retain their own citations. Legacy snapshots omit the new
+fields. The [authoring contract](knowledge-authoring.md#reviewed-engineering-supplement)
+also defines `ONE_OF` on an enumerated property.

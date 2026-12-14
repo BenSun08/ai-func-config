@@ -1,5 +1,19 @@
 # Implementation decisions
 
+## T09.1 native prerequisites — 2026-12-15
+
+- Keep the original demonstration release readable and reproducible. Its
+  reviewed workbook covers only a subset of native fields. A separate
+  demo generates a new workbook and a review bound to the exact library.
+  This preserves the original release hash and prevents implicit promotion
+  of arbitrary unreviewed prose.
+- Give prose interpretations and formal driver rules their own cited
+  source blocks. A parent definition may govern multiple configurations.
+  Retain its evidence separately to avoid changing native body boundaries.
+- An order may permit several declared enum values. ONE_OF compares that
+  permission with one offered value. This lets dependency constraints
+  resolve local ambiguity without introducing candidate preferences.
+
 ## T08 review — 2026-12-15
 
 - Repeat native ledger projection before comparison. Validating only

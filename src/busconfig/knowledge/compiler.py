@@ -39,7 +39,7 @@ TYPES = {
     "BOOLEAN": {"EQ"},
     "INTEGER": {"EQ", "RANGE_WITHIN"},
     "DECIMAL": {"EQ", "RANGE_WITHIN"},
-    "ENUM": {"EQ"},
+    "ENUM": {"EQ", "ONE_OF"},
     "STRING_ID": {"EQ"},
     "ORDERED_SEQUENCE": {"SEQUENCE_EQUALS"},
     "SET": {"SET_EQUALS", "SET_CONTAINS"},

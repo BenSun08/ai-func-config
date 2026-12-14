@@ -65,6 +65,17 @@ def _compare(spec, pair):
         return None, "UNIT_UNRESOLVED"
     if kind == "BEHAVIOR_REFERENCE":
         return None, "BEHAVIOR_REQUIRES_VERIFICATION"
+    if kind == "ENUM" and operator == "ONE_OF":
+        options = (left,) if isinstance(left, str) else left
+        if (
+            not isinstance(options, tuple)
+            or not options
+            or not spec.domain
+            or not all(type(v) is str and v in spec.domain for v in (*options, right))
+            or len(set(options)) != len(options)
+        ):
+            return None, "INVALID_CHOICE_DOMAIN"
+        return right in options, operator
     if kind in SCALARS and operator in {"EQ", "RANGE_WITHIN"}:
         scalar = SCALARS[kind]
         accepted = scalar if isinstance(scalar, tuple) else (scalar,)
@@ -167,7 +178,7 @@ def _field(observations, subject, revision, spec, missing_definition):
     elif (
         own.review_state != "CONFIRMED"
         or not own.evidence_ids
-        or not set(own.evidence_ids) <= set(revision.source_block_ids)
+        or not set(own.evidence_ids) <= revision.definition_ids
     ):
         reason = "CANDIDATE_UNVERIFIED"
     else:
@@ -235,7 +246,7 @@ def _behavior_checks(context, candidate, requirements, native, subject):
         or not domain
         or not refs
         or not refs <= native.support
-        or not set(definition.evidence_ids) <= set(candidate.source_block_ids)
+        or not set(definition.evidence_ids) <= candidate.definition_ids
         or not set(domain.evidence_ids) <= native.support | native.block_support
     ):
         for req in requirements:

@@ -1,8 +1,7 @@
 """Project effective parent paragraphs and native bodies without changing released bytes."""
 
-from collections import defaultdict
-
 from busconfig.domain.contracts import CandidateSource, ConfigRevision, KnowledgeSnapshot
+from busconfig.knowledge.engineering import parent_material
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
 
 
@@ -13,17 +12,7 @@ class LibrarySources:
         self.document = library.document if library else None
         self.blocks = {b.block_id: b for b in library.source_blocks} if library else {}
         self.units = {u.config_revision_id: u for u in library.configurations} if library else {}
-        headings = {u.function_heading_id for u in self.units.values()}
-        boundaries = {u.configuration_heading_id for u in self.units.values()}
-        self.preambles = defaultdict(list)
-        parent = None
-        for block in self.blocks.values():
-            if block.block_id in headings:
-                parent = block.block_id
-            elif block.block_id in boundaries:
-                parent = None
-            elif parent and block.effective_status == "CURRENT":
-                self.preambles[parent].append(block)
+        self.preambles = parent_material(library) if library else {}
 
     def source(self, revision: ConfigRevision) -> CandidateSource | None:
         unit = self.units.get(revision.config_revision_id)
