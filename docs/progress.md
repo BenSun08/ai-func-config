@@ -19,7 +19,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
-| M3 | T11 persistence after T09 | IN_REVIEW | DDL, locked revision writes and generation controls implemented. Await independent cumulative gate. |
+| M3 | T11 persistence after T09 | IN_REVIEW | R01–04 fixed. Repeat cumulative review and full gate. |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
@@ -818,6 +818,30 @@ preserve the original decision hash and retain historical results.
 and diff checks passed. `pytest tests/acceptance/test_m1_pipeline.py tests/unit/test_order_validation.py tests/integration/test_knowledge_release.py -q --tb=short`
 passed 84. `python -m scripts.check_artifacts` replayed the recorded
 baselines. Next cumulative T11 review, full verification and local gate.
+
+### T11 review · Durable identities
+
+Full local gate at clean `896444f` passed 1,039 tests plus artifact
+replay, Ruff and cumulative diff checks. The first review identified
+R01–04 but ended before a verdict. In an isolated archive with
+`python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_persistent_identity.py`,
+five new cases failed and same-content relocation passed. On the same
+code `pytest tests/integration/test_revision_repository.py tests/integration/test_persistent_identity.py -q --tb=short -k 'stable_configuration_owner or duplicate_selection_key or position_of_a_configuration'` failed three more.
+
+Added migration 002, preserving the applied 001 bytes.
+`pytest tests/integration/test_persistent_identity.py tests/integration/test_revision_repository.py -q --tb=short` passed 32 then 37 after explicit
+legacy upgrade, rollback, shared-subset and registration checks.
+The T11 plan command passed 22.
+`pytest tests/unit/test_identity_contracts.py tests/integration/test_knowledge_release.py tests/integration/test_native_demo.py -q --tb=short`
+passed 111. Made the CLI error-redaction test inject a diagnostic to remove
+the dependency on a particular unused local port. The separate
+`-k database_diagnostic` test passed. Only that diagnostic uses simulated
+connection failure. Corrected a blank line flagged by Ruff. Repeated `pytest tests/integration/test_repository.py tests/integration/test_concurrency.py tests/integration/test_revision_repository.py tests/integration/test_persistent_identity.py -q --tb=short` (59 passing) with a fresh schema
+per live case and `busconfig db migrate` twice on the private application
+database. Migration 002 was applied then current, SHA-256
+`3aa946f8eb02cb4b6e585e464ecf9b5a87e22aecf22e57d409d77b8b68a8bd31`. The wheel check above also found both
+checksums after installation. Ruff lint, format and diff checks passed.
+Next a fresh cumulative feature review and full regression.
 
 ## Historical record through T07 implementation
 

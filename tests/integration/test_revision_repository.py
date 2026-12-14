@@ -78,7 +78,15 @@ def test_pending_migration_is_atomic(monkeypatch):
 def test_database_diagnostic_is_private(monkeypatch, capsys):
     monkeypatch.delenv("BUSCONFIG_DATABASE_URL", raising=False)
     assert main(["db", "migrate"]) != 0
-    url = "postgresql://busconfig:private-test@127.0.0.1:1/busconfig"
+
+    # Exercise only CLI error handling, without contacting any other local service.
+    def unavailable(db):
+        from psycopg import OperationalError
+
+        raise OperationalError(f"Unavailable: {db.url}")
+
+    monkeypatch.setattr(Database, "connect", unavailable)
+    url = "postgresql://busconfig:private-test@127.0.0.1:5432/busconfig"
     monkeypatch.setenv("BUSCONFIG_DATABASE_URL", url)
     assert main(["db", "migrate"]) != 0
     assert "private-test" not in repr(Database(url))
@@ -118,7 +126,10 @@ def initial(connection, order="a"):
 def seed(connection):
     initial(connection)
     for identity, fields in (("K1", [("F", "A1"), ("F", "A2"), ("G", "B")]), ("K2", [("F", "A3")])):
-        configs = [dict(function_id=f, config_revision_id=c) for f, c in fields]
+        configs = [
+            dict(function_id=f, config_revision_id=c, configuration_id=c, revision="1")
+            for f, c in fields
+        ]
         doc = dict(snapshot_id=identity, config_revisions=configs)
         connection.execute(
             "INSERT INTO knowledge_snapshot(id, body) VALUES (%s,%s)",
@@ -257,7 +268,7 @@ def test_catalog_requires_complete_projection_and_validates_every_bulk_parent(db
     missing = dict(
         snapshot_id="K3",
         config_revisions=[
-            dict(function_id="F", config_revision_id="A1"),
+            dict(function_id="F", config_revision_id="A1", configuration_id="A1", revision="1"),
         ],
     )
     with pytest.raises(errors.CheckViolation), db.connect() as connection:
@@ -290,3 +301,51 @@ def test_stored_payload_hash_and_snapshot_pins_are_independently_checked(db):
                    VALUES ('R','a','S1',0,%s,%s,%s)""",
                 (knowledge, canonical_json(doc), digest),
             )
+
+
+def test_duplicate_selection_key_rejected_before_jsonb_projection(db):
+    import hashlib
+
+    from busconfig.domain.contracts import DecisionPayload
+
+    with db.connect() as connection:
+        seed(connection)
+    payload = DecisionPayload(
+        order_snapshot_id="S1",
+        input_generation=0,
+        knowledge_snapshot_id="K1",
+        selections={"F": "A2"},
+        facts=(),
+        assessments=(),
+        issues=(),
+        evidence_ids=(),
+        parent_revision_id=None,
+    )
+    data = canonical_json(payload).replace(b'"F":"A2"', b'"F":"A1","F":"A2"')
+    assert data.count(b'"F":') == 2
+    with pytest.raises(errors.CheckViolation), db.connect() as connection:
+        connection.execute(
+            """INSERT INTO decision_revision(id,order_id,order_snapshot_id,input_generation,
+                                             knowledge_snapshot_id,payload,payload_hash)
+               VALUES ('R','a','S1',0,'K1',%s,%s)""",
+            (data, "sha256:" + hashlib.sha256(data).hexdigest()),
+        )
+        choose(connection, "A2")
+        connection.execute("UPDATE order_root SET working_decision_revision_id='R' WHERE id='a'")
+
+
+def test_position_of_a_configuration_revision_is_unique(db):
+    with db.connect() as connection:
+        seed(connection)
+    data = dict(
+        snapshot_id="K3",
+        config_revisions=[
+            dict(function_id="F", config_revision_id="A4", configuration_id="A1", revision="1")
+        ],
+    )
+    with pytest.raises(errors.UniqueViolation), db.connect() as connection:
+        connection.execute(
+            "INSERT INTO knowledge_snapshot VALUES ('K3',%s)", (canonical_json(data),)
+        )
+        connection.execute("INSERT INTO config_revision VALUES ('A4','F')")
+        connection.execute("INSERT INTO snapshot_config VALUES ('K3','F','A4')")

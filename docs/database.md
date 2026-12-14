@@ -117,3 +117,21 @@ Run the full database checks after following the setup above.
 uv run --frozen pytest tests/integration/test_repository.py tests/integration/test_concurrency.py -q
 uv run --frozen pytest tests/integration/test_revision_repository.py -q
 ```
+
+## Durable identity registration
+
+Migration 002 checks unique JSON keys on the original UTF-8 input, including
+nested selection maps. It registers exact version bytes for each configuration
+revision, a stable function owner for each configuration and a single revision
+ID per configuration/version pair. The document namespace also covers native
+blocks and assertions. Identical source records may reappear across releases,
+orders and generations. A different storage path alone is harmless. Byte
+hash, role, business revision, parser or layout changes require a new document
+identity. The original path remains in every retained artifact.
+
+The projection triggers and registry are part of the writing transaction.
+When upgrading from 001, the migration replays all existing snapshots and
+evidence with the same checks. A collision aborts the whole migration.
+Retain that database and its backup. Investigate which source or catalog
+ID was reused and reconcile the conflicting records in an isolated copy
+with an explicit migration. Never edit checksums to force an upgrade.

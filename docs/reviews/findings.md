@@ -408,3 +408,19 @@ Both also passed cumulative whitespace checks and verified the third
 archive against `e51dfd3`. These were offline rechecks. Only the three
 recorded runs in the [endpoint notes](../model-endpoint.md) used real
 inference. Keep inference optional and disabled by default.
+
+## T11 · First independent review of 896444f
+
+A read-only reviewer used `ee40219..896444f` in an archive. They reported
+44 live database checks, 84 T09 and knowledge checks, one separately
+simulated diagnostic failure and four additional transactional probes.
+The session ended before a verdict. A fresh cumulative review is required.
+Locations below are in `persistence/` at that candidate. Confirmed with
+separate regression cases locally, including an isolated archive.
+
+| Finding | Trigger and consequence | Remedy and evidence |
+| --- | --- | --- |
+| T11-R01 P2 | `catalog.py:19–41` registered only version IDs and owners. Two valid releases changed the Boolean engineering claim on LEVEL-A.1 while retaining its version ID. Both could be installed, including simultaneously. | `002_persistent_identities.sql` registers the exact canonical configuration. A differing claim now conflicts and rolls back. Sequential and concurrent first-use tests plus the shared-subset case in `test_persistent_identity.py`. FIXED_AND_VERIFIED. |
+| T11-R02 P2 | `transactions.py:125–130` allowed a retained document ID to point at other bytes on a later upload. The same lineage could then describe different inputs. | Bind document identity across snapshots, blocks and assertions. Test hash, role and business revision changes, same-content relocation, cross-kind reuse, valid backfill and contradictory history. FIXED_AND_VERIFIED. |
+| T11-R03 P2 | `001_core.sql:42–55` did not bind a stable configuration to one owner across releases. A different revision of LEVEL-A was published for F-BEACON after F-LEVEL. | Bind the stable ID to its function and the pair of stable ID and revision to one version ID. Test changing the owner in two independently compiled releases and reassigning a version slot via SQL. FIXED_AND_VERIFIED. |
+| T11-R04 P2 | `001_core.sql:7–9,73–76` projected the last duplicate object key with JSONB. Direct SQL could install two F keys and a matching last selection, then the strict reader refused that revision. | Validate unique keys on the original bytes of every JSON record. `test_duplicate_selection_key_rejected_before_jsonb_projection` uses a recomputed digest and direct SQL. FIXED_AND_VERIFIED. |
