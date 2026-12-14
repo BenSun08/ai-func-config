@@ -1,8 +1,17 @@
 """Order-side constraints shared by search and independent validation."""
 
 from collections import defaultdict
+from dataclasses import dataclass
+from itertools import combinations
 
-from busconfig.domain.contracts import Function, RuleEvaluation
+from busconfig.domain.contracts import (
+    Demand,
+    Dependency,
+    DependencyEdge,
+    Function,
+    Issue,
+    RuleEvaluation,
+)
 from busconfig.domain.order_sources import issue, order_id
 from busconfig.knowledge.rule_contracts import FactSet
 from busconfig.knowledge.rules import evaluate_rules
@@ -10,6 +19,7 @@ from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
 from busconfig.orders.mica import reviewed_aliases
 from busconfig.orders.replay import NativeEvidence
 from busconfig.retrieval.evidence import OrderIndex, _build_order_evidence
+from busconfig.validation.composition import applicable_compositions, verify_composition
 
 
 def _rule_facts(index, knowledge, rules):
@@ -57,7 +67,7 @@ class RuleContext:
     def __init__(self, order, knowledge, assessments=(), *, index=None):
         index = index or OrderIndex(order)
         index.require_catalog(knowledge)
-        self.rules = (
+        self.rule_set = (
             knowledge.contents.rules if isinstance(knowledge, CompiledKnowledgeSnapshot) else None
         )
         self.issues = []
@@ -76,7 +86,7 @@ class RuleContext:
                     "Restore the pinned Mica registry and rule scope.",
                 )
             )
-        if not self.rules:
+        if not self.rule_set:
             if knowledge.rule_revision_ids:
                 self.issues.append(
                     issue(
@@ -103,13 +113,206 @@ class RuleContext:
                 order_snapshot_id=order.order_snapshot_id,
                 scope=order.context.rule_scope,
                 as_of=order.context.rule_as_of,
-                facts=tuple(_rule_facts(index, knowledge, self.rules)),
+                facts=tuple(_rule_facts(index, knowledge, self.rule_set)),
                 assessments=tuple(assessments),
             )
 
     def evaluate(self, selections):
         if self.facts:
-            return evaluate_rules(self.facts, self.rules, dict(selections))
+            return evaluate_rules(self.facts, self.rule_set, dict(selections))
         return RuleEvaluation(
             outcomes=(), derived_requirements=(), guards=(), issues=tuple(self.issues)
         )
+
+
+@dataclass(frozen=True)
+class Branch:
+    required: frozenset[str]
+    rules: RuleEvaluation
+    edges: tuple[DependencyEdge, ...]
+    issues: tuple[Issue, ...]
+
+
+class OrderConstraints:
+    """Pure branch checks. No choice, ranking, search history or model calls."""
+
+    def __init__(self, order, knowledge, assessments=()):
+        self.order = order
+        self.knowledge = knowledge
+        self.index = OrderIndex(order)
+        self.rule_context = RuleContext(order, knowledge, assessments, index=self.index)
+        self.scope = order.order_snapshot_id
+        self.catalog = {c.config_revision_id: c for c in knowledge.config_revisions}
+        self.local, self.allocation_issues = applicable_compositions(order, knowledge)
+        self.templates = {a.template.template_revision_id: a.template for a in self.local.values()}
+        self.roots = (
+            frozenset(a.function_id for a in order.root_demands if a.demand_state == "REQUIRED")
+            | self.local.keys()
+        )
+        self.excluded = {
+            a.function_id for a in order.root_demands if a.demand_state == "NOT_REQUIRED"
+        }
+        self.material = defaultdict(set)
+        for req in order.requirements:
+            if req.behavior:
+                owner = self.index.functions.get(self.index.subject(req.scope))
+                self.material[owner].add(req.behavior.output)
+        for template in self.templates.values():
+            for obligation in template.obligations:
+                self.material[obligation.function_id].update(obligation.outputs)
+
+    def branch(self, choices):
+        """Rebuild from independent roots. An unsupported cycle cannot justify itself."""
+        active = frozenset(self.roots)
+        visited = set()
+        issues = []
+        while True:
+            visible = {k: v for k, v in choices.items() if k in active}
+            result = self.rule_context.evaluate(visible)
+            derived = frozenset(
+                e.action.function_id
+                for e in result.effects
+                if isinstance(e.action, (Demand, Dependency))
+            )
+            required = frozenset(self.roots) | derived
+            if required == active:
+                break
+            if required in visited or len(visited) > len(choices) + 1:
+                issues.append(
+                    issue(
+                        "UNSTABLE_DEPENDENCY",
+                        self.scope,
+                        "dependencies",
+                        required,
+                        "Resolve circular conditional demands.",
+                    )
+                )
+                break
+            visited.add(active)
+            active = required
+        issues.extend(result.issues)
+        for owner in sorted(required & self.excluded):
+            issues.append(
+                issue(
+                    "DEPENDENCY_CONFLICT",
+                    self.scope,
+                    owner,
+                    (owner,),
+                    "A required function is explicitly excluded.",
+                )
+            )
+        edges = []
+        for effect in result.effects:
+            action = effect.action
+            if isinstance(action, Dependency):
+                edges.append(
+                    DependencyEdge(
+                        source_function_id=action.parent.function_id,
+                        target_function_id=action.function_id,
+                        rule_revision_id=effect.rule_revision_id,
+                        evidence_ids=effect.evidence_ids,
+                    )
+                )
+        for template in self.templates.values():
+            for effect in template.dependencies:
+                if effect.when_participating in visible:
+                    edges.append(
+                        DependencyEdge(
+                            origin="COMPOSITION",
+                            source_function_id=effect.when_participating,
+                            target_function_id=effect.requires,
+                            rule_revision_id=template.template_revision_id,
+                            evidence_ids=(template.template_revision_id,),
+                        )
+                    )
+        return Branch(required, result, tuple(edges), tuple(issues))
+
+    def joint_checks(self, choices):
+        return tuple(
+            verify_composition(t, choices, self.order, self.knowledge)
+            for t in self.templates.values()
+        )
+
+    def resource_issues(self, choices):
+        groups = defaultdict(list)
+        signals = defaultdict(list)
+        for owner, revision in sorted(choices.items()):
+            candidate = self.catalog[revision]
+            claims = set()
+            for claim in candidate.resources:
+                if (
+                    claim.resource_id in claims
+                    or not set(claim.evidence_ids) <= candidate.definition_ids
+                ):
+                    yield issue(
+                        "UNVERIFIED_RESOURCE",
+                        self.scope,
+                        owner,
+                        (revision, *claim.evidence_ids),
+                        "Check resource ownership against the candidate definition.",
+                    )
+                claims.add(claim.resource_id)
+                if claim.material_action and claim.material_action not in self.material[owner]:
+                    yield issue(
+                        "UNWANTED_SHARED_OUTPUT",
+                        self.scope,
+                        owner,
+                        (revision, *claim.evidence_ids),
+                        f"Confirm extra action {claim.material_action} on {claim.resource_id}.",
+                    )
+                groups[claim.resource_id].append((owner, claim))
+            for port in candidate.ports:
+                if not set(port.evidence_ids) <= candidate.definition_ids:
+                    yield issue(
+                        "UNVERIFIED_RESOURCE",
+                        self.scope,
+                        owner,
+                        (revision, *port.evidence_ids),
+                        "Verify the signal port against the candidate definition.",
+                    )
+                signals[port.signal_identity].append((owner, port))
+        for name, members in sorted(groups.items()):
+            for (left, a), (right, b) in combinations(members, 2):
+                if a.sharing == b.sharing == "SHARED_INPUT" or (
+                    a.sharing == b.sharing == "ARBITRATED" and a.arbitration == b.arbitration
+                ):
+                    continue
+                refs = (choices[left], choices[right], *a.evidence_ids, *b.evidence_ids)
+                yield issue(
+                    "RESOURCE_CONFLICT",
+                    self.scope,
+                    name,
+                    refs,
+                    f"Resolve incompatible resource ownership by {left} and {right}.",
+                )
+        for name, ports in sorted(signals.items()):
+            for (left, a), (right, b) in combinations(ports, 2):
+                members = {owner: claim for owner, claim in groups[name]}
+                if a.direction == b.direction:
+                    if (
+                        left != right
+                        and {left, right} <= members.keys()
+                        and all(
+                            members[fn].direction == ("INPUT" if a.direction == "IN" else "OUTPUT")
+                            for fn in (left, right)
+                        )
+                    ):
+                        continue
+                else:
+                    out, inp = (
+                        ((left, a), (right, b)) if a.direction == "OUT" else ((right, b), (left, a))
+                    )
+                    if any(
+                        (c.producer, c.output, c.consumer, c.input, c.signal_identity)
+                        == (out[0], out[1].name, inp[0], inp[1].name, name)
+                        for t in self.templates.values()
+                        for c in t.connections
+                    ):
+                        continue
+                yield issue(
+                    "RESOURCE_CONFLICT",
+                    self.scope,
+                    name,
+                    (choices[left], choices[right], *a.evidence_ids, *b.evidence_ids),
+                    "Shared signals require explicit permissions or a verified connection.",
+                )

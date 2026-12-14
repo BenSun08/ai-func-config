@@ -862,7 +862,29 @@ class SignalPort(DomainModel):
     evidence_ids: Annotated[tuple[Identifier, ...], Field(min_length=1)]
 
 
+class ResourceClaim(DomainModel):
+    """A physical resource with a reviewed ownership policy and source citations."""
+
+    resource_id: Identifier
+    direction: Literal["INPUT", "OUTPUT"]
+    sharing: Literal["EXCLUSIVE", "SHARED_INPUT", "ARBITRATED"] = "EXCLUSIVE"
+    arbitration: Identifier | None = None
+    material_action: Identifier | None = None
+    evidence_ids: Annotated[tuple[Identifier, ...], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def checked_sharing(self) -> Self:
+        if (self.sharing == "ARBITRATED") != (self.arbitration is not None):
+            raise ValueError("Arbitration requires exactly one reviewed policy")
+        if self.direction == "INPUT" and (self.sharing == "ARBITRATED" or self.material_action):
+            raise ValueError("Inputs cannot drive outputs")
+        if self.direction == "OUTPUT" and self.sharing == "SHARED_INPUT":
+            raise ValueError("Shared-input policy cannot authorize outputs")
+        return self
+
+
 class ConfigRevision(DomainModel):
+    resources: tuple[ResourceClaim, ...] = Field(default=(), exclude_if=lambda v: not v)
     config_revision_id: ConfigRevisionId
     configuration_id: Identifier
     function_id: FunctionId
@@ -1971,13 +1993,35 @@ class CoverageLink(DomainModel):
 
 
 class DependencyEdge(DomainModel):
+    origin: Literal["RULE", "COMPOSITION"] = "RULE"
     source_function_id: FunctionId
     target_function_id: FunctionId
     rule_revision_id: Identifier
     evidence_ids: tuple[Identifier, ...]
 
 
+class SearchBudget(DomainModel):
+    max_nodes: Annotated[int, Field(ge=0)] = 10000
+    timeout_seconds: Annotated[float, Field(ge=0)] = 30.0
+
+
+class RejectedBranch(DomainModel):
+    choices: tuple[SelectionInput, ...]
+    reasons: tuple[Identifier, ...]
+    affected_functions: tuple[FunctionId, ...]
+
+
 class SelectionPlan(VersionedModel):
+    order_content_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
+    knowledge_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
+    preparation_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
+    preparation_limit: Annotated[int, Field(ge=0)] = 500
+    discovery_policy: Literal["function", "row", "hybrid"] = "function"
+    row_limit: Annotated[int, Field(gt=0)] = 20
+    budget: SearchBudget = Field(default_factory=SearchBudget)
+    preference_optimal: bool = False
+    best_plan_count: Annotated[int, Field(ge=0)] = 0
+    rejected_branches: tuple[RejectedBranch, ...] = ()
     selections: FrozenMap[FunctionId, ConfigRevisionId]
     assessments: tuple[FunctionAssessment, ...]
     coverage_claims: tuple[CoverageLink, ...]

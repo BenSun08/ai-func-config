@@ -17,7 +17,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
-| M1 | T09 planning after T01–T08 | IN_PROGRESS | T09.1 preparation implemented. Verify propagation in T09.2. |
+| M1 | T09 planning after T01–T08 | IN_PROGRESS | T09.1–2 implemented and propagated. T09.3 independent validation next. |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
@@ -273,6 +273,24 @@ A Python loop reloaded it and prepared all 14 orders. The connected lamp
 and counter have one locally eligible choice each. The alternative-mode
 counter retains two before whole-order search. Next T09.2, including
 the planner-side preparation propagation test before closing T09.1.
+
+### T09.2 · Bounded global selection
+
+`pytest tests/unit/test_planner.py -q --tb=short -x` initially failed on
+the missing planner. The first 16 tests passed, including T09.1 issue
+propagation. A Python loop over all 14 native directories exposed the
+distinction between E19's correct issue and an overly generic assessment.
+The expanded `-k 'conflicting_sources or mismatched_arbitration or incomplete_ownership or before_root'`
+run reproduced the state error. Corrected conflict classification and
+preserved evidence for open fitment. All 20 passed. The affected run
+`pytest tests/unit/test_{preparation,composition,candidate_validation,rules,selection_contracts,identity_contracts}.py tests/integration/test_native_demo.py -q --tb=short`
+passed 283. Ruff check, format check (69 files) and diff check passed.
+
+The native mode-choice case visited four nodes and kept STORE.1 with DC.1
+after rejecting the conflicting SEND.1 branch. The equal driver pair
+remained unselected. The connected case retained both distinct owners.
+No validation report or approval follows from these planner results alone.
+Next T09.3, independent validation, native CLI and paired smoke gate.
 
 ## Historical record through T07 implementation
 

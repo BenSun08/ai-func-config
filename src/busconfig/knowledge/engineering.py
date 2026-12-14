@@ -12,6 +12,7 @@ from busconfig.domain.contracts import (
     DomainModel,
     Identifier,
     Nonblank,
+    ResourceClaim,
     SignalPort,
     ValueState,
     VersionedModel,
@@ -33,6 +34,7 @@ class ReviewedRevision(DomainModel):
     claims: tuple[ProseCondition, ...]
     formal_behavior: BehaviorSpec | None = None
     ports: tuple[SignalPort, ...] = ()
+    resources: tuple[ResourceClaim, ...] = Field(default=(), exclude_if=lambda v: not v)
 
 
 class EngineeringReview(VersionedModel):
@@ -100,7 +102,11 @@ def enrich_catalog(review: EngineeringReview | None, library, configs):
                 evidence_ids=clause.evidence_ids,
                 review_state="CONFIRMED",
             )
-        cited = {k for item in (*record.claims, *record.ports) for k in item.evidence_ids}
+        cited = {
+            k
+            for item in (*record.claims, *record.ports, *record.resources)
+            for k in item.evidence_ids
+        }
         if record.formal_behavior:
             cited.update(record.formal_behavior.evidence_ids)
         if set(record.citations) != cited:
@@ -115,6 +121,7 @@ def enrich_catalog(review: EngineeringReview | None, library, configs):
                     "parent_block_ids": parents,
                     "formal_behavior": record.formal_behavior,
                     "ports": record.ports,
+                    "resources": record.resources,
                 }
             )
         )

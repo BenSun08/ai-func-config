@@ -494,3 +494,30 @@ definition evidence. They never replace a conflicting order fact. Template
 and order references travel with each allocation. The local check verifies
 a participant's own fields, inputs, outputs and port contract. Success is
 provisional until the independent joint trace passes with the actual pair.
+
+### Single-choice planning
+
+`plan_selection(order, preparation, knowledge, budget)` accepts only the
+whole pinned preparation. The default `SearchBudget` is 10,000 nodes
+and 30 seconds. The empty root counts as one node. An explicit zero
+budget explores nothing. `SelectionPlan` binds the inputs and records
+the settings, required and unresolved inventory, selected scalars, active
+rule demands and dependency edges, coverage claims, rejected branches,
+best-plan count and whether preference optimality is established.
+
+Every branch starts with root demands and active template participants.
+Only selections reachable from those roots may fire dependencies. The
+planner explores the smallest local domain first, with IDs for repeatable
+traversal. Hard failures prune before reviewed preferences count. Local
+ties remain open through global checks. Consensus is intersected across
+equally preferred feasible plans and checked again without orphaned
+selections. A partial result or an exhausted budget cannot certify a
+complete order. Rejected branches retain choices and reasons separately
+from the draft's current blocking issues.
+
+A cited `ResourceClaim` declares physical direction and exclusivity,
+permission to share an input, or the exact output arbitration policy.
+A common pin or a port label alone grants no permission. Material actions
+outside the assigned behavior surface for review. Connected ports require
+a matching released connection. Device counts never change the number
+of selection slots.
