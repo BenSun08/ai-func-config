@@ -416,6 +416,15 @@ def _hard_incompatibilities(context, config, definitions, native):
     return tuple(mismatches)
 
 
+def replay_exclusion(context: OrderEvidenceContext, excluded: CandidateExclusion) -> bool:
+    """Rebuild the exact typed exclusion, including both sides of every citation."""
+    definitions = {s.attribute_code: s for s in context.conditions if s.scope == "configuration"}
+    expected = _hard_incompatibilities(
+        context, excluded.candidate, definitions, NativeEvidence(context)
+    )
+    return bool(expected) and canonical_hash(expected) == canonical_hash(excluded.comparisons)
+
+
 def _open_comparisons(context, config, family_fields, definitions):
     facts = {(fact.subject_id, fact.property): fact for fact in context.facts}
     limits = {i.code for i in context.issues if i.code in {"LINK_SCOPE_LIMIT", "PARSE_INCOMPLETE"}}

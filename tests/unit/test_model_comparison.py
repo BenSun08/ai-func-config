@@ -236,3 +236,45 @@ def test_response_slots_identify_required_citations_without_outcome_or_score(pac
         {"revision": "LEVEL-A.1", "required": [{"requirement": "R1", "evidence": ["O1", "D1"]}]},
         {"revision": "LEVEL-D.1", "required": [{"requirement": "R1", "evidence": ["O1", "D2"]}]},
     ]
+
+
+@pytest.mark.parametrize(
+    "change", ["passing-candidate", "evidence", "value", "comparator", "duplicate"]
+)
+def test_exclusions_need_exact_independent_evidence_before_any_request(packet, change):
+    from busconfig.domain.contracts import EvidencePacket
+
+    body = json.loads(canonical_json(packet))
+    family = body["candidates"]
+    excluded = family["exclusions"]
+    item = excluded[0]["comparisons"][0]
+    match change:
+        case "passing-candidate":
+            passing = family["candidates"].pop(0)
+            assert passing["config_revision_id"] == "LEVEL-A.1"
+            excluded.insert(0, {**excluded[0], "candidate": passing})
+            body["assessments"] = [
+                a for a in body["assessments"] if a["config_revision_id"] != "LEVEL-A.1"
+            ]
+            family["open_comparisons"] = [
+                o for o in family["open_comparisons"] if o["config_revision_id"] != "LEVEL-A.1"
+            ]
+        case "evidence":
+            item["evidence_ids"] = excluded[1]["comparisons"][0]["evidence_ids"]
+        case "value":
+            item["candidate_value"] = "momentary"
+        case "comparator":
+            item["comparator"] = "not-the-pinned-comparator"
+        case "duplicate":
+            excluded[0]["comparisons"].append(item)
+    family["material_hash"] = None
+    altered = EvidencePacket.model_validate_json(json.dumps(body))
+    c = fake(model_context_window=64000, model_input_limit=64000)
+    with pytest.raises(ModelFailure, match="UNVERIFIED_COMPARISON"):
+        compare_family(altered, c)
+    assert c.report()["calls"] == 0
+
+
+def test_partial_pinned_family_copy_cannot_reach_the_model(packet):
+    with pytest.raises(ValueError, match="account for the complete known family"):
+        packet.candidates.model_copy(update={"exclusions": ()})

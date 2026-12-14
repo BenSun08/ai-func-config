@@ -3,7 +3,36 @@
 from busconfig.domain.contracts import EvidencePacket
 from busconfig.domain.serialization import canonical_hash
 from busconfig.models.client import ModelFailure
+from busconfig.retrieval.candidates import replay_exclusion
 from busconfig.validation.candidate import check_candidate
+
+
+def _check(context, candidate):
+    try:
+        return check_candidate(context, candidate)
+    except ValueError:
+        raise ModelFailure("UNVERIFIED_COMPARISON") from None
+
+
+def _verify_exclusion(context, exclusion):
+    if not replay_exclusion(context, exclusion):
+        raise ModelFailure("UNVERIFIED_COMPARISON")
+    # A retrieval record alone cannot remove a revision from semantic review.
+    # Require independent proof of the same contradiction for every recorded field.
+    checks = _check(context, exclusion.candidate).checks
+    for comparison in exclusion.comparisons:
+        if not any(
+            check.proven_failure
+            and check.method == "EXACT_FIELD"
+            and check.operands
+            and check.operands.target == comparison.target
+            and set(comparison.evidence_ids).issubset(check.evidence_ids)
+            and canonical_hash(check.operands.order_value) == canonical_hash(comparison.order_value)
+            and canonical_hash(check.operands.candidate_value)
+            == canonical_hash(comparison.candidate_value)
+            for check in checks
+        ):
+            raise ModelFailure("UNVERIFIED_COMPARISON")
 
 
 def _active(packet):
@@ -28,14 +57,13 @@ def _active(packet):
         or not packet.candidates.context_hash == context.context_hash
     ):
         raise ModelFailure("UNVERIFIED_COMPARISON")
+    for excluded in packet.candidates.exclusions:
+        _verify_exclusion(context, excluded)
     sources = {s.config_revision_id: s for s in packet.candidates.sources}
     for key, c in revisions.items():
         if c.function_id != context.function_id or not c.definition_ids or key not in sources:
             raise ModelFailure("INCOMPLETE_COMPARISON")
-        try:
-            regenerated = check_candidate(context, c)
-        except ValueError:
-            raise ModelFailure("UNVERIFIED_COMPARISON") from None
+        regenerated = _check(context, c)
         if canonical_hash(regenerated) != canonical_hash(checked[key]):
             raise ModelFailure("UNVERIFIED_COMPARISON")
     return revisions, checked, sources

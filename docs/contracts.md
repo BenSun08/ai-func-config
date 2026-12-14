@@ -662,3 +662,9 @@ If a projected value, its location or its scope disagrees, retain a
 `SOURCE_REPLAY_MISMATCH` and send nothing. Carry deterministic identity
 conflicts and oversized link groups through linking, including failed
 calls. A disputed pair can only be listed among the alternatives.
+
+Before any comparison the adapter replays the typed incompatibilities
+for excluded revisions against the same evidence and dictionary. Every
+claimed exclusion must also match a hard independent field failure
+including the operands and native evidence. A rebuilt packet digest
+alone cannot prove those exclusions.

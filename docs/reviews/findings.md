@@ -248,3 +248,13 @@ changes a decision or grants approval. Require another full review.
   promoted to current. Replaying the native ledger before either
   operation rejects all three with zero model calls. Positive controls
   still admit a current, explicitly supported preference and paraphrase.
+
+- **T10-R3 P2, FIXED_AND_VERIFIED.** `models/packet.py:_active` verified
+  retained candidates only. Reassigning LEVEL-B's failing comparison
+  to the passing LEVEL-A in E01 and rehashing the packet silently removed
+  the correct option before dispatch. Reproduce exact typed exclusions
+  and require independent matching hard failures before any request.
+  The swapped revision, a foreign citation, a changed operand, a different
+  comparator and duplicate comparisons now stop before inference. The
+  original complete family still passes. The domain contract already
+  rejects dropping all excluded rows from the known-family inventory.
