@@ -41,6 +41,7 @@ def compile_command(input_dir: Path, output: Path, *, publish: bool) -> int:
             (bundle / "issues.json").write_bytes(canonical_json(compilation.issues) + b"\n")
             if release is not None:
                 (bundle / "snapshot.json").write_bytes(data)
+                (bundle / "snapshot.id").write_text(release.snapshot_id + "\n", encoding="ascii")
                 digest = hashlib.sha256(data).hexdigest()
                 (bundle / "snapshot.sha256").write_text(
                     f"{digest}  snapshot.json\n", encoding="utf-8"

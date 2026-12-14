@@ -308,6 +308,25 @@ applicability elsewhere still blocks approval on narrow examples. The
 validator uses no planner or model calls. Next T09.3b, native CLI and
 hash-bound draft artifacts, then paired experiments and M1 verification.
 
+### T09.3b · Runnable native drafts
+
+The first two `pytest tests/acceptance/test_m1_pipeline.py -q --tb=short -x`
+runs found the missing local compilation receipt and missing run command.
+All 8 passed after implementing the entry point and adding tamper, budget,
+overwrite, repeatability and inert Markdown checks. Removed an unused import.
+`pytest tests/unit/test_{settings,order_validation}.py tests/integration/test_knowledge_release.py -q --tb=short`
+passed 62. Ruff check, format check (74 files) and diff check passed.
+
+`busconfig knowledge compile --input runtime/persistent-m1/live/bundle/knowledge --output runtime/knowledge --publish`
+and the exact §5.5 command
+`busconfig run --order runtime/anchors/orders/E01 --knowledge runtime/knowledge --model disabled --output runtime/runs/E01`
+returned 0. The [checked-in example](examples/m1/E01/draft.md) repeats it
+with the final Markdown spacing. Repeated with the live bundle's M35-r1,
+E19 and complete folders to runtime/runs/{E04,E19,complete}. Python readback
+checked all seven file hashes in each manifest. Only complete passed validation
+eligibility. No approvals were issued. Next T09.3c, fixed-pool comparison,
+paired smoke report and local verification script.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

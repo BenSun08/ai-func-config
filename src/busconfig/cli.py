@@ -65,6 +65,58 @@ def doctor(settings: Settings) -> int:
     return 0 if writable else 3
 
 
+def _run(args) -> int:
+    from busconfig.domain.contracts import SearchBudget
+    from busconfig.orders.native import load_native_order
+    from busconfig.pipeline import load_release, run_pipeline, write_draft
+
+    try:
+        settings = load_settings(
+            {
+                key: os.environ[key]
+                for key in (
+                    "BUSCONFIG_PREPARATION_LIMIT",
+                    "BUSCONFIG_SEARCH_MAX_NODES",
+                    "BUSCONFIG_SEARCH_TIMEOUT_SECONDS",
+                )
+                if key in os.environ
+            }
+        )
+        knowledge = load_release(args.knowledge, args.knowledge_id)
+        order = load_native_order(args.order, knowledge)
+        draft = run_pipeline(
+            order,
+            knowledge,
+            policy=args.discovery,
+            row_limit=args.row_limit,
+            preparation_limit=settings.preparation_limit,
+            budget=SearchBudget(
+                max_nodes=settings.search_max_nodes, timeout_seconds=settings.search_timeout_seconds
+            ),
+        )
+        result = write_draft(draft, args.output)
+    except FileExistsError:
+        print("Choose a new output directory.", file=sys.stderr)
+        return 3
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        RecursionError,
+        SyntaxError,
+        KeyError,
+        IndexError,
+    ) as exc:
+        print(
+            f"Cannot generate a draft ({type(exc).__name__}). Check the native inventory, "
+            "validated snapshot, knowledge pin and run settings.",
+            file=sys.stderr,
+        )
+        return 2
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="busconfig")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -75,7 +127,17 @@ def main(argv: list[str] | None = None) -> int:
     compile_parser.add_argument("--input", type=Path, required=True)
     compile_parser.add_argument("--output", type=Path, required=True)
     compile_parser.add_argument("--publish", action="store_true", help="Write a validated release")
+    run = commands.add_parser("run", help="Generate a validated draft from one native order")
+    run.add_argument("--order", type=Path, required=True)
+    run.add_argument("--knowledge", type=Path, required=True)
+    run.add_argument("--knowledge-id", help="Independent trusted snapshot ID")
+    run.add_argument("--model", choices=["disabled"], default="disabled")
+    run.add_argument("--discovery", choices=["function", "row", "hybrid"], default="function")
+    run.add_argument("--row-limit", type=int, default=20)
+    run.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command == "run":
+        return _run(args)
     if args.command == "knowledge":
         from busconfig.knowledge.command import compile_command
 

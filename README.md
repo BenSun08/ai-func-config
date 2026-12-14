@@ -2,10 +2,11 @@
 
 Synthetic-data application following the [detailed design](docs/Bus_Config_AI_Detailed_Design_EN_v3.md)
 and [implementation plan](docs/Bus_Config_AI_Implementation_Plan_EN_v1.md).
-Local work through T08 covers immutable [contracts](docs/contracts.md), native
+Local work through T09 covers immutable [contracts](docs/contracts.md), native
 XLSX and DOCX ingestion, reviewed [knowledge](docs/knowledge-authoring.md),
-[order interpretation](docs/source-language-templates.md), [retrieval](docs/retrieval-baseline.md)
-and [engineering validation](docs/engineering-validation.md). The
+[order interpretation](docs/source-language-templates.md), [retrieval](docs/retrieval-baseline.md),
+[engineering validation](docs/engineering-validation.md) and
+[model-free drafts](docs/m1-demo.md). The
 [progress ledger](docs/progress.md) tracks remaining integration work.
 
 ## Local setup
@@ -30,6 +31,21 @@ if absent, writes and removes a temporary probe, and does not contact external
 services. Exit codes: `0` local checks succeeded, `2` invalid settings/arguments,
 `3` data-directory operation failed. Success does not establish model or database
 connectivity, or validate a bus configuration.
+
+## Run a native draft
+
+Use fresh output paths from the repository root.
+
+```sh
+uv run python -m synthetic.renderers.demo --output runtime/demo
+uv run busconfig knowledge compile --input runtime/demo/knowledge --output runtime/demo-release --publish
+uv run busconfig run --order runtime/demo/orders/E01 --knowledge runtime/demo-release --model disabled --output runtime/demo-run
+```
+
+Open `runtime/demo-run/draft.md` or see the
+[recorded draft](docs/examples/m1/E01/draft.md).
+[The demonstration guide](docs/m1-demo.md) describes the conflict,
+connected behavior and complete signed schedule examples.
 
 ## Settings
 
@@ -61,6 +77,6 @@ uv run pytest -q
 uv run ruff check .
 ```
 
-Integration tests will run when their owning task creates them. See
+See
 [progress.md](docs/progress.md) for exact commands, observed results, scope
 decisions, remaining limitations and the next subtask.
