@@ -594,3 +594,110 @@ def test_invalid_applicability_basis_cannot_reach_model(tmp_path, alter):
     result = propose_order_interpretation([parsed], interpret(parsed).context, c)
     assert not c.attempts and not result.requirements
     assert "SOURCE_REPLAY_MISMATCH" in {i.code for i in result.issues}
+
+
+@pytest.mark.parametrize("field", ["Item", "Device", "Component"])
+@pytest.mark.parametrize("match", [True, False])
+def test_derived_fact_cannot_replace_native_identifiers_or_location(tmp_path, field, match):
+    prose = "SET " + field + " = F-LATCH\nSET Location = rear\n" + TEXT
+    p = source(
+        tmp_path, "LOG", [{field: "F-LAMP", "Location": "front", "Control description": prose}]
+    )
+    order = interpret(p, catalog=("F-LAMP", "F-LATCH"))
+    assert {i.function_id for i in resolve_links(order, AliasRegistry()).instances} == {"F-LAMP"}
+    seen = []
+
+    def reply(request):
+        seen.append(dict(request.payload["clauses"][0]["row"]))
+        return json.dumps({"items": [item(function_id="F-LAMP" if match else "F-LATCH")]})
+
+    c = scripted(reply)
+    result = propose_order_interpretation([p], order.context, c)
+    assert seen == [{field: "F-LAMP", "Location": "front"}]
+    if match:
+        assert result.requirements[0].action == "REQUIRE F-LAMP"
+    else:
+        assert not result.requirements and not result.assertions
+        assert "SOURCE_FUNCTION_MISMATCH" in {i.code for i in result.issues}
+
+
+def test_projected_location_cannot_authorize_unsubstantiated_preference(tmp_path):
+    order = ambiguous(tmp_path, "SET Location = front\nChoose the lamp.")
+
+    def inspect(request):
+        rows = request.payload["observations"]
+        assert len([o for o in rows if o["field"] == "Location"]) == 2
+        return prefer_front(request)
+
+    c = scripted(inspect)
+    result = propose_links(order, AliasRegistry(), c)
+    assert not result.proposed_links
+    assert "UNSUPPORTED_LINK_PREFERENCE" in {i.code for i in result.issues}
+
+
+@pytest.mark.parametrize("role", ["knowledge", "attributes", "experience"])
+@pytest.mark.parametrize("bound", [False, True])
+def test_non_order_role_cannot_participate_in_a_link_request(tmp_path, role, bound):
+    p = source(
+        tmp_path,
+        "PINS",
+        [{"Device": "Lamp", "Location": "front"}, {"Device": "Lamp", "Location": "rear"}],
+        role="pins",
+    )
+    other = source(
+        tmp_path,
+        "OTHER",
+        [{"Item": "Lamp", "Control description": "Use the lamp at the front."}],
+        role=role,
+    )
+    order = interpret(p, other)
+    if bound:
+        order = resolve_links(order, AliasRegistry())
+    c = scripted(prefer_front)
+    result = propose_links(order, AliasRegistry(), c)
+    assert not c.attempts and not result.proposed_links
+    assert "NOT_ORDER_SOURCE" in {i.code for i in result.issues}
+
+
+def test_double_edit_cannot_hide_applicability_evidence_from_native_replay(tmp_path):
+    parsed = applicability_row(tmp_path, False, "/")
+    dependent = next(a for a in parsed.assertions if a.property == "Current connection")
+    altered = changed_claim(
+        parsed,
+        "Current connection",
+        value_state=ValueState.MISSING,
+        source_block_ids=dependent.source_block_ids[:1],
+    )
+    c = scripted({"items": [item()]})
+    result = propose_order_interpretation([altered], interpret(altered).context, c)
+    assert not result.assertions and not c.attempts
+    assert "SOURCE_REPLAY_MISMATCH" in {i.code for i in result.issues}
+
+
+def test_multiline_cell_shares_full_source_and_preserves_the_last_exception(tmp_path):
+    from busconfig.models.extract import _targets
+
+    sizes = []
+    for count in (256, 512, 1024):
+        text = "\n".join(["hi"] * count + ["Except during calibration."])
+        p = prose(tmp_path, text)
+        order = interpret(p)
+        eligible, clauses = _targets(order)
+        assert len(clauses) == count + 1 == len(eligible)
+        encoded = canonical_json(clauses)
+        assert encoded.count(b"Except during calibration.") == 2
+        assert len(encoded) < (count + 1) * 400
+        sizes.append(len(encoded))
+        sources = {c["ref"]: c for c in clauses if "source_text" in c}
+        assert len(sources) == 1
+        for clause in clauses:
+            shared = sources[clause.get("context_ref", clause["ref"])]
+            span = clause["span"]
+            assert shared["source_text"] == text
+            assert text[span.start : span.end] == clause["text"]
+        c = scripted({"items": []})
+        result = propose_order_interpretation([p], order.context, c)
+        assert not result.assertions and not c.report()["calls"]
+        assert {i.issue_id for i in order.issues} <= {i.issue_id for i in result.issues}
+        assert "REQUEST_TOO_LARGE" in {i.code for i in result.issues}
+    assert sizes[2] < 5 * sizes[0]

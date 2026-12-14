@@ -18,7 +18,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
-| M2 | T10 semantic assistance after M1 | IN_REVIEW | T10-R1–R3, M2-INT-01–06 repaired. Repeat independent cumulative reviews and whole-suite acceptance. |
+| M2 | T10 semantic assistance after M1 | CHANGES_REQUESTED | Second review repairs. Close T10-C02/03 and M2-INT-07/08, then re-review. |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
@@ -660,6 +660,19 @@ R1–R3 but terminated before a final verdict. Integration requested changes
 on INT-01–06. Repeat the whole feature review independently, the M1→M2
 review and the full verification. Captures remain pinned to their actual
 measurement revisions.
+
+### T10 cumulative review · Native roles and context
+
+Full check at clean `8e179c8` passed 958, both artifact replays, Ruff
+and cumulative diff checks. Further independent probes found issues.
+Reproduced in an isolated archive of the same commit using
+`python -B -m pytest -p no:cacheprovider` with archived package imports.
+The source selections `-k 'derived_fact or projected_location'`,
+`-k non_order_role` and `-k double_edit` failed 7, 6 and 1.
+`pytest tests/unit/test_model_sources.py -k multiline_cell -q --tb=short`
+also failed. After fixing C01/C04/C05/C06, 15 focused and 70 source tests
+passed. Repeated the affected 200-test suite above. Ruff lint, format and
+diff checks passed. Next individual behavior comparisons and report integrity.
 
 ## Historical record through T07 implementation
 

@@ -309,3 +309,32 @@ verifies the history, without claiming an independent second live run.
   Five distinct input states now have five distinct packet hashes.
   Dropping, substituting or concealing the applicability evidence blocks
   the request. Known false and zero remain different.
+
+### Cumulative review of 8e179c8 · Source restrictions
+
+A fresh T10 reviewer ran 196 model tests and 174 regressions, checked
+the historical measurement trees, then requested changes. The integration
+reviewer independently confirmed INT-01–06 closed, ran 196 model tests,
+replayed 54 decisions and requested two further fixes.
+
+- **T10-C01 P2, FIXED_AND_VERIFIED.** In `models/extract.py:_targets`
+  a projected SET Item could replace an actual F-LAMP cell with F-LATCH.
+  Use only native columns for row metadata, device positions and
+  observations. Covered Item, Component, Device and derived Location
+  through both public interfaces.
+- **T10-C04 P2, FIXED_AND_VERIFIED.** The link adapter could use a
+  knowledge, attribute or experience document to support a preferred
+  device. Both interpreted and linked inputs now require order roles
+  before any request. Six wrong-role controls blocked.
+- **T10-C05 P3, FIXED_AND_VERIFIED.** Changing a slash from not applicable
+  to missing while removing its extra citation defeated the single-edit
+  checks in `orders/replay.py`. Keep the controlling header on the parsed
+  block and reconstruct applicability from the native row. Coordinated
+  assertion edits now fail. The original parsed blocks and profile
+  remain the trusted evidence boundary.
+- **T10-C06 P2, FIXED_AND_VERIFIED.** A 257-clause cell copied its last
+  exception 258 times in the preflight buffer. The observed growth was
+  quadratic. Exhaustion was a risk, not a measured crash. Store one
+  complete shared cell context, retaining individual spans and coverage.
+  The 257, 513 and 1,025 clause controls show bounded growth and zero
+  dispatches, preserving all source issues.

@@ -33,6 +33,7 @@ from busconfig.models.contracts import prompt, query, require_coverage
 from busconfig.orders.interpreter import interpret_order
 from busconfig.orders.replay import replay_issue
 
+_ORDER_ROLES = {"logic", "pins", "switches", "trim"}
 Intent = Literal["REQUIRE", "EXCLUDE", "CONTROL", "ATTRIBUTE", "UNPARSED"]
 
 
@@ -72,6 +73,13 @@ def _note(code, scope, evidence):
     )
 
 
+def _cell_claims(order):
+    # Projected SET facts share a subject and block with their source
+    # clause. Only actual column readings may supply row identity.
+    derived = {ref for c in order.clauses if c.projects_values for ref in c.assertion_ids}
+    return (a for a in order.assertions if a.assertion_id not in derived)
+
+
 def _row_value(assertion, blocks):
     if assertion.value_state == ValueState.KNOWN:
         return assertion.value
@@ -96,7 +104,7 @@ def _targets(order):
     primary = {a.assertion_id: a for a in order.assertions}
     eligible = {}
     fields = {}
-    for a in order.assertions:
+    for a in _cell_claims(order):
         if (
             a.statement_scope == "CURRENT_ORDER"
             and a.review_state != "REJECTED"
@@ -107,6 +115,7 @@ def _targets(order):
         ):
             fields.setdefault(a.subject_id, {})[a.property] = _row_value(a, blocks)
     records = []
+    contexts = {}
     for c in order.clauses:
         b = blocks[c.source_span.block_id]
         if (
@@ -135,21 +144,22 @@ def _targets(order):
         }
         ref = f"S{len(records) + 1}"
         eligible[ref] = (c, pins)
-        doc = documents[b.document_id]
-        records.append(
-            {
-                "ref": ref,
-                "document": doc.document_id,
-                "revision": doc.business_revision,
-                "scope": c.statement_scope,
-                "locator": b.locator,
-                "row": scope,
-                "text": c.raw_text,
-                "source_text": b.raw_text,
-                "span": c.source_span.text_span,
-                "field": native.property,
-            }
-        )
+        record = {"ref": ref, "text": c.raw_text, "span": c.source_span.text_span}
+        if b.block_id in contexts:
+            record["context_ref"] = contexts[b.block_id]
+        else:
+            contexts[b.block_id] = ref
+            doc = documents[b.document_id]
+            record.update(
+                document=doc.document_id,
+                revision=doc.business_revision,
+                scope=c.statement_scope,
+                locator=b.locator,
+                row=scope,
+                source_text=b.raw_text,
+                field=native.property,
+            )
+        records.append(record)
     return eligible, records
 
 
@@ -227,10 +237,7 @@ def propose_order_interpretation(
         assertions=(), requirements=(), source_spans=(), alternatives=(), issues=()
     )
     scope = context.order_snapshot_id
-    if any(
-        p.configurations or p.document.role not in {"logic", "pins", "switches", "trim"}
-        for p in parsed
-    ):
+    if any(p.configurations or p.document.role not in _ORDER_ROLES for p in parsed):
         return empty.model_copy(update={"issues": (_note("NOT_ORDER_SOURCE", scope, ()),)})
     order = interpret_order(parsed, context)
     if mismatch := replay_issue(order):
@@ -271,7 +278,7 @@ def _link_choices(order, aliases, links):
     # only useful distinction, even if no template could parse that clause.
     active = {b.block_id for b in order.source_blocks if b.effective_status == "CURRENT"}
     clues = {}
-    for a in order.assertions:
+    for a in _cell_claims(order):
         if (
             a.origin == "NATIVE_DOCUMENT"
             and a.property in {"Control description", "Loom note"}
@@ -295,7 +302,7 @@ def _link_choices(order, aliases, links):
     names = {s: f"D{i}" for i, s in enumerate(sorted(subjects), 1)}
     observations = []
     revisions = {d.document_id: d.business_revision for d in order.source_documents}
-    for a in order.assertions:
+    for a in _cell_claims(order):
         block = blocks.get(a.source_block_ids[0])
         if (
             not block
@@ -364,7 +371,7 @@ def _supported_pairs(order, allowed):
     cited = {ref for p in allowed.values() for ref in p.evidence_ids}
     locations = {s: set() for s in members}
     notes = {s: [] for s in members}
-    for a in order.assertions:
+    for a in _cell_claims(order):
         if (
             a.subject_id not in members
             or a.origin != "NATIVE_DOCUMENT"
@@ -455,6 +462,9 @@ def propose_links(
 ) -> LinkProposalSet:
     """Offer scoped alternatives without promoting any of them into the order."""
     empty = LinkProposalSet(proposed_links=(), source_spans=(), alternatives=(), issues=())
+    if any(d.role not in _ORDER_ROLES for d in order.source_documents):
+        rejected = _note("NOT_ORDER_SOURCE", order.order_snapshot_id, ())
+        return empty.model_copy(update={"issues": (*order.issues, rejected)})
     if order.context is None:
         mismatch = _note("SOURCE_REPLAY_MISMATCH", order.order_snapshot_id, ())
     else:

@@ -531,6 +531,11 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits):
         for col, context in contexts.items():
             cell = sheet.cell(row, col)
             metadata = dict(context, row_hidden=hidden_row, data_type=cell.data_type)
+            flag = profile.blank_inapplicable_if_false.get(context["statement_scope"], {}).get(
+                context["header"]
+            )
+            if emit_values and flag:
+                metadata["blank_inapplicable_if_false"] = flag
             unresolved = hidden_table or hidden_row or context["statement_scope"] is None
             for region in unsupported_merges:
                 if cell.coordinate in region:

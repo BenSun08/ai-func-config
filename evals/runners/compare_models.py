@@ -30,13 +30,15 @@ def _script(request):
     name = request.execution_settings["contract"]
     if name == CONTRACTS["extract"].name:
         readings = []
+        by_ref = {c["ref"]: c for c in data["clauses"]}
         for clause in data["clauses"]:
+            context = by_ref[clause.get("context_ref", clause["ref"])]
             equip = "equip" in clause["text"].lower()
             readings.append(
                 dict(
                     ref=clause["ref"],
                     quote=clause["text"],
-                    function_id=clause["row"]["Item"] if equip else "",
+                    function_id=context["row"]["Item"] if equip else "",
                     intent="REQUIRE" if equip else "UNPARSED",
                     alternatives=[],
                 )

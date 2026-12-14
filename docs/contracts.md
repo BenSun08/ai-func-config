@@ -681,3 +681,15 @@ value state, original text, locator and native evidence, including the
 cited false flag for a not-applicable blank. Check flag type, row and
 scope during replay. The mapping from a header to its controlling field
 remains the parser profile's responsibility.
+
+Only actual order columns contribute identity metadata. SET projections
+remain facts without rewriting the parent row. Extraction and linking
+accept only the four order roles. For a multiline cell, the first
+included clause carries the full cell and row context. Later clauses
+cite it through `context_ref` and retain their own text, ID and span.
+
+For layouts with an applicability mapping, the parser records the
+controlling header in `SourceBlock.formatting.blank_inapplicable_if_false`.
+Replay uses this additive metadata to reconstruct the applicable flag,
+including when an assertion has lost its second reference. Reparse older
+inputs with such mappings before relying on them for assistance.
