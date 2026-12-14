@@ -17,7 +17,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
-| M1 | T09 planning after T01–T08 | IN_REVIEW | M1 reviewer approved 7694a7b. T09 I13 fixed, cumulative acceptance pending. |
+| M1 | T09 planning after T01–T08 | VERIFIED | f5b50ef approved in two reviews, M1 gate passed. Local merge next. |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
@@ -431,6 +431,36 @@ passed 109. Ruff lint, format (81 files), and diff check passed.
 The preceding 752-test run overlapped the new work. Next re-review the
 additional drive check, rerun all tests on the fixed commit and validate
 the M1 gate before integration.
+
+### 2026-12-15 · T09 and M1 verification
+
+Both cumulative [reviews](reviews/findings.md) approved `f5b50ef` after
+repairs. Clean HEAD before and after each invocation, no skips or expected
+failures. The earlier M1 run begun at `7694a7b` crossed a commit boundary
+and is excluded. On `f5b50ef` ran the following independently.
+
+- `ruff check .`, `ruff format --check src synthetic evals tests` passed.
+  `pytest tests -q --tb=short` passed 762 in 187.28 s.
+- `pytest tests/unit tests/integration/test_xlsx_parser.py tests/integration/test_docx_parser.py tests/acceptance/test_m1_pipeline.py -q --tb=short`
+  passed 642 in 146.31 s. `python -m scripts.check_artifacts` reproduced the
+  paired smoke, scores, summary and native draft. `git diff --check` and
+  `git diff --check 6df2fd4..HEAD` passed.
+- `uv build --offline --wheel --out-dir "$out"`, `uv pip install --offline --target "$out/installed" --no-deps "$out"/*.whl`
+  in a fresh temporary path, `uv pip check --offline` (25 installed packages)
+  and a Python wheel inspection passed. The package excluded evals, gold and
+  synthetic sources. Outside the checkout with PYTHONPATH=installed, ran
+  `python -B -m busconfig.cli run` as above against E01, M35-r1, E19 and
+  complete. Verified matching payload hashes and only complete eligible.
+  `diff -qr "$out/E01" docs/examples/m1/E01` returned 0.
+
+M1 meets §8 for the controlled native examples. Narrow positive orders
+retain unknown applicability, and no test here proves production accuracy
+or capacity. The smoke is too small to pick the retrieval default.
+This session to this gate used approximately 2.3 elapsed hours of active
+work including overlapping tests and about 0.45 h for T09 review/rework.
+Prior implementation hours and human effort are unknown. Allow another
+2–4 active hours for M2 including real CPU runs and review, subject to
+measured packet latency. Next integrate locally and begin T10.1.
 
 ## Historical record through T07 implementation
 

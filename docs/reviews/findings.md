@@ -201,3 +201,17 @@ names. Moved normalization and individual verification into
 `matching_but_contradictory` covers eight negative cases and
 `disjoint_or_constant` covers two positive controls. **FIXED_AND_VERIFIED**
 in focused tests. Final cumulative review follows.
+
+### T09 and M1 · Local integration decision at f5b50ef
+
+Both independent reviewers **APPROVED** the cumulative candidate
+`f5b50ef6c2f95bae2f3363379df607a69d19b02c`. No open blocking findings.
+T09 re-ran I01–13, including four original driver failures and 13 new
+controls, six port variants, six report mutations and a coordinated forgery.
+All 48 small exhaustive comparisons agreed (20 unique, 15 tied and 13
+unsatisfiable). The reviewer reproduced the E01 CLI bytes, exit 3 for
+ENOSPC and 72 targeted passes. M1 independently exercised 32 truth table
+cases including 12 contradictions, forced the conflicting selection through
+the validator, passed 30 tests and replayed the artifacts. Both used the
+fixed source archive. The integrator separately checked the entire suite,
+M1 gate and packaged CLI. The sign-off applies to local M1 only.
