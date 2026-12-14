@@ -498,7 +498,14 @@ class ValidationReport(VersionedModel):
     def verify_hash(self) -> Self:
         if self.approval_eligible and (
             any(issue.severity == "BLOCKING" for issue in self.issues)
-            or any(check.outcome in ("FAIL", "UNKNOWN") for check in self.checks)
+            or any(
+                check.decision_role == "REQUIRED_CONDITION"
+                and (
+                    check.outcome in ("FAIL", "UNKNOWN")
+                    or (check.method or check.comparator) == "MODEL_COMPARISON"
+                )
+                for check in self.checks
+            )
         ):
             raise ValueError("Blocking findings cannot be approval eligible")
         digest = canonical_hash(self.model_dump(mode="json", exclude={"report_hash"}))

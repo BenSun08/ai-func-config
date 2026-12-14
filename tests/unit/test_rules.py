@@ -478,3 +478,36 @@ def test_model_only_pass_cannot_enable_preference(tmp_path):
     )
     corroborated = candidate.model_copy(update={"checks": (check, verified)})
     assert "prefer.1" in active(evaluate(rules, fact(), assessments=(corroborated,)))
+
+
+@pytest.mark.parametrize("optional", [None, "PREFERENCE", "DISPLAY_ONLY"])
+def test_versioned_method_checks_support_preferences_without_overriding_failures(
+    tmp_path, optional
+):
+    rules = compile_rows(tmp_path, row("favor", "PREFER_CONFIG", PULSE))
+    base = assessment("PASS")
+    verified = base.checks[0].model_copy(
+        update={"method": "EXACT_FIELD", "comparator": "typed-engineering-v1/EQ"}
+    )
+    other = (
+        (
+            verified.model_copy(
+                update={"check_id": "description", "outcome": "FAIL", "decision_role": optional}
+            ),
+        )
+        if optional
+        else ()
+    )
+    candidate = base.model_copy(update={"checks": (verified, *other)})
+    assert "favor.1" in active(evaluate(rules, fact(), assessments=(candidate,)))
+    blocker = verified.model_copy(update={"outcome": "UNKNOWN"})
+    declined = base.model_copy(update={"checks": (blocker, *other)})
+    assert not active(evaluate(rules, fact(), assessments=(declined,)))
+
+
+def test_explicit_model_method_cannot_masquerade_as_native(tmp_path):
+    rules = compile_rows(tmp_path, row("favor", "PREFER_CONFIG", PULSE))
+    base = assessment("PASS")
+    untrusted = base.checks[0].model_copy(update={"method": "MODEL_COMPARISON"})
+    candidate = base.model_copy(update={"checks": (untrusted,)})
+    assert not active(evaluate(rules, fact(), assessments=(candidate,)))

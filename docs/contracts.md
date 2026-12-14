@@ -422,3 +422,9 @@ supply typed `KnowledgeSnapshot.composition_templates` matching their membership
 A compiled release takes its templates exclusively from its hashed contents.
 [Connected verification](engineering-validation.md#connected-behavior) describes
 which revisions can be verified and when review remains necessary.
+
+For new checks use the explicit verification method to evaluate a rule.
+Legacy checks with no method retain their named comparator. An independent
+required pass with evidence is necessary before applying preferences. Keep
+preference and display differences in review reports without counting those
+as failed hard conditions. A model method cannot supply the required pass.

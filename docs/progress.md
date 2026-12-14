@@ -16,7 +16,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
-| M1 | T08 checks after T05–T07 | IN_PROGRESS | T08.1–3 IMPLEMENTED. Check T05/T08 interaction before review. |
+| M1 | T08 checks after T05–T07 | IN_REVIEW | T08.1–3 and T05 interaction implemented. Await cumulative verification. |
 | M1 | T09 planning after T01–T08 | TODO | T09.1 preparation and native handoff |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
@@ -140,6 +140,17 @@ The T08 command from §6 passed all 78. Ruff check, format check (56 files),
 `pytest tests -q --tb=short` (531 passed in 89.11s) and diff check passed.
 See [E40](engineering-validation.md#connected-behavior). Next verify the
 T05/T08 method and preference boundary, then independent T08 review.
+
+### T08 · Method and preference integration
+
+Self-review at `b0a672c` identified an integration gap with T05. The versioned
+comparator name prevented preference eligibility. Optional differences also
+removed choices from the hard domain and blocked a validation report. Ran
+`pytest tests/unit/test_{rules,candidate_validation}.py -q -k 'versioned_method or explicit_model_method or report_preserves_soft' --tb=short`.
+All 5 probes failed, 2 still failed after the first correction, then 5 passed
+after fixing domain pruning. T08 passed 79. `pytest tests/unit/test_{rules,identity_contracts,selection_contracts,knowledge_compiler}.py tests/integration/test_knowledge_release.py -q --tb=short`
+passed 199. Ruff check, format check (56) and diff check passed. Next independent
+cumulative review from `3afb549`.
 
 ## Historical record through T07 implementation
 

@@ -374,3 +374,32 @@ def test_changed_comparison_role_invalidates_a_pinned_assessment(tmp_path):
     )
     with pytest.raises(ValueError, match="pinned"):
         check_candidate(ctx.model_copy(update={"conditions": edits}), c)
+
+
+def test_report_preserves_soft_differences_and_blocks_critical_failures(tmp_path):
+    from busconfig.domain.contracts import ValidationReport
+
+    check = assess(
+        tmp_path,
+        {"pin": "A", "lens": "red"},
+        {"pin": "A", "lens": "blue"},
+        definitions={"pin": {}, "lens": {"decision_role": "PREFERENCE"}},
+    )
+    assert check.eligible
+    report = ValidationReport(
+        report_id="R",
+        decision_revision_id="D",
+        payload_hash="sha256:" + "a" * 64,
+        validator_version="test",
+        checks=check.checks,
+        issues=(),
+        evidence_ids=(),
+        approval_eligible=True,
+    )
+    assert field(report, "lens").outcome == "FAIL"
+    for row in (
+        field(check, "lens").model_copy(update={"decision_role": "REQUIRED_CONDITION"}),
+        field(check, "pin").model_copy(update={"method": "MODEL_COMPARISON"}),
+    ):
+        with pytest.raises(ValueError, match="eligible"):
+            report.model_copy(update={"checks": (row,), "report_hash": None})

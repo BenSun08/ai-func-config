@@ -283,7 +283,7 @@ def _constraints(active, rules, selections, facts):
         if owner is None:
             continue
         for check in assessment.checks:
-            if check.outcome == "FAIL":
+            if check.decision_role == "REQUIRED_CONDITION" and check.outcome == "FAIL":
                 domains[owner].discard(config)
                 provenance[owner].update((check.check_id, *check.evidence_ids))
     for owner, selected in selections.items():
@@ -320,29 +320,31 @@ def _constraints(active, rules, selections, facts):
 
 
 def _verified_assessment(assessment):
+    if assessment is None:
+        return False
+    required = tuple(c for c in assessment.checks if c.decision_role == "REQUIRED_CONDITION")
     if (
-        assessment is None
-        or not assessment.evidence_sufficient
+        not assessment.evidence_sufficient
         or any(i.severity == "BLOCKING" for i in assessment.issues)
-        or any(c.outcome in {"FAIL", "UNKNOWN"} for c in assessment.checks)
+        or any(c.outcome in {"FAIL", "UNKNOWN"} for c in required)
     ):
         return False
     independent = {"EXACT_FIELD", "APPROVED_RULE", "TRUTH_TABLE", "EVENT_TRACE", "MANUAL_REVIEW"}
     verified = [
         check
-        for check in assessment.checks
-        if check.comparator in independent and check.evidence_ids
+        for check in required
+        if (check.method or check.comparator) in independent and check.evidence_ids
     ]
     covered = {
         (requirement, check.outcome) for check in verified for requirement in check.requirement_ids
     }
-    return bool(verified) and all(
+    return any(c.outcome == "PASS" for c in verified) and all(
         check in verified
         or (
             bool(check.requirement_ids)
             and {(requirement, check.outcome) for requirement in check.requirement_ids} <= covered
         )
-        for check in assessment.checks
+        for check in required
     )
 
 
