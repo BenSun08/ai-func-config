@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## T13.2 · Preserve intake receipts — 2026-12-15
+
+An operator can inspect roles and parser completeness before a catalog
+exists. An unbound mapping is labelled with a null knowledge pin.
+Require an explicit context command to bind and reinterpret the
+inventory before the first execution. The worker rechecks that pin.
+Keep immutable mapping receipts by digest on the upload or context
+event. A later correction leaves the previous preview available.
+A partial upload may replace named roles from the same business
+revision. Require all affected roles or explicit full replacement
+before mixing would occur.
+
+A knowledge import stores a draft inventory and a compiler result.
+Verify the original object digests and reproduce the release again
+at approval. Install the snapshot, relationships and review receipt
+in the same PostgreSQL transaction. No reviewer authority is inferred
+from an uploaded document or metadata declaration.
+
 ## T13.2 · Local identities and request bounds — 2026-12-15
 
 Use explicit operator-provisioned role tokens for personal use.

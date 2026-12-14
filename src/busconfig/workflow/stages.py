@@ -7,7 +7,7 @@ from busconfig.domain.contracts import ArchiveLimits
 from busconfig.domain.decisions import decision_from_plan
 from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
-from busconfig.orders.native import read_order_sources
+from busconfig.orders.native import inspect_order_sources
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict
 from busconfig.pipeline import Draft
@@ -20,17 +20,19 @@ from busconfig.workflow import jobs
 from busconfig.workflow.records import STAGES, Checkpoint
 
 
-def load_documents(store, documents, knowledge, *, signal_ids=(), review=None):
+def inspect_documents(store, documents, knowledge, *, signal_ids=(), review=None, incoming=None):
     # File labels are provenance, never filesystem destinations.
     names = {source.role: source.original_path for source in documents}
     with TemporaryDirectory(dir=store.root) as temp:
         native = []
         for i, source in enumerate(documents):
-            data = store.read(source.byte_hash, limit=ArchiveLimits().max_file_bytes)
+            data = (incoming or {}).get(source.byte_hash)
+            if data is None:
+                data = store.read(source.byte_hash, limit=ArchiveLimits().max_file_bytes)
             path = Path(temp) / f"{i}.xlsx"
             path.write_bytes(data)
             native.append(source.model_copy(update={"original_path": str(path)}))
-        return read_order_sources(
+        return inspect_order_sources(
             native,
             knowledge,
             signal_ids=tuple(signal_ids),
@@ -53,7 +55,7 @@ def _ingest(repo, store, attempt, knowledge):
             proof.check(item, revision, knowledge)
             verified_review_hash(repo, request.order_id, revision, proof)
             review = proof.order.context.review
-    linked = load_documents(
+    linked, _ = inspect_documents(
         store,
         item.documents,
         knowledge,

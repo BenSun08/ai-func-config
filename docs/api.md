@@ -164,3 +164,81 @@ Send this body to `POST /orders`. Optionally supply a published
 `knowledge_snapshot_id`. A successful creation returns HTTP 201
 and generation zero. `GET /orders?offset=0` returns up to 50 orders
 and the next offset if another page exists.
+
+## Native knowledge and order data
+
+For knowledge, send multipart `POST /knowledge/imports` with exactly
+six `files` parts, each with its original basename. The Mica set is
+`knowledge-inputs.json`, `library-layout.json` and the four files
+declared by the manifest. The server checks names, byte digests,
+archive bounds and file types before compiling. Each part is at most
+16 MiB. The same six files in another part order are the same request.
+The result is a draft receipt with source records, eligible revisions,
+issue codes and `releasable`.
+
+`GET /knowledge/imports` lists recent drafts.
+`GET /knowledge/imports/{import_id}` reads a receipt.
+Append `/contents` to examine the verified native evidence, attributes,
+rules, template definitions and compiled configurations of a releasable
+draft. A reviewer sends `import_id`, `knowledge_snapshot_id` and
+a nonblank `reason` as JSON to `POST /knowledge/releases`.
+The service reads and compiles the same private objects again and
+requires the same digest. Release membership and reviewer receipt
+commit together. `GET /knowledge/releases` also lists releases
+installed directly by a local operator, without a web reviewer.
+
+`POST /orders/{order_id}/documents` takes multipart form data. Supply
+one `metadata` JSON field plus files named by role. Each role can
+appear once. Supported roles are `logic`, `trim`, `pins`, `switches`,
+`submission` and `parent-decision`. Use the exact revision printed
+in each workbook or listed in the synthetic manifest. For example,
+the two workbooks in the review-tag example use
+
+```json
+{
+  "expected_generation": 0,
+  "expected_decision_revision_id": null,
+  "revisions": {"logic":"Mica-review-tag-R1","trim":"Mica-review-tag-R1"}
+}
+```
+
+Set `order_revision` to the current source business revision when
+including a submission or historical parent. Those have their own
+revision IDs and scope. Other roles carry forward by default. Set
+`replace_all` to true to discard unmentioned roles when replacing
+the full inventory. A new generation invalidates currency of any
+earlier working decision. Existing reports and approvals remain
+historical. Upload and context changes start a new review lineage.
+
+`GET /orders/{order_id}/imports/{import_id}` returns the immutable
+mapping preview, native completeness by role, issues and selection
+sources. Parsing completeness concerns submitted regions. Review
+unresolved demands and decision eligibility separately.
+`GET /orders/{order_id}` lists the current generation, working and
+approved pointers, effective approval, recent runs and decision history.
+
+A user can inspect an import before choosing knowledge. In that case
+`POST /orders/{order_id}/context` with the expected generation and
+working decision, desired `knowledge_snapshot_id` and `reason` is
+required before the first run. The server reinterprets the files and
+returns the new generation. The same route supports deliberate knowledge
+changes. An unbound submission cannot be processed by guessing a release.
+
+Send the following JSON to `POST /orders/{order_id}/runs` after
+substituting the current generation, working decision and full
+published knowledge ID.
+
+```json
+{
+  "knowledge_snapshot_id": "sha256:<64 hex characters>",
+  "expected_decision_revision_id": null,
+  "expected_generation": 1,
+  "policy": "function"
+}
+```
+
+HTTP 202 acknowledges queue admission. Read `GET /runs/{run_id}`
+for status, version, generation, stage, public attempt IDs, digests,
+timings, errors, counters and result revision. POST an empty JSON
+object to `/runs/{run_id}/cancel` to stop an active run. Retrying
+a run request with its original key returns that run's current status.

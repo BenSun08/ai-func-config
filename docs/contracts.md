@@ -851,3 +851,18 @@ A new `read_order_sources` call can receive `signal_ids`, a server-derived
 only. Private content addresses and operator directories determine
 filesystem access. A caller that omits all three options retains the
 original Mica loader behavior. See [worker operation](api.md).
+
+### Mapping and knowledge intake
+
+`inspect_order_sources` accepts the same arguments as
+`read_order_sources` and returns the linked order and original tuple
+of native parse receipts. Separate selection sources remain scoped in
+the order context. `input_snapshot` and the canonical source digest
+bind the order ledger. A web upload or context event adds its command
+fingerprint, mapping object digest, affected functions and explicit
+knowledge pin. A null pin requires binding before execution.
+
+`catalog.install_on(connection, release)` installs the checked snapshot
+without owning the transaction. The web publisher uses it to commit
+the reviewer receipt with the release. `repo.install` still owns its
+own transaction for an operator installation. See [request shapes](api.md).

@@ -4,6 +4,7 @@ from busconfig.domain.serialization import canonical_json
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.evidence import RevisionEvidence
 from busconfig.persistence.records import Conflict, Missing
+from busconfig.settings import Settings
 from busconfig.workflow import advice, jobs, stages
 from busconfig.workflow.records import Cancel, Checkpoint
 
@@ -44,7 +45,8 @@ class Runner:
         self.store = store
         self.capacity = capacity
         self.lease_seconds = lease_seconds
-        self.model = advice.bounded(settings)
+        self.settings = settings or Settings()
+        self.model = advice.bounded(self.settings)
 
     def enqueue(self, request):
         return jobs.enqueue(self.repo.db, request, self.capacity, advice.pin(self.model))

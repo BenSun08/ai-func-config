@@ -173,3 +173,9 @@ a separate T11 `validation_job` obligation. Its caller must supply
 the verified matching report through `attach_report`. These low-level
 fixtures can lack linked evidence. The worker never converts a missing
 report into approval or retargets it to another revision.
+
+Migration 004 adds the workflow queue, attempt history, cancellation
+and publication constraints. Migration 005 stores knowledge import
+receipts and reviewed release metadata. The application and worker
+require matching migration checksums and private object storage. See
+[the application guide](api.md).

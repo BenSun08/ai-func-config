@@ -1,0 +1,261 @@
+"""Make the same source inventory visible at import and on worker re-entry."""
+
+import json
+from typing import Annotated
+
+from fastapi import APIRouter, Request
+from pydantic import Field
+from starlette.concurrency import run_in_threadpool
+
+from busconfig.api.boundary import Problem, PublicId, read
+from busconfig.api.uploads import decode, preflight
+from busconfig.domain.contracts import (
+    Digest,
+    DomainModel,
+    KnowledgeSnapshot,
+    Nonblank,
+    SourceDocument,
+)
+from busconfig.domain.order_sources import order_id
+from busconfig.domain.serialization import canonical_hash, canonical_json
+from busconfig.ingest.xlsx_parser import PARSER_VERSION
+from busconfig.persistence import transactions as tx
+from busconfig.persistence.evidence import input_snapshot
+from busconfig.persistence.records import Conflict, Missing, Mutation
+from busconfig.workflow.stages import inspect_documents
+
+router = APIRouter()
+_UNBOUND = KnowledgeSnapshot(
+    snapshot_id="UNBOUND",
+    function_ids=(),
+    config_revisions=(),
+    attribute_revision_ids=(),
+    rule_revision_ids=(),
+    composition_template_revision_ids=(),
+)
+_AUXILIARY = {"submission", "parent-decision"}
+
+
+class Expected(DomainModel):
+    expected_generation: Annotated[int, Field(ge=0, le=2**63 - 2)]
+    expected_decision_revision_id: PublicId | None
+
+
+class Upload(Expected):
+    revisions: dict[PublicId, PublicId]
+    replace_all: bool = False
+    order_revision: PublicId | None = None
+    reason: Nonblank = "Register native documents"
+
+
+class Rebind(Expected):
+    knowledge_snapshot_id: Digest
+    reason: Nonblank
+
+
+def current_source(c, order, gen):
+    initial = tx.snapshot(c, order, 0).context
+    row = c.execute(
+        """SELECT * FROM change_event WHERE order_id=%s AND input_generation<=%s
+        AND action IN ('UPLOAD','CONTEXT') ORDER BY sequence DESC LIMIT 1""",
+        (order, gen),
+    ).fetchone()
+    if row:
+        change = tx.event(row)
+        return initial, change.request.inputs.get("knowledge_snapshot_id"), change.generation
+    return initial, initial.get("knowledge_snapshot_id"), None
+
+
+def _documents(existing, command, parts):
+    by_role = {d.role: d for d in existing}
+    if not parts:
+        return by_role
+    if command.replace_all:
+        by_role.clear()
+    if len(parts) != len(command.revisions) or set(command.revisions) != {p.role for p in parts}:
+        raise ValueError
+    revisions = {v for k, v in command.revisions.items() if k not in _AUXILIARY}
+    if (
+        any(
+            d.role not in _AUXILIARY and d.business_revision not in revisions
+            for d in by_role.values()
+        )
+        and revisions
+        and set(by_role) - set(command.revisions)
+    ):
+        raise Conflict("REPLACEMENT_REQUIRED")
+    for part in parts:
+        if not part.name.lower().endswith(".xlsx"):
+            raise ValueError
+        revision = command.revisions[part.role]
+        byte_hash = part.byte_hash
+        by_role[part.role] = SourceDocument(
+            document_id=order_id("DOC", part.role, revision, byte_hash[7:]),
+            role=part.role,
+            business_revision=revision,
+            byte_hash=byte_hash,
+            original_path=part.name,
+            layout_profile=f"mica-{part.role}-v1",
+            parser_version=PARSER_VERSION,
+        )
+    active = {d.business_revision for k, d in by_role.items() if k not in _AUXILIARY}
+    if (command.order_revision or _AUXILIARY.intersection(command.revisions)) and (
+        active != {command.order_revision}
+    ):
+        raise ValueError
+    return by_role
+
+
+def _response(snapshot, affected):
+    return {
+        "order_id": snapshot.order_id,
+        "import_id": f"IN-{snapshot.input_generation}",
+        "snapshot_id": snapshot.snapshot_id,
+        "input_generation": snapshot.input_generation,
+        "decision_revision_id": None,
+        "affected_function_ids": affected,
+    }
+
+
+def _prior(history, request, action, fingerprint):
+    c = history.connection
+    prior = c.execute(
+        """SELECT * FROM change_event WHERE order_id=%s AND action=%s
+        AND idempotency_key=%s""",
+        (request.order_id, action, request.key),
+    ).fetchone()
+    if not prior:
+        return None
+    event = tx.event(prior)
+    if event.request.inputs.get("fingerprint") != fingerprint:
+        raise Conflict("IDEMPOTENCY_CONFLICT")
+    return _response(
+        history.snapshot(request.order_id, event.generation), event.request.inputs["affected"]
+    )
+
+
+def _store(runner, order, actor, key, command, parts):
+    action = "UPLOAD" if parts else "CONTEXT"
+    labels = sorted((p.role, p.name, p.byte_hash) for p in parts)
+    fingerprint = canonical_hash((actor, order, command, labels))
+    base = Mutation(
+        action=action,
+        order_id=order,
+        actor=actor,
+        key=key,
+        expected_generation=command.expected_generation,
+        expected_revision_id=command.expected_decision_revision_id,
+        reason=command.reason,
+        inputs={},
+    )
+    generation = command.expected_generation
+    with runner.repo.history() as h:
+        if prior := _prior(h, base, action, fingerprint):
+            return prior
+        tx.check_expected(base, tx.state(h.connection, order))
+        existing = h.snapshot(order, generation)
+        initial, pin, _ = current_source(h.connection, order, generation)
+        if not parts:
+            pin = command.knowledge_snapshot_id
+        knowledge = h.knowledge(pin) if pin else _UNBOUND
+        affected = tuple(
+            sorted(
+                set(knowledge.function_ids).union(existing.context.get("catalog_function_ids", ()))
+            )
+        )
+    incoming = {p.byte_hash: p.data for p in parts}
+    with preflight():
+        documents = _documents(existing.documents, command, parts)
+        if not documents:
+            raise Conflict("DOCUMENTS_REQUIRED")
+        linked, receipts = inspect_documents(
+            runner.store,
+            tuple(documents.values()),
+            knowledge,
+            signal_ids=initial.get("signal_ids", ()),
+            incoming=incoming,
+        )
+        snapshot = input_snapshot(order, generation + 1, linked)
+    for data in incoming.values():
+        runner.store.put(data)
+    preview = dict(
+        **_response(snapshot, affected),
+        knowledge_snapshot_id=pin,
+        documents=snapshot.documents,
+        complete=all(p.completeness.complete for p in receipts),
+        mapping=[
+            {
+                "role": p.document.role,
+                "document_id": p.document.document_id,
+                "completeness": p.completeness,
+            }
+            for p in receipts
+        ],
+        selections=[
+            {"role": s.document.role, "scope": s.scope, "sheet": s.sheet, "rows": s.rows}
+            for s in linked.context.selection_sources
+        ],
+        issues=linked.issues,
+        unresolved_items=linked.unresolved_items,
+        requirement_count=len(linked.requirements),
+        assertion_count=len(linked.assertions),
+    )
+    digest = runner.store.put(canonical_json(preview))
+    inputs = dict(
+        fingerprint=fingerprint,
+        knowledge_snapshot_id=pin,
+        preview=digest,
+        affected=affected,
+        snapshot_hash=canonical_hash(snapshot),
+    )
+    stored = runner.repo.advance(base.model_copy(update={"inputs": inputs}), snapshot)
+    return _response(stored, affected)
+
+
+@router.post("/orders/{order_id}/documents", status_code=201)
+async def upload(request: Request, order_id: PublicId):
+    command, parts = await decode(request, Upload)
+    return await run_in_threadpool(
+        _store,
+        request.app.state.runner,
+        order_id,
+        request.state.user.actor,
+        request.state.key,
+        command,
+        parts,
+    )
+
+
+@router.post("/orders/{order_id}/context")
+def rebind(request: Request, order_id: PublicId):
+    return _store(
+        request.app.state.runner,
+        order_id,
+        request.state.user.actor,
+        request.state.key,
+        read(request, Rebind),
+        (),
+    )
+
+
+@router.get("/orders/{order_id}/imports/{import_id}")
+def preview(request: Request, order_id: PublicId, import_id: PublicId):
+    runner = request.app.state.runner
+    prefix, _, number = import_id.partition("-")
+    if prefix != "IN" or not number.isascii() or not number.isdigit() or len(number) > 18:
+        raise Problem(422, "INVALID_REQUEST")
+    with runner.repo.db.connect() as c:
+        row = tx.require(
+            c.execute(
+                """SELECT * FROM change_event WHERE order_id=%s
+             AND input_generation=%s AND action IN ('UPLOAD','CONTEXT')""",
+                (order_id, int(number)),
+            )
+        )
+        receipt = tx.event(row).request.inputs.get("preview")
+        if not receipt:
+            raise Missing("NOT_FOUND")
+    item = json.loads(runner.store.read(receipt))
+    if item["order_id"] != order_id or item["import_id"] != import_id:
+        raise Conflict("ARTIFACT_MISMATCH")
+    return item

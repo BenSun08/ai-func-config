@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import Field
 from starlette.responses import JSONResponse
 
-from busconfig.api import orders
+from busconfig.api import intake, knowledge, orders, runs
 from busconfig.api.auth import COOKIE, TTL
 from busconfig.api.boundary import Problem, error_response, read
 from busconfig.api.limits import Boundary
@@ -77,6 +77,9 @@ def create_app(runner, accounts):
         return {"status": "ok"}
 
     app.include_router(orders.router)
+    app.include_router(knowledge.router)
+    app.include_router(intake.router)
+    app.include_router(runs.router)
     return app
 
 

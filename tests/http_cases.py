@@ -120,3 +120,49 @@ def upload_items(bundle, name, *, generation=0, revision=None):
         },
     )
     return dict(files=parts, data={"metadata": json.dumps(meta, ensure_ascii=False)})
+
+
+def create(site, pin=None):
+    data = dict(
+        order_id="TRIAL",
+        context={"label": "合成验证 102"},
+        schema_version="1.0",
+        knowledge_snapshot_id=pin,
+    )
+    made = site.post("/orders", "new", data, 201)
+    assert made["order_id"] == "TRIAL" and made["input_generation"] == 0
+    assert site.post("/orders", "new", data, 201) == made
+    assert (
+        site.post("/orders", "new", {**data, "context": {}}, 409)["code"] == "IDEMPOTENCY_CONFLICT"
+    )
+    return made
+
+
+def upload(site, review_bundle, name="review-tag", gen=0, decision=None):
+    form = upload_items(review_bundle, name, generation=gen, revision=decision)
+    path = "/orders/TRIAL/documents"
+    key = "upload-" + str(gen)
+    result = site.request("POST", path, 201, key=key, **form)
+    assert result["input_generation"] == gen + 1
+    assert result == site.request("POST", path, 201, key=key, **form)
+    preview = site.get("/orders/TRIAL/imports/" + result["import_id"])
+    assert preview["complete"] and preview["documents"]
+    assert all(doc["original_path"].startswith("合成记录") for doc in preview["documents"])
+    return result
+
+
+def start(site, release, review_bundle, name="review-tag"):
+    site.runner.repo.install(release)
+    create(site, release.snapshot_id)
+    upload(site, review_bundle, name)
+    data = dict(
+        knowledge_snapshot_id=release.snapshot_id,
+        expected_generation=1,
+        expected_decision_revision_id=None,
+    )
+    run = site.post("/orders/TRIAL/runs", "run", data, 202)
+    assert site.get("/runs/" + run["run_id"])["status"] == "QUEUED"
+    result = site.drain(run["run_id"])
+    assert result["result_revision_id"] and result["input_generation"] == 1
+    assert site.post("/orders/TRIAL/runs", "run", data, 202)["run_id"] == run["run_id"]
+    return site.get("/decisions/" + result["result_revision_id"])

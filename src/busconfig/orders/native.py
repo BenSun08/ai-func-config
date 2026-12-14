@@ -15,6 +15,7 @@ from busconfig.domain.contracts import (
     LayoutProfile,
     LinkedOrder,
     OrderContext,
+    ParseResult,
     ReviewState,
     SelectionInput,
     SelectionSource,
@@ -149,6 +150,21 @@ def read_order_sources(
     display_names: dict[str, str] | None = None,
 ) -> LinkedOrder:
     """Accept explicit, pinned local files. Callers choose paths, never workbook contents."""
+    order, _ = inspect_order_sources(
+        sources, knowledge, signal_ids=signal_ids, review=review, display_names=display_names
+    )
+    return order
+
+
+def inspect_order_sources(
+    sources: Sequence[SourceDocument],
+    knowledge: KnowledgeSnapshot,
+    *,
+    signal_ids: tuple[str, ...] = (),
+    review: ReviewState | None = None,
+    display_names: dict[str, str] | None = None,
+) -> tuple[LinkedOrder, tuple[ParseResult, ...]]:
+    """Retain the native parsing receipts used to build the linked ledger."""
     roles = {d.role for d in sources}
     revisions = {d.business_revision for d in sources if d.role in _COLUMNS}
     if (
@@ -184,7 +200,7 @@ def read_order_sources(
             "unresolved_items": tuple(i.issue_id for i in issues if i.severity == "BLOCKING"),
         }
     )
-    return resolve_links(order, reviewed_aliases())
+    return resolve_links(order, reviewed_aliases()), tuple(parsed)
 
 
 def _inventory(directory):

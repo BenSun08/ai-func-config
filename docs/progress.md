@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | IN_PROGRESS | e98c014 worker. T13.2 authentication, size limits and startup verified. Next source and knowledge APIs. |
+| M3 | T13 application after T10–T12 | IN_PROGRESS | e98c014 worker, feebc15 access. Intake and queue HTTP verified. Next review commands and exports. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1140,6 +1140,30 @@ Ruff, formatting and diff checks passed. The authorization middleware
 already rejects the planned privileged routes. Recheck those operations
 against actual records once the handlers exist. Next T13.2 source and
 knowledge imports, followed by run, review and export requests.
+
+### T13.2 · Intake, knowledge review and run status
+
+Started at `feebc15`. Five HTTP cases returned 404 before the handlers
+existed. Implemented multipart preflight, private storage, immutable
+mapping receipts, explicit knowledge binding, reviewed publication,
+enqueue, cancel and status routes. The first five passed. Of five
+extra scenarios, three passed and two exposed a missing contents
+view and malformed document bytes admitted as a blocked knowledge
+draft when the declared hash matched. Added pre-compilation archive
+checks and a read-only, hash-verified detail view. Both focused cases
+passed. Tested two simultaneous clients with one resulting upload and
+one run, a forced rollback after knowledge insertion, historic M42-r2
+scope and selection, explicit full replacement and byte tampering.
+
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_http_api.py -q --tb=short -k 'knowledge_review or knowledge_archive'  # 2 passed
+uv run --offline --frozen pytest tests/integration/test_http_api.py -q --tb=short  # 10 passed
+uv run --offline --frozen pytest tests/integration/test_auth.py tests/integration/test_http_boundary.py tests/integration/test_workflow_api.py tests/integration/test_native_demo.py tests/integration/test_knowledge_release.py tests/integration/test_revision_repository.py tests/integration/test_persistent_identity.py tests/integration/test_input_bindings.py -q --tb=short  # 152 passed
+```
+
+Ruff, formatting and whitespace checks passed. Next T13.2 review,
+approval and export HTTP commands with exact version checks.
 
 ## Historical record through T07 implementation
 

@@ -93,8 +93,9 @@ def enqueue(db, request, capacity, model_pin):
         ):
             raise Conflict("CLARIFICATION_PENDING")
         if (
-            pin := change.inputs.get("knowledge_snapshot_id")
-        ) and pin != request.knowledge_snapshot_id:
+            "knowledge_snapshot_id" in change.inputs
+            and change.inputs["knowledge_snapshot_id"] != request.knowledge_snapshot_id
+        ):
             raise Conflict("CONTEXT_CHANGE_REQUIRED")
         # Serialize admission only. Never keep this lock while running a job.
         connection.execute("SELECT pg_advisory_xact_lock(7362502,hashtext(current_schema()))")
