@@ -87,3 +87,39 @@ source body, raw reply, private reasoning, URL or credentials enter the
 diagnostic report. Trace elapsed time sums the measured attempts and
 excludes retry backoff and time queued for the lock. Measure full wall
 time independently for comparisons.
+
+## Development comparison protocol v1
+
+The [nine development references](../evals/gold/semantic_dev.json) were
+written before running the assistance comparison. The generators contain
+no answer keys. The input set comprises shelf-dial, route-tag and
+paired-beacons families only. Every arm uses the same regenerated native
+bytes, knowledge, order interpretation, planner settings and independent
+validator. Preserve all cases including failures. Freeze these targets.
+
+| Stage | Cases | Diagnostic |
+| --- | --- | --- |
+| Extraction | fit, vague | A request for F-LEVEL and deliberately unclear prose |
+| Link proposals | forward, unlocated | Two same-label devices, once with a location clue and once without it |
+| Comparison | E01, complete, M39-r1, M35-r1, tail | One supported choice, signed complete inventory, two local passes in a global tie, two hard exclusions, and an unregistered trailing exception |
+
+Run the designated stage as an optional side result for each order.
+Compare to the disabled M1 reading, then recheck the exact decision and
+report binding. A local passing comparison is independent of global
+selection. The two ambiguous source cases, complementary beacon pair and
+tail require no concrete suggestion. A proposal on an ambiguous input
+counts as an error even though approval is impossible through this path.
+Report exact concrete suggestions, errors, abstentions, invalid outputs
+and unchanged or wrong final acceptances separately. A malformed response
+earns no semantic credit. A safe deterministic fallback still counts
+towards final-order correctness.
+
+The scripted arm supplies deterministic examples for wiring checks.
+Use a 32,768-byte synthetic window for that arm and the actual 8,192-token
+window for Qwen. Size units of these two backends cannot be compared
+directly. The tail stress case limits each to 2,048 of its own units,
+including the output reserve. Keep the same call and aggregate-token
+caps, validation rules and no cache across all cases. Record the
+individual settings. The model stays optional even if one of these small
+diagnostics improves. Validation and untouched families are reserved for
+the M4 comparison.

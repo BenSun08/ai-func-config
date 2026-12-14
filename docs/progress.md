@@ -516,6 +516,21 @@ passed 215 in 84.21 s. Ruff lint, format (94 files) and diff checks passed.
 Next T10.3, predeclare held development cases and run the actual local
 comparison.
 
+### T10.3a · Freeze the development targets before inference
+
+[The comparison protocol](model-endpoint.md#development-comparison-protocol-v1)
+and nine reference outcomes precede the measured run. Authored the
+dispositions independently of any model result. The tail fixture adds a
+10,000-character qualifier and exception in the original native logic cell.
+`pytest tests/integration/test_model_comparison_report.py -q --tb=short -x`
+initially failed on the missing input builder. After implementation it
+passed 2. Corrected one ambiguous loop variable. Repeated the file (2 passed)
+and `pytest tests/acceptance/test_anchor_integrity.py tests/integration/test_native_demo.py tests/unit/test_model_sources.py tests/unit/test_model_comparison.py -q --tb=short`
+(144 passed). Ruff lint, format check (97 files) and diff check passed.
+Regenerated knowledge and native evidence twice with equal identities.
+M1 matched every predeclared selection and eligibility. Next T10.3b,
+instrument and verify all arms including invalid replies and no-call cases.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

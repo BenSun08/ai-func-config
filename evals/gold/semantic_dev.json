@@ -1,0 +1,11 @@
+{
+  "E01": {"stage":"compare","expected":{"LEVEL-A.1":"SUPPORT","LEVEL-D.1":"REJECT"},"selection":{"F-LEVEL":"LEVEL-A.1"},"eligible":false},
+  "complete": {"stage":"compare","expected":{"LEVEL-A.1":"SUPPORT","LEVEL-D.1":"REJECT"},"selection":{"F-LEVEL":"LEVEL-A.1"},"eligible":true},
+  "M39-r1": {"stage":"compare","expected":{"INK.2":"SUPPORT","WAX.1":"SUPPORT"},"selection":{},"eligible":false},
+  "M35-r1": {"stage":"compare","expected":null,"selection":{},"eligible":false},
+  "tail": {"stage":"compare","expected":null,"selection":{},"eligible":false},
+  "fit": {"stage":"extract","expected":"REQUIRE F-LEVEL","selection":{},"eligible":false},
+  "vague": {"stage":"extract","expected":null,"selection":{},"eligible":false},
+  "forward": {"stage":"link","expected":"front","selection":{},"eligible":false},
+  "unlocated": {"stage":"link","expected":null,"selection":{},"eligible":false}
+}
