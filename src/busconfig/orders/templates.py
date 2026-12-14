@@ -1,11 +1,14 @@
 """Versioned full-clause grammar for synthetic controlled order language."""
 
+import json
+import math
 import re
 from dataclasses import dataclass
 from typing import Literal
 
-from busconfig.domain.contracts import OrderBehavior, Predicate
+from busconfig.domain.contracts import FactValue, OrderBehavior, Predicate
 from busconfig.domain.order_sources import FUNCTION
+from busconfig.domain.serialization import parse_representable_decimal, reject_duplicate_json_keys
 
 REGISTRY_VERSION = "order-language-v1"
 TOKEN = r"[A-Za-z_][A-Za-z0-9_-]*"
@@ -21,7 +24,7 @@ class Match:
     template_id: str
     kind: Literal["DEMAND", "REFERENCE", "FACT", "BEHAVIOR"]
     key: str | None = None
-    value: bool | int | str | None = None
+    value: FactValue = None
     behavior: OrderBehavior | None = None
 
 
@@ -99,6 +102,27 @@ _BEHAVIORS = (
 )
 
 
+def _structured(text):
+    def check(item, depth=0):
+        if depth > 8 or item is None:
+            raise ValueError("Unsupported operand nesting or missing value")
+        if isinstance(item, str):
+            item.encode("utf-8")
+        if isinstance(item, float) and not math.isfinite(item):
+            raise ValueError("Non-finite number")
+        if isinstance(item, (dict, list)):
+            for child in item.values() if isinstance(item, dict) else item:
+                check(child, depth + 1)
+
+    reject_duplicate_json_keys(text)
+    value = json.loads(text, parse_float=parse_representable_decimal)
+    if not isinstance(value, (list, dict)):
+        raise ValueError("Expected structured property")
+    check(value)
+    json.dumps(value, ensure_ascii=False).encode("utf-8")
+    return value
+
+
 def parse_clause(text: str, signals: frozenset[str]) -> Match | None:
     """Parse only registered forms, with exact case and whole-clause matching."""
     if len(text) > 4096:
@@ -110,6 +134,11 @@ def parse_clause(text: str, signals: frozenset[str]) -> Match | None:
         return Match("baseline-v1", "REFERENCE", match[1])
     if match := re.fullmatch(rf"(?:SET|设置) ({TOKEN}) = ({VALUE})", text):
         return Match("property-v1", "FACT", match[1], _value(match[2]))
+    if match := re.fullmatch(rf"(?:SET|设置) ({TOKEN}) = JSON (.+)", text):
+        try:
+            return Match("property-json-v1", "FACT", match[1], _structured(match[2]))
+        except (RecursionError, ValueError):
+            return None
     for pattern, operators in _BEHAVIORS:
         if (match := pattern.fullmatch(text)) and match[2] in signals:
             try:

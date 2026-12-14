@@ -4,6 +4,7 @@ import re
 from collections import defaultdict
 
 from busconfig.domain.contracts import (
+    AttributeSpec,
     CandidateAssessment,
     CandidateSet,
     EvidenceExcerpt,
@@ -242,6 +243,33 @@ def _required_fields(function_id, knowledge):
     )
 
 
+def _conditions(family, knowledge):
+    definitions = {}
+    if isinstance(knowledge, CompiledKnowledgeSnapshot) and knowledge.contents.attributes:
+        definitions = {d.attribute_code: d for d in knowledge.contents.attributes.definitions}
+    specs = {}
+    for revision in family:
+        declared = list(revision.conditions)
+        for key in revision.attributes:
+            scope, _, code = key.partition("/")
+            if d := definitions.get(code):
+                declared.append(
+                    AttributeSpec(
+                        attribute_code=d.attribute_code,
+                        scope=scope,
+                        value_type=d.value_type,
+                        comparison_operator=d.comparison_operator,
+                        decision_role=d.decision_role,
+                        unit=d.unit,
+                        domain=d.domain,
+                    )
+                )
+        for spec in declared:
+            if canonical_hash(specs.setdefault(spec.key, spec)) != canonical_hash(spec):
+                raise ValueError("Conflicting attribute definitions in one family")
+    return tuple(specs[key] for key in sorted(specs))
+
+
 def build_order_evidence(
     order: LinkedOrder, function: Function, knowledge: KnowledgeSnapshot
 ) -> OrderEvidenceContext:
@@ -308,12 +336,19 @@ def _build_order_evidence(
                     f"{subject or '(unmapped device)'} (see {definition.order_evidence_hints})."
                 )
     family_hash = None
+    family = ()
     if function_id in knowledge.function_ids:
         sources = LibrarySources(knowledge)
         family = tuple(c for c in knowledge.config_revisions if c.function_id == function_id)
         family_hash = family_digest(family, (s for c in family if (s := sources.source(c))))
+    conditions = _conditions(family, knowledge)
     return OrderEvidenceContext(
         family_hash=family_hash,
+        revision_hashes={
+            c.config_revision_id: canonical_hash((knowledge.snapshot_id, c, conditions))
+            for c in family
+        },
+        conditions=conditions,
         order_snapshot_id=order.order_snapshot_id,
         order_content_hash=index.order_hash,
         knowledge_snapshot_id=knowledge.snapshot_id,

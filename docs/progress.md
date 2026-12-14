@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M1 | T07 retrieval after T05–T06 | VERIFIED | eb5f3ed cleared R01–14. Fast-forward and check local main. |
-| M1 | T08 checks after T05–T07 | TODO | T08.1 typed differences |
+| M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
+| M1 | T08 checks after T05–T07 | IN_PROGRESS | T08.1 IMPLEMENTED. T08.2 next. T08.3 follows behavior checks. |
 | M1 | T09 planning after T01–T08 | TODO | T09.1 preparation and native handoff |
 | M2 | T10 semantic assistance after M1 | TODO | T10.1 client boundary |
 | M3 | T11 persistence after T09 | TODO | T11.1 real PostgreSQL migration |
@@ -87,6 +87,34 @@ Independent cumulative re-review of `e9c0a3d..eb5f3ed` approved local integratio
 All fourteen confirmed issues are FIXED_AND_VERIFIED with [probe evidence](reviews/findings.md).
 The implementation is unchanged since the 453-test run. Only the review record
 and this ledger change at the gate. Next verify the fast-forward and begin T08.1.
+
+### T07 merged · T08 scope
+
+Local main advanced from `7e6fbbc` to `3afb549` by fast-forward. On that exact
+tree `pytest tests/unit/test_retrieval.py tests/unit/test_entity_linking.py
+tests/unit/test_order_interpretation.py tests/unit/test_identity_contracts.py
+tests/unit/test_selection_contracts.py -q` passed 175, and `git diff --check`
+passed. No remote update. Created `codex/t08-attribute-validation` at this base.
+
+T08.1 starts with difference rows for scoped typed conditions and bindings.
+T08.2 will exercise truth tables, counterexamples and bounded traces. T08.3
+will verify allocation, interfaces and joint behavior of reviewed templates.
+Each consumes the pinned evidence of the prior tasks. Plan §6 and design
+§§10.4–12 define acceptance. No selection or model work in this feature.
+
+### T08.1 · Engineering fields
+
+The first E15 test failed on the missing validator. The native operand test first
+preserved the array as unparsed. Implemented the bounded JSON property syntax,
+scoped field projection, revision pinning and deterministic difference matrix.
+Follow-up red probes caught imprecise JSON decimals, unregistered fields and
+a changed decision role. Added the missing precision, inventory and hash checks.
+`pytest tests/unit/test_candidate_validation.py -q --tb=short` passed 42 including
+the compiled Mica release, a native packet round trip and E15.
+`pytest tests/unit/test_{retrieval,order_interpretation,entity_linking,knowledge_compiler,rules,identity_contracts,selection_contracts}.py tests/integration/test_knowledge_release.py -q --tb=short`
+passed 279. Fixed a Ruff import order and a line length, then `ruff check .`,
+`ruff format --check src synthetic evals tests` and `git diff --check` passed.
+Behavior requirements remain unknown until verified. Next T08.2.
 
 ## Historical record through T07 implementation
 

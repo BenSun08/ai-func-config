@@ -29,13 +29,13 @@ from busconfig.domain.invariants import source_block_id
 from busconfig.domain.serialization import (
     canonical_hash,
     canonical_json,
+    parse_representable_decimal,
     reject_duplicate_json_keys,
 )
 from busconfig.ingest.file_guard import read_guarded_archive
 from busconfig.ingest.xlsx_parser import check_worksheet_work
 from busconfig.knowledge.compiler import (
     authoring_locator,
-    parse_representable_decimal,
     read_authoring_rows,
 )
 from busconfig.knowledge.rule_contracts import (

@@ -122,3 +122,12 @@ through the domain contract. Replay checks internal consistency and registry
 agreement. Authenticating original source bytes and the interpretation
 itself still requires trusted inputs. Treat the embedded registry and source
 text as part of the protected order artifact.
+
+## Structured operands for T08
+
+`SET sequence = JSON [0,2,4,6,0]` and `SET delay = JSON {"value":3,"unit":"ms"}`
+use `property-json-v1`. The same grammar accepts 设置. Each complete clause
+must fit the existing 4,096-character bound. Only arrays or objects can be
+roots. Duplicate keys, nulls, non-finite values, lossy decimals and depth over
+eight remain unparsed. The order ledger retains the entire native span.
+The contents are data and cannot execute an expression or choose a comparator.

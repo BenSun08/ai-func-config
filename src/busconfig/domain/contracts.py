@@ -371,10 +371,17 @@ class FunctionAssessment(DomainModel):
         return self
 
 
+DecisionRole = Literal["REQUIRED_CONDITION", "PREFERENCE", "DISPLAY_ONLY"]
+
+
 class ComparisonOperands(DomainModel):
     target: Nonblank
     order_value: FactValue = None
     candidate_value: FactValue = None
+    order_state: ValueState | None = Field(default=None, exclude_if=lambda v: v is None)
+    candidate_state: ValueState | None = Field(default=None, exclude_if=lambda v: v is None)
+    order_unit: Nonblank | None = Field(default=None, exclude_if=lambda v: v is None)
+    candidate_unit: Nonblank | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class CandidateCheck(DomainModel):
@@ -387,6 +394,23 @@ class CandidateCheck(DomainModel):
     counterexample: FactValue = None
     applicable: bool | None = None
     operands: ComparisonOperands | None = Field(default=None, exclude_if=lambda v: v is None)
+    method: (
+        Literal[
+            "EXACT_FIELD",
+            "APPROVED_RULE",
+            "TRUTH_TABLE",
+            "EVENT_TRACE",
+            "MANUAL_REVIEW",
+            "MODEL_COMPARISON",
+        ]
+        | None
+    ) = Field(default=None, exclude_if=lambda v: v is None)
+    instance_id: Identifier | None = Field(default=None, exclude_if=lambda v: v is None)
+    decision_role: DecisionRole = Field(
+        default="REQUIRED_CONDITION", exclude_if=lambda v: v == "REQUIRED_CONDITION"
+    )
+    reason: Nonblank | None = Field(default=None, exclude_if=lambda v: v is None)
+    verification_scope: Nonblank | None = Field(default=None, exclude_if=lambda v: v is None)
 
     _references = field_validator("requirement_ids", "evidence_ids")(sorted_ids)
 
@@ -701,6 +725,40 @@ class AttributeValue(_TypedValueRecord):
         return self
 
 
+class AttributeSpec(DomainModel):
+    """Released comparison semantics for a property in one family and scope."""
+
+    attribute_code: Identifier
+    scope: Identifier = "configuration"
+    value_type: Literal[
+        "BOOLEAN",
+        "INTEGER",
+        "DECIMAL",
+        "STRING_ID",
+        "ENUM",
+        "ORDERED_SEQUENCE",
+        "SET",
+        "BINDING_LIST",
+        "BEHAVIOR_REFERENCE",
+    ] = "STRING_ID"
+    unit: Nonblank | None = None
+    domain: tuple[Nonblank, ...] | None = None
+    comparison_operator: Literal[
+        "EQ", "SET_CONTAINS", "SET_EQUALS", "RANGE_WITHIN", "SEQUENCE_EQUALS"
+    ] = "EQ"
+    decision_role: DecisionRole = "REQUIRED_CONDITION"
+    applies_when: Predicate | None = None
+    binding_fields: tuple[Identifier, ...] = ()
+
+    @property
+    def key(self):
+        return f"{self.scope}/{self.attribute_code}"
+
+    @property
+    def target(self):
+        return self.attribute_code if self.scope == "configuration" else self.key
+
+
 class ConfigRevision(DomainModel):
     config_revision_id: ConfigRevisionId
     configuration_id: Identifier
@@ -711,6 +769,7 @@ class ConfigRevision(DomainModel):
     attributes: FrozenMap[str, AttributeValue]
     applicability: str
     source_block_ids: tuple[SourceBlockId, ...]
+    conditions: tuple[AttributeSpec, ...] = Field(default=(), exclude_if=lambda v: not v)
 
 
 class RuleRevision(DomainModel):
@@ -1012,7 +1071,10 @@ class OrderInterpretation(VersionedModel):
         from busconfig.domain.order_sources import clause_text
 
         derived = {
-            ref for c in self.clauses if c.template_id == "property-v1" for ref in c.assertion_ids
+            ref
+            for c in self.clauses
+            if c.template_id in {"property-v1", "property-json-v1"}
+            for ref in c.assertion_ids
         }
         native = {
             a.source_block_ids[0]: a for a in self.assertions if a.assertion_id not in derived
@@ -1170,6 +1232,10 @@ class OrderEvidenceContext(LinkedOrder):
     excerpts: tuple[EvidenceExcerpt, ...] = Field(default=(), exclude_if=lambda v: not v)
     identity_sources: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda v: not v)
     family_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
+    revision_hashes: FrozenMap[ConfigRevisionId, Digest] = Field(
+        default_factory=lambda: FrozenMap({}), exclude_if=lambda v: not v
+    )
+    conditions: tuple[AttributeSpec, ...] = Field(default=(), exclude_if=lambda v: not v)
 
     @property
     def context_hash(self) -> Digest:
@@ -1377,6 +1443,24 @@ class CandidateAssessment(VersionedModel):
     evidence_sufficient: bool
     issues: tuple[Issue, ...]
     context_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @property
+    def eligible(self) -> bool:
+        required = [c for c in self.checks if c.decision_role == "REQUIRED_CONDITION"]
+        return (
+            bool(required)
+            and self.evidence_sufficient
+            and not any(i.severity == "BLOCKING" for i in self.issues)
+            and all(
+                c.outcome == "NOT_APPLICABLE"
+                or (c.outcome == "PASS" and c.method not in {None, "MODEL_COMPARISON"})
+                for c in required
+            )
+        )
+
+    @property
+    def preference_count(self) -> int:
+        return sum(c.decision_role == "PREFERENCE" and c.outcome == "PASS" for c in self.checks)
 
     @model_validator(mode="after")
     def checks_belong_to_candidate(self) -> Self:

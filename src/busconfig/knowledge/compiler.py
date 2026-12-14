@@ -2,7 +2,6 @@
 
 import json
 from collections import Counter, defaultdict
-from decimal import Decimal
 from io import BytesIO
 from typing import Literal
 from zipfile import BadZipFile
@@ -28,7 +27,11 @@ from busconfig.domain.contracts import (
     XlsxLocator,
 )
 from busconfig.domain.invariants import validate_source_ids
-from busconfig.domain.serialization import canonical_json, reject_duplicate_json_keys
+from busconfig.domain.serialization import (
+    canonical_json,
+    parse_representable_decimal,
+    reject_duplicate_json_keys,
+)
 from busconfig.ingest.file_guard import read_guarded_archive
 from busconfig.ingest.xlsx_parser import check_worksheet_work
 
@@ -177,13 +180,6 @@ def _validate_definition(d):
             raise ValueError("An enum needs distinct domain members")
     elif d.domain is not None:
         raise ValueError("Explicit domain lists are supported for enums only")
-
-
-def parse_representable_decimal(text):
-    number = float(text)
-    if Decimal(str(number)) != Decimal(text):
-        raise ValueError("Decimal exceeds the precision of the attribute value contract")
-    return number
 
 
 def _typed(value, definition, *, native_text=False):

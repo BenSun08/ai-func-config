@@ -3,9 +3,17 @@
 import hashlib
 import json
 from collections.abc import Mapping
+from decimal import Decimal
 from enum import Enum
 
 from pydantic import BaseModel
+
+
+def parse_representable_decimal(text):
+    number = float(text)
+    if Decimal(str(number)) != Decimal(text):
+        raise ValueError("Decimal exceeds the precision of the attribute value contract")
+    return number
 
 
 def reject_duplicate_json_keys(encoded) -> None:

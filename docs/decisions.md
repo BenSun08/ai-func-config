@@ -1,5 +1,16 @@
 # Implementation decisions
 
+## T08.1 — 2026-12-15
+
+- Project the released field dictionary into order evidence and bind it to
+  per-revision hashes. Rewriting T05 configuration bodies would invalidate
+  archived release IDs. The two-step projection retains those bytes and
+  allows comparison of a single candidate against every assigned device.
+- Keep named binding objects intact and reuse the decimal precision contract
+  for structured order values and knowledge rows. Treat undefined units and
+  unsupported comparisons as unknown. A permissive conversion could erase a
+  factor-of-ten error or convert a missing condition into a false pass.
+
 ## T04.2 — 2026-11-30
 
 - Version effective-content extraction separately from the pinned structural parser.

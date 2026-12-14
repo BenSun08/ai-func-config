@@ -394,3 +394,13 @@ or discovering order evidence. Legacy `LinkedOrder` archives remain readable.
 Current retrieval checks the known-family digest before making exclusions.
 `DiscoveryTrace.scoring_version` defaults to `typed-exact-v2`. See
 [replay and migration](retrieval-baseline.md#t07-review-amendments).
+
+## Engineering comparisons
+
+`OrderEvidenceContext.conditions` and `revision_hashes` pin family comparisons
+to released definitions. `ConfigRevision.conditions` is additive for explicitly
+typed fixture catalogs. Omitting the new fields keeps existing v1 snapshots
+readable. `CandidateCheck` adds method, role, reason, optional instance and scope.
+`ComparisonOperands` can retain both states and units. The derived
+`CandidateAssessment.eligible` property requires positive verification of all
+applicable hard conditions. See [engineering validation](engineering-validation.md).

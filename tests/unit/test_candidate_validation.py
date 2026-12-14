@@ -1,0 +1,376 @@
+"""Engineering comparisons over synthetic native order sources and a pinned catalog."""
+
+import json
+
+import pytest
+from test_order_interpretation import interpret, link, source
+from test_retrieval import catalog, config
+
+from busconfig.domain.contracts import AttributeValue, Function, ValueState
+
+
+def reviewed(value, *, state=None, review="CONFIRMED"):
+    return AttributeValue(
+        value_state=state or (ValueState.KNOWN if value is not None else ValueState.MISSING),
+        value=value,
+        evidence_ids=("K-1",),
+        review_state=review,
+    )
+
+
+def sample(tmp_path, required, offered, *, definitions=None, raw=None):
+    from busconfig.domain.contracts import AttributeSpec
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    def encode(value):
+        if isinstance(value, (tuple, list, dict)):
+            return "JSON " + json.dumps(value)
+        return str(value).upper() if type(value) is bool else str(value)
+
+    text = ["FUNCTION F-LAMP REQUIRED"]
+    text.extend(f"SET {k} = {encode(v)}" for k, v in required.items())
+    rows = raw or [{"Item": "F-LAMP", "Control description": "\n".join(text)}]
+    order = link(interpret(source(tmp_path, "NATIVE", rows)))
+    assert not order.residual_demands
+    fields = definitions or {k: {} for k in sorted(required.keys() | offered.keys())}
+    revision = config("L1", "F-LAMP").model_copy(
+        update={
+            "applicability": "always",
+            "source_block_ids": ("K-1",),
+            "conditions": tuple(AttributeSpec(attribute_code=k, **d) for k, d in fields.items()),
+            "attributes": {
+                f"configuration/{k}": v if isinstance(v, AttributeValue) else reviewed(v)
+                for k, v in offered.items()
+            },
+        }
+    )
+    knowledge = catalog([revision], "F-LAMP")
+    return build_order_evidence(order, Function(function_id="F-LAMP"), knowledge), revision
+
+
+def assess(tmp_path, required, offered, **kwargs):
+    from busconfig.validation.candidate import check_candidate
+
+    context, candidate = sample(tmp_path, required, offered, **kwargs)
+    assessment = check_candidate(context, candidate)
+    assert assessment.context_hash == context.context_hash
+    assert all(c.comparator and c.method and c.operands and c.reason for c in assessment.checks)
+    return assessment
+
+
+def field(result, key):
+    [row] = [c for c in result.checks if c.operands.target == key]
+    return row
+
+
+def test_two_positions_are_not_five_states(tmp_path):
+    fields = {
+        "positions": {"value_type": "INTEGER", "unit": "1"},
+        "sequence": {"value_type": "ORDERED_SEQUENCE", "comparison_operator": "SEQUENCE_EQUALS"},
+    }
+    values = {"positions": 2, "sequence": [0, 2, 4, 6, 0]}
+    result = assess(tmp_path, values, values, definitions=fields)
+    assert result.eligible
+    assert field(result, "positions").operands.order_value == 2
+    row = field(result, "sequence")
+    assert row.operands.candidate_value == (0, 2, 4, 6, 0)
+    assert row.outcome == "PASS" and "K-1" in row.evidence_ids
+    assert any(ref.startswith("ASSERT-") for ref in row.evidence_ids)
+    wrong = assess(
+        tmp_path, values, {"positions": 5, "sequence": [0, 2, 6, 4, 0]}, definitions=fields
+    )
+    assert not wrong.eligible
+    assert all(field(wrong, k).outcome == "FAIL" for k in values)
+
+
+@pytest.mark.parametrize(
+    "left,right",
+    [
+        ({}, {"mechanism": "latching"}),
+        ({"mechanism": "latching"}, {}),
+        ({"mechanism": "latching"}, {"mechanism": reviewed(None)}),
+        ({"mechanism": "latching"}, {"mechanism": reviewed("latching", review="UNREVIEWED")}),
+        ({"mechanism": "latching"}, {"mechanism": reviewed(None, state=ValueState.NOT_APPLICABLE)}),
+    ],
+)
+def test_missing_critical_attribute_is_unknown(tmp_path, left, right):
+    result = assess(tmp_path, left, right)
+    assert field(result, "mechanism").outcome == "UNKNOWN"
+    assert not result.evidence_sufficient and not result.eligible
+
+
+@pytest.mark.parametrize(
+    "key,wanted,actual",
+    [
+        ("controller", "Amber", "Saffron"),
+        ("pin", "P1", "P2"),
+        ("direction", "IN", "OUT"),
+        ("interface", "CAN", "HARDWIRE"),
+        ("signal", "S1", "S2"),
+        ("mechanism", "momentary", "latching"),
+        ("polarity", "HIGH", "LOW"),
+        ("endpoint", "PANEL", "DOOR"),
+        ("network", "Blue", "Green"),
+    ],
+)
+def test_identity_and_mode_are_exact_conditions(tmp_path, key, wanted, actual):
+    result = assess(
+        tmp_path,
+        {key: wanted, "lens": "red"},
+        {key: actual, "lens": "red"},
+        definitions={key: {}, "lens": {"decision_role": "PREFERENCE"}},
+    )
+    row = field(result, key)
+    assert not result.eligible and row.outcome == "FAIL"
+    assert row.counterexample and row.operands.order_value == wanted
+    assert field(result, "lens").outcome == "PASS"
+
+
+def test_binding_pairs_do_not_become_two_sets(tmp_path):
+    pair = [
+        {"controller": "C", "pin": "P1", "role": "S1", "direction": "IN"},
+        {"controller": "C", "pin": "P2", "role": "S2", "direction": "IN"},
+    ]
+    fields = {
+        "bindings": {
+            "value_type": "BINDING_LIST",
+            "comparison_operator": "SET_EQUALS",
+            "binding_fields": ("controller", "pin", "role", "direction"),
+        }
+    }
+    swapped = [dict(p, role=other["role"]) for p, other in zip(pair, pair[::-1], strict=True)]
+    required = {"bindings": pair}
+    assert assess(tmp_path, required, {"bindings": pair[::-1]}, definitions=fields).eligible
+    assert (
+        field(
+            assess(tmp_path, required, {"bindings": swapped}, definitions=fields), "bindings"
+        ).outcome
+        == "FAIL"
+    )
+    del pair[0]["controller"]
+    assert (
+        field(assess(tmp_path, required, required, definitions=fields), "bindings").outcome
+        == "UNKNOWN"
+    )
+
+
+@pytest.mark.parametrize(
+    "required,offered,status",
+    [
+        ({"value": 0, "unit": "ms"}, 0, "PASS"),
+        ({"value": 3, "unit": "s"}, 3, "UNKNOWN"),
+        (3, 3, "UNKNOWN"),
+        ({"value": 3, "unit": "ms"}, 30, "FAIL"),
+        ({"value": False, "unit": "ms"}, 0, "UNKNOWN"),
+    ],
+)
+def test_time_unit_must_be_known_and_consistent(tmp_path, required, offered, status):
+    result = assess(
+        tmp_path,
+        {"delay": required},
+        {"delay": offered},
+        definitions={"delay": {"value_type": "INTEGER", "unit": "ms"}},
+    )
+    assert field(result, "delay").outcome == status
+    assert result.eligible == (status == "PASS")
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"pin":"a","pin":"b"}',
+        '{"delay":NaN}',
+        "[true] extra",
+        "null",
+        "[[[[[[[[[[[[[[true]]]]]]]]]]]]]]",
+    ],
+)
+def test_invalid_structured_properties_stay_unparsed(tmp_path, raw):
+    rows = [{"Item": "F-LAMP", "Control description": "SET inputs = JSON " + raw}]
+    order = link(interpret(source(tmp_path, "JSON", rows)))
+    assert [d.code for d in order.residual_demands] == ["UNPARSED_REQUIREMENT"]
+
+
+def test_structured_native_operands_survive_linking(tmp_path):
+    rows = [{"Item": "F-LAMP", "Control description": "SET sequence = JSON [0,2,4,6,0]"}]
+    order = link(interpret(source(tmp_path, "JSON", rows)))
+    assert not order.residual_demands
+    assert order.facts[0].value == (0, 2, 4, 6, 0)
+    assert type(order).model_validate_json(order.model_dump_json()) == order
+
+
+def test_candidate_must_belong_to_owner_and_exact_release(tmp_path):
+    from busconfig.validation.candidate import check_candidate
+
+    ctx, c = sample(tmp_path, {"pin": "P1"}, {"pin": "P1"})
+    for change in ({"revision": "2"}, {"function_id": "F-CALL"}, {"behavior": "other"}):
+        with pytest.raises(ValueError, match="pinned|owner"):
+            check_candidate(ctx, c.model_copy(update=change))
+    with pytest.raises(ValueError, match="pinned"):
+        check_candidate(ctx.model_copy(update={"knowledge_snapshot_id": "TEST-K2"}), c)
+
+
+def test_different_instances_are_all_checked(tmp_path):
+    raw = [
+        {"Item": "F-LAMP", "Component ID": key, "Control description": f"SET pin = {value}"}
+        for key, value in (("A", "P1"), ("B", "P2"))
+    ]
+    result = assess(tmp_path, {}, {"pin": "P1"}, raw=raw)
+    rows = [c for c in result.checks if c.operands.target == "pin"]
+    assert len({c.instance_id for c in rows}) == 2
+    assert {c.outcome for c in rows} == {"PASS", "FAIL"} and not result.eligible
+
+
+def test_display_and_preference_do_not_overrule_a_pass(tmp_path):
+    result = assess(
+        tmp_path,
+        {"switch": "momentary", "lens": "red"},
+        {"switch": "momentary", "lens": "blue", "label": "ink"},
+        definitions={
+            "switch": {},
+            "lens": {"decision_role": "PREFERENCE"},
+            "label": {"decision_role": "DISPLAY_ONLY"},
+        },
+    )
+    assert result.eligible and field(result, "lens").outcome == "FAIL"
+    assert field(result, "label").outcome == "UNKNOWN" and result.preference_count == 0
+
+
+@pytest.mark.parametrize(
+    "flag,expected", [(False, "NOT_APPLICABLE"), (True, "UNKNOWN"), (None, "UNKNOWN")]
+)
+def test_applicability_requires_an_explicit_typed_predicate(tmp_path, flag, expected):
+    from busconfig.domain.contracts import Predicate
+
+    required = {} if flag is None else {"enabled": flag}
+    fields = {"pin": {"applies_when": Predicate(operator="EQ", signal="enabled", value=True)}}
+    result = assess(tmp_path, required, {"pin": "A"}, definitions=fields)
+    row = field(result, "pin")
+    assert row.outcome == expected
+    if flag is False:
+        assert row.applicable is False and row.evidence_ids
+
+
+def test_unknown_fields_and_unsupported_rules_never_auto_pass(tmp_path):
+    result = assess(
+        tmp_path,
+        {"novel": "opaque", "switch": "momentary"},
+        {"switch": "momentary"},
+        definitions={"switch": {}},
+    )
+    assert not result.eligible and field(result, "novel").outcome == "UNKNOWN"
+    result = assess(
+        tmp_path, {"p": "X"}, {"p": "X"}, definitions={"p": {"value_type": "BEHAVIOR_REFERENCE"}}
+    )
+    assert not result.eligible and field(result, "p").outcome == "UNKNOWN"
+
+
+def test_native_release_checks_roundtrip_with_packet(tmp_path):
+    from pathlib import Path
+
+    from busconfig.knowledge.snapshots import load_published_snapshot
+    from busconfig.retrieval.candidates import retrieve_candidates
+    from busconfig.retrieval.evidence import build_comparison_packet, build_order_evidence
+    from busconfig.validation.candidate import check_candidate
+
+    path = Path(__file__).resolve().parents[2] / "docs/examples/mica-knowledge/snapshot.json"
+    k = load_published_snapshot(
+        path, expected_snapshot_id=json.loads(path.read_bytes())["snapshot_id"]
+    )
+    row = {
+        "Item": "F-BEACON",
+        "Control description": (
+            "FUNCTION F-BEACON REQUIRED\nSET mechanism = momentary\nSET resets_on_clear = FALSE"
+        ),
+    }
+    order = link(interpret(source(tmp_path, "B", [row]), catalog=k.function_ids))
+    ctx = build_order_evidence(order, Function(function_id="F-BEACON"), k)
+    family = retrieve_candidates(ctx, k)
+    [revision] = family.candidates
+    result = check_candidate(ctx, revision)
+    assert result.eligible
+    reset = field(result, "resets_on_clear")
+    assert reset.operands.order_value is False and reset.operands.candidate_value is False
+    assert set(reset.evidence_ids).intersection(revision.source_block_ids)
+    packet = build_comparison_packet(ctx, family, [result])
+    assert type(packet).model_validate_json(packet.model_dump_json()) == packet
+    [excluded] = family.exclusions
+    assert field(check_candidate(ctx, excluded.candidate), "resets_on_clear").outcome == "FAIL"
+
+
+def test_unknown_critical_operand_from_an_unreviewed_model_cannot_pass(tmp_path):
+    from busconfig.validation.candidate import check_candidate
+
+    ctx, c = sample(tmp_path, {"pin": "P1"}, {"pin": "P1"})
+    claims = tuple(a.model_copy(update={"origin": "MODEL_PROPOSAL"}) for a in ctx.assertions)
+    result = check_candidate(ctx.model_copy(update={"assertions": claims}), c)
+    assert not result.eligible and field(result, "pin").outcome == "UNKNOWN"
+
+
+def test_ambiguous_or_conflicting_facts_cannot_pass(tmp_path):
+    rows = [{"Item": "F-LAMP", "Control description": "SET pin = A\nSET pin = B"}]
+    result = assess(tmp_path, {}, {"pin": "A"}, raw=rows)
+    assert not result.eligible and field(result, "pin").operands.order_state == ValueState.CONFLICT
+    assert any(i.code == "SOURCE_CONFLICT" for i in result.issues)
+
+
+def test_numeric_limits_and_typed_sets(tmp_path):
+    fields = {
+        "duration_ms": {
+            "value_type": "INTEGER",
+            "unit": "ms",
+            "comparison_operator": "RANGE_WITHIN",
+        },
+        "bits": {"value_type": "SET", "comparison_operator": "SET_CONTAINS"},
+    }
+    wanted = {"duration_ms": [0, 30], "bits": [0, False]}
+    for value in (0, 30):
+        assert assess(
+            tmp_path, wanted, {"duration_ms": value, "bits": [False, 0, 1]}, definitions=fields
+        ).eligible
+    mismatch = assess(tmp_path, wanted, {"duration_ms": 31, "bits": [0]}, definitions=fields)
+    assert not mismatch.eligible and all(c.outcome == "FAIL" for c in mismatch.checks)
+
+
+def test_malformed_structured_evidence_never_rounds_into_a_pass(tmp_path):
+    raw = 'SET ratio = JSON {"value":0.100000000000000001,"unit":"1"}'
+    rows = [{"Item": "F-LAMP", "Control description": raw}]
+    order = link(interpret(source(tmp_path, "MEASURE", [dict(row) for row in rows])))
+    assert order.residual_demands and not order.facts
+
+
+def test_unrecognized_condition_in_released_family_cannot_disappear(tmp_path):
+    from busconfig.validation.candidate import check_candidate
+
+    ctx, c = sample(
+        tmp_path, {"pin": "P1"}, {"pin": "P1", "unknown_field": "X"}, definitions={"pin": {}}
+    )
+    assert not check_candidate(ctx, c).eligible
+
+
+def test_wrong_numeric_type_in_guard_does_not_prove_inapplicability(tmp_path):
+    from busconfig.domain.contracts import Predicate
+
+    result = assess(
+        tmp_path,
+        {"enabled": 0},
+        {"pin": "A"},
+        definitions={
+            "pin": {"applies_when": Predicate(operator="EQ", signal="enabled", value=True)}
+        },
+    )
+    assert field(result, "pin").outcome == "UNKNOWN" and not result.eligible
+
+
+def test_changed_comparison_role_invalidates_a_pinned_assessment(tmp_path):
+    from busconfig.validation.candidate import check_candidate
+
+    ctx, c = sample(
+        tmp_path, {"pin": "A", "switch": "momentary"}, {"pin": "B", "switch": "momentary"}
+    )
+    edits = tuple(
+        s.model_copy(update={"decision_role": "DISPLAY_ONLY"}) if s.attribute_code == "pin" else s
+        for s in ctx.conditions
+    )
+    with pytest.raises(ValueError, match="pinned"):
+        check_candidate(ctx.model_copy(update={"conditions": edits}), c)

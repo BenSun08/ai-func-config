@@ -1,0 +1,277 @@
+"""Versioned engineering differences from an independently constructed evidence context."""
+
+from collections.abc import Mapping
+
+from busconfig.domain.contracts import (
+    AttributeSpec,
+    CandidateAssessment,
+    CandidateCheck,
+    ComparisonOperands,
+    ConfigRevision,
+    OrderEvidenceContext,
+    ValueState,
+)
+from busconfig.domain.order_sources import order_id
+from busconfig.domain.serialization import canonical_hash, canonical_json
+from busconfig.validation.conditions import evaluate, signals
+
+VERSION = "typed-engineering-v1"
+SCALARS = {"BOOLEAN": bool, "INTEGER": int, "DECIMAL": float, "STRING_ID": str, "ENUM": str}
+
+
+def _quantity(spec, value):
+    if isinstance(value, Mapping):
+        if (
+            set(value) != {"value", "unit"}
+            or not isinstance(value["unit"], str)
+            or not value["unit"].strip()
+        ):
+            return value, None
+        return value["value"], value["unit"]
+    # A native suffix is part of the declared field code. Plain numbers
+    # cannot silently acquire units from a different document.
+    if spec.unit == "1" or spec.unit and spec.attribute_code.endswith("_" + spec.unit):
+        return value, spec.unit
+    return value, None
+
+
+def _members(spec, items):
+    if not isinstance(items, tuple):
+        return None
+    if spec.value_type == "BINDING_LIST":
+        if not spec.binding_fields:
+            return None
+        for item in items:
+            if not isinstance(item, Mapping) or not all(
+                isinstance(item.get(k), str) and item[k].strip() for k in spec.binding_fields
+            ):
+                return None
+    if any(item is None or item == "" for item in items):
+        return None
+    keys = {canonical_json(item) for item in items}
+    return keys if len(keys) == len(items) else None
+
+
+def _compare(spec, pair):
+    left, right = pair.order_value, pair.candidate_value
+    operator = spec.comparison_operator
+    kind = spec.value_type
+    if spec.unit != pair.order_unit or kind in {"INTEGER", "DECIMAL"} and spec.unit is None:
+        return None, "UNIT_UNRESOLVED"
+    if kind == "BEHAVIOR_REFERENCE":
+        return None, "BEHAVIOR_REQUIRES_VERIFICATION"
+    if kind in SCALARS and operator in {"EQ", "RANGE_WITHIN"}:
+        scalar = SCALARS[kind]
+        if type(right) is not scalar:
+            return None, "CANDIDATE_TYPE"
+        if operator == "RANGE_WITHIN":
+            if (
+                kind not in {"INTEGER", "DECIMAL"}
+                or not isinstance(left, tuple)
+                or len(left) != 2
+                or any(type(v) is not scalar for v in left)
+                or left[0] > left[1]
+            ):
+                return None, "RANGE_UNRESOLVED"
+            return left[0] <= right <= left[1], operator
+        if type(left) is not scalar or scalar is str and (not left.strip() or not right.strip()):
+            return None, "ORDER_OR_CANDIDATE_TYPE"
+        if kind == "ENUM" and (
+            not spec.domain or left not in spec.domain or right not in spec.domain
+        ):
+            return None, "OUTSIDE_DECLARED_DOMAIN"
+        return left == right, operator
+    if kind == "ORDERED_SEQUENCE" and operator == "SEQUENCE_EQUALS":
+        if not all(
+            isinstance(v, tuple)
+            and v
+            and all(type(x) in {bool, int, str, float} and x != "" for x in v)
+            for v in (left, right)
+        ):
+            return None, "SEQUENCE_UNRESOLVED"
+        return canonical_json(left) == canonical_json(right), operator
+    if kind in {"SET", "BINDING_LIST"} and operator in {"SET_EQUALS", "SET_CONTAINS"}:
+        a, b = _members(spec, left), _members(spec, right)
+        if a is None or b is None:
+            return None, "MEMBERS_UNRESOLVED"
+        return (a == b if operator == "SET_EQUALS" else a <= b), operator
+    return None, "UNSUPPORTED_COMPARATOR"
+
+
+class _Observations:
+    def __init__(self, context):
+        self.facts = {(f.subject_id, f.property): f for f in context.facts}
+        self.claims = {a.assertion_id: a for a in context.assertions}
+        self.support = {
+            ref for e in context.excerpts if e.role == "SUPPORT" for ref in e.clause.assertion_ids
+        }
+        self.uncertain = {i.resolution_target for i in context.issues if i.code == "AMBIGUOUS_JOIN"}
+        self.partial = any(
+            i.code in {"LINK_SCOPE_LIMIT", "PARSE_INCOMPLETE"} for i in context.issues
+        )
+
+    def read(self, subject, key, evidence):
+        fact = self.facts.get((subject, key))
+        if not fact:
+            return ValueState.MISSING, None
+        evidence.update((fact.fact_id, *fact.assertion_ids))
+        if self.partial or subject in self.uncertain or fact.review_state == "REJECTED":
+            return ValueState.MISSING, None
+        if fact.value_state != ValueState.KNOWN:
+            return fact.value_state, None
+        for ref in fact.assertion_ids:
+            a = self.claims[ref]
+            if (
+                ref in self.support
+                and a.statement_scope == "CURRENT_ORDER"
+                and a.review_state != "REJECTED"
+                and a.property == key
+                and a.value_state == ValueState.KNOWN
+                and canonical_json(a.value) == canonical_json(fact.value)
+                and (
+                    a.origin == "NATIVE_DOCUMENT"
+                    or a.origin == "HUMAN_CONFIRMED"
+                    and a.review_state == "CONFIRMED"
+                )
+            ):
+                return fact.value_state, fact.value
+        return ValueState.MISSING, None
+
+
+def _field(observations, subject, revision, spec, missing_definition):
+    evidence = set()
+    condition_inputs = {
+        k: observations.read(subject, k, evidence)[1] for k in signals(spec.applies_when)
+    }
+    applies = evaluate(spec.applies_when, condition_inputs)
+    state, raw = observations.read(subject, spec.target, evidence)
+    value, unit = _quantity(spec, raw)
+    own = revision.attributes.get(spec.key)
+    if own:
+        evidence.update(own.evidence_ids)
+    pair = ComparisonOperands(
+        target=spec.target,
+        order_value=value,
+        order_state=state,
+        order_unit=unit,
+        candidate_state=own.value_state if own else ValueState.MISSING,
+        candidate_value=own.value if own else None,
+        candidate_unit=spec.unit,
+    )
+    outcome = "UNKNOWN"
+    if missing_definition:
+        reason = "NO_REVIEWED_DEFINITION"
+    elif applies is None:
+        reason = "APPLICABILITY_UNKNOWN"
+    elif not applies:
+        if state in {ValueState.KNOWN, ValueState.CONFLICT}:
+            reason = "INAPPLICABLE_FIELD_HAS_EVIDENCE"
+        else:
+            outcome, reason = "NOT_APPLICABLE", "PREDICATE_FALSE"
+    elif state != ValueState.KNOWN:
+        reason = f"ORDER_{state}"
+    elif not own or own.value_state != ValueState.KNOWN:
+        reason = f"CANDIDATE_{pair.candidate_state}"
+    elif own.review_state != "CONFIRMED" or not own.evidence_ids:
+        reason = "CANDIDATE_UNVERIFIED"
+    else:
+        matched, reason = _compare(spec, pair)
+        if matched is not None:
+            outcome = "PASS" if matched else "FAIL"
+    return CandidateCheck(
+        check_id=order_id("CHECK", VERSION, revision.config_revision_id, subject, spec.target),
+        config_revision_id=revision.config_revision_id,
+        instance_id=subject,
+        requirement_ids=(),
+        applicable=applies,
+        decision_role=spec.decision_role,
+        outcome=outcome,
+        method="EXACT_FIELD",
+        reason=reason,
+        comparator=f"{VERSION}/{spec.comparison_operator}",
+        evidence_ids=tuple(evidence),
+        operands=pair,
+        counterexample=pair.model_dump(mode="json") if outcome == "FAIL" else None,
+    )
+
+
+def _scope_check(candidate, target, reason, requirement=None):
+    return CandidateCheck(
+        check_id=order_id("CHECK", VERSION, candidate.config_revision_id, target),
+        config_revision_id=candidate.config_revision_id,
+        method="MANUAL_REVIEW",
+        requirement_ids=(requirement.requirement_id,) if requirement else (),
+        outcome="UNKNOWN",
+        comparator=VERSION,
+        reason=reason,
+        evidence_ids=tuple(
+            set(candidate.source_block_ids)
+            | (set(requirement.source_assertion_ids) if requirement else set())
+        ),
+        operands=ComparisonOperands(
+            target=target,
+            order_value=requirement.action if requirement else None,
+            candidate_value=candidate.behavior,
+        ),
+    )
+
+
+def check_candidate(
+    context: OrderEvidenceContext, candidate: ConfigRevision
+) -> CandidateAssessment:
+    """Compare one whole released revision against every assigned device."""
+    if candidate.function_id != context.function_id:
+        raise ValueError("Configuration owner differs from evidence function")
+    if (
+        context.order_content_hash is None
+        or context.family_hash is None
+        or context.revision_hashes.get(candidate.config_revision_id)
+        != canonical_hash((context.knowledge_snapshot_id, candidate, context.conditions))
+    ):
+        raise ValueError("Candidate definition differs from the pinned revision")
+    observations = _Observations(context)
+    scopes = tuple(
+        i.instance_id for i in context.instances if i.function_id == context.function_id
+    ) or (None,)
+    specs = {s.target: s for s in context.conditions}
+    guarded = set().union(*(signals(s.applies_when) for s in specs.values()))
+    explicit = {
+        observations.claims[k].property
+        for e in context.excerpts
+        if e.clause.template_id in {"property-v1", "property-json-v1"}
+        for k in e.clause.assertion_ids
+    }
+    offered = {key.removeprefix("configuration/") for key in candidate.attributes}
+    unspecified = (explicit - guarded | offered) - set(specs)
+    for key in sorted(unspecified):
+        specs[key] = AttributeSpec(attribute_code=key)
+    checks = [
+        _field(observations, subject, candidate, spec, key in unspecified)
+        for subject in scopes
+        for key, spec in specs.items()
+    ]
+    if candidate.applicability not in {"always", "Review against the current order"}:
+        checks.append(_scope_check(candidate, "applicability", "UNSUPPORTED_APPLICABILITY"))
+    if (candidate.lifecycle or "").strip().casefold() == "withdrawn":
+        checks.append(_scope_check(candidate, "lifecycle", "INELIGIBLE_REVISION"))
+    for r in context.requirements:
+        if (
+            r.extraction_status != "CONFIRMED"
+            or r.behavior
+            or r.action != f"Require {candidate.function_id}"
+        ):
+            checks.append(_scope_check(candidate, r.requirement_id, "UNVERIFIED_BEHAVIOR", r))
+    if not any(
+        c.decision_role == "REQUIRED_CONDITION" and c.outcome != "NOT_APPLICABLE" for c in checks
+    ):
+        checks.append(_scope_check(candidate, "coverage", "NO_VERIFIABLE_CONDITIONS"))
+    sufficient = not any(i.severity == "BLOCKING" for i in context.issues) and not any(
+        c.outcome == "UNKNOWN" and c.decision_role == "REQUIRED_CONDITION" for c in checks
+    )
+    return CandidateAssessment(
+        config_revision_id=candidate.config_revision_id,
+        checks=tuple(checks),
+        evidence_sufficient=sufficient,
+        issues=context.issues,
+        context_hash=context.context_hash,
+    )
