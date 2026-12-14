@@ -1,0 +1,295 @@
+"""Source-bound extraction and linking proposals. No candidate or gold input."""
+
+import json
+
+import pytest
+from test_order_interpretation import interpret, source
+
+from busconfig.domain.contracts import AliasRegistry, ValueState
+from busconfig.domain.serialization import canonical_hash, canonical_json
+from busconfig.models.client import ModelClient
+from busconfig.models.extract import propose_links, propose_order_interpretation
+from busconfig.orders.linker import resolve_links
+from busconfig.settings import Settings
+
+TEXT = "Make sure a glow is available when the operator arrives."
+
+
+def scripted(reply, **options):
+    return ModelClient(
+        Settings(model_mode="fake", model_schema_repairs=0, **options),
+        fake=reply if callable(reply) else [json.dumps(reply)],
+    )
+
+
+def prose(tmp_path, text=TEXT):
+    return source(tmp_path, "P", [{"Item": "F-LAMP", "Control description": text}])
+
+
+def item(**updates):
+    return {
+        "ref": "S1",
+        "quote": TEXT,
+        "function_id": "F-LAMP",
+        "intent": "REQUIRE",
+        "alternatives": ["CONTROL"],
+        **updates,
+    }
+
+
+def test_paraphrase_remains_an_unreviewed_proposal_with_exact_span(tmp_path):
+    text = "  " + TEXT + "   "
+    parsed = prose(tmp_path, text)
+    order = interpret(parsed)
+    before = canonical_hash(order)
+
+    def inspect_request(request):
+        data = json.loads(canonical_json(request.payload))
+        assert data["functions"] == ["F-LAMP"]
+        assert "candidates" not in data and "selection_sources" not in data
+        assert "original_path" not in str(data)
+        (clause,) = data["clauses"]
+        assert clause["text"] == TEXT
+        assert clause["locator"]["cells"] == ["B4"]
+        return json.dumps({"items": [item()]})
+
+    c = scripted(inspect_request)
+    result = propose_order_interpretation([parsed], order.context, c)
+    assert result.approved is False
+    (assertion,) = result.assertions
+    (requirement,) = result.requirements
+    (span,) = result.source_spans
+    block = next(b for b in parsed.source_blocks if b.block_id == span.block_id)
+    assert block.raw_text[span.text_span.start : span.text_span.end] == TEXT
+    assert assertion.source_block_ids == (block.block_id,)
+    assert assertion.origin == "MODEL_PROPOSAL" and assertion.review_state == "UNREVIEWED"
+    assert assertion.value is None and assertion.value_state == ValueState.MISSING
+    assert requirement.source_assertion_ids == (assertion.assertion_id,)
+    assert requirement.action == "REQUIRE F-LAMP"
+    assert requirement.extraction_status == "PROPOSED"
+    assert result.alternatives and "CONTROL" in result.alternatives[0]
+    assert any(i.code == "MODEL_REVIEW_REQUIRED" for i in result.issues)
+    assert not order.requirements and canonical_hash(order) == before
+    assert c.attempts[0].status == "VALID_PROPOSAL"
+
+
+@pytest.mark.parametrize(
+    "items,code",
+    [
+        ([], "INCOMPLETE_PROPOSAL"),
+        ([item(), item()], "DUPLICATE_PROPOSAL"),
+        ([item(ref="S42")], "INVALID_SOURCE_REFERENCE"),
+        ([item(function_id="F-OTHER")], "INVALID_FUNCTION_ID"),
+        ([item(function_id="F-LATCH")], "SOURCE_FUNCTION_MISMATCH"),
+        ([item(quote=TEXT[:-1])], "INVALID_SOURCE_SPAN"),
+        ([item(alternatives=["REQUIRE"])], "DUPLICATE_PROPOSAL"),
+        ([item(intent="EXCLUDE", approved=True)], "INVALID_SCHEMA"),
+        ([item(intent="UNPARSED")], "INVALID_FUNCTION_ID"),
+    ],
+)
+def test_malformed_extraction_never_becomes_a_fact(tmp_path, items, code):
+    parsed = prose(tmp_path)
+    context = interpret(parsed, catalog=("F-LAMP", "F-LATCH")).context
+    c = scripted({"items": items})
+    result = propose_order_interpretation([parsed], context, c)
+    assert not result.approved and not result.assertions and not result.requirements
+    assert code in {i.code for i in result.issues}
+    assert c.attempts[-1].status == code
+
+
+def test_unknown_is_explicit_not_an_absence(tmp_path):
+    parsed = prose(tmp_path)
+    c = scripted({"items": [item(intent="UNPARSED", function_id="", alternatives=[])]})
+    result = propose_order_interpretation([parsed], interpret(parsed).context, c)
+    assert not result.requirements and not result.assertions
+    assert any(i.code == "UNPARSED_REQUIREMENT" for i in result.issues)
+    assert result.source_spans
+
+
+def test_history_plans_blank_and_known_rows_supply_no_speculative_targets(tmp_path):
+    p = source(
+        tmp_path,
+        "H",
+        [{"Item": "F-LAMP", "Note": "/", "Prior": "install", "Future": "remove"}],
+        scopes={
+            "CURRENT_ORDER": ("Item", "Note"),
+            "HISTORICAL_REFERENCE": ("Prior",),
+            "PLANNED_USE": ("Future",),
+        },
+    )
+    c = scripted({"items": [item()]})
+    result = propose_order_interpretation([p], interpret(p).context, c)
+    assert not result.assertions and not result.source_spans and c.report()["calls"] == 0
+
+
+def test_omit_non_order_documents_before_any_inference(tmp_path):
+    p = source(tmp_path, "KB", [{"Control description": TEXT}], role="knowledge")
+    c = scripted({"items": [item()]})
+    result = propose_order_interpretation([p], interpret(p).context, c)
+    assert {i.code for i in result.issues} == {"NOT_ORDER_SOURCE"}
+    assert c.report()["calls"] == 0
+
+
+def test_each_missing_clause_blocks_partial_proposals(tmp_path):
+    p = prose(tmp_path, TEXT + "\nExcept during calibration.")
+    c = scripted({"items": [item()]})
+    result = propose_order_interpretation([p], interpret(p).context, c)
+    assert not result.requirements
+    assert "INCOMPLETE_PROPOSAL" in {i.code for i in result.issues}
+
+
+def test_long_exception_is_never_clipped_to_fit_extraction(tmp_path):
+    p = prose(tmp_path, TEXT + "X" * 12000 + "\nExcept during calibration.")
+    c = scripted({"items": [item()]})
+    result = propose_order_interpretation([p], interpret(p).context, c)
+    assert not result.requirements and c.report()["calls"] == 0
+    assert "REQUEST_TOO_LARGE" in {i.code for i in result.issues}
+
+
+def ambiguous(tmp_path):
+    pins = source(
+        tmp_path,
+        "PINS",
+        [
+            {"Device": "Lamp", "Location": "front", "Current connection": "CTRL-A/K2.7"},
+            {"Device": "Lamp", "Location": "rear", "Current connection": "CTRL-B/K2.7"},
+        ],
+        role="pins",
+    )
+    logic = source(
+        tmp_path, "LOG", [{"Item": "Lamp", "Control description": "FUNCTION F-LAMP REQUIRED"}]
+    )
+    return interpret(pins, logic)
+
+
+def pairs(request):
+    return [{"pair": p["pair"], "evidence": list(p["evidence"])} for p in request.payload["pairs"]]
+
+
+def test_ambiguous_device_links_preserve_both_scopes_and_full_span_sets(tmp_path):
+    order = ambiguous(tmp_path)
+    registry = AliasRegistry()
+    reference = resolve_links(order, registry)
+
+    def reply(request):
+        assert len(request.payload["pairs"]) == 2
+        body = canonical_json(request.payload).decode()
+        assert all(t in body for t in ["front", "rear", "CTRL-A/K2.7", "CTRL-B/K2.7"])
+        left, right = pairs(request)
+        return json.dumps({"proposed": [left], "alternatives": [right]})
+
+    c = scripted(reply)
+    result = propose_links(order, registry, c)
+    assert not result.approved
+    assert len(result.proposed_links) == len(result.alternatives) == 1
+    assert "AMBIGUOUS_JOIN" in {i.code for i in result.issues}
+    valid = {link.link_id for link in reference.links if link.disposition == "UNCERTAIN"}
+    assert {link.link_id for link in result.proposed_links + result.alternatives} == valid
+    spans = {span.block_id: span.text_span for span in result.source_spans}
+    blocks = {b.block_id: b for b in order.source_blocks}
+    for link in result.proposed_links + result.alternatives:
+        assert link.disposition == "UNCERTAIN" and link.review_state == "UNREVIEWED"
+        assert link.method == "MODEL_PROPOSAL"
+        for ref in link.evidence_ids:
+            assert (spans[ref].start, spans[ref].end) == (0, len(blocks[ref].raw_text))
+    assert canonical_hash(reference) == canonical_hash(resolve_links(order, registry))
+
+
+@pytest.mark.parametrize(
+    "change,code",
+    [
+        ("invent", "INVALID_LINK_ID"),
+        ("duplicate", "DUPLICATE_PROPOSAL"),
+        ("omit", "INCOMPLETE_PROPOSAL"),
+        ("same-device", "COMPETING_LINKS"),
+        ("foreign", "INVALID_SOURCE_REFERENCE"),
+        ("missing", "INVALID_SOURCE_REFERENCE"),
+        ("approve", "INVALID_SCHEMA"),
+    ],
+)
+def test_reject_entire_link_set_on_invalid_evidence(tmp_path, change, code):
+    order = ambiguous(tmp_path)
+
+    def reply(request):
+        a, b = pairs(request)
+        data = {"proposed": [a], "alternatives": [b]}
+        match change:
+            case "invent":
+                a["pair"] = "P404"
+            case "duplicate":
+                data["alternatives"] = [a, b]
+            case "omit":
+                data["alternatives"] = []
+            case "same-device":
+                data = {"proposed": [a, b], "alternatives": []}
+            case "foreign":
+                a["evidence"] = b["evidence"]
+            case "missing":
+                a["evidence"] = []
+            case "approve":
+                data["approved"] = True
+        return json.dumps(data)
+
+    c = scripted(reply)
+    result = propose_links(order, AliasRegistry(), c)
+    assert not result.proposed_links and not result.alternatives
+    assert code in {i.code for i in result.issues}
+    assert c.attempts[0].status == code
+
+
+def test_distinct_controller_scope_never_supplies_an_allowed_pair(tmp_path):
+    pins = source(
+        tmp_path,
+        "PINS",
+        [
+            {"Device": "Lamp", "Current connection": "CTRL-A/K2.7"},
+            {"Device": "Lamp", "Current connection": "CTRL-B/K2.7"},
+        ],
+        role="pins",
+    )
+    c = scripted({})
+    result = propose_links(interpret(pins), AliasRegistry(), c)
+    assert not result.proposed_links and c.report()["calls"] == 0
+
+
+def test_linker_sees_current_location_clue_and_requires_its_citation(tmp_path):
+    current = "The forward lamp should glow."
+    pins = source(
+        tmp_path,
+        "PINS",
+        [{"Device": "Lamp", "Location": "front"}, {"Device": "Lamp", "Location": "rear"}],
+        role="pins",
+    )
+    logic = source(
+        tmp_path,
+        "LOG",
+        [{"Item": "Lamp", "Control description": current, "Prior description": "HISTORICAL-CLUE"}],
+        scopes={
+            "CURRENT_ORDER": ("Item", "Control description"),
+            "HISTORICAL_REFERENCE": ("Prior description",),
+        },
+    )
+    order = interpret(pins, logic)
+
+    def reply(request):
+        body = canonical_json(request.payload).decode()
+        assert "HISTORICAL-CLUE" not in body
+        (clue,) = [row for row in request.payload["observations"] if row["text"] == current]
+        a, b = pairs(request)
+        assert clue["ref"] in a["evidence"] and clue["ref"] in b["evidence"]
+        a["evidence"].remove(clue["ref"])
+        return json.dumps({"proposed": [a], "alternatives": [b]})
+
+    result = propose_links(order, AliasRegistry(), scripted(reply))
+    assert "INVALID_SOURCE_REFERENCE" in {i.code for i in result.issues}
+
+
+@pytest.mark.parametrize("kind", ["EXCLUDE", "ATTRIBUTE"])
+def test_factual_hypothesis_never_sets_a_known_value(tmp_path, kind):
+    parsed = prose(tmp_path)
+    result = propose_order_interpretation(
+        [parsed], interpret(parsed).context, scripted({"items": [item(intent=kind)]})
+    )
+    assert not result.requirements and not result.approved
+    (assertion,) = result.assertions
+    assert assertion.value_state is ValueState.MISSING and assertion.value is None

@@ -488,6 +488,19 @@ The 0.1 s fault injection reached three real dispatches, two retries,
 instances and confirmed clean exit. No inference quality claim here.
 Next T10.2, evidence-bound adapters and missing-context handling.
 
+### T10.2a · Extract and propose links
+
+`pytest tests/unit/test_model_sources.py -q --tb=short -x` first failed
+on missing adapters. All 24 then passed against native XLSX fixtures.
+Adding `-k 'clue or hypothesis'` exposed a missing position clue from a
+control description (1 failed, 2 passed). Included current control and loom
+text in pair evidence and required the matching citation. All 27 passed.
+The two T10 plan files passed 61 including E28. `pytest tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py tests/unit/test_identity_contracts.py tests/integration/test_native_demo.py -q --tb=short`
+passed 136. Ruff check, format check (91 files) and diff check passed.
+Repeated the M1 isolated wheel build/install and imported both packaged
+prompts outside the checkout. They matched the source bytes (679 and 554
+characters). Next T10.2b, whole-candidate comparison and split integrity.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

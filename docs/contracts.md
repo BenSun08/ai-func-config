@@ -589,3 +589,31 @@ request ID, a fresh response ID, pinned model revision and schema-validated
 content. It still needs independent adapter validation against the supplied
 evidence. `ModelFailure` carries a safe reason code, with a request ID for
 dispatch failures. See [budgets and failure semantics](model-endpoint.md).
+
+### T10.2 · Source-side adapters
+
+`propose_order_interpretation(parsed, context, client)` interprets native
+order files with the registered grammar first. It sends only unresolved
+current text, complete source text, row context, locators and permitted
+function/signal vocabulary. It excludes candidates and submitted or parent
+selections. Every referring slot maps to one native clause. The quote must
+equal the entire span. Preserve every original issue and every unsupported
+clause. A proposed REQUIRE or CONTROL interpretation is a PROPOSED
+requirement. EXCLUDE and ATTRIBUTE are hypotheses. Every such assertion is
+UNREVIEWED with MISSING value. No proposed fact establishes a binding or
+exclusion. UNPARSED explicitly records uncertainty.
+
+`propose_links(order, aliases, client)` asks about the uncertain pairs from
+independent linking. Include current identity blocks, position clues and
+applicable reviewed references. Each pair belongs exactly once in proposed
+or alternatives, with the full pair-specific evidence set. Reject duplicate
+use of a device in the proposed set, missing or foreign citations, and
+attempted resolution of conflicting identities. Retain the pair IDs and
+spans. Every pair remains UNCERTAIN with UNREVIEWED state. Proposals stay
+outside the linked order. Invalid sets return a blocking issue and no
+partial proposals.
+
+The [source prompts](../prompts) link to the packaged resources under
+`src/busconfig/prompts`. Each trusted contract has a versioned name and
+content hash. Source strings in the user JSON cannot create new message
+roles or invoke tools.
