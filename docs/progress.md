@@ -19,7 +19,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
-| M3 | T11 persistence after T09 | IN_PROGRESS | T11.1 migration and ownership. Next T11.2 atomic writes. |
+| M3 | T11 persistence after T09 | IN_PROGRESS | 0ae41c2 DDL. T11.2 atomic writes verified. Next T11.3 version boundaries. |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
@@ -787,6 +787,21 @@ database returned applied then current for `001_core.sql`,
 `uv pip check --offline` (27 packages) and a wheel import outside the
 checkout reproduced the checksum. No evaluation data was packaged.
 Ruff lint/format and diff checks passed. Next T11.2.
+
+### T11.2 · Atomic writes and idempotency
+
+`pytest tests/integration/test_repository.py tests/integration/test_concurrency.py -q --tb=short`
+failed on the missing records module, then `-k report` on the missing
+repository. After implementation the first 11 passed. With two further
+interleavings all 13 passed on real PostgreSQL. Distinct backend PIDs
+met at a barrier. E30 produced one winner, one `STALE_REVISION` and
+zero partial writes. Concurrent retries returned one result, a changed
+request conflicted, a different order could commit, and an injected
+audit failure rolled back the entire write. No sleeps or simulated DB.
+`pytest tests/integration/test_revision_repository.py -q --tb=short`
+passed 23 including E31/E35. `pytest tests/unit/test_identity_contracts.py tests/unit/test_selection_contracts.py tests/integration/test_knowledge_release.py -q --tb=short`
+passed 113. Ruff lint, formatting and diff checks passed.
+Next T11.3, including durable access to pinned evidence, E38 and E39.
 
 ## Historical record through T07 implementation
 

@@ -47,3 +47,38 @@ newer recorded history halts the command. Preserve released migrations.
 Add a numbered file and rehearse it against a restored copy before use.
 Restore the matching data and application together if an upgrade must be
 reversed. A migration checksum checks history, not a full structural audit.
+
+## Transaction boundaries
+
+`PostgresRepository` is stateless apart from the connection configuration.
+Each public method opens a fresh connection. The default READ COMMITTED
+isolation lets a waiting writer see the committed root and then check
+the winning event in its next statement.
+
+1. Validate the command and immutable values before acquiring the order.
+   `create` uses the unique root insertion as its first-write arbiter.
+   Publish a verified catalog separately. Insert the sorted inventory
+   in bulk and require every pinned configuration to have the same owner.
+2. Take `SELECT ... FOR UPDATE` on that order. Check the prior event for
+   the same order, action and key before comparing generation and working
+   revision. A replay with matching request bytes and decision content
+   returns the original revision. A changed actor, reason, expected state,
+   typed input or decision payload conflicts. Results, timestamps and
+   server-generated IDs are outside the user's command.
+3. Insert the immutable decision and its whole selection map. Attach
+   a hash-bound report or enqueue a validation record. Change the working
+   pointer and append the audit event in the same transaction.
+4. Commit, including deferred projection checks. On any exception roll
+   back everything. A stale writer receives `STALE_REVISION` or
+   `STALE_GENERATION`. Retrieve the current state before proposing another
+   edit. A timeout or lost response can be retried with the original key.
+5. Attaching a separate report locks the same order and verifies the
+   revision owner and payload hash. A duplicate report does not change
+   the newest report or any pointer. The report ID is descriptive. Its
+   canonical digest, including revision and payload hash, is its unique
+   storage identity. Change events, reports and approvals are immutable.
+
+Only trusted services issue these commands. The caller supplies authenticated
+identity and action-specific input. The repository enforces identity,
+ownership and concurrency. Persisting a decision or a report cannot grant
+approval. A verification claim still needs independent validation.
