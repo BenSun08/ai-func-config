@@ -1,5 +1,17 @@
 # Implementation decisions
 
+## T12.2 · Record accepted answers before recomputation — 2026-12-15
+
+An interrupted recalculation must leave the previous decision visibly
+stale. Commit a new input with its typed reviewer overlay and event,
+then rederive a child from the pinned native ledger. A second event
+with the same key records the result. A single transaction spanning
+all computation would leave a stale approval appearing current and
+block unrelated readers of the order. Source claims remain immutable.
+Updates can settle a named fact conflict. Signed exclusions, incomplete
+source interpretation and known failures retain independent checks.
+Full recomputation trades latency for conservative invalidation.
+
 ## T12.1 · Distinguish a choice from a source change — 2026-12-15
 
 A selection is a constraint on a decision. It does not change the

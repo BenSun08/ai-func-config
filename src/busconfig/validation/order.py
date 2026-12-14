@@ -452,8 +452,8 @@ class _Validation:
         if self.order.context and (review := self.order.context.review):
             if authorized_review_hash != canonical_hash(review):
                 self.add("UNVERIFIED_REVIEW", "review", (), "Verify the recorded human commands.")
+            self.evidence.update(r.request_hash for r in review.active_records())
             for edit in review.choices:
-                self.evidence.add(edit.request_hash)
                 if (
                     edit.function_id not in self.knowledge.function_ids
                     or edit.function_id in self.state.required

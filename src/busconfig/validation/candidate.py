@@ -116,6 +116,24 @@ def _compare(spec, pair):
     return None, "UNSUPPORTED_COMPARATOR"
 
 
+def valid_order_value(spec, raw):
+    """Validate an answer with the same types, unit and domain as a comparison."""
+    value, unit = _quantity(spec, raw)
+    if value is None or isinstance(raw, Mapping) and spec.value_type not in {"INTEGER", "DECIMAL"}:
+        return False
+    probe = value
+    if (
+        spec.comparison_operator in {"ONE_OF", "RANGE_WITHIN"}
+        and isinstance(value, tuple)
+        and value
+    ):
+        probe = value[0]
+    pair = ComparisonOperands(
+        target=spec.target, order_value=value, order_unit=unit, candidate_value=probe
+    )
+    return _compare(spec, pair)[0] is True
+
+
 class _Observations:
     def __init__(self, context, allocation):
         self.allocation = allocation
@@ -154,6 +172,9 @@ class _Observations:
             return ValueState.MISSING, None
         if fact.value_state != ValueState.KNOWN:
             return fact.value_state, None
+        if self.native.supports_review(fact):
+            evidence.add(fact.resolution_method)
+            return fact.value_state, fact.value
         for ref in fact.assertion_ids:
             a = self.claims[ref]
             if self.native.supports_fact(ref, fact) and a.value_state == ValueState.KNOWN:
@@ -243,6 +264,51 @@ def _scope_check(candidate, target, reason, requirement=None, *, subject=None, r
             candidate_value=candidate.behavior,
         ),
     )
+
+
+def may_verify(check, context):
+    from busconfig.orders.replay import NativeEvidence
+
+    if (
+        check.method != "MANUAL_REVIEW"
+        or check.outcome != "UNKNOWN"
+        or check.reason != "UNVERIFIED_BEHAVIOR"
+        or not check.instance_id
+        or len(check.requirement_ids) != 1
+        or check.applicable is False
+    ):
+        return False
+    native = NativeEvidence(context)
+    return native.intact and any(
+        r.requirement_id == check.requirement_ids[0]
+        and r.behavior
+        and r.extraction_status == "CONFIRMED"
+        and native.verified(r)
+        and native.subjects.get(r.scope, r.scope) == check.instance_id
+        for r in context.requirements
+    )
+
+
+def reviewed_check(check, context):
+    for record in context.manual:
+        if (
+            record.check_id == check.check_id
+            and record.config_revision_id == check.config_revision_id
+            and record.function_id == context.function_id
+            and record.knowledge_snapshot_id == context.knowledge_snapshot_id
+            and record.expected_check_hash == canonical_hash(check)
+            and may_verify(check, context)
+        ):
+            return check.model_copy(
+                update={
+                    "outcome": record.conclusion,
+                    "applicable": True,
+                    "verification_scope": record.tested_scope,
+                    "reason": "SCOPED_MANUAL_VERIFICATION",
+                    "evidence_ids": (*check.evidence_ids, record.request_hash),
+                }
+            )
+    return check
 
 
 def _behavior_checks(context, candidate, requirements, native, subject):
@@ -432,6 +498,8 @@ def _check_candidate(context, candidate, allocation):
         c.decision_role == "REQUIRED_CONDITION" and c.outcome != "NOT_APPLICABLE" for c in checks
     ):
         checks.append(_scope_check(candidate, "coverage", "NO_VERIFIABLE_CONDITIONS"))
+    if context.manual:
+        checks = [reviewed_check(c, context) for c in checks]
     sufficient = not any(i.severity == "BLOCKING" for i in context.issues) and not any(
         c.outcome == "UNKNOWN" and c.decision_role == "REQUIRED_CONDITION" for c in checks
     )

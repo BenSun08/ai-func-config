@@ -117,6 +117,9 @@ class NativeEvidence:
         self.assertions = {a.assertion_id: a for a in context.assertions}
         self.blocks = {b.block_id: b for b in context.source_blocks}
         self.documents = {d.document_id: d for d in context.source_documents}
+        self.reviewed = {
+            r.fact_id: r for r in context.reviewed_facts if r.function_id == context.function_id
+        }
         self.signals = frozenset(context.signal_ids)
         self.snapshot = context.order_snapshot_id
         self.support = set()
@@ -216,7 +219,35 @@ class NativeEvidence:
             requirement
         )
 
+    def supports_review(self, fact):
+        edit = self.reviewed.get(fact.fact_id)
+        if (
+            not self.intact
+            or not edit
+            or not fact.assertion_ids
+            or fact.review_state != "CONFIRMED"
+            or fact.resolution_method != edit.request_hash
+            or edit.assertion_ids != fact.assertion_ids
+            or edit.property != fact.property
+            or edit.subject_id != fact.subject_id
+            or fact.value_state != ValueState.KNOWN
+            or canonical_json(edit.value) != canonical_json(fact.value)
+        ):
+            return False
+        for ref in fact.assertion_ids:
+            a = self.assertions[ref]
+            if (
+                a.statement_scope != "CURRENT_ORDER"
+                or a.review_state == "REJECTED"
+                or self.subjects.get(a.subject_id, a.subject_id) != fact.subject_id
+                or any(self.blocks[b].effective_status != "CURRENT" for b in a.source_block_ids)
+            ):
+                return False
+        return True
+
     def supports_fact(self, ref, fact):
+        if fact.fact_id in self.reviewed:
+            return ref in fact.assertion_ids and self.supports_review(fact)
         a = self.assertions[ref]
         return (
             self.comparable(ref, fact.subject_id)

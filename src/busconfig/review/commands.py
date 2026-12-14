@@ -1,12 +1,14 @@
 """Strict service commands. Identity is supplied by the authenticated caller."""
 
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field
 
 from busconfig.domain.contracts import (
     ConfigRevisionId,
     DecisionRevisionId,
+    Digest,
+    FactValue,
     FunctionId,
     Identifier,
     Nonblank,
@@ -46,3 +48,33 @@ class ReplaceSelectionCommand(RevisionCommand):
 class ClearSelectionCommand(RevisionCommand):
     action = "CLEAR"
     function_id: FunctionId
+
+
+class ClarifyFactCommand(RevisionCommand):
+    action = "CLARIFY"
+    fact_id: Identifier
+    value: FactValue
+    basis: Nonblank
+
+
+class ConfirmDemandCommand(RevisionCommand):
+    action = "CLARIFY"
+    function_id: FunctionId
+    required: bool
+    basis: Nonblank
+
+
+class ManualVerificationCommand(RevisionCommand):
+    action = "CLARIFY"
+    config_revision_id: ConfigRevisionId
+    check_id: Identifier
+    expected_check_hash: Digest
+    tested_scope: Nonblank
+    basis: Nonblank
+    conclusion: Literal["PASS", "FAIL"]
+
+
+class ConfirmGapCommand(RevisionCommand):
+    action = "CONFIRM"
+    function_id: FunctionId
+    expected_search_hash: Digest

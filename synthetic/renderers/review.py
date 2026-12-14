@@ -63,6 +63,14 @@ def render_review(output: Path):
         },
         inventory["files"],
     )
+    append_order(output, "review-gap", tag_inputs("basalt"), inventory["files"])
+    append_order(output, "review-missing", tag_inputs(None), inventory["files"])
+    append_order(
+        output,
+        "review-manual",
+        tag_inputs("slate", message=TAG + "\nWHEN BUTTON = TRUE THEN SET LAMP = TRUE"),
+        inventory["files"],
+    )
     inventory["files"].sort(key=lambda item: item["path"])
     manifest.write_text(json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
     return manifest

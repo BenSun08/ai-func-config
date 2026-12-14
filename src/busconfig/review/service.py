@@ -4,17 +4,28 @@ from uuid import uuid4
 
 from busconfig.domain.contracts import DecisionRevision, ReviewedChoice, ReviewState
 from busconfig.domain.serialization import canonical_hash
-from busconfig.persistence.evidence import RevisionEvidence
+from busconfig.persistence.evidence import RevisionEvidence, input_snapshot
 from busconfig.persistence.records import Conflict
 from busconfig.persistence.repository import Repository
 from busconfig.persistence.transactions import check_expected
 from busconfig.pipeline import run_pipeline
-from busconfig.review.commands import ClearSelectionCommand, ReplaceSelectionCommand
+from busconfig.review.commands import (
+    ClarifyFactCommand,
+    ClearSelectionCommand,
+    ConfirmDemandCommand,
+    ConfirmGapCommand,
+    ManualVerificationCommand,
+    ReplaceSelectionCommand,
+)
 from busconfig.review.impact import impact
 
 
 def _base(command, repo):
     check_expected(command, repo.state(command.order_id))
+    return _source(command, repo)
+
+
+def _source(command, repo):
     revision = repo.revision(command.expected_revision_id)
     if revision.payload.input_generation != command.expected_generation:
         raise Conflict("STALE_GENERATION")
@@ -120,3 +131,61 @@ def replace_selection(command: ReplaceSelectionCommand, repo: Repository) -> Dec
 
 def clear_selection(command: ClearSelectionCommand, repo: Repository) -> DecisionRevision:
     return _submit(ClearSelectionCommand.model_validate(command), repo)
+
+
+def _answer(cmd, repo):
+    """Advance first. A restart can re-derive the same input from the recorded parent."""
+    from busconfig.review.clarifications import apply_answer
+
+    change = cmd.mutation()
+    new_generation = change.expected_generation + 1
+    applied = change.model_copy(update={"action": "REVIEW", "expected_generation": new_generation})
+    if earlier := repo.prior(applied):
+        return repo.revision(earlier.revision_id)
+    try:
+        # Validate a repeat from its immutable parent, even if the first write
+        # already advanced the generation. The root is rechecked for both writes.
+        previous, before, knowledge = _source(change, repo)
+        order, affected = apply_answer(cmd, before, knowledge)
+        repo.advance(change, input_snapshot(cmd.order_id, new_generation, order))
+        check_expected(applied, repo.state(cmd.order_id))
+        draft, proof = _compute(applied, repo, order, before, knowledge, affected)
+        return repo.commit_revision(
+            applied, draft.decision, report=draft.validation, evidence=proof
+        )
+    except Conflict:
+        if earlier := repo.prior(applied):
+            return repo.revision(earlier.revision_id)
+        raise
+
+
+def clarify_fact(command: ClarifyFactCommand, repo: Repository) -> DecisionRevision:
+    return _answer(ClarifyFactCommand.model_validate(command), repo)
+
+
+def confirm_demand(command: ConfirmDemandCommand, repo: Repository) -> DecisionRevision:
+    return _answer(ConfirmDemandCommand.model_validate(command), repo)
+
+
+def verify_manually(command: ManualVerificationCommand, repo: Repository) -> DecisionRevision:
+    return _answer(ManualVerificationCommand.model_validate(command), repo)
+
+
+def confirm_gap(command: ConfirmGapCommand, repo: Repository) -> DecisionRevision:
+    from busconfig.review.clarifications import gap_order
+
+    command = ConfirmGapCommand.model_validate(command)
+    mutation = command.mutation()
+    if earlier := repo.prior(mutation):
+        return repo.revision(earlier.revision_id)
+    try:
+        _, before, knowledge = _base(mutation, repo)
+        order = gap_order(command, before, knowledge)
+        draft, proof = _compute(mutation, repo, order, before, knowledge, {command.function_id})
+        return repo.commit_revision(
+            mutation, draft.decision, evidence=proof, report=draft.validation
+        )
+    except Conflict:
+        if earlier := repo.prior(mutation):
+            return repo.revision(earlier.revision_id)
+        raise

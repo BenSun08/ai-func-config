@@ -20,7 +20,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
-| M3 | T12 review after T09/T11 | IN_PROGRESS | T12.1 verified locally. Next T12.2 clarification and invalidation. |
+| M3 | T12 review after T09/T11 | IN_PROGRESS | T12.1–2 verified locally. Next T12.3 transactional approval. |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
@@ -924,6 +924,22 @@ passed 4, then the full service file passed 10, including simultaneous
 same-key writes. `pytest tests/unit/test_selection_contracts.py tests/unit/test_planner.py tests/unit/test_order_validation.py tests/unit/test_identity_contracts.py tests/integration/test_native_demo.py tests/integration/test_revision_repository.py tests/integration/test_input_bindings.py -q --tb=short`
 passed 227. Ruff, formatting and diff checks passed. Next T12.2, evidence
 clarifications, scoped manual verification and library gaps.
+
+### T12.2 · Material evidence and invalidation
+
+After `8b41c9c`, `pytest tests/integration/test_review_evidence.py -q --tb=short`
+failed to import the planned clarification command. After implementation
+7 failed and 4 passed. EvidencePacket had no representation of a reviewed
+assertion or manual result as a check citation. Allowed only the
+corresponding function, subject, fact and assertion set or the exact
+check, configuration, scope, outcome and release. All 11 then passed.
+`pytest tests/unit/test_review_values.py -q --tb=short` passed 8.
+Two additional tests with `-k 'simultaneous_answers or pins_cannot'`
+passed. Repeated the service, evidence and value files together, 31
+passed. `pytest tests/unit/test_order_interpretation.py tests/unit/test_order_validation.py tests/unit/test_candidate_validation.py tests/unit/test_retrieval.py tests/unit/test_planner.py tests/unit/test_preparation.py tests/integration/test_native_demo.py tests/integration/test_input_bindings.py -q --tb=short`
+passed 275. Ruff, formatting and diff checks passed. The E10 removal
+case also ran in the service suite. The approval-specific E33 case
+requires T12.3 next. No approval feature is claimed at this point.
 
 ## Historical record through T07 implementation
 

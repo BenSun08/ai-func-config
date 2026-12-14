@@ -34,7 +34,7 @@ def decision_from_plan(
         references.update(t.document.document_id for t in order.context.selection_sources)
     if order.context and order.context.review:
         references.add(canonical_hash(order.context.review))
-        references.update(c.request_hash for c in order.context.review.choices)
+        references.update(c.request_hash for c in order.context.review.active_records())
     payload = DecisionPayload(
         order_snapshot_id=order.order_snapshot_id,
         knowledge_snapshot_id=knowledge.snapshot_id,

@@ -347,7 +347,12 @@ def _build_order_evidence(
         family = tuple(c for c in knowledge.config_revisions if c.function_id == function_id)
         family_hash = family_digest(family, (s for c in family if (s := sources.source(c))))
     conditions = _conditions(family, knowledge)
+    review = order.context.review
     context = OrderEvidenceContext(
+        reviewed_facts=tuple(r for r in review.facts if r.function_id == function_id)
+        if review
+        else (),
+        manual=tuple(r for r in review.manual if r.function_id == function_id) if review else (),
         family_hash=family_hash,
         revision_hashes={
             c.config_revision_id: canonical_hash((knowledge.snapshot_id, c, conditions))

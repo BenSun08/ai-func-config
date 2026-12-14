@@ -784,3 +784,23 @@ validation blocks a reviewed proposal. The pin binds instructions to
 a trusted invocation. It is not an authentication mechanism. A caller
 must derive it from verified review inputs. An order upload or model
 output cannot supply review credentials.
+
+### Material answers and manual verification
+
+Use `ClarifyFactCommand` with a fact ID, typed value and evidence
+basis. `ConfirmDemandCommand` requires a function and strict Boolean.
+`ManualVerificationCommand` requires a check ID and digest, configuration
+revision, scope, basis and PASS or FAIL. They share the reviewer, reason,
+parent, generation and key fields of selection commands. All three use
+the CLARIFY action. An accepted answer creates a new input generation
+before recomputation. The REVIEW event records its immutable child.
+A retry reconstructs the same answer from the same parent if the worker
+stopped after the first transaction. Later input changes win.
+
+A `ConfirmGapCommand` records the exact complete family search hash
+and function. Like a choice it creates a decision without changing
+the input generation. The confirmed gap remains a blocking, unfilled
+function. A material edit discards choice and gap instructions and
+requires a fresh decision. Fact or demand edits also invalidate manual
+tests. Competing assertions remain discoverable through the source fact,
+the original assertion IDs, the parent revision and the review event.

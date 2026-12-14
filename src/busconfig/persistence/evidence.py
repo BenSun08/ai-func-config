@@ -24,8 +24,12 @@ def input_snapshot(order_id: str, generation: int, order: LinkedOrder, *, contex
     active = order.context.model_dump(mode="json")
     # Choice commands are scoped to decisions and change without a new input
     # generation. All material context remains pinned to the source snapshot.
-    if order.context.review:
-        active.pop("review")
+    if review := order.context.review:
+        if review.facts or review.demands or review.manual:
+            inputs = review.model_copy(update={"choices": (), "gaps": ()})
+            active["review"] = inputs.model_dump(mode="json")
+        else:
+            active.pop("review")
     if context is not None and canonical_json(context) != canonical_json(active):
         raise Conflict("EVIDENCE_MISMATCH")
     # The same document can participate in different baseline, dictionary,

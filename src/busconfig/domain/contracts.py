@@ -1093,11 +1093,48 @@ class SelectionSource(DomainModel):
     parent_rules: tuple[Identifier, ...] = ()
 
 
-class ReviewedChoice(VersionedModel):
+class ReviewRecord(VersionedModel):
     request_hash: Digest
     source_revision_id: DecisionRevisionId
     reviewer: Identifier
     reason: Nonblank
+
+
+class ReviewedFact(ReviewRecord):
+    basis: Nonblank
+    source_fact_id: Identifier
+    fact_id: Identifier
+    subject_id: Identifier
+    function_id: FunctionId
+    property: Identifier
+    assertion_ids: tuple[Identifier, ...]
+    value: FactValue
+
+
+class ReviewedDemand(ReviewRecord):
+    basis: Nonblank
+    function_id: FunctionId
+    required: bool
+
+
+class ManualVerification(ReviewRecord):
+    basis: Nonblank
+    check_id: Identifier
+    expected_check_hash: Digest
+    config_revision_id: ConfigRevisionId
+    knowledge_snapshot_id: KnowledgeSnapshotId
+    function_id: FunctionId
+    tested_scope: Nonblank
+    conclusion: Literal["PASS", "FAIL"]
+
+
+class GapConfirmation(ReviewRecord):
+    function_id: FunctionId
+    expected_search_hash: Digest
+    knowledge_snapshot_id: KnowledgeSnapshotId
+
+
+class ReviewedChoice(ReviewRecord):
     function_id: FunctionId
     previous_revision_id: ConfigRevisionId | None
     config_revision_id: ConfigRevisionId | None
@@ -1107,6 +1144,20 @@ class ReviewState(VersionedModel):
     """Explicit human inputs kept separate from original document claims."""
 
     choices: tuple[ReviewedChoice, ...] = ()
+
+    facts: tuple[ReviewedFact, ...] = Field(default=(), exclude_if=lambda v: not v)
+    demands: tuple[ReviewedDemand, ...] = Field(default=(), exclude_if=lambda v: not v)
+    manual: tuple[ManualVerification, ...] = Field(default=(), exclude_if=lambda v: not v)
+    gaps: tuple[GapConfirmation, ...] = Field(default=(), exclude_if=lambda v: not v)
+
+    @field_validator("facts", "demands", "manual", "gaps")
+    @classmethod
+    def canonical_active_inputs(cls, items, info):
+        key = {"facts": "fact_id", "manual": "check_id"}.get(info.field_name, "function_id")
+        return unique_sorted(items, key)
+
+    def active_records(self):
+        return (*self.choices, *self.facts, *self.demands, *self.manual, *self.gaps)
 
     @field_validator("choices")
     @classmethod
@@ -1433,6 +1484,8 @@ class EvidenceExcerpt(DomainModel):
 
 
 class OrderEvidenceContext(LinkedOrder):
+    reviewed_facts: tuple[ReviewedFact, ...] = Field(default=(), exclude_if=lambda v: not v)
+    manual: tuple[ManualVerification, ...] = Field(default=(), exclude_if=lambda v: not v)
     allocation_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
     knowledge_snapshot_id: KnowledgeSnapshotId
     function_id: FunctionId
@@ -1811,8 +1864,30 @@ class EvidencePacket(VersionedModel):
             evidence.update(ref for a in candidate.attributes.values() for ref in a.evidence_ids)
             if candidate.config_revision_id in parents:
                 evidence.update(parents[candidate.config_revision_id])
-            if any(not evidence.issuperset(check.evidence_ids) for check in assessment.checks):
-                raise ValueError("Candidate check references evidence outside its pinned context")
+            for check in assessment.checks:
+                reviewed = {
+                    r.request_hash
+                    for r in self.context.reviewed_facts
+                    if r.function_id == self.context.function_id
+                    and r.subject_id == check.instance_id
+                    and r.fact_id in check.evidence_ids
+                    and set(r.assertion_ids) <= set(check.evidence_ids)
+                }
+                reviewed.update(
+                    r.request_hash
+                    for r in self.context.manual
+                    if r.config_revision_id == assessment.config_revision_id
+                    and r.function_id == self.context.function_id
+                    and r.knowledge_snapshot_id == self.context.knowledge_snapshot_id
+                    and r.check_id == check.check_id
+                    and check.method == "MANUAL_REVIEW"
+                    and r.tested_scope == check.verification_scope
+                    and r.conclusion == check.outcome
+                )
+                if not (evidence | reviewed).issuperset(check.evidence_ids):
+                    raise ValueError(
+                        "Candidate check references evidence outside its pinned context"
+                    )
         return self
 
 

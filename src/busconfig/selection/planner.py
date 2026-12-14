@@ -425,6 +425,19 @@ def _inventory(search, choices, state, issues, complete):
                     f"Confirm applicability of {owner} for this order.",
                 )
             )
+        if demand == "REQUIRED" and not selected and complete and problem.order.context.review:
+            from busconfig.domain.reviews import gap_supported
+
+            for gap in problem.order.context.review.gaps:
+                if (
+                    gap.function_id == owner
+                    and gap.knowledge_snapshot_id == problem.knowledge.snapshot_id
+                    and gap_supported(
+                        search.preparation, owner, problem.knowledge, gap.expected_search_hash
+                    )
+                ):
+                    resolution = "LIBRARY_GAP_CONFIRMED"
+                    questions = ("Request a new reviewed configuration revision.",)
         yield root.model_copy(
             update={
                 "demand_state": demand,

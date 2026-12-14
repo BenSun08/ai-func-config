@@ -330,7 +330,10 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
     fact_claims = [
         a for a in current if a.property in _FACT_FIELDS or a.assertion_id in derived_ids
     ]
+    from busconfig.domain.reviews import apply_demand_answers, apply_fact_answers
+
     facts, fact_issues = _resolve_facts(order, fact_claims, canonical)
+    facts, fact_issues = apply_fact_answers(order, facts, fact_issues)
     issues.extend((*link_issues, *fact_issues))
     functions = defaultdict(set)
     for obs in observations.values():
@@ -348,6 +351,7 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
     demand = build_demands(
         order, aliases, native, observations, canonical, instances, facts, issues, source_issues
     )
+    demand = apply_demand_answers(order, demand)
     return dict(
         issues=tuple(issues),
         unresolved_items=tuple(i.issue_id for i in issues if i.severity == "BLOCKING"),
