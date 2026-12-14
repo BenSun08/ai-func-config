@@ -1,5 +1,30 @@
 # Implementation decisions
 
+## T13.1 · Durable stages and review reads — 2026-12-15
+
+Use PostgreSQL for the queue, lease clock, attempt record and transaction
+that publishes each decision. Reuse ordinary functions for the four
+stages. The application needs one database for order locks and attempt
+ownership, so it needs no additional orchestration dependency. External
+work can repeat. Only the current live attempt can publish. Content
+digests identify the immutable input, preceding checkpoint, executable
+stage version and private output file. Retry a crash after the last
+acknowledged checkpoint. Treat an invalid input or a storage error as a
+typed terminal result. A fresh command can explicitly repeat that run.
+
+Reconstruct active human evidence before an order rerun. Retain
+material inputs, selections and reviewer attestations on the same
+generation. A new upload or deliberate context switch starts a new
+lineage. Require an interrupted clarification to resume with its
+original key before normal reruns, so an execution cannot bypass
+the second review commit.
+
+Keep the function-led deterministic pipeline as the operating default
+after the M2 measurement. The operator may enable a bounded semantic
+comparison as an advisory. A timeout, invalid response or unavailable
+service cannot change a choice, a blocking finding or access to
+previously recorded results.
+
 ## T13.1 prerequisite · Review history read session — 2026-12-15
 
 A five-action replay opened 13 connections. The earlier 16-action

@@ -1,0 +1,311 @@
+"""Durable queue operations. A successful transition always checks database time."""
+
+from uuid import uuid4
+
+from busconfig.domain.serialization import canonical_hash, canonical_json
+from busconfig.persistence import transactions as tx
+from busconfig.persistence.records import Conflict, Mutation
+from busconfig.workflow.records import (
+    MAX_ATTEMPTS,
+    STAGES,
+    VERSION,
+    Attempt,
+    AttemptStatus,
+    RunStatus,
+    StartRun,
+)
+
+
+def mutation(run_id, request):
+    return Mutation(
+        order_id=request.order_id,
+        action="RUN",
+        key=run_id,
+        actor=request.actor,
+        reason="Process native sources",
+        expected_revision_id=request.expected_decision_revision_id,
+        expected_generation=request.expected_generation,
+        inputs={
+            "run_id": run_id,
+            "request_hash": canonical_hash(request),
+            "knowledge": request.knowledge_snapshot_id,
+            "version": VERSION,
+        },
+    )
+
+
+def status(connection, run_id):
+    # A short shared lock gives status and attempt history one coherent boundary.
+    data = tx.require(
+        connection.execute(
+            """SELECT id AS run_id,order_id,input_generation,knowledge_snapshot_id,
+        version,status,stage,result_revision_id,error_code,unresolved_count,
+        search_limits,model_failures,model_pin,model_error_code,stale_responses
+        FROM workflow_run WHERE id=%s FOR SHARE""",
+            (run_id,),
+        )
+    )
+    attempts = connection.execute(
+        """SELECT attempt_id::text AS attempt_id,stage,number,input_hash,outcome,output_hash,
+           error_code,started_at,lease_until,finished_at FROM workflow_attempt
+           WHERE run_id=%s ORDER BY started_at,stage,number""",
+        (run_id,),
+    ).fetchall()
+    return RunStatus(**data, attempts=tuple(AttemptStatus(**item) for item in attempts))
+
+
+def enqueue(db, request, capacity, model_pin):
+    request = StartRun.model_validate(request)
+    run_id = "RUN-" + uuid4().hex
+    command = mutation(run_id, request)
+    with tx.transaction(db) as connection:
+        order = tx.state(connection, request.order_id, lock=True)
+        prior = connection.execute(
+            "SELECT id,request_hash FROM workflow_run WHERE order_id=%s AND idempotency_key=%s",
+            (request.order_id, request.key),
+        ).fetchone()
+        if prior:
+            if prior["request_hash"] != canonical_hash(request):
+                raise Conflict("IDEMPOTENCY_CONFLICT")
+            return status(connection, prior["id"])
+        tx.check_expected(command, order)
+        snapshot = tx.snapshot(connection, request.order_id, request.expected_generation)
+        if not snapshot.documents or "linked_order_v1" not in snapshot.context:
+            raise Conflict("DOCUMENTS_REQUIRED")
+        if order.working_revision_id:
+            parent = tx.revision(connection, order.working_revision_id)
+            if (
+                parent.payload.input_generation == order.input_generation
+                and request.knowledge_snapshot_id != parent.payload.knowledge_snapshot_id
+            ):
+                raise Conflict("CONTEXT_CHANGE_REQUIRED")
+        event = tx.require(
+            connection.execute(
+                """SELECT * FROM change_event WHERE order_id=%s
+            AND action IN ('CREATE','UPLOAD','CLARIFY','CONTEXT') ORDER BY sequence DESC LIMIT 1""",
+                (request.order_id,),
+            )
+        )
+        change = tx.event(event).request
+        if change.action == "CLARIFY" and (
+            not order.working_revision_id
+            or parent.payload.input_generation != order.input_generation
+        ):
+            raise Conflict("CLARIFICATION_PENDING")
+        if (
+            pin := change.inputs.get("knowledge_snapshot_id")
+        ) and pin != request.knowledge_snapshot_id:
+            raise Conflict("CONTEXT_CHANGE_REQUIRED")
+        # Serialize admission only. Never keep this lock while running a job.
+        connection.execute("SELECT pg_advisory_xact_lock(7362502,hashtext(current_schema()))")
+        count = connection.execute(
+            "SELECT count(*) AS n FROM workflow_run WHERE status IN ('QUEUED','RUNNING')"
+        ).fetchone()["n"]
+        if count >= capacity:
+            raise Conflict("QUEUE_FULL")
+        connection.execute(
+            """INSERT INTO workflow_run(id,order_id,input_generation,knowledge_snapshot_id,
+               idempotency_key,request,request_hash,version,snapshot_hash,model_pin)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+            (
+                run_id,
+                request.order_id,
+                request.expected_generation,
+                request.knowledge_snapshot_id,
+                request.key,
+                canonical_json(request),
+                canonical_hash(request),
+                VERSION,
+                canonical_hash(snapshot),
+                model_pin,
+            ),
+        )
+        return status(connection, run_id)
+
+
+def _input(row):
+    return canonical_hash(
+        (
+            row["id"],
+            row["version"],
+            row["stage"],
+            row["request_hash"],
+            row["model_pin"],
+            row["snapshot_hash"],
+            row["last_output"],
+        )
+    )
+
+
+def _end_run(c, run_id, outcome, code=None):
+    c.execute(
+        """UPDATE workflow_run SET lease_token=NULL,lease_until=NULL,status=%s,
+                     error_code=%s,changed_at=clock_timestamp() WHERE id=%s""",
+        (outcome, code, run_id),
+    )
+
+
+def _end_attempt(c, token, outcome, *, output=None, code=None):
+    changed = c.execute(
+        """UPDATE workflow_attempt SET outcome=%s,output_hash=%s,error_code=%s,
+           finished_at=clock_timestamp() WHERE token=%s AND outcome='RUNNING'""",
+        (outcome, output, code, token),
+    ).rowcount
+    if changed != 1:
+        raise Conflict("STALE_ATTEMPT")
+
+
+def claim(db, seconds):
+    while True:
+        with tx.transaction(db) as c:
+            row = c.execute("""SELECT * FROM workflow_run
+                WHERE status='QUEUED' OR (status='RUNNING' AND lease_until<=clock_timestamp())
+                ORDER BY changed_at,id LIMIT 1 FOR UPDATE SKIP LOCKED""").fetchone()
+            if not row:
+                return None
+            if row["status"] == "RUNNING":
+                _end_attempt(c, row["lease_token"], "EXPIRED")
+            number = row["attempt"] + 1
+            if row["version"] != VERSION or number > MAX_ATTEMPTS:
+                _end_run(
+                    c,
+                    row["id"],
+                    "FAILED",
+                    "VERSION_MISMATCH" if row["version"] != VERSION else "ATTEMPT_LIMIT",
+                )
+                continue
+            token = uuid4()
+            deadline = c.execute(
+                """UPDATE workflow_run SET status='RUNNING',attempt=%s,lease_token=%s,
+                 lease_until=clock_timestamp()+make_interval(secs=>%s),changed_at=clock_timestamp()
+                 WHERE id=%s RETURNING lease_until""",
+                (number, token, seconds, row["id"]),
+            ).fetchone()["lease_until"]
+            fingerprint = _input(row)
+            public_id = c.execute(
+                """INSERT INTO workflow_attempt(token,run_id,stage,number,input_hash,lease_until)
+                          VALUES(%s,%s,%s,%s,%s,%s) RETURNING attempt_id::text""",
+                (token, row["id"], row["stage"], number, fingerprint, deadline),
+            ).fetchone()["attempt_id"]
+            return Attempt(
+                row["id"],
+                row["stage"],
+                token,
+                public_id,
+                number,
+                fingerprint,
+                row["snapshot_hash"],
+                row["last_output"],
+                deadline,
+                StartRun.model_validate_json(row["request"]),
+                row["model_pin"],
+            )
+
+
+def verify(c, attempt, *, lock=False):
+    row = c.execute(
+        """SELECT * FROM workflow_run WHERE id=%s AND lease_token=%s
+                     AND status='RUNNING' AND lease_until>clock_timestamp()
+                     AND EXISTS (SELECT 1 FROM workflow_attempt
+                      WHERE token=lease_token AND attempt_id=%s AND input_hash=%s
+                        AND outcome='RUNNING'
+                        AND workflow_attempt.lease_until=workflow_run.lease_until)"""
+        + (" FOR UPDATE" if lock else ""),
+        (attempt.run_id, attempt.token, attempt.attempt_id, attempt.input_hash),
+    ).fetchone()
+    if (
+        not row
+        or row["attempt"] != attempt.number
+        or row["lease_until"] != attempt.deadline
+        or row["stage"] != attempt.stage
+        or row["model_pin"] != attempt.model_pin
+        or row["version"] != VERSION
+        or row["last_output"] != attempt.previous
+        or row["snapshot_hash"] != attempt.snapshot_hash
+        or _input(row) != attempt.input_hash
+        or row["request_hash"] != canonical_hash(attempt.request)
+    ):
+        raise Conflict("STALE_ATTEMPT")
+
+
+def verify_checkpoint(db, checkpoint, digest):
+    with db.connect() as c:
+        row = c.execute(
+            """SELECT 1 FROM workflow_attempt WHERE run_id=%s AND stage=%s
+           AND attempt_id::text=%s AND input_hash=%s AND output_hash=%s AND outcome='SUCCEEDED'""",
+            (
+                checkpoint.run_id,
+                checkpoint.stage,
+                checkpoint.attempt_id,
+                checkpoint.input_hash,
+                digest,
+            ),
+        ).fetchone()
+        if not row:
+            raise Conflict("CHECKPOINT_MISMATCH")
+
+
+def finish(c, attempt, digest, *, result=None, code=None, model_error=None):
+    if code:
+        _end_attempt(c, attempt.token, "FAILED", code=code)
+        state = "FAILED"
+    else:
+        _end_attempt(c, attempt.token, "SUCCEEDED", output=digest)
+        state = "QUEUED" if result is None else result["status"]
+    stage = attempt.stage
+    if state == "QUEUED":
+        stage = STAGES[STAGES.index(stage) + 1]
+    result = result or {}
+    changed = c.execute(
+        """UPDATE workflow_run SET status=%s,stage=%s,
+        attempt=CASE WHEN %s='QUEUED' THEN 0 ELSE attempt END,
+        error_code=%s,last_output=COALESCE(%s,last_output),result_revision_id=%s,
+        unresolved_count=%s,search_limits=%s,model_failures=model_failures+%s,
+        model_error_code=COALESCE(%s,model_error_code), lease_token=NULL,
+        lease_until=NULL,changed_at=clock_timestamp() WHERE id=%s AND status='RUNNING'
+        AND lease_token=%s AND lease_until>clock_timestamp()""",
+        (
+            state,
+            stage,
+            state,
+            code,
+            digest,
+            result.get("decision_revision_id"),
+            result.get("unresolved_count", 0),
+            result.get("search_limits", 0),
+            int(model_error is not None),
+            model_error,
+            attempt.run_id,
+            attempt.token,
+        ),
+    ).rowcount
+    if changed != 1:
+        raise Conflict("STALE_ATTEMPT")
+
+
+def cancel(db, run_id, actor, key):
+    with tx.transaction(db) as c:
+        row = tx.require(
+            c.execute(
+                "SELECT status,lease_token FROM workflow_run WHERE id=%s FOR UPDATE", (run_id,)
+            )
+        )
+        if row["status"] == "CANCELLED":
+            if not c.execute(
+                """SELECT 1 FROM workflow_cancel
+                 WHERE run_id=%s AND actor=%s AND idempotency_key=%s""",
+                (run_id, actor, key),
+            ).fetchone():
+                raise Conflict("IDEMPOTENCY_CONFLICT")
+        elif row["status"] not in {"RUNNING", "QUEUED"}:
+            raise Conflict("RUN_FINISHED")
+        else:
+            if row["lease_token"]:
+                _end_attempt(c, row["lease_token"], "CANCELLED")
+            _end_run(c, run_id, "CANCELLED")
+            c.execute(
+                """INSERT INTO workflow_cancel(run_id,actor,idempotency_key)
+                          VALUES(%s,%s,%s)""",
+                (run_id, actor, key),
+            )
+        return status(c, run_id)

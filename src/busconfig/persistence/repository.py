@@ -141,6 +141,12 @@ class PostgresRepository:
             return history.evidence(revision_id)
 
     def commit_revision(self, command, revision, *, report=None, evidence=None):
+        with self.publishing(command, revision, report=report, evidence=evidence) as (_, result):
+            return result
+
+    @contextmanager
+    def publishing(self, command, revision, *, report=None, evidence=None):
+        """Validate before locking. Permit one transaction with durable worker completion."""
         command = Mutation.model_validate(command)
         if command.action not in {"RUN", "REPLACE", "CLEAR", "REVIEW", "VERIFY", "CONFIRM"}:
             raise Conflict("INVALID_ACTION")
@@ -167,7 +173,8 @@ class PostgresRepository:
                 prior = tx.revision(connection, earlier.revision_id)
                 if prior.payload_hash != revision.payload_hash:
                     raise Conflict("IDEMPOTENCY_CONFLICT")
-                return prior
+                yield connection, prior
+                return
             if data.parent_revision_id != command.expected_revision_id:
                 raise Conflict("STALE_REVISION")
             if data.input_generation != command.expected_generation:
@@ -194,7 +201,7 @@ class PostgresRepository:
                 (identity, command.order_id),
             )
             tx.record(connection, command, data.input_generation, identity)
-        return revision
+            yield connection, revision
 
     def attach_report(self, order_id, report):
         item = ValidationReport.model_validate(report)

@@ -128,6 +128,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="busconfig")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="Check local versions, settings and writable data directory")
+    worker = commands.add_parser("worker", help="Process durable native order stages")
+    mode = worker.add_mutually_exclusive_group()
+    mode.add_argument("--once", action="store_true", help="Process at most one stage")
+    mode.add_argument("--drain", action="store_true", help="Drain the currently available queue")
     database = commands.add_parser("db", help="Manage PostgreSQL schema versions")
     database.add_subparsers(dest="action", required=True).add_parser("migrate")
     knowledge = commands.add_parser("knowledge", help="Compile reviewed local knowledge")
@@ -145,6 +149,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--row-limit", type=int, default=20)
     run.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command == "worker":
+        from busconfig.workflow.worker import run_worker
+
+        return run_worker(once=args.once, drain=args.drain)
     if args.command == "db":
         from busconfig.persistence.migrate import migrate_command
 

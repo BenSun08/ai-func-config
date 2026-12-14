@@ -9,6 +9,8 @@ XLSX and DOCX ingestion, reviewed [knowledge](docs/knowledge-authoring.md),
 [model-free drafts](docs/m1-demo.md). An optional [local model adapter](docs/model-endpoint.md)
 provides advisory proposals. See the [measured comparison](evals/reports/m2-comparison.md).
 See the [local PostgreSQL setup](docs/database.md) for schema migrations.
+The [worker guide](docs/api.md) covers the durable queue, restart
+demonstration, model fallback and shared artifact directory.
 The [progress ledger](docs/progress.md) tracks remaining integration work.
 
 ## Local setup

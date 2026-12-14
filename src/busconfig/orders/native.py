@@ -15,6 +15,7 @@ from busconfig.domain.contracts import (
     LayoutProfile,
     LinkedOrder,
     OrderContext,
+    ReviewState,
     SelectionInput,
     SelectionSource,
     SourceDocument,
@@ -114,7 +115,7 @@ def _selection_source(doc, book):
     )
 
 
-def _parse(source):
+def _parse(source, display_name=None):
     if (
         source.layout_profile != f"mica-{source.role}-v1"
         or source.parser_version != PARSER_VERSION
@@ -123,7 +124,7 @@ def _parse(source):
         raise ValueError("Invalid native order revision or profile")
     data = read_guarded_archive(source, _ARCHIVE)
     check_worksheet_work(data, _ARCHIVE, dense_rows=True)
-    stable = source.model_copy(update={"original_path": source.role + ".xlsx"})
+    stable = source.model_copy(update={"original_path": display_name or source.role + ".xlsx"})
     with closing(load_workbook(BytesIO(data), keep_links=False, data_only=False)) as book:
         if source.role in _EXTRA:
             return _selection_source(stable, book)
@@ -140,7 +141,12 @@ def _parse(source):
 
 
 def read_order_sources(
-    sources: Sequence[SourceDocument], knowledge: KnowledgeSnapshot
+    sources: Sequence[SourceDocument],
+    knowledge: KnowledgeSnapshot,
+    *,
+    signal_ids: tuple[str, ...] = (),
+    review: ReviewState | None = None,
+    display_names: dict[str, str] | None = None,
 ) -> LinkedOrder:
     """Accept explicit, pinned local files. Callers choose paths, never workbook contents."""
     roles = {d.role for d in sources}
@@ -154,7 +160,7 @@ def read_order_sources(
         raise ValueError("Expected unique known roles and one business revision")
     parsed, decisions = [], []
     for source in sorted(sources, key=lambda d: d.role):
-        result = _parse(source)
+        result = _parse(source, (display_names or {}).get(source.role))
         if isinstance(result, SelectionSource):
             decisions.append(result)
         else:
@@ -163,6 +169,8 @@ def read_order_sources(
     context = OrderContext(
         order_snapshot_id=snapshot,
         catalog_function_ids=knowledge.function_ids,
+        signal_ids=signal_ids,
+        review=review,
         language_profile="mica-v1",
         rule_scope="mica",
         rule_as_of=RULE_AS_OF,

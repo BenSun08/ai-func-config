@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | IN_PROGRESS | T12-C04 addressed. T13.1 durable stages next. |
+| M3 | T13 application after T10–T12 | IN_PROGRESS | T13.1 worker, CLI and outage recovery verified. Next T13.2 authenticated API. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1061,6 +1061,50 @@ uv run --offline --frozen pytest tests/integration/test_repository.py tests/inte
 ```
 
 All checks used disposable schemas for database operations. Next T13.1 durable worker.
+
+### T13.1 · Worker, checkpoints and CLI
+
+Started from `9d1f54d` on the T13 branch. Before the branch change, an
+isolated export of the T12 code exercised claims and the real database.
+Four process tests initially failed because the stage methods did not
+exist. Four later tests caught the missing CLI and an unhandled worker
+exception. Five further adversarial cases reproduced disclosure of the
+private token, invalid bounds, unsafe failure details, weak checkpoint
+binding and incomplete stage fields. The updated five passed in their
+isolated schema. On the branch the workflow file started with an
+import error for the missing workflow module.
+
+The worker reopens pinned bytes and verifies material and reviewer
+evidence before reuse. Migration 004 adds durable attempts and a
+transactional tie between the exact run, order, generation, knowledge
+and decision event. Tested a two-connection race, late and cancelled
+responses, three expiries, disk failure, interrupted clarification,
+reviewed re-entry and a forced loss of the last lease inside publication.
+The CLI exercise started three new Python processes using the same
+disposable database schema and artifact directory. The first committed
+INGEST. The second resumed from ASSESS and reached SUCCEEDED. The third
+reported IDLE. The order had one creation event and one run event.
+See [operator steps](api.md). Three additional tests initially failed for the missing model settings argument.
+Pinned a single optional comparison to the effective HTTP model profile.
+An actual loopback 503 at preflight recorded MODEL_UNAVAILABLE with zero
+inference calls and the independently validated LEVEL-A.1 selection.
+Cancellation while the server held the HTTP request discarded the late
+response. A worker profile change made no request. This tests failure
+handling. The real model quality evidence remains the M2 report.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_workflow_api.py -q --tb=short  # 23 passed
+uv run --offline --frozen pytest tests/integration/test_native_demo.py tests/integration/test_review_reads.py tests/integration/test_revision_repository.py tests/integration/test_input_bindings.py tests/integration/test_concurrency.py tests/integration/test_review_service.py tests/integration/test_review_approval.py -q --tb=short  # 124 passed
+uv run --offline --frozen pytest tests/integration/test_worker_advice.py -q --tb=short  # 3 passed
+uv run --offline --frozen pytest tests/integration/test_model_adapter.py tests/integration/test_model_comparison_report.py tests/integration/test_revision_repository.py tests/integration/test_input_bindings.py -q --tb=short  # 139 passed
+uv run --offline --frozen pytest tests/integration/test_workflow_api.py -q --tb=short -k 'worker_cli_resumes or crash_after_stage or cancel_prevents_commit'  # 3 passed
+```
+
+The 23 stage tests passed both before and after advisory integration.
+The last three also passed with explicit checks on the selection and
+report after CLI restart. Fixed an import order and a long docstring.
+Ruff, format and whitespace checks passed. Migration 004 has only run
+in disposable schemas at this stage. Next T13.2 authenticated API.
 
 ## Historical record through T07 implementation
 

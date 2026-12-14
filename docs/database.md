@@ -161,3 +161,15 @@ other values without conversion. For a development volume used with an
 unmerged migration candidate, keep the volume stopped and start a fresh
 Compose project using a distinct `-p` name. Never replace migration
 history in a populated volume.
+
+## Durable validation work
+
+Application runs enqueue VALIDATE after PLAN. The worker performs
+validation before opening the final order transaction and commits
+the completed report with its decision. Human review commands also
+finish validation outside the lock and write a complete report.
+A programmatic `Repository.commit_revision` with no report leaves
+a separate T11 `validation_job` obligation. Its caller must supply
+the verified matching report through `attach_report`. These low-level
+fixtures can lack linked evidence. The worker never converts a missing
+report into approval or retargets it to another revision.

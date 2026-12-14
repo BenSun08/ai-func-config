@@ -829,3 +829,25 @@ read-only transaction. Its reader provides `revision`, `events`,
 `snapshot`, `knowledge` and `evidence` for the lifetime of the
 context. Review replay consumes these together. The subsequent write
 transaction still locks the order and checks the expected pointers.
+
+## T13.1 · Durable execution
+
+`Runner.enqueue(StartRun)` returns a `RunStatus` with an immutable
+run ID. `claim()` commits one active attempt with a private lease token
+before returning. `process` reads only the pinned inputs and the prior
+successful checkpoint. `finish` validates stage and attempt identity
+and compares the active token and expiry again in the transaction.
+`execute` turns a computational failure into a typed outcome.
+`run_once` consumes at most one claim. `cancel` records actor and key.
+A returned attempt ID identifies history without exposing a claim token.
+
+The worker opens `PostgresRepository.publishing(...)` for the final
+decision, proof, report, pointer and audit entry. Failure of any later
+statement, including lease expiry, rolls back all of them. The ordinary
+`commit_revision` method closes the same transaction itself.
+
+A new `read_order_sources` call can receive `signal_ids`, a server-derived
+`review` and a `display_names` mapping by role. A label stays in provenance
+only. Private content addresses and operator directories determine
+filesystem access. A caller that omits all three options retains the
+original Mica loader behavior. See [worker operation](api.md).
