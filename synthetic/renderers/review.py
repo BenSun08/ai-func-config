@@ -127,3 +127,49 @@ def render_indicator_rules(folder: Path):
     inputs["fact_paths"] = {"while_enabled": "BOOLEAN"}
     path.write_text(json.dumps(inputs, indent=2) + "\n", encoding="utf-8")
     return path
+
+
+def render_lamp_demand(folder: Path):
+    """An order-side fact triggers a requirement without any dependency edge."""
+    from synthetic.renderers.demo import REVIEWER, RULE_COLUMNS
+
+    path = folder / "knowledge-inputs.json"
+    inputs = json.loads(path.read_bytes())
+    book = fixtures.workbook()
+    fixtures.table(
+        book,
+        "Rules",
+        RULE_COLUMNS,
+        [
+            (
+                "LIGHT",
+                "1",
+                "LIGHT.1",
+                "mica",
+                "2025-01-01",
+                None,
+                "REQUIRE_FUNCTION",
+                {"op": "eq", "path": "socket", "value": "slate"},
+                {"function_id": "F-LAMP"},
+                "HARD",
+                [],
+                "Light trial R1",
+                "The slate socket requires a light.",
+                "Mica bench",
+                "CONFIRMED",
+                REVIEWER,
+                "1.0",
+            )
+        ],
+    )
+    out = folder / "light-rules.xlsx"
+    fixtures.save_native(book, out)
+    inputs["experience"].update(
+        document_id="MICA-LIGHT-RULES-1",
+        original_path=out.name,
+        byte_hash="sha256:" + _digest(out),
+        business_revision="LIGHT-1",
+    )
+    inputs["fact_paths"] = {"socket": "STRING"}
+    path.write_text(json.dumps(inputs, indent=2) + "\n", encoding="utf-8")
+    return path

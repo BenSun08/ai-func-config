@@ -490,3 +490,52 @@ review is required.
 | T12-R03 P2, `review/service.py:29–38,53` | An unrecorded choice in a blocked run became an apparently approvable preview and child through an ordinary replacement. Final approval still rejected it. | Reconstruct review authority before changes. Preview, replace and clarification fail without events on that parent. FIXED_AND_VERIFIED. |
 | T12-R04 P1, `review/lineage.py:65–70,107–129` | A lower-level writer stored the same answer on a different native order under CLARIFY. Approval accepted unrelated evidence without an upload. | Reproduce the complete expected next snapshot from the recorded parent. Regress equal answers with different native order IDs and assert no approval. FIXED_AND_VERIFIED. |
 | T12-R05 P1, same replay path, additional local finding | A clarification reused the correct answer on the same order but recomputed with a second compiled release. The earlier checks approved this unrecorded knowledge switch. | Require the parent's knowledge pin throughout the active review. Exercise a second valid rule release, a passing engineering result and rejection at approval. FIXED_AND_VERIFIED. |
+
+### T12 · Cumulative review of a1b3802
+
+**T12-C01 · P1 · FIXED_AND_VERIFIED**. At
+`domain/order_demands.py:281–295` a signed Shelf light exclusion
+conflicted only with a current pin column. The same current binding
+declared by a logic clause (`SET binding = DIAL-A`) still produced
+EXCLUDED and the reviewer obtained a real approval. Without a signed
+exclusion the new R01 check correctly refused a contrary manual answer.
+A separate reproduction also found that a pin conflict lacked its
+projected assertion reference. Use the same current connection set
+for both checks and retain all contributing assertion IDs. In
+`test_current_binding_and_signed_exclusion_have_one_rule` the two
+active forms now produce a blocking conflict. No signature requires
+clarification. Blank, prior and planned-only pins preserve the supported
+exclusion and can be approved. No historical claim becomes current.
+
+**T12-C02 · P2 · FIXED_AND_VERIFIED**. At `review/impact.py:33–37,66–67`
+only dependencies supplied rule IDs. Correcting socket from chalk to
+slate activated LIGHT.1, a REQUIRE_FUNCTION rule without a dependency
+edge. Validation reported the conflict while the impact lost its cause.
+Re-evaluate the effective actions for both selection maps using their
+own native inputs and checked families. Include composition edges and
+changed target functions. `test_impact_includes_non_dependency_rules_in_both_directions`
+exercises activation, conflict and removal with the derived requirement.
+
+**T12-C03 · P2 · FIXED_AND_VERIFIED**. At `review/clarifications.py:158–172`
+and `domain/reviews.py:111–135`, an unrecognized worksheet in a second
+workbook left the tag's local packet and search apparently complete.
+The service recorded a confirmed gap despite PARSE_INCOMPLETE. Approval
+still failed. Both the service and planner now require a clean source
+inventory before evaluating a local gap. `test_order_wide_parse_loss_cannot_confirm_a_local_gap`
+checks refusal, unchanged state and event count, and re-evaluation of a
+previously stored confirmation. The resolved gap remains a positive
+control.
+
+The reviewer requested changes after all 60 review and 330 related
+checks passed in isolation. Five other database probes passed, including
+repeated answers and approval after a fresh upload. R01–05 did not recur.
+The additional timing concern involves reading earlier actions for
+each edit. See the [progress measurements](../progress.md).
+
+**T12-C04 · Plausible performance risk · DEFERRED_WITH_REASON**.
+`review/lineage.py:41–136` reads each parent again. In a 16-edit
+measurement, reuse of a single connection reduced history verification
+time. No correctness problem or timeout was observed. T13.1 owns
+read-only connection reuse with a bound on connection count and the
+same event validation. This item concerns speed, outside the T12
+correctness gate.

@@ -108,9 +108,12 @@ def apply_demand_answers(order, result, claims, connections):
     )
 
 
-def gap_supported(preparation, owner, knowledge, expected_hash):
+def gap_supported(order, preparation, owner, knowledge, expected_hash):
     from busconfig.domain.serialization import canonical_hash
 
+    # A local packet can omit unparsed material elsewhere in the order.
+    if order.unresolved_items or order.residual_demands:
+        return False
     packet = preparation.packets.get(owner)
     if not packet or not preparation.completeness.complete:
         return False

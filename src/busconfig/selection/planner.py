@@ -433,7 +433,11 @@ def _inventory(search, choices, state, issues, complete):
                     gap.function_id == owner
                     and gap.knowledge_snapshot_id == problem.knowledge.snapshot_id
                     and gap_supported(
-                        search.preparation, owner, problem.knowledge, gap.expected_search_hash
+                        problem.order,
+                        search.preparation,
+                        owner,
+                        problem.knowledge,
+                        gap.expected_search_hash,
                     )
                 ):
                     resolution = "LIBRARY_GAP_CONFIRMED"

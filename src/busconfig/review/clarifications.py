@@ -163,10 +163,9 @@ def gap_order(cmd, proof, knowledge):
             for a in proof.plan.assessments
         )
         or cmd.function_id in proof.plan.selections
-        or order.residual_demands
         or not proof.plan.search.complete
         or not gap_supported(
-            proof.preparation, cmd.function_id, knowledge, cmd.expected_search_hash
+            order, proof.preparation, cmd.function_id, knowledge, cmd.expected_search_hash
         )
     ):
         raise Conflict("INVALID_GAP")

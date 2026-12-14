@@ -287,10 +287,9 @@ def build_demands(
                 and fact.value_state in {ValueState.KNOWN, ValueState.CONFLICT}
             ):
                 connections[owner].update(fact.assertion_ids)
-            if fact.property == "Current connection" and fact.value_state == ValueState.KNOWN:
-                if owner and any(
+                if any(
                     c.subject == fact.subject_id and not c.required and c.policy_id
-                    for c in claims.get(owner, ())
+                    for c in claims[owner]
                 ):
                     conflicts[owner].update(fact.assertion_ids)
     by_function = defaultdict(set)

@@ -20,7 +20,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
-| M3 | T12 review after T09/T11 | IN_REVIEW | R01–05 repaired. New independent cumulative review and full regression next. |
+| M3 | T12 review after T09/T11 | IN_REVIEW | R01–05 and C01 repaired. Repeat independent review and full gate. |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
@@ -975,6 +975,46 @@ passed 84. All five persistence files (78), Ruff lint and formatting
 and diff checks passed. Used the same locked environment and disposable
 PostgreSQL database. Next, rerun the full gate and obtain a new independent
 verdict on the entire T12 diff. No integration yet.
+
+### T12 · Cumulative review corrections
+
+A new independent reviewer confirmed R01–05 on `a1b3802` and requested
+changes for [C01–03](reviews/findings.md). This clean candidate passed
+`pytest tests -q --tb=short` (1,132), Ruff, formatting, diff and artifact
+replay. It did not pass the independent gate. Used `git archive a1b3802`
+with the locked interpreter, `PYTHONPATH` pointing at the archive
+and `python -B -m pytest -p no:cacheprovider -q --tb=short` in isolated
+PostgreSQL schemas.
+
+- `test_review_preconditions.py -k current_binding` initially failed two
+  of six, the logic exclusion and the pin assertion link. All six then
+  passed, the other 60 T12 tests and 162 related cases passed on the
+  connection correction alone.
+- `test_review_service.py -k non_dependency` lost LIGHT.1 and
+  `test_review_preconditions.py -k order_wide_parse` accepted a gap on
+  incomplete materials. Each failed first. Replayed actual rule effects
+  as well as dependency edges in the impact. Shared the complete source
+  check between service and planner. `-k 'gap or non_dependency or conditional'`
+  on review service, preconditions and evidence passed all six selected cases.
+- With all three changes together the five-file
+  [review suite](review-transitions.md) passed 68. `pytest tests/unit/test_entity_linking.py tests/unit/test_order_interpretation.py tests/unit/test_order_validation.py tests/unit/test_preparation.py tests/integration/test_native_demo.py tests/acceptance/test_m1_pipeline.py tests/unit/test_planner.py tests/unit/test_rules.py tests/unit/test_composition.py -q --tb=short`
+  passed 259. Compared all eight changed source and test files with
+  the tested archive using `cmp`. Both Ruff commands and diff checks passed.
+
+A separate live database journey on the same combined sources alternated
+INK.2 and WAX.1 sixteen times, reopened the repository after every write,
+compared preview with actual impact six times and approved the final
+revision. The first and last preview took 1.246 and 2.735 seconds. The
+last write took 2.620 seconds and approval 2.056 seconds during other tests.
+These timings measure local service latency. Human effort was not measured.
+A second 16-edit run compared the same history using fresh connections,
+one shared read connection twice and fresh connections again. Replay took
+1.157, 0.657, 0.597 and 1.296 seconds respectively with equal verified
+hashes. Test and implement read connection reuse for the T13 worker and
+UI paths, retaining all evidence checks.
+
+Next, repeat the full gate and request a new verdict on the exact
+candidate before merging into local main.
 
 ## Historical record through T07 implementation
 

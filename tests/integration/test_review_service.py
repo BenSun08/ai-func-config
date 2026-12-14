@@ -210,3 +210,35 @@ def test_same_review_key_in_two_sessions_returns_one_child(db, release, review_c
     assert left == right
     assert repo.state("DRAFT").working_revision_id == left.decision_revision_id
     assert len(repo.events("DRAFT")) == 3
+
+
+def test_impact_includes_non_dependency_rules_in_both_directions(
+    db, review_case, review_bundle, tmp_path
+):
+    import shutil
+
+    from busconfig.knowledge.snapshots import KnowledgeInputs, compile_knowledge
+    from busconfig.review.service import clarify_fact
+    from synthetic.renderers.review import render_lamp_demand
+    from tests.integration.test_review_evidence import correction, fact
+
+    src = shutil.copytree(review_bundle / "knowledge", tmp_path / "knowledge")
+    inputs = KnowledgeInputs.model_validate_json(render_lamp_demand(src).read_bytes())
+    knowledge = compile_knowledge(inputs, directory=src).validated_snapshot()
+    repo, base = start_order(db, knowledge, review_case("review-tag"))
+    active = clarify_fact(correction(base, fact(base, "socket"), "slate"), repo)
+    proof = repo.evidence(active.decision_revision_id)
+    assert proof.plan.active_derived_requirements and not proof.plan.dependency_edges
+    assert "DEPENDENCY_CONFLICT" in {
+        issue.code for issue in repo.report(active.decision_revision_id).issues
+    }
+    assert proof.impact.added_rules == ("LIGHT.1",)
+    assert not proof.impact.removed_rules
+    assert {"F-LAMP", "F-TAG"} <= set(proof.impact.affected_function_ids)
+    reset = clarify_fact(correction(active, fact(active, "socket"), "chalk", "reset"), repo)
+    removed = repo.evidence(reset.decision_revision_id)
+    assert not removed.plan.active_derived_requirements
+    assert removed.impact.removed_rules == ("LIGHT.1",)
+    assert not removed.impact.added_rules
+    assert {"F-LAMP", "F-TAG"} <= set(removed.impact.affected_function_ids)
+    assert set(proof.impact.changed_requirements) == set(removed.impact.changed_requirements)

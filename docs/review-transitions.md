@@ -23,7 +23,8 @@ action.
    blocks approval until resolved. When a parent changes, an unsupported
    conditional child disappears. A separately required child remains.
 4. Compare the original and fresh selection maps, checks, active rules
-   and requirements. Follow the union of previous and new guarded edges
+   and requirements. Re-evaluate rules on each side, including those
+   that demand a function directly. Follow previous and new guarded edges
    to identify other affected functions. Recompute all checks, including
    resources and global coverage, even when a function is outside the
    difference list.
@@ -49,12 +50,14 @@ including the parent revision, reviewer and timestamp.
 | Resolve conflicting values | One interpretation with a reason and basis for the exact subject and property. The original values and source assertions stay in the ledger. | Unrelated conflicts, missing sources and parsing issues. |
 | Confirm demand | An explicit Boolean with supporting evidence for an unsettled function. | Contrary current evidence, a signed exclusion or a required child conflicting with an exclusion. |
 | Supply manual verification | A named unknown behavior check on an exact revision and instance, digest of the original check, tested scope, evidence and PASS or FAIL. | A known failure, unknown type, missing input, unsupported structure, changed check or another configuration. |
-| Confirm gap | A mapped required function, resolved material requirements and an exhaustive family search witnessing a hard failure for each revision. | Incomplete search, unknown conditions, an eligible revision or residual demands. A confirmed gap is still unconfigured. |
+| Confirm gap | A mapped required function, resolved material requirements and an exhaustive family search witnessing a hard failure for each revision. | Incomplete search, outstanding source blockers anywhere in the order, unknown conditions, an eligible revision or residual demands. A confirmed gap is still unconfigured. |
 
 A current exclusion can contradict a positive answer even when it
 has insufficient coverage to exclude the function unaided. For Mica,
 a current connection on any mapped instance also prevents a negative
-answer. Recheck both directions from the original claims on every edit.
+answer. A signed exclusion and an explicit binding on the same device
+conflict whether that binding comes from a control clause or a pin
+column. Recheck both directions from the original claims on every edit.
 
 The service separates acceptance from recomputation. The CLARIFY
 transaction records the material change and immediately prevents

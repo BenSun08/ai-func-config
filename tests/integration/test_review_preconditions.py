@@ -239,3 +239,107 @@ def test_answer_cannot_change_parent_knowledge(db, release, review_case, review_
     with pytest.raises(Conflict, match="UNVERIFIED_REVIEW"):
         approve_decision(request(repo, draft.decision), repo)
     assert repo.current_approval("DRAFT") is None
+
+
+def test_order_wide_parse_loss_cannot_confirm_a_local_gap(db, release, tmp_path):
+    from hashlib import sha256
+
+    from openpyxl import load_workbook
+
+    from busconfig.domain.contracts import GapConfirmation, ReviewState
+    from busconfig.review.commands import ConfirmGapCommand
+    from busconfig.review.service import confirm_gap
+
+    tables = tag_inputs("basalt")
+    tables["pins"] = [{"A": "Shelf dial", "B": None}]
+    files = []
+    append_order(tmp_path, "missing", tables, files)
+    pins = next(item for item in files if item["role"] == "pins")
+    filename = tmp_path / pins["path"]
+    book = load_workbook(filename)
+    book.create_sheet("extra").append(["Route tag", "other socket"])
+    book.save(filename)
+    book.close()
+    pins["sha256"] = sha256(filename.read_bytes()).hexdigest()
+    (tmp_path / "manifest.json").write_text(json.dumps(dict(files=files)))
+    order = load_native_order(tmp_path / "orders" / "missing", release)
+    assert not order.residual_demands
+    assert any(i.code == "PARSE_INCOMPLETE" and i.severity == "BLOCKING" for i in order.issues)
+    repo, base = start_order(db, release, order)
+    proof = repo.evidence(base.decision_revision_id)
+    packet = proof.preparation.packets["F-TAG"]
+    search = packet.candidates.search
+    assert search.complete and proof.plan.search.complete and not packet.context.issues
+    cmd = ConfirmGapCommand(
+        **identity(base), function_id="F-TAG", expected_search_hash=canonical_hash(search)
+    )
+    before = repo.state("DRAFT")
+    with pytest.raises(Conflict, match="INVALID_GAP"):
+        confirm_gap(cmd, repo)
+    assert repo.state("DRAFT") == before
+    assert len(repo.events("DRAFT")) == 2
+    # Replaying a stored confirmation must apply the same global check.
+    record = GapConfirmation(
+        request_hash=canonical_hash(cmd.mutation()),
+        source_revision_id=base.decision_revision_id,
+        reviewer=cmd.actor,
+        reason=cmd.reason,
+        function_id="F-TAG",
+        knowledge_snapshot_id=release.snapshot_id,
+        expected_search_hash=cmd.expected_search_hash,
+    )
+    context = order.context.model_copy(update={"review": ReviewState(gaps=(record,))})
+    replay = run_pipeline(order.model_copy(update={"context": context}), release)
+    assert all(a.resolution != "LIBRARY_GAP_CONFIRMED" for a in replay.plan.assessments)
+    assert not replay.validation.approval_eligible
+
+
+@pytest.mark.parametrize(
+    "source", ["logic", "current", "no-signature", "blank", "historical", "planned"]
+)
+def test_current_binding_and_signed_exclusion_have_one_rule(db, release, tmp_path, source):
+    from busconfig.review.service import approve_decision
+    from tests.integration.test_review_approval import request
+
+    tables = tag_inputs("slate")
+    if source in {"logic", "no-signature"}:
+        tables["logic"].append({"A": "Shelf light", "B": "SET binding = DIAL-A"})
+        if source == "no-signature":
+            tables["trim"] = [r for r in tables["trim"] if r["A"] != "Shelf light"]
+    else:
+        pins = {"A": "Shelf dial", "B": None}
+        if source != "blank":
+            pins[{"current": "B", "historical": "D", "planned": "E"}[source]] = "DIAL-A"
+        tables["pins"] = [pins]
+    files = []
+    append_order(tmp_path, "wiring", tables, files)
+    (tmp_path / "manifest.json").write_text(json.dumps(dict(files=files)))
+    order = load_native_order(tmp_path / "orders" / "wiring", release)
+    repo, base = start_order(db, release, order)
+    report = repo.report(base.decision_revision_id)
+    assessment = next(a for a in base.payload.assessments if a.function_id == "F-LEVEL")
+    if source in {"historical", "planned", "blank"}:
+        assert assessment.resolution == "EXCLUDED"
+        assert report.approval_eligible
+        assert approve_decision(request(repo, base), repo) == repo.current_approval("DRAFT")
+        return
+    if source == "no-signature":
+        answer = ConfirmDemandCommand(
+            **identity(base), function_id="F-LEVEL", required=False, basis="Second inventory"
+        )
+        with pytest.raises(Conflict, match="DEMAND_CONFLICT"):
+            confirm_demand(answer, repo)
+    else:
+        assert assessment.resolution == "CONFLICT"
+        refs = {ref for f in order.facts if f.property == "binding" for ref in f.assertion_ids}
+        assert refs and any(
+            issue.code == "SOURCE_CONFLICT"
+            and issue.resolution_target == "F-LEVEL"
+            and refs.issubset(issue.evidence_ids)
+            for issue in report.issues
+        )
+    assert not report.approval_eligible
+    with pytest.raises(Conflict, match="APPROVAL_BLOCKED"):
+        approve_decision(request(repo, base), repo)
+    assert repo.current_approval("DRAFT") is None
+    assert len(repo.events("DRAFT")) == 2
