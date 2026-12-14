@@ -20,6 +20,7 @@ from busconfig.domain.contracts import (
 from busconfig.domain.order_sources import LABEL_FIELDS, order_id
 from busconfig.domain.serialization import canonical_hash
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
+from busconfig.orders.replay import replay_issue
 from busconfig.retrieval.material import LibrarySources
 
 
@@ -30,6 +31,7 @@ class OrderIndex:
         if order.context is None or order.registry is None:
             raise ValueError("Rebuild the linked order with its context and registry")
         self.order = order
+        self.replay_issue = replay_issue(order)
         self.order_hash = canonical_hash(order)
         self.blocks = {b.block_id: b for b in order.source_blocks}
         self.documents = {d.document_id: d for d in order.source_documents}
@@ -314,6 +316,8 @@ def _build_order_evidence(
         or i.scope in document_ids
         and i.code == "PARSE_INCOMPLETE"
     )
+    if index.replay_issue:
+        issues += (index.replay_issue,)
     issue_ids = {i.issue_id for i in issues}
     clarifications = tuple(q for q in order.clarifications if q.issue_id in issue_ids)
     blocks = tuple(index.blocks[ref] for ref in sorted(block_ids))
@@ -342,7 +346,7 @@ def _build_order_evidence(
         family = tuple(c for c in knowledge.config_revisions if c.function_id == function_id)
         family_hash = family_digest(family, (s for c in family if (s := sources.source(c))))
     conditions = _conditions(family, knowledge)
-    return OrderEvidenceContext(
+    context = OrderEvidenceContext(
         family_hash=family_hash,
         revision_hashes={
             c.config_revision_id: canonical_hash((knowledge.snapshot_id, c, conditions))
@@ -371,6 +375,7 @@ def _build_order_evidence(
         excerpts=excerpts,
         unanswered_questions=tuple(sorted(questions)),
     )
+    return context.model_copy(update={"projection_hash": context.projection_digest()})
 
 
 def comparison_scopes(instances, function_id):

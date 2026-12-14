@@ -3,14 +3,91 @@
 import re
 
 from busconfig.domain.contracts import ValueState, XlsxLocator
-from busconfig.domain.order_sources import order_id
-from busconfig.domain.serialization import canonical_hash, canonical_json
-from busconfig.orders.interpreter import native_requirement
+from busconfig.domain.invariants import source_block_id
+from busconfig.domain.order_sources import issue, order_id
+from busconfig.domain.serialization import canonical_json
+from busconfig.orders.interpreter import _ledger, native_requirement
 from busconfig.orders.templates import REGISTRY_VERSION, parse_clause
+
+
+def _identity(doc, block):
+    loc = block.locator
+    if not isinstance(loc, XlsxLocator) or len(loc.cells) != 1:
+        return None
+    text = re.sub(r"^[A-Z]+", "", loc.cells[0])
+    if len(text) > 7 or int(text) > 1048576:
+        return None
+    return order_id(
+        "ROW", doc.document_id, doc.byte_hash, doc.business_revision, loc.sheet, int(text)
+    )
+
+
+def _matches_cell(doc, b, a):
+    if not (
+        b.block_id == source_block_id(doc, b.locator)
+        and a.origin == "NATIVE_DOCUMENT"
+        and a.review_state != "REJECTED"
+        and a.source_block_ids[0] == b.block_id
+        and a.subject_id == _identity(doc, b)
+        and a.property == b.formatting.get("header")
+        and a.statement_scope == b.formatting.get("statement_scope")
+        and a.raw_text == b.raw_text
+    ):
+        return False
+    if not b.raw_text or b.raw_text.strip() == "/":
+        return a.value_state in {ValueState.MISSING, ValueState.NOT_APPLICABLE}
+    types = {"s": (str,), "inlineStr": (str,), "n": (int, float), "b": (bool,)}
+    return (
+        a.value_state == ValueState.KNOWN
+        and b.raw_text == str(a.value)
+        and type(a.value) in types.get(b.formatting.get("data_type"), ())
+    )
+
+
+def replay_issue(order):
+    """Replay the whole native ledger before scoping it to individual devices."""
+    documents = {d.document_id: d for d in order.source_documents}
+    claims = {a.assertion_id: a for a in order.assertions}
+    primary = {}
+    bad = set()
+    for b in order.source_blocks:
+        doc = documents[b.document_id]
+        ref = order_id("ASSERT", doc.parser_version, doc.layout_profile, b.block_id)
+        a = claims.pop(ref, None)
+        if a:
+            primary[b.block_id] = a
+        if (
+            b.effective_status == "CURRENT"
+            and b.formatting.get("statement_scope")
+            and (not a or not _matches_cell(doc, b, a))
+        ):
+            bad.add(b.block_id)
+    clauses, derived, requirements, _ = _ledger(
+        order, order.context, frozenset(order.context.signal_ids), primary=primary
+    )
+    for actual, expected, field in (
+        (order.clauses, clauses, "clause_id"),
+        (claims.values(), derived, "assertion_id"),
+        (order.requirements, requirements, "requirement_id"),
+    ):
+        left = {getattr(x, field): canonical_json(x) for x in actual}
+        right = {getattr(x, field): canonical_json(x) for x in expected}
+        bad.update(k for k in left.keys() | right.keys() if left.get(k) != right.get(k))
+    if bad:
+        return issue(
+            "SOURCE_REPLAY_MISMATCH",
+            order.order_snapshot_id,
+            "order-sources",
+            bad,
+            "Rebuild identity, assertions and requirements from the retained native sources.",
+        )
 
 
 class NativeEvidence:
     def __init__(self, context):
+        self.intact = context.projection_hash == context.projection_digest() and not any(
+            i.code == "SOURCE_REPLAY_MISMATCH" for i in context.issues
+        )
         self.assertions = {a.assertion_id: a for a in context.assertions}
         self.blocks = {b.block_id: b for b in context.source_blocks}
         self.documents = {d.document_id: d for d in context.source_documents}
@@ -18,7 +95,6 @@ class NativeEvidence:
         self.snapshot = context.order_snapshot_id
         self.support = set()
         self.requirements = {}
-        self.keys = {}
         self.subjects = {}
         for link in context.links:
             if link.disposition == "ACCEPTED":
@@ -26,6 +102,8 @@ class NativeEvidence:
                 for key in ends:
                     self.subjects[key] = min(*ends, self.subjects.get(key, key))
         self.block_support = set()
+        if not self.intact:
+            return
         blocked = set()
         for item in context.excerpts:
             c = item.clause
@@ -40,7 +118,6 @@ class NativeEvidence:
                 continue
             self.support.update(c.assertion_ids)
             self.block_support.add(b.block_id)
-            self.keys[c.clause_id] = c
             if c.requirement_id and (parsed := parse_clause(c.raw_text, self.signals)):
                 if (
                     parsed.kind == "BEHAVIOR" or parsed.kind == "DEMAND" and parsed.value is True
@@ -62,14 +139,7 @@ class NativeEvidence:
         ):
             return False
         doc = self.documents[b.document_id]
-        row_text = re.sub(r"^[A-Z]+", "", b.locator.cells[0])
-        if len(row_text) > 7 or int(row_text) > 1048576:
-            return False
-        row = int(row_text)
-        native = order_id(
-            "ROW", doc.document_id, doc.byte_hash, doc.business_revision, b.locator.sheet, row
-        )
-        return native == c.subject_id
+        return c.subject_id is not None and _identity(doc, b) == c.subject_id
 
     def _verified(self, a, c, b):
         if (
@@ -93,15 +163,9 @@ class NativeEvidence:
                 and canonical_json(a.value) == canonical_json(parsed.value)
             )
         doc = self.documents[b.document_id]
-        expected = canonical_hash((doc.parser_version, doc.layout_profile, b.block_id))
-        kind = b.formatting.get("data_type")
-        types = {"s": (str,), "inlineStr": (str,), "n": (int, float), "b": (bool,)}
-        return (
-            a.assertion_id == "ASSERT-" + expected.removeprefix("sha256:")
-            and a.property == b.formatting.get("header")
-            and a.raw_text == b.raw_text == str(a.value)
-            and type(a.value) in types.get(kind, ())
-        )
+        return a.assertion_id == order_id(
+            "ASSERT", doc.parser_version, doc.layout_profile, b.block_id
+        ) and _matches_cell(doc, b, a)
 
     def verified(self, requirement):
         return canonical_json(self.requirements.get(requirement.requirement_id)) == canonical_json(

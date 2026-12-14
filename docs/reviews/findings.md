@@ -84,3 +84,22 @@ Additional observations addressed in this repair include indexing bounded
 signal sets, keeping unprojected bindings open (`declared_binding`) and
 collecting unknown allocation reasons after joint failure. A native delay
 without an initial state or complete reset metadata remains unknown by design.
+
+### T08 · First cumulative re-review
+
+At `80bd3b4` the same reviewer independently replayed the original five sets
+of probes from a new archive and ran 112 T08, 151 T08/rules and 573 full
+tests. R01–R16 are **FIXED_AND_VERIFIED**. New probes requested a second
+repair before integration. The following locations refer to `80bd3b4`.
+
+| Confirmed ID | Trigger and impact | Correction and regression |
+| --- | --- | --- |
+| R17 P1 orders/replay.py:30–104, C300–319 | A forged native or model Item or Component ID moved evidence between functions or combined two devices. | Replay identity before projecting trusted evidence. Block changed projections, exclusions and composition claims. `identity_replay`, `evidence_projection`, `changed_owner_does_not`. |
+| R18 P1 orders/replay.py:44–51, C335–352 | Removing both a behavior requirement and its reference allowed the remaining fields to pass. | Rebuild every clause, derived assertion and required reference from the cell evidence. `omitted_native_behavior`. |
+| R19 P1 J131–177,231–242 | Missing initial level, missing reset, unsupported formalization or unrelated evidence produced a proven port failure. | Verify definition, support and required metadata first. `incomplete_driver`. |
+| R20 P2 orders/replay.py:74–77, C129–139, engineering-validation.md | A native assertion relabeled as a human confirmation was unreachable despite broader documentation. | Keep native claims immutable. Removed the unreachable branch and clarified the separate T12 review boundary. `human_origin`. |
+| R21 P2 J156–200,330–365 | A simultaneous lamp delay blamed the correctly driven event. A sender port error was assigned to the receiver. | Compare individual endpoints and witness output differences. `simultaneous_witness`, `wrong_port_owner`. |
+
+The allocation bound also suppresses per-obligation diagnostics over the
+limit. `oversized_allocation` checks the unknown result without expanding
+an oversized trace. R17–R21 await cumulative re-review.

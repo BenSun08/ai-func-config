@@ -579,3 +579,111 @@ def test_behavior_is_verified_per_resolved_instance(tmp_path, same):
     result = check_candidate(ctx, cand)
     assert result.eligible is same
     assert {c.instance_id for c in result.checks} == {i.instance_id for i in ctx.instances}
+
+
+@pytest.mark.parametrize(
+    "key,origin",
+    [
+        ("Item", "MODEL_PROPOSAL"),
+        ("Item", "NATIVE_DOCUMENT"),
+        ("Component ID", "MODEL_PROPOSAL"),
+    ],
+)
+def test_identity_replay_blocks_untrusted_owner_or_merged_device(tmp_path, key, origin):
+    from busconfig.retrieval.evidence import build_order_evidence
+    from busconfig.validation.candidate import check_candidate
+
+    _, cand = sample(tmp_path, {"pin": "P1"}, {"pin": "P1"})
+    k = catalog([cand], "F-LAMP", "F-CALL")
+    rows = (
+        [{"Item": "F-CALL", "Control description": "SET pin = P1"}]
+        if key == "Item"
+        else [
+            {"Item": "F-LAMP", "Component ID": "FRONT", "Control description": "SET pin = P1"},
+            {
+                "Item": "F-LAMP",
+                "Component ID": "REAR",
+                "Control description": "FUNCTION F-LAMP REQUIRED",
+            },
+        ]
+    )
+    base = interpret(source(tmp_path, "ID", rows), catalog=k.function_ids)
+    forged = base.model_copy(
+        update={
+            "assertions": tuple(
+                a.model_copy(
+                    update={"value": "F-LAMP" if key == "Item" else "FRONT", "origin": origin}
+                )
+                if a.property == key and a.value != "FRONT"
+                else a
+                for a in base.assertions
+            )
+        }
+    )
+    ctx = build_order_evidence(link(forged), Function(function_id="F-LAMP"), k)
+    record = check_candidate(ctx, cand)
+    assert not record.eligible and any(i.code == "SOURCE_REPLAY_MISMATCH" for i in record.issues)
+
+
+def test_omitted_native_behavior_prevents_field_only_pass(tmp_path):
+    from busconfig.retrieval.evidence import build_order_evidence
+    from busconfig.validation.candidate import check_candidate
+
+    _, cand = sample(tmp_path, {"pin": "P1"}, {"pin": "P1"})
+    k = catalog([cand], "F-LAMP")
+    row = {
+        "Item": "F-LAMP",
+        "Control description": (
+            "FUNCTION F-LAMP REQUIRED\nSET pin = P1\nWHEN A = TRUE THEN SET L = TRUE"
+        ),
+    }
+    base = interpret(source(tmp_path, "MISSING", [row]), signal_ids=("A", "L"))
+    forged = base.model_copy(
+        update={
+            "requirements": tuple(r for r in base.requirements if not r.behavior),
+            "clauses": tuple(
+                c.model_copy(update={"requirement_id": None})
+                if c.template_id == "behavior-v1"
+                else c
+                for c in base.clauses
+            ),
+        }
+    )
+    ctx = build_order_evidence(link(forged), Function(function_id="F-LAMP"), k)
+    assert not check_candidate(ctx, cand).eligible
+
+
+def test_evidence_projection_cannot_change_device_identity_after_linking(tmp_path):
+    from busconfig.validation.candidate import check_candidate
+
+    ctx, cand = sample(tmp_path, {"pin": "P1"}, {"pin": "P1"})
+    changed = tuple(
+        a.model_copy(update={"origin": "MODEL_PROPOSAL"}) if a.property == "Item" else a
+        for a in ctx.assertions
+    )
+    assert not check_candidate(ctx.model_copy(update={"assertions": changed}), cand).eligible
+
+
+def test_human_origin_cannot_replace_native_proof(tmp_path):
+    from busconfig.retrieval.evidence import build_order_evidence
+    from busconfig.validation.candidate import check_candidate
+
+    _, candidate = sample(tmp_path, {"pin": "A"}, {"pin": "A"})
+    row = {"Item": "F-LAMP", "Control description": "SET pin = A"}
+    base = interpret(source(tmp_path, "ORIGIN", [row]))
+    raw = base.model_copy(
+        update={
+            "assertions": tuple(
+                a.model_copy(update={"origin": "HUMAN_CONFIRMED", "review_state": "CONFIRMED"})
+                if a.property == "pin"
+                else a
+                for a in base.assertions
+            )
+        }
+    )
+    ctx = build_order_evidence(
+        link(raw), Function(function_id="F-LAMP"), catalog([candidate], "F-LAMP")
+    )
+    result = check_candidate(ctx, candidate)
+    assert not result.eligible and field(result, "pin").outcome == "UNKNOWN"
+    assert any(i.code == "SOURCE_REPLAY_MISMATCH" for i in result.issues)

@@ -15,8 +15,10 @@ required unknown, a blocking issue or a complete lack of applicable checks
 also prevents eligibility. The difference rows preserve the underlying
 order facts, assertion and definition block IDs and typed operands. Follow
 them through the packet for document hash, business revision and native span.
-Only current, supported native evidence or explicitly confirmed human evidence
-can establish an order operand. Historical values and model proposals cannot.
+This verifier replays current, supported native evidence. Editing its origin
+to label it human-confirmed invalidates that replay. Human answers need a
+separate review record and a new decision generation (T12). Historical
+values and model proposals cannot establish the operand.
 
 The T05 attribute workbook supplies released field definitions. Small in-memory
 catalogs can declare `ConfigRevision.conditions` directly. Definitions with

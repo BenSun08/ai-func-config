@@ -381,3 +381,88 @@ def test_connected_candidate_must_honor_declared_electrical_and_temporal_contrac
     t = t.model_copy(update={"connections": (link_,)})
     k = k.model_copy(update={"config_revisions": tuple(drivers), "composition_templates": (t,)})
     assert verify_composition(t, c, o, k).behavior.outcome != "PASS"
+
+
+@pytest.mark.parametrize(
+    "change,other",
+    [
+        ({"timeout_ms": None, "reset_value": None}, {}),
+        ({"reset_value": None}, {}),
+        ({}, {"defaults": {}}),
+        ({"polarity": "ACTIVE_LOW"}, {"evidence_ids": ("MISSING",)}),
+        ({"polarity": "ACTIVE_LOW"}, {"unsupported": ("protocol",)}),
+    ],
+)
+def test_incomplete_driver_cannot_prove_a_failure(tmp_path, change, other):
+    from busconfig.validation.composition import verify_composition
+
+    t, c, o, k = prepare(tmp_path)
+    revs = []
+    for r in k.config_revisions:
+        if r.function_id == "F-CALL":
+            ruled = r.formal_behavior.rules[0].model_copy(update=change)
+            formal = r.formal_behavior.model_copy(update={"rules": (ruled,)} | other)
+            r = r.model_copy(update={"formal_behavior": formal})
+        revs.append(r)
+    v = verify_composition(t, c, o, k.model_copy(update={"config_revisions": tuple(revs)}))
+    assert v.behavior.outcome == "UNKNOWN"
+    assert not any(r.proven_failure for r in v.connection_checks)
+
+
+@pytest.mark.parametrize("delay", [0, 8])
+def test_simultaneous_witness_does_not_blame_an_unrelated_output(tmp_path, delay):
+    from busconfig.validation.composition import verify_composition
+
+    t, c, o, k = prepare(tmp_path, delay=delay)
+    steps = tuple(
+        s.model_copy(
+            update={"changes": {"event": True, "lamp": True}, "witnesses": ("emit", "activate")}
+        )
+        if s.ms == 20
+        else s.model_copy(update={"changes": {"event": False}, "witnesses": ()})
+        if s.ms == 28
+        else s
+        for s in t.trace
+    )
+    t = t.model_copy(update={"trace": steps})
+    v = verify_composition(t, c, o, k.model_copy(update={"composition_templates": (t,)}))
+    by_clause = {r.allocation.clause_id: r.result.outcome for r in v.obligation_results}
+    assert v.behavior.outcome == ("FAIL" if delay else "PASS")
+    assert by_clause["emit"] != "FAIL" and by_clause["activate"] == v.behavior.outcome
+
+
+@pytest.mark.parametrize("owner", ["F-CALL", "F-LAMP"])
+def test_wrong_port_owner_is_identified(tmp_path, owner):
+    from busconfig.validation.composition import verify_composition
+
+    t, c, o, k = prepare(tmp_path)
+    revs = tuple(
+        r.model_copy(
+            update={
+                "ports": tuple(
+                    port.model_copy(update={"signal_identity": "Different"}) for port in r.ports
+                )
+            }
+        )
+        if r.function_id == owner
+        else r
+        for r in k.config_revisions
+    )
+    v = verify_composition(t, c, o, k.model_copy(update={"config_revisions": revs}))
+    assert {x.config_revision_id for x in v.connection_checks if x.proven_failure} == {c[owner]}
+
+
+def test_oversized_allocation_skips_unbounded_diagnostics(tmp_path):
+    from busconfig.validation.composition import verify_composition
+
+    t, c, o, k = prepare(tmp_path)
+    t = t.model_copy(
+        update={
+            "obligations": (
+                *t.obligations,
+                *(t.obligations[0].model_copy(update={"role": str(i)}) for i in range(255)),
+            )
+        }
+    )
+    v = verify_composition(t, c, o, k.model_copy(update={"composition_templates": (t,)}))
+    assert v.behavior.outcome == "UNKNOWN" and v.remaining_unknowns and not v.obligation_results

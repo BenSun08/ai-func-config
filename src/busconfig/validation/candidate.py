@@ -125,19 +125,7 @@ class _Observations:
             return fact.value_state, None
         for ref in fact.assertion_ids:
             a = self.claims[ref]
-            if (
-                self.native.comparable(ref, subject)
-                and a.statement_scope == "CURRENT_ORDER"
-                and a.review_state != "REJECTED"
-                and a.property == key
-                and a.value_state == ValueState.KNOWN
-                and canonical_json(a.value) == canonical_json(fact.value)
-                and (
-                    a.origin == "NATIVE_DOCUMENT"
-                    or a.origin == "HUMAN_CONFIRMED"
-                    and a.review_state == "CONFIRMED"
-                )
-            ):
+            if self.native.supports_fact(ref, fact) and a.value_state == ValueState.KNOWN:
                 return fact.value_state, fact.value
         return ValueState.MISSING, None
 
@@ -318,6 +306,8 @@ def check_candidate(
         for subject in scopes
         for key, spec in specs.items()
     ]
+    if not observations.native.intact:
+        checks.append(_scope_check(candidate, "projection", "SOURCE_REPLAY_MISMATCH"))
     if candidate.applicability not in {"always", "Review against the current order"}:
         checks.append(_scope_check(candidate, "applicability", "UNSUPPORTED_APPLICABILITY"))
     if (candidate.lifecycle or "").strip().casefold() == "withdrawn":

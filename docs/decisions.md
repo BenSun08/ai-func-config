@@ -1,5 +1,19 @@
 # Implementation decisions
 
+## T08 review — 2026-12-15
+
+- Repeat native ledger projection before comparison. Validating only
+  supplied claims misses removed requirements and changed device identities.
+  A mismatch leaves the source record available for diagnosis and blocks
+  using it as proof. The projection digest is a change detector. Original
+  documents and knowledge version pins remain necessary.
+- Keep each connection endpoint's check separate. A failed joint trace
+  gives a counterexample for its mismatched output at the witness time.
+  Other allocation results stay open pending a successful joint verification.
+- Human confirmation requires a separate, versioned record. Changing the
+  origin of the original assertion invalidates the native replay. T12 owns
+  reviewed additions and generation invalidation.
+
 ## T08.2–3 — 2026-12-15
 
 - Separate exhaustive finite predicates from event schedules. Missing event

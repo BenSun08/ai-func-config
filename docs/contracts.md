@@ -406,7 +406,9 @@ readable. `CandidateCheck` adds method, role, reason, optional instance and scop
 applicable hard conditions, including at least one applicable pass. Independent
 support needs an explicit evidence reference and a non-model method. Only such
 a required failure can remove a branch. `OrderEvidenceContext.signal_ids` pins
-the native grammar for replay. See [engineering validation](engineering-validation.md).
+the native grammar for replay. `projection_hash` detects changes between
+source replay and use of the projection. Reconstruct the order and knowledge
+from retained inputs at a trust boundary. See [engineering validation](engineering-validation.md).
 
 `BehaviorSpec` groups typed `Transition` rules, defaults, evidence, comparison
 mode and unsupported features. `InputDomain` declares allowed values,

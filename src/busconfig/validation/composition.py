@@ -113,12 +113,17 @@ def _validate_scope(template, order, knowledge, requirements, selected):
         raise _Unknown("Unverified operating domain or interface assumptions")
     if not template.trace or template.verification_method != "EVENT_TRACE":
         raise _Unknown("UNSUPPORTED_COMPOSITION: no reviewed trace")
-    if (
-        len(template.trace) > 4096
-        or len(template.participants) > 64
-        or len(template.obligations) > 256
-    ):
+    if not _within_budget(template):
         raise _Unknown("Composition trace budget exceeded")
+
+
+def _within_budget(template):
+    return (
+        len(template.trace) <= 4096
+        and len(template.participants) <= 64
+        and len(template.obligations) <= 256
+        and len(template.connections) <= 256
+    )
 
 
 def _port(candidate, name, direction):
@@ -128,76 +133,77 @@ def _port(candidate, name, direction):
     return ports[0]
 
 
-def _pulse_contract(link, producer, consumer):
-    """Recognize only finite active-high impulses with an explicit pulse length."""
-    if not producer.formal_behavior or not consumer.formal_behavior:
-        return None
-    sources = [r for r in producer.formal_behavior.rules if r.output == link.output]
+def _pulse_contract(link, producer, consumer, drivers):
+    """Check each actual endpoint, with no attribution to its peer."""
+    _, rule, initial = drivers[link.output]
     sinks = [r for r in consumer.formal_behavior.rules if link.input in signals(r.condition)]
-    if len(sources) != 1 or not sinks or link.polarity_or_encoding not in {"rising", "ACTIVE_HIGH"}:
-        return None
-    r = sources[0]
-    if r.polarity == "ACTIVE_LOW" or r.value is not True:
-        return {"polarity_or_encoding": r.polarity or "non-high"}
     if (
-        r.reset_value is not False
-        or producer.formal_behavior.defaults.get(link.output) is not False
+        not sinks
+        or link.polarity_or_encoding not in {"rising", "ACTIVE_HIGH"}
+        or rule.timeout_ms is None
+        or rule.reset
+        or link.reset != "low-after-pulse"
     ):
-        return {"reset": "missing low level"}
-    if r.timeout_ms is None or r.reset or link.reset != "low-after-pulse":
-        return None
-    if any(s.condition.operator != "EQ" for s in sinks):
-        return None
+        raise _Unknown("Incomplete or unsupported pulse contract")
+    source = {"timing": f"pulse-{rule.timeout_ms}ms"}
+    if rule.polarity == "ACTIVE_LOW" or rule.value is not True:
+        source["polarity_or_encoding"] = "not active high"
+    if rule.reset_value is not False or initial is not False:
+        source["reset"] = "not low"
+    sink = {}
     if any(s.trigger != "RISING" or s.condition.value is not True for s in sinks):
-        return {"polarity_or_encoding": "not a high rising-edge receiver"}
-    return {"timing": f"pulse-{r.timeout_ms}ms"}
+        sink["polarity_or_encoding"] = "not a high rising-edge receiver"
+    return (
+        (producer, _port(producer, link.output, "OUT"), source),
+        (consumer, _port(consumer, link.input, "IN"), sink),
+    )
 
 
-def _connection_checks(template, selected, requirements):
+def _connection_checks(template, selected, requirements, drivers):
     ids = tuple(r.requirement_id for r in requirements)
     for link in template.connections:
         producer, consumer = selected[link.producer], selected[link.consumer]
-        source = _port(producer, link.output, "OUT")
-        sink = _port(consumer, link.input, "IN")
-        refs = {template.template_revision_id}
-        refs.update(i for r in requirements for i in r.source_assertion_ids)
-        refs.update(i for p in (source, sink) if p for i in p.evidence_ids)
-        observed = _pulse_contract(link, producer, consumer)
-        for key in CONNECTION_FIELDS:
-            target = f"{link.producer}/{link.output}->{link.consumer}/{link.input}/{key}"
-            expected = getattr(link, key)
-            pair = tuple(getattr(p, key, None) for p in (source, sink))
-            if observed and key in observed:
-                pair += (observed[key],)
-            result = (
-                "FAIL"
-                if any(v is not None and v != expected for v in pair)
-                else "UNKNOWN"
-                if None in pair or (observed is None and key == "polarity_or_encoding")
-                else "PASS"
-            )
-            yield CandidateCheck(
-                check_id=order_id(
-                    "PORT",
-                    template.template_revision_id,
-                    target,
-                    producer.config_revision_id,
-                    consumer.config_revision_id,
-                ),
-                config_revision_id=consumer.config_revision_id,
-                requirement_ids=ids,
-                evidence_ids=tuple(refs),
-                outcome=result,
-                method="EXACT_FIELD",
-                comparator=VERSION,
-                reason=key,
-                operands=ComparisonOperands(
-                    target=target, order_value=expected, candidate_value=pair
-                ),
-                counterexample={"expected": expected, "observed": pair}
-                if result == "FAIL"
-                else None,
-            )
+        for candidate, port, actual in _pulse_contract(link, producer, consumer, drivers):
+            refs = {template.template_revision_id, *candidate.formal_behavior.evidence_ids}
+            refs.update(i for r in requirements for i in r.source_assertion_ids)
+            if port:
+                refs.update(port.evidence_ids)
+            for key in CONNECTION_FIELDS:
+                target = f"{link.producer}/{link.output}->{link.consumer}/{link.input}/{key}"
+                expected = getattr(link, key)
+                values = (getattr(port, key, None),)
+                if key in actual:
+                    values += (actual[key],)
+                result = (
+                    "FAIL"
+                    if any(v is not None and v != expected for v in values)
+                    else "UNKNOWN"
+                    if None in values
+                    else "PASS"
+                )
+                yield CandidateCheck(
+                    check_id=order_id(
+                        "PORT",
+                        template.template_revision_id,
+                        target,
+                        candidate.config_revision_id,
+                        producer.config_revision_id,
+                        consumer.config_revision_id,
+                    ),
+                    config_revision_id=candidate.config_revision_id,
+                    requirement_ids=ids,
+                    evidence_ids=tuple(refs),
+                    outcome=result,
+                    method="EXACT_FIELD",
+                    comparator=VERSION,
+                    reason=key,
+                    operands=ComparisonOperands(
+                        target=target, order_value=expected, candidate_value=values
+                    ),
+                    counterexample={"expected": expected, "observed": values}
+                    if result == "FAIL"
+                    else None,
+                )
 
 
 def _expected(template):
@@ -273,9 +279,7 @@ def _rules(template, selected):
     return drivers
 
 
-def _joint_trace(template, selected):
-    reference = _expected(template)
-    drivers = _rules(template, selected)
+def _joint_trace(template, drivers, reference):
     connected = {template.participants[0]}
     for _ in template.participants:
         for link in template.connections:
@@ -330,7 +334,12 @@ def _joint_trace(template, selected):
         expected = reference.get(ms, {})
         actual = changes.get(ms, {})
         if canonical_json(expected) != canonical_json(actual):
-            raise _Mismatch(ms=ms, expected=expected, actual=actual)
+            differences = sorted(
+                k
+                for k in expected.keys() | actual.keys()
+                if canonical_json(expected.get(k)) != canonical_json(actual.get(k))
+            )
+            raise _Mismatch(ms=ms, expected=expected, actual=actual, outputs=differences)
     causes = {}
     for name, events in computed.items():
         _, rule, _ = drivers[name]
@@ -356,7 +365,17 @@ def _allocation_result(template, allocation, result):
     details = f"{title} at reviewed ms {times[:64]}. {result.verification_scope}"
     update = {"verification_scope": details}
     # Do not blame every participant for one mismatched connection or output.
-    if result.outcome == "FAIL" and result.counterexample.get("ms") not in times:
+    outputs = {
+        name
+        for o in template.obligations
+        if (o.function_id, o.clause_id, o.role)
+        == (allocation.function_id, allocation.clause_id, allocation.contribution_role)
+        for name in o.outputs
+    }
+    if result.outcome == "FAIL" and (
+        result.counterexample.get("ms") not in times
+        or not outputs.intersection(result.counterexample.get("outputs", ()))
+    ):
         update.update(
             outcome="UNKNOWN",
             counterexample=None,
@@ -395,13 +414,15 @@ def verify_composition(
     scope = "Joint trace incomplete"
     try:
         _validate_scope(template, order, knowledge, requirements, selected)
-        checks = tuple(_connection_checks(template, selected, requirements))
+        reference = _expected(template)
+        drivers = _rules(template, selected)
+        checks = tuple(_connection_checks(template, selected, requirements, drivers))
         for check in checks:
             if check.outcome == "FAIL":
                 raise _Mismatch(connection=check.operands.target, difference=check.counterexample)
         if any(c.outcome == "UNKNOWN" for c in checks):
             raise _Unknown("Missing released port declaration")
-        scope = _joint_trace(template, selected)
+        scope = _joint_trace(template, drivers, reference)
     except _Mismatch as mismatch:
         status, example = "FAIL", mismatch.example
     except _Unknown as problem:
@@ -414,9 +435,11 @@ def verify_composition(
         counterexample=example,
         unknowns=unknowns,
     )
-    obligations = tuple(
-        _allocation_result(template, a, result) for a in allocations(template, requirements)
-    )
+    obligations = ()
+    if len(requirements) == 1 and _within_budget(template):
+        obligations = tuple(
+            _allocation_result(template, a, result) for a in allocations(template, requirements)
+        )
     return CompositionCheck(
         template_revision_id=template.template_revision_id,
         obligation_results=obligations,

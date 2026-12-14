@@ -174,6 +174,26 @@ Repeated T08 (112), `ruff check .`, `ruff format --check src synthetic evals tes
 (57 files), `pytest tests -q --tb=short` (573 passed, 79.61s) and
 `git diff --check`. Next cumulative independent re-review before local integration.
 
+### T08 · Second repair after independent re-review
+
+Independent results for `3afb549..80bd3b4` confirmed 573 tests and closure
+of R01–16. [R17–21](reviews/findings.md#t08--first-cumulative-re-review)
+required further work. Replayed five original and two further reviewer probes
+with `PYTHONPATH=src:.:tests/unit .venv/bin/python -B` and synthetic inputs.
+The T08 command with
+`-k 'identity_replay or omitted_native or evidence_projection or incomplete_driver or simultaneous_witness or wrong_port_owner or oversized_allocation'`
+failed 13 of 15. All 15 passed after repairing ledger replay, projected
+identity checks and attribution of failures. Combined T08 passed 127 and
+the same affected suite passed 287. Fixed Ruff E501 in a test. Added
+two more human-origin and exclusion regression tests. The filtered
+`pytest tests/unit/test_{candidate_validation,retrieval}.py -q -k 'changed_owner or human_origin' --tb=short`
+passed 3. T08 passed 128, `ruff check .`, `ruff format --check src synthetic evals tests`
+(57), `pytest tests -q --tb=short` (590 passed in 84.10s) and `git diff --check`
+passed. Next repeat the cumulative independent review. A separate `python -`
+probe parsed the four profiled table types for 12 rendered anchor orders.
+All original ledgers replayed. The 11 unparsed native clauses remain an
+explicit T09 prerequisite alongside the full reviewed field index.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

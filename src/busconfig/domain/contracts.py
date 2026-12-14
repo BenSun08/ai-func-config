@@ -1348,6 +1348,7 @@ class OrderEvidenceContext(LinkedOrder):
     function_id: FunctionId
     source_blocks: tuple[SourceBlock, ...]
     unanswered_questions: tuple[str, ...]
+    projection_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
     signal_ids: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda v: not v)
     behavior_domain: InputDomain | None = Field(default=None, exclude_if=lambda v: v is None)
     bindings: tuple[SignalBinding, ...] = ()
@@ -1359,6 +1360,9 @@ class OrderEvidenceContext(LinkedOrder):
         default_factory=lambda: FrozenMap({}), exclude_if=lambda v: not v
     )
     conditions: tuple[AttributeSpec, ...] = Field(default=(), exclude_if=lambda v: not v)
+
+    def projection_digest(self) -> Digest:
+        return canonical_hash(self.model_dump(mode="json", exclude={"projection_hash"}))
 
     @property
     def context_hash(self) -> Digest:

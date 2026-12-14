@@ -827,3 +827,25 @@ def test_modified_derived_value_cannot_hide_a_viable_revision(tmp_path, mica):
     )
     context = build_order_evidence(link(forged), Function(function_id="F-BEACON"), mica)
     assert not retrieve_candidates(context, mica).exclusions
+
+
+def test_changed_owner_does_not_justify_hard_exclusion(tmp_path, mica):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.candidates import retrieve_candidates
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    row = {"Item": "F-CALL", "Control description": "SET resets_on_clear = FALSE"}
+    base = interpret(source(tmp_path, "OWNER", [row]), catalog=mica.function_ids)
+    raw = base.model_copy(
+        update={
+            "assertions": tuple(
+                a.model_copy(update={"origin": "MODEL_PROPOSAL", "value": "F-BEACON"})
+                if a.property == "Item"
+                else a
+                for a in base.assertions
+            )
+        }
+    )
+    ctx = build_order_evidence(link(raw), Function(function_id="F-BEACON"), mica)
+    assert any(i.code == "SOURCE_REPLAY_MISMATCH" for i in ctx.issues)
+    assert not retrieve_candidates(ctx, mica).exclusions

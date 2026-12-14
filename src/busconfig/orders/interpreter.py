@@ -38,8 +38,9 @@ def native_requirement(snapshot, clause_id, subject, refs, match):
     )
 
 
-def _ledger(result, context, signals):
-    primary = {a.source_block_ids[0]: a for a in result.assertions}
+def _ledger(result, context, signals, *, primary=None):
+    if primary is None:
+        primary = {a.source_block_ids[0]: a for a in result.assertions}
     clauses, derived, requirements, issues = [], [], [], []
     for block in result.source_blocks:
         native = primary.get(block.block_id)
