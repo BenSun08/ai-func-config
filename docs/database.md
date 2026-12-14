@@ -82,3 +82,38 @@ Only trusted services issue these commands. The caller supplies authenticated
 identity and action-specific input. The repository enforces identity,
 ownership and concurrency. Persisting a decision or a report cannot grant
 approval. A verification claim still needs independent validation.
+
+## Generation and restart
+
+`advance` accepts an upload, clarification or active context change for
+the current generation and expected working revision. It increments by
+exactly one and records the input and event in the locked transaction.
+Old working and approved IDs are intentionally retained. Compare a
+revision's generation with the order's current value before treating it
+as current. A matching revision ID alone is insufficient. A delayed run
+cannot move the pointer even when its parent still matches. An old report
+may still be attached to its own original immutable revision.
+
+`input_snapshot` keeps native source documents and any separate historical
+or submitted decision tables. `RevisionEvidence` keeps the linked order
+with source blocks and spans, discovery trace, prepared packets, plan,
+resource limits and plan binding. A caller checks these against the
+immutable source inventory and compiled knowledge before the root lock.
+The decision, evidence bytes, report or validation job and event commit
+together. A service restarting after a lost response should
+
+1. Retrieve the event with the original command, order, action and key.
+2. Load the recorded revision, retained evidence, knowledge by pinned ID
+   and exact report by digest. Avoid a lookup of the latest input in
+   place of the historical one.
+3. Re-run independent validation over the retained order, plan and
+   knowledge, checking both decision and report identities. Reconcile
+   the root before any new action. Neither a pending validation job nor
+   a replayed draft constitutes an approval.
+
+Run the full database checks after following the setup above.
+
+```bash
+uv run --frozen pytest tests/integration/test_repository.py tests/integration/test_concurrency.py -q
+uv run --frozen pytest tests/integration/test_revision_repository.py -q
+```

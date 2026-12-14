@@ -19,7 +19,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
-| M3 | T11 persistence after T09 | IN_PROGRESS | 0ae41c2 DDL. T11.2 atomic writes verified. Next T11.3 version boundaries. |
+| M3 | T11 persistence after T09 | IN_REVIEW | DDL, locked revision writes and generation controls implemented. Await independent cumulative gate. |
 | M3 | T12 review after T09/T11 | TODO | T12.1 replacements |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
@@ -802,6 +802,22 @@ audit failure rolled back the entire write. No sleeps or simulated DB.
 passed 23 including E31/E35. `pytest tests/unit/test_identity_contracts.py tests/unit/test_selection_contracts.py tests/integration/test_knowledge_release.py -q --tb=short`
 passed 113. Ruff lint, formatting and diff checks passed.
 Next T11.3, including durable access to pinned evidence, E38 and E39.
+
+### T11.3 · Generation and restart boundaries
+
+`pytest tests/integration/test_repository.py tests/integration/test_concurrency.py -q --tb=short -k 'upload or late_worker or preserves_decision or native_proof or evidence_with'` failed nine times before implementation
+(missing generation and evidence operations), then passed nine.
+Applied the same component binding to M1 drafts and persisted proofs.
+`pytest tests/integration/test_repository.py tests/integration/test_concurrency.py -q --tb=short` passed 22 and
+`pytest tests/integration/test_revision_repository.py -q --tb=short` passed 23. On a second repository instance
+reconstructed the complete signed case, M42-r2 including its historical
+table, and conflicting E19. Each independent replay reproduced the
+original validation report. E38/E39 also reject late generation changes,
+preserve the original decision hash and retain historical results.
+`busconfig db migrate` reported the current checksum. Ruff lint, format
+and diff checks passed. `pytest tests/acceptance/test_m1_pipeline.py tests/unit/test_order_validation.py tests/integration/test_knowledge_release.py -q --tb=short`
+passed 84. `python -m scripts.check_artifacts` replayed the recorded
+baselines. Next cumulative T11 review, full verification and local gate.
 
 ## Historical record through T07 implementation
 

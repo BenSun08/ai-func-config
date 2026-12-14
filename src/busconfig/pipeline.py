@@ -40,28 +40,39 @@ class Draft:
 
     def check_binding(self):
         validate_report_binding(self.decision, self.validation)
-        data = self.decision.payload
-        trace, prep, plan = self.discovery, self.preparation, self.plan
-        if (
-            self.validated_plan_hash != canonical_hash(plan)
-            or data.order_snapshot_id != self.order.order_snapshot_id
-            or data.knowledge_snapshot_id != trace.knowledge_snapshot_id
-            or trace.order_snapshot_id != data.order_snapshot_id
-            or trace.order_content_hash != canonical_hash(self.order)
-            or prep.discovery_hash != canonical_hash(trace)
-            or prep.order_content_hash != trace.order_content_hash
-            or prep.preparation_hash != plan.preparation_hash
-            or plan.order_content_hash != prep.order_content_hash
-            or plan.knowledge_hash != prep.knowledge_hash
-            or plan.candidate_pool is not None
-            or (plan.discovery_policy, plan.row_limit, plan.preparation_limit)
-            != (trace.policy, trace.row_limit, prep.limit)
-            or data.selections != plan.selections
-            or data.assessments != tuple(sorted(plan.assessments, key=lambda a: a.function_id))
-            or data.issues != tuple(sorted(plan.issues, key=lambda i: i.issue_id))
-            or data.facts != tuple(sorted(self.order.facts, key=lambda f: f.fact_id))
-        ):
-            raise ValueError("The draft artifacts do not describe one verified decision")
+        check_components(
+            self.order,
+            self.discovery,
+            self.preparation,
+            self.plan,
+            self.validated_plan_hash,
+            self.decision,
+        )
+
+
+def check_components(order, trace, prep, plan, validated_plan_hash, decision):
+    """Bind trace, preparation and selected content even before report attachment."""
+    data = decision.payload
+    if (
+        validated_plan_hash != canonical_hash(plan)
+        or data.order_snapshot_id != order.order_snapshot_id
+        or data.knowledge_snapshot_id != trace.knowledge_snapshot_id
+        or trace.order_snapshot_id != data.order_snapshot_id
+        or trace.order_content_hash != canonical_hash(order)
+        or prep.discovery_hash != canonical_hash(trace)
+        or prep.order_content_hash != trace.order_content_hash
+        or prep.preparation_hash != plan.preparation_hash
+        or plan.order_content_hash != prep.order_content_hash
+        or plan.knowledge_hash != prep.knowledge_hash
+        or plan.candidate_pool is not None
+        or (plan.discovery_policy, plan.row_limit, plan.preparation_limit)
+        != (trace.policy, trace.row_limit, prep.limit)
+        or data.selections != plan.selections
+        or data.assessments != tuple(sorted(plan.assessments, key=lambda a: a.function_id))
+        or data.issues != tuple(sorted(plan.issues, key=lambda i: i.issue_id))
+        or data.facts != tuple(sorted(order.facts, key=lambda f: f.fact_id))
+    ):
+        raise ValueError("The draft artifacts do not describe one verified decision")
 
 
 def load_release(directory: Path, expected_id: str | None = None):

@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
 from busconfig.domain.contracts import DecisionRevision, OrderSnapshot, ValidationReport
-from busconfig.domain.serialization import canonical_hash
+from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
 from busconfig.persistence import catalog
 from busconfig.persistence import transactions as tx
+from busconfig.persistence.evidence import RevisionEvidence
 from busconfig.persistence.migrate import Database
 from busconfig.persistence.records import Conflict, Event, Mutation, OrderState
 
@@ -23,6 +24,8 @@ class Repository(Protocol):
     def knowledge(self, snapshot_id: str) -> CompiledKnowledgeSnapshot: ...
     def prior(self, command: Mutation) -> Event | None: ...
     def events(self, order_id: str) -> tuple[Event, ...]: ...
+    def advance(self, command: Mutation, snapshot: OrderSnapshot) -> OrderSnapshot: ...
+    def evidence(self, revision_id: str) -> RevisionEvidence: ...
     def revision(self, revision_id: str) -> DecisionRevision: ...
     def commit_revision(
         self,
@@ -30,6 +33,7 @@ class Repository(Protocol):
         revision: DecisionRevision,
         *,
         report: ValidationReport | None = None,
+        evidence: RevisionEvidence | None = None,
     ) -> DecisionRevision: ...
     def attach_report(self, order_id: str, report: ValidationReport) -> ValidationReport: ...
     def report(self, revision_id: str, report_hash: str | None = None) -> ValidationReport: ...
@@ -96,7 +100,44 @@ class PostgresRepository:
         with self.db.connect() as connection:
             return tx.revision(connection, revision_id)
 
-    def commit_revision(self, command, revision, *, report=None):
+    def advance(self, command, snapshot):
+        command = Mutation.model_validate(command)
+        item = OrderSnapshot.model_validate(snapshot)
+        if command.action not in {"UPLOAD", "CLARIFY", "CONTEXT"}:
+            raise Conflict("INVALID_ACTION")
+        if (
+            item.order_id != command.order_id
+            or item.input_generation != command.expected_generation + 1
+        ):
+            raise Conflict("INVALID_GENERATION")
+        with tx.locked(self.db, command) as (connection, earlier):
+            if earlier:
+                original = tx.snapshot(connection, command.order_id, earlier.generation)
+                if canonical_json(original) != canonical_json(item):
+                    raise Conflict("IDEMPOTENCY_CONFLICT")
+                return original
+            tx.insert_snapshot(connection, item)
+            connection.execute(
+                "UPDATE order_root SET input_generation=%s WHERE id=%s",
+                (item.input_generation, item.order_id),
+            )
+            tx.record(connection, command, item.input_generation, None)
+        return item
+
+    def evidence(self, revision_id):
+        with self.db.connect() as connection:
+            row = tx.require(
+                connection.execute(
+                    "SELECT body,body_hash FROM decision_evidence WHERE decision_revision_id=%s",
+                    (revision_id,),
+                )
+            )
+        proof = RevisionEvidence.model_validate_json(row["body"])
+        if canonical_hash(proof) != row["body_hash"]:
+            raise Conflict("EVIDENCE_MISMATCH")
+        return proof
+
+    def commit_revision(self, command, revision, *, report=None, evidence=None):
         command = Mutation.model_validate(command)
         if command.action not in {"RUN", "REPLACE", "CLEAR", "REVIEW", "VERIFY", "CONFIRM"}:
             raise Conflict("INVALID_ACTION")
@@ -110,6 +151,14 @@ class PostgresRepository:
                 or report.payload_hash != revision.payload_hash
             ):
                 raise Conflict("STALE_REVISION")
+        encoded = None
+        if evidence is not None:
+            # Snapshots are immutable. Do all expensive rehydration before taking the root.
+            proof = RevisionEvidence.model_validate(evidence)
+            source = self.snapshot(command.order_id, data.input_generation)
+            knowledge = self.knowledge(data.knowledge_snapshot_id)
+            proof.check(source, revision, knowledge)
+            encoded = (canonical_json(proof), canonical_hash(proof))
         with tx.locked(self.db, command) as (connection, earlier):
             if earlier:
                 prior = tx.revision(connection, earlier.revision_id)
@@ -121,6 +170,11 @@ class PostgresRepository:
             if data.input_generation != command.expected_generation:
                 raise Conflict("STALE_GENERATION")
             tx.insert_revision(connection, command.order_id, revision)
+            if encoded is not None:
+                connection.execute(
+                    "INSERT INTO decision_evidence VALUES (%s,%s,%s)",
+                    (identity, *encoded),
+                )
             if report:
                 tx.insert_report(connection, report)
             else:

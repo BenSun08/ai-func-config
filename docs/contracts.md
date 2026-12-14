@@ -705,7 +705,8 @@ independently and cannot supply or replace a dictionary exclusion.
 
 ## T11 · Persistence contract
 
-Planned operations for T11.2–3, before the first service caller.
+`persistence.repository.Repository` defines the T11.2–3 protocol.
+`PostgresRepository` implements it. See [the transaction sequence](database.md).
 
 The application opens an explicit PostgreSQL URL. Each public write owns
 one short transaction. Migrations take a transaction-scoped advisory

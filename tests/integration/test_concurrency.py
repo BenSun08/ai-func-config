@@ -102,3 +102,18 @@ def test_locked_order_does_not_block_other_orders(db, release):
         result = repo.commit_revision(command, revision(release, "R2"))
         assert result == repo.revision("R2")
     assert repo.state("MICA-37").working_revision_id == "R1"
+
+
+def test_parallel_uploads_one_new_generation(db, release, monkeypatch):
+    repo = registered(db, release)
+
+    def upload(key):
+        return lambda current: current.advance(
+            mutation(key, "R1", action="UPLOAD"), snapshot(1, identity=key)
+        )
+
+    results = simultaneous(db, monkeypatch, [upload("x"), upload("y")])
+    assert results.count("STALE_GENERATION") == 1
+    assert repo.snapshot("MICA-37", 1) in results
+    assert repo.state("MICA-37").input_generation == 1
+    assert len(repo.events("MICA-37")) == 3
