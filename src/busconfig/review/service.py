@@ -2,7 +2,7 @@
 
 from uuid import uuid4
 
-from busconfig.domain.contracts import DecisionRevision, ReviewedChoice, ReviewState
+from busconfig.domain.contracts import Approval, DecisionRevision, ReviewedChoice, ReviewState
 from busconfig.domain.serialization import canonical_hash
 from busconfig.persistence.evidence import RevisionEvidence, input_snapshot
 from busconfig.persistence.records import Conflict
@@ -10,6 +10,7 @@ from busconfig.persistence.repository import Repository
 from busconfig.persistence.transactions import check_expected
 from busconfig.pipeline import run_pipeline
 from busconfig.review.commands import (
+    ApproveDecisionCommand,
     ClarifyFactCommand,
     ClearSelectionCommand,
     ConfirmDemandCommand,
@@ -189,3 +190,7 @@ def confirm_gap(command: ConfirmGapCommand, repo: Repository) -> DecisionRevisio
         if earlier := repo.prior(mutation):
             return repo.revision(earlier.revision_id)
         raise
+
+
+def approve_decision(command: ApproveDecisionCommand, repo: Repository) -> Approval:
+    return repo.approve(ApproveDecisionCommand.model_validate(command).mutation())

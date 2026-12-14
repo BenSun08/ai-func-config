@@ -63,3 +63,44 @@ inputs also expire child-specific choices and gap confirmations. A
 new manual result applies only when its named check replays exactly
 on the same knowledge snapshot. Contact or instance changes cannot
 borrow a result from another subject.
+
+## Approve an exact result
+
+`approve_decision` accepts an authenticated reviewer command naming the
+order, current decision, generation, payload and validation digests. The
+service verifies the evidence against the exact compiled knowledge snapshot
+and order snapshot. It reads recorded actions up to this decision and
+reconstructs the active choices and answers from their immutable parents.
+A model response or a self-asserted reviewer digest cannot supply a missing
+event. The independent validator replays all required checks and inventory
+and must reproduce the complete passing report.
+
+The expensive operations occur before the short write transaction. The
+transaction locks the same order as uploads and edits, checks the key,
+rereads the current working revision, input generation and exact payload
+hash, then checks the latest report and its eligibility. One immutable
+approval, its pointer and an event commit together. A lost response
+can be retried with the original command. A second distinct approval
+for the same revision is rejected.
+
+| Response | Next action |
+| --- | --- |
+| `STALE_GENERATION`, `STALE_REVISION`, `STALE_PAYLOAD` | Load the current input and working result. Start or resume a run if the decision predates the input. |
+| `VALIDATION_REQUIRED`, `STALE_VALIDATION` | Retrieve the latest complete report and review its findings before submitting the new hash. |
+| `APPROVAL_BLOCKED` | Resolve each blocking demand, check and uncovered requirement. A clear action on a required function is blocking. |
+| `EVIDENCE_REQUIRED`, `UNVERIFIED_REVIEW`, `REPORT_REPLAY_MISMATCH` | Retain the failed revision. Investigate the missing evidence, action history or validator discrepancy. |
+| `ALREADY_APPROVED`, `IDEMPOTENCY_CONFLICT` | Check the recorded decision and event for this key before issuing another action. |
+
+`current_approval` reads the working and approved pointers, generation,
+evidence and latest report in one statement. On an upload, a later
+decision or a superseding report it returns no current approval. The
+original record and the exact report by hash remain available for audit.
+If approval wins a race with upload it becomes historical immediately at
+upload commit. If upload wins, approval of that old decision fails.
+
+Exercise the transitions against the isolated database from
+[the PostgreSQL guide](database.md).
+
+```bash
+uv run --frozen pytest tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/unit/test_review_values.py -q
+```

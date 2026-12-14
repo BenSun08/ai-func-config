@@ -78,3 +78,9 @@ class ConfirmGapCommand(RevisionCommand):
     action = "CONFIRM"
     function_id: FunctionId
     expected_search_hash: Digest
+
+
+class ApproveDecisionCommand(RevisionCommand):
+    action = "APPROVE"
+    payload_hash: Digest
+    validation_hash: Digest

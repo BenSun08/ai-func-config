@@ -20,7 +20,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
-| M3 | T12 review after T09/T11 | IN_PROGRESS | T12.1–2 verified locally. Next T12.3 transactional approval. |
+| M3 | T12 review after T09/T11 | IN_REVIEW | T12.1–3 implemented. Cumulative review and full regression next. |
 | M3 | T13 application after T10–T12 | TODO | T13.1 durable worker |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
@@ -940,6 +940,20 @@ passed. `pytest tests/unit/test_order_interpretation.py tests/unit/test_order_va
 passed 275. Ruff, formatting and diff checks passed. The E10 removal
 case also ran in the service suite. The approval-specific E33 case
 requires T12.3 next. No approval feature is claimed at this point.
+
+### T12.3 · Transactional approval
+
+After `f2a4f89`, `pytest tests/integration/test_review_approval.py -q --tb=short`
+failed to collect without ApproveDecisionCommand. All 16 initial cases then
+passed on PostgreSQL. The upload and approval interleavings use real
+connections and explicit synchronization in each direction. A second
+report between verification and lock acquisition, a failed audit write,
+a manufactured eligibility result and an unrecorded choice all failed
+closed. Wrapped two long SQL lines after Ruff E501. `-k 'storage_examples or manual_approval or new_report'`
+passed 3 more. The four-file [review suite](review-transitions.md)
+passed 50 and the five-file [persistence suite](database.md) passed 78.
+Ruff lint, formatting and diff checks passed. Next run the complete clean
+gate and independent review against the full feature.
 
 ## Historical record through T07 implementation
 

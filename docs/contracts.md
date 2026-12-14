@@ -804,3 +804,20 @@ function. A material edit discards choice and gap instructions and
 requires a fresh decision. Fact or demand edits also invalidate manual
 tests. Competing assertions remain discoverable through the source fact,
 the original assertion IDs, the parent revision and the review event.
+
+### Transactional approval
+
+`approve_decision(ApproveDecisionCommand, repo) -> Approval` requires
+a reviewer, order, current decision ID, input generation, exact payload
+and validation hashes, reason and idempotency key. A report alone grants
+no authority. The repository verifies review history and independently
+replays the decision against the stored evidence and published knowledge.
+The order transaction verifies the current generation, revision,
+payload, latest report hash and eligibility before recording one approval,
+the order pointer and the audit event.
+
+`repo.approval(revision_id)` reads a historical record.
+`repo.current_approval(order_id)` returns an approval only while the
+approved decision remains the current working revision at the current
+generation with the same latest passing report. A successful retry
+returns the original approval without granting current status again.

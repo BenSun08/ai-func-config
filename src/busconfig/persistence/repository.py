@@ -3,10 +3,10 @@
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
-from busconfig.domain.contracts import DecisionRevision, OrderSnapshot, ValidationReport
+from busconfig.domain.contracts import Approval, DecisionRevision, OrderSnapshot, ValidationReport
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
-from busconfig.persistence import catalog
+from busconfig.persistence import approvals, catalog
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.evidence import RevisionEvidence
 from busconfig.persistence.migrate import Database
@@ -17,6 +17,9 @@ from busconfig.persistence.records import Conflict, Event, Mutation, OrderState
 class Repository(Protocol):
     """Domain operations. The implementation owns commit, rollback and connection lifetime."""
 
+    def approve(self, command: Mutation) -> Approval: ...
+    def approval(self, revision_id: str) -> Approval: ...
+    def current_approval(self, order_id: str) -> Approval | None: ...
     def create(self, snapshot: OrderSnapshot, actor: str, key: str) -> OrderSnapshot: ...
     def state(self, order_id: str) -> OrderState: ...
     def snapshot(self, order_id: str, generation: int) -> OrderSnapshot: ...
@@ -210,3 +213,14 @@ class PostgresRepository:
     def report(self, revision_id, report_hash=None):
         with self.db.connect() as connection:
             return tx.report(connection, revision_id, report_hash)
+
+    def approve(self, command):
+        return approvals.approve(self, command)
+
+    def approval(self, revision_id):
+        with self.db.connect() as connection:
+            return approvals.get(connection, revision_id)
+
+    def current_approval(self, order_id):
+        with self.db.connect() as connection:
+            return approvals.current(connection, order_id)

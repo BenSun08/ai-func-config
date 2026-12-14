@@ -1,5 +1,17 @@
 # Implementation decisions
 
+## T12.3 · Reproduce the signed result before locking — 2026-12-15
+
+A structurally well-formed, hash-bound report can still assert an incorrect
+eligibility result. Rebuild review authority from the recorded commands
+and rerun the independent validator before requesting the order lock.
+Content is immutable. Only pointers, generation and the latest report
+can change while validation runs, so recheck all of them inside the
+transaction. Retain the exact approval even if a later generation,
+revision or report supersedes it. Read current status in one statement.
+The cost of replay grows with review history. Measure it before considering
+a cache keyed by verified input and history digests.
+
 ## T12.2 · Record accepted answers before recomputation — 2026-12-15
 
 An interrupted recalculation must leave the previous decision visibly
