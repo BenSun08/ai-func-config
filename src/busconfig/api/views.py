@@ -38,7 +38,7 @@ def _source_problem(store, documents):
 
 def decision_summary(a, store):
     data = a.decision.payload
-    outdated = a.report.validator_version != validator.VERSION
+    outdated = a.report.validator_version != validator.report_version()
     source_problem = None
     state = "DRAFT"
     if not a.current:

@@ -152,7 +152,8 @@ See [database setup](database.md) for stopping the local database.
 - If another validation supersedes an approved report, use
   **重新生成决策** to produce a new decision before seeking approval.
   Prior approvals and their pinned exports remain historical. If the
-  whole-order validator has changed, the original report may pass
+  whole-order validator or one of its components has changed, the
+  original report may pass
   while the new approval is disabled. Ask an editor or reviewer to
   generate a fresh decision.
 - Open a completed run, then change the decision in a second tab.

@@ -17,11 +17,22 @@ from busconfig.domain.invariants import SelectionInvariantError, validate_select
 from busconfig.domain.order_sources import issue, order_id
 from busconfig.domain.serialization import canonical_hash
 from busconfig.retrieval.preparation import allocated_context, replay_preparation
+from busconfig.validation import behavior, candidate, composition
 from busconfig.validation.candidate import _check_candidate
 from busconfig.validation.composition import joint_trace_check
 from busconfig.validation.constraints import OrderConstraints
 
 VERSION = "whole-order-v1"
+# The v1 identifier already denotes this tuple in signed and frozen reports.
+_V1_COMPONENTS = ("typed-engineering-v1", "finite-behavior-v1", "connected-trace-v1")
+
+
+def report_version() -> str:
+    """Bind a report to every component used by approval replay."""
+    components = (candidate.VERSION, behavior.VERSION, composition.VERSION)
+    if components == _V1_COMPONENTS:
+        return VERSION
+    return f"{VERSION}/{canonical_hash(components)}"
 
 
 def _report(revision, digest, checks, issues, evidence):
@@ -30,11 +41,12 @@ def _report(revision, digest, checks, issues, evidence):
     evidence = set(evidence)
     evidence.update(x for c in checks.values() for x in c.evidence_ids)
     evidence.update(x for i in findings.values() for x in i.evidence_ids)
+    version = report_version()
     return ValidationReport(
-        report_id=order_id("REPORT", revision, digest, VERSION, checks, findings),
+        report_id=order_id("REPORT", revision, digest, version, checks, findings),
         decision_revision_id=revision,
         payload_hash=digest,
-        validator_version=VERSION,
+        validator_version=version,
         checks=tuple(checks.values()),
         issues=tuple(findings.values()),
         evidence_ids=tuple(evidence),

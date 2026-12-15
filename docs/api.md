@@ -374,8 +374,10 @@ When a new report replaces the approved one on the same current revision,
 `approval_superseded` is true and the state is DRAFT. Even if the new
 report passes, another approval requires a new decision.
 
-`validation_outdated` compares the stored whole-order validator version
-with the running one. The original `approval_eligible` remains visible.
+`validation_outdated` compares the recorded validator with the running
+whole-order, candidate, behavior and connected trace versions. A change
+to any component requires a new report. The original `approval_eligible`
+remains visible.
 A current unapproved decision with an outdated report stays in DRAFT.
 An approved revision retains its bound approval across a version change.
 Approval always rechecks the evidence. If the replay differs, HTTP 409

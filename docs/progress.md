@@ -2438,6 +2438,23 @@ reproduced. A prior reader label and the pre-versioning ID convention
 were simulated on the current native workbook implementation. Next
 check component-only validator changes and repeated history reads.
 
+### M3-I04 · Component-aware validation reports
+
+At 64d16bd all three independent component changes left the approval
+hint live (three failures in 28.81 s). Preserve the original v1 version
+for its fixed tuple. Pin any other tuple in the report ID and version,
+then compare it on read and at checkpoint attachment. Signed history
+and original eligibility remain unchanged.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_validator_versions.py -q --tb=short  # 3 passed in 47.00 s
+uv run --offline --frozen pytest tests/unit/test_order_validation.py tests/integration/test_review_approval.py tests/integration/test_worker_versions.py tests/browser/test_review_eligibility.py -q --tb=short  # 56 passed in 195.35 s
+uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+Both artifact suites reproduced. Next verify bounded history reads and
+the additional export edge cases identified on the re-review of e1486c7.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

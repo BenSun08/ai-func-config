@@ -211,7 +211,7 @@ def check_output(repo, store, attempt, output):
     if output.stage == "VALIDATE":
         if (
             output.decision.decision_revision_id != order_id("REV", attempt.run_id)
-            or output.validation.validator_version != validator.VERSION
+            or output.validation.validator_version != validator.report_version()
         ):
             raise Conflict("CHECKPOINT_MISMATCH")
         check_originals(store, output.order.source_documents)

@@ -973,7 +973,10 @@ and validation versions must match before a checkpoint is attached.
 
 Decision views expose `approval_superseded` and `validation_outdated`.
 The latter compares the recorded validation version with the running
-whole-order validator. It blocks a new approval when the versions differ.
+whole-order validator. `report_version()` binds the order, typed candidate,
+finite behavior and connected trace implementations. The original
+`whole-order-v1` value denotes the released v1 tuple. Other component
+tuples include a canonical digest. A mismatch disables new approval.
 The recorded verdict and existing approval remain unchanged.
 `DELETE /session` requires a cookie session. A valid Bearer header,
 including a mixed request, gets HTTP 403 `COOKIE_SESSION_REQUIRED`.

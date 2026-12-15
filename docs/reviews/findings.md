@@ -990,3 +990,13 @@ order, exact retries, mixed replacement failure, unrelated identity
 conflicts, old signatures and a new decision in real PostgreSQL. A
 separate layout test covered all four reader/layout combinations.
 The prior reader was simulated, with no assumption of a field upgrade.
+
+### M3-I04 · FIXED_AND_VERIFIED
+
+A candidate-only version change previously left a stale approval
+action open. All three single-component probes reproduced an outdated
+eligibility hint. The report and checkpoint now bind the complete
+validator tuple. PostgreSQL-backed HTTP tests for each component
+verified a blocked older page, current report regeneration and exact
+signed receipt replay. The earlier application and model artifacts
+still reproduce.
