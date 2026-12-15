@@ -113,6 +113,9 @@ class Accounts:
             if request.headers.getlist("x-csrf-token") != [user.csrf]:
                 raise Problem(403, "INVALID_CSRF")
         if method == "DELETE" and path == "/session":
+            # Bearer authentication cannot identify or revoke a browser session.
+            if not user.session_id:
+                raise Problem(403, "COOKIE_SESSION_REQUIRED")
             return user
         if user.role == "reviewer" or (
             user.role == "editor" and method == "POST" and _EDITOR_ACTIONS.fullmatch(path)

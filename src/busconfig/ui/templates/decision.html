@@ -8,7 +8,7 @@
 <section class="panel inventory">
   <div class="section-title"><h2>功能清单</h2><span>已选 {{ d.selections|length }} 项 / 共 {{ inventory|length }} 项</span></div>
   {% if blockers %}<p class="note">仍有 {{ blockers|length }} 项问题阻止审批，请先检查下方标记的功能或补充资料。</p>
-  {% elif d.approval_eligible %}<p class="ok">全单校验通过。已排除的功能无需选择。</p>{% endif %}
+  {% elif d.approval_eligible %}<p class="ok">{{ '原报告' if d.validation_outdated else '全单校验' }}通过。已排除的功能无需选择。</p>{% endif %}
   {% for a in inventory %}
     <a class="function-link" aria-label="审核 {{ a.function_id }}" href="/app/decisions/{{ d.decision_revision_id|part }}/functions/{{ a.function_id|segment|part }}">
       <div><strong>{{ a.function_id|name }}</strong><div class="line"><code>{{ a.function_id }}</code><small>{{ a.demand_state|name }}</small></div></div>
@@ -49,12 +49,12 @@
     <p>{{ d.approval.reviewer|name }} · {{ d.approval.timestamp|stamp }}</p>
     {{ raw("审批凭据",d.approval) }}
     {% if d.approval_superseded %}
-      <p class="note">校验报告已更新，历史批准仅适用于原报告。请生成新决策后再审批。</p>
-      <a href="/app/orders/{{ d.order_id|part }}/sources">重新生成决策</a>
+      <p class="note">校验报告已更新，历史批准仅适用于原报告。</p>
     {% endif %}
   {% elif d.current %}
     <form method="post" data-operation="approve">
-      {% if not d.can_approve %}<p>请先解决全部阻断项，再审批此版本。</p>{% endif %}
+      {% if d.validation_outdated %}<p class="note">校验器版本已变更，原报告无法用于本次审批。</p>
+      {% elif not d.can_approve %}<p>请先解决全部阻断项，再审批此版本。</p>{% endif %}
       {% if d.can_approve and reviewer %}{{ reason("审批理由","说明已核对的范围和依据") }}{% endif %}
       <button {% if not reviewer or not d.can_approve %}disabled{% endif %}>批准此版本</button>
     </form>
@@ -66,6 +66,13 @@
         <dt>校验指纹</dt><dd>{{ d.validation_hash }}</dd><dt>理由</dt><dd id="approval-reason"></dd></dl>
       <div class="line"><button data-confirm type="button">确认批准</button><button class="secondary" data-dismiss type="button">返回</button></div>
     </dialog>
+    {% endif %}
+  {% endif %}
+  {% if d.approval_superseded or (d.current and not d.approval and d.validation_outdated) %}
+    {% if editor %}
+      <a href="/app/orders/{{ d.order_id|part }}/sources">重新生成决策</a>
+    {% else %}
+      <p>请联系资料编辑员或审核员重新运行选配。</p>
     {% endif %}
   {% endif %}
   {% if reviewer %}

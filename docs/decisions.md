@@ -1,5 +1,19 @@
 # Implementation decisions
 
+## T13 review · Read a receipt independently of a new operation — 2026-12-15
+
+Keep the recorded report verdict, receipt and approval available to
+reviewers. A new approval needs a replay using the running validator.
+Expose known version differences before submission and keep the server
+replay authoritative for stale pages. Use the same distinction for
+knowledge imports. A digest or read failure blocks a fresh publication
+while preserving the recorded inventory and reviewer history.
+
+A successful browser logout must revoke the specific session that
+proved its origin and CSRF token. A bearer identity cannot identify
+that session. Reject mixed credentials at logout so every successful
+response refers to an actual session revocation.
+
 ## T13 review · Reopen an accepted clarification and pin execution — 2026-12-15
 
 Keep the two transactions for a material answer. The accepted source

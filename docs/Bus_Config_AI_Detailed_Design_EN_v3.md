@@ -925,6 +925,9 @@ An accepted material answer can outlive a browser tab. The order read
 identifies pending evidence. Resume it without accepting replacement
 values. The [recovery contract](api.md#decision-and-review-routes) also
 distinguishes a superseded approval from eligibility of a later report.
+An older validator's recorded verdict remains visible. A known validator
+version change blocks a fresh approval until a new decision is generated.
+Previously signed approvals remain bound to their exact reports.
 
 ### 16.3 Error vocabulary
 

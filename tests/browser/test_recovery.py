@@ -344,3 +344,37 @@ def test_superseded_validation_is_historical_in_both_export_views(
     recent = {e["export_id"]: e for e in site.get("/orders/TRIAL")["exports"]}
     assert recent[other["export_id"]]["current"] is True
     assert recent[first["export_id"]]["current"] is False
+
+
+def test_late_cancel_cannot_reopen_paused_session(tab, site, release, review_bundle):
+    run = queued_run(site, release, review_bundle)
+    login(tab, site)
+    held = []
+    url = site.url + "/runs/" + run + "/cancel"
+
+    def delay(route):
+        held.append((route, route.fetch()))
+
+    tab.route(url, delay)
+    tab.goto(site.url + "/app/runs/" + run)
+    tab.context.clear_cookies()
+    cancel = button(tab, "取消运行")
+    with tab.expect_request(url):
+        cancel.click()
+    expect(tab.get_by_text("自动刷新已暂停", exact=False)).to_be_visible()
+    expect(cancel).to_be_disabled()
+    [(route, response)] = held
+    assert response.status == 401
+    route.fulfill(response=response)
+    expect(tab.locator('form[data-operation="cancel"]')).not_to_have_attribute("aria-busy", "true")
+    expect(tab.get_by_role("alert")).to_contain_text("UNAUTHORIZED")
+    assert site.get("/runs/" + run)["status"] == "QUEUED"
+    expect(cancel).to_be_disabled()
+    tab.unroute(url, delay)
+    with tab.context.new_page() as other:
+        login(other, site)
+    link(tab, "手动刷新").click()
+    expect(cancel).to_be_enabled()
+    cancel.click()
+    expect(tab.get_by_text("已取消", exact=True).first).to_be_visible()
+    assert site.get("/runs/" + run)["status"] == "CANCELLED"

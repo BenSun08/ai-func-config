@@ -13,6 +13,7 @@ from busconfig.review.clarifications import (
     correctable_facts,
     fact_corrections_blocked,
 )
+from busconfig.validation import order as validator
 from busconfig.validation.candidate import may_verify
 
 router = APIRouter()
@@ -20,12 +21,13 @@ router = APIRouter()
 
 def decision_summary(a):
     data = a.decision.payload
+    outdated = a.report.validator_version != validator.VERSION
     state = "DRAFT"
     if not a.current:
         state = "SUPERSEDED"
     elif a.current_approval and a.approved:
         state = "APPROVED"
-    elif a.report.approval_eligible and not a.approval:
+    elif a.report.approval_eligible and not a.approval and not outdated:
         state = "REVIEW_READY"
     issues = {item.issue_id: item for item in (*data.issues, *a.report.issues)}
     linked = a.evidence.order
@@ -39,6 +41,7 @@ def decision_summary(a):
         approval=a.approval,
         approval_superseded=bool(a.current and a.approval and not a.current_approval),
         approval_eligible=a.report.approval_eligible,
+        validation_outdated=outdated,
         current=a.current,
         can_approve=state == "REVIEW_READY" and not a.approval,
         actor=a.event.request.actor,

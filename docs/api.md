@@ -174,7 +174,10 @@ SameSite Strict session cookie. The one-hour sessions live in the
 application process. Restarting it signs everyone out. `GET /session`
 returns the current identity. Supply the current `X-CSRF-Token` and
 matching Origin for cookie-authorized writes including `DELETE /session`.
-Logout immediately revokes the server session.
+Logout immediately revokes the server session. Send only the cookie,
+Origin and CSRF proof to log out. A valid Bearer header on this route
+returns HTTP 403 `COOKIE_SESSION_REQUIRED`, even with a cookie. This
+leaves the session intact. `GET /session` also accepts a bearer token.
 
 Business writes require one `Idempotency-Key` of up to 160 characters
 using ASCII letters, digits, dot, underscore, colon, tilde or hyphen.
@@ -220,9 +223,16 @@ The service reads and compiles the same private objects again and
 requires the same digest. Release membership and reviewer receipt
 commit together. `GET /knowledge/releases` also lists releases
 installed directly by a local operator, without a web reviewer.
+The web receipt remains readable if a source object fails its digest
+check or cannot be read. The page shows a warning and withholds the
+definitions and publish action. Reading `/contents` or attempting a new
+release still requires valid originals.
 
 `POST /orders/{order_id}/documents` takes multipart form data. Supply
-one `metadata` JSON field plus files named by role. Each role can
+one `metadata` JSON field plus .xlsx workbooks named by role. The
+reader checks the OOXML workbook content type as well as the filename.
+An unrelated package or a macro or template declaration returns HTTP
+422 `INVALID_DOCUMENT`. A storage failure remains retryable. Each role can
 appear once. Supported roles are `logic`, `trim`, `pins`, `switches`,
 `submission` and `parent-decision`. Use the exact revision printed
 in each workbook or listed in the synthetic manifest. For example,
@@ -310,6 +320,14 @@ A superseded approval remains evidence for its own decision and report.
 When a new report replaces the approved one on the same current revision,
 `approval_superseded` is true and the state is DRAFT. Even if the new
 report passes, another approval requires a new decision.
+
+`validation_outdated` compares the stored whole-order validator version
+with the running one. The original `approval_eligible` remains visible.
+A current unapproved decision with an outdated report stays in DRAFT.
+An approved revision retains its bound approval across a version change.
+Approval always rechecks the evidence. If the replay differs, HTTP 409
+`REPORT_REPLAY_MISMATCH` closes the approval form even in an older tab.
+Refresh the order and generate another decision before submitting again.
 
 `GET /decisions/{revision_id}/functions/{function_id}` returns the
 pinned packet when prepared, instances, excerpts, typed facts,
@@ -458,7 +476,8 @@ decision or newer inputs supersede the result, the page identifies
 the historical run and links to the current order. A failed read of
 active progress leaves the last known status visible. The browser
 retries transient failures with delays up to ten seconds. A rejected
-session pauses polling and offers a manual refresh.
+session pauses polling and offers a manual refresh. A late response
+cannot reopen the cancel control before a new read.
 
 If an editable form loses its session, sign in with the same identity in a
 new tab. Return to the original tab and choose **恢复当前表单**.

@@ -11,6 +11,7 @@ from starlette.staticfiles import StaticFiles
 from busconfig.api import intake, knowledge, orders, runs, views
 from busconfig.api.boundary import FunctionSegment, Problem, PublicId, function_segment
 from busconfig.persistence.artifacts import load_artifacts
+from busconfig.persistence.records import Conflict
 from busconfig.ui import presentation as p
 
 _ROOT = Path(__file__).parent
@@ -88,7 +89,17 @@ def catalog(request: Request):
 def inspect(request: Request, identity: PublicId):
     runner = request.app.state.runner
     draft = knowledge.get_import(runner.repo.db, identity)
-    validated = knowledge.reviewed_bytes(runner, draft) if draft["releasable"] else None
+    # A failed source check blocks publication, but not inspection of its audit record.
+    validated = warning = None
+    if draft["releasable"]:
+        try:
+            validated = knowledge.reviewed_bytes(runner, draft)
+        except Conflict as exc:
+            if str(exc) not in {"ARTIFACT_MISMATCH", "KNOWLEDGE_CONTENT_CONFLICT"}:
+                raise
+            warning = "原始文件校验失败"
+        except OSError:
+            warning = "原始文件暂时无法读取"
     with runner.repo.db.connect() as c:
         published = c.execute(
             "SELECT import_id,reviewer,reason FROM knowledge_release WHERE snapshot_id=%s",
@@ -100,6 +111,7 @@ def inspect(request: Request, identity: PublicId):
         "核对知识版本",
         draft=draft,
         contents=validated,
+        warning=warning,
         published=published,
     )
 

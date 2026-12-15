@@ -16,6 +16,7 @@ const explanations = {
   INVALID_CSRF: "登录会话已变更。请核对身份，再恢复当前表单。",
   IDENTITY_CHANGED: "登录身份已变更，未恢复表单。请切回原身份后重试。先前操作的结果请查阅版本记录。",
   SESSION_UNAVAILABLE: "暂时无法读取登录状态。请检查连接后再恢复表单。",
+  REPORT_REPLAY_MISMATCH: "原校验报告与本次复核不一致。请读取最新版本，重新生成决策后再审批。",
   ALREADY_APPROVED: "此版本已获批准。已保留原理由，请读取最新版本查看审批记录。",
   REQUEST_TIMEOUT: "请求超时，请确认连接后重试。",
   INVALID_DOCUMENT: "文件检查未通过。请检查文件类型、角色、版本、表头和清单。",
@@ -47,6 +48,14 @@ class RequestError extends Error {
   }
 }
 
+function closeCancellation() {
+  const cancel = $('form[data-operation="cancel"]');
+  if (cancel) {
+    cancel.dataset.closed = "true";
+    cancel.querySelector("button").disabled = true;
+  }
+}
+
 function report(error) {
   message.hidden = true;
   const text = error instanceof RequestError || error instanceof InvalidInput
@@ -57,19 +66,18 @@ function report(error) {
   }
   if (watch && error.code === "INVALID_CSRF") {
     notice = "登录会话已变更。请手动刷新，核对运行状态后再操作。（INVALID_CSRF）";
-    const cancel = $('form[data-operation="cancel"]');
-    if (cancel) cancel.dataset.closed = "true";
   }
+  if (watch && ["UNAUTHORIZED", "INVALID_CSRF"].includes(error.code)) closeCancellation();
   $(".feedback span").textContent = notice;
   if ($("#latest")) $("#latest").hidden = !error.stale;
   const needLogin = csrf && ["UNAUTHORIZED", "INVALID_CSRF", "IDENTITY_CHANGED", "SESSION_UNAVAILABLE"].includes(error.code);
   $("#reauth").hidden = !needLogin || (!!watch && error.code === "INVALID_CSRF");
   recoverButton.hidden = !needLogin || !!watch;
-  if (error.code === "ALREADY_APPROVED") {
-    $("#latest").hidden = false;
+  if (["ALREADY_APPROVED", "REPORT_REPLAY_MISMATCH"].includes(error.code)) {
+    if ($("#latest")) $("#latest").hidden = false;
     const mark = $(".page-head .REVIEW_READY");
     if (mark) {
-      mark.textContent = "已有审批记录";
+      mark.textContent = error.code === "ALREADY_APPROVED" ? "已有审批记录" : "需重新校验";
       mark.className = "status";
     }
     const approval = $('form[data-operation="approve"]');
@@ -278,8 +286,7 @@ async function refresh(watch, failures = 0) {
         throw new Error("temporary");
       }
       note.textContent = "自动刷新已暂停。请核对登录和运行记录后手动刷新。";
-      const cancel = $('form[data-operation="cancel"] button');
-      if (cancel) cancel.disabled = true;
+      closeCancellation();
       report(new RequestError(data.code || "SERVICE_ERROR"));
       return;
     }

@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | IN_REVIEW | U01–08 independently verified. C01–07, S01, U09–11 corrected. Re-review the exact candidate and run all checks before integration. |
+| M3 | T13 application after T10–T12 | IN_REVIEW | C01–07, U01–11, S01 independently verified. F01–04 and U12–14 repaired. Verify the complete candidate before local integration. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1567,6 +1567,134 @@ They used the same local PostgreSQL service and separate schemas.
 The suites took 854.34 and 371.61 seconds. No skips. All 278 file
 hashes still agree. Next re-review U09–11, C01–07 and S01 independently
 and run the full candidate gate before local integration and T14.1.
+
+### T13 · Final cumulative review corrections
+
+The C reviewer independently verified C01–07 on `707b96b`, including
+one older and one newer worker on the same isolated database. The UI
+reviewer verified U09–11 and S01. Both the cumulative and UI inspections
+requested further changes. [Review evidence](reviews/findings.md#t13--review-of-707b96b)
+covers the findings, including the link from C05 and saved answers in
+C01 when a receipt contains issues.
+
+A local `git archive 707b96b` copy kept the running tree and check
+inputs separate. The tests used the locked project Python, isolated
+PostgreSQL schemas, real loopback HTTP and headless Chrome. `py` was
+the absolute path to `.venv/bin/python` in the checkout. I verified
+the loaded package location and SHA-256 for each code and test file.
+
+```bash
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/src:$PWD:$PWD/tests/unit"
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_http_api.py -k 'wrong_ooxml or staging_failure' -s  # 3 failed, 2 passed before repair, 5 passed after
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_auth.py tests/browser/test_review_eligibility.py tests/browser/test_recovery.py -k 'logout_requires or incomplete_source or new_validation or validation_upgrade or late_cancel' -s  # 5 failed before repair
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_knowledge_history.py -s  # 2 failed before repair
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_receipt_issues.py -s  # 3 failed before repair
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_auth.py tests/browser/test_review_eligibility.py tests/browser/test_recovery.py tests/browser/test_knowledge_history.py tests/browser/test_receipt_issues.py tests/integration/test_http_api.py -k 'logout_requires or incomplete_source or new_validation or validation_upgrade or late_cancel or receipt_survives or import_preserves_issues or wrong_ooxml or staging_failure' -s  # 15 passed
+```
+
+Both a renamed DOCX and an invalid workbook type had returned 503. A
+workbook with a synthetic macro content type but no code was accepted.
+Invalid file types now return 422 before any change to input generation.
+Storage failure still returns 503. A logout with mixed identity formerly
+returned success with a reusable cookie. Cookie-only logout now checks
+the origin and CSRF proof, and server-side revocation is observable.
+
+Approval replay rejected an outdated report even on the original build.
+The eligibility projection now checks the version too. A stale tab
+closes the action after rejection. Read-only roles get guidance suited
+to their access. An unauthorized poll and a delayed cancellation now
+keep the cancel control disabled until a fresh read. For a corrupted
+or missing knowledge source, the original receipt remains visible
+and new publication stays blocked.
+
+Additional acceptance probes used a second copy with two test-only
+files. I used the same `py` and `PYTHONPATH` settings.
+
+```bash
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/probe_remap.py tests/browser/probe_all.py -s
+```
+
+Both temporary probes passed in 59.91 s. I added an unmapped worksheet
+to E01, interrupted processing after saving `required=false`, opened
+the order from a new browser session and resumed it. The saved value
+was still false. In the second probe the browser uploaded 34 native
+workbooks for all 20 orders. I checked each role and revision, including
+the external and parent records. All document widths matched a 320 px
+viewport. E19, M38-r1 and review-manual without optional signal inputs
+showed their respective issues on complete imports. I inspected the
+rendered mapping screens for E19 and M38-r1. Permanent regression
+coverage includes those three issues, recovery and a full incomplete
+import repair followed by a new run.
+
+I also exercised an installation without the development packages.
+Two independent `uv build --offline --wheel` runs yielded identical
+SHA-256 `611fa292f1ba3af4b797e8e245ce28f5c1cdd3f8325c7b348eadd0b3c5ecef01`. The first
+inventory comparison counted ZIP directories. After excluding directory
+entries, all 124 application files matched the source bytes. All
+14 templates loaded. In a fresh runtime installed from the frozen lock,
+`uv pip check` found 33 compatible packages.
+
+```bash
+out=/private/tmp/bcfg.aE8HD1/t13f-wheel
+uv build --offline --wheel --out-dir "$out/a"
+uv build --offline --wheel --out-dir "$out/b"
+cmp "$out/a/"*.whl "$out/b/"*.whl
+UV_PROJECT_ENVIRONMENT="$out/runtime" uv sync --offline --frozen --no-dev --no-install-project
+uv pip install --offline --python "$out/runtime/bin/python" --no-deps "$out/a/"*.whl
+uv pip check --offline --python "$out/runtime/bin/python"
+# Temporary driver from the checkout, installed server and worker from the wheel
+PYTHONPATH="$PWD" uv run --offline --frozen python -B /private/tmp/bcfg.aE8HD1/t13f-wheel/client.py
+```
+
+The HTTP driver and disposable database fixture ran in the test environment.
+The installed processes ran with isolated Python, no project on their
+import path and only the temporary schema override. They rejected the
+renamed file, accepted valid E19 on retry and showed the conflict.
+A corrupted original kept its knowledge receipt and a warning, which
+cleared after exact restoration. The mixed logout failed and the
+cookie-only logout revoked the session. Four server processes and two
+worker processes recovered the four stage receipts, two revisions, the
+approval and a single queued export request. Workbook generation is T14.
+
+A first cross-platform replay used a historical ignored demo and
+omitted the native order inventory. The CLI rejected the order path.
+The local comparison showed the old template did not include the
+later required input and steady-supply fields. Its knowledge snapshot
+started with `7ccb3f0b`. The clean example uses `3af2c1ee`. I kept the
+historical files and reference answers intact. A freshly generated
+native bundle supplied the six reviewed knowledge files, order inventory
+and E01 workbook.
+
+```bash
+uv run --offline --frozen python -m synthetic.renderers.demo --output "$out/fresh"
+"$out/runtime/bin/busconfig" knowledge compile --input "$out/fresh/knowledge" --output "$out/new-knowledge" --publish
+cmp "$out/new-knowledge/snapshot.json" runtime/knowledge/snapshot.json
+"$out/runtime/bin/busconfig" run --order "$out/fresh/orders/E01" --knowledge "$out/new-knowledge" --output "$out/verifiedE01" --model disabled
+# In the offline Linux test container with the read-only input directory mounted at /w
+/tmp/testenv/bin/busconfig knowledge compile --input /w/knowledge --output /tmp/kb --publish
+/tmp/testenv/bin/busconfig run --order /w/orders/E01 --knowledge-id sha256:3af2c1ee19512da76c2457a14e0718498ea09e53365ac7d20b77de8ae5ea1480 --knowledge /tmp/kb --model disabled --output /tmp/run
+cd /tmp/run
+sha256sum -c /w/expected.txt
+```
+
+The clean run used the wheel above plus 32 dependency wheels checked
+against the lock, a read-only filesystem with temporary scratch space,
+UID 65534 and no network. In both macOS and Linux the native knowledge
+pin matched. The SHA-256 of every E01 artifact, including the manifest,
+matched the [eight tracked files](examples/m1/E01). Model calls were zero.
+
+The two broader groups ran in sequence on identical inputs.
+
+```bash
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_workflow_api.py tests/integration/test_worker_advice.py tests/integration/test_auth.py tests/integration/test_http_boundary.py tests/unit/test_local_access.py tests/integration/test_http_api.py tests/integration/test_review_http.py tests/integration/test_export_api.py tests/integration/test_review_demo.py tests/unit/test_ui_values.py tests/integration/test_workflow_consistency.py tests/integration/test_workflow_evidence.py tests/unit/test_function_routes.py tests/integration/test_worker_versions.py tests/integration/test_resume_clarification.py tests/browser -s  # 177 passed
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/unit/test_review_values.py tests/integration/test_review_preconditions.py tests/integration/test_review_reads.py tests/integration/test_repository.py tests/integration/test_concurrency.py tests/integration/test_revision_repository.py tests/integration/test_persistent_identity.py tests/integration/test_input_bindings.py tests/unit/test_retrieval.py tests/unit/test_candidate_validation.py tests/integration/test_xlsx_parser.py tests/integration/test_knowledge_release.py tests/integration/test_native_demo.py tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py -s  # 472 passed
+```
+
+The two suites took 932.78 and 398.11 seconds. No skips. The checksums
+of 280 files in `src`, `tests`, `scripts`, `synthetic` and `evals`
+agreed between the verified copy and the candidate. The preceding full
+suite on `707b96b` passed all 1,307 tests in 1,801.47 seconds plus lint, format, diff and artifact replay. Next verify the repaired feature
+independently and run the full suite before local integration.
 
 ## Historical record through T07 implementation
 

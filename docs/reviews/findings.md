@@ -672,3 +672,32 @@ and `test_worker_versions.py`. **U09–11, C01–07 and S01 · FIXED_AND_VERIFIE
 [verification record](../progress.md#t13--cumulative-corrections-and-execution-compatibility).
 The previously recorded limits on identity, transport and trusted local
 execution remain. Independent re-review is pending.
+
+## T13 · Review of 707b96b
+
+Three independent reviewers inspected the final patch or cumulative
+range from `fac20a2`. The C reviewer repeated 28 repository checks
+and 11 isolated probes, including real v1/v2 processes with an
+interrupted run and recovery after losing the original tab and cookie.
+C01–07 passed their original checks. The UI reviewer repeated 22
+checks plus independent probes. U09–11 and S01 passed, including all
+18 checks on six exclusions on a 320 px viewport. C01 and C05 also
+needed the U14 follow-up on receipts with issues. The other cumulative
+reviewer ran seven repository checks and seven targeted HTTP, lifecycle
+and browser probes. The candidate required changes. The following
+findings were independently reproduced by the maintainer.
+
+| ID, priority, original location | Trigger and impact | Action and regression |
+| --- | --- | --- |
+| T13-F01 P2, `ingest/xlsx_parser.py:65–67`, `api/uploads.py:33–51` | A renamed DOCX or a wrong workbook type returned storage error 503. A synthetic macro type declaration was accepted. | Check native part types before reading. Assert 422 with unchanged generation, plus a genuine staging failure returning 503. |
+| T13-F02 P2, `api/views.py:21–43`, `ui/templates/decision.html:55–69`, `ui/assets/app.js:41–43` | A changed whole-order validator left a current draft marked ready. Replay stopped submission with 409 but the control remained active. | Preserve the original report verdict and existing approvals. Check current eligibility and close a stale tab's submission path after a failed replay. Test restoration of the original version and a valid approval too. |
+| T13-F03 P2, `api/auth.py:80–116`, `api/app.py:74–78` | Bearer precedence on mixed logout returned 200 with the original browser session still active. No cross-role access was observed. | Require cookie authentication and its CSRF proof. Test bearer alone, mixed credentials, a real successful logout and old-cookie replay. |
+| T13-F04 P3 improvement, `ui/routes.py:87–104` | A corrupt original replaced the import receipt view with a JSON conflict. | Show the recorded inventory and warning. Test released and unreleased receipts, corruption, missing file, restoration and blocked publication. |
+| T13-U12 P3, `ui/assets/app.js:55–62,228–231,280–284` | A cancellation returning 401 after an unauthorized poll re-enabled the paused control. The job stayed queued. | Close the form on a terminal poll or failed session proof. Delay a real 401, release it after polling pauses, reauthenticate and cancel successfully. |
+| T13-U13 P3, `ui/templates/decision.html:51–54` | Viewers saw a rerun link to a page with no authorized action. | Give read-only users a contact instruction. Follow the rerun action as editor and reviewer. |
+| T13-U14 P2, `api/intake.py:270`, `ui/presentation.py:92–93`, `ui/templates/sources.html:41` | JSON receipts with issues caused an attribute error. Review, file correction and the resume link could fail with 500 even for complete imports. | Handle typed and JSON issues. Exercise E19, M38-r1 and missing manual signals. Follow the incomplete-mapping link, replace the workbook and run again. |
+
+**F01–04 and U12–14 · FIXED_AND_VERIFIED** in local targeted tests.
+See `test_http_api.py`, `test_auth.py`, `test_review_eligibility.py`,
+`test_recovery.py`, `test_knowledge_history.py` and `test_receipt_issues.py`.
+Independent re-review and the complete revised gate follow separately.

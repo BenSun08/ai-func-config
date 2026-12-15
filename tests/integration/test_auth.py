@@ -139,3 +139,21 @@ def test_application_factory_uses_server_identity_only(db, tmp_path, monkeypatch
         result = client.get("/session", headers={"Authorization": "Bearer " + actor})
         assert result.json() == {"role": "reviewer", "csrf": ""}
         assert actor not in result.text
+
+
+def test_logout_requires_cookie_session_even_with_valid_bearer(site):
+    headers = {"Origin": site.url}
+    token = site.tokens["reviewer"]
+    auth = {"Authorization": "Bearer " + token}
+    login = site.client.post("/session", headers=headers, json={"token": token})
+    assert login.status_code == 200
+    cookie = login.headers["set-cookie"].split(";", 1)[0]
+    headers["X-CSRF-Token"] = site.client.get("/session").json()["csrf"]
+    mixed = site.client.delete("/session", headers=headers | auth)
+    assert mixed.status_code == 403 and mixed.json()["code"] == "COOKIE_SESSION_REQUIRED"
+    assert "set-cookie" not in mixed.headers
+    assert site.client.get("/session").status_code == 200
+    assert site.client.delete("/session", headers=headers).status_code == 200
+    assert site.client.get("/session", headers={"Cookie": cookie}).status_code == 401
+    assert site.client.delete("/session", headers=auth).status_code == 403
+    assert site.client.get("/session", headers=auth).status_code == 200

@@ -35,3 +35,9 @@ same viewport without page overflow. These are local observations. No
 cross-browser performance guarantee is inferred. The tests check
 page errors, the request destinations and the accessible radio group.
 They do not establish screen-reader or physical mobile-device support.
+
+A further Chrome run loaded every import receipt for the twenty native
+orders at 320 CSS pixels. E19, M38-r1 and review-manual with no optional
+signal list each reported a problem on a complete import. All three
+showed the issue and its native source details without blocking access
+to the upload and run controls.

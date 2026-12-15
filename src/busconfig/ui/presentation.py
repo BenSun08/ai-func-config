@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 
 from busconfig.domain.serialization import canonical_json
@@ -90,6 +91,9 @@ _GUIDANCE = {
 
 
 def guidance(issue):
+    # Stored import receipts carry JSON objects, live reports carry typed issues.
+    if isinstance(issue, Mapping):
+        return _GUIDANCE.get(issue["code"], issue["message"])
     return _GUIDANCE.get(issue.code, issue.message)
 
 

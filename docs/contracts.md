@@ -941,9 +941,15 @@ StartRun command hash. Old completed receipts remain readable.
 Actual row limits, discovery passes, preparation and plan controls
 and validation versions must match before a checkpoint is attached.
 
-Decision views expose `approval_superseded`. The current working
-decision with a newer, unapproved report stays a draft. Export
-currency also depends on the exact latest report. Function views
+Decision views expose `approval_superseded` and `validation_outdated`.
+The latter compares the recorded validation version with the running
+whole-order validator. It blocks a new approval when the versions differ.
+The recorded verdict and existing approval remain unchanged.
+`DELETE /session` requires a cookie session. A valid Bearer header,
+including a mixed request, gets HTTP 403 `COOKIE_SESSION_REQUIRED`.
+
+A current working decision with a newer, unapproved report stays a draft.
+Export currency also depends on the exact latest report. Function views
 include `excluded_checks`, `correctable_facts` and
 `fact_corrections_blocked`. The same source identity and condition
 policy governs the correction form and the review command.

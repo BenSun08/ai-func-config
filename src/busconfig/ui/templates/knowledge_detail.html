@@ -5,6 +5,7 @@
 {% block content %}
 <section class="panel">
   <h2>导入清单</h2>
+  {% if warning %}<p class="note">{{ warning }}。此处保留导入清单及已有审核记录。请联系管理员核对并恢复原件。</p>{% endif %}
   <p class="fingerprint">{{ draft.snapshot_id }}</p>
   <p>{{ draft.functions|length }} 项功能，{{ draft.configurations|length }} 个配置版本。请核对原始文件、适用条件和规则冲突。</p>
   {% for doc in draft.documents %}{{ document(doc) }}{% endfor %}
@@ -24,6 +25,7 @@
       {% else %}<p>无候选配置</p>{% endfor %}
     {% endfor %}
     {{ raw("完整定义、适用规则和引用",contents) }}
+  {% elif warning %}<p>恢复并校验原始文件后方可查看定义。</p>
   {% else %}<p>请先在原文件中修正问题，再导入新版本。</p>{% endif %}
 </section>
 <section class="panel">

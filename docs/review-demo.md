@@ -106,9 +106,20 @@ See [database setup](database.md) for stopping the local database.
   inspect **查看已保存的内容** as the original reviewer. Choose
   **继续校验已保存的更正**. This also works from a fresh tab. A new
   workbook or knowledge binding supersedes an unfinished answer.
+- Create a separate order for each case. For `E19`, use `logic.xlsx`
+  and `pins.xlsx` with business revision `Mica-dispute-r1`. For `M38-r1`,
+  use `trim.xlsx` and `submission.xlsx` with business revision `M38-r1`
+  and external record version `TRIM-D4`. Inspect the issues in
+  **订单资料**. Successful parsing can coexist with a source or
+  selection conflict.
+  For incomplete mapping, follow **核对资料**, expand **更新订单工作簿**,
+  replace the affected role and check the new mapping before running.
 - If another validation supersedes an approved report, use
   **重新生成决策** to produce a new decision before seeking approval.
-  Prior approvals and their pinned exports remain historical.
+  Prior approvals and their pinned exports remain historical. If the
+  whole-order validator has changed, the original report may pass
+  while the new approval is disabled. Ask an editor or reviewer to
+  generate a fresh decision.
 - Open a completed run, then change the decision in a second tab.
   Reload the run. **历史运行** identifies its older result even if
   the two decisions share an input generation. Use **当前订单** for

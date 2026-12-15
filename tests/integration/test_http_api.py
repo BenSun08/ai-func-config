@@ -1,5 +1,7 @@
 """The application contract across upload, processing, review and approval."""
 
+import pytest
+
 from tests.http_cases import create, knowledge_files, upload, upload_items
 
 
@@ -262,3 +264,66 @@ def test_knowledge_archive_preflight_even_when_manifest_hash_matches(site, revie
     result = site.request("POST", "/knowledge/imports", 422, key="bad", files=files)
     assert result["code"] == "INVALID_DOCUMENT"
     assert site.get("/knowledge/imports")["imports"] == []
+
+
+def _wrong_workbook(review_bundle, source, kind):
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    from openpyxl.xml.constants import XLSM, XLSX
+
+    if kind == "word":
+        return next(
+            content
+            for _, (name, content) in knowledge_files(review_bundle)
+            if name.endswith(".docx")
+        )
+    target = BytesIO()
+    with ZipFile(BytesIO(source)) as book, ZipFile(target, "w") as out:
+        for name in book.namelist():
+            if kind == "missing" and name == "xl/workbook.xml":
+                continue
+            data = book.read(name)
+            if name == "[Content_Types].xml" and kind != "missing":
+                assert XLSX.encode() in data
+                data = data.replace(
+                    XLSX.encode(), XLSM.encode() if kind == "macro_type" else b"application/xml"
+                )
+            out.writestr(name, data)
+    return target.getvalue()
+
+
+@pytest.mark.parametrize("kind", ["word", "wrong_type", "macro_type", "missing"])
+def test_wrong_ooxml_is_an_input_error_not_a_storage_outage(site, review_bundle, kind):
+    create(site)
+    form = upload_items(review_bundle, "review-tag")
+    role, (name, source) = form["files"][0]
+    broken = _wrong_workbook(review_bundle, source, kind)
+    invalid = {**form, "files": [(role, (name, broken)), *form["files"][1:]]}
+    before = site.runner.repo.events("TRIAL")
+    path = "/orders/TRIAL/documents"
+    response = site.request("POST", path, 422, key="upload", **invalid)
+    assert response == {"code": "INVALID_DOCUMENT"}
+    assert site.runner.repo.events("TRIAL") == before
+    assert site.get("/orders/TRIAL")["input_generation"] == 0
+    assert site.request("POST", path, 201, key="upload", **form)["input_generation"] == 1
+
+
+def test_staging_failure_remains_a_retryable_storage_error(site, review_bundle, monkeypatch):
+    from pathlib import Path
+
+    create(site)
+    form = upload_items(review_bundle, "review-tag")
+    before = site.runner.repo.events("TRIAL")
+    path = "/orders/TRIAL/documents"
+
+    def full(*args):
+        raise OSError("no space for staging")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(Path, "write_bytes", full)
+        response = site.request("POST", path, 503, key="upload", **form)
+        assert response == {"code": "STORAGE_UNAVAILABLE"}
+    assert site.runner.repo.events("TRIAL") == before
+    assert site.get("/orders/TRIAL")["input_generation"] == 0
+    assert site.request("POST", path, 201, key="upload", **form)["input_generation"] == 1

@@ -16,7 +16,7 @@ from openpyxl.reader.excel import ExcelReader
 from openpyxl.utils import coordinate_to_tuple, get_column_letter
 from openpyxl.worksheet.cell_range import CellRange
 from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
-from openpyxl.xml.constants import SHEET_MAIN_NS
+from openpyxl.xml.constants import SHEET_MAIN_NS, XLSM, XLSX, XLTM, XLTX
 
 from busconfig.domain.contracts import (
     ArchiveLimits,
@@ -64,6 +64,12 @@ def check_worksheet_work(data: bytes, limits: ArchiveLimits, *, dense_rows=False
     reader = ExcelReader(BytesIO(data), read_only=True, keep_links=False)
     with reader.archive as archive:
         reader.read_manifest()
+        # A filename does not determine the native part type. The reader also opens
+        # templates and macro workbooks, and raises IOError for other OOXML packages.
+        package = reader.package
+        declared = {p.ContentType for p in (*package.Override, *package.Default)}
+        if XLSX not in declared or declared.intersection({XLSM, XLTM, XLTX}):
+            raise ArchiveGuardError("INVALID_XLSX", limits)
         reader.read_workbook()
         work = 0
         for _, relation in reader.parser.find_sheets():

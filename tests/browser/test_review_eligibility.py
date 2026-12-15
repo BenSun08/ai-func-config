@@ -59,6 +59,22 @@ def test_incomplete_source_explains_why_fields_cannot_be_corrected(
     assert tab.locator('form[data-operation="fact"]').count() == 0
     expect(tab.get_by_text("请先修复资料映射或关联问题", exact=False)).to_be_visible()
     assert info["fact_corrections_blocked"] and info["correctable_facts"] == {}
+    with tab.expect_response(site.url + "/app/orders/TRIAL/sources") as response:
+        link(tab, "核对资料").click()
+    assert response.value.status == 200
+    expect(tab.get_by_text("资料解析不完整", exact=True)).to_be_visible()
+    tab.get_by_text("更新订单工作簿", exact=True).click()
+    source = review_bundle / "orders" / "review-missing" / "trim.xlsx"
+    tab.get_by_label("订单工作簿", exact=True).set_input_files(str(source))
+    tab.get_by_label("业务版本", exact=True).fill("Mica-review-missing-R1")
+    tab.get_by_label("更新原因", exact=True).fill("移除误附的未映射工作表")
+    button(tab, "导入并检查").click()
+    expect(tab.get_by_text("资料解析完整", exact=True)).to_be_visible()
+    assert site.get("/orders/TRIAL")["input_generation"] == 2
+    button(tab, "开始运行").click()
+    expect(tab.get_by_text("排队中", exact=True).first).to_be_visible()
+    run = site.get("/orders/TRIAL")["runs"][0]
+    assert site.drain(run["run_id"])["status"] == "WAITING_REVIEW"
 
 
 def test_new_validation_after_approval_requires_a_new_decision(site, release, review_bundle, tab):
@@ -86,3 +102,48 @@ def test_new_validation_after_approval_requires_a_new_decision(site, release, re
     expect(tab.get_by_text("历史批准仅适用于原报告", exact=False)).to_be_visible()
     link(tab, "重新生成决策").click()
     expect(button(tab, "开始运行")).to_be_enabled()
+
+    tab.context.clear_cookies()
+    login(tab, site, "viewer")
+    link(tab, "打开 TRIAL").click()
+    expect(link(tab, "重新生成决策")).to_have_count(0)
+    expect(tab.get_by_text("请联系资料编辑员或审核员", exact=False)).to_be_visible()
+    tab.context.clear_cookies()
+    login(tab, site, "editor")
+    link(tab, "打开 TRIAL").click()
+    link(tab, "重新生成决策").click()
+    expect(button(tab, "开始运行")).to_be_enabled()
+
+
+def test_validation_upgrade_blocks_current_approval_and_stale_page(
+    site, release, review_bundle, tab, monkeypatch
+):
+    from busconfig.validation import order as validator
+
+    current = start(site, release, review_bundle, "complete")
+    path = "/decisions/" + current["decision_revision_id"]
+    assert site.get(path)["can_approve"]
+    login(tab, site)
+    link(tab, "打开 TRIAL").click()
+    tab.get_by_label("审批理由").fill("审查旧版校验结果")
+    button(tab, "批准此版本").click()
+    with monkeypatch.context() as change:
+        change.setattr(validator, "VERSION", "whole-order-next")
+        button(tab, "确认批准").click()
+        expect(tab.get_by_role("alert")).to_contain_text("REPORT_REPLAY_MISMATCH")
+        expect(tab.get_by_role("alert")).to_contain_text("重新生成决策")
+        expect(button(tab, "批准此版本")).to_be_disabled()
+        expect(tab.get_by_text("可审批", exact=True)).to_have_count(0)
+        after = site.get(path)
+        assert after["current"] and after["approval_eligible"] and after["validation_outdated"]
+        assert not after["can_approve"] and after["state"] == "DRAFT" and not after["approval"]
+        link(tab, "读取最新版本").click()
+        expect(tab.get_by_text("校验器版本已变更", exact=False)).to_be_visible()
+        expect(button(tab, "批准此版本")).to_be_disabled()
+        link(tab, "重新生成决策").click()
+        expect(button(tab, "开始运行")).to_be_enabled()
+    assert site.get(path)["can_approve"]
+    approve_request(site, current)
+    with monkeypatch.context() as change:
+        change.setattr(validator, "VERSION", "whole-order-next")
+        assert site.get(path)["state"] == "APPROVED"
