@@ -1375,3 +1375,26 @@ The original external digest correctly rejected the modified copy.
 The [integrating author's replay](../progress.md#t152--reconcile-source-and-decision-inventories)
 records the original counts, the contradictory copy and the new result.
 The corrections require a fresh review of the cumulative feature.
+
+## T15.2 · Cross-check the source and search at 1635ad2
+
+A new reviewer checked the entire range `862dde0..1635ad2`.
+They ran 318 distinct development acceptance tests and 39 retrieval
+regressions. Their first checkout had omitted layout and template files.
+They restored those files from the same commit and repeated the affected
+tests. The earlier B, W and IR controls passed. A separate recount
+agreed with the genuine results. The following variants still passed
+the first seal. Verdict CHANGES_REQUESTED.
+
+| ID | Confirmed observation and impact | Change and permanent control |
+| --- | --- | --- |
+| IRR01 P1 | `disposition.py:116–133` and `measurement.py:37–48` allowed a successful decision on complete with eight real checks and four truncated row queries whose owners were unconfirmed. The only row regression disappeared. | Compare observed ownership and search limits with the exact stop at every layer. Check named exploration, confirmed owners, missing families and the replay pool separately in `test_decision_inventory.py`. |
+| IRR02 P1 | `native_evidence.py:72–80,231–248` and `study.py:104–112` accepted an awake_step assertion of false with a fact of true. They accepted a string substituted for an Excel Boolean with the same display. Both retained eligibility. | Read typed cells independently, reconstruct literal projections for both vocabularies and check exact agreement or conflict on current inputs. Exercise synchronized changes to the controls, packets and facts in `test_native_values.py`. |
+| IRR03 P2 | `study.py:104–112` skipped decision tables. `native_evidence.py:100–138` accepted an order rebuilt after the reader dropped the second M38 submission. Correct abstentions fell from 1/1 to 0/1. Altered M42 history retained full credit. | Bind the titles, revisions, ordered rows, parent order, knowledge, demand and rule list to the workbooks. Use a faulty reader and real application pipeline in `test_decision_sources.py`. |
+| IRR04 P2 | `observations.py:112–142` and `decision_inventory.py:296–307` accepted three optima from two eligible M39 alternatives or 9,999 visits to the two-node E01 tree. | Bound distinct leaves and visits by the finite eligible families, rejected prefixes, completion and budgets. Check impossible counts in `test_decision_inventory.py`. |
+| IRR05 P2 | `disposition.py:69–115` and `decision_inventory.py:290–293` let M39 lose the candidates supporting ambiguity, M40 lose the connection's template reference or E19 lose its unresolved inventory without losing credit. | Verify the precise evidence of the ambiguous alternatives and active directed template edge. Reconcile each source issue with its clarification. Test omissions, substitutions and repetitions in `test_decision_inventory.py`. |
+| IRR06 P2 | `comparison.py:241–256` and `native_evidence.py:100–138` accepted an effective M42 context of elsewhere on 2031-02-13 with the reported catalog date 2026-01-01. | Check the complete Mica context and the reviewed identity registry. Change the rule date, scope, actors and identity authorities in `test_decision_inventory.py`. |
+
+The [author's checks](../progress.md#t152--verify-the-original-workbooks-and-search-limits)
+include a complete, deliberately inconsistent archive. Request full
+independent re-review before registration.

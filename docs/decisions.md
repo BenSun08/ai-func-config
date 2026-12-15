@@ -1,5 +1,19 @@
 # Implementation decisions
 
+## T15.2 · Bind the first measurement to native values — 2026-12-16
+
+A hash of an application result can authenticate a mistaken reading.
+Keep the offline workbook readback separate. Derive the typed cells,
+ordered decision rows, controlled projections and source obligations
+before accepting comparison results. Version this small interpreter
+with the frozen measurement code and the registered input profile.
+
+For the finite search, the widest eligible families first give a
+conservative upper bound on visited prefixes. This avoids rerunning
+the production search or duplicating its ranking decisions. Distinct
+optima and rejected leaves must fit inside that bound. The actual
+quality judgment still comes from the independent references.
+
 ## T15.2 · Reconcile related observations before grading — 2026-12-16
 
 A complete-looking record can lose an entire family and still agree with

@@ -1,13 +1,17 @@
-"""Check Mica source observations before grading, without interpreting the language.
+"""Check the frozen Mica observations against native cells and controlled literals.
 
 The release uses the four visible XLSX layouts below. A parsed cell and a
 normalized assertion can have the same text, origin and native block. Their
 identities and purposes are distinct.
 """
 
+import json
+import re
 from collections import defaultdict
+from decimal import Decimal
 
 from evals.runners.records import _identifier, _indexed, equal, key, require
+from evals.runners.references import encode, read_json
 
 _COLUMNS = {
     "logic": ("Item", "Control description", "Reset on CLEAR"),
@@ -21,6 +25,128 @@ _TABLES = {
     "submission": ("SUBMITTED", "Submission"),
 }
 _PROPERTIES = {"property-v1", "property-json-v1"}
+_TOKEN = r"[A-Za-z_][A-Za-z0-9_-]*"
+_STEPS = r"([0-9]{1,3}(?:/[0-9]{1,3}){1,15})"
+# The registered phrases are order-language constants, independent of orders,
+# configuration descriptions, reference answers and the application's matcher.
+_PHRASES = {
+    "While asleep ignore it.": ("asleep", dict(ignore_asleep=True)),
+    "Set either beacon by momentary contact. Clear both when CLEAR rises.": (
+        "pair",
+        dict(paired_beacons=True, mechanism="momentary", resets_on_clear=True),
+    ),
+    "While the harness is powered a rising CLEAR must extinguish both beacons.": (
+        "clear",
+        dict(paired_beacons=True, resets_on_clear=True),
+    ),
+    "Illuminate continuously while enabled. Either driver technology is approved.": (
+        "continuous",
+        dict(while_enabled=True),
+    ),
+    "Keep lit whenever powered regardless of button or acknowledgement.": (
+        "supply",
+        dict(steady_supply=True, input="supply"),
+    ),
+    "Count each press once. Local or announced counting is permitted.": (
+        "count",
+        dict(count_once=True, mode=["local", "announced"]),
+    ),
+    "Replace announced counting with local-only counting. Emit no pulse. "
+    "There is no separate lamp request.": ("local", dict(count_once=True, mode=["local"])),
+    "Powered and initially idle, count on the press edge and light the lamp within 12 ms. "
+    "Hold until ACK, then clear within 12 ms. Input edges are at least 30 ms apart.": (
+        "relay",
+        dict(count_once=True, mode=["announced"]),
+    ),
+}
+
+
+def _structured(text):
+    """Ordinary SET JSON admits bounded, non-null, losslessly encoded structures."""
+
+    def supported(value, depth=0):
+        if depth > 8 or value is None:
+            return False
+        if isinstance(value, (dict, list)):
+            items = value.values() if isinstance(value, dict) else value
+            return all(supported(item, depth + 1) for item in items)
+        return True
+
+    try:
+        value = read_json(text)
+        if isinstance(value, (dict, list)) and supported(value):
+            exact = json.loads(text, parse_float=Decimal)
+            if json.loads(encode(value), parse_float=Decimal) == exact:
+                return value
+    except (ArithmeticError, RecursionError, ValueError):
+        pass  # An unsupported literal supplies no assertion.
+    return None
+
+
+def _description(text, enabled):
+    # Ordinary properties retain their exact types with either vocabulary.
+    if match := re.fullmatch(rf"(?:SET|设置) ({_TOKEN}) = (.+)", text):
+        field, literal = match.groups()
+        if literal.startswith("JSON "):
+            value = _structured(literal[5:])
+            if value is not None:
+                return "property-json-v1", "FACT", {field: value}
+        elif re.fullmatch(rf"{_TOKEN}|真|假|-?[0-9]{{1,18}}", literal):
+            values = {"TRUE": True, "真": True, "FALSE": False, "假": False}
+            value = int(literal) if literal.lstrip("-").isdigit() else values.get(literal, literal)
+            return "property-v1", "FACT", {field: value}
+    if not enabled:
+        return None
+    if text in _PHRASES:
+        code, fields = _PHRASES[text]
+    elif dial := re.fullmatch(
+        rf"Use (DIAL-[A-Z]) with a (momentary|latching) contact\. While awake step "
+        rf"{_STEPS}, otherwise ignore presses\.",
+        text,
+    ):
+        code = "dial"
+        fields = dict(
+            binding=dial[1],
+            mechanism=dial[2],
+            sequence=list(map(int, dial[3].split("/"))),
+            awake_step=True,
+            ignore_asleep=True,
+        )
+    elif awake := re.fullmatch(
+        rf"Tide step\. While the gallery is awake advance through {_STEPS}, once per actuation\.",
+        text,
+    ):
+        code = "awake"
+        fields = dict(sequence=list(map(int, awake[1].split("/"))), awake_step=True)
+    else:
+        return None
+    return f"mica.{code}.1", "BEHAVIOR", fields
+
+
+def _projection(origin, text, enabled):
+    if origin["statement_scope"] != "CURRENT_ORDER" or origin["value_state"] != "KNOWN":
+        return None
+    field, value = origin["property"], origin["value"]
+    if field == "Control description" and isinstance(value, str) and len(text) <= 4096:
+        return _description(text, enabled)
+    if not enabled:
+        return None
+    if field == "Reset on CLEAR" and type(value) is bool:
+        return "mica.resets_on_clear.1", "FACT", dict(resets_on_clear=value)
+    if not isinstance(value, str):
+        return None
+    if field == "Mechanism" and value in {"momentary", "latching"}:
+        return "mica.installed.1", "BEHAVIOR", dict(mechanism=value)
+    models = {"PETAL": "momentary", "CREST": "latching"}
+    if field == "Switch model" and value in models:
+        return "mica.mechanism.1", "FACT", dict(mechanism=models[value])
+    if field == "Current connection" and value == "BUTTON, NACRE/local-event-6, ACK and CALL-LIGHT":
+        return "mica.call_interface.1", "FACT", dict(call_interface=value)
+    names = {"Current connection": "binding", "Preferred lens": "lens", "Socket": "socket"}
+    if field in names and re.fullmatch(r"[A-Za-z0-9_.-]{1,96}", value):
+        name = names[field]
+        return f"mica.{name}.1", "FACT", {name: value}
+    return None
 
 
 def _primary(document, block, assertions):
@@ -72,6 +198,8 @@ def _primary(document, block, assertions):
     value = claim["value"]
     if raw == "" or raw.strip() == "/":
         require(value is None, "Value supplied for blank cell")
+        if raw:
+            require(meta["data_type"] in ("s", "inlineStr"), "Invalid slash token")
     else:
         kinds = {"s": (str,), "inlineStr": (str,), "b": (bool,), "n": (int, float)}
         require(
@@ -148,6 +276,27 @@ def _cells(record):
     }
 
 
+def verify_scalars(receipt, expected):
+    """The workbook reader returns populated cells. Each such row has a fixed width."""
+    wanted = {}
+    for address, cell in expected.items():
+        role, sheet, coord = address.split("/")
+        for column in range(len(_COLUMNS[role])):
+            wanted.setdefault(f"{role}/{sheet}/{chr(65 + column)}{coord[1:]}", key(None))
+        wanted[address] = cell["typed"]
+
+    primary = _cells(receipt)
+    actual = {}
+    for block in receipt["source"]["order"]["source_blocks"]:
+        loc = block["locator"]
+        address = f"{loc['sheet']}/{loc['sheet']}/{loc['cells'][0]}"
+        claim = primary[block["block_id"]]
+        # The parser keeps a slash as raw text but deliberately assigns it no value.
+        raw = block["raw_text"]
+        actual[address] = key(raw if raw.strip() == "/" else claim["value"])
+    equal(actual, wanted, "Different native scalar or mapped cell inventory")
+
+
 def parse_receipts(audit):
     """Check the common input before trusting either interpretation's totals."""
     order = audit["source"]["order"]
@@ -164,28 +313,42 @@ def parse_receipts(audit):
     for name, arm in audit["normalization"].items():
         contents = arm["contents"]
         equal([contents["facts"], contents["instances"]], [[], []], "Already linked interpretation")
+        _claims(contents, primary, enabled=name == "with")
         if name == "without":
-            # The ordinary SET grammar survives the switch. All other disabled
-            # clauses, including unresolved Mica phrases, cite the literal cell.
             for c in contents["clauses"]:
-                if c["template_id"] in _PROPERTIES:
-                    expected = _identifier("ASSERT", c["clause_id"])
-                else:
-                    expected = primary[c["source_span"]["block_id"]]["assertion_id"]
-                equal(c["assertion_ids"], [expected], "Projected value in disabled control")
                 if c["template_id"] in {None, "native-field-v1"}:
                     equal([c["function_id"], c["baseline_id"]], [None, None], "Unbound owner")
 
 
-def _bindings(order, cells, representatives):
+def _native_lines(cells):
+    """Both controls must cite whole lines of prose or the entire scalar cell."""
+    expected = {}
+    for bid, origin in cells.items():
+        text = origin["raw_text"]
+        entries = []
+        if origin["property"] in {"Control description", "Loom note"}:
+            offset = 0
+            for line in text.splitlines(keepends=True):
+                if stripped := line.strip():
+                    left = offset + line.index(stripped)
+                    entries.append((left, left + len(stripped), stripped))
+                offset += len(line)
+        expected[bid] = entries or [(0, len(text), text)]
+    return expected
+
+
+def _claims(order, cells, *, enabled):
     """Distinguish native fields, free text and the projections that may enter a fact."""
+    equal(order["context"].get("language_profile"), "mica-v1" if enabled else None, "Wrong profile")
     assertions = _indexed(order["assertions"], "assertion_id")
     claims = {a["assertion_id"] for a in cells.values()}
-    reserved = set(claims)
     linked = _indexed(order["requirements"], "requirement_id")
     consumed = []
+    lines = defaultdict(list)
     for c in order["clauses"]:
         block = c["source_span"]["block_id"]
+        span = c["source_span"]["text_span"]
+        lines[block].append((span["start"], span["end"], c["raw_text"]))
         origin = cells[block]
         equal(
             [c["subject_id"], c["statement_scope"]],
@@ -194,29 +357,41 @@ def _bindings(order, cells, representatives):
         )
         refs = c["assertion_ids"]
         template = c["template_id"] or ""
-        ordinary = template in _PROPERTIES
-        projected = ordinary or (template.startswith("mica.") and c["kind"] in {"FACT", "BEHAVIOR"})
-        if projected:
-            require(
-                refs and c["statement_scope"] == "CURRENT_ORDER" and c["disposition"] == "PARSED",
-                "Unusable projection",
+        projected = _projection(origin, c["raw_text"], enabled)
+        if projected is not None:
+            expected_template, kind, fields = projected
+            equal(
+                [template, c["kind"], c["disposition"], bool(c["requirement_id"])],
+                [expected_template, kind, "PARSED", kind == "BEHAVIOR"],
+                "Wrong native projection",
             )
-            for ref in refs:
+            expected_refs = []
+            for field, value in fields.items():
+                parts = [] if template in _PROPERTIES else [field]
+                ref = _identifier("ASSERT", c["clause_id"], *parts)
+                expected_refs.append(ref)
                 require(ref in assertions and ref not in claims, "Repeated or missing projection")
-                a = assertions[ref]
-                parts = [c["clause_id"]] if ordinary else [c["clause_id"], a["property"]]
                 expected = dict(
                     origin,
-                    assertion_id=_identifier("ASSERT", *parts),
-                    property=a["property"],
-                    value=a["value"],
+                    assertion_id=ref,
+                    property=field,
+                    value=value,
                     value_state="KNOWN",
                     raw_text=c["raw_text"],
                 )
-                require(a["value"] is not None, "Missing projection value")
-                equal(a, expected, "Projection does not cite its native clause")
+                equal(assertions[ref], expected, "Unsupported native projection")
                 claims.add(ref)
+            equal(refs, expected_refs, "Wrong projection inventory")
         else:
+            if template.startswith("mica.") or template in _PROPERTIES:
+                require(
+                    enabled
+                    and template == "mica.collar.1"
+                    and c["kind"] == "CONTEXT"
+                    and origin["property"] == "Loom note"
+                    and c["raw_text"] == "Reed collar",
+                    "Unrecognized native projection",
+                )
             equal(refs, [origin["assertion_id"]], "Incorrect native reference")
         if rid := c["requirement_id"]:
             require(
@@ -225,11 +400,34 @@ def _bindings(order, cells, representatives):
             req = linked[rid]
             equal(req["scope"], c["subject_id"], "Wrong requirement subject")
             equal(sorted(req["source_assertion_ids"]), sorted(refs), "Changed requirement sources")
+            if projected:
+                equal(req.get("property_keys"), sorted(fields), "Different projection fields")
             consumed.append(rid)
+    equal(lines, _native_lines(cells), "Changed native clause or span")
     equal(sorted(consumed), sorted(linked), "Unbound requirement")
     equal(sorted(claims), sorted(assertions), "Unbound assertion")
-    # The agreement value is a domain decision. Check the input inventory
-    # independently so an omitted or noncurrent claim cannot change the metric.
+    return assertions
+
+
+def _agreement(claims):
+    """A missing cell supplies no vote. Compare typed states, including nested scalars."""
+    distinct = {
+        encode([a["value_state"], a["value"]]): (a["value_state"], a["value"])
+        for a in claims
+        if a["value_state"] != "MISSING"
+    }
+    if not distinct:
+        return "MISSING", None
+    if len(distinct) > 1:
+        return "CONFLICT", None
+    return next(iter(distinct.values()))
+
+
+def _bindings(order, cells, representatives):
+    assertions = _claims(order, cells, enabled=True)
+    reserved = {a["assertion_id"] for a in cells.values()}
+    snapshot = order["order_snapshot_id"]
+    conflicts = []
     groups = defaultdict(list)
     for ref, a in assertions.items():
         field = a["property"]
@@ -240,12 +438,34 @@ def _bindings(order, cells, representatives):
             groups[representatives.get(subject, subject), field].append(ref)
     for fact in order["facts"]:
         group = fact["subject_id"], fact["property"]
-        equal(
-            fact["fact_id"], _identifier("FACT", order["order_snapshot_id"], *group), "Wrong fact"
-        )
         require(group in groups, "Unexpected or repeated fact")
-        equal(sorted(fact["assertion_ids"]), sorted(groups.pop(group)), "Wrong fact inputs")
+        refs = groups.pop(group)
+        state, value = _agreement(assertions[ref] for ref in refs)
+        expected = dict(
+            fact_id=_identifier("FACT", snapshot, *group),
+            order_snapshot_id=snapshot,
+            subject_id=group[0],
+            property=group[1],
+            assertion_ids=sorted(refs),
+            value_state=state,
+            value=value,
+            resolution_method="CURRENT_ASSERTION_AGREEMENT",
+            review_state="UNREVIEWED",
+        )
+        equal(fact, expected, "Wrong fact inputs or typed agreement")
+        if state == "CONFLICT":
+            evidence = set(refs) | {b for ref in refs for b in assertions[ref]["source_block_ids"]}
+            conflicts.append(
+                _identifier("SOURCE_CONFLICT", snapshot, fact["fact_id"], sorted(evidence))
+            )
     require(not groups, "Missing native fact")
+    reported = [
+        i["issue_id"]
+        for i in order["issues"]
+        if i["code"] == "SOURCE_CONFLICT" and i["resolution_target"].startswith("FACT-")
+    ]
+    equal(sorted(reported), sorted(conflicts), "Missing or misdirected fact conflict")
+    require(set(conflicts) <= set(order["unresolved_items"]), "Unreported fact conflict")
     return assertions
 
 

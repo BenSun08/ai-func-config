@@ -24,6 +24,7 @@ from evals.runners.comparison import (
     require,
     signed,
 )
+from evals.runners.decision_sources import read_sources
 from evals.runners.experiment_report import RESOURCE_LIMITS, aggregate, markdown
 from evals.runners.freeze import KNOWLEDGE, SNAPSHOT, _cells, frozen, materialize
 from evals.runners.mandatory import verify_receipt
@@ -108,7 +109,9 @@ def inputs(split, folder, work, revision):
                 "parent-decision",
             }:
                 for address, (scope, value) in _cells(folder / f["path"], f).items():
-                    cells[address] = dict(scope=scope, text=key(str(value)), length=len(str(value)))
+                    cells[address] = dict(
+                        scope=scope, text=key(str(value)), length=len(str(value)), typed=key(value)
+                    )
         require(len(cells) == order["native_cells"], "Missing source readback")
         cases[name] = dict(
             software=revision,
@@ -118,6 +121,7 @@ def inputs(split, folder, work, revision):
             family=family,
             files={Path(k).name: v for k, v in order["documents"].items()},
             cells=cells,
+            sources=read_sources(folder, files, order["documents"]),
             library=library,
             freeze=SNAPSHOT,
             gold=pins["gold"],

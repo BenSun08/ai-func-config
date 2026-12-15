@@ -13,6 +13,35 @@ _STOP = _TABLE | {
 }
 
 
+_RETRIEVAL = {
+    "MISSING_ASSESSMENT_CONTEXT",
+    "PREPARATION_LIMIT_REACHED",
+    "INCOMPLETE_CANDIDATE_POOL",
+    "REPLAY_ONLY",
+}
+
+
+def _retrieval_rejections(receipt):
+    """Derive stops from the witnessed searches, independently of the reported disposition."""
+    trace = receipt["trace"]
+    confirmed = set(trace["confirmed_function_ids"])
+    # A complete confirmed family repairs a short row hit list. A tentative
+    # dependency packet alone does not confirm ownership of that row.
+    unresolved = any(
+        not q["search"]["complete"] and q.get("resolved_owner") not in confirmed
+        for q in trace["queries"]
+    ) or any(not s["complete"] for s in trace.get("explorations", {}).values())
+    rejected = []
+    if unresolved:
+        rejected.append(("MISSING_ASSESSMENT_CONTEXT", "preparation", ["unresolved-retrieval"]))
+    if receipt["pool"] is not None:
+        rejected.append(("REPLAY_ONLY", "pool", sorted(receipt["pool"])))
+    if receipt["missing"]:
+        rejected.append(("INCOMPLETE_CANDIDATE_POOL", "pool", sorted(receipt["missing"])))
+    # The registered preparation budget covers the entire frozen library.
+    return sorted(rejected)
+
+
 def _source_rejections(order):
     """A duplicate raw row cannot disappear behind a collapsed selection map."""
     rejected = []
@@ -70,7 +99,23 @@ def verify_disposition(receipt):
     source = receipt["source"]
     order, prep, plan, report = (source[k] for k in ("order", "preparation", "plan", "report"))
     snapshot = order["order_snapshot_id"]
+    blockers = [i for i in order["issues"] if i["severity"] == "BLOCKING"]
+    equal(order["unresolved_items"], [i["issue_id"] for i in blockers], "Lost unresolved source")
+    equal(
+        order.get("clarifications", []),
+        [
+            dict(
+                issue_id=i["issue_id"],
+                target=i["resolution_target"],
+                question=i["message"],
+                evidence_ids=i["evidence_ids"],
+            )
+            for i in blockers
+        ],
+        "Unbound clarification",
+    )
     raw = _source_rejections(order)
+    retrieval = _retrieval_rejections(receipt)
     prior = {}
     for layer in (order, prep, plan, report):
         issues = _indexed(layer["issues"], "issue_id")
@@ -97,6 +142,15 @@ def verify_disposition(receipt):
             raw,
             "Unaccounted original decision rows",
         )
+        equal(
+            sorted(
+                (i["code"], i["resolution_target"], i["evidence_ids"])
+                for i in layer["issues"]
+                if i["code"] in _RETRIEVAL
+            ),
+            [] if layer is order else retrieval,
+            "Unsubstantiated retrieval disposition",
+        )
         prior = issues
     demands = {a["function_id"]: a["demand_state"] for a in plan["assessments"]}
     for i in report["issues"]:
@@ -120,8 +174,6 @@ def verify_disposition(receipt):
         not (blocked or receipt["missing"]),
         "Unsupported preparation status",
     )
-    equal("INCOMPLETE_CANDIDATE_POOL" in codes, bool(receipt["missing"]), "Wrong pool disposition")
-    equal("REPLAY_ONLY" in codes, receipt["pool"] is not None, "Wrong replay disposition")
     search = plan["search"]
     if blocked:
         equal(

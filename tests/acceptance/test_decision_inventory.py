@@ -282,3 +282,200 @@ def test_active_dependencies_require_the_selected_parent_and_cited_fact(draft, c
     _reseal(record)
     with pytest.raises(ValueError):
         verify_observations(record)
+
+
+def test_complete_decision_cannot_replace_a_stopped_row_search(draft, development_bundle, tmp_path):
+    pins = inputs("development", development_bundle, tmp_path, software("b" * 40))["complete"]
+    ref = scoring_references("development")["complete"]
+    row, success = draft("complete", "row"), draft("complete", "function")
+    assert not measure(pins, row, "row", ref)["correct"]
+    assert measure(pins, success, "function", ref)["correct"]
+    trace = row["trace"]
+    assert (
+        sum(
+            not q["search"]["complete"]
+            and q.get("resolved_owner") not in trace["confirmed_function_ids"]
+            for q in trace["queries"]
+        )
+        == 4
+    )
+    # Keep the real row discovery, its shortlist, checks and costs. Change only
+    # the stopped outcome and the preparation fields needed to claim success.
+    src = success["source"]
+    prep = src["preparation"] = row["source"]["preparation"]
+    prep["completeness"].update(
+        complete=True, mandatory_sections_found=True, unsupported_regions=[]
+    )
+    prep["issues"] = []
+    success["policy"] = src["plan"]["discovery_policy"] = "row"
+    success["trace"], success["families"] = trace, row["families"]
+    for field in ("raw", "expanded", "checks", "checked"):
+        success["observed"][field] = row["observed"][field]
+    src["plan"]["search"]["searched_revision_ids"] = row["observed"]["checked"]
+    for obj in (src["plan"], src["decision"]["payload"]):
+        for a in obj["assessments"]:
+            a["candidate_revision_ids"] = row["families"].get(a["function_id"], [])
+    success["usage"] = row["usage"] | {"nodes": success["usage"]["nodes"]}
+    _seal_trace(success)
+    _reseal(success)
+    assert success["observed"]["approval_eligible"]
+    with pytest.raises(ValueError, match="retrieval"):
+        measure(pins, success, "row", ref)
+
+
+@pytest.mark.parametrize("arm", ["row", "fixed"])
+@pytest.mark.parametrize("change", ["extra", "reason", "target", "confirmed", "named"])
+def test_frontier_and_replay_require_their_own_blocker_evidence(draft, arm, change):
+    from evals.runners.disposition import verify_disposition
+    from evals.runners.records import _identifier
+
+    record = draft("complete", arm)
+    verify_disposition(record)
+    trace = record["trace"]
+    source = record["source"]
+    if change in {"confirmed", "named"}:
+        # Isolate the disposition check. The independent row checker verifies these
+        # fields against the released vocabulary and the search passes separately.
+        for q in trace["queries"]:
+            q["resolved_owner"] = trace["confirmed_function_ids"][0]
+        if change == "named":
+            trace["explorations"] = {"unmapped": {"complete": False}}
+            verify_disposition(record)
+            trace["explorations"]["unmapped"]["complete"] = True
+    else:
+        for layer in ("preparation", "plan", "report"):
+            [blocker] = [
+                i for i in source[layer]["issues"] if i["code"] == "MISSING_ASSESSMENT_CONTEXT"
+            ]
+            if change == "target":
+                blocker["resolution_target"] = "pool"
+            elif change == "reason":
+                blocker["evidence_ids"] = ["F-LEVEL"]
+            else:
+                blocker["evidence_ids"] = ["F-LEVEL", "unresolved-retrieval"]
+            code = blocker["code"]
+            blocker["issue_id"] = _identifier(
+                code, blocker["scope"], blocker["resolution_target"], blocker["evidence_ids"]
+            )
+    with pytest.raises(ValueError, match="retrieval"):
+        verify_disposition(record)
+
+
+@pytest.mark.parametrize("code", ["INCOMPLETE_CANDIDATE_POOL", "REPLAY_ONLY"])
+def test_fixed_replay_binds_all_missing_and_retained_revisions(draft, code):
+    from evals.runners.disposition import verify_disposition
+    from evals.runners.records import _identifier
+
+    record = draft("complete", "fixed")
+    verify_disposition(record)
+    for layer in ("preparation", "plan", "report"):
+        [i] = [i for i in record["source"][layer]["issues"] if i["code"] == code]
+        assert i["evidence_ids"]
+        i["evidence_ids"] = i["evidence_ids"][1:]
+        i["issue_id"] = _identifier(code, i["scope"], i["resolution_target"], i["evidence_ids"])
+    with pytest.raises(ValueError, match="retrieval"):
+        verify_disposition(record)
+
+
+@pytest.mark.parametrize(
+    ("name", "count", "visits"),
+    [
+        ("M39-r1", 3, 3),
+        ("M39-r1", 2, 2),
+        ("E01", 1, 9999),
+        ("E01", 1, 3),
+        ("E01", 1, True),
+        ("M36-r1", 1, 1),
+        ("M40-r1", 1, 80),
+    ],
+)
+def test_automatic_search_counts_have_witnesses_in_the_assessments(draft, name, count, visits):
+    data = draft(name)
+    plan = data["source"]["plan"]
+    assert (plan["best_plan_count"], plan["search"]["nodes_visited"]) != (count, visits)
+    plan["best_plan_count"] = count
+    plan["preference_optimal"] = bool(count)
+    plan["search"]["nodes_visited"] = data["usage"]["nodes"] = visits
+    _reseal(data)
+    with pytest.raises(ValueError):
+        verify_observations(data)
+
+
+@pytest.mark.parametrize(
+    "change", ["ambiguous", "template", "duplicate", "open", "question", "evidence", "target"]
+)
+def test_every_rejection_and_participating_connection_preserves_the_justification(draft, change):
+    from evals.runners.records import _identifier
+    from tests.acceptance.test_capture_origin import _seal_order
+
+    if change == "ambiguous":
+        data = draft("M39-r1")
+        source = data["source"]
+        for layer in (source["plan"], source["decision"]["payload"], source["report"]):
+            [issue] = [i for i in layer["issues"] if i["code"] == "AMBIGUOUS_CHOICE"]
+            before, refs = issue["issue_id"], issue["evidence_ids"]
+            assert len(refs) == 3
+            issue["evidence_ids"] = []
+            after = issue["issue_id"] = _identifier(
+                issue["code"], issue["scope"], issue["resolution_target"], []
+            )
+        data["targets"][after] = data["targets"].pop(before)
+        report = source["report"]
+        report["evidence_ids"] = sorted(set(report["evidence_ids"]) - set(refs))
+        _reseal(data)
+    elif change in {"template", "duplicate"}:
+        data = draft("M40-r1")
+        [edge] = [
+            e for e in data["source"]["plan"]["dependency_edges"] if e["origin"] == "COMPOSITION"
+        ]
+        assert edge["evidence_ids"] == ["RELAY.1"]
+        edge["evidence_ids"] = [] if change == "template" else ["RELAY.1", "RELAY.1"]
+        _reseal(data)
+    else:
+        data = draft("E19")
+        order = data["source"]["order"]
+        if change == "open":
+            assert order["unresolved_items"]
+            order["unresolved_items"] = []
+        else:
+            [question] = order["clarifications"]
+            question[
+                {"question": "question", "evidence": "evidence_ids", "target": "target"}[change]
+            ] = [] if change == "evidence" else "other"
+        _seal_order(data)
+    with pytest.raises(ValueError):
+        verify_observations(data)
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "rule_scope",
+        "rule_as_of",
+        "language_profile",
+        "baselines",
+        "signal_ids",
+        "reviewer",
+        "policy",
+    ],
+)
+def test_resealed_order_cannot_change_the_registered_mica_context(draft, field):
+    from tests.acceptance.test_capture_origin import _seal_order
+
+    data = draft("M42-r2")
+    order = data["source"]["order"]
+    if field == "reviewer":
+        order["registry"]["aliases"][0]["reviewer"] = "different"
+    elif field == "policy":
+        order["registry"]["completeness_policies"][-1]["source_ref"] = "new"
+    else:
+        order["context"][field] = {
+            "rule_scope": "elsewhere",
+            "rule_as_of": "2031-02-13",
+            "language_profile": "other",
+            "baselines": ["added"],
+            "signal_ids": ["new"],
+        }[field]
+    _seal_order(data)
+    with pytest.raises(ValueError):
+        verify_observations(data)

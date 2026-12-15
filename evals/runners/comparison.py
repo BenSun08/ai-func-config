@@ -2,7 +2,9 @@
 
 from collections import Counter, defaultdict
 
+from evals.runners.decision_sources import verify_sources
 from evals.runners.judge import observe
+from evals.runners.native_evidence import verify_scalars
 from evals.runners.observations import (
     checksum,
     equal,
@@ -254,6 +256,7 @@ def measure(pins, receipt, arm, ref):
         row_hit_hash=key(trace["queries"]),
     )
     equal({k: receipt[k] for k in common}, common, f"Uncontrolled factor on {arm}")
+    verify_sources(pins, receipt)
     for k in ("order_hash", "preparation_hash", "plan_hash", "decision_hash", "report_hash"):
         require(checksum(receipt[k]), f"Malformed {k}")
     require(
@@ -304,6 +307,7 @@ def measure(pins, receipt, arm, ref):
         )
     require("advice" not in receipt, "Unregistered model run")
     _trace_sources(receipt)
+    verify_scalars(receipt, pins["cells"])
     verify_observations(receipt)
     _resources(receipt)
     _evidence(obs, pins["cells"])

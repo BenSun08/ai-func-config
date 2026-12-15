@@ -1141,6 +1141,13 @@ and search priorities. A digest alone can establish the identity of a
 record without establishing the validity of what was measured. See
 [measurement checks](evaluation-protocol.md#what-an-observation-must-establish).
 
+Each order's measurement pins include `cells` with typed and displayed
+digests and `sources` with original roles, versions and decision tables.
+The table records use ordered rows and preserve the parent metadata.
+Read the original files before examining application output. A revised
+parser report cannot change the identity or type of an input.
+See the [frozen profile and search bounds](evaluation-protocol.md#what-an-observation-must-establish).
+
 The first automatic revision has no parent or human edit. The recorded
 preference must match the selected member of that function's actual
 assessed set. Check potential dependency packets even when no active

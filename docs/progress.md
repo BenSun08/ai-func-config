@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Recheck IR01–09 independently. Integrate the prerequisite application fixes and retest the combined versions before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IRR01–06 checked locally. Require fresh independent review, integrate earlier application fixes and check the combined observation contract before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -3288,6 +3288,97 @@ focused and affected commands passed 221 and 306 cases respectively. The author 
 review of the cumulative candidate and repeat development with the
 approved upstream changes. The registration, validation and held-out
 evaluation remain pending.
+
+### T15.2 · Verify the original workbooks and search limits
+
+2026-12-16. The [cumulative review of 1635ad2](reviews/findings.md#t152--cross-check-the-source-and-search-at-1635ad2)
+returned CHANGES_REQUESTED. The reviewer independently enumerated
+the complete development experiment. Its untouched results agreed
+with the prior implementation. A new first seal also accepted six
+orders with contradictory observations. The original pin detected a
+later replacement, but it could not detect an invalid first result.
+
+In an isolated copy I reproduced the row disposition error, then
+independently changed a native value and a projection on complete,
+the ambiguity evidence and leaf count on M39, the connection edge
+on M40, the context on M42, the unresolved inventory on E19 and the
+visit count on E01. All eight additional changes were accepted.
+The new permanent search checks first failed 13 of 13 and the
+second group failed 19 of 21. Checking clarifications initially
+rejected genuine orders with an omitted empty list. After handling
+that encoding, all 21 passed and all 98 development captures were
+again readable. The two isolated implementation reviews used these
+same original workbooks for typed values and special decision
+tables. The independent typed controls went from 25 failures and one
+pass to 30 passes, with 218 related passes. The table work first
+failed on the three reader substitutions, then passed 21 checks
+and a further 23 related checks.
+
+I inspected both changes, combined their source checks and repeated
+the complete archive experiment in a temporary directory. These
+local diagnostic scripts are outside the tracked application.
+
+```sh
+cd "$work/t15-frontier"
+export PYTHONPATH="$PWD/src:$PWD:$work/reviews/t15_ir_review"
+p="$repo/.venv/bin/python"
+$p -Bu -P trial.py
+$p -Bu -P trial2.py
+$p -Bu -P archive_controls.py attempt2
+```
+
+The original development manifest remained
+`4bba23f1ec8bc9a15ccd704c48351996ae0f20e2956ee37634de97f86275c26b`.
+All 14 per-order records and the aggregate were identical on
+readback. The reconstructed measurement manifest was
+`9ea987f96ccef33c9f2f795a6c4fcb72347a55ec55a69ed17c3f0311661ecbd2`.
+All eight substitutions and three faulty reader runs failed,
+including an omitted submission row on M38 and altered parent
+metadata on M42. With the six orders changed together, the new
+first measurement recorded six errors, produced no summary and
+failed even against its own new digest. None of these previews
+is a release measurement.
+
+The combined scratch run passed 303 and failed one test that
+removed an issue but left a clarification referring to it. The
+checker correctly rejected that change earlier than this test
+expected. Keep the separate unbound-clarification check. Remove
+only the relevant clarification in the fact-conflict probe so it
+reaches the intended check even when several questions exist.
+
+Repeated the following from the linked evaluation worktree at
+`1635ad2`, with the nine files compared to the reviewed copy.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_decision_inventory.py \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_row_proofs.py \
+  tests/acceptance/test_native_values.py \
+  tests/acceptance/test_decision_sources.py -q --tb=short
+uv run --offline --frozen pytest \
+  tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_m1_pipeline.py \
+  tests/acceptance/test_knowledge_ablations.py \
+  tests/acceptance/test_anchor_integrity.py \
+  tests/acceptance/test_interlock.py \
+  tests/unit/test_retrieval.py \
+  tests/integration/test_model_comparison_report.py -q --tb=short
+```
+
+The first linked run passed 305 tests. One fixture still assumed a
+single clarification. Select the answer by the issue ID. On the
+final files Ruff passed and 256 files matched the formatter. The
+focused and related suites each passed 306 tests.
+
+Next obtain a new independent review of the complete comparison
+feature. Then integrate the prerequisite application versions and
+recheck the combined controls before registering any experiment.
+Validation, test and the M4 advice experiment remain unopened.
 
 ## Historical record through T07 implementation
 

@@ -419,6 +419,28 @@ In each arm cross-check the following before computing a grade.
 | Decision | Match the complete function inventory, candidate lists, disposition, questions, preferences and selected map. The automatic revision starts at generation zero with no parent. Verify issue scope, identity, evidence, propagation, stopped searches and the independent approval disposition. |
 | Assembly | Use the participant allocations to join a current interface assertion to the logic labels covered by that participant. Keep this directed relation distinct from physical device identity. Reject missing, reversed and repeated pairs. |
 
+The source readback retains the scalar digest before conversion to
+display text. A numeric zero and text `0` have different receipts.
+For the two decision tables compare the ordered rows, including
+repetitions, with the workbook bytes. Bind the historical metadata
+even when it has no effect on the current choice. No historical
+selection supplies an extra decision slot.
+
+The run uses the Mica scope on 2026-01-01, no prior baseline or
+supplemental signal list and the reviewed v1 registry (twenty aliases
+and five fit policies). Its canonical SHA-256 is
+`2ae26702f8c1f3e6c51769243bf8d46940d494945aeb279855016fea69478340`.
+Changing a clause under the vocabulary control cannot alter the typed
+value in the common input. Reconcile claims with the literal fields
+of that vocabulary before grouping the current facts.
+
+A truncated row can be covered by its confirmed, complete family.
+An unknown owner or a truncated named exploration still requires the
+retrieval stop. Verify the exact evidence for that stop and for each
+fixed-pool omission. Check the number of visited prefixes and optimal
+leaves against the eligible alternatives. These are conservative bounds.
+They do not time the planner or claim to prove optimality on a new catalog.
+
 The observer implements the frozen catalog's ordinary requirement forms,
 direct Boolean composition ports and dependency actions. Extending the
 catalog or changing deterministic question text requires an explicit
