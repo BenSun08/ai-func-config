@@ -1,5 +1,25 @@
 # Implementation decisions
 
+## Earlier gate audit · Native workbook policy v3 — 2026-12-15
+
+Two different representations need separate treatment. If a source can
+be located and read but its display is ambiguous, retain the observation
+and its native address in an unresolved draft. If the package has
+competing worksheets, formula owners or cell payloads, the reader cannot
+provide a faithful source ledger. Fail intake with a typed error.
+Inspect styles and ranges without evaluating formulas, applying a
+conditional expression or following a hyperlink. A display warning is
+a conservative review requirement. It does not predict a particular
+spreadsheet application's rendering.
+
+Advance the package admission policy while keeping the value parser
+stable for unchanged, unambiguous documents. Worker versions include
+both. Existing approvals and their idempotency keys retain their original
+meaning. Stale work cannot commit, and a first signature must satisfy the
+current policy against the original bytes. Use a corrected file to
+start a replacement generation. For authoring workbooks apply the same
+native style checks before creating a new knowledge release.
+
 ## Earlier gate audit · Whole-order source actions — 2026-12-15
 
 Separate manual results can each describe a valid bench observation and

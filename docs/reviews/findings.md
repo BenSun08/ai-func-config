@@ -166,6 +166,29 @@ approval. Full independent recheck pending. Two hardware revisions of
 one endpoint were raised as a risk only. The supplied revision is part
 of the binding identity. No precedence between revisions is inferred.
 
+### EG-06 · Visibility, worksheet inventory and native formulas
+
+Independent inspection of `8935b72..02c58ab` found new defects before
+interruption. No approval was recorded. Recovered the reviewer's 26
+synthetic probes from the original test inputs. The integrating author
+reproduced 16 failures and ten controls on the unchanged parser. In
+the five negative HTTP trials below the preview was complete, the
+run succeeded and the signature returned 200 with a committed approval.
+
+| ID | Confirmed trigger and effect | Required correction and regression |
+| --- | --- | --- |
+| W1 P1 | `ingest/xlsx_native.py:135–161,359–365` accepted `;;;`, a literal replacement for the text or repeated strike flags ending in false. | Inspect the original number format, cell and base styles and every strike declaration. Keep a blocked draft, reject first signatures and retain existing receipts. |
+| W2 P1 | `ingest/xlsx_native.py:183–216` read only the first Office 2010 conditional range. A later range covered the signed statement. | Include all target lists and both native differential style forms. Exercise the exact target and an unused range. |
+| W3 P1 | `ingest/xlsx_parser.py:125–128` dropped a declared worksheet whose target part was missing, including a synthetic restriction. | Check declarations, relationship IDs, types, unique targets and presence before projection. Reject ambiguous uploads without advancing the generation. |
+| W4 P2 | `ingest/xlsx_parser.py:165–192,426–451` accepted overwritten and unbound shared formulas, intersecting arrays and misplaced anchors. One malformed master raised a raw tokenizer error. The library accepted a date prefix with trailing text. | Validate formula membership, ownership and complete date forms on original bytes. Keep valid caches distinct. Reject unreadable sources with a typed error. |
+| W5 P2 | `ingest/xlsx_parser.py:179` discarded the union of sparse hyperlink bounds. The dense grid exceeded a 100-cell budget unnoticed. | Charge the full rectangle. Test both grid modes at and beyond the inclusive limit. |
+| W6 P2 | Follow-up on the proposed W1 fix accepted optional numeric zero sections and worksheet views that suppress zero. The W3 fix accepted competing sheet lists and duplicate main workbook declarations. | Require a visible zero position or flag the style. Preserve Boolean false and text zero. Inspect the raw inventory before the library picks a declaration. |
+
+W1–6 locally verified on the patch following `760642d`. The recorded
+HTTP controls, parser and knowledge checks, UI diagnostics and
+upgrades from both former policies are in the [verification record](../progress.md#eg-06-w16--integrated-regression-on-760642d-plus-the-candidate).
+Independent cumulative review pending.
+
 ## T07 · Retrieval
 
 Independent read-only review of `e9c0a3d..7e6fbbc` on 2026-12-15. The candidate

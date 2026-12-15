@@ -130,16 +130,25 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v2` runs before editable
-worksheet decoding. Coordinates, cell payloads and referenced text
-must each have one interpretation. Duplicate cells, mismatched rows,
-overlapping merges that lose values and altered shared or inline text
-are rejected. A formula and its optional cache remain distinct.
+The native package check `xlsx-package-v3` runs before editable
+worksheet decoding. Require a single workbook and worksheet list.
+For orders, verify each declared sheet, its unique relationship and
+target. Reject duplicate cells, mismatched rows, merges that lose
+values, altered shared or inline text and partially decoded dates.
+Validate each formula anchor and its owned cells. Shared groups need
+a single master and the declared followers. Array and table outputs
+cannot overlap another formula. A formula and its optional cache remain
+distinct. Hyperlink work includes the combined bounds of distant links.
+
 The Mica title must be a literal string matching the declared revision
 and role. Inspect default, row and column visibility, including zero
-sizes, and potential conditional strikes before library projection.
-Conditional ranges are intersected with the bounded worksheet grid.
-No expression is evaluated.
+sizes, and the original style references. Possible strikes, obscured
+number or text formats, and numeric zeros suppressed by a sheet view
+require review. A custom number format must supply value placeholders.
+A numeric section for zero containing only optional positions can
+appear blank. Examine all conditional target lists on the bounded grid
+without evaluating expressions. Authoring workbooks also use these
+style and zero-visibility checks.
 
 Ordinary order sheets retain obscured evidence as `UNRESOLVED` with
 a blocking issue. Visibility can invalidate a heading or the preamble

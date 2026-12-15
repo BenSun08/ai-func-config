@@ -5,17 +5,19 @@ from copy import deepcopy
 
 import pytest
 from lxml import etree
+from openpyxl.xml.constants import REL_NS
 
 from busconfig.ingest.file_guard import ArchiveGuardError
 from busconfig.orders.native import inspect_order_sources
 from busconfig.workflow import jobs
 from tests.http_cases import create, upload_items
+from tests.integration.test_native_format import _mark
 from tests.integration.test_native_order_markers import NS, _cell, _edit, _stored
 from tests.integration.test_xlsx_parser import source_for
 
 
 def test_run_version_separates_order_marker_policy_from_legacy_value_identity():
-    assert jobs.execution_version().endswith("/xlsx-package-v2/xlsx-values-v2")
+    assert jobs.execution_version().endswith("/xlsx-package-v3/xlsx-values-v2")
 
 
 def test_error_typed_revision_cannot_pin_an_order_even_if_the_text_matches(tmp_path, release):
@@ -40,11 +42,37 @@ def altered_form(bundle, tmp_path, defect):
     }.get(defect, ("complete", "logic", 1))
     form = upload_items(bundle, folder)
     path = tmp_path / "sample.xlsx"
-    with _edit(path, bundle / "orders" / folder / f"{role}.xlsx", number) as (root, _):
+    with _edit(path, bundle / "orders" / folder / f"{role}.xlsx", number) as (root, parts):
         cell = _cell(root, "B2" if role != "logic" else "B4")
         if defect == "duplicate":
             cell.addnext(deepcopy(cell))
             cell.find(f"{NS}is/{NS}t").text = "Unresolved control"
+        elif defect == "missing-sheet":
+            book = etree.fromstring(parts["xl/workbook.xml"])
+            sheets = book.find(NS + "sheets")
+            other = deepcopy(sheets[0])
+            other.set("name", "supplement")
+            other.set("sheetId", "20")
+            other.set(f"{{{REL_NS}}}id", "rId20")
+            sheets.append(other)
+            key = "xl/_rels/workbook.xml.rels"
+            rels = etree.fromstring(parts[key])
+            etree.SubElement(
+                rels,
+                rels[0].tag,
+                Type=f"{REL_NS}/worksheet",
+                Id="rId20",
+                Target="worksheets/missing.xml",
+            )
+            parts[key] = etree.tostring(rels)
+            parts["xl/workbook.xml"] = etree.tostring(book)
+        elif defect == "no-master":
+            cell[:] = []
+            cell.set("t", "n")
+            etree.SubElement(cell, NS + "f", t="shared", si="2")
+            etree.SubElement(cell, NS + "v").text = "1"
+        elif defect in {"hide", "literal", "double-strike", "x14-strike"}:
+            _mark(root, parts, "strike" if defect == "double-strike" else defect, "B4")
         elif defect == "strike":
             block = etree.SubElement(root, NS + "conditionalFormatting", sqref="B4")
             rule = etree.SubElement(block, NS + "cfRule", type="expression", priority="1")
@@ -62,7 +90,9 @@ def altered_form(bundle, tmp_path, defect):
     return form
 
 
-@pytest.mark.parametrize("defect", ["submission", "history", "duplicate"])
+@pytest.mark.parametrize(
+    "defect", ["submission", "history", "duplicate", "missing-sheet", "no-master"]
+)
 def test_unreadable_selection_or_ambiguous_value_cannot_advance_the_generation(
     site, native_bundle, release, tmp_path, defect
 ):
@@ -79,7 +109,9 @@ def test_unreadable_selection_or_ambiguous_value_cannot_advance_the_generation(
     assert site.request("POST", path, 201, key="incoming", **clean)["input_generation"] == 1
 
 
-@pytest.mark.parametrize("defect", ["hidden", "strike"])
+@pytest.mark.parametrize(
+    "defect", ["hidden", "strike", "hide", "literal", "double-strike", "x14-strike"]
+)
 def test_obscured_source_is_retained_only_as_a_blocked_draft(
     site, native_bundle, release, tmp_path, defect
 ):

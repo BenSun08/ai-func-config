@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-01 R2–5 verified at 4d4a666 and R1 at d483d3e. R6 verified locally. Complete EG-06 repairs before EG-05, full rechecks and local integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-06 W1–6 locally verified. Obtain review and resolve EG-01 C01–04 at 760642d. Check EG-05 and integration before freezing. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -589,6 +589,96 @@ including denial and absence of an approval. The final regression
 passed all 397 checks in 78.00 s. Ruff, formatting, whitespace,
 M1 outputs and all three M2 capture checks passed. Next request
 cumulative review over `a8ca331` and finish the EG-06 repairs.
+
+### EG-06 W1–6 · Native formatting, worksheet inventory and formula ownership
+
+See [the original probes and dispositions](reviews/findings.md#eg-06--visibility-worksheet-inventory-and-native-formulas).
+Original review base `8935b72`, first candidate `02c58ab`. Recovered the
+26-case probe and the three-file style and formula patches in separate
+scratch archives. All six patch files matched their original SHA-256
+digests. The pre-repair run on the retained order reader had 16 failures
+and 10 passes, including five unexpected persisted approvals. This also
+reproduced after the host restart. Two independent sets of focused tests
+failed 27/33 and 47/53 on the uncorrected code. Running them together
+on the current branch reproduced 74 failures and 12 passes.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_native_format.py tests/integration/test_native_formulas.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_format.py -q --tb=short -k 'zero_hidden or normal_numbers'
+uv run --offline --frozen pytest tests/integration/test_native_format.py tests/integration/test_native_formulas.py -q --tb=short -k 'duplicate-list or duplicate-workbook or view_may'
+soffice -env:UserInstallation=file://$PWD/office --headless --convert-to pdf --outdir . values.xlsx
+pdftoppm -scale-to 920 -singlefile -png values.pdf rendered
+```
+
+The first combined correction passed 86 checks in the scratch archive.
+In a synthetic Calc rendering the same stored string appeared as a
+different identifier, and `#`, `?` and `@` in the zero section
+could leave zero blank. A mandatory zero remained visible. Thirteen
+of 24 additional format checks failed, then all passed. The sheet-view
+flag is separately declared by the workbook. It is conservative to
+flag numeric zero even when a printed PDF still shows the number.
+The four missing controls for view flags and competing main or sheet
+lists failed, then all seven passed. The isolated candidate passed
+115 focused and 645 related checks. Six new HTTP cases and five
+upgrades from v2 passed there. Next run the same checks after integrating
+the two patches with the final EG-01 changes, plus v1 upgrades and
+the original 26-case review probe. The release splits remain sealed.
+
+### EG-06 W1–6 · Integrated regression on 760642d plus the candidate
+
+Used the dedicated loopback PostgreSQL 16.16 service, separate test
+schemas, the system Chrome and a private scratch directory `$work`.
+The earlier service was rebuilt locally after a restart. Its first
+replacement failed to initialize because a bind-mounted SQL file was
+not readable by PostgreSQL. Recreated the disposable Compose project
+with readable SQL and private credentials. Migration applied all six
+versions and recognized all six on repeat.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_native_format.py tests/integration/test_native_formulas.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_formulas.py tests/integration/test_native_format.py tests/integration/test_native_order_markers.py tests/unit/test_knowledge_visibility.py tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py tests/integration/test_knowledge_release.py tests/integration/test_xlsx_parser.py tests/integration/test_native_profiles.py tests/integration/test_native_demo.py tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py -q --tb=short
+PYTHONPATH="$PWD/src:$PWD" uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest $work/egr6-probes/test_eg06_review.py -q -s --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_order_policy.py tests/integration/test_workbook_policy.py tests/integration/test_reader_upgrade.py tests/integration/test_native_profiles_http.py tests/integration/test_worker_versions.py tests/browser/test_workbook_policy_ui.py tests/browser/test_native_profiles_ui.py tests/browser/test_knowledge_diagnostics.py -q --tb=short
+export BUSCONFIG_UI_EVIDENCE_DIR="$work/eg06-ui-final"
+uv run --offline --frozen pytest tests/browser/test_workbook_policy_ui.py tests/browser/test_knowledge_diagnostics.py tests/browser/test_native_profiles_ui.py -q --tb=short
+PYTHONPATH="$PWD/src:$PWD" uv run --offline --frozen python -B "$work/v1-v3.py"
+PYTHONPATH="$PWD/src:$PWD" uv run --offline --frozen python -B "$work/v2-v3.py"
+uv run --offline --frozen python -m scripts.check_artifacts && uv run --offline --frozen busconfig knowledge compile --input tests/fixtures/anchors/knowledge --output $work/eg06-reference-v3 --publish && (cd $work/eg06-reference-v3 && shasum -a 256 -c snapshot.sha256) && for f in snapshot.json snapshot.sha256 issues.json; do cmp $work/eg06-reference-v3/$f docs/examples/mica-knowledge/$f || exit 1; done
+node --input-type=module --check < src/busconfig/ui/assets/app.js
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check . && git diff --check
+```
+
+115 focused checks and 645 related checks passed. The openpyxl
+warnings about extension removal are expected. The native reader
+checks these declarations before relying on a library projection.
+All 26 independent synthetic probes passed on the corrected code.
+The hidden, literal, repeated-strike and extended conditional formats
+now retain a blocked draft. A missing declared sheet fails intake.
+An ordinary workbook signed successfully.
+
+Ten cross-version trials used temporary scripts and separate source
+archives at `8935b72` and `d483d3e` against the same private schema
+within each trial. Old previews and committed signatures replayed.
+First signatures on the changed strike and literal-format sources
+failed with `WORKBOOK_POLICY_CHANGED`. Both unfinished stages rejected
+the old worker version. New runs rejected ambiguous documents or
+exposed hidden evidence. Clean originals and replacements succeeded.
+
+The three browser assertions for the additional diagnostics failed
+before the message change and passed in isolation after it. On the
+integrated tree all 16 affected browser tests passed. Inspected the
+narrow-screen knowledge diagnostic for `Rules!O2`, including its
+corrective text and source identifier. The checked CLI examples, M1/M2
+artifact replay, snapshot digest and byte comparisons for the three
+published knowledge files passed. JavaScript syntax, lint, formatting
+and whitespace checks passed. The combined PostgreSQL,
+upgrade and browser run passed 54 tests with two expected warnings.
+The separate 16-test rerun includes the revised messages.
+
+Next submit the cumulative reader for independent review. EG-01
+re-review raised fresh issues at `760642d`. I reproduced the signed
+connection exclusion and the manual override at that revision.
+Track these separately while the release evaluation remains sealed.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

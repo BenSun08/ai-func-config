@@ -61,7 +61,7 @@
         <p class="note">工作簿读取版本已更新。{% if editor %}请重新上传全部订单工作簿，再运行并核对结果。{% else %}请联系资料编辑员或审核员重新上传全部订单工作簿并运行。{% endif %}</p>
         <p><a href="/app/orders/{{ d.order_id|part }}/sources">核对工作簿</a></p>
       {% elif d.source_problem == 'WORKBOOK_POLICY_CHANGED' %}
-        <p class="note">原工作簿未通过当前检查。{% if editor %}请核对文件类型、重复单元格、隐藏内容和删除线，更新 .xlsx 后重新运行。{% else %}请联系资料编辑员或审核员更换工作簿并重新运行。{% endif %}</p>
+        <p class="note">原工作簿未通过当前检查。{% if editor %}请核对文件类型、重复单元格、隐藏内容和删除线。再检查工作表、公式范围和显示格式，更新 .xlsx 后重新运行。{% else %}请联系资料编辑员或审核员更换工作簿并重新运行。{% endif %}</p>
         <p><a href="/app/orders/{{ d.order_id|part }}/sources">核对工作簿</a></p>
       {% elif d.source_problem %}
         <p class="note">暂时无法验证原件。请联系管理员恢复原件后刷新页面。<br><code>{{ d.source_problem }}</code></p>

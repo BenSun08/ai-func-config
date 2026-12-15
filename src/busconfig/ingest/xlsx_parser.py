@@ -2,7 +2,7 @@
 
 import math
 from collections import Counter, defaultdict
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -13,11 +13,13 @@ import yaml
 from lxml import etree
 from openpyxl import load_workbook
 from openpyxl.cell.rich_text import CellRichText
+from openpyxl.packaging.relationship import get_dependents, get_rels_path
 from openpyxl.reader.excel import ExcelReader
 from openpyxl.utils import coordinate_to_tuple, get_column_letter
+from openpyxl.utils.datetime import ISO_DURATION, ISO_REGEX
 from openpyxl.worksheet.cell_range import CellRange
 from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
-from openpyxl.xml.constants import SHEET_MAIN_NS, XLSM, XLSX, XLTM, XLTX
+from openpyxl.xml.constants import REL_NS, SHEET_MAIN_NS, XLSM, XLSX, XLTM, XLTX
 
 from busconfig.domain.contracts import (
     ArchiveLimits,
@@ -36,13 +38,14 @@ from busconfig.domain.contracts import (
 from busconfig.domain.invariants import source_block_id, validate_source_ids
 from busconfig.domain.serialization import canonical_hash
 from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
+from busconfig.ingest.xlsx_formulas import FormulaCells
 from busconfig.ingest.xlsx_native import OrderMarkers
 
 _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # A stricter intake rule changes which bytes may proceed even when the
 # extracted values for accepted documents do not change.
-PACKAGE_VERSION = "xlsx-package-v2"
+PACKAGE_VERSION = "xlsx-package-v3"
 
 
 class _UniqueProfileLoader(yaml.SafeLoader):
@@ -70,23 +73,15 @@ def _read_package(reader: ExcelReader, limits: ArchiveLimits) -> None:
     # templates and macro workbooks, and raises IOError for other OOXML packages.
     package = reader.package
     declared = {p.ContentType for p in (*package.Override, *package.Default)}
-    if XLSX not in declared or declared.intersection({XLSM, XLTM, XLTX}):
+    main_count = sum(p.ContentType == XLSX for p in (*package.Override, *package.Default))
+    if main_count != 1 or declared.intersection({XLSM, XLTM, XLTX}):
         raise ArchiveGuardError("INVALID_XLSX", limits)
 
 
-def _order_sheets(data, limits, *, dense_rows=False, require_visible=False):
+@contextmanager
+def _decode_errors(limits, member=None):
     try:
-        check_worksheet_work(data, limits, dense_rows=dense_rows, order=True)
-        reader = ExcelReader(BytesIO(data), read_only=True, keep_links=False)
-        with reader.archive:
-            reader.read()
-            markers = OrderMarkers.from_reader(reader, limits)
-            sheets = {}
-            for sheet in reader.wb.worksheets:
-                if sheet.title in sheets:
-                    raise ValueError("duplicate sheet")
-                sheets[sheet.title] = markers.inspect(sheet, require_visible=require_visible)
-            return sheets
+        yield
     except ArchiveGuardError:
         raise
     except (
@@ -99,7 +94,22 @@ def _order_sheets(data, limits, *, dense_rows=False, require_visible=False):
         IndexError,
         OverflowError,
     ) as exc:
-        raise ArchiveGuardError("INVALID_XLSX", limits) from exc
+        raise ArchiveGuardError("INVALID_XLSX", limits, member) from exc
+
+
+def _order_sheets(data, limits, *, dense_rows=False, require_visible=False):
+    with _decode_errors(limits):
+        owners = _preflight(data, limits, dense_rows=dense_rows, order=True)
+        reader = ExcelReader(BytesIO(data), read_only=True, keep_links=False)
+        with reader.archive:
+            reader.read()
+            markers = OrderMarkers.from_reader(reader, limits)
+            sheets = {}
+            for sheet in reader.wb.worksheets:
+                if sheet.title in sheets:
+                    raise ValueError("duplicate sheet")
+                sheets[sheet.title] = markers.inspect(sheet, require_visible=require_visible)
+            return sheets, owners
 
 
 def check_stored_workbook(
@@ -117,27 +127,89 @@ def check_worksheet_work(
     data: bytes, limits: ArchiveLimits, *, dense_rows=False, order=False
 ) -> None:
     """Bound native decoding and sparse-grid work before loading any worksheet."""
+    with _decode_errors(limits):
+        _preflight(data, limits, dense_rows=dense_rows, order=order)
+
+
+def _worksheet_parts(reader, limits, order):
+    workbook = reader.parser.workbook_part_name
+    # The decoder keeps only one list when the workbook declares several.
+    document = etree.fromstring(
+        reader.archive.read(workbook),
+        parser=etree.XMLParser(resolve_entities=False, no_network=True),
+    )
+    tables = document.findall(f"{{{SHEET_MAIN_NS}}}sheets")
+    if len(tables) != 1 or len(tables[0].findall(f"{{{SHEET_MAIN_NS}}}sheet")) != len(
+        reader.parser.sheets
+    ):
+        raise ArchiveGuardError("INVALID_XLSX", limits, workbook)
+    if not order:
+        for sheet, relation in reader.parser.find_sheets():
+            if "chartsheet" not in relation.Type and relation.target in reader.valid_files:
+                yield sheet, relation.target
+        return
+
+    # find_sheets skips missing IDs, read_worksheets skips missing parts, and a
+    # relationship dictionary hides duplicate IDs. Check the native list first.
+    rels = get_dependents(reader.archive, get_rels_path(workbook))
+    by_id = rels.to_dict()
+    if not reader.parser.sheets or len(rels) != len(by_id):
+        raise ArchiveGuardError("INVALID_XLSX", limits, workbook)
+    names, numbers, targets = set(), set(), set()
+    for sheet in reader.parser.sheets:
+        relation = by_id.get(sheet.id)
+        if (
+            not sheet.id
+            or not sheet.name
+            or sheet.name.lower() in names
+            or sheet.sheetId in numbers
+            or relation is None
+            or relation.TargetMode == "External"
+            or relation.Type not in {f"{REL_NS}/worksheet", f"{REL_NS}/chartsheet"}
+        ):
+            raise ArchiveGuardError("INVALID_XLSX", limits, workbook)
+        target = relation.target
+        if target in targets or target not in reader.valid_files:
+            raise ArchiveGuardError("INVALID_XLSX", limits, target)
+        names.add(sheet.name.lower())
+        numbers.add(sheet.sheetId)
+        targets.add(target)
+        if relation.Type == f"{REL_NS}/worksheet":
+            yield sheet, target
+
+
+def _complete_date(raw):
+    # openpyxl accepts a prefix and an optional separator even with no time.
+    if not raw.isascii():
+        return False
+    if match := ISO_REGEX.fullmatch(raw):
+        return bool(match["date"] and match["time"]) == ("T" in raw)
+    return ISO_DURATION.fullmatch(raw) is not None
+
+
+def _preflight(data, limits, *, dense_rows, order):
+    owners = {}
     reader = ExcelReader(BytesIO(data), read_only=True, keep_links=False)
     with reader.archive as archive:
         _read_package(reader, limits)
         reader.read_workbook()
         work = 0
-        for _, relation in reader.parser.find_sheets():
-            target = relation.target
-            if "chartsheet" in relation.Type or target not in reader.valid_files:
-                continue
+        for sheet, target in _worksheet_parts(reader, limits, order):
+            formulas = FormulaCells()
             rows = set()
             columns = set()
             link_bounds = None
             sheet_ns = f"{{{SHEET_MAIN_NS}}}"
             row_index = column_index = last_row = 0
-            with archive.open(target) as stream:
+            with _decode_errors(limits, target), archive.open(target) as stream:
                 elements = etree.iterparse(
                     stream, events=("start", "end"), resolve_entities=False, no_network=True
                 )
                 for event, item in elements:
                     tag = item.tag
                     if event == "start":
+                        if order and item.getparent() is None and tag != sheet_ns + "worksheet":
+                            raise ArchiveGuardError("INVALID_XLSX", limits, target)
                         if tag == sheet_ns + "row":
                             row_index = int(item.get("r", row_index + 1))
                             if order and not 1 <= row_index <= 1048576:
@@ -165,6 +237,11 @@ def check_worksheet_work(
                             raise ArchiveGuardError("INVALID_XLSX", limits, target)
                         rows.add(row)
                         columns.add(column_index)
+                        if order:
+                            if item.get("t") == "d" and (raw := item.findtext(sheet_ns + "v")):
+                                if not _complete_date(raw):
+                                    raise ArchiveGuardError("INVALID_XLSX", limits, target)
+                            formulas.inspect(item, row, column_index)
                     elif tag in {sheet_ns + name for name in ("mergeCell", "hyperlink", "f")} and (
                         ref := item.get("ref")
                     ):
@@ -176,12 +253,21 @@ def check_worksheet_work(
                             if link_bounds is None:
                                 link_bounds = bounds
                             else:
-                                link_bounds.union(bounds)
+                                link_bounds = link_bounds.union(bounds)
                     if work > limits.max_worksheet_cells:
                         raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, target)
+                    # Retain formula and scalar payloads through the enclosing cell's end event.
+                    if (
+                        order
+                        and item.getparent() is not None
+                        and item.getparent().tag == sheet_ns + "c"
+                    ):
+                        continue
                     item.clear()
                     while item.getprevious() is not None:
                         del item.getparent()[0]
+                if order:
+                    owners[sheet.name] = formulas.finish()
             if dense_rows:
                 work += last_row * max(columns, default=1)
             else:
@@ -192,6 +278,7 @@ def check_worksheet_work(
                 )
             if work > limits.max_worksheet_cells:
                 raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, target)
+    return owners
 
 
 @dataclass
@@ -423,33 +510,23 @@ def _restore_link_blanks(sheet, data, *, data_only=False):
         cell.value = None
 
 
-def _formula_caches(sheet, data, rows, columns):
-    """Pair formula cells and range outputs with the cached view of the same bytes."""
-    formulas = [c for c in sheet._cells.values() if c.data_type == "f"]
-    if not formulas:
+def _formula_caches(sheet, data, rows, columns, owners):
+    """Pair each validated formula output with the cached view of the same bytes."""
+    if not owners:
         return {}
-    owners = {cell.coordinate: cell.coordinate for cell in formulas}
-    for cell in formulas:
-        if isinstance(cell.value, (ArrayFormula, DataTableFormula)):
-            region = CellRange(cell.value.ref)
-            covered_rows = (row for row in range(region.min_row, region.max_row + 1) if row in rows)
-            covered_columns = [
-                col for col in range(region.min_col, region.max_col + 1) if col in columns
-            ]
-            for row in covered_rows:
-                for col in covered_columns:
-                    owners.setdefault(sheet.cell(row, col).coordinate, cell.coordinate)
     caches = {}
     with closing(load_workbook(BytesIO(data), data_only=True, keep_links=False)) as saved:
         cached_sheet = saved[sheet.title]
         _restore_link_blanks(cached_sheet, data, data_only=True)
-        for ref, owner in owners.items():
-            cached = cached_sheet[ref]
+        for (row, column), owner in owners.items():
+            if row not in rows or column not in columns:
+                continue
+            cached = cached_sheet.cell(row, column)
             value = cached.value
             if not _native_scalar(value):
                 # The JSON evidence envelope can retain Excel dates/durations as display text.
                 value = _raw_text(cached)
-            caches[ref] = {
+            caches[cached.coordinate] = {
                 "formula_cell": owner,
                 "cached_value": value,
                 "cached_data_type": cached.data_type,
@@ -505,7 +582,7 @@ def _assert_row(source, sheet_name, row, observations, profile):
         )
 
 
-def _extract_sheet(sheet, source, profile, extracted, data, limits, markers):
+def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, owners):
     # iter_rows() materializes the bounding rectangle, including distant, unauthored cells.
     # Index the native cells once before requesting blank cells in profiled rows.
     rows = defaultdict(set)
@@ -522,7 +599,9 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits, markers):
     if len(data_rows) * len(columns) > limits.max_worksheet_cells:
         raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, sheet.title)
     emit_values = source.parser_version == PARSER_VERSION
-    caches = _formula_caches(sheet, data, rows, set.union(*rows.values())) if emit_values else {}
+    caches = (
+        _formula_caches(sheet, data, rows, set.union(*rows.values()), owners) if emit_values else {}
+    )
     trailing_blocks = []
     for row in unresolved_rows:
         for column in sorted(rows[row]):
@@ -648,8 +727,8 @@ def parse_xlsx(
         raise ValueError(f"Unsupported XLSX parser version {source.parser_version!r}")
     data = read_guarded_archive(source, limits)
     extracted = _Extraction()
-    try:
-        markers = _order_sheets(data, limits)
+    with _decode_errors(limits):
+        markers, owners = _order_sheets(data, limits)
         with closing(
             load_workbook(BytesIO(data), data_only=False, keep_links=False, rich_text=True)
         ) as book:
@@ -660,14 +739,17 @@ def parse_xlsx(
                 sheet = book[profile.sheet]
                 _restore_link_blanks(sheet, data)
                 _extract_sheet(
-                    sheet, source, profile, extracted, data, limits, markers[sheet.title]
+                    sheet,
+                    source,
+                    profile,
+                    extracted,
+                    data,
+                    limits,
+                    markers[sheet.title],
+                    owners[sheet.title],
                 )
             else:
                 extracted.unsupported_region(profile.sheet, "required worksheet missing")
-    except ArchiveGuardError:
-        raise
-    except (OSError, KeyError, ValueError, SyntaxError, TypeError, IndexError) as exc:
-        raise ArchiveGuardError("INVALID_XLSX", limits) from exc
 
     result = extracted.result(source, limits)
     if previous_results:

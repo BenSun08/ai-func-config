@@ -41,9 +41,8 @@ Drain still processes other work.
 The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, five validator versions including the source-action check,
-workbook package policy and value parser (`xlsx-package-v2/xlsx-values-v2`).
-The worker checks
-compatibility on claim and on attachment. A change during an active
+workbook package policy and value parser (`xlsx-package-v3/xlsx-values-v2`).
+The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
 `VERSION_MISMATCH`, check the input generation and working decision
@@ -54,9 +53,11 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v2 also checks the original worksheet grid. Duplicate cell
-values or coordinates and obscured selection sheets fail intake.
-An ordinary sheet with hidden or potentially struck fields can produce
+Package v3 checks the original worksheet grid, declared sheets,
+formula ownership and possible changes to the displayed value.
+Missing worksheet targets, duplicate cell values or coordinates,
+ambiguous formula groups and obscured selection sheets fail intake.
+An ordinary sheet with hidden, obscured or potentially struck fields can produce
 an incomplete preview and a draft waiting for review. Restore the
 intended source in a new workbook and upload the corrected file.
 If an older run treated the content as visible, the new worker refuses
@@ -469,7 +470,7 @@ when submitting for the first time.
 | Code | HTTP on submission | Recovery |
 | --- | --- | --- |
 | WORKBOOK_READER_CHANGED | 409 | Re-upload all workbooks with a new key and run again. |
-| WORKBOOK_POLICY_CHANGED | 409 | Check the file type, duplicate coordinates or values, visibility and strike formatting. Replace the affected workbook and run the new generation. |
+| WORKBOOK_POLICY_CHANGED | 409 | Check workbook type, sheet inventory, cell coordinates and values, visibility, strike and number formats, and formula ranges. Replace the affected workbook and run the new generation. |
 | ARTIFACT_MISMATCH | 409 | Restore the exact recorded bytes from verified backup. |
 | STORAGE_UNAVAILABLE | 503 | Recover the private store and retry. |
 

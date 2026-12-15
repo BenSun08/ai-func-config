@@ -17,8 +17,9 @@ from busconfig.ingest.xlsx_native import (
     _STRUCK,
     NativeMarkers,
     _dimension,
-    _elements,
     _enabled,
+    _hidden_zero,
+    _sheet_items,
 )
 from busconfig.ingest.xlsx_parser import check_worksheet_work
 
@@ -59,7 +60,9 @@ class AuthoringBook(NativeMarkers):
                 date_formats=self.workbook._date_formats,
                 timedelta_formats=self.workbook._timedelta_formats,
             )
-            for item in _elements(stream, "sheetFormatPr", "col", "row", *_CONDITIONS):
+            for item, hide_zeros in _sheet_items(
+                stream, "sheetFormatPr", "col", "row", *_CONDITIONS
+            ):
                 if item.tag == _NS + "sheetFormatPr":
                     default_width = _dimension(item.get("defaultColWidth", 1))
                     default_height = _dimension(item.get("defaultRowHeight", 1))
@@ -92,7 +95,7 @@ class AuthoringBook(NativeMarkers):
                     elif number <= previous:
                         problems[number] = (f"{number}:{number}", "invalid row order")
                     seen.add(number)
-                    values, unsafe, marker = self._row(item, number, parser, problems)
+                    values, unsafe, marker = self._row(item, number, parser, problems, hide_zeros)
                     if number == 1 or unsafe or any(v is not None for v in values.values()):
                         rows.append((number, values, unsafe))
                         if marker:
@@ -121,7 +124,7 @@ class AuthoringBook(NativeMarkers):
             for n, (address, reason) in problems.items()
         }
 
-    def _row(self, row, number, parser, problems):
+    def _row(self, row, number, parser, problems, hide_zeros):
         marker = None
         height = _dimension(row.get("ht", 1))
         if height is None:
@@ -148,6 +151,8 @@ class AuthoringBook(NativeMarkers):
             values[column] = None
             if style := self._style(cell.get("s", 0)):
                 marker = (address, f"cell {style}")
+            if hidden := _hidden_zero(cell, hide_zeros):
+                marker = (address, hidden)
             if reason := self._value_marker(cell, len(parser.shared_strings)):
                 if reason != _STRUCK:
                     problems.setdefault(number, (address, reason))
