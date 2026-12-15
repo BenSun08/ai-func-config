@@ -1,5 +1,34 @@
 # Implementation decisions
 
+## M3 review · Manual verification after a version change — 2026-12-15
+
+Active manual verification used a versioned comparator ID as its key.
+Changing versions then returning to a previous version could revive a
+superseded PASS and hide a later FAIL. A signed order could list both.
+
+For a verifiable behavior check, keep the original v1 ID namespace
+stable across software versions. The key includes the exact configuration
+revision, requirement and instance. Its context fixes the function and
+knowledge snapshot. The check digest still includes the comparator
+version and all operands and evidence. Neither reviewer prose nor event
+timestamps determine which active conclusion applies. A new answer
+replaces the same subject as part of an ordered, authenticated action.
+Its predecessor remains immutable in the parent and event history.
+The existing ID namespace keeps prior v1 digests and receipts readable
+without rewriting any records. A new schema field would have required
+reconstructing every earlier review from its source revision.
+
+An out-of-date PASS requires fresh verification. A stale FAIL cannot
+supply positive evidence or be cleared by a generic manual command.
+An older record with no addressable subject blocks that configuration.
+A passing report with unmatched manual evidence on any selection cannot
+support a new signature or a regenerated workbook. Keep original records
+available to investigate. No signature is deleted or silently moved.
+The current-approval query compares the frozen manual inputs and exact
+signed report in one database snapshot. An already issued conflicting
+approval is historical only. The read path leaves the recorded event,
+original approval pointer and any completed file untouched.
+
 ## M3 review · Rechecking choice history — 2026-12-15
 
 A sequence of replacements used to reload and parse each full parent

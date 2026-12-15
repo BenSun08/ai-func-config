@@ -111,6 +111,13 @@ See [database setup](database.md) for stopping the local database.
 
 ## Check recovery and historical views
 
+- If the latest report omits a manual conclusion, **全单审核** shows
+  **最新报告未能核对全部人工结论**. Inspect the evidence for each
+  instance and requirement. Correct the underlying facts or obtain
+  a reviewed knowledge change, then generate a fresh decision. A
+  valid earlier signed report can still be exported as **历史批准**.
+  If the signed report itself is affected, its receipt remains available
+  for investigation. See [manual verification across versions](review-transitions.md#manual-evidence-across-validator-changes).
 - If processing stops after a fact, demand or manual test was saved,
   open the order from the workbench. Under **已保存更正，等待校验**,
   inspect **查看已保存的内容** as the original reviewer. Choose

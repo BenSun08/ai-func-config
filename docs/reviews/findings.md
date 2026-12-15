@@ -1070,7 +1070,7 @@ local check for each participant and run the supported pinned verifier.
 current and historical signed bytes, worker downloads, and two incomplete
 searches. `test_composition.py` checks active, v1 and unknown versions.
 
-### M3-I07 · P1 · CHANGES_REQUESTED
+### M3-I07 · P1 · FIXED_AND_VERIFIED
 
 At 5211f00, `validation/candidate.py:_scope_check` included the live
 comparator version in the key used by `review/clarifications.py:_manual`
@@ -1080,3 +1080,20 @@ approval succeeded after a cold restart. The signed export contained
 both results and zero open issues. Require a stable manual subject,
 an exact version-sensitive digest, immutable historical evidence and
 negative controls for previously competing records and disjoint subjects.
+
+The manual key now retains the v1 subject identity while every comparator
+change invalidates the check hash. A stale negative cannot be overridden.
+An unaddressable legacy answer blocks that configuration. The original
+probe now finds a waiting order, no choice and HTTP 409. Authenticated
+replay, the approval pointer read, the decision screen and the workbook
+proof all account for manual answers on selected revisions. Legacy
+signatures remain readable but conflicting reports cannot be used as a
+current approval. Check the signed and displayed reports separately so
+a defective later attachment cannot hide a legitimate historical export.
+
+Regression evidence in `test_manual_versions.py` includes two restarts,
+both verdicts, synthetic legacy history with and without a signature,
+stale requests, approval receipts and reopened workbooks. Unit coverage
+separates four scopes on two devices. Two browser cases verify disabled
+approval and the surviving valid historical export. Independent
+reconsideration of the combined repairs remains a gate.

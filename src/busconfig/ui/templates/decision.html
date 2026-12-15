@@ -7,7 +7,8 @@
 <div>
 <section class="panel inventory">
   <div class="section-title"><h2>功能清单</h2><span>已选 {{ d.selections|length }} 项 / 共 {{ inventory|length }} 项</span></div>
-  {% if blockers %}<p class="note">仍有 {{ blockers|length }} 项问题阻止审批，请先检查下方标记的功能或补充资料。</p>
+  {% if d.manual_mismatch %}<p class="note">最新报告未能核对全部人工结论，不能用于审批或导出。请核对原始依据，重新生成决策。</p>
+  {% elif blockers %}<p class="note">仍有 {{ blockers|length }} 项问题阻止审批，请先检查下方标记的功能或补充资料。</p>
   {% elif d.approval_eligible %}<p class="ok" id="report-verdict">{{ '原报告' if d.validation_outdated or d.source_problem else '全单校验' }}通过。已排除的功能无需选择。</p>{% endif %}
   {% for a in inventory %}
     <a class="function-link" aria-label="审核 {{ a.function_id }}" href="/app/decisions/{{ d.decision_revision_id|part }}/functions/{{ a.function_id|segment|part }}">
@@ -48,7 +49,9 @@
     <p><b>{{ '当前批准' if d.state=='APPROVED' else '历史批准' }}</b></p>
     <p>{{ d.approval.reviewer|name }} · {{ d.approval.timestamp|stamp }}</p>
     {{ raw("审批凭据",d.approval) }}
-    {% if d.approval_superseded %}
+    {% if d.signed_manual_mismatch %}
+      <p class="note">签名所依据的报告未核对全部人工结论。原批准仅供追溯，不能重新导出。</p>
+    {% elif d.approval_superseded %}
       <p class="note">校验报告已更新，历史批准仅适用于原报告。</p>
     {% endif %}
   {% elif d.current %}
@@ -76,7 +79,7 @@
     </dialog>
     {% endif %}
   {% endif %}
-  {% if d.approval_superseded or (d.current and not d.approval and d.validation_outdated) %}
+  {% if d.approval_superseded or (d.current and (d.manual_mismatch or (not d.approval and d.validation_outdated))) %}
     {% if editor %}
       <a href="/app/orders/{{ d.order_id|part }}/sources">重新生成决策</a>
     {% else %}
@@ -85,11 +88,13 @@
   {% endif %}
   {% if reviewer %}
     <hr>
-    {% if d.approval %}
+    {% if d.approval and not d.signed_manual_mismatch %}
       {{ export_button('APPROVED',d.approval.validation_hash,'CURRENT' if d.state=='APPROVED' else 'HISTORICAL') }}
     {% endif %}
-    {{ export_button('DRAFT',d.validation_hash,'CURRENT' if d.current else 'HISTORICAL') }}
-    <p class="hint">草稿仅供复核。可在“版本与导出”查看处理状态及下载文件。</p>
+    {% if not d.manual_mismatch %}
+      {{ export_button('DRAFT',d.validation_hash,'CURRENT' if d.current else 'HISTORICAL') }}
+      <p class="hint">草稿仅供复核。可在“版本与导出”查看处理状态及下载文件。</p>
+    {% endif %}
   {% endif %}
 </section>
 <section class="panel">

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from busconfig.domain.contracts import Approval, DecisionRevision, OrderSnapshot, ValidationReport
 from busconfig.domain.invariants import validate_report_binding
+from busconfig.domain.reviews import manual_report_mismatch
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
 from busconfig.persistence import approvals
 from busconfig.persistence import transactions as tx
@@ -23,6 +24,7 @@ class DecisionArtifacts:
     approval: Approval | None
     current_approval: Approval | None
     latest_report_hash: str
+    signed_manual_mismatch: bool
 
     @property
     def current(self):
@@ -76,6 +78,16 @@ def load_artifacts(repo, revision_id, report_hash=None):
         evidence = h.evidence(revision_id)
         knowledge = h.knowledge(decision.payload.knowledge_snapshot_id)
         source = h.snapshot(order, decision.payload.input_generation)
+        # A later report and the signed report can disagree on the same revision.
+        signed_mismatch = False
+        review = evidence.order.context.review if evidence.order.context else None
+        if approval and review and review.manual:
+            signed = (
+                report
+                if report.report_hash == approval.validation_hash
+                else tx.report(c, revision_id, approval.validation_hash)
+            )
+            signed_mismatch = manual_report_mismatch(review, decision.payload.selections, signed)
     validate_report_binding(decision, report)
     evidence.check(source, decision, knowledge)
     return DecisionArtifacts(
@@ -89,4 +101,5 @@ def load_artifacts(repo, revision_id, report_hash=None):
         approval,
         current,
         latest.report_hash,
+        signed_mismatch,
     )

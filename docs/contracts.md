@@ -805,6 +805,14 @@ requires a fresh decision. Fact or demand edits also invalidate manual
 tests. Competing assertions remain discoverable through the source fact,
 the original assertion IDs, the parent revision and the review event.
 
+For a named, instance-scoped behavior check, the v1 check ID denotes
+the subject across comparator versions. The required `expected_check_hash`
+also commits to the actual comparator. Changes to the check require new
+verification. A newer result for the same subject replaces the active
+result even if its free-text scope differs. Retain the original in the
+source revision and events. Separate instances and requirements keep
+separate checks on the same single-choice configuration.
+
 ### Transactional approval
 
 `approve_decision(ApproveDecisionCommand, repo) -> Approval` requires
@@ -819,7 +827,8 @@ the order pointer and the audit event.
 `repo.approval(revision_id)` reads a historical record.
 `repo.current_approval(order_id)` returns an approval only while the
 approved decision remains the current working revision at the current
-generation with the same latest passing report. A successful retry
+generation with the same latest passing report and all manual results
+on the chosen configurations supported by that report. A successful retry
 returns the original approval without granting current status again.
 
 ### History reads

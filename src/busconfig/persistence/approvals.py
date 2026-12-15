@@ -1,6 +1,7 @@
 """Bind approval to fresh verification and serialize the pointer with uploads."""
 
-from busconfig.domain.contracts import Approval
+from busconfig.domain.contracts import Approval, ReviewState, ValidationReport
+from busconfig.domain.reviews import manual_report_mismatch
 from busconfig.domain.serialization import canonical_json
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.records import Conflict, Missing, Mutation
@@ -33,21 +34,35 @@ def current(connection, order_id):
     # report. Do not combine independent pointer and revision reads.
     row = connection.execute(
         """
-        SELECT a.* FROM order_root o
+        SELECT a.*, r.manual,
+               CASE WHEN r.manual IS NOT NULL THEN document(d.payload)->'selections' END AS choices,
+               CASE WHEN r.manual IS NOT NULL THEN latest.body END AS signed_report
+          FROM order_root o
           JOIN approval a ON a.order_id=o.id
                             AND a.decision_revision_id=o.approved_decision_revision_id
           JOIN decision_revision d ON d.id=o.working_decision_revision_id
                                     AND d.id=a.decision_revision_id
                                     AND d.input_generation=o.input_generation
           JOIN decision_evidence e ON e.decision_revision_id=d.id
-          JOIN LATERAL (SELECT eligible,report_hash FROM validation_report
+          JOIN order_snapshot s ON s.order_id=d.order_id AND s.input_generation=d.input_generation
+          CROSS JOIN LATERAL (SELECT document(s.body)#>'{context,review,manual}' AS manual) r
+          JOIN LATERAL (SELECT eligible,report_hash,body FROM validation_report
                          WHERE decision_revision_id=d.id ORDER BY sequence DESC LIMIT 1) latest
             ON latest.eligible AND latest.report_hash=a.validation_hash
          WHERE o.id=%s
     """,
         (order_id,),
     ).fetchone()
-    return _approval(row) if row else None
+    if not row:
+        return None
+    if row["manual"]:
+        # A pre-upgrade signature may have ignored a competing manual answer.
+        # Preserve the immutable receipt but do not offer it as current.
+        review = ReviewState(manual=tuple(row["manual"]))
+        report = ValidationReport.model_validate_json(row["signed_report"])
+        if manual_report_mismatch(review, row["choices"], report):
+            return None
+    return _approval(row)
 
 
 def _preflight(repo, cmd):
@@ -71,6 +86,8 @@ def _preflight(repo, cmd):
         raise Conflict("EVIDENCE_REQUIRED") from None
     knowledge = repo.knowledge(revision.payload.knowledge_snapshot_id)
     proof.check(repo.snapshot(cmd.order_id, cmd.expected_generation), revision, knowledge)
+    if manual_report_mismatch(proof.order.context.review, revision.payload.selections, report):
+        raise Conflict("REPORT_REPLAY_MISMATCH")
     authorized = verified_review_hash(repo, cmd.order_id, revision, proof)
     actual = validate_order(
         proof.order, proof.plan, knowledge, decision=revision, authorized_review_hash=authorized

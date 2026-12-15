@@ -3,6 +3,7 @@
 from collections import defaultdict
 
 from busconfig.domain.contracts import CandidateCheck
+from busconfig.domain.reviews import manual_report_mismatch
 from busconfig.domain.serialization import canonical_json
 from busconfig.persistence.records import Conflict
 from busconfig.validation.composition import (
@@ -95,6 +96,10 @@ def _connected(data, prepared):
 
 class CheckIndex:
     def __init__(self, data, assessed):
+        if manual_report_mismatch(
+            data.evidence.order.context.review, data.decision.payload.selections, data.report
+        ):
+            raise Conflict("CHECK_MISMATCH")
         prepared = _index(c for result in assessed.values() for c in result.checks)
         report = _index(data.report.checks)
         expected = _index((*prepared.values(), *_connected(data, prepared)))

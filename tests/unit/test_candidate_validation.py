@@ -717,3 +717,71 @@ def test_one_of_is_a_reviewed_enum_choice(tmp_path, options, actual, outcome):
     )
     assert field(record, "mode").outcome == outcome
     assert record.eligible == (outcome == "PASS")
+
+
+def test_manual_subjects_survive_upgrade_without_crossing_instances_or_conditions(
+    tmp_path, monkeypatch
+):
+    from busconfig.domain.contracts import ManualVerification, ReviewState
+    from busconfig.domain.serialization import canonical_hash
+    from busconfig.retrieval.evidence import build_order_evidence
+    from busconfig.validation import candidate
+
+    row = {
+        "Item": "F-LAMP",
+        "Component ID": "P1",
+        "Control description": "WHEN A = TRUE THEN SET L = TRUE\nWHEN B = TRUE THEN SET L = TRUE",
+    }
+    front = source(tmp_path, "FRONT", [row])
+    rear = source(tmp_path, "REAR", [{**row, "Component ID": "P2"}])
+    revision = config("C", "F-LAMP").model_copy(
+        update={"applicability": "always", "source_block_ids": ("RAW",)}
+    )
+    knowledge = catalog([revision], "F-LAMP")
+
+    def compare(*records):
+        order = link(
+            interpret(front, rear, signal_ids=("A", "B", "L"), review=ReviewState(manual=records))
+        )
+        context = build_order_evidence(order, Function(function_id="F-LAMP"), knowledge)
+        return candidate.check_candidate(context, revision)
+
+    def record(check):
+        return ManualVerification(
+            request_hash=canonical_hash(check.check_id),
+            source_revision_id="R1",
+            reviewer="reviewer",
+            reason="Work order",
+            basis="Observed",
+            check_id=check.check_id,
+            expected_check_hash=canonical_hash(check),
+            config_revision_id="C",
+            knowledge_snapshot_id=knowledge.snapshot_id,
+            function_id="F-LAMP",
+            tested_scope="Individual signal test",
+            conclusion="PASS",
+        )
+
+    before = {c.check_id: c for c in compare().checks}
+    assert len(before) == 4 and len({c.instance_id for c in before.values()}) == 2
+    original = [record(c) for c in before.values()]
+    assert compare(*original).eligible
+    monkeypatch.setattr(candidate, "VERSION", candidate.VERSION + "-later")
+    after = {c.check_id: c for c in compare(*original).checks}
+    assert before.keys() == after.keys()
+    for key, c in after.items():
+        assert c.reason == "UNVERIFIED_BEHAVIOR" and c.outcome == "UNKNOWN"
+        assert c.comparator != before[key].comparator
+        assert (c.instance_id, c.requirement_ids) == (
+            before[key].instance_id,
+            before[key].requirement_ids,
+        )
+    renewed = [record(c) for c in after.values()]
+    partial = compare(renewed[0], *original[1:])
+    assert not partial.eligible
+    assert [c.check_id for c in partial.checks if c.outcome == "PASS"] == [renewed[0].check_id]
+    assert compare(*renewed).eligible
+    legacy = original[0].model_copy(update={"check_id": "unbound-old-check", "conclusion": "FAIL"})
+    blocked = compare(*renewed, legacy)
+    assert not blocked.eligible
+    assert any(c.reason == "UNBOUND_MANUAL_VERIFICATION" for c in blocked.checks)

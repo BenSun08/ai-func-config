@@ -1,6 +1,8 @@
 """Reapply scoped, immutable reviewer evidence alongside original claims."""
 
-from busconfig.domain.contracts import DemandEvidence, ValueState
+from collections.abc import Mapping
+
+from busconfig.domain.contracts import DemandEvidence, ReviewState, ValidationReport, ValueState
 from busconfig.domain.order_sources import order_id
 
 # Only a native, unfilled scalar slot can gain a projected property by review.
@@ -12,6 +14,31 @@ MISSING_MICA = {
     "Reset on CLEAR": "resets_on_clear",
     "Mechanism": "mechanism",
 }
+
+
+def manual_report_mismatch(
+    review: ReviewState | None, selections: Mapping[str, str], report: ValidationReport
+) -> bool:
+    """A passing report must account for every active answer on its selections."""
+    if not report.approval_eligible or not review or not review.manual:
+        return False
+    supported = {
+        (c.config_revision_id, c.check_id): c
+        for c in report.checks
+        if c.method == "MANUAL_REVIEW" and c.outcome == "PASS"
+    }
+    for item in review.manual:
+        if selections.get(item.function_id) != item.config_revision_id:
+            continue
+        check = supported.get((item.config_revision_id, item.check_id))
+        if (
+            item.conclusion != "PASS"
+            or not check
+            or item.tested_scope != check.verification_scope
+            or item.request_hash not in check.evidence_ids
+        ):
+            return True
+    return False
 
 
 def apply_fact_answers(order, facts, issues):

@@ -78,6 +78,28 @@ new manual result applies only when its named check replays exactly
 on the same knowledge snapshot. Contact or instance changes cannot
 borrow a result from another subject.
 
+### Manual evidence across validator changes
+
+A version change alone cannot transfer a conclusion. Verify a stale
+positive result against the new check and cite the new evidence. Saving
+the new answer retires its predecessor on that requirement, instance
+and configuration. A rollback does not recover the retired answer.
+A negative result with a changed check (`STALE_MANUAL_FAILURE`) remains
+unresolved. Investigate its cause. Correct the relevant inputs or
+publish a reviewed knowledge revision through the normal process
+before repeating the assessment.
+
+An unaddressable earlier answer (`UNBOUND_MANUAL_VERIFICATION`) also
+blocks the affected candidate. Inspect earlier reports, preserve
+competing human evidence and correct the sources with documented
+justification. Never resolve the conflict by sorting IDs, changing the
+scope label or submitting a generic PASS. A legacy passing report that
+did not account for all manual evidence on the selected candidates is
+readable for audit but cannot authorize a new approval or reprint.
+If it had already been approved, the approval remains in history. The
+order no longer presents it as current. A completed file and receipt
+continue to document what that earlier application actually produced.
+
 ## Approve an exact result
 
 `approve_decision` accepts an authenticated reviewer command naming the

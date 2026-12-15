@@ -22,6 +22,9 @@ from busconfig.validation.composition import check_local_allocation
 from busconfig.validation.conditions import evaluate, signals
 
 VERSION = "typed-engineering-v1"
+# Manual answers replace one another by subject. Keep the original v1 ID
+# namespace across comparator upgrades. The complete check digest still changes.
+_MANUAL_SUBJECT_NAMESPACE = "typed-engineering-v1"
 SCALARS = {"BOOLEAN": bool, "INTEGER": int, "DECIMAL": (int, float), "STRING_ID": str, "ENUM": str}
 
 
@@ -244,8 +247,13 @@ def _field(observations, subject, revision, spec, missing_definition):
 
 
 def _scope_check(candidate, target, reason, requirement=None, *, subject=None, references=()):
+    namespace = (
+        _MANUAL_SUBJECT_NAMESPACE
+        if reason == "UNVERIFIED_BEHAVIOR" and subject and requirement
+        else VERSION
+    )
     return CandidateCheck(
-        check_id=order_id("CHECK", VERSION, candidate.config_revision_id, target, subject),
+        check_id=order_id("CHECK", namespace, candidate.config_revision_id, target, subject),
         config_revision_id=candidate.config_revision_id,
         instance_id=subject,
         method="MANUAL_REVIEW",
@@ -296,9 +304,14 @@ def reviewed_check(check, context):
             and record.config_revision_id == check.config_revision_id
             and record.function_id == context.function_id
             and record.knowledge_snapshot_id == context.knowledge_snapshot_id
-            and record.expected_check_hash == canonical_hash(check)
             and may_verify(check, context)
         ):
+            if record.expected_check_hash != canonical_hash(check):
+                # A changed comparator cannot assert the old result or turn a
+                # known failure into an opportunity for a generic override.
+                if record.conclusion == "FAIL":
+                    return check.model_copy(update={"reason": "STALE_MANUAL_FAILURE"})
+                return check
             return check.model_copy(
                 update={
                     "outcome": record.conclusion,
@@ -309,6 +322,25 @@ def reviewed_check(check, context):
                 }
             )
     return check
+
+
+def _apply_manual(
+    checks: list[CandidateCheck], context: OrderEvidenceContext, revision: ConfigRevision
+) -> list[CandidateCheck]:
+    subjects = {c.check_id for c in checks if c.reason == "UNVERIFIED_BEHAVIOR"}
+    if any(
+        r.config_revision_id == revision.config_revision_id and r.check_id not in subjects
+        for r in context.manual
+    ):
+        # Preserve every check, but do not let a new answer bypass an
+        # unaddressable record for this configuration from an older version.
+        reason = "UNBOUND_MANUAL_VERIFICATION"
+        if not subjects:
+            return [*checks, _scope_check(revision, "manual", reason)]
+        return [
+            c.model_copy(update={"reason": reason}) if c.check_id in subjects else c for c in checks
+        ]
+    return [reviewed_check(c, context) for c in checks]
 
 
 def _behavior_checks(context, candidate, requirements, native, subject):
@@ -499,7 +531,7 @@ def _check_candidate(context, candidate, allocation):
     ):
         checks.append(_scope_check(candidate, "coverage", "NO_VERIFIABLE_CONDITIONS"))
     if context.manual:
-        checks = [reviewed_check(c, context) for c in checks]
+        checks = _apply_manual(checks, context, candidate)
     sufficient = not any(i.severity == "BLOCKING" for i in context.issues) and not any(
         c.outcome == "UNKNOWN" and c.decision_role == "REQUIRED_CONDITION" for c in checks
     )

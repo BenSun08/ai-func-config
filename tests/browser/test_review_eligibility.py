@@ -5,7 +5,7 @@ from io import BytesIO
 from openpyxl import load_workbook
 from playwright.sync_api import expect
 
-from tests.browser.pages import button, link, login
+from tests.browser.pages import button, evidence, link, login
 from tests.http_cases import create, start, upload_items
 from tests.integration.test_export_api import approve_request
 
@@ -147,3 +147,61 @@ def test_validation_upgrade_blocks_current_approval_and_stale_page(
     with monkeypatch.context() as change:
         change.setattr(validator, "VERSION", "whole-order-next")
         assert site.get(path)["state"] == "APPROVED"
+
+
+def test_manual_conflict_keeps_original_history_without_offering_a_signature(
+    site, review_bundle, release, tab, monkeypatch
+):
+    from tests.integration.test_manual_versions import legacy_decision
+
+    rid = legacy_decision(site, review_bundle, release, monkeypatch)
+    login(tab, site)
+    link(tab, "打开 TRIAL").click()
+    expect(tab.get_by_text("最新报告未能核对全部人工结论", exact=False)).to_be_visible()
+    expect(button(tab, "批准此版本")).to_be_disabled()
+    expect(tab.locator('form[data-operation="export"]')).to_have_count(0)
+    expect(tab.get_by_text("可审批", exact=True)).to_have_count(0)
+    assert rid in tab.url
+    evidence(tab, "manual-conflict")
+    link(tab, "重新生成决策").click()
+    expect(button(tab, "开始运行")).to_be_enabled()
+
+
+def test_incomplete_supplement_cannot_hide_the_original_signed_manual_export(
+    site, review_bundle, release, tab
+):
+    from busconfig.export.worker import ExportWorker
+    from tests.integration.test_manual_versions import _create, _run, _submit
+    from tests.integration.test_workbook_proof import supplement
+
+    _create(site, release, review_bundle)
+    first = _run(site, release, 1)
+    rid = _submit(site, first, "PASS")["decision_revision_id"]
+    path = "/decisions/" + rid
+    original = site.get(path)
+    approval = approve_request(site, original)
+    repo = site.runner.repo
+    report = repo.report(rid)
+    repo.attach_report(
+        "TRIAL", supplement(report, (c for c in report.checks if c.method != "MANUAL_REVIEW"))
+    )
+    view = site.get(path)
+    assert view["manual_mismatch"] and view["approval_superseded"]
+    assert not view["signed_manual_mismatch"]
+    login(tab, site)
+    tab.goto(site.url + "/app" + path)
+    expect(tab.get_by_text("最新报告未能核对全部人工结论", exact=False)).to_be_visible()
+    expect(button(tab, "导出草稿")).to_have_count(0)
+    expect(button(tab, "导出批准版")).to_have_count(1)
+    evidence(tab, "manual-supplement")
+    button(tab, "导出批准版").click()
+    expect(tab.get_by_text("导出已排队", exact=True)).to_be_visible()
+    assert ExportWorker(repo, site.runner.store).run_once().status == "READY"
+    (saved,) = site.get("/orders/TRIAL")["exports"]
+    receipt = site.get("/exports/" + saved["export_id"])
+    assert receipt["scope"] == "HISTORICAL"
+    assert (
+        receipt["manifest"]["validation_hash"]
+        == approval["validation_hash"]
+        != view["validation_hash"]
+    )

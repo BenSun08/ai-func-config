@@ -22,7 +22,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
-| M3 | T14 export after T11–T13 | CHANGES_REQUESTED | Re-review 5211f00 closed R01–09, P1 and I01–06. R10 repaired, I07 still in progress. |
+| M3 | T14 export after T11–T13 | IN_REVIEW | R10 at 6ef0493 and I07 repaired. Repeat both cumulative reviews and M3 gates before local integration. |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
@@ -2560,6 +2560,93 @@ composition version change. This was an in-memory projection check.
 The signed HTTP test separately verified identical downloaded bytes.
 Next finish the manual version rollback repair and repeat both reviews
 on the combined candidate before merge.
+
+### M3-I07 · Manual checks after a comparator change
+
+Working from 6ef0493 on `codex/t14-workbook-export`. The cold HTTP
+probe on the previous candidate 5211f00 reproduced active PASS and
+FAIL on one F-TAG / INK.1 subject after an upgrade and rollback. A new
+signature and workbook were issued. The independent probe failed in
+43.83 s. Two regression cases also failed at the erroneous approval
+hint (64.62 s). The repaired subject keeps the v1 ID, but the versioned
+digest still rejects a stale request. After the repair both cases passed
+in 106.48 s and the independent probe observed zero selections and
+HTTP 409 APPROVAL_BLOCKED in 29.93 s.
+
+The original active pair could still mislead the workbench on an
+existing record. The legacy replay test failed on the displayed
+approval action (36.23 s), then passed in 41.65 s. Real PostgreSQL
+and isolated Chrome, with the original sources and no model, gave
+the following further results.
+
+```sh
+uv run --offline --frozen pytest tests/unit/test_candidate_validation.py -k manual_subjects -q --tb=short  # 1 passed in 1.18 s, four checks across two devices
+uv run --offline --frozen pytest tests/integration/test_manual_versions.py -q --tb=short --durations=3  # 3 passed in 105.75 s
+uv run --offline --frozen pytest tests/browser/test_review_eligibility.py -k manual_conflict -q --tb=short  # 1 passed in 54.96 s
+uv run --offline --frozen pytest tests/integration/test_manual_versions.py -q --tb=short --durations=3  # 3 passed in 121.98 s, added signed downloads
+```
+
+Copied the repair from the isolated 5211f00 archive and kept the
+6ef0493 connected workbook checks. Reopened signed exports for both
+historical and current decisions, each with only its own manual answer.
+The first attempt to model an already signed unsafe legacy report
+correctly hit the new independent replay guard before creating the
+fixture. Simulated the former check lookup for the signing step as
+well. This reproduced a real stale current approval (34.09 s).
+The new read uses the exact input, selection and signed report in one
+SQL statement. The isolated test passed in 31.60 s. Existing manual
+approval, upload races and report supersession also passed.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_manual_versions.py -q --tb=short --durations=3 -k signed_legacy && uv run --offline --frozen pytest tests/integration/test_review_approval.py -k "manual_approval or new_report or upload" -q --tb=short  # 1 + 5 passed, the latter in 29.91 s
+uv run --offline --frozen pytest tests/acceptance/test_workbook_examples.py -q --tb=short  # 1 passed
+```
+
+Scanned 109 runtime modules for forbidden imports, 295 local file
+links and 147 section references without a finding. The named-test
+inventory found all plan test names through T14. T15 and T16 have
+nine named tests left to implement. Complete the combined regression,
+repeat both reviews and run a fresh M3 gate before any local merge.
+
+### M3-I07 · Historical and current reports after repair
+
+The first combined regression covered 171 cases. With the additional
+current-approval query, reran the four version cases and the 28 affected
+approval, export and UI tests in a clean 6ef0493 archive with the changes.
+The original UI guard for an incomplete later report also hid a valid
+earlier signature's export (Chrome regression failed in 27.58 s). Compute
+the signed and current checks independently in one read snapshot.
+Verified in the checkout that the export used the historical report
+digest and the worker finished. Then clarified which report was affected
+and inspected [both Chrome captures](examples/ui/README.md) at 1440 × 980.
+Compared the final eleven code and test files byte for byte with the
+isolated browser run.
+
+```sh
+uv run --offline --frozen pytest tests/unit/test_candidate_validation.py tests/unit/test_order_validation.py tests/unit/test_review_values.py tests/integration/test_validator_versions.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/integration/test_workbook_proof.py tests/integration/test_export_versions.py tests/browser/test_review_eligibility.py -q --tb=short --durations=5  # 171 passed in 498.85 s
+uv run --offline --frozen pytest tests/integration/test_manual_versions.py -q --tb=short --durations=3  # 4 passed in 196.80 s
+uv run --offline --frozen pytest tests/integration/test_review_approval.py tests/integration/test_export_api.py tests/integration/test_validator_versions.py tests/browser/test_review_eligibility.py -q --tb=short --durations=3  # 28 passed in 271.27 s
+uv run --offline --frozen pytest tests/browser/test_review_eligibility.py -k incomplete_supplement -q --tb=short  # 1 passed in 33.28 s
+uv run --offline --frozen pytest tests/integration/test_manual_versions.py tests/integration/test_review_reads.py tests/integration/test_export_api.py tests/integration/test_workbook_export.py::test_approval_uses_signed_report_if_another_is_attached tests/browser/test_review_eligibility.py -q --tb=short --durations=5  # 16 passed in 336.34 s
+uv run --offline --frozen pytest tests/browser/test_review_eligibility.py -k "manual_conflict or incomplete_supplement" -q --tb=short  # 2 passed in 64.79 s with the final wording
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+```
+
+Before the final wording change, built with `uv build --offline --wheel`
+in a runtime-only source tree. The first comparison helper shadowed
+zsh's path variable. Renamed the local variable, checked all 136 source
+files and ran the build. Installed the wheel with `uv pip install --offline
+--no-deps` into a separate no-dev locked environment. `uv pip check
+--offline` passed for 33 packages. `python -I -B` verified import isolation,
+wheel content and byte identity. `busconfig doctor` and
+`python -B -m scripts.export_examples ../examples` over real PostgreSQL
+produced a historical INK.2 approval and a later draft with one unresolved
+function and three issues. Checked the five sheet labels and selected
+rows and verified the signed hashes and receipt. Recheck packaging and
+all layers on the committed candidate. Independent T14 and M3 approvals
+and local integration are still pending.
 
 ## Historical record through T07 implementation
 

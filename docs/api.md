@@ -384,6 +384,20 @@ Approval always rechecks the evidence. If the replay differs, HTTP 409
 `REPORT_REPLAY_MISMATCH` closes the approval form even in an older tab.
 Refresh the order and generate another decision before submitting again.
 
+The separate `manual_mismatch` flag identifies a passing report that
+cannot account for all active manual evidence on selected revisions.
+This can occur on old records after a version rollback. The UI shows the
+mismatch, withholds approval and omits reprint controls for that report.
+The separate `signed_manual_mismatch` is computed against the original
+approved report, so a defective later attachment does not hide the
+legitimate historical reprint. A fresh signature
+returns HTTP 409 `REPORT_REPLAY_MISMATCH`. The stored report, historical
+actions and original approval receipts remain readable. A conflicting
+legacy approval is historical only, with `current_approval=null` and
+`approval_superseded=true` on the current decision. Re-evaluate the
+order, investigate the conflicting evidence and correct the underlying
+inputs as needed.
+
 For an otherwise approvable draft the read also checks native sources.
 A non-null `source_problem` keeps the decision in DRAFT, with
 `can_approve=false`. A null value means no problem detected or no new

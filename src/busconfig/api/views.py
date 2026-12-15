@@ -4,6 +4,7 @@ from fastapi import APIRouter, Request
 
 from busconfig.api.boundary import FunctionSegment, PublicId
 from busconfig.domain.contracts import Function
+from busconfig.domain.reviews import manual_report_mismatch
 from busconfig.domain.serialization import canonical_hash
 from busconfig.persistence.artifacts import load_artifacts
 from busconfig.persistence.records import Conflict, Missing
@@ -39,13 +40,16 @@ def _source_problem(store, documents):
 def decision_summary(a, store):
     data = a.decision.payload
     outdated = a.report.validator_version != validator.report_version()
+    manual_mismatch = manual_report_mismatch(
+        a.evidence.order.context.review, data.selections, a.report
+    )
     source_problem = None
     state = "DRAFT"
     if not a.current:
         state = "SUPERSEDED"
     elif a.current_approval and a.approved:
         state = "APPROVED"
-    elif a.report.approval_eligible and not a.approval and not outdated:
+    elif a.report.approval_eligible and not a.approval and not outdated and not manual_mismatch:
         # Preflight only a potential new signature, after releasing the DB snapshot.
         # Submission must still repeat the check for an already open page.
         source_problem = _source_problem(store, a.source.documents)
@@ -64,6 +68,8 @@ def decision_summary(a, store):
         approval_superseded=bool(a.current and a.approval and not a.current_approval),
         approval_eligible=a.report.approval_eligible,
         validation_outdated=outdated,
+        manual_mismatch=manual_mismatch,
+        signed_manual_mismatch=a.signed_manual_mismatch,
         source_problem=source_problem,
         current=a.current,
         can_approve=state == "REVIEW_READY" and not a.approval,
