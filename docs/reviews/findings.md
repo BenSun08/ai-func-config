@@ -1348,3 +1348,30 @@ The regressions in `test_observed_integrity.py` and
 `test_row_proofs.py` cover these findings. See the
 [author verification](../progress.md#t152--check-measurement-witnesses).
 The updated implementation requires independent review.
+
+## T15.2 · Contradictory observations before the first seal
+
+Independent review of `862dde0..e5efc13` returned CHANGES_REQUESTED.
+The reviewer ran 185 checks with 7 exclusions and 142 regressions,
+then captured 14 development orders, 98 application runs, 14 score
+replays and 225 journal entries. An independent recount matched
+the original results. The earlier B01–07 and W01–07 probes passed on
+their original paths. Six changed orders still passed the first
+archive gate after the reviewer recomputed the internal records.
+The original external digest correctly rejected the modified copy.
+
+| ID | Trigger and observed effect on the reviewed candidate | Correction and permanent check |
+| --- | --- | --- |
+| IR01 P1 | `observations.py:187–197` accepted an empty or foreign candidate list and a preference for LEVEL-B.1 alongside the actual LEVEL-A.1 selection. The complete order retained approval eligibility. | Compare all assessment fields to the owner, actual reviewed alternatives and the selection. Test the initial revision and both copies of the assessment in `test_decision_inventory.py`. |
+| IR02 P1 | `measurement.py:25–45` and `observations.py:111–148,499–506` permitted a search after duplicate rows had blocked M38-r1. M36-r1 retained a rejection whose supporting issue had moved to a different order. | Recover the rejection from the raw rows. Verify prerequisite state, node count, issue identity, propagation, family citations and eligibility. Change the coupled flags and digests together in `test_observed_integrity.py`. |
+| IR03 P1 | `measurement.py:495–538` and `observations.py:377–416` lost four local checks on M40-r1 while preserving port and joint results. Sixteen checks became twelve. Nonexistent requirement IDs were accepted too. | Reconcile assigned clauses and fields, device scope, requirement IDs and every local verdict including the unselected candidates. Test removed, replaced, repeated and misdirected checks in `test_observed_integrity.py`. |
+| IR04 P2 | `observations.py:542–619` accepted invented or missing assembly links. A separate synthetic reference moved M40-r1 evidence recall between 4/5 and 5/5. The original label set was unchanged. | Derive each directed pair from the participant's interface and logic excerpts. Reject reversed and repeated endpoints in `test_capture_origin.py`. |
+| IR05 P2 | `measurement.py:406–413,449–463` rejected authentic unknowns for numeric zero in a Boolean, false in a string and an empty sequence. False failures reduced incomplete comparisons from 20 to 16 or 12. | Check the frozen types and domains before comparison. Preserve unknowns and distinguish explicit units. Exercise native values, empty and repeated options and invalid members in `test_observed_integrity.py`. |
+| IR06 P1 | `observations.py:466–484` and `comparison.py:287–297,324–330` lost the entire unselected F-LAMP packet on M42-r2. Twelve checks became six and all four incomplete comparisons vanished. | Follow guards and composition templates through all reachable families. Separate branch activation from preparation. Test passive and active dependencies in `test_decision_inventory.py`. |
+| IR07 P2 | `study.py:104–112`, `observations.py:151–190,562–568` and `measurement.py:139–149` allowed a historical parent to become a submission with a different hash and parser. An automatic decision could acquire a parent and a negative generation. | Verify every workbook, role, generation, source identity and packet document. Cover parent and submission drift, empty documents and decision fields in both inventory and origin tests. |
+| IR08 P2 | `measurement.py:281–315,347–356` accepted five E01 language projections in the raw parse and the disabled control. Three literal claims became eight. | Check each original cell's primary identity, address, scope, value and document. Test substitutions, additions, cross-document claims and the disabled vocabulary in `test_capture_origin.py`. |
+| IR09 P2 risk | `advisory.py:194–225` saved the optional observations only after all calls. Interrupting an offline substitute at order two left the directory empty. The deterministic acquisition journal already worked. | Reuse the synced writer and keep a separate attempt journal. Verify success, failure, interrupted execution and directory reuse in `test_advisory_journal.py`. |
+
+The [integrating author's replay](../progress.md#t152--reconcile-source-and-decision-inventories)
+records the original counts, the contradictory copy and the new result.
+The corrections require a fresh review of the cumulative feature.

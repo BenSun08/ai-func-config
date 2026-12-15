@@ -4,7 +4,8 @@ import re
 from collections import defaultdict
 from uuid import NAMESPACE_URL, uuid5
 
-from evals.runners import measurement
+from evals.runners import local_evidence, measurement, native_evidence
+from evals.runners.decision_inventory import verify_decision_inventory
 from evals.runners.records import _check_digest, _identifier, _indexed, equal, key, require
 from evals.runners.references import CATALOG, encode
 from evals.runners.row_evidence import (
@@ -139,6 +140,12 @@ def _search(plan, report, receipt):
         any(i["code"] == "INCOMPLETE_SELECTION" for i in report["issues"]),
         not unique,
         "Search and validation disagree",
+    )
+    equal(
+        report["approval_eligible"],
+        not any(i["severity"] == "BLOCKING" for i in report["issues"])
+        and all(_passed(c) for c in report["checks"] if _required(c)),
+        "Approval does not match independent findings",
     )
     if report["approval_eligible"]:
         require(
@@ -467,9 +474,11 @@ def _checks(receipt):
     families = {}
     found = defaultdict(set)
     contexts = set()
+    representatives = _identity(source["order"])
+    assignments = local_evidence.assignments(source, representatives)
     for owner, p in prep["packets"].items():
         contexts.add(_packet(owner, p, prep))
-        measurement.packet(receipt, owner, p)
+        measurement.packet(receipt, owner, p, assignments, representatives)
         families[owner] = sorted(p["candidates"]["search"]["searched_revision_ids"])
         for f in p["context"]["facts"]:
             found[f["fact_id"]].add(owner)
@@ -743,6 +752,7 @@ def _trace(receipt, rows, representatives, lineages):
     }
     queries, owners = _queries(receipt, rows, representatives, functions, uncertain)
     sources = identity_sources(order, rows, representatives, functions, assertions)
+    native_evidence.verify(receipt, rows, representatives, lineages, owners, sources, uncertain)
     required = {d["function_id"] for d in order["root_demands"] if d["demand_state"] == "REQUIRED"}
     excluded = {
         d["function_id"] for d in order["root_demands"] if d["demand_state"] == "NOT_REQUIRED"
@@ -872,6 +882,7 @@ def verify_observations(receipt):
     _selection(receipt)
     _checks(receipt)
     _trace(receipt, *_native(receipt))
+    verify_decision_inventory(receipt)
 
 
 def _planner(plan, report):

@@ -6,11 +6,14 @@ scenario references determine correctness after the recorded evidence agrees.
 
 from collections import defaultdict
 
+from evals.runners import local_evidence, native_evidence
+from evals.runners.disposition import verify_disposition
 from evals.runners.records import _check_digest, _identifier, _indexed, equal, key, require
 from evals.runners.references import encode
 
 
 def preparation(receipt):
+    verify_disposition(receipt)
     source = receipt["source"]
     prep, trace = source["preparation"], receipt["trace"]
     for field, wanted in (
@@ -67,7 +70,7 @@ def _sources(library, definitions, citations):
         )
 
 
-def packet(receipt, owner, packet):
+def packet(receipt, owner, packet, assignments, representatives):
     source = receipt["source"]
     order = source["order"]
     knowledge = source["knowledge"]
@@ -153,9 +156,10 @@ def packet(receipt, owner, packet):
         [specs[k] for k in sorted(specs)],
         "Changed comparison definitions",
     )
-    assignment = _assignments(knowledge, packet)
     for rev, assessment in checked.items():
-        verify_fields(receipt, packet, family[rev], assessment, specs, assignment)
+        verify_fields(
+            receipt, packet, family[rev], assessment, specs, assignments.get(owner), representatives
+        )
 
 
 def cell_ledger(order, observed, addresses, version):
@@ -279,6 +283,7 @@ def _interpretation_issues(contents, raw):
 
 
 def normalization(audit):
+    native_evidence.parse_receipts(audit)
     order = audit["source"]["order"]
     arms = audit["normalization"]
     equal(sorted(arms), ["with", "without"], "Unexpected control population")
@@ -388,33 +393,69 @@ def _specifications(knowledge, family):
     return specs
 
 
-def _assignments(knowledge, packet):
-    result = {}
-    refs = set()
-    templates = _indexed(knowledge["contents"].get("compositions", []), "template_revision_id")
-    for assignment in packet["obligations"]:
-        ref = assignment["template_revision_id"]
-        require(ref in templates, "Unknown composition citation")
-        refs.update([ref, *assignment["source_assertion_ids"]])
-        for item in templates[ref]["obligations"]:
-            if item["function_id"] == packet["context"]["function_id"]:
-                for field, value in item.get("required_fields", {}).items():
-                    equal(result.setdefault(field, value), value, "Conflicting allocation")
-    return result, refs
+def _quantity(spec, raw):
+    """A field suffix fixes the unit for a scalar. A supplied unit wins."""
+    if type(raw) is dict:
+        if set(raw) == {"unit", "value"} and type(raw["unit"]) is str and raw["unit"].strip():
+            return raw["value"], raw["unit"]
+        return raw, None
+    unit = spec.get("unit")
+    explicit = unit and (unit == "1" or spec["attribute_code"].endswith("_" + unit))
+    return raw, unit if explicit else None
 
 
-def _comparison(spec, actual, expected):
-    op = spec["comparison_operator"]
-    if op == "ONE_OF":
-        values = actual if isinstance(actual, list) else [actual]
-        require(all(x in spec["domain"] for x in [*values, expected]), "Unknown enumeration value")
-        return expected in values
-    require(op in {"EQ", "SEQUENCE_EQUALS"}, "Unsupported measured comparator")
-    return encode(actual) == encode(expected)
+def _comparison(spec, pair):
+    """Check membership in the registered operand domains before comparing values."""
+    op, kind = spec["comparison_operator"], spec["value_type"]
+    actual, expected = pair["order_value"], pair["candidate_value"]
+    if spec.get("unit") != pair.get("order_unit") or (
+        kind in {"INTEGER", "DECIMAL"} and spec.get("unit") is None
+    ):
+        return None, "UNIT_UNRESOLVED"
+    domain = spec.get("domain") or []
+    if (op, kind) == ("ONE_OF", "ENUM"):
+        choices = [actual] if type(actual) is str else actual
+        if (
+            type(choices) is not list
+            or not choices
+            or not all(type(x) is str and x in domain for x in [*choices, expected])
+            or len(choices) != len(set(choices))
+        ):
+            return None, "INVALID_CHOICE_DOMAIN"
+        return expected in choices, op
+    if (op, kind) == ("SEQUENCE_EQUALS", "ORDERED_SEQUENCE"):
+        for sequence in (actual, expected):
+            if (
+                type(sequence) is not list
+                or not sequence
+                or any(
+                    type(x) not in (bool, int, float) and not (type(x) is str and x.strip())
+                    for x in sequence
+                )
+            ):
+                return None, "SEQUENCE_UNRESOLVED"
+        return encode(actual) == encode(expected), op
+    types = {
+        "BOOLEAN": (bool,),
+        "INTEGER": (int,),
+        "DECIMAL": (int, float),
+        "STRING_ID": (str,),
+        "ENUM": (str,),
+    }
+    require(op == "EQ" and kind in types, "Unsupported measured comparator")
+    if type(expected) not in types[kind]:
+        return None, "CANDIDATE_TYPE"
+    if type(actual) not in types[kind] or (
+        type(actual) is str and (not actual.strip() or not expected.strip())
+    ):
+        return None, "ORDER_OR_CANDIDATE_TYPE"
+    if kind == "ENUM" and (actual not in domain or expected not in domain):
+        return None, "OUTSIDE_DECLARED_DOMAIN"
+    return actual == expected, op
 
 
 def _operands(subject, target, spec, definition, facts, assignment, uncertain, support):
-    required, refs = assignment
+    required, refs = (assignment.fields, assignment.evidence) if assignment else ({}, set())
     knowledge = definition["attributes"].get("configuration/" + target)
     evidence = set(knowledge["evidence_ids"]) if knowledge else set()
     fact = facts.get((subject, target))
@@ -436,6 +477,7 @@ def _operands(subject, target, spec, definition, facts, assignment, uncertain, s
             state, value = "CONFLICT", None
     right = knowledge["value"] if knowledge else None
     right_state = knowledge["value_state"] if knowledge else "MISSING"
+    value, observed_unit = _quantity(spec, value)
     pair = dict(
         target=target,
         order_state=state,
@@ -443,9 +485,10 @@ def _operands(subject, target, spec, definition, facts, assignment, uncertain, s
         candidate_state=right_state,
         candidate_value=right,
     )
-    if unit := spec.get("unit"):
-        require(unit == "1" or target.endswith("_" + unit), "Unsupported measured unit")
-        pair.update(candidate_unit=unit, order_unit=unit)
+    if spec.get("unit"):
+        pair["candidate_unit"] = spec["unit"]
+    if observed_unit is not None:
+        pair["order_unit"] = observed_unit
     outcome = "UNKNOWN"
     if not spec:
         reason = "NO_REVIEWED_DEFINITION"
@@ -458,19 +501,20 @@ def _operands(subject, target, spec, definition, facts, assignment, uncertain, s
             knowledge["review_state"] == "CONFIRMED" and knowledge["evidence_ids"],
             "Unreviewed comparison",
         )
-        reason = spec["comparison_operator"]
-        outcome = "PASS" if _comparison(spec, value, right) else "FAIL"
+        result, reason = _comparison(spec, pair)
+        if result is not None:
+            outcome = "PASS" if result else "FAIL"
     return pair, sorted(evidence), outcome, reason
 
 
-def verify_fields(receipt, packet, definition, assessment, specs, assignment):
+def verify_fields(receipt, packet, definition, assessment, specs, assignment, representatives):
     context = packet["context"]
     revision = definition["config_revision_id"]
     owner = definition["function_id"]
     scopes = {i["instance_id"] for i in context["instances"] if i["function_id"] == owner} or {None}
     facts = {(f["subject_id"], f["property"]): f for f in context["facts"]}
     uncertain = {i["resolution_target"] for i in context["issues"] if i["code"] == "AMBIGUOUS_JOIN"}
-    targets = set(specs) | set(assignment[0])
+    targets = set(specs) | (set(assignment.fields) if assignment else set())
     targets.update(k.removeprefix("configuration/") for k in definition["attributes"])
     assertions = _indexed(context.get("assertions", []), "assertion_id")
     support = set()
@@ -493,6 +537,18 @@ def verify_fields(receipt, packet, definition, assessment, specs, assignment):
         if r.get("composition") and packet["obligations"]:
             targets.discard(r["composition"]["interface_property"])
     checks = _indexed(assessment["checks"], "check_id")
+    local_evidence.verify(
+        receipt["components"],
+        context,
+        definition,
+        assignment,
+        support,
+        scopes,
+        specs,
+        targets,
+        checks,
+        representatives,
+    )
     version = receipt["components"]["candidate"]
     expected = {
         _identifier("CHECK", version, revision, subject, key): (subject, key)

@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.2 development W01–07 checked locally. Request independent review, integrate earlier gates and recheck versions before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Recheck IR01–09 independently. Integrate the prerequisite application fixes and retest the combined versions before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -3214,6 +3214,80 @@ by the author. Request a new independent review of the fixed commit.
 The earlier application corrections are on a separate branch. Reconcile
 the version receipts and repeat development after their integration.
 Nothing in this entry is a registration, validation or held-out run.
+
+### T15.2 · Reconcile source and decision inventories
+
+2026-12-16. The [independent review](reviews/findings.md#t152--contradictory-observations-before-the-first-seal)
+on `e5efc13` reproduced the genuine development run
+`bef46b1eee3b525a61f9614e1aa844f0922dcb858f6e2153b77c8ad2937326f9`.
+The reviewer's independent recount agreed. Rebuilding the manifest
+for six coupled substitutions produced
+`a7783d1dbb9fca3f31cddda54936d498c7019762e8b390cd20de3fe1ecb7e464`.
+This inconsistent population passed its own first check. Hybrid correct
+orders increased from 13 to 14 of 14. Candidate checks fell from 182 to
+172, incomplete checks from 56 to 50 and unique assessed revisions from 43 to
+41. Literal assertions in the disabled control rose from 101 to 106.
+Replaying against the original digest failed as intended. No evidence
+of these changes was found in the genuine archive.
+
+I replayed the reviewer cases in a disposable archive and tested the
+related boundaries independently. M38 could lose its source stop, M36
+could lose the origin of a blocker, M40 lost four local checks and two
+unknowns and E01 gained five literal claims. A separate artificial
+reference for M40 changed evidence coverage from 4/5 to 5/5. A process
+interruption also lost the first optional advice result. No live model
+was needed for these controls.
+
+```sh
+cd "$work/t15-ir"
+export PYTHONPATH="$PWD/src:$PWD" PYTHONDONTWRITEBYTECODE=1
+p="$repo/.venv/bin/python"
+$p -Bu preflight.py
+$p -Bu scope_probes.py
+$p -Bu joint_probes.py
+$p -Bu extra_cases.py
+$p -Bu type_and_assembly.py
+```
+
+The first permanent comparison set had 16 failures and one pass.
+I corrected the unsupported registration and participant fixtures
+and reproduced six type and assembly failures. Three interruption
+controls failed. Separate isolated implementations first reproduced
+47 decision and 22 source failures. The expanded suites passed 68
+decision and 40 source checks. I inspected both sets of changes and
+combined them with the local comparison, source blocker, disposition
+and advice fixes. A trial on genuine records caught seven rejected
+applicability cases and nine with an ablated attribute definition.
+Preserve the applicability references and keep a missing field's
+assigned requirement. Recheck the initial automatic revision and
+the full approval state even on a clean report.
+
+```sh
+$p -Bu ir_invalid.py
+$p -Bu ir_ready.py && $p -Bu trial.py && $p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_observed_integrity.py tests/acceptance/test_capture_origin.py tests/acceptance/test_decision_inventory.py tests/acceptance/test_advisory_journal.py tests/acceptance/test_row_proofs.py -x
+```
+
+The trial accepted 98 genuine records and eight supplementary examples.
+All six coupled substitutions now fail before a complete summary can
+be written. The first verification wrapper expected an exception where
+the report builder returned false. Corrected the wrapper and verified
+six per-order errors, no successful summary and refusal even with a
+recomputed digest. The original manifest still hashed to
+`8dc2546851852a27bdbd5f3adab6f9151b41d97a8c10f81430fe50f1bd54cc85`.
+The scratch tests passed 221. Following a host restart I repeated the
+following in the actual T15 worktree.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_observed_integrity.py tests/acceptance/test_capture_origin.py tests/acceptance/test_decision_inventory.py tests/acceptance/test_advisory_journal.py tests/acceptance/test_row_proofs.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_evaluation_capture.py tests/acceptance/test_release_gates.py tests/acceptance/test_m1_pipeline.py tests/acceptance/test_knowledge_ablations.py tests/acceptance/test_anchor_integrity.py tests/acceptance/test_interlock.py tests/unit/test_retrieval.py tests/integration/test_model_comparison_report.py -q --tb=short
+```
+
+Ruff passed, 253 files were formatted, and whitespace passed. The
+focused and affected commands passed 221 and 306 cases respectively. The author checks address IR01–09. Require independent
+review of the cumulative candidate and repeat development with the
+approved upstream changes. The registration, validation and held-out
+evaluation remain pending.
 
 ## Historical record through T07 implementation
 

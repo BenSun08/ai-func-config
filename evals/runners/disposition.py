@@ -1,0 +1,133 @@
+"""Bind blocking issues and search completion to the frozen Mica evidence."""
+
+from evals.runners.records import _identifier, _indexed, equal, key, require
+
+_TABLE = {"MULTIPLE_CONFIGS_FOR_FUNCTION", "SUBMISSION_REVIEW_REQUIRED"}
+_STOP = _TABLE | {
+    "SOURCE_REPLAY_MISMATCH",
+    "UNVERIFIED_ORDER_SCOPE",
+    "MISSING_ASSESSMENT_CONTEXT",
+    "MISSING_RULE_CONTEXT",
+    "UNSUPPORTED_COMPOSITION",
+    "PREPARATION_LIMIT_REACHED",
+}
+
+
+def _source_rejections(order):
+    """A duplicate raw row cannot disappear behind a collapsed selection map."""
+    rejected = []
+    for table in order["context"].get("selection_sources", []):
+        doc = table["document"]["document_id"]
+        seen = set()
+        for row in table["rows"]:
+            owner = row["function_id"]
+            if owner in seen:
+                rejected.append(("MULTIPLE_CONFIGS_FOR_FUNCTION", owner, [doc]))
+                break
+            seen.add(owner)
+        else:
+            if table["scope"] == "SUBMITTED":
+                rejected.append(("SUBMISSION_REVIEW_REQUIRED", doc, [doc]))
+    return sorted(rejected)
+
+
+def _family_refs(preparation, issue):
+    packet = preparation["packets"][issue["resolution_target"]]
+    checked = preparation["assessments"][key(packet["context"])]
+    refs = {r["requirement_id"] for r in packet["context"]["requirements"] + packet["obligations"]}
+    refs.update(
+        c["check_id"] for a in checked for c in a["checks"] if c["outcome"] in {"FAIL", "UNKNOWN"}
+    )
+    equal(issue["evidence_ids"], sorted(refs), "Unbound failed family evidence")
+    if issue["code"] == "SAME_FUNCTION_COMPOSITION_FORBIDDEN":
+        failures = {}
+        passes = {}
+        for a in checked:
+            failed, passed = set(), set()
+            for c in a["checks"]:
+                if c.get("decision_role", "REQUIRED_CONDITION") != "REQUIRED_CONDITION":
+                    continue
+                if c.get("operands") and c["evidence_ids"] and c["applicable"] is True:
+                    if c["outcome"] == "FAIL":
+                        failed.add(c["operands"]["target"])
+                    if c["outcome"] == "PASS":
+                        passed.add(c["operands"]["target"])
+            require(failed, "Unproven family rejection")
+            failures[a["config_revision_id"]] = failed
+            passes[a["config_revision_id"]] = passed - failed
+        require(
+            any(
+                failures[a] & passes[b] and failures[b] & passes[a]
+                for a in failures
+                for b in failures
+                if a != b
+            ),
+            "Missing mutually exclusive alternatives",
+        )
+
+
+def verify_disposition(receipt):
+    source = receipt["source"]
+    order, prep, plan, report = (source[k] for k in ("order", "preparation", "plan", "report"))
+    snapshot = order["order_snapshot_id"]
+    raw = _source_rejections(order)
+    prior = {}
+    for layer in (order, prep, plan, report):
+        issues = _indexed(layer["issues"], "issue_id")
+        for ref, old in prior.items():
+            equal(issues.get(ref), old, "Source blocker lost or changed")
+        for ref, i in issues.items():
+            refs = sorted(set(i["evidence_ids"]))
+            equal(
+                [i["scope"], i["severity"], i["evidence_ids"]],
+                [snapshot, "BLOCKING", refs],
+                "Wrong issue scope",
+            )
+            equal(
+                ref,
+                _identifier(i["code"], snapshot, i["resolution_target"], refs),
+                "Wrong blocker identity",
+            )
+        equal(
+            sorted(
+                (i["code"], i["resolution_target"], i["evidence_ids"])
+                for i in layer["issues"]
+                if i["code"] in _TABLE
+            ),
+            raw,
+            "Unaccounted original decision rows",
+        )
+        prior = issues
+    demands = {a["function_id"]: a["demand_state"] for a in plan["assessments"]}
+    for i in report["issues"]:
+        owner = i["resolution_target"]
+        if i["code"] == "SAME_FUNCTION_COMPOSITION_FORBIDDEN":
+            _family_refs(prep, i)
+        elif i["code"] == "UNKNOWN_REQUIRED_FIELD" and owner in demands:
+            if demands[owner] == "UNDETERMINED":
+                context = prep["packets"][owner]["context"]
+                equal(
+                    i["evidence_ids"],
+                    sorted(d["instance_id"] for d in context["instances"]),
+                    "Missing device applicability evidence",
+                )
+            else:
+                _family_refs(prep, i)
+    codes = {i["code"] for i in prep["issues"]}
+    blocked = bool(_STOP & codes)
+    equal(
+        prep["completeness"]["complete"],
+        not (blocked or receipt["missing"]),
+        "Unsupported preparation status",
+    )
+    equal("INCOMPLETE_CANDIDATE_POOL" in codes, bool(receipt["missing"]), "Wrong pool disposition")
+    equal("REPLAY_ONLY" in codes, receipt["pool"] is not None, "Wrong replay disposition")
+    search = plan["search"]
+    if blocked:
+        equal(
+            [search["nodes_visited"], search["budget_exhausted"], search["complete"]],
+            [0, False, False],
+            "Searched despite an unresolved prerequisite",
+        )
+    else:
+        require(search["nodes_visited"] > 0, "Search without an observed node")

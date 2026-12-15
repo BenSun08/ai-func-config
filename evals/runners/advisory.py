@@ -14,8 +14,18 @@ from evals.runners.acquire import capture
 from evals.runners.comparison import checksum, equal, key, require
 from evals.runners.freeze import materialize
 from evals.runners.model_results import _sequence
-from evals.runners.references import read_json
-from evals.runners.study import REPORTS, _pretty, _write, archive_pin, git_head, software, verify
+from evals.runners.references import digest, encode, read_json
+from evals.runners.study import (
+    REPORTS,
+    _append,
+    _pretty,
+    _save,
+    _write,
+    archive_pin,
+    git_head,
+    software,
+    verify,
+)
 
 SPLITS = ("development", "validation")
 SETTINGS = bounded(
@@ -182,13 +192,52 @@ def audit(document, pins, *, revision):
     results = {}
     for split in SPLITS:
         measured = document["observations"][split]
-        rows = read_json((REPORTS / split / "manifest.json").read_bytes())["orders"]
+        rows = _orders(split)
         require(set(measured) == set(rows), "Incomplete model run")
         pairs = {name: verify_pair(_baseline(split, name), measured[name], seen) for name in rows}
         totals = _total(pairs)
         require(totals["confirmed"] > 0, "No measured inference on " + split)
         results[split] = dict(totals=totals, pairs=pairs)
     return results
+
+
+def _orders(split):
+    return read_json((REPORTS / split / "manifest.json").read_bytes())["orders"]
+
+
+def _registration(data):
+    return dict(
+        event="REGISTERED",
+        software=key(data["software"]),
+        inputs=data["inputs"],
+        orders={split: sorted(_orders(split)) for split in SPLITS},
+    )
+
+
+def _event(split, name, event, **payload):
+    return dict(split=split, order=name, event=event, **payload)
+
+
+def verify_journal(out, data):
+    """Require every registered acquisition, in order, on a completed advice run."""
+    expected = [_registration(data)]
+    rows = data["observations"]
+    equal(sorted(rows), sorted(SPLITS), "Incomplete advice population")
+    for split in SPLITS:
+        names = expected[0]["orders"][split]
+        equal(sorted(rows[split]), names, "Incomplete advice run")
+        for name in names:
+            result = rows[split][name]
+            require("error" not in result, "Failed advice capture")
+            expected.append(_event(split, name, "STARTED"))
+            expected.append(_event(split, name, "CAPTURED", sha256=digest(encode(result))))
+    path = out / "attempt.jsonl"
+    require(
+        not path.is_symlink()
+        and path.is_file()
+        and path.read_bytes() == b"".join(encode(e) + b"\n" for e in expected),
+        "Advice journal drift",
+    )
 
 
 def run(out):
@@ -205,21 +254,28 @@ def run(out):
         )
     out.mkdir(exist_ok=False, parents=True)
     data = dict(software=revision, inputs=pins, observations={})
+    _append(out, _registration(data))
     for split in SPLITS:
         results = data["observations"][split] = {}
         with TemporaryDirectory() as temp:
             native = Path(temp) / "native"
             materialize(split, native)
-            orders = read_json((REPORTS / split / "manifest.json").read_bytes())["orders"]
-            for name, case in orders.items():
+            for name, case in sorted(_orders(split).items()):
                 print(split, name, flush=True)
+                _append(out, _event(split, name, "STARTED"))
                 try:
                     results[name] = capture(
                         native, name, "function", limit=case["pins"]["k"], audit=False, advice=True
                     )
                 except Exception as ex:
                     results[name] = dict(error=type(ex).__name__)
-    _write(out / "observations.json.gz", gzip.compress(_pretty(data), mtime=0))
+                    event = _event(split, name, "FAILED", kind=type(ex).__name__)
+                else:
+                    event = _event(split, name, "CAPTURED", sha256=digest(encode(results[name])))
+                # Keep the last durable snapshot even when the next call never returns.
+                _save(out, "observations", data)
+                _append(out, event)
+    verify_journal(out, data)
     summary = audit(data, pins, revision=revision)
     _write(out / "summary.json", _pretty(summary))
     for split, report in summary.items():

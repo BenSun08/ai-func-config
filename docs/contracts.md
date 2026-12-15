@@ -1140,3 +1140,15 @@ The evaluator requires recorded comparison operands, revision definitions
 and search priorities. A digest alone can establish the identity of a
 record without establishing the validity of what was measured. See
 [measurement checks](evaluation-protocol.md#what-an-observation-must-establish).
+
+The first automatic revision has no parent or human edit. The recorded
+preference must match the selected member of that function's actual
+assessed set. Check potential dependency packets even when no active
+edge results. A participant's local contribution, a connected trace
+and a physical identity link are separate observations. Every required
+field retains its comparison, requirement references and actual typed
+operands. Missing or ill-typed operands cannot become proven failures.
+
+The separate advice run retains a synced journal and replaces only its
+own partial compressed observations. A prior attempt directory stays
+immutable on restart. Only complete advice records enter the summary.

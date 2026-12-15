@@ -408,6 +408,24 @@ coverage-removal control must still describe the same order. Its
 revision may change with the evidence union. The previous checks,
 issues and the targeted new mismatch must remain attributable.
 
+In each arm cross-check the following before computing a grade.
+
+| Evidence | Independent check |
+| --- | --- |
+| Workbook and row | Match the SHA-256 of each file to its document, business revision, parser, layout and native address. Reconstruct one literal assertion per cell. Verify the exact inventory of excerpts, roles, facts, linked sources and referenced documents, including zero-hit rows. |
+| Selection sources | Preserve the historical parent and submitted rows as separate tables. Reproduce their identities and the order snapshot. A duplicate function within a table blocks the search, as does a submitted choice awaiting review. |
+| Search | Follow potential dependencies from confirmed and tentative discoveries through the released alternatives, rules and composition templates. Verify guards and prepared families before checking selected dependencies. A missing fixed-pool candidate stays missing. |
+| Candidate | Reconcile all field targets and local participant checks with the assigned requirements, formal behavior, ports and cited clauses. Keep the check for each unselected alternative. Check exact scalar types, units, enumerations and nonempty sequences before assigning a failure. A Boolean cannot stand for an integer. |
+| Decision | Match the complete function inventory, candidate lists, disposition, questions, preferences and selected map. The automatic revision starts at generation zero with no parent. Verify issue scope, identity, evidence, propagation, stopped searches and the independent approval disposition. |
+| Assembly | Use the participant allocations to join a current interface assertion to the logic labels covered by that participant. Keep this directed relation distinct from physical device identity. Reject missing, reversed and repeated pairs. |
+
+The observer implements the frozen catalog's ordinary requirement forms,
+direct Boolean composition ports and dependency actions. Extending the
+catalog or changing deterministic question text requires an explicit
+observer and protocol review. The native and vocabulary controls do not
+supply reference answers. The separate case references determine whether
+the measured behavior is correct.
+
 These checks establish agreement among recorded observations.
 They cannot prove that an arbitrary simulator or source document
 is correct. The separate references and executable scenario tests
@@ -421,6 +439,15 @@ record. Each successful capture is synced before replacing that order's
 partial compressed JSON. On interruption keep the existing directory,
 including partial records. Investigate the first missing completion.
 A missing output directory cannot authorize rerunning a sealed test.
+
+The optional advice arm uses a separate `attempt.jsonl`. It registers
+the deterministic input digests, software fingerprint and ordered names
+for both splits. Each response or error updates the compressed observations
+before the journal records completion. An interrupted call can leave a
+start with no completion. Preserve that directory for diagnosis. The
+runner refuses to reuse it. Only a complete, successful population with
+a matching journal can receive a summary. The advice arm never reopens
+the held-out run.
 
 The compressed observations include source, preparation, plan, decision
 and validation records. Check the full hash chain and the projections

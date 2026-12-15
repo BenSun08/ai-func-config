@@ -762,6 +762,13 @@ descriptions and make draft versus approved status unmistakable.
 - [ ] **T15.2 — Compare retrieval orientations fairly.** Run `row`, `function` and `hybrid` with the same sources, knowledge, validators, model and budgets. Replay the same row-hit artifact under both decision policies as specified in design §18.5. Separately ablate normalized evidence, structured attributes, rules, and whole-order checks. Use development/validation data for iteration. `test_ablation_manifest_pins_controlled_factors` rejects incomplete comparisons. Deliver evidence/candidate/demand recall, wrong acceptance, unresolved correctness, latency, and cost/request counts where available.
 - [ ] **T15.3 — Produce the release decision.** Run the untouched test set once for the declared candidate release, record failures, and publish limitations. Changes after seeing test results require a new version and honest reuse disclosure; they do not make the old test set unseen again. Gate zero observed cardinality violations and no approval-ready result with known critical conflict in the frozen mandatory suite. Deliver `evals/reports/release-v0.1.md` with per-scenario denominators and human review effort.
 
+For T15.2, verify the original rows, source blockers, potential and
+active dependencies, participant checks and each candidate's requirement
+references before aggregation. Test the first archive build with internally
+consistent summaries of contradictory records. Interrupt deterministic
+and optional advice runs independently. Retain completed observations
+and refuse a second start in the same directory.
+
 Extend the M1 replay in `evals/runners/ablate_retrieval.py`. The planned command `uv run python -m evals.runners.ablate_retrieval --split validation` runs both §18.5 experiments. Write a pinned manifest, per-order JSON results and a summary with denominators, resource use, case regressions and the default decision. Test the runner on deliberately corrupted manifests, missing paired cases, misleading partial scores and a lost trailing exception. Freeze thresholds before validation and choose the release policy before opening test results.
 
 **Verification:** `uv run pytest tests/acceptance/test_release_gates.py -q`; `uv run python -m evals.runners.run_suite --split test`; `uv run python -m evals.runners.ablate_retrieval --split validation`. Expected: every scenario has an outcome, unknown denominators are explicit, and failures return a nonzero gate result. **Evidence:** frozen manifests, raw result JSON, readable experiment report.

@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## T15.2 · Reconcile related observations before grading — 2026-12-16
+
+A complete-looking record can lose an entire family and still agree with
+its own totals. Derive the required inventory from the released catalog,
+original rows and scoped obligations. Verify each local contribution
+before using a successful joint check. Count incomplete comparisons
+against all assessed candidates. A blocker present in the source cannot
+vanish when the proposed decision becomes a report.
+
+Keep these checks in offline modules. They inspect the measured inputs
+and results independently of the production engine. They do not decide
+whether an ambiguous order should pass. That judgment remains with the
+separate references. Seal the archive only after these checks.
+
+Use the existing durable writer for optional model observations. Keep
+a start record even if the process stops before a response. Never infer
+a zero-cost successful call from a missing observation.
+
 ## T15.2 · Check the observation before sealing it — 2026-12-16
 
 A digest detects a changed archive after it has been pinned. The first

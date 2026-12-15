@@ -483,3 +483,191 @@ def test_selected_revision_must_still_be_a_retained_and_assessed_option(records)
     _refresh(data)
     with pytest.raises(ValueError):
         measure(pins, data, "hybrid", ref)
+
+
+def _resync_report(data):
+    report = data["source"]["report"]
+    _seal_report(report)
+    data["report_hash"] = report["report_hash"]
+    _refresh(data)
+
+
+@pytest.mark.parametrize("change", ["move", "erase", "wrong_scope", "wrong_code"])
+def test_rejection_requires_a_bound_blocker(records, change):
+    pins, data, ref = deepcopy(records["M36-r1"])
+    result = data["hybrid"]
+    conflict = next(
+        i
+        for i in result["source"]["report"]["issues"]
+        if i["code"] == "SAME_FUNCTION_COMPOSITION_FORBIDDEN"
+    )
+    if change == "move":
+        conflict["scope"] = "ORDER-" + "a" * 64
+    elif change == "erase":
+        conflict["evidence_ids"].clear()
+    elif change == "wrong_scope":
+        conflict["severity"] = "WARNING"
+    else:
+        conflict["issue_id"] = "UNBOUND"
+        result["targets"] = {
+            i["issue_id"]: [i["code"], i["resolution_target"]]
+            for i in result["source"]["report"]["issues"]
+        }
+    _resync_report(result)
+    with pytest.raises(ValueError):
+        measure(pins, result, "hybrid", ref)
+
+
+def test_source_blocker_stops_search_even_when_completion_flags_agree(tmp_path):
+    work = tmp_path
+    folder = work / "native"
+    materialize("development", folder)
+    pins = inputs("development", folder, work, software("a" * 40))["M38-r1"]
+    ref = scoring_references("development")["M38-r1"]
+    data = capture(folder, "M38-r1", "hybrid", limit=pins["k"], audit=False)
+    source = data["source"]
+    assert "MULTIPLE_CONFIGS_FOR_FUNCTION" in {i["code"] for i in source["order"]["issues"]}
+    assert measure(pins, data, "hybrid", ref)["metrics"]["complete_order"] == [0, 1]
+    source["preparation"]["completeness"].update(complete=True, mandatory_sections_found=True)
+    data["preparation_complete"] = data["observed"]["complete"] = data["search_complete"] = True
+    data["usage"]["nodes"] = 1
+    source["plan"]["search"].update(complete=True, nodes_visited=1)
+    [gap] = [i for i in source["report"]["issues"] if i["code"] == "INCOMPLETE_PREPARATION"]
+    source["report"]["issues"].remove(gap)
+    data["targets"].pop(gap["issue_id"])
+    data["observed"]["issues"] = [i for i in data["observed"]["issues"] if i["code"] != gap["code"]]
+    _resync_report(data)
+    with pytest.raises(ValueError):
+        measure(pins, data, "hybrid", ref)
+
+
+@pytest.mark.parametrize(
+    "method,change",
+    [
+        ("EXACT_FIELD", "unrelated"),
+        ("APPROVED_RULE", "unrelated"),
+        ("APPROVED_RULE", "method"),
+        ("APPROVED_RULE", "duplicate"),
+        ("APPROVED_RULE", "omit"),
+        ("APPROVED_RULE", "replace_evidence"),
+    ],
+)
+def test_local_check_cannot_disappear_or_change_its_requirement(records, method, change):
+    pins, data, ref = deepcopy(records["M40-r1"])
+    src = data["source"]
+    prep = src["preparation"]
+    packet = prep["packets"]["F-CALL"]
+    assessed = prep["assessments"][key(packet["context"])]
+    candidate = next(a for a in assessed if a["config_revision_id"] == "SEND.1")
+    check = next(c for c in candidate["checks"] if c["method"] == method and c["requirement_ids"])
+    cid = check["check_id"]
+    rev = check["config_revision_id"]
+    projected = data["observed"]["checks"][rev]["checks"]
+    seen = next(c for c in projected if c["id"] == cid)
+    linked = next(a for a in packet["assessments"] if a["config_revision_id"] == rev)
+    for part in (candidate, linked, src["report"]):
+        target = next(c for c in part["checks"] if c["check_id"] == cid)
+        if change == "unrelated":
+            target["requirement_ids"] = ["REQ-" + "8" * 64]
+        elif change == "method":
+            target["comparator"] = "unregistered/v1"
+        elif change == "replace_evidence":
+            target["evidence_ids"] = target["evidence_ids"][:1]
+        elif change == "omit":
+            part["checks"].remove(target)
+        elif change == "duplicate":
+            part["checks"].append(dict(target, check_id="CHECK-" + "f" * 64))
+            part["checks"].sort(key=lambda c: c["check_id"])
+    if change == "omit":
+        projected.remove(seen)
+        data["usage"]["candidate_checks"] -= 1
+    elif change == "duplicate":
+        extra = next(
+            c for c in candidate["checks"] if c["check_id"] != cid and c["method"] == method
+        )
+        projected.append(dict(seen, id=extra["check_id"], proof=key(extra)))
+        projected.sort(key=lambda c: c["id"])
+        data["usage"]["candidate_checks"] += 1
+    else:
+        seen["proof"] = key(check)
+    data["observed"]["required_checks"] = [
+        {k: c[k] for k in ("config_revision_id", "method", "outcome", "applicable", "evidence_ids")}
+        for c in src["report"]["checks"]
+        if c.get("decision_role", "REQUIRED_CONDITION") == "REQUIRED_CONDITION"
+    ]
+    _resync_report(data)
+    with pytest.raises(ValueError):
+        measure(pins, data, "hybrid", ref)
+
+
+@pytest.mark.parametrize(
+    "owner,item,assignment,target,reason",
+    [
+        ("F-LEVEL", "Shelf light", "awake_step = 0", "awake_step", "ORDER_OR_CANDIDATE_TYPE"),
+        ("F-LEVEL", "Shelf light", "binding = FALSE", "binding", "ORDER_OR_CANDIDATE_TYPE"),
+        ("F-LEVEL", "Shelf light", "sequence = JSON []", "sequence", "SEQUENCE_UNRESOLVED"),
+        ("F-LEVEL", "Shelf light", 'sequence = JSON [0,"",2]', "sequence", "SEQUENCE_UNRESOLVED"),
+        ("F-LEVEL", "Shelf light", "mechanism = missing", "mechanism", "OUTSIDE_DECLARED_DOMAIN"),
+        ("F-CALL", "Stop request", "mode = JSON []", "mode", "INVALID_CHOICE_DOMAIN"),
+        (
+            "F-CALL",
+            "Stop request",
+            'mode = JSON ["local","local"]',
+            "mode",
+            "INVALID_CHOICE_DOMAIN",
+        ),
+        ("F-CALL", "Stop request", 'mode = JSON ["other"]', "mode", "INVALID_CHOICE_DOMAIN"),
+        (
+            "F-CALL",
+            "Stop request",
+            'emit_delay_ms = JSON {"value":0,"unit":"s"}',
+            "emit_delay_ms",
+            "UNIT_UNRESOLVED",
+        ),
+    ],
+)
+def test_untyped_or_empty_value_cannot_be_counted_as_an_exact_failure(
+    tmp_path, owner, item, assignment, target, reason
+):
+    from evals.runners.observations import verify_observations
+    from evals.runners.references import read_json
+    from synthetic.renderers.review import append_order
+
+    folder = tmp_path / "native"
+    materialize("development", folder)
+    path = folder / "manifest.json"
+    manifest = read_json(path.read_bytes())
+    logic = {"A": item, "B": f"FUNCTION {owner} REQUIRED\nSET {assignment}"}
+    append_order(folder, "unclear", {"logic": [logic]}, manifest["files"])
+    path.write_bytes(encode(manifest))
+    data = capture(folder, "unclear", "function", limit=1, audit=False)
+    prep = data["source"]["preparation"]
+    group = prep["assessments"][key(prep["packets"][owner]["context"])]
+    member = next(a for a in group if any(c.get("reason") == reason for c in a["checks"]))
+    check = next(c for c in member["checks"] if c["reason"] == reason)
+    assert check["outcome"] == "UNKNOWN" and check["operands"]["target"] == target
+    verify_observations(data)
+    check.update(
+        outcome="FAIL", reason=check["comparator"].split("/")[-1], counterexample=check["operands"]
+    )
+    rev = member["config_revision_id"]
+    packet = prep["packets"][owner]
+    packet["assessments"] = [
+        deepcopy(member) if a["config_revision_id"] == rev else a for a in packet["assessments"]
+    ]
+    obs = next(c for c in data["observed"]["checks"][rev]["checks"] if c["id"] == check["check_id"])
+    obs.update(proven_failure=True, result="FAIL", proof=key(check))
+    data["usage"]["incomplete_comparisons"] -= 1
+    _refresh(data)
+    with pytest.raises(ValueError):
+        verify_observations(data)
+
+
+def test_can_not_hide_readiness_of_a_clean_decision(records):
+    pins, data, ref = deepcopy(records["complete"])
+    report = data["source"]["report"]
+    assert report["approval_eligible"] and not report["issues"]
+    report["approval_eligible"] = data["observed"]["approval_eligible"] = False
+    _resync_report(data)
+    with pytest.raises(ValueError):
+        measure(pins, data, "hybrid", ref)
