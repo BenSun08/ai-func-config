@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.1 extended review probes repaired and retested. T15.2 development only pending recheck. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.1 reviewed. T15.2 isolated capture and control fixtures, paired development runs next. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -2971,6 +2971,33 @@ checks. The original 127 mandatory nodes still passed (118.83 s)
 and `cmp` again reproduced the receipt. The isolated T15.2 knowledge
 fixtures and a red development capture test are deliberately outside
 this repair commit. Next recheck and continue development observations.
+
+### 2026-12-15 · T15.2 · isolated native acquisition and control inputs
+
+T15.1 reviewer approved `862dde0`. See [findings](reviews/findings.md).
+Inspected the isolated knowledge contributor's renderer and acceptance
+test from the pinned base and checked both hashes on transfer. No editor
+was allowed to run a validation or held-out application case. The first
+local import failed without the helper. Under `uv run --offline --frozen`:
+
+- `pytest tests/acceptance/test_knowledge_ablations.py -q` passed 15
+  in 7.80 s. `pytest tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py tests/integration/test_knowledge_release.py tests/integration/test_native_demo.py -q --tb=short`
+  passed 153 in 48.92 s.
+- `pytest tests/acceptance/test_evaluation_capture.py -q --tb=short` first lacked the module,
+  then reproduced an import failure on a symlinked Python installation,
+  a non-JSON control date and a joint-edge false rejection. Resolve
+  standard library paths, encode the control in JSON mode and retain
+  the distinction between the active rule and the physical connection.
+  Four tests passed in 18.83 s. A full development-only function probe
+  found the M40 adapter issue and M38 correctly refusing a duplicate
+  submission with an incomplete search. Keep the latter in the ledger.
+- `pytest tests/acceptance/test_release_gates.py tests/acceptance/test_knowledge_ablations.py tests/acceptance/test_m1_pipeline.py tests/acceptance/test_anchor_integrity.py tests/acceptance/test_interlock.py -q --tb=short`
+  passed 163 in 70.94 s. Ruff, format, diff and local links checked.
+
+Next, replay identical row bytes with an independent diagnostic scorer.
+Compare the three end-to-end arms, run the four separate controls and
+check the manifests on development. Predeclare limits and commit the
+experiment before running validation. No policy or held-out run yet.
 
 ## Historical record through T07 implementation
 

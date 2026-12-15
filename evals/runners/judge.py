@@ -333,6 +333,13 @@ def observe(reference, result):
         correct = False
     elif edges and "SEND.1" in pool:
         pool.add("PULSE.1")
+    # RELAY.1 is the declared joint behavior in the paper cases. Its
+    # port connection cannot replace the separately activated receiver rule.
+    joint = reference["case_id"] in {"M40-r1", "alder-67", "alder-32", "alder-84"}
+    connected = [["F-CALL", "F-LAMP", "RELAY.1"]] if joint and edges else []
+    if result.get("connections", []) != connected:
+        failures.append("composition mismatch")
+        correct = False
     if not set(choices.values()) <= (set(result["checked"]) & pool):
         failures.append("outside checked pool")
         correct = False

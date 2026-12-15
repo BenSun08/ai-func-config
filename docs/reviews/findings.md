@@ -1258,3 +1258,24 @@ FIXED_AND_VERIFIED. The broader probes found four further problems.
 Await recheck on the fixed commit. The unchanged T02 reference used for
 diagnostic ownership is separately pinned. No changes to native files
 or expected outcomes.
+
+### T15.1 · Reference boundary approved at 862dde0
+
+The same independent reviewer returned **APPROVED** on
+`862dde032d124c40eab7eda8832c117cbe368318`. A01–A08, including A01b,
+A02b, A04b and A05b/A07b, are FIXED_AND_VERIFIED at that scope.
+The fresh archive matched 407 tracked files and retained the gold
+bytes. Reassigning a blocking diagnostic lost credit. Invalid evidence
+and mistyped applicability failed with valid null preserved. Missing
+or stale rule edges failed. A noncurrent address or bridge could
+no longer justify a current fact. Duplicate order, partial inventory
+and tail regressions passed. All 14 handmade development positives,
+56 focused tests and 102 offline matrix nodes passed (overlapping).
+The reviewer excluded the 25 infrastructure nodes, which the integrating
+author ran in the full 127-node receipt comparison above.
+
+T15.2 integration found a separate adapter issue on the joint development
+order M40. A composition port and an active rule had been projected into
+the same list. The revised projection retains both origins and checks
+them separately against the paper cases. Include it in the next independent
+review. The earlier approval covers the reviewed commit only.

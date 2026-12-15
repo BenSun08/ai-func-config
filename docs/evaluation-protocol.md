@@ -219,4 +219,34 @@ out-of-pool choices and no useful completion where positive controls exist.
 Blocked quality misses remain in the case ledger. A run on the same cases
 after first execution must always disclose reuse.
 
+### Isolated T15 acquisition
+
+The parent renders and verifies each split. For each arm it stages just
+the runtime package, the observation script, the six knowledge sources
+and one order with its native manifest rows. The checked replay also
+receives the exact row trace. The worker starts with isolated Python,
+no inherited credentials, a private working directory and no evaluator
+on the module path. It checks both the application import and that
+`evals` is unavailable. This is separation of data and code paths,
+not an operating-system sandbox. Comparisons use the returned records
+after execution. No grade, split, answer or candidate hint enters the
+runtime. The release wheel does not contain this experiment script.
+
+Preserve touched cell text hashes and extents, lineage, direct joins,
+fact sources, candidate checks, addressed issues and decisions. Record
+a projected fact conflict only against participants that actually
+contain the fact. Keep the raw issue target. Distinguish the conditional
+FOLLOW.1 rule from the RELAY.1 port connection documented for M40 and
+the three alder cases. When a joint SEND choice is active both are
+required. Missing, stale, duplicate or misdirected connections fail.
+No connection may activate an unrelated selection slot.
+
+The two knowledge controls preserve the source book structure, configuration
+bodies, field definitions, engineering verifier and released connection.
+The attributes control removes the decision-bearing observations, retaining
+only display rows. The rules control leaves an informational record and
+removes the receiver obligation. Each has a separately hashed input and
+snapshot. Report any loss against the original paper, including required
+rules. Neither control is an operational policy.
+
 T15.2 paired commands and T15.3 first execution are PLANNED.
