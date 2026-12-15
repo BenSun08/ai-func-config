@@ -89,6 +89,23 @@ class WorkbookColors:
         back = self.color(pattern.find(_NS + "bgColor"))
         return front if front and front == back else _UNRESOLVED_COLOR
 
+    def conditional_papers(self, fill):
+        # A differential fill can display its background color even when
+        # marked solid. Check each saved possibility separately. They are
+        # alternative paints, not a scale interpolating between them.
+        primary = self.background(fill, differential=True)
+        pattern = fill.find(_NS + "patternFill")
+        if pattern is None or pattern.get("patternType", "none") not in {"none", "solid"}:
+            return (primary,)
+        paints = [primary]
+        for name in ("fgColor", "bgColor"):
+            nodes = pattern.findall(_NS + name)
+            if len(nodes) > 1:
+                return (_UNRESOLVED_COLOR,)
+            if nodes:
+                paints.append(self.color(nodes[0]))
+        return tuple(dict.fromkeys(paints))
+
     def run_colors(self, value):
         return frozenset(
             self.color(color)
@@ -179,7 +196,7 @@ class ConditionalStyle:
     """Any conditional override needs the original cell, including its rich text."""
 
     ink: tuple[str, float] | None = None
-    background: tuple[str, float] | None = None
+    backgrounds: tuple[tuple[str, float], ...] = ()
     sections: tuple[Display, ...] | None = None
     graphic: tuple[tuple[str, float], ...] = ()
 
@@ -423,11 +440,11 @@ def display_marker(style, key, runs, change=ConditionalStyle()):
             return FORMAT
     elif display.places is not None and display.places < places:
         return FORMAT
-    paper = change.background or style.background
+    papers = change.backgrounds or (style.background,)
     # Color scales and data bars cover numbers, including serial dates.
     graphic = change.graphic if section != 3 else ()
     inks = (change.ink or style.ink, display.ink, literal.ink, *runs)
-    return color_marker(inks, paper, graphic)
+    return COLOR if any(color_marker(inks, paper, graphic) for paper in papers) else None
 
 
 def struck(node):
@@ -468,7 +485,8 @@ def differential_marker(node, colors):
         for graphic in node.iter(_NS + tag, _X14 + tag):
             if graphic.get("showValue", "1").strip().lower() in {"0", "false"}:
                 return f"{label} hides the value"
-    sections = ink = paper = None
+    sections = ink = None
+    papers = ()
     for fmt in node.iter(_NS + "numFmt", _X14 + "numFmt"):
         if sections is not None:
             return FORMAT
@@ -476,14 +494,17 @@ def differential_marker(node, colors):
         if sections == _INVALID_FORMAT:
             return FORMAT
     for style in node.iter(_NS + "dxf", _X14 + "dxf"):
-        if ink or paper:
+        if ink or papers:
             return COLOR
         ink = colors.color(style.find(f"{_NS}font/{_NS}color"))
-        fill = style.find(_NS + "fill")
-        paper = colors.background(fill, differential=True) if fill is not None else None
+        fills = style.findall(_NS + "fill")
+        if len(fills) > 1:
+            return COLOR
+        if fills:
+            papers = colors.conditional_papers(fills[0])
     paints = _graphic_colors(node, colors)
-    if ink or paper or sections is not None or paints:
-        return ConditionalStyle(ink, paper, sections, paints)
+    if ink or papers or sections is not None or paints:
+        return ConditionalStyle(ink, papers, sections, paints)
     return None
 
 

@@ -7,11 +7,12 @@ from math import isfinite
 
 from lxml import etree
 from openpyxl import Workbook
+from openpyxl.packaging.relationship import get_dependents, get_rels_path
 from openpyxl.utils import coordinate_to_tuple, range_boundaries
 from openpyxl.utils.datetime import from_ISO8601
 from openpyxl.worksheet._reader import parse_richtext_string
 from openpyxl.worksheet.cell_range import CellRange
-from openpyxl.xml.constants import ARC_STYLE, SHARED_STRINGS, SHEET_MAIN_NS
+from openpyxl.xml.constants import ARC_STYLE, REL_NS, SHARED_STRINGS, SHEET_MAIN_NS
 
 from busconfig.domain.contracts import ArchiveLimits
 from busconfig.domain.serialization import parse_representable_decimal
@@ -36,6 +37,8 @@ _XM = "{http://schemas.microsoft.com/office/excel/2006/main}"
 _CONDITIONS = (_NS + "conditionalFormatting", _X14 + "conditionalFormatting")
 _CELL_CHILDREN = {_NS + name for name in ("f", "v", "is", "extLst")}
 _AMBIGUOUS = "ambiguous cell value"
+_ESCAPED = "ambiguous escaped text"
+_ESCAPE = re.compile(r"_[xX][0-9a-fA-F]{4}_")
 _STRUCK = "rich text strikethrough"
 
 
@@ -120,6 +123,7 @@ def _text_marker(value):
     if (value.text or "").strip():
         return _AMBIGUOUS
     plain = runs = False
+    suffix = ""
     for part in value:
         if (part.tail or "").strip():
             return _AMBIGUOUS
@@ -127,12 +131,21 @@ def _text_marker(value):
             if plain or runs or len(part):
                 return _AMBIGUOUS
             plain = True
+            text = part.text or ""
         elif part.tag == _NS + "r":
             if plain or not _valid_run(part):
                 return _AMBIGUOUS
             runs = True
+            text = part.findtext(_NS + "t") or ""
         elif isinstance(part.tag, str) and part.tag not in {_NS + "rPh", _NS + "phoneticPr"}:
             return _AMBIGUOUS
+        else:
+            continue
+        # A viewer can interpret _xHHHH_ even when the scalar reader preserves it.
+        # Keep only six characters across runs, including an escaped underscore.
+        if _ESCAPE.search(text) or _ESCAPE.search(suffix + text[:6]):
+            return _ESCAPED
+        suffix = (suffix + text[-6:])[-6:]
     return _STRUCK if struck(value) else None
 
 
@@ -154,7 +167,7 @@ def _shared_markers(reader, colors):
     with reader.archive.open(part.PartName[1:]) as stream:
         for index, text in enumerate(_elements(stream, "si")):
             marker = _text_marker(text)
-            if marker != _AMBIGUOUS and (
+            if marker not in {_AMBIGUOUS, _ESCAPED} and (
                 index >= len(reader.shared_strings)
                 or _visible_text(text) != reader.shared_strings[index]
             ):
@@ -277,6 +290,8 @@ class NativeMarkers:
                 return _AMBIGUOUS
             if formula_cache and value.text is None:
                 return None  # Absent formula cache, including a typed Boolean.
+            if kind == "str" and _ESCAPE.search(value.text or ""):
+                return _ESCAPED
             if kind == "n" and value.text:
                 # Require the numeric decoder to preserve the source before it
                 # can agree with a different DOCX value or narrow a cache.
@@ -386,6 +401,7 @@ class OrderSheet:
     hidden_rows: set[int] = field(default_factory=set)
     hidden_columns: set[int] = field(default_factory=set)
     marked: dict[tuple[int, int], str] = field(default_factory=dict)
+    literal_a1: str | None = None
 
     def _conditions(self, regions, rows, columns, marker):
         # Sweep the union on the sparse source grid already bounded by preflight.
@@ -428,7 +444,47 @@ def _check_merges(item, occupied, merged):
     for position in region.cells:
         if position in merged or (position != anchor and position in occupied):
             raise ValueError("ambiguous merged cells")
-        merged.add(position)
+        merged[position] = anchor
+
+
+def _check_links(sheet, links, merged, literal_a1):
+    # The editable reader fills a blank from the first target, clips it at
+    # 32,767 characters, and can then bind different metadata to the same cell.
+    # Previously accepted bytes must also pass this check before a new signature.
+    seen = set()
+    relationships = None
+    for ref, relation, length in links:
+        if relation:
+            if relationships is None:
+                path = get_rels_path(sheet._worksheet_path)
+                records = get_dependents(sheet.parent._archive, path)
+                relationships = records.to_dict()
+                if len(records) != len(relationships):
+                    raise ValueError("ambiguous hyperlink relationship")
+            length = len(relationships[relation].Target) or length
+        if length > 32767:
+            raise ValueError("truncated hyperlink target")
+        # Preflight charges each referenced position, including overlapping ranges.
+        for position in CellRange(ref).cells:
+            anchor = merged.get(position, position)
+            if position != anchor and ":" in ref:
+                continue  # Range links skip merged followers. Single links redirect.
+            if anchor in seen or (anchor == (1, 1) and not literal_a1):
+                raise ValueError("ambiguous hyperlink value")
+            seen.add(anchor)
+
+
+def _literal_text(cell, shared):
+    if cell.find(_NS + "f") is not None:
+        return None
+    kind = cell.get("t")
+    if kind == "s":
+        return shared[int(cell.findtext(_NS + "v"))]
+    if kind == "inlineStr" and (inline := cell.find(_NS + "is")) is not None:
+        return _visible_text(inline)
+    if kind == "str":
+        return cell.findtext(_NS + "v")
+    return None
 
 
 class OrderMarkers(NativeMarkers):
@@ -494,6 +550,8 @@ class OrderMarkers(NativeMarkers):
             if require_visible and cell.get("t") == "e":
                 raise ValueError("spreadsheet error in stored workbook")
             populated, marker = self._cell(cell, len(sheet._shared_strings))
+            if position == (1, 1):
+                result.literal_a1 = _literal_text(cell, sheet._shared_strings)
             if populated:
                 occupied.add(position)
                 marker = marker or styles.cell(number, column, row, cell)
@@ -507,7 +565,8 @@ class OrderMarkers(NativeMarkers):
     def inspect(self, sheet, *, require_visible):
         result = OrderSheet()
         styles = SheetStyles(self)
-        occupied, overrides, merged = set(), set(), set()
+        occupied, overrides, merged = set(), set(), {}
+        links = []
         explicit_widths, marked_columns, marked_rows = set(), {}, {}
         default_rows = default_columns = False
         defaults_seen = False
@@ -516,7 +575,7 @@ class OrderMarkers(NativeMarkers):
         previous = 0
         with sheet._get_source() as stream:
             for item, hide_zeros in _sheet_items(
-                stream, "sheetFormatPr", "col", "row", "mergeCell", *_CONDITIONS
+                stream, "sheetFormatPr", "col", "row", "mergeCell", "hyperlinks", *_CONDITIONS
             ):
                 if item.tag == _NS + "sheetFormatPr":
                     if defaults_seen:
@@ -560,6 +619,15 @@ class OrderMarkers(NativeMarkers):
                     )
                 elif item.tag == _NS + "mergeCell":
                     _check_merges(item, occupied, merged)
+                elif item.tag == _NS + "hyperlinks":
+                    for link in item:
+                        if not isinstance(link.tag, str):
+                            continue
+                        if link.tag != _NS + "hyperlink" or not link.get("ref"):
+                            raise ValueError("invalid hyperlink")
+                        relation = link.get(f"{{{REL_NS}}}id") or link.get("id")
+                        target = link.get("target") or link.get("location", "")
+                        links.append((link.get("ref"), relation, len(target)))
                 else:
                     for left, top, right, bottom, address, marker in self.conditional_ranges(item):
                         if marker == "invalid conditional style reference":
@@ -571,6 +639,7 @@ class OrderMarkers(NativeMarkers):
                             styles.ranges.append((left, top, right, bottom, address, marker))
                         else:
                             regions.setdefault(marker, []).append((left, top, right, bottom))
+        _check_links(sheet, links, merged, result.literal_a1)
         for position, _, reason in styles.obscured():
             result.marked[position] = f"conditional {reason}"
         rows = {r for r, _ in occupied}

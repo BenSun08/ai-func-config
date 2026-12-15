@@ -42,7 +42,7 @@ The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v5`), cited input domain policy (`domain-evidence-v2`),
-workbook package policy and value parser (`xlsx-package-v7/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v8/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -54,10 +54,15 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v7 checks that the workbook, sheets, styles, theme and shared strings
+Package v8 checks that the workbook, sheets, styles, theme and shared strings
 used by the reader agree with the file's declarations and relationships.
 Each worksheet has one grid. A disagreement returns 422 on order intake
-and leaves the generation unchanged. The policy also checks formula
+and leaves the generation unchanged. The same applies when a title
+comes only from link metadata or a native text escape makes a source
+ambiguous. An ordinary literal UNKNOWN location still enters review.
+For hidden zero values, enable the worksheet's zero display, check the
+identified cell and import a corrected copy. For escaped text, verify
+that the displayed value matches the stored literal. The policy checks formula
 ownership and possible changes to the displayed value. A number
 that cannot survive scalar conversion blocks intake, including
 a cached number. A supported ordinary order can retain a value

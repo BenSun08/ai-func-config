@@ -45,7 +45,7 @@ _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # A stricter intake rule changes which bytes may proceed even when the
 # extracted values for accepted documents do not change.
-PACKAGE_VERSION = "xlsx-package-v7"
+PACKAGE_VERSION = "xlsx-package-v8"
 
 
 class _UniqueProfileLoader(yaml.SafeLoader):
@@ -437,11 +437,7 @@ def _data_block(cell, source, metadata, unresolved):
 def _restore_link_blanks(sheet, data, *, data_only=False):
     # The editable openpyxl view binds hyperlinks by filling an empty cell with
     # the target. Its streaming view reads the original value without that substitution.
-    ambiguous = {
-        cell.coordinate: cell
-        for cell in sheet._cells.values()
-        if cell.hyperlink and cell.value in (cell.hyperlink.target, cell.hyperlink.location)
-    }
+    ambiguous = {cell.coordinate: cell for cell in sheet._cells.values() if cell.hyperlink}
     if not ambiguous:
         return
     with closing(

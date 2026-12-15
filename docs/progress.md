@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Recheck EG-01 G01–05 independently. Repair EG-06 W23–26 before the joint gate. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Review EG-06 W23–26 independently. Correct EG-01 H01–04 and recheck before the joint gate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -1649,6 +1649,184 @@ is FIXED_AND_VERIFIED. Independent acceptance remains pending.
 Next obtain a fresh cumulative EG-01 review. Resolve the workbook
 review and verify the complete prerequisite branch before integration.
 The release experiment remains unregistered.
+
+### EG-06 W23–26 · Verify original text and conditional colors
+
+2026-12-16. The [independent review](reviews/findings.md#eg-06--literal-titles-and-conditional-backgrounds-on-7bc2090)
+of `8935b72..7bc2090` requested changes. The reviewer reported 417
+passes with seven reader warnings, three synthetic load runs with
+180 rows and 900 blocks, and byte-for-byte snapshot reproduction.
+Seven of nine independent probes then passed the service's gates
+when they should have failed. Two controls behaved correctly. I
+checked the Calc renderings against the supplied values. The two
+counts were invisible. The escaped location, scope and reviewer
+displayed as UNKNOWN, mica and a blank.
+
+A separate author worked in an archive of the reviewed commit on
+literal strings and links. I checked the three-file change, including
+merged links, long targets, the handling of unused strings and title
+binding. I combined it with the display fixes, streamed verification
+of all linked values, package version and reviewer diagnostics.
+All cases used synthetic data. The following development directories
+were disposable. Service tests used isolated local PostgreSQL schemas.
+
+```sh
+cd "$work/eg06-w23-dev"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short --basetemp="$PWD/.pytest-private" tests/integration/test_native_strings.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short --basetemp="$PWD/.pytest-private" \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/integration/test_native_order_policy.py::test_error_typed_revision_cannot_pin_an_order_even_if_the_text_matches
+cd "$work/eg06-w25-dev"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_conditional_fill.py -k 'not original'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_knowledge_diagnostics.py -k 'zero or escape'
+cd $work/eg06-w25-dev
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_UI_EVIDENCE_DIR="$work/w8-ui"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_conditional_fill.py \
+  tests/integration/test_native_order_policy.py \
+  tests/browser/test_knowledge_diagnostics.py -k 'zero or escape or dark-fill or pale-fill or displayed_count or original_delay or run_version_separates'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_order_policy.py -k 'escaped-location or linked-title'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_conditional_fill.py -k 'every_run'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_order_policy.py -k 'escaped_location'
+```
+
+- After fixing fixture setup the literal and link probes showed 40
+  failures and 17 passes. A supposedly plain underscore control
+  still contained a complete uppercase escape. Keep that as a
+  negative case and add an actually ordinary identifier. All 60
+  passed and all 347 related tests passed with one reader warning.
+- The fill probes initially failed nine times, including a fixture
+  that expected APPROVED in a CONFIRMED field. After correcting
+  that assumption eight failures remained. All 20 passed after the
+  fix. In the separate old-reader archive `w8-recheck` I reproduced
+  one invisible rich run accepted alongside a visible control and
+  four invalid uploads accepted with 201. All six passed on the
+  new reader. Literal UNKNOWN remains a reviewable identity gap.
+- Both browser probes failed initially. The combined desktop, 390 px
+  and HTTP run passed 17 cases. I inspected all four viewport
+  captures. The two blocked imports now show the correct native
+  target, a zero display or literal text remedy and the need to
+  import corrected evidence.
+
+The following private drivers launched older application processes
+against separate schemas and reused those schemas only with the
+new application. The repository tests cover the same critical
+contracts with source fixtures and version controls.
+
+```sh
+cd $work/eg06-w25-dev
+export PYTHONPATH="$PWD/src:$PWD:$work/eg06-w7-red:$work/eg06-w-red-b"
+p=$repo/.venv/bin/python
+$p -u -B $work/v7-v8-knowledge.py
+cd $work/eg06-w25-dev
+export PYTHONPATH="$PWD/src:$PWD:$work/eg06-w7-red:$work/eg06-w-red-b"
+p=$repo/.venv/bin/python
+for i in 7 6 5 4 3 2 1; do
+ echo "v$i to v8"
+ $p -u -B $work/v$i-v8.py || exit 1
+done
+set -e
+cd $work/eg06-w25-dev
+export PYTHONPATH="$PWD/src:$PWD:$work/eg06-w7-red:$work/eg06-w-red-b"
+p=$repo/.venv/bin/python
+$p -u -B $work/v7-v8.py escaped-location None
+cd $work/eg06-w25-dev
+export PYTHONPATH="$PWD/src:$PWD:$work/eg06-w7-red:$work/eg06-w-red-b"
+p=$repo/.venv/bin/python
+for i in 6 5 4 3 2 1; do
+ echo "v$i to v8"
+ $p -u -B $work/v$i-v8.py || exit 1
+done
+cd $work/eg06-w25-dev
+export PYTHONPATH="$PWD/src:$PWD:$work/eg06-w7-red:$work/eg06-w-red-b:$work/w7-display-controls"
+p=$repo/.venv/bin/python
+for i in 5 4 3 2 1; do
+ echo "v$i to v8"
+ $p -u -B $work/v$i-v8.py || exit 1
+done
+cd $work/eg06-w25-dev
+export PYTHONPATH="$PWD/src:$PWD:$work/eg06-w7-red:$work/eg06-w-red-b"
+p=$repo/.venv/bin/python
+$p -u -B $work/v7-v8-fill.py
+```
+
+- All eight v7 knowledge transitions passed for the escaped reviewer,
+  scope, invisible delay and readable control, both as drafts and
+  releases. Original receipts and idempotent release replays stayed
+  available. The three ambiguous inputs failed a new release and a
+  fresh import stayed blocked. The clear original could still publish.
+- The v7 order driver passed three linked-title cases. A synthetic
+  multiline location in free text was already incomplete under v7,
+  so I used the original v2 location field from the review instead.
+  Both the three escaped-location cases and the clean control passed.
+  All three conditional-count transitions also passed. Existing
+  signatures and original previews remained readable. Stale drafts
+  could not be signed. Both queued and partially executed old jobs
+  failed with VERSION_MISMATCH. The corrected replacements succeeded.
+- The v6 cases passed. A v5 diagnostic needed its earlier display
+  helper on PYTHONPATH. With that path restored,
+  all 25 v1 to v5 cases passed.
+
+From the linked prerequisite worktree, after reconciling the order
+changes, I ran the following commands.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_conditional_fill.py \
+  tests/integration/test_native_precision.py \
+  tests/integration/test_date_visibility.py \
+  tests/integration/test_graphic_visibility.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_chart_roles.py \
+  tests/integration/test_native_order_policy.py \
+  tests/browser/test_knowledge_diagnostics.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_authoring_cells.py \
+  tests/integration/test_number_display.py -q --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts && uv run --offline --frozen busconfig knowledge compile --input \
+  tests/fixtures/anchors/knowledge --output $work/eg06-reference-v8 --publish && (cd $work/eg06-reference-v8 && shasum -a 256 -c snapshot.sha256) && for f in snapshot.json snapshot.sha256 issues.json; do cmp $work/eg06-reference-v8/$f docs/examples/mica-knowledge/$f || exit 1; done
+uv run --offline --frozen pytest \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_format.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_rules.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_demo.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_entity_linking.py \
+  tests/integration/test_native_intent.py -q --tb=short
+uv run --offline --frozen pytest \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_reader_upgrade.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_worker_versions.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/browser/test_native_profiles_ui.py -q --tb=short
+```
+
+All 546 focused cases passed in 854.51 seconds with eight openpyxl
+extension warnings. The regressions passed 667 cases in 293.37 seconds
+with 13 warnings, then 31 integration and browser cases in 408.69
+seconds. The draft, comparison reports and three local model captures
+reproduced. A fresh local compile matched all three example files
+byte for byte, including the verified snapshot checksum. Lint and
+formatting passed for 279 files. W23–26 FIXED_AND_VERIFIED locally.
+Independent acceptance pending.
+
+Next obtain cumulative independent review and clear all outstanding
+findings before the joint prerequisite gate.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

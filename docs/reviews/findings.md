@@ -262,6 +262,22 @@ database records. Verdict CHANGES_REQUESTED.
 See [the verification record](../progress.md#eg-01-g0105--scoped-claims-and-corrections).
 Require a new cumulative review before integration.
 
+### EG-06 · Literal titles and conditional backgrounds on 7bc2090
+
+The independent `8935b72..7bc2090` review requested changes.
+The first three findings all reached a persisted approval or knowledge
+release with the reviewed application. Locations refer to `src/busconfig`.
+
+| ID | Trigger and evidence | Correction and verification |
+| --- | --- | --- |
+| W23 P1 | `ingest/xlsx_native.py:117–165,256–275,441–454` retained escaped identifiers and blanks. Calc showed UNKNOWN in logic D4, mica in Rules D2 and a blank in P2. The service signed both order encodings and released both rules. | Reject ambiguous text at the native field. Exercise inline, shared, cached, split runs and unused strings in `test_native_strings.py`. Compare literal and escaped location controls through the API. |
+| W24 P1 | `orders/native.py:147–165`, `ingest/xlsx_parser.py:437–462` used link text as a missing A1 revision. The synthetic order could be signed without a title. | Compare the original literal to the declared revision before the editable view. Test absent and empty titles, merged followers, link collisions, clipping, legitimate titles, ordinary blanks and service replay. |
+| W25 P1 | `ingest/xlsx_styles.py:72–86,478–486` allowed white foreground and black background on a top-ranked cell. The rendered sheet hid positions 2 and delay 0, yet the service approved the order and released the knowledge. | Validate every saved differential fill alternative with all applicable ink. Check reversed colors, visible controls, partial rich text, physical counts and zero delays in `test_conditional_fill.py` and `test_native_order_policy.py`. |
+| W26 P3 | `api/knowledge_issues.py:56–83` returned generic guidance for a correctly blocked hidden zero. | Name the sheet setting and the native cell. Verify the remedy on desktop and narrow layouts in `test_knowledge_diagnostics.py`. |
+
+See [the workbook verification record](../progress.md#eg-06-w2326--verify-original-text-and-conditional-colors).
+Require a fresh full reader review before integration.
+
 ### EG-06 · Visibility, worksheet inventory and native formulas
 
 Independent inspection of `8935b72..02c58ab` found new defects before

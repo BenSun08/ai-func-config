@@ -130,7 +130,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v7` runs before worksheet
+The native package check `xlsx-package-v8` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme and shared strings. A relocated string table can qualify
@@ -158,7 +158,21 @@ cannot overlap another formula. A formula and its optional cache remain
 distinct. Hyperlink work includes the combined bounds of distant links.
 
 The Mica title must be a literal string matching the declared revision
-and role. Inspect default, row and column visibility, including zero
+and role. Read the original A1 cell before hyperlinks can supply any
+text. A link cannot create a missing title. Keep an ordinary linked
+blank missing. Reject overlapping link targets, links that would
+collide at a merged anchor and targets that exceed the 32,767 character
+cell limit. Keep link metadata inert.
+
+An OOXML escape of the form `_xHHHH_` with four hexadecimal digits
+can introduce different text in the reader and on the worksheet.
+Check the whole literal, including across rich text runs. Treat both
+cases of X as ambiguous, even on `t=str` readers that leave the text
+unchanged. Apply this rule to used inline and shared strings and text
+caches. An unused shared string or a formula expression is not a
+literal vote. Do not decode an escape into a guessed scalar.
+
+Inspect default, row and column visibility, including zero
 sizes, and the original style references. Possible strikes, obscured
 number or text formats, and numeric zeros suppressed by a sheet view
 require review. A custom format must preserve the value in the applicable positive,
@@ -174,8 +188,11 @@ raw scalar and native locator.
 
 Examine the effective cell, row and column styles, including the
 row's custom-format flag. Inspect conditional target lists on the
-bounded grid without executing expressions. Apply these checks to
-both order and authoring inputs.
+bounded grid without executing expressions. A conditional solid fill
+can expose either saved color. Require readable contrast against each
+explicit foreground and background for every text run or number.
+Keep ordinary static solid fills on the normal foreground rule.
+Apply these checks to both order and authoring inputs.
 
 A required worksheet is an ordinary data sheet. A chart sheet cannot
 stand in for that table, even if the name matches. Data bars and icon

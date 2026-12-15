@@ -456,7 +456,10 @@ display format through approval, release and policy upgrades. Include
 color ramps, alternate theme parts, hidden calendar components and
 decimals that lose precision on conversion. Compare the expected
 display of the synthetic examples with rendered output. Retain old
-inputs, decisions and receipts. Exercise v1 and mixed description
+inputs, decisions and receipts.
+Check ambiguous escapes and hyperlink-only titles at intake. Exercise
+both saved conditional colors on counts, zero delays and rich text.
+Verify the original location and remedy in the review UI. Exercise v1 and mixed description
 scope, placeholders, corrected signal declarations and the separate
 statements in one corrected cell. Recheck changed interpreter versions
 before both partial uploads and approval. Exercise label-only ownership,

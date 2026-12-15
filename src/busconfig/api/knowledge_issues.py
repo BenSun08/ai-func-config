@@ -72,6 +72,10 @@ def _workbook_guidance(issue):
         "conditional icon set hides the value",
     }:
         action = "请在数据条或图标集的显示设置中保留单元格数值。"
+    elif reason == "worksheet view may hide numeric zero":
+        action = "请在工作表的显示设置中开启“显示零值”，并核对该单元格的数值。"
+    elif reason == "ambiguous escaped text":
+        action = "请核对原文中的转义字符，确认表格显示的文字与实际保存的内容一致。"
     elif reason == "merged cells":
         action = "请拆分数据区的合并单元格，逐行核对原始值。"
     elif reason.startswith("hidden "):

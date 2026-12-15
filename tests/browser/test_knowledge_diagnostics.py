@@ -20,7 +20,9 @@ ANCHORS = Path(__file__).resolve().parents[1] / "fixtures/anchors"
 def revised(kind):
     files = dict(data for _, data in knowledge_files(ANCHORS))
     manifest = json.loads(files["knowledge-inputs.json"])
-    source = manifest["attributes" if kind in {"value", "format_count", "scale"} else "experience"]
+    source = manifest[
+        "attributes" if kind in {"value", "format_count", "scale", "zero"} else "experience"
+    ]
     name = source["original_path"]
     with closing(load_workbook(BytesIO(files[name]))) as book:
         if kind == "value":
@@ -37,6 +39,12 @@ def revised(kind):
             sheet = book["ConfigAttributes"]
             assert sheet["G6"].value == 0
             sheet.conditional_formatting.add("G6", graphic("ink"))
+        elif kind == "zero":
+            sheet = book["ConfigAttributes"]
+            assert sheet["G6"].value == 0
+            sheet.sheet_view.showZeros = False
+        elif kind == "escape":
+            book["Rules"]["P2"] = "_x0020_"
         elif kind == "partial_date":
             from datetime import date
 
@@ -103,6 +111,8 @@ def cannot_release(site, draft, code="KNOWLEDGE_PUBLICATION_BLOCKED"):
             "ConfigAttributes!3",
             "正文",
         ),
+        ("zero", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "ConfigAttributes!G6", "显示零值"),
+        ("escape", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!P2", "转义"),
         ("hidden", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!2:2", "隐藏"),
         ("format", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "显示格式"),
         ("format_count", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "ConfigAttributes!G6", "舍入"),
@@ -131,7 +141,16 @@ def test_review_target_and_original_evidence(site, tab, kind, code, public_code,
     assert issue["evidence_ids"] and action in issue["message"]
     if kind == "header-error":
         assert "重复坐标" in issue["message"] and "冲突值" in issue["message"]
-    if kind in {"scale", "partial_date", "format_count", "tint", "hidden", "merge"}:
+    if kind in {
+        "scale",
+        "partial_date",
+        "format_count",
+        "tint",
+        "hidden",
+        "merge",
+        "zero",
+        "escape",
+    }:
         assert len(issue["message"]) <= 76
         assert "表头" not in issue["message"]
     assert "PRIVATE-SYNTHETIC" not in str(draft) and str(site.runner.store.root) not in str(draft)

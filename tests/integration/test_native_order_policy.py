@@ -3,6 +3,7 @@
 import json
 from contextlib import closing
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 from lxml import etree
@@ -20,7 +21,7 @@ from tests.integration.test_xlsx_parser import source_for
 
 
 def test_run_version_separates_order_marker_policy_from_legacy_value_identity():
-    assert jobs.execution_version().endswith("/xlsx-package-v7/xlsx-values-v2")
+    assert jobs.execution_version().endswith("/xlsx-package-v8/xlsx-values-v2")
 
 
 def test_error_typed_revision_cannot_pin_an_order_even_if_the_text_matches(tmp_path, release):
@@ -47,7 +48,19 @@ def altered_form(bundle, tmp_path, defect):
     path = tmp_path / "sample.xlsx"
     with _edit(path, bundle / "orders" / folder / f"{role}.xlsx", number) as (root, parts):
         cell = _cell(root, "B2" if role != "logic" else "B4")
-        if defect == "theme":
+        if defect == "escaped-location":
+            from tests.integration.test_native_strings import _text
+
+            original = cell.findtext(NS + "is/" + NS + "t")
+            _text(cell, parts, "inline", original, "\nSET location = UNKN_", "x004F_WN")
+        elif defect == "linked-title":
+            from tests.integration.test_native_strings import _link
+
+            title = _cell(root, "A1")
+            original = title.findtext(NS + "is/" + NS + "t")
+            title.getparent().remove(title)
+            _link(root, "A1", original)
+        elif defect == "theme":
             from tests.integration.test_xlsx_parts import _move_theme
 
             _move_theme(parts, keep_original=True)
@@ -140,7 +153,17 @@ def _deny_unreadable_source(site, info):
 
 @pytest.mark.parametrize(
     "defect",
-    ["submission", "history", "duplicate", "missing-sheet", "no-master", "theme", "precision"],
+    [
+        "submission",
+        "history",
+        "duplicate",
+        "missing-sheet",
+        "no-master",
+        "theme",
+        "precision",
+        "escaped-location",
+        "linked-title",
+    ],
 )
 def test_unreadable_selection_or_ambiguous_value_cannot_advance_the_generation(
     site, native_bundle, release, tmp_path, defect
@@ -156,6 +179,27 @@ def test_unreadable_selection_or_ambiguous_value_cannot_advance_the_generation(
     )
     clean.update(data=bad["data"])
     assert site.request("POST", path, 201, key="incoming", **clean)["input_generation"] == 1
+
+
+@pytest.mark.parametrize("shared", [True, False])
+def test_escaped_location_cannot_hide_a_reserved_marker(site, release, tmp_path, shared):
+    from tests.integration.test_link_policy_intake import _post
+    from tests.integration.test_native_order_markers import _share
+    from tests.integration.test_native_profiles_http import scoped_trial
+
+    site.runner.repo.install(release)
+    create(site, release.snapshot_id)
+    docs = scoped_trial(tmp_path, location="UNKN_x004F_WN")
+    if shared:
+        path = Path(docs[1].original_path)
+        with _edit(path, path) as (sheet, parts):
+            _share(parts, _cell(sheet, "D4"))
+    assert _post(site, docs, "location", 0, 422)["code"] == "INVALID_DOCUMENT"
+    assert site.get("/orders/TRIAL")["input_generation"] == 0
+    ordinary = scoped_trial(tmp_path, location="UNKNOWN")
+    assert _post(site, ordinary, "location", 0)["input_generation"] == 1
+    preview = site.get("/orders/TRIAL/imports/IN-1")
+    assert any(i["code"] == "IDENTITY_INCOMPLETE" for i in preview["issues"])
 
 
 @pytest.mark.parametrize(
@@ -213,7 +257,9 @@ def test_obscured_source_is_retained_only_as_a_blocked_draft(
     assert site.get("/decisions/" + done["result_revision_id"])["can_approve"]
 
 
-@pytest.mark.parametrize("code", ["0,", '0"1"', "#,##0.000", "ink", "bar", "light"])
+@pytest.mark.parametrize(
+    "code", ["0,", '0"1"', "#,##0.000", "ink", "bar", "light", "dark-fill", "pale-fill"]
+)
 def test_format_number_cannot_replace_the_displayed_count_at_signature(tmp_path, site, code):
     from tests.integration.test_export_api import approve_request
     from tests.integration.test_link_policy_intake import _post
@@ -237,13 +283,17 @@ def test_format_number_cannot_replace_the_displayed_count_at_signature(tmp_path,
             from tests.integration.test_graphic_visibility import graphic
 
             sheet.conditional_formatting.add("F4", graphic(code))
+        elif code in {"dark-fill", "pale-fill"}:
+            from tests.integration.test_conditional_fill import _fill
+
+            _fill(sheet, "F4", "FFFFFF", "EEEEEE" if code == "pale-fill" else "000000")
         else:
             sheet["F4"].number_format = code
 
     docs = [scoped_trial(tmp_path)[0], workbook(tmp_path, "switches", row, edit=style)]
     receipt = _post(site, docs, "upload", 0)
     assert _post(site, docs, "upload", 0) == receipt
-    visible = code in {"#,##0.000", "light"}
+    visible = code in {"#,##0.000", "light", "pale-fill"}
     assert site.get("/orders/TRIAL/imports/IN-1")["complete"] is visible
     run = site.post(
         "/orders/TRIAL/runs",
