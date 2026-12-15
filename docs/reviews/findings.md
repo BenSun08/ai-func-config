@@ -858,3 +858,28 @@ forms and the new-version path through fresh approval.
 
 **S07 · FIXED_AND_VERIFIED** in the focused screen and HTTP tests.
 No workflow, authority, stored version or validation behavior changed.
+
+## T13 · Final integration decision for f8cdad1
+
+The cumulative backend and UI reviews approved `b7d9080`. Rechecked
+the remaining `b7d9080..f8cdad1` delta separately.
+
+**Independent UI delta review · APPROVED.** A fresh archive of
+`f8cdad1` passed template compilation, the diff check and eight
+isolated tests. Four independent Chrome probes and four repository
+browser and HTTP checks exercised the actual source changes and
+recovery. On desktop and at 320 px, both knowledge and workbook
+changes disclosed the loss of the current correction before submit.
+The new decision used the original true, the earlier one retained
+the corrected false. The editor received 403. The reviewer received
+200 and there was exactly one approval event per scenario. In a
+native pending review without a receipt, only the original reviewer
+could resume. A signed native decision could still be rerun and its
+approval survived in history.
+
+**Final disposition · FIXED_AND_VERIFIED** for R01–10, U01–18,
+C01–07, S01–07 and F01–10. The T12-C04 follow-up was verified
+in T13.1. No blocking finding remains in this scope. Local integration
+is approved for workflow and review, including the export request,
+status and download boundary. File creation, publication and workbook
+acceptance remain T14 work.

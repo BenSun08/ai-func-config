@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | IN_REVIEW | Both reviews approved b7d9080. Recheck focused S07 recovery wording and integration. |
+| M3 | T13 application after T10–T12 | VERIFIED | All 52 findings addressed. Cumulative and UI approvals. Local integration pending. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -2085,6 +2085,36 @@ before **保存关联**. The old correction remained false and a new review
 used the original true. The editor could not sign (403). The reviewer
 confirmed the new decision (200). Next re-review this narrow patch
 against the approved parent, then integrate after all checks.
+
+### T13 · Integration authorization
+
+Both independent reviewers approved the cumulative application on
+`b7d9080`. The UI reviewer separately approved the remaining source
+and guidance changes on `f8cdad1`. Rechecked the three files against
+the focused archive. Across `fac20a2..f8cdad1` the feature implements
+the durable stage queue, authenticated local API and browser review
+including export admission. See [review records](reviews/findings.md)
+and [browser setup and replay](review-demo.md).
+
+```bash
+pytest tests/integration/test_legacy_context.py tests/browser/test_receipt_recovery.py tests/browser/test_pending_review.py tests/browser/test_receipt_guidance.py -q --tb=short   # 24 passed in 167.45s
+pytest tests/browser/test_review_flow.py -q   # 6 passed in 81.43s
+python -m scripts.check_artifacts
+git diff --check fac20a2..HEAD
+```
+
+Ruff and format checks passed. Replayed the primary workflows and
+verified the native, paired and model captures after the prompt changes.
+Repeated the two-archive offline wheel comparison and isolated runtime
+checks on `f8cdad1`. SHA-256 `d23677bd959209affad5f6d39b0c33e38712697f6465b85da2ce550a8b4d9349`. See the 1,352
+tests on its reviewed parent. Comparing the two installed wheels
+by member showed only the sources template and packaging RECORD
+changed. The remaining patch updated this template, its assertions
+and documentation. No remote CI was invoked.
+
+Local main is still `fac20a2`. Next integrate locally, run the
+application migration twice, then repeat the workflow, authorization,
+review and export-request checks on main before beginning T14.
 
 ## Historical record through T07 implementation
 
