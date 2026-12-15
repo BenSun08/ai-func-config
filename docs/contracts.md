@@ -1156,6 +1156,20 @@ and a physical identity link are separate observations. Every required
 field retains its comparison, requirement references and actual typed
 operands. Missing or ill-typed operands cannot become proven failures.
 
+The comparison receipt binds each native clause and any resulting
+requirement to one exact primary field and span. Measured v1 identity
+pairs name both rows, the applicable alias or endpoint, the current
+cell references and the original unreviewed state. An uncovered
+requirement cites its original assertions. A failed family cites its
+obligations and every failed or unknown check. Rejected search paths
+retain ordered choices, reasons and affected functions. The measured
+node count includes the empty prefix when search starts.
+
+The unique ascending candidate order also fixes the optional advisory
+target. `confirmed` counts sent attempts with positive provider input
+and output and a non-transport outcome. `valid` separately counts
+usable proposals. The two counts can differ even with complete usage.
+
 The separate advice run retains a synced journal and replaces only its
 own partial compressed observations. A prior attempt directory stays
 immutable on restart. Only complete advice records enter the summary.

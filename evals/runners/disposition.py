@@ -68,31 +68,39 @@ def _family_refs(preparation, issue):
         c["check_id"] for a in checked for c in a["checks"] if c["outcome"] in {"FAIL", "UNKNOWN"}
     )
     equal(issue["evidence_ids"], sorted(refs), "Unbound failed family evidence")
-    if issue["code"] == "SAME_FUNCTION_COMPOSITION_FORBIDDEN":
-        failures = {}
-        passes = {}
-        for a in checked:
-            failed, passed = set(), set()
-            for c in a["checks"]:
-                if c.get("decision_role", "REQUIRED_CONDITION") != "REQUIRED_CONDITION":
-                    continue
-                if c.get("operands") and c["evidence_ids"] and c["applicable"] is True:
-                    if c["outcome"] == "FAIL":
-                        failed.add(c["operands"]["target"])
-                    if c["outcome"] == "PASS":
-                        passed.add(c["operands"]["target"])
-            require(failed, "Unproven family rejection")
-            failures[a["config_revision_id"]] = failed
-            passes[a["config_revision_id"]] = passed - failed
-        require(
-            any(
-                failures[a] & passes[b] and failures[b] & passes[a]
-                for a in failures
-                for b in failures
-                if a != b
-            ),
-            "Missing mutually exclusive alternatives",
-        )
+
+
+def family_reasons(preparation, owner, checks):
+    """Which issues must a zero-option family contribute to the terminal node?"""
+    packet = preparation["packets"][owner]
+    checked = preparation["assessments"][key(packet["context"])]
+    reasons = {"UNCOVERED_REQUIREMENT"}
+    if not checked or not all(
+        any(c["proven_failure"] for c in checks[a["config_revision_id"]]["checks"]) for a in checked
+    ):
+        return reasons | {"UNKNOWN_REQUIRED_FIELD"}
+    failures = {}
+    passes = {}
+    for a in checked:
+        failed, passed = set(), set()
+        for c in a["checks"]:
+            if c.get("decision_role", "REQUIRED_CONDITION") != "REQUIRED_CONDITION":
+                continue
+            if c.get("operands") and c["evidence_ids"] and c["applicable"] is True:
+                if c["outcome"] == "FAIL":
+                    failed.add(c["operands"]["target"])
+                if c["outcome"] == "PASS":
+                    passed.add(c["operands"]["target"])
+        failures[a["config_revision_id"]] = failed
+        passes[a["config_revision_id"]] = passed - failed
+    if any(
+        failures[a] & passes[b] and failures[b] & passes[a]
+        for a in failures
+        for b in failures
+        if a != b
+    ):
+        reasons.add("SAME_FUNCTION_COMPOSITION_FORBIDDEN")
+    return reasons
 
 
 def verify_disposition(receipt):
@@ -155,7 +163,10 @@ def verify_disposition(receipt):
     demands = {a["function_id"]: a["demand_state"] for a in plan["assessments"]}
     for i in report["issues"]:
         owner = i["resolution_target"]
-        if i["code"] == "SAME_FUNCTION_COMPOSITION_FORBIDDEN":
+        if i["code"] == "SAME_FUNCTION_COMPOSITION_FORBIDDEN" or (
+            i["code"] == "UNCOVERED_REQUIREMENT" and owner in demands
+        ):
+            require(owner in prep["packets"], "Unassessed failed family")
             _family_refs(prep, i)
         elif i["code"] == "UNKNOWN_REQUIRED_FIELD" and owner in demands:
             if demands[owner] == "UNDETERMINED":

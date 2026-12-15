@@ -1398,3 +1398,30 @@ the first seal. Verdict CHANGES_REQUESTED.
 The [author's checks](../progress.md#t152--verify-the-original-workbooks-and-search-limits)
 include a complete, deliberately inconsistent archive. Request full
 independent re-review before registration.
+
+## T15.2 · Reconcile the first capture at e71800c
+
+The fresh independent review of `862dde0..e71800c` passed 402 tests
+with seven deselected and another 40 regressions. It confirmed the
+previous fixes and reproduced seven further contradictions. A
+development-only archive with six changed orders passed initial
+registration and readback under its own new digest. The original
+digest still rejected it. A separate fictitious transport record
+passed the advice usage gate. Verdict CHANGES_REQUESTED.
+
+| ID | Confirmed trigger, location and impact | Correction and permanent test |
+| --- | --- | --- |
+| IRRR01 P1 | `native_evidence.py:385–395` checked the projection but let trim cells become irrelevant. `observations.py:683–728` accepted the resulting query inventory. The real altered pipeline processed one instead of five row queries for complete and the only whole-order loss disappeared. | Reconstruct every clause and its visibility from the primary cell, including the two vocabulary controls. Use a faulty acquisition worker and compare both ordinary and controlled readings in `test_native_clauses.py`. |
+| IRRR02 P2 | `native_evidence.py:547–550` and `observations.py:527–534,604–612` allowed rejected, unrelated or unsupported same-entity links. M32 still received 3/3 precision and 2/2 recall even with empty citations. | Bind pair membership and scope, direction, disposition, relationship, review state, exact method and evidence to both rows. Exercise substituted labels, foreign or missing citations, and inconsistent states in `test_search_evidence.py`. |
+| IRRR03 P2 | `disposition.py:63–70,155–169` and `observations.py:435–441` accepted the M37 failure with zero or foreign supporting items instead of 20. Unresolved correctness still scored 1/1. Dropping the issue changed that score to 0/1 without invalidating the observation. | Verify each missing requirement's own assertions and each failed family's requirements and checks. A rejected prefix must have its corresponding disposition when there is no winner. Remove or exchange reasons and citations in `test_search_evidence.py`. |
+| IRRR04 P2 | `decision_inventory.py:377–386` and `observations.py:138` accepted M41's winning pair as a rejected pair. Replacing four visited nodes by three reduced the hybrid total from 24 to 23. | Reconcile the union of the finite assignment prefixes, all terminal choices, causes and affected functions, tied optima and consensus. Change direction, selection, reason, evidence and counts in `test_search_evidence.py`. |
+| IRRR05 P2 | `advisory.py:37–78,158–161,198–199` and `model_results.py:186–208` let seven endpoint rejections with invented token counts satisfy the real-inference condition in a 14-order offline journal. | Require a metered reply with a non-transport outcome. Retain separately observable costs on failure. Exercise pre-reply failures, late replies, impossible counts, truncation and failed validation in `test_advisory_status.py`. |
+| IRRR06 P2 | `observations.py:247–265` and `advisory.py:88–99` accepted reversed M42 candidates after the audit packet was reversed too. A simulated endorsement switched from ineligible SEND.1 to eligible STORE.1. | Require the packet's unique ascending revision order before measuring or selecting the first advisory alternative. Reverse the alternatives, refresh every digest and check both boundaries in `test_search_evidence.py`. |
+| IRRR07 P2 | `native_evidence.py:396–405`, `local_evidence.py:244–266` and `observations.py:268–284,402–434` accepted a real altered requirement saying the opposite of the source. Coverage stayed PASS and complete remained eligible. | Reconstruct the requirement identity, action, condition, timing, origin, scope and assertions from the registered language before crediting coverage. Change single fields and the producer itself in `test_native_clauses.py`. |
+
+The integrating author also confirmed that adding an unregistered
+`link_policy` could change the context before the first seal.
+The initial profile now allows only its registered keys. Require
+the version witness when integrating newer readers. See the
+[combined checks](../progress.md#t152--verify-clauses-links-and-search-prefixes).
+Obtain a fresh review before registering a release measurement.

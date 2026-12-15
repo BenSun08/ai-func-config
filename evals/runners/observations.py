@@ -6,7 +6,15 @@ from uuid import NAMESPACE_URL, uuid5
 
 from evals.runners import local_evidence, measurement, native_evidence
 from evals.runners.decision_inventory import verify_decision_inventory
-from evals.runners.records import _check_digest, _identifier, _indexed, equal, key, require
+from evals.runners.records import (
+    _check_digest,
+    _identifier,
+    _indexed,
+    equal,
+    key,
+    require,
+    retained_candidates,
+)
 from evals.runners.references import CATALOG, encode
 from evals.runners.row_evidence import (
     check_search,
@@ -244,7 +252,7 @@ def _packet(owner, packet, prep):
     equal(candidates["context_hash"], context_hash, "Wrong assessment context")
     require(context_hash in prep["assessments"], "Missing assessment context")
     group = prep["assessments"][context_hash]
-    retained = _indexed(candidates["candidates"], "config_revision_id")
+    retained = retained_candidates(packet)
     excluded = _indexed(
         [x["candidate"] for x in candidates.get("exclusions", [])], "config_revision_id"
     )
@@ -433,11 +441,20 @@ def _coverage(receipt, checked):
                     )
                 )
     missing = requirements.keys() - {c["requirement_id"] for c in claims}
-    uncovered = [
-        i["resolution_target"]
-        for i in report["issues"]
-        if i["code"] == "UNCOVERED_REQUIREMENT" and i["resolution_target"] in requirements
-    ]
+    uncovered = []
+    for issue in report["issues"]:
+        if issue["code"] != "UNCOVERED_REQUIREMENT":
+            continue
+        ref = issue["resolution_target"]
+        if ref in CATALOG:
+            continue  # The search accounts for family-level failures separately.
+        require(ref in requirements, "Unknown uncovered requirement")
+        equal(
+            issue["evidence_ids"],
+            sorted(requirements[ref]["source_assertion_ids"]),
+            "Unbound source for uncovered requirement",
+        )
+        uncovered.append(ref)
     equal(sorted(missing), sorted(uncovered), "Missing requirement disposition")
     equal(
         sorted(plan["coverage_claims"], key=encode),

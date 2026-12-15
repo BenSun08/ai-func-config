@@ -2,6 +2,7 @@
 
 from evals.runners.records import _identifier, _indexed, equal, key, require
 from evals.runners.references import CATALOG, encode, read_json
+from evals.runners.search_evidence import reconcile_prefixes, triggered
 
 # Reviewed Mica v1 registry. All twenty layout-scoped aliases and five
 # fit policies are material even if a particular order does not use them.
@@ -13,9 +14,9 @@ def _registered_context(receipt):
     context = order["context"]
     equal(key(order["registry"]), REGISTRY, "Different reviewed identity registry")
     equal(receipt["components"]["catalog_date"], "2026-01-01", "Unregistered catalog date")
-    # Decision sources and versioned link policy have independent origin checks.
+    # Only the optional decision tables have an independent origin check.
     equal(
-        {k: v for k, v in context.items() if k not in {"selection_sources", "link_policy"}},
+        {k: v for k, v in context.items() if k != "selection_sources"},
         dict(
             schema_version="1.0",
             order_snapshot_id=order["order_snapshot_id"],
@@ -256,28 +257,9 @@ def _active_rules(source, required):
     order, plan = source["order"], source["plan"]
     choices = plan["selections"]
     edges, derived = [], []
-    for rule in source["knowledge"]["contents"]["rules"]["rules"]:
-        action = rule["action"]
-        if action["type"] != "REQUIRE_DEPENDENCY":
-            continue
-        parent, target = action["parent"], action["function_id"]
-        owner = parent["function_id"]
-        if choices.get(owner) != parent["config_revision_id"]:
-            continue
-        condition = rule["condition"]
-        require(owner in required and condition["op"] == "eq", "Unbound dependency parent")
-        facts = [f for f in order["facts"] if f["property"] == condition["path"]]
-        require(len(facts) == 1 and facts[0]["value_state"] == "KNOWN", "Unbound rule fact")
-        (fact,) = facts
-        require(
-            any(
-                i["instance_id"] == fact["subject_id"] and i["function_id"] == owner
-                for i in order["instances"]
-            ),
-            "Rule fact belongs to another function",
-        )
-        if encode(fact["value"]) != encode(condition["value"]):
-            continue
+    for rule, fact in triggered(source, choices, required):
+        condition, action = rule["condition"], rule["action"]
+        owner, target = action["parent"]["function_id"], action["function_id"]
         scope, ref = rule["scope"], rule["rule_revision_id"]
         assertion_ids = sorted(fact["assertion_ids"])
         proof = sorted(
@@ -341,8 +323,8 @@ def _connections(source):
     )
 
 
-def _search_bounds(source, checks):
-    """Bound the tree without assuming an order of branching or evaluating any choice."""
+def _search_bounds(source, checks, roots):
+    """Constrain the count before reconciling the actual prefixes and terminal leaves."""
     plan = source["plan"]
     search = plan["search"]
     nodes, best = search["nodes_visited"], plan["best_plan_count"]
@@ -374,27 +356,8 @@ def _search_bounds(source, checks):
         source["preparation"]["completeness"]["complete"] and nodes > 0 and not exhausted,
         "Inconsistent search completion",
     )
-    # Every reported optimum and every rejected prefix is a distinct leaf.
-    rejected = set()
-    for branch in plan["rejected_branches"]:
-        choices = _indexed(branch["choices"], "function_id")
-        leaf = tuple(sorted((f, c["config_revision_id"]) for f, c in choices.items()))
-        require(all(r in families.get(f, ()) for f, r in leaf), "Unassessed rejection")
-        require(leaf not in rejected and branch["reasons"], "Unaccounted rejected branch")
-        rejected.add(leaf)
-    leaves = best + len(rejected)
-    require(leaves <= width and leaves + (leaves > 1) <= nodes, "Impossible number of leaves")
-    if best:
-        require(
-            all(
-                families[a["function_id"]]
-                for a in plan["assessments"]
-                if a["demand_state"] == "REQUIRED"
-            ),
-            "Optimum despite an empty required family",
-        )
+    reconcile_prefixes(source, checks, roots, families)
     if search["complete"]:
-        require(leaves, "Finished search without a disposition")
         equal(
             best > 1,
             any(a["resolution"] == "AMBIGUOUS_CHOICE" for a in plan["assessments"]),
@@ -460,6 +423,7 @@ def verify_decision_inventory(receipt):
     selected = plan["selections"]
     required = {f for f, r in roots.items() if r["demand_state"] == "REQUIRED"}
     required.update(a["function_id"] for a in source["preparation"]["allocations"])
+    initial = required.copy()
     required.update(_active_rules(source, required))
     require(selected.keys() <= required <= roots.keys(), "Selection without active demand")
 
@@ -467,7 +431,7 @@ def verify_decision_inventory(receipt):
     # restore a family member omitted from the fixed replay pool.
     checks = receipt["observed"]["checks"]
     equal(sorted(checks), receipt["observed"]["checked"], "Inconsistent checked inventory")
-    _search_bounds(source, checks)
+    _search_bounds(source, checks, initial)
     expected = []
     unresolved = []
     for owner in sorted(roots):

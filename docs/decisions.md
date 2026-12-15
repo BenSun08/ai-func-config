@@ -1,5 +1,26 @@
 # Implementation decisions
 
+## T15.2 · Check the evidence before establishing an archive digest — 2026-12-16
+
+An intact journal can still describe a wrong measurement. A changed
+clause can remove a search. A reordered packet can substitute a more
+favorable advisory target. Check both before computing metrics.
+
+Use the controlled four-layout grammar to reconstruct each ordinary
+and Mica clause, resulting request and allowed row relationship. For
+search, project the finite assignments onto prefixes. Counting their
+union avoids trusting either the planner counter or a second copy of
+its search stack. Reconcile terminal failures, supporting fields,
+ties and the shared choices. The registered catalog has at most
+96 combinations. This check has no claim to completeness for other
+catalogs, manual choices, resource policies or rule exceptions.
+Require a new protocol review for those changes.
+
+Distinguish an attempted request, observable token counts, a metered
+inference and a usable suggestion. A recorded failure may cost tokens.
+A population of transport failures cannot establish that the intended
+advisory experiment ran. The historical M2 measurements remain pinned.
+
 ## T15.2 · Bind the first measurement to native values — 2026-12-16
 
 A hash of an application result can authenticate a mistaken reading.

@@ -10,6 +10,8 @@ import re
 from collections import defaultdict
 from decimal import Decimal
 
+from evals.runners.link_evidence import verify_links
+from evals.runners.native_clauses import CALL_INTERFACE, verify_clause
 from evals.runners.records import _identifier, _indexed, equal, key, require
 from evals.runners.references import encode, read_json
 
@@ -127,7 +129,11 @@ def _projection(origin, text, enabled):
     if origin["statement_scope"] != "CURRENT_ORDER" or origin["value_state"] != "KNOWN":
         return None
     field, value = origin["property"], origin["value"]
-    if field == "Control description" and isinstance(value, str) and len(text) <= 4096:
+    if (
+        (field == "Control description" or (field == "Loom note" and not enabled))
+        and isinstance(value, str)
+        and len(text) <= 4096
+    ):
         return _description(text, enabled)
     if not enabled:
         return None
@@ -140,7 +146,7 @@ def _projection(origin, text, enabled):
     models = {"PETAL": "momentary", "CREST": "latching"}
     if field == "Switch model" and value in models:
         return "mica.mechanism.1", "FACT", dict(mechanism=models[value])
-    if field == "Current connection" and value == "BUTTON, NACRE/local-event-6, ACK and CALL-LIGHT":
+    if field == "Current connection" and value == CALL_INTERFACE:
         return "mica.call_interface.1", "FACT", dict(call_interface=value)
     names = {"Current connection": "binding", "Preferred lens": "lens", "Socket": "socket"}
     if field in names and re.fullmatch(r"[A-Za-z0-9_.-]{1,96}", value):
@@ -167,8 +173,15 @@ def _primary(document, block, assertions):
         "Different native locator",
     )
     equal(
-        [meta["header"], meta["statement_scope"], meta["scope_text"], meta["row_hidden"]],
-        [field, scope, scope, False],
+        [
+            meta["header"],
+            meta["statement_scope"],
+            meta["scope_text"],
+            meta["row_hidden"],
+            meta.get("column_hidden", False),
+            meta.get("scope_hidden", False),
+        ],
+        [field, scope, scope, False, False, False],
         "Different native field",
     )
     identity = dict(
@@ -314,10 +327,6 @@ def parse_receipts(audit):
         contents = arm["contents"]
         equal([contents["facts"], contents["instances"]], [[], []], "Already linked interpretation")
         _claims(contents, primary, enabled=name == "with")
-        if name == "without":
-            for c in contents["clauses"]:
-                if c["template_id"] in {None, "native-field-v1"}:
-                    equal([c["function_id"], c["baseline_id"]], [None, None], "Unbound owner")
 
 
 def _native_lines(cells):
@@ -342,29 +351,17 @@ def _claims(order, cells, *, enabled):
     equal(order["context"].get("language_profile"), "mica-v1" if enabled else None, "Wrong profile")
     assertions = _indexed(order["assertions"], "assertion_id")
     claims = {a["assertion_id"] for a in cells.values()}
-    linked = _indexed(order["requirements"], "requirement_id")
-    consumed = []
+    requirements = {}
     lines = defaultdict(list)
     for c in order["clauses"]:
         block = c["source_span"]["block_id"]
         span = c["source_span"]["text_span"]
         lines[block].append((span["start"], span["end"], c["raw_text"]))
         origin = cells[block]
-        equal(
-            [c["subject_id"], c["statement_scope"]],
-            [origin["subject_id"], origin["statement_scope"]],
-            "Unbound clause subject or scope",
-        )
-        refs = c["assertion_ids"]
-        template = c["template_id"] or ""
         projected = _projection(origin, c["raw_text"], enabled)
+        expected_refs = [origin["assertion_id"]]
         if projected is not None:
-            expected_template, kind, fields = projected
-            equal(
-                [template, c["kind"], c["disposition"], bool(c["requirement_id"])],
-                [expected_template, kind, "PARSED", kind == "BEHAVIOR"],
-                "Wrong native projection",
-            )
+            template, _, fields = projected
             expected_refs = []
             for field, value in fields.items():
                 parts = [] if template in _PROPERTIES else [field]
@@ -381,30 +378,17 @@ def _claims(order, cells, *, enabled):
                 )
                 equal(assertions[ref], expected, "Unsupported native projection")
                 claims.add(ref)
-            equal(refs, expected_refs, "Wrong projection inventory")
-        else:
-            if template.startswith("mica.") or template in _PROPERTIES:
-                require(
-                    enabled
-                    and template == "mica.collar.1"
-                    and c["kind"] == "CONTEXT"
-                    and origin["property"] == "Loom note"
-                    and c["raw_text"] == "Reed collar",
-                    "Unrecognized native projection",
-                )
-            equal(refs, [origin["assertion_id"]], "Incorrect native reference")
-        if rid := c["requirement_id"]:
-            require(
-                rid in linked and rid == _identifier("REQ", c["clause_id"]), "Wrong requirement"
-            )
-            req = linked[rid]
-            equal(req["scope"], c["subject_id"], "Wrong requirement subject")
-            equal(sorted(req["source_assertion_ids"]), sorted(refs), "Changed requirement sources")
-            if projected:
-                equal(req.get("property_keys"), sorted(fields), "Different projection fields")
-            consumed.append(rid)
+        request = verify_clause(
+            order["order_snapshot_id"], c, origin, expected_refs, projected, enabled=enabled
+        )
+        if request is not None:
+            requirements[request["requirement_id"]] = request
     equal(lines, _native_lines(cells), "Changed native clause or span")
-    equal(sorted(consumed), sorted(linked), "Unbound requirement")
+    equal(
+        _indexed(order["requirements"], "requirement_id"),
+        requirements,
+        "Different native requirement",
+    )
     equal(sorted(claims), sorted(assertions), "Unbound assertion")
     return assertions
 
@@ -544,10 +528,7 @@ def verify(receipt, rows, representatives, lineages, owners, sources, uncertain)
     entities = {row: representatives.get(row, row) for row in rows}
     instances = _indexed(order["instances"], "instance_id")
     equal(sorted(set(entities.values())), sorted(instances), "Changed instance inventory")
-    for edge in order["links"]:
-        pair = edge["source_entity_id"], edge["target_entity_id"]
-        require(pair[0] < pair[1] and all(i in rows for i in pair), "Invalid link endpoints")
-        equal(edge["link_id"], _identifier("LINK", order["order_snapshot_id"], *pair), "Wrong link")
+    verify_links(order, cells)
     assemblies = set()
     for owner, packet in source["preparation"]["packets"].items():
         demand = {

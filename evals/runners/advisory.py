@@ -13,7 +13,8 @@ from busconfig.workflow.advice import bounded, pin
 from evals.runners.acquire import capture
 from evals.runners.comparison import checksum, equal, key, require
 from evals.runners.freeze import materialize
-from evals.runners.model_results import _sequence
+from evals.runners.model_results import _TRANSPORT, _sequence
+from evals.runners.records import retained_candidates
 from evals.runners.references import digest, encode, read_json
 from evals.runners.study import (
     REPORTS,
@@ -50,6 +51,16 @@ def validate_usage(usage, packet, *, elapsed_ns=0, identities=None):
     _sequence(row, SETTINGS, set() if identities is None else identities)
     for event in events:
         require(type(event["sent"]) is bool and event["elapsed_ms"] >= 0, "Invalid attempt")
+        # The client can retain usage only after Endpoint.infer returns a Reply.
+        # Its post-reply timeout check precedes schema and semantic validation.
+        deadline_ms = round(SETTINGS.model_timeout_seconds * 1000, 3)
+        if event["status"] in {"ENDPOINT_REJECTED", "INVALID_ENVELOPE"} or (
+            event["status"] == "MODEL_TIMEOUT" and event["elapsed_ms"] < deadline_ms
+        ):
+            require(
+                event["provider_input"] is None and event["provider_output"] is None,
+                "Impossible provider usage before a reply",
+            )
         for k, value in dict(
             contract=COMPARE.name,
             prompt_hash=key(COMPARE.prompt),
@@ -94,7 +105,9 @@ def _obligation(baseline):
         equal(baseline["advisory_packet"], key(packet), "Wrong advice source")
         if packet["obligations"] or context.get("allocation_hash"):
             return None, []
-        revision = packet["candidates"]["candidates"][0]["config_revision_id"]
+        candidates = retained_candidates(packet)
+        require(candidates, "No candidate for advisory packet")
+        revision = next(iter(candidates))
         return revision, [key((revision, x["requirement_id"])) for x in context["requirements"]]
     require(baseline["advisory_packet"] is None, "Invented comparison")
     return None, []
@@ -158,7 +171,13 @@ def verify_pair(baseline, assisted, identities=None):
 def _total(pairs):
     uses = [p["usage"] for p in pairs.values()]
     sent = [a for u in uses for a in u["attempts"] if a["sent"]]
-    confirmed = [a for a in sent if a["provider_input"] and a["provider_output"]]
+    # A late timeout or connection-close failure can retain both counts.
+    # Keep that cost but require a non-transport outcome for the population gate.
+    confirmed = [
+        a
+        for a in sent
+        if a["status"] not in _TRANSPORT and a["provider_input"] and a["provider_output"]
+    ]
     return dict(
         orders=len(pairs),
         calls=len(sent),

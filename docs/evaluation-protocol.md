@@ -313,7 +313,12 @@ command exits nonzero.
    allow one call and 30 seconds per order, no retry, repair, follow-up,
    cache or paid service. Preserve non-applicability, unsent packets,
    provider counts when known, local charges, failures and proposal status.
-   Require actual usage evidence in each population. The measurement
+   Require at least one sent attempt per population with positive
+   provider input and output and a reply other than MODEL_TIMEOUT,
+   MODEL_UNAVAILABLE, ENDPOINT_REJECTED or INVALID_ENVELOPE. A truncated
+   or semantically invalid metered reply demonstrates inference.
+   It contributes no valid suggestion. Retain known usage on a late
+   timeout separately. Reject pre-reply counts. The measurement
    addresses optional advice only. M2 separately covers extraction,
    linking and full comparisons.
 
@@ -437,9 +442,28 @@ of that vocabulary before grouping the current facts.
 A truncated row can be covered by its confirmed, complete family.
 An unknown owner or a truncated named exploration still requires the
 retrieval stop. Verify the exact evidence for that stop and for each
-fixed-pool omission. Check the number of visited prefixes and optimal
-leaves against the eligible alternatives. These are conservative bounds.
-They do not time the planner or claim to prove optimality on a new catalog.
+fixed-pool omission. Compare missing-requirement evidence with the
+original assertions. Compare each failed family's references with its
+obligations and failed or unresolved checks.
+
+For this automatic catalog, form the product of available alternatives,
+at most 4 × 3 × 2 × 2 × 2. Keep a single empty entry for a family
+without options. Project each assignment onto its required prefixes.
+Start at the empty prefix, follow the smallest eligible family first
+and break ties by function ID. Recompute the registered dependency
+guard on every prefix, including paths outside the selected result.
+Stop on a conflict or missing family. Count each prefix once.
+Check rejection order and reasons, the preference ties and the
+shared choices across optimal leaves. A blocked search has zero
+visits. The recorded clock remains a separate observation.
+
+Derive the actual native clauses from the complete visible row,
+including labels, trim and unresolved lines. Check their disposition,
+references, interpretation and resulting requirement in each arm.
+Reconstruct pairs from current cells, scoped aliases and applicable
+fit policies. A pair needs both rows' evidence, its original review
+state, direction and method. Verify the ascending revision order in
+each packet before selecting any first alternative for advice.
 
 The observer implements the frozen catalog's ordinary requirement forms,
 direct Boolean composition ports and dependency actions. Extending the

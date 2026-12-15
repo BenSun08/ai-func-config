@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IRR01–06 checked locally. Require fresh independent review, integrate earlier application fixes and check the combined observation contract before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IRRR01–07 checked locally. Require independent re-review and reconciliation with the input, version and model changes before experiment registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -3379,6 +3379,132 @@ Next obtain a new independent review of the complete comparison
 feature. Then integrate the prerequisite application versions and
 recheck the combined controls before registering any experiment.
 Validation, test and the M4 advice experiment remain unopened.
+
+### T15.2 · Verify clauses, links and search prefixes
+
+2026-12-16. The [fresh independent review](reviews/findings.md#t152--reconcile-the-first-capture-at-e71800c)
+of `862dde0..e71800c` returned CHANGES_REQUESTED. It demonstrated
+that the changed output of an acquisition process could reach the
+first measurement while appearing internally consistent. The
+unchanged archive digest continued to protect subsequent readbacks.
+
+I reproduced the search, link, disposition and target issues in a
+fresh isolated copy of `e71800c`. All 30 new checks initially failed
+to reject the altered evidence. Two more tests showed that the
+family issue could disappear entirely or two requirement citations
+could be exchanged. The reviewers' original five branch changes
+were all admitted. I separately reproduced an unregistered link
+policy on the original unversioned profile. The additional direct
+advice-order control already passed on the repaired observer.
+
+Two developers used separate archives of the same commit. One
+recreated an altered trim reading and wrong requirements. The first
+12 failures included a real faulty producer. The original observer
+also accepted two changes to field visibility. The 36 final clause
+controls and two prior typed tests passed. The other developer used
+offline HTTP transports and a development packet. Twelve of 19 new
+checks initially failed. After correction the advice and journal
+suites passed 22 cases. Five capture tests passed with nine deselected
+and 67 model comparison checks passed. I inspected both diffs and
+integrated the changes with the link and search proofs.
+
+```sh
+p="$repo/.venv/bin/python"
+cd "$work/irrr-native-fields"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_native_clauses.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short \
+  tests/acceptance/test_native_values.py::test_typed_properties_survive_both_vocabulary_controls \
+  tests/acceptance/test_capture_origin.py::test_native_control_keeps_ordinary_properties_and_a_named_unknown
+cd "$work/irrr-advice-status"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B advice_control.py
+$p -B status_control.py
+$p -B -m pytest -p no:cacheprovider tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_advisory_journal.py -q --tb=short
+$p -B -m pytest -p no:cacheprovider tests/acceptance/test_evaluation_capture.py -k 'advice or profiles' -q --tb=short
+$p -B -m pytest -p no:cacheprovider tests/integration/test_model_comparison_report.py -q --tb=short
+$p -B recheck_status.py
+```
+
+The complete 14-order simulated journal included seven rejected
+attempts. Rebuilding it with invented counts, entirely absent usage
+or only transport failures failed the audit. One metered truncation
+and six rejections yielded one confirmed inference and zero usable
+proposals. This earlier client could record usage after a failed
+connection close. Reconcile the newer client and its shared attempt
+checks during integration. No real advice run has been started.
+
+For the combined development preview I used the following local
+diagnostics. The temporary scripts exercise original, unregistered
+measurements on development only.
+
+```sh
+cd "$work/t15-search-recheck"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_search_evidence.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_search_evidence.py \
+  -k 'cannot_lose or own_assertions'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_search_evidence.py \
+  tests/acceptance/test_native_clauses.py tests/acceptance/test_advisory_status.py \
+  -k 'not completed_search and not zero_choice and not cannot_lose'
+$p -Bu preflight.py verify
+$p -Bu six.py rerun1
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_search_evidence.py \
+  -k 'versionless or first_revision'
+```
+
+The intermediate 68 tests passed with 19 deselected. All 32 search
+and evidence controls then passed. The two additional policy and
+advisory checks went from one failure to both passing with 32
+deselected. Replaying 98 pipeline observations and 14 score-only
+controls reproduced every development record and aggregate from
+the original manifest
+`4bba23f1ec8bc9a15ccd704c48351996ae0f20e2956ee37634de97f86275c26b`.
+Whole-order scores remained 12/14 for row and 13/14 for function
+and hybrid. These are development diagnostics.
+
+The contradictory archive
+`0ec49b5e9931fb54da813af6dd85ac1487f3629eb0fe21a9a6ec0898e9fc0c80`
+previously scored 13/14 for all three policies. I checked the
+original file hashes, then replayed all 14 inputs through the
+repaired measurement step. Eight observations remained admissible.
+Each of E01, M32, M37, M41, M42 and complete failed for its own
+changed field. The 14 captures remained intact, the gate failed
+and no Markdown or JSON summary was created.
+
+I compared all twelve source and test files on the linked T15
+worktree with the isolated copy. The linked commands were
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_search_evidence.py \
+  tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_decision_inventory.py \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_row_proofs.py \
+  tests/acceptance/test_native_values.py \
+  tests/acceptance/test_decision_sources.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_m1_pipeline.py \
+  tests/acceptance/test_knowledge_ablations.py \
+  tests/acceptance/test_anchor_integrity.py \
+  tests/acceptance/test_interlock.py \
+  tests/unit/test_retrieval.py \
+  tests/integration/test_model_comparison_report.py -q --tb=short
+```
+
+Lint, formatting across 262 files and whitespace checks passed.
+The focused group passed 395 cases in 710.39 seconds. The
+affected regression passed 306 in 359.29 seconds.
+
+Next review the cumulative measurement feature, then integrate the
+verified prerequisite versions and check the combined controls. No
+validation or held-out business measurement has taken place.
 
 ## Historical record through T07 implementation
 

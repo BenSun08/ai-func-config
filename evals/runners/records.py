@@ -29,3 +29,10 @@ def _indexed(values, field):
 
 def _identifier(prefix, *parts):
     return prefix + "-" + digest(encode(parts))
+
+
+def retained_candidates(packet):
+    """Packet order fixes the first alternative offered to the optional advisor."""
+    candidates = _indexed(packet["candidates"]["candidates"], "config_revision_id")
+    equal(list(candidates), sorted(candidates), "Noncanonical candidate order")
+    return candidates

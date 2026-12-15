@@ -764,7 +764,7 @@ descriptions and make draft versus approved status unmistakable.
 
 For T15.2, verify the original rows, source blockers, potential and
 active dependencies, participant checks and each candidate's requirement
-references before aggregation. Include a faulty reader with unchanged original bytes. Check omitted submission rows, mixed rule context, typed fields and impossible search counts. Test the first archive build with internally
+references before aggregation. Include a faulty reader with unchanged original bytes. Check omitted submission rows, mixed rule context, typed fields, clause meaning, link evidence, assignment prefixes and advisory packet order. Verify that a failed transport alone cannot satisfy the inference gate. Test the first archive build with internally
 consistent summaries of contradictory records. Interrupt deterministic
 and optional advice runs independently. Retain completed observations
 and refuse a second start in the same directory.
