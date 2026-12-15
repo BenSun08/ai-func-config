@@ -62,7 +62,8 @@ def review_issue(issue: Issue, inputs: KnowledgeInputs, library_issues: set[str]
         message = (
             "请核对表头、公式、日期和错误值。检查重复坐标、冲突值、合并单元格、隐藏行列、"
             "行高列宽、删除线和显示格式。检查字体颜色与底色能否区分，数据条和图标集是否隐藏数值，"
-            "日期格式是否改写文字。对照原件核实文字和零值是否完整可见，再重新导入。"
+            "数字格式是否舍入、缩放或添加字符，日期格式是否改写数值或文字。"
+            "对照原件核实文字和零值是否完整可见，再重新导入。"
         )
     return dict(
         code=issue.code,

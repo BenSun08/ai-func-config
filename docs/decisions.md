@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## Earlier gate audit · Workbook display policy v6 — 2026-12-16
+
+Inspect the value that an author or reviewer could read. A format
+can scale a number, insert a digit or hide only the end of a word.
+A stored approval mark is insufficient when the last characters are
+invisible. Reconcile the relevant section, inherited formatting, rich
+text, possible conditional backgrounds and saved tint at the original
+cell. A formula, conditional predicate or display color cannot supply
+a new engineering value.
+
+Use a bounded set of display checks. The project does not promise a
+pixel-exact spreadsheet renderer. A complex background or unsupported
+numeric section can require a new workbook. Preserve the original
+source, signed decision and historical response. Recheck unsigned
+work and require a new generation when the old reading no longer
+qualifies. The workbook policy is `xlsx-package-v6`. The stable
+identity of a literal cell stays on `xlsx-values-v2`.
+
 ## Earlier gate audit · Scope and corrected statements — 2026-12-16
 
 A person can correct a mistaken binding without retracting another

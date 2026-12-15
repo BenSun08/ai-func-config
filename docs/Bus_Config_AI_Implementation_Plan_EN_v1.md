@@ -449,7 +449,10 @@ Test input restrictions against each resolved device, typed count
 corrections in the browser and legacy partial uploads before a first
 run. Include workbook part identity, merged authoring fields and native
 dates in the EG-06 recheck. Test chart sheets in place of data,
-conditional graphics, low contrast and date codes on text. Retain
+conditional graphics, low contrast and date codes on text. Check
+format sections, inherited styles, tints and rich text over conditional
+fills. Verify that counts, times and selection identifiers survive the
+display format through approval, release and policy upgrades. Retain
 old inputs, decisions and receipts. Exercise v1 and mixed description
 scope, placeholders, corrected signal declarations and the separate
 statements in one corrected cell. Recheck changed interpreter versions

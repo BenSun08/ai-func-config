@@ -1,12 +1,13 @@
 """Native style visibility checks shared by order and knowledge workbooks."""
 
+import colorsys
 import re
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from functools import lru_cache
-from itertools import chain
 
 from lxml import etree
-from openpyxl.styles.numbers import BUILTIN_FORMATS_MAX_SIZE, BUILTIN_FORMATS_REVERSE
+from openpyxl.styles.numbers import BUILTIN_FORMATS
 from openpyxl.xml.constants import SHEET_MAIN_NS
 
 _NS = f"{{{SHEET_MAIN_NS}}}"
@@ -17,6 +18,7 @@ TEXT_FORMAT = "date format may change the text"
 COLOR = "font color may obscure the value"
 _WHITE = ("FFFFFF", 0.0)
 _BLACK = ("000000", 0.0)
+_UNRESOLVED_COLOR = ("", 0.0)
 _FALSE = {"0", "false", "False"}
 
 
@@ -59,15 +61,17 @@ class WorkbookColors:
             rgb = self.indexed[index] if 0 <= index < len(self.indexed) else None
         if rgb and re.fullmatch(r"(?:[0-9a-f]{2})?[0-9a-f]{6}", rgb, re.I):
             # Excel cell colors have no alpha channel. Writers use both 00 and FF.
-            return rgb[-6:].upper(), float(node.get("tint", 0))
-        return None
+            tint = float(node.get("tint", 0))
+            if -1 <= tint <= 1:
+                return rgb[-6:].upper(), tint
+        return _UNRESOLVED_COLOR
 
     def background(self, fill, *, differential=False):
         if fill is None:
             return _WHITE
         pattern = fill.find(_NS + "patternFill")
         if pattern is None:
-            return None  # No single color to compare on a gradient.
+            return _UNRESOLVED_COLOR  # No single paper color for a gradient.
         kind = pattern.get("patternType", "none")
         if differential and kind == "none" and pattern.find(_NS + "bgColor") is not None:
             return self.color(pattern.find(_NS + "bgColor"))
@@ -77,7 +81,10 @@ class WorkbookColors:
             # openpyxl omits the default 00000000 foreground for solid black.
             foreground = pattern.find(_NS + "fgColor")
             return _BLACK if foreground is None else self.color(foreground)
-        return None
+        # Only a constant pattern has a single known background for every run.
+        front = self.color(pattern.find(_NS + "fgColor"))
+        back = self.color(pattern.find(_NS + "bgColor"))
+        return front if front and front == back else _UNRESOLVED_COLOR
 
     def run_colors(self, value):
         return frozenset(
@@ -89,27 +96,57 @@ class WorkbookColors:
 
 
 @lru_cache(maxsize=1024)
-def _luminance(rgb):
-    def linear(channel):
-        x = channel / 255
+def _luminance(color):
+    def linear(x):
         return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
 
-    r, g, b = map(linear, bytes.fromhex(rgb))
+    rgb, tint = color
+    channels = tuple(x / 255 for x in bytes.fromhex(rgb))
+    if tint:
+        # Apply the saved tint to HLS lightness before measuring contrast.
+        h, lightness, s = colorsys.rgb_to_hls(*channels)
+        lightness += tint * (lightness if tint < 0 else 1 - lightness)
+        channels = colorsys.hls_to_rgb(h, lightness, s)
+    r, g, b = map(linear, channels)
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
 def color_marker(inks, background):
-    if not background:
-        return None
+    if not background or background == _UNRESOLVED_COLOR:
+        return COLOR
     for ink in inks:
-        if ink == background:
+        if ink == _UNRESOLVED_COLOR or ink == background:
             return COLOR
-        if ink and not (ink[1] or background[1]):
-            # Local review policy for known solid pairs. Do not guess a tint.
-            a, b = _luminance(ink[0]), _luminance(background[0])
+        if ink:
+            a, b = _luminance(ink), _luminance(background)
             if (max(a, b) + 0.05) / (min(a, b) + 0.05) < 3:
                 return COLOR
     return None
+
+
+@dataclass(frozen=True, slots=True)
+class Display:
+    """One applicable section. A finite precision must retain all significant decimals."""
+
+    marker: str | None = None
+    ink: tuple[str, float] | None = None
+    places: int | None = None
+    date_only: bool = False
+
+
+_PLAIN = Display()
+_UNSUPPORTED = Display(FORMAT)
+_DEFAULT_FORMAT = (_PLAIN,) * 4
+_INVALID_FORMAT = (_UNSUPPORTED,) * 4
+_NAMED_INKS = {
+    "black": _BLACK,
+    "blue": ("0000FF", 0.0),
+    "cyan": ("00FFFF", 0.0),
+    "green": ("00FF00", 0.0),
+    "magenta": ("FF00FF", 0.0),
+    "red": ("FF0000", 0.0),
+    "yellow": ("FFFF00", 0.0),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,14 +154,16 @@ class CellStyle:
     marker: str | None = None
     background: tuple[str, float] | None = _WHITE
     ink: tuple[str, float] | None = _BLACK
+    sections: tuple[Display, ...] = _DEFAULT_FORMAT
 
 
 @dataclass(frozen=True, slots=True)
-class PartialColor:
-    """A conditional rule supplies just one side of the pair."""
+class ConditionalStyle:
+    """Any conditional override needs the original cell, including its rich text."""
 
-    ink: tuple[str, float] | None
-    background: tuple[str, float] | None
+    ink: tuple[str, float] | None = None
+    background: tuple[str, float] | None = None
+    sections: tuple[Display, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +174,7 @@ class _StyleRef:
     base: int
     inherit_font: bool
     inherit_fill: bool
+    inherit_format: bool
 
     @classmethod
     def from_xf(cls, xf):
@@ -145,68 +185,134 @@ class _StyleRef:
             base=int(xf.get("xfId", 0)),
             inherit_font="fontId" not in xf.attrib or xf.get("applyFont") in _FALSE,
             inherit_fill="fillId" not in xf.attrib or xf.get("applyFill") in _FALSE,
+            inherit_format="numFmtId" not in xf.attrib or xf.get("applyNumberFormat") in _FALSE,
         )
 
 
-# Quoted and escaped characters cannot supply a value or separate sections.
-_TOKEN = re.compile(r'"[^"]*"|\\.|_.|\*.|\[[^]]*\]|General|.', re.I | re.S)
+# Quoted, escaped and fill characters cannot separate sections or stand for text.
+_TOKEN = re.compile(r'"[^"]*"|\\.|_.|\*.|\[[^]]*\]|.', re.S)
+_DATE = re.compile(r"(?:[ymdhs /:,.-]|\[(?:h{1,2}|m{1,2}|s{1,2})\]|am/pm|a/p)+(?:0+)?@?")
+_DECIMAL = re.compile(r"[0#]+(?:,[0#]{3})*(?:\.[0#]+)?")
+
+
+def _number_section(body, ink, *, explicit_negative=False, zero=False):
+    # One section automatically supplies a minus. A separate negative
+    # section prints the magnitude, so it must supply its own minus.
+    if explicit_negative:
+        if not body.startswith("-"):
+            return _UNSUPPORTED
+        body = body[1:]
+    if body == "general":
+        return Display(ink=ink)
+    if _DATE.fullmatch(body) and re.search("[ymdhs]", body):
+        # A date section alone renders a serial as a calendar value. A
+        # copied mixed section also accepts numbers, but modifies text.
+        return Display(ink=ink, date_only="@" not in body)
+    if body in {"# ?/?", "# ??/??"}:
+        # Standard fractions preserve integers, but can approximate decimals.
+        return Display(ink=ink, places=0)
+    if not _DECIMAL.fullmatch(body) or (zero and "0" not in body):
+        return _UNSUPPORTED
+    return Display(ink=ink, places=len(body.partition(".")[2]))
 
 
 def _format_marker(code):
-    """Require a value placeholder in each section. Never evaluate conditions."""
+    """Compile once per format, retaining only constant-size checks for each value type."""
     if not code:
-        return FORMAT
-    if code in BUILTIN_FORMATS_REVERSE:
-        return None
-    section = 1
-    optional = []
-    conditional = False
-    mixed_date = False
-    numeric = date = text = literal = required = False
-    tokens = (match.group() for match in _TOKEN.finditer(code))
-    for token in chain(tokens, (";",)):
+        return _INVALID_FORMAT
+    parts = []
+    start = 0
+    ink = None
+    text = conditional = False
+    for match in _TOKEN.finditer(code):
+        token = match.group()
         if token == ";":
-            # A date and @ in the same section can prefix a literal identifier
-            # with date tokens. Keep the ordinary numeric date interpretation.
-            if section > 4 or (section == 4 and (not text or numeric or date)):
-                return FORMAT
-            if not (numeric or date or text) or (text and not date and (literal or numeric)):
-                return FORMAT
-            mixed_date |= text and date
-            # An optional digit can disappear at zero. A text placeholder
-            # in the numeric zero section can also render a blank cell.
-            optional.append(not (required or date) and (numeric or section == 3))
-            section += 1
-            numeric = date = text = literal = required = False
-        elif token.casefold() in {"general", "@"}:
-            if text:
-                return FORMAT
+            if len(parts) == 3:
+                return _INVALID_FORMAT
+            parts.append((code[start : match.start()].lower(), ink, text))
+            start, ink, text = match.end(), None, False
+        elif token == "@":
             text = True
-            required = token != "@"
-        elif token in "0#?":
-            numeric = True
-            required |= token == "0"
-        elif re.match(r"\[\s*[<>=]", token):
-            conditional = True
-        elif token in "ymdhsYMDHS" or re.fullmatch(r"\[([hms])\1?\]", token, re.I):
-            date = True
         elif token in {'"', "[", "]", "\\", "_", "*"}:
-            return FORMAT
-        elif re.fullmatch(r"\[\s*(?:white|color\s*\d+)\s*\]", token, re.I):
-            # White can erase a value on a normal sheet. Color indexes
-            # depend on a workbook palette that this profile does not resolve.
-            return FORMAT
-        elif re.fullmatch(r"\[(?:black|blue|cyan|green|magenta|red|yellow)\]", token, re.I):
-            continue
-        elif not token.startswith("_") and token.strip():
-            # A currency tag can add a visible prefix or suffix to text.
-            literal = True
-    # With one or two sections zero uses the first. Otherwise it uses
-    # the third. A conditional format can divert it to any numeric section.
-    hides_zero = any(optional[:3]) if conditional else optional[2 if len(optional) >= 3 else 0]
-    if hides_zero:
+            return _INVALID_FORMAT
+        elif token.startswith("["):
+            directive = token[1:-1].strip().lower()
+            if directive in _NAMED_INKS:
+                if match.start() != start or ink:
+                    return _INVALID_FORMAT
+                ink = _NAMED_INKS[directive]
+                start = match.end()
+            elif directive.startswith(("<", ">", "=")):
+                conditional = True
+            elif directive == "white" or directive.startswith("color"):
+                return _INVALID_FORMAT
+    parts.append((code[start:].lower(), ink, text))
+
+    # Ordinary numeric sections do not modify text. The fourth section
+    # always governs text. A single @ is also a common text-only format.
+    literal = _PLAIN
+    if len(parts) == 4 or parts[-1][2]:
+        body, ink, _ = parts[-1]
+        if body in {"@", "general"}:
+            literal = Display(ink=ink)
+        elif _DATE.fullmatch(body) and "@" in body:
+            literal = Display(TEXT_FORMAT)
+        else:
+            literal = _UNSUPPORTED
+    if parts[0][2] and len(parts) > 1:
+        return _INVALID_FORMAT
+    if conditional:
+        # Never evaluate predicates or guess which numeric section wins.
+        return (_UNSUPPORTED,) * 3 + (literal,)
+    if len(parts) == 1 and parts[0][0] == "@":
+        return (_PLAIN,) * 3 + (literal,)
+
+    positive = _number_section(*parts[0][:2])
+    negative = positive
+    if len(parts) > 1 and not (len(parts) == 2 and parts[1][0] == "@"):
+        negative = _number_section(*parts[1][:2], explicit_negative=True)
+    zero = _number_section(*parts[2 if len(parts) >= 3 else 0][:2], zero=True)
+    return positive, negative, zero, literal
+
+
+_BUILTINS = {index: _format_marker(code) for index, code in BUILTIN_FORMATS.items()}
+
+
+def display_key(kind, raw, *, native_date):
+    """Classify the native number once, before the scalar reader can round it."""
+    if kind in {"s", "inlineStr", "str"}:
+        return 3, 0, False
+    if kind not in {"n", "b"} or not raw:
+        return 0, 0, kind == "d"
+    try:
+        value = Decimal(raw)
+    except InvalidOperation:
+        return 0, 0, False  # Invalid scalar payloads have a separate diagnostic.
+    if not value.is_finite():
+        return 0, 0, False
+    if not value:
+        return 2, 0, native_date
+    sign, digits, exponent = value.as_tuple()
+    # Ignore only insignificant trailing zeroes. Decimal.normalize() can
+    # round the stored digits to the ambient decimal context precision.
+    for digit in reversed(digits):
+        if digit or exponent >= 0:
+            break
+        exponent += 1
+    return sign, max(0, -exponent), native_date
+
+
+def display_marker(style, key, runs, change=ConditionalStyle()):
+    section, places, native_date = key
+    display = (change.sections or style.sections)[section]
+    if display.marker:
+        return display.marker
+    if display.date_only and not native_date:
         return FORMAT
-    return TEXT_FORMAT if mixed_date else None
+    if display.places is not None and (native_date or display.places < places):
+        return FORMAT
+    paper = change.background or style.background
+    return color_marker((change.ink or style.ink, display.ink, *runs), paper)
 
 
 def struck(node):
@@ -217,28 +323,26 @@ def struck(node):
 def differential_marker(node, colors):
     if struck(node):
         return STRIKE
-    mixed = None
-    for fmt in node.iter(_NS + "numFmt", _X14 + "numFmt"):
-        marker = _format_marker(fmt.get("formatCode"))
-        if marker == FORMAT:
-            return marker
-        mixed = marker or mixed
     for tag, label in (("dataBar", "data bar"), ("iconSet", "icon set")):
         for graphic in node.iter(_NS + tag, _X14 + tag):
             if graphic.get("showValue", "1").strip().lower() in {"0", "false"}:
                 return f"{label} hides the value"
+    sections = ink = paper = None
+    for fmt in node.iter(_NS + "numFmt", _X14 + "numFmt"):
+        if sections is not None:
+            return FORMAT
+        sections = _format_marker(fmt.get("formatCode"))
+        if sections == _INVALID_FORMAT:
+            return FORMAT
     for style in node.iter(_NS + "dxf", _X14 + "dxf"):
+        if ink or paper:
+            return COLOR
         ink = colors.color(style.find(f"{_NS}font/{_NS}color"))
         fill = style.find(_NS + "fill")
         paper = colors.background(fill, differential=True) if fill is not None else None
-        if ink and paper:
-            if color_marker((ink,), paper):
-                return COLOR
-        elif ink or paper:
-            if mixed:
-                return COLOR
-            mixed = PartialColor(ink, paper)
-    return mixed
+    if ink or paper or sections is not None:
+        return ConditionalStyle(ink, paper, sections)
+    return None
 
 
 def style_markers(tables, count, colors):
@@ -260,7 +364,7 @@ def style_markers(tables, count, colors):
             for fmt in table.iterchildren(_NS + "numFmt"):
                 index = int(fmt.get("numFmtId"))
                 formats[index] = (
-                    FORMAT if index in formats else _format_marker(fmt.get("formatCode"))
+                    _INVALID_FORMAT if index in formats else _format_marker(fmt.get("formatCode"))
                 )
         elif table.tag == _NS + "fonts":
             for font in table.iterchildren(_NS + "font"):
@@ -283,8 +387,7 @@ def style_markers(tables, count, colors):
             return "invalid fill reference"
         if fonts[style.font][0]:
             return STRIKE
-        fmt = style.number_format
-        return formats.get(fmt, None if 0 <= fmt < BUILTIN_FORMATS_MAX_SIZE else FORMAT)
+        return None
 
     if not cells:
         # A workbook without a style table uses the reader's default style.
@@ -295,6 +398,7 @@ def style_markers(tables, count, colors):
     markers = []
     for cell in cells:
         font, fill, base = cell.font, cell.fill, cell.base
+        fmt = cell.number_format
         parent = None
         if inherited or base:
             if not 0 <= base < len(inherited):
@@ -305,13 +409,18 @@ def style_markers(tables, count, colors):
                     font = bases[base].font
                 if cell.inherit_fill:
                     fill = bases[base].fill
-        reason = marker(cell)
-        if reason in {None, TEXT_FORMAT}:
-            reason = parent or reason
-        if reason and reason != TEXT_FORMAT:
+                if cell.inherit_format:
+                    fmt = bases[base].number_format
+        reason = marker(cell) or parent
+        if reason:
             markers.append(CellStyle(reason))
         else:
             background = fills[fill] if fills else _WHITE
-            reason = color_marker((fonts[font][1],), background) or reason
-            markers.append(CellStyle(reason, background, fonts[font][1]))
+            reason = color_marker((fonts[font][1],), background)
+            sections = formats.get(fmt, _BUILTINS.get(fmt, _INVALID_FORMAT))
+            # Fully obscured styles also apply to unpopulated parts of a
+            # merged scope band. No cell payload exists to inspect there.
+            if sections == _INVALID_FORMAT:
+                reason = FORMAT
+            markers.append(CellStyle(reason, background, fonts[font][1], sections))
     return tuple(markers), tuple(differential)

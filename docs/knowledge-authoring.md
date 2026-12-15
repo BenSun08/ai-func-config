@@ -51,9 +51,13 @@ column needs an explicit positive width. Supply finite, positive row
 heights and column widths for visible records. The compiler inspects standard
 and Office 2010 (x14) conditional formats. It does not run conditional
 expressions or infer the author's intention. Bold and color alone do
-not mean deletion. A custom number format with a white or indexed
-color directive may hide the value. Use plain text for identifiers.
-Do not add labels or currency symbols through the display format.
+not mean deletion. Use plain text for identifiers and review marks. Check that
+each character remains visible, including colored runs, tints and
+possible conditional backgrounds. Choose a simple solid background.
+A complex fill may require a new workbook. Use General or a decimal
+format with enough places to retain the actual value. Avoid scaling,
+rounding and formats that add labels, digits or currency symbols.
+Keep units in the declared unit field.
 
 Keep the header and all active input rows unmerged. For example, a
 merge of `Rules!N2:O2` can hide the review state from the person

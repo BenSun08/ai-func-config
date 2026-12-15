@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from openpyxl import load_workbook
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Color, Font, PatternFill
 from playwright.sync_api import expect
 
 from busconfig.workflow.files import digest
@@ -20,13 +20,26 @@ ANCHORS = Path(__file__).resolve().parents[1] / "fixtures/anchors"
 def revised(kind):
     files = dict(data for _, data in knowledge_files(ANCHORS))
     manifest = json.loads(files["knowledge-inputs.json"])
-    source = manifest["attributes" if kind == "value" else "experience"]
+    source = manifest["attributes" if kind in {"value", "format_count"} else "experience"]
     name = source["original_path"]
     with closing(load_workbook(BytesIO(files[name]))) as book:
         if kind == "value":
             cell = book["ConfigAttributes"]["G3"]
             assert cell.value is False
             cell.value = True
+        elif kind == "format_count":
+            cell = book["ConfigAttributes"]["G6"]
+            assert cell.value == 0 and type(cell.value) is int
+            cell.number_format = '0"1"'
+        elif kind == "tint":
+            cell = book["Rules"]["O2"]
+            cell.font = Font(color="000000")
+            cell.fill = PatternFill("solid", fgColor=Color(theme=0, tint=-1))
+        elif kind == "format_ink":
+            cell = book["Rules"]["O2"]
+            cell.font = Font(color="FFFFFF")
+            cell.fill = PatternFill("solid", fgColor="000000")
+            cell.number_format = "0;0;0;[Black]@"
         elif kind == "header-error":
             cell = book["Rules"]["O1"]
             assert cell.value == "review_state"
@@ -80,6 +93,9 @@ def cannot_release(site, draft, code="KNOWLEDGE_PUBLICATION_BLOCKED"):
         ),
         ("hidden", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!2:2", "隐藏"),
         ("format", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "显示格式"),
+        ("format_count", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "ConfigAttributes!G6", "舍入"),
+        ("tint", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
+        ("format_ink", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
         ("same", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
         ("merge", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!N2:O2", "合并单元格"),
         ("header-error", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O1", "表头"),

@@ -7,7 +7,7 @@ from copy import deepcopy
 import pytest
 from lxml import etree
 from openpyxl import load_workbook
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Color, Font, PatternFill
 from openpyxl.xml.constants import REL_NS
 
 from busconfig.ingest.file_guard import ArchiveGuardError
@@ -20,7 +20,7 @@ from tests.integration.test_xlsx_parser import source_for
 
 
 def test_run_version_separates_order_marker_policy_from_legacy_value_identity():
-    assert jobs.execution_version().endswith("/xlsx-package-v5/xlsx-values-v2")
+    assert jobs.execution_version().endswith("/xlsx-package-v6/xlsx-values-v2")
 
 
 def test_error_typed_revision_cannot_pin_an_order_even_if_the_text_matches(tmp_path, release):
@@ -85,11 +85,18 @@ def altered_form(bundle, tmp_path, defect):
             )
         elif defect in {"submission", "history", "hidden"}:
             cell.getparent().set("ht", "0")
-    if defect in {"same", "mixed-date"}:
+    if defect in {"same", "mixed-date", "colored", "tint"}:
         with closing(load_workbook(path)) as book:
             target = book["logic"]["B4"]
             assert "DIAL-A" in target.value
-            if defect == "same":
+            if defect == "tint":
+                target.font = Font(color=Color(theme=1, tint=1))
+                target.fill = PatternFill("solid", fgColor="FFFFFF")
+            elif defect == "colored":
+                target.number_format = "[Red]@"
+                target.font = Font(color="000000")
+                target.fill = PatternFill("solid", fgColor="FF0000")
+            elif defect == "same":
                 target.font = Font(color="282828")
                 target.fill = PatternFill("solid", fgColor="282828")
             else:
@@ -101,6 +108,26 @@ def altered_form(bundle, tmp_path, defect):
         meta = json.loads(form["data"]["metadata"])
         form["data"]["metadata"] = json.dumps({**meta, "order_revision": folder})
     return form
+
+
+def _deny_unreadable_source(site, info):
+    assert not info["can_approve"] and not info["approval_eligible"]
+    rid = info["decision_revision_id"]
+    assert (
+        site.post(
+            "/decisions/" + rid + "/approvals",
+            "denied",
+            dict(
+                expected_generation=1,
+                payload_hash=info["payload_hash"],
+                validation_hash=info["validation_hash"],
+                reason="Synthetic review",
+            ),
+            409,
+        )["code"]
+        == "WORKBOOK_POLICY_CHANGED"
+    )
+    assert site.get("/orders/TRIAL")["current_approval"] is None
 
 
 @pytest.mark.parametrize(
@@ -124,7 +151,18 @@ def test_unreadable_selection_or_ambiguous_value_cannot_advance_the_generation(
 
 @pytest.mark.parametrize(
     "defect",
-    ["hidden", "strike", "hide", "literal", "double-strike", "x14-strike", "same", "mixed-date"],
+    [
+        "hidden",
+        "strike",
+        "hide",
+        "literal",
+        "double-strike",
+        "x14-strike",
+        "same",
+        "mixed-date",
+        "colored",
+        "tint",
+    ],
 )
 def test_obscured_source_is_retained_only_as_a_blocked_draft(
     site, native_bundle, release, tmp_path, defect
@@ -147,7 +185,6 @@ def test_obscured_source_is_retained_only_as_a_blocked_draft(
     assert result["status"] == "WAITING_REVIEW", result.get("error_code")
     rid = result["result_revision_id"]
     info = site.get("/decisions/" + rid)
-    assert not info["can_approve"] and not info["approval_eligible"]
     evidence = site.runner.repo.evidence(rid).order
     [target] = [
         b
@@ -155,21 +192,7 @@ def test_obscured_source_is_retained_only_as_a_blocked_draft(
         if b.locator.sheet == "logic" and b.locator.cells == ("B4",)
     ]
     assert "DIAL-A" in target.raw_text and target.effective_status == "UNRESOLVED"
-    assert (
-        site.post(
-            "/decisions/" + rid + "/approvals",
-            "denied",
-            dict(
-                expected_generation=1,
-                payload_hash=info["payload_hash"],
-                validation_hash=info["validation_hash"],
-                reason="Synthetic review",
-            ),
-            409,
-        )["code"]
-        == "WORKBOOK_POLICY_CHANGED"
-    )
-    assert site.get("/orders/TRIAL")["current_approval"] is None
+    _deny_unreadable_source(site, info)
     clean = upload_items(native_bundle, "complete", generation=1, revision=rid)
     site.request("POST", path, 201, key="corrected", **clean)
     assert site.request("POST", path, 201, key="incoming", **parts) == receipt
@@ -179,3 +202,109 @@ def test_obscured_source_is_retained_only_as_a_blocked_draft(
     done = site.drain(corrected["run_id"])
     assert done["status"] == "SUCCEEDED"
     assert site.get("/decisions/" + done["result_revision_id"])["can_approve"]
+
+
+@pytest.mark.parametrize("code", ["0,", '0"1"', "#,##0.000"])
+def test_format_number_cannot_replace_the_displayed_count_at_signature(tmp_path, site, code):
+    from tests.integration.test_export_api import approve_request
+    from tests.integration.test_link_policy_intake import _post
+    from tests.integration.test_native_profiles import SWITCH, workbook
+    from tests.integration.test_native_profiles_http import scoped_trial
+    from tests.integration.test_source_behavior_http import BASE
+    from tests.level_cases import switch_release
+
+    kb = switch_release(tmp_path)
+    site.runner.repo.install(kb)
+    create(site, kb.snapshot_id)
+    row = SWITCH | {
+        "Physical positions": 2,
+        "Controlled state sequence": "0/2/5/0",
+        "Functional logic": BASE,
+    }
+
+    def style(sheet):
+        assert sheet["F4"].value == 2
+        sheet["F4"].number_format = code
+
+    docs = [scoped_trial(tmp_path)[0], workbook(tmp_path, "switches", row, edit=style)]
+    receipt = _post(site, docs, "upload", 0)
+    assert _post(site, docs, "upload", 0) == receipt
+    visible = code == "#,##0.000"
+    assert site.get("/orders/TRIAL/imports/IN-1")["complete"] is visible
+    run = site.post(
+        "/orders/TRIAL/runs",
+        "derive",
+        dict(
+            expected_generation=1,
+            expected_decision_revision_id=None,
+            knowledge_snapshot_id=kb.snapshot_id,
+        ),
+        202,
+    )
+    result = site.drain(run["run_id"])
+    info = site.get("/decisions/" + result["result_revision_id"])
+    if visible:
+        assert result["status"] == "SUCCEEDED"
+        [count] = [f for f in info["facts"] if f["property"] == "positions"]
+        assert count["value"] == 2 and type(count["value"]) is int
+        assert approve_request(site, info)["validation_hash"] == info["validation_hash"]
+    else:
+        assert result["status"] == "WAITING_REVIEW"
+        order = site.runner.repo.evidence(info["decision_revision_id"]).order
+        [native] = [
+            b
+            for b in order.source_blocks
+            if b.locator.sheet == "switches" and b.locator.cells == ("F4",)
+        ]
+        assert native.raw_text == "2" and native.effective_status == "UNRESOLVED"
+        _deny_unreadable_source(site, info)
+
+
+@pytest.mark.parametrize(
+    "folder, role, sheet",
+    [("M38-r1", "submission", "Submission"), ("M42-r2", "parent-decision", "Selections")],
+)
+def test_format_revision_requires_the_last_digit_to_remain_visible(
+    site, native_bundle, release, tmp_path, folder, role, sheet
+):
+    from openpyxl.cell.rich_text import CellRichText, TextBlock
+    from openpyxl.cell.text import InlineFont
+    from openpyxl.formatting.rule import FormulaRule
+
+    site.runner.repo.install(release)
+    create(site, release.snapshot_id)
+    form = upload_items(native_bundle, folder)
+    form["data"]["metadata"] = json.dumps(
+        json.loads(form["data"]["metadata"]) | {"order_revision": folder}
+    )
+    i = next(i for i, (key, _) in enumerate(form["files"]) if key == role)
+    source = native_bundle / "orders" / folder / f"{role}.xlsx"
+    for visible in (False, True):
+        with closing(load_workbook(source)) as book:
+            ws = book[sheet]
+            original = ws["C2"].value
+            ws["C2"].font = Font(color="000000")
+            ws["C2"].fill = PatternFill("solid", fgColor="FFFFFF")
+            ws["C2"].value = CellRichText(
+                original[:-1], TextBlock(InlineFont(color="245B8E"), original[-1:])
+            )
+            ws.conditional_formatting.add(
+                "C2",
+                FormulaRule(
+                    formula=["1=1"],
+                    font=Font(color="000000" if visible else "FFFFFF"),
+                    fill=PatternFill("solid", fgColor="FFFFFF" if visible else "245B8E"),
+                ),
+            )
+            path = tmp_path / f"{role}-{visible}.xlsx"
+            book.save(path)
+        form["files"][i] = (role, (source.name, path.read_bytes()))
+        response = site.request(
+            "POST", "/orders/TRIAL/documents", 201 if visible else 422, key="load", **form
+        )
+        assert site.get("/orders/TRIAL")["input_generation"] == int(visible)
+        if visible:
+            entry = site.get("/orders/TRIAL/imports/IN-1")["selections"][0]["rows"][0]
+            assert entry["config_revision_id"] == original
+        else:
+            assert response["code"] == "INVALID_DOCUMENT"

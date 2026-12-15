@@ -19,12 +19,12 @@ from busconfig.ingest.xlsx_styles import (
     COLOR,
     FORMAT,
     STRIKE,
-    TEXT_FORMAT,
     CellStyle,
-    PartialColor,
+    ConditionalStyle,
     WorkbookColors,
-    color_marker,
     differential_marker,
+    display_key,
+    display_marker,
     struck,
     style_markers,
 )
@@ -36,8 +36,6 @@ _CONDITIONS = (_NS + "conditionalFormatting", _X14 + "conditionalFormatting")
 _CELL_CHILDREN = {_NS + name for name in ("f", "v", "is", "extLst")}
 _AMBIGUOUS = "ambiguous cell value"
 _STRUCK = "rich text strikethrough"
-_TEXT_TYPES = {"inlineStr", "s", "str"}
-_CONDITIONAL_TEXT = f"conditional {TEXT_FORMAT}"
 
 
 def _elements(stream, *names):
@@ -181,7 +179,7 @@ class NativeMarkers:
     workbook: Workbook
     colors: WorkbookColors
     style_markers: tuple[CellStyle, ...]
-    differential_markers: tuple[str | PartialColor | None, ...]
+    differential_markers: tuple[str | ConditionalStyle | None, ...]
     shared_markers: dict[int, str]
     shared_colors: dict[int, frozenset]
     limits: ArchiveLimits
@@ -193,16 +191,13 @@ class NativeMarkers:
         shared, inks = _shared_markers(reader, colors)
         return cls(reader.wb, colors, cells, differential, shared, inks, limits, **kwargs)
 
-    def _style(self, value, kind=None):
+    def _style(self, value):
         if value is None:
             return None
         index = _index(value, len(self.style_markers))
         if index is None:
             return "invalid style reference"
-        marker = self.style_markers[index].marker
-        if marker == TEXT_FORMAT and kind is not None and kind not in _TEXT_TYPES:
-            return None
-        return marker
+        return self.style_markers[index].marker
 
     def _conditional_marker(self, item):
         # Inspect native standard and Office 2010 rules without evaluating any predicate.
@@ -217,12 +212,12 @@ class NativeMarkers:
             for marker in markers:
                 if not marker:
                     continue
-                if marker != TEXT_FORMAT and not isinstance(marker, PartialColor):
+                if not isinstance(marker, ConditionalStyle):
                     return f"conditional {marker}"
                 if pending and pending != marker:
                     return f"conditional {COLOR}"
                 pending = marker
-        return _CONDITIONAL_TEXT if pending == TEXT_FORMAT else pending
+        return pending
 
     @staticmethod
     def _addresses(item):
@@ -292,8 +287,8 @@ class NativeMarkers:
         return _STRUCK if struck(cell) else None
 
 
-class SheetColors:
-    """Resolve single-sided conditional formats on the original, bounded grid."""
+class SheetStyles:
+    """Resolve saved and conditional formats on the original, bounded grid."""
 
     def __init__(self, markers):
         self.markers = markers
@@ -308,25 +303,33 @@ class SheetColors:
             self.columns.update(dict.fromkeys(positions, style))
 
     def cell(self, r, c, row, cell):
-        ref = cell.get("s", row.get("s", self.columns.get(c, 0)))
+        # A row can save a default style index along with its height. Without
+        # customFormat that index must not suppress a column's actual format.
+        inherited = self.columns.get(c, row.get("s", 0))
+        if _enabled(row.get("customFormat", "0")):
+            inherited = row.get("s", inherited)
+        ref = cell.get("s", inherited)
         index = _index(ref, len(self.markers.style_markers))
         if index is None:
             return None  # An invalid reference has its own blocking marker.
-        self.cells[r, c] = index
+        # The reader decodes dates from the cell's own index only. A
+        # conditional or inherited date style can still change a plain count.
+        kind = cell.get("t", "n")
+        native_date = kind == "n" and int(cell.get("s", 0)) in self.markers.workbook._date_formats
+        key = display_key(kind, cell.findtext(_NS + "v"), native_date=native_date)
+        self.cells[r, c] = index, key
         # An identical shared run can be visible on one background and
         # vanish on another. Compare its ink at the use site.
+        inks = ()
         if cell.get("t") == "s":
-            key = int(cell.findtext(_NS + "v"))
-            inks = self.markers.shared_colors.get(key)
+            shared = int(cell.findtext(_NS + "v"))
+            inks = self.markers.shared_colors.get(shared, ())
         elif (inline := cell.find(_NS + "is")) is not None:
             inks = self.markers.colors.run_colors(inline)
-        else:
-            return None
         if inks:
             self._charge(len(inks))
             self.rich[r, c] = inks
-            return color_marker(inks, self.markers.style_markers[index].background)
-        return None
+        return display_marker(self.markers.style_markers[index], key, inks)
 
     def _charge(self, count):
         self.budget -= count
@@ -348,14 +351,15 @@ class SheetColors:
                 offset += 1
                 if not left <= position[1] <= right:
                     continue
-                base = self.markers.style_markers[self.cells[position]]
+                index, key = self.cells[position]
+                base = self.markers.style_markers[index]
                 runs = self.rich.get(position, ())
                 self._charge(len(runs))
                 # No rule evaluation or inference about stacking order.
-                if observed.setdefault(position, change) != change or color_marker(
-                    (change.ink or base.ink, *runs), change.background or base.background
-                ):
-                    yield position, address
+                if observed.setdefault(position, change) != change:
+                    yield position, address, COLOR
+                elif reason := display_marker(base, key, runs, change):
+                    yield position, address, reason
 
 
 @dataclass
@@ -365,7 +369,6 @@ class OrderSheet:
     hidden_rows: set[int] = field(default_factory=set)
     hidden_columns: set[int] = field(default_factory=set)
     marked: dict[tuple[int, int], str] = field(default_factory=dict)
-    text: set[tuple[int, int]] = field(default_factory=set)
 
     def _conditions(self, regions, rows, columns, marker):
         # Sweep the union on the sparse source grid already bounded by preflight.
@@ -389,7 +392,7 @@ class OrderSheet:
             active = 0
             for index, col in enumerate(cols):
                 active += delta[index]
-                if active and (marker != _CONDITIONAL_TEXT or (row, col) in self.text):
+                if active:
                     self.marked[(row, col)] = marker
 
 
@@ -412,9 +415,9 @@ def _check_merges(item, occupied, merged):
 
 
 class OrderMarkers(NativeMarkers):
-    def _review_style(self, style, kind=None):
-        marker = self._style(style, kind)
-        if marker and marker not in {STRIKE, FORMAT, COLOR, TEXT_FORMAT}:
+    def _review_style(self, style):
+        marker = self._style(style)
+        if marker and marker not in {STRIKE, FORMAT, COLOR}:
             raise ValueError(marker)
         return marker
 
@@ -450,7 +453,7 @@ class OrderMarkers(NativeMarkers):
         result,
         occupied,
         overrides,
-        colors,
+        styles,
         *,
         require_visible,
         hide_zeros,
@@ -477,14 +480,11 @@ class OrderMarkers(NativeMarkers):
             if require_visible and cell.get("t") == "e":
                 raise ValueError("spreadsheet error in stored workbook")
             populated, marker = self._cell(cell, len(sheet._shared_strings))
-            kind = cell.get("t", "n")
             if populated:
                 occupied.add(position)
-                marker = marker or colors.cell(number, column, row, cell)
-                if kind in _TEXT_TYPES:
-                    result.text.add(position)
+                marker = marker or styles.cell(number, column, row, cell)
             style = cell.get("s", 0)
-            marker = self._review_style(style, kind) or marker or _hidden_zero(cell, hide_zeros)
+            marker = self._review_style(style) or marker or _hidden_zero(cell, hide_zeros)
             if "s" in cell.attrib and any(self.workbook._cell_styles[int(style)]):
                 overrides.add(position)
             if marker:
@@ -492,7 +492,7 @@ class OrderMarkers(NativeMarkers):
 
     def inspect(self, sheet, *, require_visible):
         result = OrderSheet()
-        colors = SheetColors(self)
+        styles = SheetStyles(self)
         occupied, overrides, merged = set(), set(), set()
         explicit_widths, marked_columns, marked_rows = set(), {}, {}
         default_rows = default_columns = False
@@ -518,7 +518,7 @@ class OrderMarkers(NativeMarkers):
                         result.hidden_columns.update(indexes)
                     elif "width" in item.attrib:
                         explicit_widths.update(indexes)
-                    colors.column(indexes, item.get("style"))
+                    styles.column(indexes, item.get("style"))
                     if marker := self._review_style(item.get("style")):
                         marked_columns.update(dict.fromkeys(indexes, marker))
                 elif item.tag == _NS + "row":
@@ -540,7 +540,7 @@ class OrderMarkers(NativeMarkers):
                         result,
                         occupied,
                         overrides,
-                        colors,
+                        styles,
                         require_visible=require_visible,
                         hide_zeros=hide_zeros,
                     )
@@ -553,12 +553,12 @@ class OrderMarkers(NativeMarkers):
                         range_count += 1
                         if range_count > self.limits.max_worksheet_cells:
                             raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", self.limits)
-                        if isinstance(marker, PartialColor):
-                            colors.ranges.append((left, top, right, bottom, address, marker))
+                        if isinstance(marker, ConditionalStyle):
+                            styles.ranges.append((left, top, right, bottom, address, marker))
                         else:
                             regions.setdefault(marker, []).append((left, top, right, bottom))
-        for position, _ in colors.obscured():
-            result.marked[position] = f"conditional {COLOR}"
+        for position, _, reason in styles.obscured():
+            result.marked[position] = f"conditional {reason}"
         rows = {r for r, _ in occupied}
         columns = {c for _, c in occupied}
         if default_columns:
@@ -571,11 +571,8 @@ class OrderMarkers(NativeMarkers):
             for row in rows:
                 for col in columns if row in marked_rows else affected_columns:
                     if (row, col) not in overrides:
-                        marker = marked_rows.get(row)
-                        if marker == TEXT_FORMAT and (row, col) not in result.text:
-                            marker = None
-                        marker = marker or marked_columns.get(col)
-                        if marker and (marker != TEXT_FORMAT or (row, col) in result.text):
+                        marker = marked_rows.get(row) or marked_columns.get(col)
+                        if marker:
                             result.marked[(row, col)] = f"inherited {marker}"
         for marker, areas in regions.items():
             result._conditions(areas, rows, columns, marker)

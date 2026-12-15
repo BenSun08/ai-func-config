@@ -288,6 +288,25 @@ checks exposed the following issues. Verdict CHANGES_REQUESTED.
 See the [repair record](../progress.md#eg-06-w1114--displayed-values-and-chart-sheets)
 for retained history, controls, comparison boundaries and the next review.
 
+### EG-06 · Section formats, rich text and tints on 9702bbd
+
+A fresh review of `8935b72..9702bbd` confirmed the earlier W1–14
+reproductions, with 169 focused cases, 647 regressions and eight
+browser cases (nine deselected). The three reference files matched.
+A 200-row trial retained 1,000 blocks. Thirteen of 23 additional probes
+failed. Verdict CHANGES_REQUESTED. The integrating author reproduced
+the service behavior and added W18 using a separate rendered sample.
+
+| ID | Trigger and effect | Correction and regression |
+| --- | --- | --- |
+| W15 P1 | `ingest/xlsx_styles.py:195–200,259–264,314–316` did not compare section-specific ink with the fill. Red text on red at `logic!B4` could be signed. The black review mark on black at `Rules!O2` could publish. | Select the effective text or numeric section and check its color on the saved and possible conditional backgrounds. Include inherited styles and negative and zero sections. |
+| W16 P1 | `ingest/xlsx_styles.py:155–209,259–264,286–287`, `ingest/xlsx_native.py:197–205,479–491` and `knowledge/authoring.py:202–235` accepted a displayed 0 or 21 for a count of 2 at `switches!F4`. The zero time in `ConfigAttributes!G6` could display as 01. Both reached approval or publication. | Require a supported format that preserves the sign and significant digits. Check scaling, extra characters, rounding, inherited dates and normal decimal grouping through the reader and actual service. |
+| W17 P1 | `ingest/xlsx_styles.py:217–241`, `ingest/xlsx_native.py:207–225,310–358` and `knowledge/authoring.py:36–47,134–135` skipped rich colors under a complete conditional pair. The suffix of CONFIRMED disappeared on the fill. The same problem hid the last digit of a submitted or parent choice. | Check every explicit run against each applicable fill within a shared work budget. Test both decision sources, knowledge release, visible rich text and overlapping conditional ranges. |
+| W18 P1 | The W15–17 candidate still compared only untinted pairs for contrast. In `ingest/xlsx_styles.py`, the font marker missed black tinted to white and light ink tinted to black. Two approval requests returned 200 and two knowledge publications returned 201 despite invisible content. | Transform saved lightness before measuring contrast and flag indeterminate backgrounds. Test font, theme, rich runs, gradient, pattern and conditional changes through the native reader and web service. |
+
+See the [integrated display checks](../progress.md#eg-06-w1518--formats-rich-text-and-tints).
+These reproductions and their controls use synthetic workbooks only.
+
 ### EG-05 · Local commands
 
 P3 FIXED_AND_VERIFIED locally after `dcc92d9`. Reproduced the three

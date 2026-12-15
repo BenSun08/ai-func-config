@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. EG-01 E01–04 locally rechecked. Review that range, resolve EG-06 W15–18 and repeat the joint gate. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Independently review EG-06 W15–18. Resolve EG-01 F01–04 on 6ecc33b before the joint gate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -1091,6 +1091,114 @@ orders. These checks used local synthetic workbooks only.
 The source-only checks and version rehearsal are local evidence.
 Next obtain an independent cumulative EG-01 review. Keep the workbook
 follow-up and the complete prerequisite integration review open.
+
+### EG-06 W15–18 · Formats, rich text and tints
+
+2026-12-16. The [independent review](reviews/findings.md#eg-06--section-formats-rich-text-and-tints-on-9702bbd)
+of `8935b72..9702bbd` reproduced three new classes of visibility
+failure. The integrating author repeated all 23 probes. The originals
+had 13 failures. In an isolated copy the display implementation
+first had 63 failures and 33 passes, then all 96 passed. I reviewed
+the format parser and added the release, intake, retry and upgrade
+controls. Seven of nine checks initially failed. I corrected the
+two assertions on the type of version conflict and reran all nine
+with 27 other cases excluded. An extra test reproduced a missing
+guided correction for authors before the message change.
+
+The first combined version passed 266 focused tests. A separate
+rendering check exposed a remaining problem with a saved font tint.
+At both lightness extremes an explicit color can disappear into
+its background. The reader first failed 16 of 22 targeted checks.
+Two web checks failed. Two synthetic order signatures succeeded
+and two knowledge releases returned 201 when they should have
+stopped. Verify each run after tint, retain the ambiguous location,
+and reject an unsupported background. The corrected reader group
+passed 186 tests with two extension warnings. All four live
+requests returned 409 and all 27 reviewer and tint probes passed.
+The affected group passed 647 invocations with 13 warnings, including
+a repeated file in that command. Counts from overlapping suites are
+reported separately.
+
+I inspected the desktop and mobile renders including the tint cases.
+The knowledge review shows 阻止发布, Rules!O2, the import failure and
+the corrective text. This is a check of supported saved styles,
+not a guarantee about every office suite, font set or display.
+
+After a host restart I repeated the interrupted database and browser
+checks from a fresh process with the corrected E01–04 code present.
+The old processes give no completion credit. Each scenario uses
+synthetic data and an isolated PostgreSQL schema.
+
+```sh
+cd "$work/w6-final"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -q -p no:cacheprovider --tb=short tests/integration/test_native_order_policy.py tests/integration/test_workbook_policy.py tests/integration/test_reader_upgrade.py tests/integration/test_native_profiles_http.py tests/integration/test_worker_versions.py tests/browser/test_workbook_policy_ui.py tests/browser/test_native_profiles_ui.py tests/browser/test_knowledge_diagnostics.py
+export PYTHONPATH="$PWD/src:$PWD:$work/eg06-w7-red:$work/eg06-w-red-b"
+for i in 5 4 3 2 1; do
+  $p -u -B "$work/v$i-v6.py" || exit 1
+done
+```
+
+69 passed with two expected openpyxl warnings for the unsupported
+conditional extension. All 25 upgrades passed. Each real older
+reader created a signed record, a draft, two queued sources and a
+clean source. The new reader retained the historical approval, blocked
+the affected draft and stopped attempts prepared on another version.
+Re-uploading clean originals succeeded. The disposable scripts are
+diagnostic aids. The permanent regression suite covers the upgrade
+contract and the display and authoring examples.
+
+On the linked worktree at `6ecc33b` I repeated the focused,
+regression and service suites. The reference compilation used a
+new output directory.
+
+```sh
+set -e
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/integration/test_visible_values.py \
+  tests/integration/test_chart_roles.py \
+  tests/integration/test_native_order_policy.py \
+  tests/browser/test_knowledge_diagnostics.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_authoring_cells.py \
+  tests/integration/test_number_display.py -q --tb=short
+PYTHONPATH="$PWD/src:$PWD:$work/eg06-w-red-b" uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest $work/eg06-w-red-b/test_read_live.py $work/eg06-w-red-b/test_chart_role.py $work/eg06-w-red-b/test_date_display.py $work/eg06-w-red-b/test_visual_controls.py $work/eg06-w-red-b/test_count_receipts.py -q -s --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts && uv run --offline --frozen busconfig knowledge compile --input tests/fixtures/anchors/knowledge --output $work/eg06-reference-v6 --publish && (cd $work/eg06-reference-v6 && shasum -a 256 -c snapshot.sha256) && for f in snapshot.json snapshot.sha256 issues.json; do cmp $work/eg06-reference-v6/$f docs/examples/mica-knowledge/$f || exit 1; done
+uv run --offline --frozen pytest tests/integration/test_native_order_markers.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_format.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_rules.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_demo.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_entity_linking.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_order_policy.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_reader_upgrade.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_worker_versions.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/browser/test_native_profiles_ui.py \
+  tests/browser/test_knowledge_diagnostics.py -q --tb=short
+```
+
+Ruff passed and 267 files already met the format check. The focused suite
+passed 290 with four warnings, followed by 31 independent probes.
+The related suite passed 647 with 13 warnings and the PostgreSQL
+and Chrome suite passed 69 with two warnings. The warnings describe
+unsupported workbook extensions on the negative controls. M1 and M2
+artifacts replayed. The compiled snapshot was
+`sha256:aee46323567681d062a860dff5686fe4f05e731adf41eb1dc7b8f90960ec764a`.
+All three published example files matched byte for byte.
+
+Next request a fresh full EG-06 review, resolve the new EG-01 F01–04 findings
+and check the integrated fixes against the M3 base. No model results
+or frozen application measurements have been changed.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

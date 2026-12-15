@@ -130,7 +130,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v5` runs before worksheet
+The native package check `xlsx-package-v6` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles and shared strings. A relocated string table can qualify if
@@ -151,13 +151,21 @@ The Mica title must be a literal string matching the declared revision
 and role. Inspect default, row and column visibility, including zero
 sizes, and the original style references. Possible strikes, obscured
 number or text formats, and numeric zeros suppressed by a sheet view
-require review. A custom number format must supply value placeholders.
-A numeric section for zero containing only optional positions can
-appear blank. Flag white and indexed color directives in custom
-formats, and text sections that change the token with a currency label.
-Examine all conditional target lists on the bounded grid
-without evaluating expressions. Authoring workbooks also use these
-style and zero-visibility checks.
+require review. A custom format must preserve the value in the applicable positive,
+negative, zero or text section. Permit plain decimal positions with
+standard thousands grouping and sufficient precision. A separate
+negative section needs a minus sign. Optional zero positions, scaling,
+rounding, conditional numeric sections, added characters and unsupported
+decorations require review. Require a plain text placeholder or General
+for an explicit text section. Keep numeric zero separate from text zero
+and false. A date style inherited by an ordinary number cannot turn
+the original count into an authoritative calendar value. Retain the
+raw scalar and native locator.
+
+Examine the effective cell, row and column styles, including the
+row's custom-format flag. Inspect conditional target lists on the
+bounded grid without executing expressions. Apply these checks to
+both order and authoring inputs.
 
 A required worksheet is an ordinary data sheet. A chart sheet cannot
 stand in for that table, even if the name matches. Data bars and icon
@@ -166,22 +174,22 @@ sets that suppress values require review, including native Office
 format section can prefix an identifier. Flag that combination on
 text. Preserve native dates and separate, plain text sections.
 
-For literal RGB, palette entries and the RGB values present in the
-theme, check the foreground against the solid background. Identical
-pairs, including identical tints, require review. For untinted pairs
-use the local 3:1 minimum contrast. Compare relative luminances in
-linear RGB with weights 0.2126, 0.7152 and 0.0722, adding 0.05 to both
-before dividing the lighter by the darker. Check rich text runs at
-each use site. Apply a single-sided conditional color to the saved
-cell or inherited style. Competing partial colors require review.
-Charge repeated single-sided target visits and rich run color
-comparisons against the worksheet cell budget. Do not expand rows
-that are absent from the file.
+For literal RGB, palette entries and the colors saved in the theme,
+apply the tint to HLS lightness before comparing foreground and
+background. Use the local 3:1 minimum contrast. Compute luminance in
+linear RGB with weights 0.2126, 0.7152 and 0.0722. Add 0.05 to each
+luminance and divide the lighter by the darker. Inspect named format
+colors and rich runs at the cell where they appear, even when a
+conditional rule supplies both foreground and background. Competing
+conditional formats require review. Charge visited positions and rich
+run comparisons against the worksheet cell budget. Do not expand
+absent rows.
 
-This profile does not render a workbook. It does not resolve system
-display preferences, arbitrary tint transformations, gradients,
-textured fills or the execution order of conditional rules. Do not
-infer deletion, acceptance or a business value from a color.
+This profile does not render the workbook, evaluate conditional
+expressions or reproduce display preferences. Require review for
+unresolved colors, gradients and nonconstant patterns. A conservative
+warning can require simplifying a visible style. Never infer deletion,
+acceptance or a business value from color.
 
 Ordinary order sheets retain obscured evidence as `UNRESOLVED` with
 a blocking issue. Visibility can invalidate a heading or the preamble

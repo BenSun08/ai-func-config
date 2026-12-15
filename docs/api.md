@@ -42,7 +42,7 @@ The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v3`), cited input domain policy (`domain-evidence-v2`),
-workbook package policy and value parser (`xlsx-package-v5/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v6/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -54,14 +54,15 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v5 checks that the workbook, sheets, styles and shared strings
+Package v6 checks that the workbook, sheets, styles and shared strings
 used by the reader agree with the file's declarations and relationships.
 Each worksheet has one grid. A disagreement returns 422 on order intake
 and leaves the generation unchanged. The policy also checks formula
 ownership and possible changes to the displayed value.
 Flag hidden data bar and icon values, low contrast between text
-and its fill, and date codes that modify text. Keep the source
-locator. A chart in place of a required table gives an invalid
+and its fill, and date codes that modify text. Check saved tints,
+rich text and conditional fills. Flag formats that round, scale or
+add digits to a physical count or time. Keep the source locator. A chart in place of a required table gives an invalid
 document on order intake or an `INVALID_SHEET` issue on a knowledge
 draft. Correct the original workbook and submit a new import.
 Missing worksheet targets, duplicate cell values or coordinates,
