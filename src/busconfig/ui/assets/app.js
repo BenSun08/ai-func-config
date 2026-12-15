@@ -31,6 +31,9 @@ const explanations = {
   SELECTION_CONFLICT: "变更不符合全单约束，请检查相关功能和规则。",
   REPLACEMENT_REQUIRED: "业务版本变更时，请一并更新全部资料。",
   UNCHANGED_INPUT: "资料和关联知识库未变化，已保留当前审核记录。",
+  KNOWLEDGE_CONTENT_CONFLICT: "此版本未通过当前校验。请返回版本列表，核对原始文件并重新导入。已保留发布依据。",
+  IDENTITY_CONFLICT: "标识与既有内容冲突，请核对标识和版本。",
+  KNOWLEDGE_PUBLICATION_BLOCKED: "此版本不能发布。请返回版本列表，检查问题后重新导入。",
   KNOWLEDGE_ALREADY_RELEASED: "相同内容已有发布记录，请返回知识库核对。",
   BUSY: "服务繁忙，请稍后重试。",
   STORAGE_UNAVAILABLE: "暂时无法读取本地存储，请恢复服务后重试。",
@@ -58,7 +61,42 @@ function closeCancellation() {
   }
 }
 
-function report(error) {
+function reviewFailure(form, error) {
+  const action = form?.dataset.operation;
+  if (action !== "release" && action !== "approve") return;
+  const storage = ["ARTIFACT_MISMATCH", "STORAGE_UNAVAILABLE"].includes(error.code);
+  const mark = $(".page-head .status");
+  if (action === "release") {
+    const duplicate = error.code === "KNOWLEDGE_ALREADY_RELEASED";
+    const retired = ["KNOWLEDGE_CONTENT_CONFLICT", "KNOWLEDGE_PUBLICATION_BLOCKED", "IDENTITY_CONFLICT"].includes(error.code);
+    if (!(storage || duplicate || retired)) return;
+    if (error.code === "IDENTITY_CONFLICT") {
+      $(".feedback span").textContent = "此标识已绑定其他内容。请核对已发布记录，为变更内容建立新版本后重新导入。（IDENTITY_CONFLICT）";
+    }
+    const definitions = $("#knowledge-definitions");
+    if (retired && definitions) definitions.hidden = true;
+    if (retired || duplicate) form.dataset.closed = "true";
+    mark.textContent = duplicate ? "同内容已发布" : "发布受阻";
+  } else {
+    const approved = error.code === "ALREADY_APPROVED";
+    const policy = error.code === "WORKBOOK_POLICY_CHANGED";
+    if (!(approved || policy || storage || error.stale || error.code === "REPORT_REPLAY_MISMATCH")) return;
+    const verdict = $("#report-verdict");
+    if (verdict) verdict.textContent = "原报告通过。已排除的功能无需选择。";
+    mark.textContent = storage ? "待恢复原件" : approved ? "已有审批记录" : "需重新校验";
+    if (!storage) {
+      form.dataset.closed = "true";
+      $("#latest").hidden = false;
+      if (policy) {
+        $("#latest").href = "/app" + root + "/sources";
+        $("#latest").textContent = "核对工作簿";
+      }
+    }
+  }
+  mark.className = "status";
+}
+
+function report(error, form) {
   message.hidden = true;
   const text = error instanceof RequestError || error instanceof InvalidInput
     ? error.message : "连接中断，暂时无法确认结果。请保持原输入重试或核对处理记录。";
@@ -75,23 +113,7 @@ function report(error) {
   const needLogin = csrf && ["UNAUTHORIZED", "INVALID_CSRF", "IDENTITY_CHANGED", "SESSION_UNAVAILABLE"].includes(error.code);
   $("#reauth").hidden = !needLogin || (!!watch && error.code === "INVALID_CSRF");
   recoverButton.hidden = !needLogin || !!watch;
-  if (["ALREADY_APPROVED", "REPORT_REPLAY_MISMATCH", "WORKBOOK_POLICY_CHANGED"].includes(error.code)) {
-    const latest = $("#latest");
-    if (latest) {
-      latest.hidden = false;
-      if (error.code === "WORKBOOK_POLICY_CHANGED") {
-        latest.href = "/app" + root + "/sources";
-        latest.textContent = "核对工作簿";
-      }
-    }
-    const mark = $(".page-head .REVIEW_READY");
-    if (mark) {
-      mark.textContent = error.code === "ALREADY_APPROVED" ? "已有审批记录" : "需重新校验";
-      mark.className = "status";
-    }
-    const approval = $('form[data-operation="approve"]');
-    if (approval) approval.dataset.closed = "true";
-  }
+  reviewFailure(form, error);
   alert.hidden = false;
   alert.focus();
 }
@@ -188,7 +210,7 @@ function impact(result, reason) {
     " / 停用 " + (result.removed_rules.join("、") || "无");
   $("#checks").textContent = result.changed_requirements.length + " 条需求变化，" +
     result.changed_check_ids.length + " 项检查变化";
-  $("#readiness").textContent = result.approval_eligible ? "变更后可提交审批" : "仍有问题待处理";
+  $("#readiness").textContent = result.approval_eligible ? "预计通过，审批时仍需核对原件" : "仍有问题待处理";
   $("#choice-reason").textContent = reason;
 }
 
@@ -234,13 +256,13 @@ async function process(form, command, transaction) {
     // or expired session response must not lose the request or its original key.
     if (transaction) {
       const temporary = !(error instanceof RequestError) ||
-        ["SERVICE_ERROR", "STORAGE_UNAVAILABLE", "BUSY", "REQUEST_TIMEOUT"].includes(error.code);
+        ["SERVICE_ERROR", "STORAGE_UNAVAILABLE", "ARTIFACT_MISMATCH", "BUSY", "REQUEST_TIMEOUT"].includes(error.code);
       const session = ["UNAUTHORIZED", "INVALID_CSRF"].includes(error.code);
       if (temporary) retry = {form, command, transaction};
       else if (!session && retry?.form === form && retry.transaction[3] === transaction[3]) retry = undefined;
       retryButton.hidden = !retry;
     }
-    report(error);
+    report(error, form);
   } finally {
     if (!leaving) {
       form.inert = false;

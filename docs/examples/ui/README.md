@@ -14,14 +14,14 @@ will issue different order history identifiers and timestamps.
 | [Unresolved order](unresolved.png) | The unselected required function comes first. Four signed exclusions remain visible and approval is disabled. |
 | [Comparison](compare.png) | One unselected radio group. The chalk interface agrees, driver technologies differ, and logic B4 and trim C4 are independently locatable. The excluded `INK.1` has a separate failed check below the fold. |
 | [Keyboard](keyboard.png) | Tab reveals the focus ring on the skip link. Enter reaches main content. Space selects one alternative. Escape returns focus from preview and Enter can reopen it. Viewer controls are read-only. |
-| [Replacement](preview.png) | A modal shows `INK.2` changing to `WAX.1`, the affected function, rules, checks, resulting readiness and reason. Confirmation is separate from preview. |
+| [Replacement](preview.png) | A modal shows `INK.2` changing to `WAX.1`, the affected function, rules, checks, projected whole-order verdict and reason. Approval still requires source verification. |
 | [Stale tab](stale.png) | HTTP 409 leaves the unsent reason intact and presents a current-order link. The old clear command does not replace the winning selection. |
 | [Approval](approved.png) | Approval is tied to the revised choice and visibly distinct from validation. The next clear produces zero choices and retains that historical approval only. |
 | [Outage](outage.png) | All four stages completed. The local model test endpoint returned HTTP 503. The result remains available while another model request is withheld. |
 | [Pending clarification](pending.png) | The advanced generation and reviewer reason survive interruption. The reviewer can inspect the saved input and resume. The ordinary start button stays disabled until recovery or a real source change. |
 | [Historical run](historical-run.png) | Generation 1 appears in the header and run details. A yellow notice links to the current order using generation 2. The result link opens the older decision. |
 | [Scoped evidence](scoped.png) | F-LEVEL is excluded. Only the applicable trim row appears, including the false value, empty text and signature. Order-wide issues have a separate heading. |
-| [Competing approvals](approval-race.png) | The losing tab keeps its reason, indicates that this decision has already been approved, and offers a link to read the committed record. |
+| [Competing approvals](approval-race.png) | The losing tab keeps its reason, marks the passing verdict as the original report, disables approval and offers a link to read the committed record. |
 | [320 px comparison](mobile-comparison.png) | Both identifiers and both driver values fit side by side. More than two alternatives use the local scroll area. |
 | [320 px label](mobile-long.png) | Repeated Chinese text wraps inside the page. The inventory, chosen ID and approval readiness stay legible. |
 

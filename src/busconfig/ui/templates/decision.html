@@ -8,7 +8,7 @@
 <section class="panel inventory">
   <div class="section-title"><h2>功能清单</h2><span>已选 {{ d.selections|length }} 项 / 共 {{ inventory|length }} 项</span></div>
   {% if blockers %}<p class="note">仍有 {{ blockers|length }} 项问题阻止审批，请先检查下方标记的功能或补充资料。</p>
-  {% elif d.approval_eligible %}<p class="ok">{{ '原报告' if d.validation_outdated or d.source_problem else '全单校验' }}通过。已排除的功能无需选择。</p>{% endif %}
+  {% elif d.approval_eligible %}<p class="ok" id="report-verdict">{{ '原报告' if d.validation_outdated or d.source_problem else '全单校验' }}通过。已排除的功能无需选择。</p>{% endif %}
   {% for a in inventory %}
     <a class="function-link" aria-label="审核 {{ a.function_id }}" href="/app/decisions/{{ d.decision_revision_id|part }}/functions/{{ a.function_id|segment|part }}">
       <div><strong>{{ a.function_id|name }}</strong><div class="line"><code>{{ a.function_id }}</code><small>{{ a.demand_state|name }}</small></div></div>

@@ -33,9 +33,15 @@
       </div>
     </article>
   {% endfor %}
-  {% if job.error_code in ('INVALID_DOCUMENT', 'WORKBOOK_POLICY_CHANGED') %}
-    <p class="note">工作簿未通过当前检查 · {{ job.error_code }}。请核对文件类型并更新订单资料。</p>
-  {% elif job.error_code %}<p class="note">运行未完成 · {{ job.error_code }}。请核对资料、当前版本和工作进程后重新运行。</p>{% endif %}
+  {% if job.error_code %}
+    <p class="note">
+      {% if historical %}当时的运行未完成 · {{ job.error_code }}。请查看当前订单。
+      {% elif not editor %}运行未完成 · {{ job.error_code }}。请联系资料编辑员或审核员核对。
+      {% elif job.error_code in ('INVALID_DOCUMENT', 'WORKBOOK_POLICY_CHANGED') %}
+        工作簿未通过当前检查 · {{ job.error_code }}。请核对文件类型并更新订单资料。
+      {% else %}运行未完成 · {{ job.error_code }}。请核对资料、当前版本和工作进程后重新运行。{% endif %}
+    </p>
+  {% endif %}
   {% if job.model_error_code %}
     <div class="note">
       <b>{{ '模型不可用，已保留确定性结果' if job.model_error_code=='MODEL_UNAVAILABLE' and job.result_revision_id else '模型未提供有效建议' }}</b>

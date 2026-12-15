@@ -73,6 +73,9 @@ password field. Never paste it into an address, screenshot or log.
    `trim · C4` with the two alternatives. The chalk socket rules out
    `INK.1`. The two remaining drivers are linear and switched.
    Choose `INK.2`, enter a reason, preview and confirm the change.
+   **全单校验** forecasts the report. Check the saved decision before
+   approval. A submission reporting **待恢复原件** requires the original
+   bytes to be restored before retrying. Keep the tab and reason intact.
 5. Open this decision in a second tab. In the first tab switch to
    `WAX.1`, enter a reason and check the before/after selections,
    affected functions and eligibility before confirming. A submission
@@ -121,7 +124,13 @@ See [database setup](database.md) for stopping the local database.
   previous approval in **版本与导出**. In the knowledge library a
   prior receipt still shows its reviewer and reason when the old
   source no longer passes. Check the warning and import corrected
-  files separately.
+  files separately. When **发布受阻** identifies a reused version,
+  keep the existing record and issue a new version for changed content.
+- **已登记的原件** lists recorded source identities when an earlier
+  order lacks a web receipt or its mapping cannot be read. Check document
+  fingerprints. Restore damaged receipts from backup. For older inputs,
+  an editor can associate a release or upload changed workbooks. Inspect
+  the resulting mapping before the next run.
 - If another validation supersedes an approved report, use
   **重新生成决策** to produce a new decision before seeking approval.
   Prior approvals and their pinned exports remain historical. If the

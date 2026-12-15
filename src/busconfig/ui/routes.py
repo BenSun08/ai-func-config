@@ -96,7 +96,12 @@ def inspect(request: Request, identity: PublicId):
             validated = knowledge.reviewed_bytes(runner, draft)
         except Conflict as exc:
             if str(exc) == "KNOWLEDGE_CONTENT_CONFLICT":
-                warning = "原始文件不符合当前校验规则，请核对版本并重新导入"
+                action = (
+                    "请联系资料编辑员或审核员核对版本并重新导入"
+                    if request.state.user.role == "viewer"
+                    else "请核对版本并重新导入"
+                )
+                warning = f"原始文件不符合当前校验规则，{action}"
             elif str(exc) == "ARTIFACT_MISMATCH":
                 warning = "原始文件校验失败，请联系管理员核对并恢复原件"
             else:
@@ -136,7 +141,15 @@ def sources(request: Request, order_id: PublicId):
     runner = request.app.state.runner
     order = runs.order_view(runner.repo, order_id)
     receipt = order["import_id"]
-    data = intake.import_view(runner, order_id, receipt) if receipt else None
+    data = None
+    if receipt:
+        try:
+            data = intake.import_view(runner, order_id, receipt)
+        except Conflict as exc:
+            if str(exc) != "ARTIFACT_MISMATCH":
+                raise
+        except OSError:
+            pass
     return _page(
         request,
         "sources",

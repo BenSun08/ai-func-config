@@ -12,7 +12,7 @@
   {{ raw("全部文件指纹",draft.inventory) }}
   {% for i in draft.issues %}<p class="note">{{ i.severity|name }} · {{ i.code }} · {{ i.evidence_ids|join(" / ") }}</p>{% endfor %}
 </section>
-<section class="panel">
+<section class="panel" id="knowledge-definitions">
   <h2>功能与配置</h2>
   {% if contents %}
     {% for fid in contents.function_ids %}
@@ -26,7 +26,8 @@
     {% endfor %}
     {{ raw("完整定义、适用规则和引用",contents) }}
   {% elif warning %}<p>原始文件通过校验后方可查看定义。</p>
-  {% else %}<p>请先在原文件中修正问题，再导入新版本。</p>{% endif %}
+  {% elif editor %}<p>请先在原文件中修正问题，再导入新版本。</p>
+  {% else %}<p>请联系资料编辑员或审核员修正问题并导入新版本。</p>{% endif %}
 </section>
 <section class="panel">
   {% if duplicate %}

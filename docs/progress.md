@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | IN_REVIEW | F01–04, U12–14 independently verified. F05–06 and S02 repaired. Recheck the candidate before integration. |
+| M3 | T13 application after T10–T12 | IN_REVIEW | F05–06 and S02 independently verified. U15–17, F07, S03–04 repaired. Recheck the candidate. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1836,6 +1836,75 @@ files in the code and test directories. The earlier `cbedaa5` full
 suite passed 1,320 checks in 1,949.14 seconds with artifact replay.
 Next verify the new commit independently and run
 the complete candidate before integrating the feature.
+
+### T13 · Mapping and receipt recovery on upgrades
+
+Reproduced [the receipt and preview findings](reviews/findings.md#t13--review-of-0879499)
+in a fresh archive of `0879499`. The isolated checkout used the original
+project interpreter in `$py`, disposable PostgreSQL schemas, loopback
+HTTP and Chrome. The first four commands preceded the corresponding fixes.
+
+```bash
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/src:$PWD:$PWD/tests/unit"
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_receipt_recovery.py -s  # 6 failed
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_receipt_guidance.py -s  # first two failed
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_receipt_guidance.py -k reimport_retains -s  # 1 failed
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_receipt_guidance.py -k preview_projects -s  # 1 failed
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_receipt_recovery.py tests/browser/test_receipt_guidance.py -s  # 10 passed in 85.24s
+```
+
+For the migration probe, archived `fac20a2` and `0879499` with
+`git archive`. Ran a temporary two-process check with
+`PYTHONPATH="$PWD" uv run --offline --frozen python -B "$probe/check.py" "$candidate"`.
+Loaded migrations 001–003 using T12 and created a signed order, an
+unsigned draft and a signed order with a later native upload. T13
+initially required migration. It applied 004–006 once and no migrations
+on repeat. Both versions preserved approval, evidence, decision, event
+request, input and validation digests. Before the repair, the last
+order exposed two HTTP 404s. After it, the three histories, decisions
+and sources pages were readable. The unsigned draft without its original
+reported `STORAGE_UNAVAILABLE`. The signed order remained approved.
+
+A separate temporary probe on the repair measured the concurrent
+preflight flagged by the reviewer. Ran
+`"$py" -B -m pytest -p no:cacheprovider -q --tb=short "$probe/test_large.py" -s`
+(1 passed in 17.65s). Repacked both complete workbooks uncompressed
+with valid trailing whitespace in the application properties. Each
+file was 16,773,120 bytes. A real HTTP upload took 1.384s, the worker
+3.932s and the new signature 1.131s. Concurrent decision reads at
+1, 4 and 8 requests had median/max seconds of 0.316/0.316, 1.055/1.155
+and 2.060/2.126 respectively. No read added an event. Both submissions
+returned one receipt and exactly one event. These are individual local
+bursts during other test traffic. They measure original byte size and
+digest work, with few source cells. No throughput guarantee or dense
+worksheet performance estimate follows.
+
+Ran the feature and affected regressions on the repaired archive.
+Refreshed the replacement preview and competing approval images from
+the real browser flows.
+
+```bash
+export BUSCONFIG_UI_EVIDENCE_DIR="$evidence"
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_workflow_api.py tests/integration/test_worker_advice.py tests/integration/test_auth.py tests/integration/test_http_boundary.py tests/unit/test_local_access.py tests/integration/test_http_api.py tests/integration/test_review_http.py tests/integration/test_export_api.py tests/integration/test_review_demo.py tests/unit/test_ui_values.py tests/integration/test_workflow_consistency.py tests/integration/test_workflow_evidence.py tests/unit/test_function_routes.py tests/integration/test_worker_versions.py tests/integration/test_resume_clarification.py tests/integration/test_workbook_policy.py tests/browser -s  # 195 passed in 1,023.26s
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/unit/test_review_values.py tests/integration/test_review_preconditions.py tests/integration/test_review_reads.py tests/integration/test_repository.py tests/integration/test_concurrency.py tests/integration/test_revision_repository.py tests/integration/test_persistent_identity.py tests/integration/test_input_bindings.py tests/unit/test_retrieval.py tests/unit/test_candidate_validation.py tests/integration/test_xlsx_parser.py tests/integration/test_knowledge_release.py tests/integration/test_native_demo.py tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py -s  # 472 passed in 413.09s
+```
+
+Matched the 284 source, test, script, synthetic and evaluation files
+by SHA-256 after transfer. The unchanged `0879499` checkout independently
+ran Ruff, all 1,328 pre-repair tests (1,769.71s), the recorded
+artifact replays and the diff check from `fac20a2` with
+`uv run --offline --frozen pytest tests -q --tb=short` and
+`uv run --offline --frozen python -m scripts.check_artifacts`.
+Ruff, format, diff and both `node --input-type=module --check` checks
+passed. Collected 1,338 unique IDs from 65 modules on the repair. The
+other 19 modules were checked in this working tree after transfer.
+
+```bash
+uv run --offline --frozen pytest tests -q --collect-only
+uv run --offline --frozen pytest tests/acceptance/test_anchor_integrity.py tests/acceptance/test_m1_pipeline.py tests/integration/test_docx_parser.py tests/integration/test_model_adapter.py tests/integration/test_model_comparison_report.py tests/unit/test_behavior.py tests/unit/test_composition.py tests/unit/test_entity_linking.py tests/unit/test_identity_contracts.py tests/unit/test_model_comparison.py tests/unit/test_model_contracts.py tests/unit/test_model_sources.py tests/unit/test_order_interpretation.py tests/unit/test_order_validation.py tests/unit/test_planner.py tests/unit/test_preparation.py tests/unit/test_selection_contracts.py tests/unit/test_settings.py tests/unit/test_shared_outputs.py -q --tb=short  # 671 passed in 170.75s
+```
+
+Next recheck this repair and the cumulative T13 candidate.
 
 ## Historical record through T07 implementation
 

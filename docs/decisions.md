@@ -1,5 +1,20 @@
 # Implementation decisions
 
+## T13 review · Preserve native inventory without a mapping — 2026-12-15
+
+Only a stored mapping reference justifies a link to an import.
+A pre-web upload advanced the input generation without creating that
+reference. The sources page can still show its registered document
+digests and offer the ordinary generation-checked updates. A broken
+mapping object retains the recorded link and requires restoration.
+Neither case licenses an inference about coverage or approval.
+
+A preview projects the whole-order check. It cannot promise the
+availability of originals at signature time. Distinguish recoverable
+storage errors from obsolete versions in an open tab. Retain a reason
+and key across storage recovery, and close submissions that require a
+new version or decision. The server repeats the authoritative checks.
+
 ## T13 review · Pin workbook policy across restarts — 2026-12-15
 
 The parser value version alone did not describe accepted OOXML

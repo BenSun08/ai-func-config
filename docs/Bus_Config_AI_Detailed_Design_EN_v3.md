@@ -925,7 +925,11 @@ package and value reader versions, including after ingestion. The
 decision view reports an original that is unavailable, damaged or no
 longer accepted before offering approval. Prior approvals and knowledge
 receipts remain available even when a new operation on the same originals
-would fail.
+would fail. A replacement preview projects the whole-order report. A
+signature requires a fresh current-state and source check. Native
+documents remain identifiable when a web mapping was never created or
+its stored preview needs repair.
+
 An accepted material answer can outlive a browser tab. The order read
 identifies pending evidence. Resume it without accepting replacement
 values. The [recovery contract](api.md#decision-and-review-routes) also
@@ -1198,6 +1202,11 @@ blocks approval. See [the M1 protocol](evaluation-protocol.md).
 
 ## 21. Implementation plan and acceptance gates
 
+Use the [detailed task list](Bus_Config_AI_Implementation_Plan_EN_v1.md#6-detailed-implementation-tasks)
+for subtask completion and the [execution ledger](progress.md#persistent-goal-ledger)
+for verified commits, local integration and remaining gates. The checklists
+below serve as templates for repeating the original development steps.
+
 ### Bus Function Configuration AI Implementation Plan
 
 > **For agentic workers:** Use task-by-task execution with explicit tests and review. If the user chooses the installed Superpowers execution workflow, use `superpowers:executing-plans`; delegate only when separately authorized. Do not treat this design deliverable as authorization to implement or deploy.
@@ -1206,7 +1215,7 @@ blocks approval. See [the M1 protocol](evaluation-protocol.md).
 
 **Architecture:** Separate source interpretation, knowledge compilation, evidence retrieval, candidate checking, single-choice planning, and order validation. Preserve immutable snapshots and human review; model assistance operates through bounded, validated interfaces.
 
-**Tech Stack:** Python, uv, openpyxl, python-docx with explicit OOXML handling where required, Pydantic, PostgreSQL, FastAPI, pytest, a replaceable Qwen endpoint, and LangGraph for durable review workflows when introduced.
+**Tech Stack:** Python, uv, openpyxl, python-docx with explicit OOXML handling where required, Pydantic, PostgreSQL, FastAPI, pytest, a replaceable Qwen endpoint, and durable PostgreSQL jobs. The worker uses explicit leases and checkpoints. LangGraph remains optional.
 
 **Spec:** Sections 1–20 and 22–23 of this document. Copy this file into the repository as `docs/Bus_Config_AI_Detailed_Design_EN_v3.md` and its companion as `docs/Bus_Config_AI_Implementation_Plan_EN_v1.md` before implementation. Preserve these basenames so the Obsidian cross-document links continue to work.
 
@@ -1235,7 +1244,7 @@ Five easily missed input classes are assigned explicit checks below: duplicate e
 | M3 | T11–T14 | Durable review, API/UI, approved and draft workbooks |
 | M4 | T15–T16 | Evaluation report, reproducible deployment and restore demonstration |
 
-Start each task with its named behavior test, observe the intended failure, implement the minimum behavior, run the relevant suite, and commit the tested unit. Do not run nonexistent commands as evidence that this document has been implemented. Commands below are commands for the future repository.
+Start each task with its named behavior test, observe the intended failure, implement the minimum behavior, run the relevant suite, and commit the tested unit. Do not run nonexistent commands as evidence that this document has been implemented. See the linked implementation plan for current commands and prerequisites.
 
 ### T01 — Contracts and single-choice invariants
 

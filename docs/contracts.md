@@ -919,10 +919,16 @@ and remains the expected parent for processing newer inputs. The
 latter is null until the working revision matches the current input
 generation. Neither identifies an approval. `current_approval`
 requires the separate, matching approval and latest report.
+A document generation can predate the web mapping receipt. Project a
+non-null `import_id` only for an event with a recorded mapping reference.
+A missing object keeps its reference and does not erase the inventory or
+imply that parsing succeeded.
 
 Server-rendered pages consume those projections and the same verified
 decision and function views as API clients. Radio choices and previews
-carry only IDs, input generation and reason. Manual verification
+carry only IDs, input generation and reason. Eligibility on a preview
+describes the anticipated whole-order report. A signature additionally
+requires a current decision, report and valid native originals. Manual verification
 requires the exact check digest, and gap confirmation the recorded
 search digest. All requests are independently authorized and checked
 at the HTTP and command boundaries. See [browser replay](review-demo.md).

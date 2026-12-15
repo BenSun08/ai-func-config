@@ -237,8 +237,11 @@ release still requires valid originals. A receipt records the
 original `releasable` value. If the same objects no longer compile,
 fail current checks or yield a different snapshot, these two actions
 return HTTP 409 `KNOWLEDGE_CONTENT_CONFLICT`. Import the corrected
-files separately. An exact replay of a committed release still
-returns its original result.
+files separately. If a changed definition reuses an immutable identity,
+HTTP 409 `IDENTITY_CONFLICT` requires checking the published content and
+versioning the change. A stale publication form closes on these conflicts.
+The entered reason remains visible. An exact replay of a committed release
+still returns its original result.
 
 `POST /orders/{order_id}/documents` takes multipart form data. Supply
 one `metadata` JSON field plus .xlsx workbooks named by role. The
@@ -279,6 +282,12 @@ sources. Parsing completeness concerns submitted regions. Review
 unresolved demands and decision eligibility separately.
 `GET /orders/{order_id}` lists the current generation, working and
 approved pointers, effective approval, recent runs and decision history.
+Its `import_id` identifies a recorded mapping receipt. Earlier native
+inputs without one keep `import_id=null` even if the generation is
+positive. Inspect their recorded documents on the sources page. That
+inventory is also available if a mapping object is missing or damaged.
+Restore the object before trusting the mapping. The import endpoint
+continues to report HTTP 503 or 409 in those cases.
 
 A user can inspect an import before choosing knowledge. In that case
 `POST /orders/{order_id}/context` with the expected generation and
@@ -355,6 +364,9 @@ when submitting for the first time.
 
 The read remains available with the original verdict and provenance.
 A historical decision or committed approval needs no preflight.
+An open form that encounters a storage or digest error retains its
+reason and original key for an unchanged retry after repair. The page
+shows the recorded report verdict separately from current readiness.
 
 `GET /decisions/{revision_id}/functions/{function_id}` returns the
 pinned packet when prepared, instances, excerpts, typed facts,
@@ -385,7 +397,10 @@ the ID of the current working decision.
 ```
 
 The preview computes the before and after maps, affected functions,
-requirements, checks, rules and validation eligibility. Commit with
+requirements, checks, rules and validation eligibility. Its
+`approval_eligible` predicts the report verdict only. Check the saved
+decision for `can_approve` and `source_problem`. Submission repeats
+the source and version checks. Commit with
 `PUT /orders/TRIAL/functions/F-TAG/selection` and the same content.
 Set the configuration ID to null to clear. If generation is omitted,
 the service uses the expected decision's own generation. An explicit

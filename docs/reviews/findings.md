@@ -724,3 +724,37 @@ cumulative recommendation remained **CHANGES_REQUESTED**.
 real PostgreSQL and Chrome. See `test_workbook_policy.py`,
 `test_workbook_policy_ui.py` and `test_workflow_evidence.py`.
 The independent recheck of the new candidate is recorded separately.
+
+## T13 · Review of 0879499
+
+Two independent readers checked the cumulative range from `fac20a2`
+and the patch from `cbedaa5`. The cumulative reviewer repeated 31
+repository checks and 11 independent probes. Three processes against
+two code versions reproduced the migration path. Five interrupted
+jobs (including two expired leases) stopped with `VERSION_MISMATCH`.
+Old keys replayed. A new key processed regular workbooks, rejected
+templates, and published the replacement once. Signed knowledge and
+order history remained readable. The first probe had allowed an
+earlier job to finish. The repeat used controlled leases and fresh
+schemas. F05, F06 and S02 passed. The reviewer flagged concurrent
+preflight latency as a plausible risk. The subsequent local check with
+nearly full-size sources is recorded in the implementation progress.
+
+The UI reviewer repeated 18 checks and exercised the upgrade in
+Chrome. Both cancel response orders, saved incomplete answers,
+corrected workbooks, legacy approvals and receipt recovery passed.
+Old forms exposed three remaining feedback problems. The server
+declined the invalid submissions in every probe. **CHANGES_REQUESTED**.
+
+| ID, priority and original location | Trigger and user impact | Change and regression |
+| --- | --- | --- |
+| T13-U15 P2, `ui/assets/app.js:42–49,78–94,231–248` | Policy change or reusing a signed identity for changed bytes returned 409. A generic error left the stale release form actionable. | Close the invalid request with version guidance. Test both conflicts, retained reason, and recovery from a temporary storage error. |
+| T13-U16 P3, `ui/routes.py:94–105`, `ui/templates/knowledge_detail.html:8`, `run.html:36–38` | Viewers were asked to reimport files. Failed historical jobs still recommended replacing a corrected workbook. | Identify a permitted role for viewers and link historical runs to the current order. Test both roles and a corrected generation. |
+| T13-U17 P3, `ui/assets/app.js:61–94`, `ui/templates/decision.html:4,11` | Missing or damaged bytes left a positive approval badge after a 503 or 409 refusal. | Distinguish recorded verdict from current readiness. Restore the bytes, replay the unchanged key and assert one approval. |
+| T13-F07 P3, `ui/assets/app.js:191`, `ui/templates/function.html:77` | A preview with missing originals projected a passing report as permission to approve. Saving returned a draft with `STORAGE_UNAVAILABLE`. | Describe the anticipated verdict and source check. Follow preview, commit and blocked approval in Chrome. Refresh the example image. |
+| T13-S03 P2, migration check, `api/intake.py:56–66`, `ui/routes.py:136–145` | A pre-web input update produced a link to nonexistent `IN-1` and a 404 instead of the sources page. | Require a mapping reference. Check native inventory, changed upload, rebind, run and preservation of the historical signature. |
+| T13-S04 P2, restoration check, `ui/routes.py:138`, `ui/templates/sources.html:7–24,43,67` | A damaged mapping object made the whole sources page unusable. | Preserve document inventory with an explicit warning. Test both failed reads, recovery and unchanged history. The JSON endpoint retains the original error. |
+
+**U15–17, F07 and S03–04 · FIXED_AND_VERIFIED** in the local
+upgrade replay and ten tests in `test_receipt_recovery.py` and
+`test_receipt_guidance.py`. The next review covers the resulting patch.

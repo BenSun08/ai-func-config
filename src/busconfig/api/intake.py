@@ -62,7 +62,13 @@ def current_source(c, order, gen):
     ).fetchone()
     if row:
         change = tx.event(row)
-        return initial, change.request.inputs.get("knowledge_snapshot_id"), change.generation
+        # A pre-web upload can advance the input without a mapping receipt.
+        inputs = change.request.inputs
+        return (
+            initial,
+            inputs.get("knowledge_snapshot_id"),
+            (change.generation if inputs.get("preview") else None),
+        )
     return initial, initial.get("knowledge_snapshot_id"), None
 
 
