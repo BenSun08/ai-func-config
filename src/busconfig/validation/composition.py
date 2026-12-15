@@ -26,7 +26,8 @@ from busconfig.retrieval.evidence import OrderIndex, _build_order_evidence
 from busconfig.validation.behavior import _Mismatch, _simulate, _Unknown, _validate_timers
 from busconfig.validation.conditions import signals
 
-VERSION = "connected-trace-v1"
+_TRACE_V1 = "connected-trace-v1"
+VERSION = _TRACE_V1
 CONNECTION_FIELDS = ("signal_identity", "polarity_or_encoding", "timing", "reset")
 
 
@@ -193,6 +194,10 @@ def applicable_compositions(order, knowledge):
     return by_owner, tuple(issues)
 
 
+def participant_check_id(version, template_revision_id, revision, requirement_id):
+    return order_id("CHECK", version, template_revision_id, revision, requirement_id)
+
+
 def check_local_allocation(local, candidate):
     """A participant must implement its own declared inputs, outputs and ports.
 
@@ -225,8 +230,7 @@ def check_local_allocation(local, candidate):
     except _Unknown as exc:
         outcome, reason = "UNKNOWN", str(exc)
     return CandidateCheck(
-        check_id=order_id(
-            "CHECK",
+        check_id=participant_check_id(
             VERSION,
             template.template_revision_id,
             candidate.config_revision_id,
@@ -287,7 +291,7 @@ def _pulse_contract(link, producer, consumer, drivers):
     )
 
 
-def _connection_checks(template, selected, requirements, drivers):
+def _connection_checks(template, selected, requirements, drivers, version):
     ids = tuple(r.requirement_id for r in requirements)
     for link in template.connections:
         producer, consumer = selected[link.producer], selected[link.consumer]
@@ -323,7 +327,7 @@ def _connection_checks(template, selected, requirements, drivers):
                     evidence_ids=tuple(refs),
                     outcome=result,
                     method="EXACT_FIELD",
-                    comparator=VERSION,
+                    comparator=version,
                     reason=key,
                     operands=ComparisonOperands(
                         target=target, order_value=expected, candidate_value=values
@@ -552,6 +556,19 @@ def verify_composition(
     order: LinkedOrder,
     knowledge: KnowledgeSnapshot,
 ) -> CompositionCheck:
+    return _trace_v1(template, selections, order, knowledge, VERSION)
+
+
+def replay_composition(template, selections, order, knowledge, *, version: str) -> CompositionCheck:
+    """Historical proof only. Normal validation always runs the active implementation."""
+    if version == VERSION:
+        return verify_composition(template, selections, order, knowledge)
+    if version == _TRACE_V1:
+        return _trace_v1(template, selections, order, knowledge, _TRACE_V1)
+    raise ValueError("Unknown composition verifier")
+
+
+def _trace_v1(template, selections, order, knowledge, version):
     if not isinstance(selections, Mapping) or any(type(v) is not str for v in selections.values()):
         raise ValueError("One scalar selection required per function")
     if isinstance(knowledge, CompiledKnowledgeSnapshot):
@@ -581,7 +598,7 @@ def verify_composition(
         for o in template.obligations:
             for key in o.required_fields:
                 refs.update(selected[o.function_id].attributes[f"configuration/{key}"].evidence_ids)
-        checks = tuple(_connection_checks(template, selected, requirements, drivers))
+        checks = tuple(_connection_checks(template, selected, requirements, drivers, version))
         for check in checks:
             if check.outcome == "FAIL":
                 raise _Mismatch(connection=check.operands.target, difference=check.counterexample)
@@ -594,7 +611,7 @@ def verify_composition(
         status, unknowns = "UNKNOWN", (str(problem),)
     result = BehaviorCheck(
         outcome=status,
-        verifier_version=VERSION,
+        verifier_version=version,
         verification_scope=scope,
         evidence_ids=tuple(sorted(refs)),
         counterexample=example,

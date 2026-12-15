@@ -1046,3 +1046,37 @@ full reads, a cold repository needs eight. Missing proof, differing
 bytes, a missing action and a mismatched final proof all failed closed.
 Recurring event reads, decision checks and database hashing still scale
 with history length. This measurement counts full proof loads only.
+
+## T14 and M3 · Independent reconsideration of 5211f00
+
+Two independent reviewers used fresh archives. Both requested changes.
+The export reviewer confirmed R01–R09 and P1 (14 selected regressions
+in 179.37 s, plus synthetic text, reader, history and budget probes).
+Six dense notes produced 1,565 continuation rows and one 234,908-byte
+download in 16.32 s under the default lease. The integration reviewer
+confirmed I01–I06 (24 tests in 316.38 s, plus concurrent reimport,
+two real browser approvals and downloads, and a manual recheck).
+Both reproduced R10. The integration reviewer also reported I07.
+
+### T14-R10 · P2 · FIXED_AND_VERIFIED
+
+At 5211f00, `export/proof.py:_connected` used the live component in
+`validation/composition.py` to reconstruct the M40-r1 joint and port
+checks. A version change invalidated legitimate signed reprints and
+allowed an attached draft report to retarget all ten comparators.
+Use the original plan's shared trace, require a matching versioned
+local check for each participant and run the supported pinned verifier.
+`test_export_versions.py` covers both retargeting variants, cold draft,
+current and historical signed bytes, worker downloads, and two incomplete
+searches. `test_composition.py` checks active, v1 and unknown versions.
+
+### M3-I07 · P1 · CHANGES_REQUESTED
+
+At 5211f00, `validation/candidate.py:_scope_check` included the live
+comparator version in the key used by `review/clarifications.py:_manual`
+to replace a scoped result. PASS at one version, FAIL after an upgrade
+and a rollback on the same generation restored the earlier PASS. A new
+approval succeeded after a cold restart. The signed export contained
+both results and zero open issues. Require a stable manual subject,
+an exact version-sensitive digest, immutable historical evidence and
+negative controls for previously competing records and disjoint subjects.

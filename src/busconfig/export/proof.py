@@ -8,7 +8,8 @@ from busconfig.persistence.records import Conflict
 from busconfig.validation.composition import (
     joint_trace_check,
     matching_requirements,
-    verify_composition,
+    participant_check_id,
+    replay_composition,
 )
 
 
@@ -21,7 +22,34 @@ def _index(records):
     return result
 
 
-def _connected(data):
+def _pinned_trace(data, template, prepared, revisions, requirement):
+    """Read the verifier from the original plan and check every local witness."""
+    claims = [
+        link
+        for link in data.evidence.plan.coverage_claims
+        if link.requirement_id == requirement and link.verification_method == "CONNECTED_TRACE"
+    ]
+    if len(claims) != len(revisions) or {link.config_revision_id for link in claims} != revisions:
+        raise Conflict("CHECK_MISMATCH")
+    verdict = claims[0].result
+    version = verdict.verifier_version
+    for link in claims:
+        cid = link.config_revision_id
+        key = participant_check_id(version, template.template_revision_id, cid, requirement)
+        check = prepared.get(key)
+        if (
+            canonical_json(link.result) != canonical_json(verdict)
+            or not check
+            or check.config_revision_id != cid
+            or check.comparator != version + "/participant"
+            or check.requirement_ids != (requirement,)
+            or not check.independently_supported
+        ):
+            raise Conflict("CHECK_MISMATCH")
+    return verdict
+
+
+def _connected(data, prepared):
     """Port and end-to-end checks exist only in whole-order validation.
 
     Reconstruct identities against the pinned participants. A missing
@@ -35,20 +63,41 @@ def _connected(data):
     for template in data.knowledge.contents.compositions:
         if template.template_revision_id not in pins:
             continue
-        result = verify_composition(template, selections, evidence.order, data.knowledge)
-        yield from result.connection_checks
-        if result.behavior.outcome != "PASS" or result.remaining_unknowns:
+        # An incomplete draft can retain allocations without a complete choice.
+        if not all(owner in selections for owner in template.participants):
             continue
-        for requirement in matching_requirements(template, evidence.order):
-            for owner in template.participants:
-                yield joint_trace_check(result, selections[owner], requirement.requirement_id)
+        requests = matching_requirements(template, evidence.order)
+        if len(requests) != 1:
+            raise Conflict("CHECK_MISMATCH")
+        requirement = requests[0].requirement_id
+        revisions = {selections[owner] for owner in template.participants}
+        verdict = _pinned_trace(data, template, prepared, revisions, requirement)
+        try:
+            result = replay_composition(
+                template,
+                selections,
+                evidence.order,
+                data.knowledge,
+                version=verdict.verifier_version,
+            )
+        except ValueError:
+            raise Conflict("CHECK_MISMATCH") from None
+        if (
+            result.behavior.outcome != "PASS"
+            or result.remaining_unknowns
+            or canonical_json(result.behavior) != canonical_json(verdict)
+        ):
+            raise Conflict("CHECK_MISMATCH")
+        yield from result.connection_checks
+        for owner in template.participants:
+            yield joint_trace_check(result, selections[owner], requirement)
 
 
 class CheckIndex:
     def __init__(self, data, assessed):
         prepared = _index(c for result in assessed.values() for c in result.checks)
         report = _index(data.report.checks)
-        expected = _index((*prepared.values(), *_connected(data)))
+        expected = _index((*prepared.values(), *_connected(data, prepared)))
         selected = set(data.decision.payload.selections.values())
         self.validated = defaultdict(list)
         self.by_obligation = defaultdict(list)

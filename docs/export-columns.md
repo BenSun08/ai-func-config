@@ -47,7 +47,10 @@ Display-only unknowns remain visible in Match Evidence. A selected row
 links the independently recorded checks, including connection and
 event-trace checks, alongside its candidate evidence. The absence of
 a required report row prevents complete support, even if the recorded
-eligibility flag is true.
+eligibility flag is true. Reprinting a connected order uses the supported
+trace version pinned by the original plan and its participant checks.
+A later report cannot substitute a different verifier. An incomplete
+search with an unfilled participant still has an inspectable draft.
 
 ## Match Evidence
 

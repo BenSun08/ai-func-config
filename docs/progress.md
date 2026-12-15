@@ -22,7 +22,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
-| M3 | T14 export after T11–T13 | CHANGES_REQUESTED | Review 147cc23 identified export and integration gaps. See the M3 review ledger below. |
+| M3 | T14 export after T11–T13 | CHANGES_REQUESTED | Re-review 5211f00 closed R01–09, P1 and I01–06. R10 repaired, I07 still in progress. |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
@@ -2529,6 +2529,37 @@ imports in the domain and validation packages. The scan of 293 local
 file links and 147 internal section links found no broken target.
 Next request T14 and M3 integration reviews at the same SHA and rerun
 the M3 gate before any merge.
+
+### T14-R10 · Reopen connected decisions at the original trace version
+
+Fixed-candidate export review (48211ad..5211f00) and M3 review
+(ee40219..5211f00) both requested changes. See [R10 and I07](reviews/findings.md).
+A cold restart on 5211f00 independently reproduced I07 with a new
+signature and a downloaded approved file. The report contained both
+PASS and FAIL. This blocks local integration.
+
+R10 before repair on 5211f00: the draft and approved version-change
+checks failed. Corrected the fixture's report hash and reproduced both
+attached comparator substitutions (two failures in 18.31 s). After
+repair, the draft test had expected a short receipt label. Changed it
+to check the full unresolved display label. Used isolated PostgreSQL,
+loopback HTTP, Chrome and the locked local cache for the affected suites.
+
+```sh
+uv run --offline --frozen pytest tests/unit/test_composition.py -k supported_verifiers -q --tb=short  # 1 passed
+uv run --offline --frozen pytest tests/integration/test_export_versions.py -q --tb=short --durations=3  # 4 passed in 69.09 s
+uv run --offline --frozen pytest tests/unit/test_composition.py tests/unit/test_planner.py tests/unit/test_order_validation.py tests/integration/test_workbook_proof.py tests/integration/test_workbook_export.py tests/integration/test_export_limits.py tests/integration/test_validator_versions.py tests/integration/test_export_worker.py tests/browser/test_export_flow.py -q --tb=short  # 137 passed in 491.24 s
+uv run --offline --frozen pytest tests/integration/test_export_versions.py -q --tb=short --durations=3  # after two partial draft controls, 6 passed in 145.64 s
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+```
+
+All 25 stored synthetic draft projections also built with a simulated
+composition version change. This was an in-memory projection check.
+The signed HTTP test separately verified identical downloaded bytes.
+Next finish the manual version rollback repair and repeat both reviews
+on the combined candidate before merge.
 
 ## Historical record through T07 implementation
 

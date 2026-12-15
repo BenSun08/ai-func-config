@@ -1051,6 +1051,15 @@ A queued export has a stable destination of `objects/<SHA-256 hex>`.
 The downloaded copy can have a different name when backed by the exact
 completed queue receipt.
 
+Connected checks use the version recorded by the immutable plan for
+the exact requirement and all selected participants. Each participant
+must have a matching local check in the original preparation. Replay
+the corresponding supported verifier and compare the complete typed
+trace and recorded report rows. Neither the running version nor an
+attached report can relabel the evidence. An unknown verifier fails
+closed. A partial draft with no complete joint selection requires no
+successful joint trace.
+
 The verifier compares the complete saved bytes to the locked writer's
 expected package. Only matching content is opened as a workbook.
 It checks the five sheets, every header and typed value, filters,

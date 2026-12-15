@@ -175,6 +175,22 @@ def test_same_function_composition_rejected(tmp_path):
         verify_composition(template, choices | {"F-LAMP": "S1"}, order, k)
 
 
+def test_only_supported_verifiers_can_replay_a_connected_trace(tmp_path, monkeypatch):
+    from busconfig.validation import composition
+
+    inputs = prepare(tmp_path)
+    old = composition.VERSION
+    saved = composition.verify_composition(*inputs)
+    monkeypatch.setattr(composition, "VERSION", old + "-next")
+    fresh = composition.verify_composition(*inputs)
+    assert fresh.behavior.verifier_version == composition.VERSION
+    assert {c.comparator for c in fresh.connection_checks} == {composition.VERSION}
+    assert composition.replay_composition(*inputs, version=old) == saved
+    assert composition.replay_composition(*inputs, version=composition.VERSION) == fresh
+    with pytest.raises(ValueError, match="Unknown composition verifier"):
+        composition.replay_composition(*inputs, version="unregistered")
+
+
 def test_complete_allocation_connects_the_actual_selected_outputs(tmp_path):
     row = verify(tmp_path)
     assert row.behavior.outcome == "PASS" and not row.remaining_unknowns
