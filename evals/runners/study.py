@@ -2,12 +2,13 @@
 
 import gzip
 import json
+import os
 import platform
 import re
 import subprocess
 import sys
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from time import perf_counter_ns
 
 from evals.runners.acquire import DISPATCH, capture, runtime_hash
@@ -246,7 +247,7 @@ def _header(split, revision, pins, policy):
         mandatory=_mandatory(),
         policy=policy,
         phases=[list(x) for x in _phases(split, policy)],
-        orders={n: dict(pins=c, errors={}) for n, c in pins.items()},
+        orders={n: dict(pins=c, errors={}) for n, c in sorted(pins.items())},
         files={},
         gate=False,
     )
@@ -261,26 +262,80 @@ def _error(error):
     )
 
 
-def _gather(folder, ledger, runner):
+def _start(ledger):
+    return dict(
+        event="REGISTERED",
+        split=ledger["split"],
+        orders=sorted(ledger["orders"]),
+        commit=ledger["software"]["commit"],
+        build=digest(encode(ledger["software"])),
+        freeze=ledger["freeze"],
+    )
+
+
+def _event(name, arm, event, **payload):
+    return dict(order=name, arm=arm, event=event, **payload)
+
+
+def _append(output, entry):
+    with (output / "attempt.jsonl").open("ab") as f:
+        f.write(encode(entry) + b"\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def _save(output, name, records):
+    # The run owns a newly created directory. Replace only its own partial
+    # snapshot after syncing the next one. Keep completed arms on interruption.
+    target = output / (name + ".json.gz")
+    with NamedTemporaryFile(dir=output, delete=False) as staged:
+        staged.write(gzip.compress(encode(records), compresslevel=3, mtime=0))
+        staged.flush()
+        os.fsync(staged.fileno())
+    Path(staged.name).replace(target)
+
+
+def _gather(folder, ledger, runner, output):
     data = {name: {} for name in ledger["orders"]}
+    _append(output, _start(ledger))
     for phases in ledger["phases"]:
         for name, case in ledger["orders"].items():
             print(f"{ledger['split']} {name} {','.join(phases)}", flush=True)
             for arm in phases:
+                _append(output, _event(name, arm, "STARTED"))
                 try:
                     record = _execute_arm(folder, case["pins"], arm, data[name], runner)
-                    data[name][arm] = record
                 except Exception as exc:
                     case["errors"][arm] = _error(exc)
+                    _append(output, _event(name, arm, "FAILED", kind=type(exc).__name__))
+                else:
+                    data[name][arm] = record
+                    _save(output, name, data[name])
+                    _append(output, _event(name, arm, "CAPTURED", sha256=digest(encode(record))))
     return data
+
+
+def _journal(output, ledger, rows):
+    expected = [_start(ledger)]
+    for stage in ledger["phases"]:
+        for name in rows:
+            for arm in stage:
+                expected.append(_event(name, arm, "STARTED"))
+                expected.append(_event(name, arm, "CAPTURED", sha256=rows[name]["artifacts"][arm]))
+    require(
+        (output / "attempt.jsonl").read_bytes() == b"".join(encode(v) + b"\n" for v in expected),
+        "Acquisition journal drift",
+    )
 
 
 def _report(split, ledger, data, output, refs):
     results = {}
     files = ledger["files"]
+    files["attempt.jsonl"] = digest((output / "attempt.jsonl").read_bytes())
     for name, case in ledger["orders"].items():
-        raw = encode(data[name])
-        files[name + ".json.gz"] = _write(output / (name + ".json.gz"), gzip.compress(raw, mtime=0))
+        if not data[name]:
+            _save(output, name, {})
+        files[name + ".json.gz"] = digest((output / (name + ".json.gz")).read_bytes())
         if case["errors"]:
             continue
         try:
@@ -313,7 +368,7 @@ def execute(split, output, commit, *, runner=capture, policy="function"):
         materialize(split, folder)
         cases = inputs(split, folder, work, revision)
         ledger = _header(split, revision, cases, policy)
-        data = _gather(folder, ledger, runner)
+        data = _gather(folder, ledger, runner, output)
         passed = _report(split, ledger, data, output, scoring_references(split))
         if passed:
             verify(output, split, revision=revision)
@@ -341,7 +396,9 @@ def verify(output, split, *, revision=None, expected_digest=None):
         expected = _header(split, revision, cases, policy)
     expected.update(files=ledger["files"], gate=True)
     equal(expected, ledger, "Release manifest disagreement")
-    names = {"summary.json", "summary.md"} | {k + s for k in cases for s in (".json", ".json.gz")}
+    names = {"summary.json", "summary.md", "attempt.jsonl"} | {
+        k + s for k in cases for s in (".json", ".json.gz")
+    }
     require(set(ledger["files"]) == names, "Missing case or summary")
     refs = scoring_references(split)
     results = {}
@@ -356,6 +413,7 @@ def verify(output, split, *, revision=None, expected_digest=None):
             result, read_json((output / (name + ".json")).read_bytes()), "Changed observation grade"
         )
         results[name] = result
+    _journal(output, ledger, results)
     summary = aggregate(split, results, expected=refs.keys(), policy=policy)
     equal(summary, read_json((output / "summary.json").read_bytes()), "Changed grade summary")
     require(
@@ -403,6 +461,25 @@ def protocol():
     )
 
 
+def registration():
+    raw = (REPORTS / "protocol.json").read_bytes()
+    equal(digest(raw), archive_pin("protocol"), "Wrong protocol seal")
+    spec = read_json(raw)
+    equal(spec["mandatory"], _mandatory(), "Mandatory evidence changed")
+    equal(spec["freeze"], SNAPSHOT, "Changed split")
+    return spec
+
+
+def _attest(split, spec):
+    raw = (REPORTS / split / "manifest.json").read_bytes()
+    equal(digest(raw), archive_pin(split), "Unsealed experiment")
+    ledger = read_json(raw)
+    require(ledger["split"] == split and ledger["gate"] is True, "Not a passed experiment")
+    comparison = {k: ledger["software"][k] for k in spec["source"]}
+    equal(comparison, spec["source"], "Acquisition software differs from registration")
+    return ledger["software"]["commit"]
+
+
 def authorize(split, commit, policy, runner, output):
     require(
         git_head() == commit and runner is capture and policy == "function",
@@ -410,29 +487,39 @@ def authorize(split, commit, policy, runner, output):
     )
     status = subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT)
     require(not status, "Use a clean, committed candidate")
-    equal(read_json((REPORTS / "protocol.json").read_bytes()), protocol(), "Pre-registration drift")
+    spec = registration()
+    equal(spec, protocol(), "Pre-registration drift")
     if split == "test":
         require(output == REPORTS / "test", "One official test directory only")
-        choice = read_json((REPORTS / "decision.json").read_bytes())
+        require(
+            "test" not in read_json((REPORTS / "receipts.json").read_bytes()), "Test already seen"
+        )
+        raw = (REPORTS / "decision.json").read_bytes()
+        equal(digest(raw), archive_pin("decision"), "Wrong decision seal")
+        equal(read_json(raw), decision(), "Unbound candidate")
         summary = verify(
-            REPORTS / "validation", "validation", expected_digest=choice["validation_sha256"]
+            REPORTS / "validation", "validation", expected_digest=archive_pin("validation")
         )
         require(summary["comparison"] == "retain function", "Decision mismatch")
-        equal(choice, decision(), "Unbound candidate")
 
 
 def decision():
+    spec = registration()
+    baseline = _attest("development", spec)
+    evaluated = _attest("validation", spec)
     return dict(
         release="v0.1",
         policy="function",
-        model="disabled",
-        k=20,
+        model=spec["model"],
+        k=spec["cutoffs"]["default"],
         split="test",
-        runtime=runtime_hash(),
+        runtime=spec["source"]["runtime"],
         freeze=SNAPSHOT,
-        mandatory=_mandatory(),
-        protocol=digest((REPORTS / "protocol.json").read_bytes()),
-        validation_sha256=digest((REPORTS / "validation/manifest.json").read_bytes()),
+        mandatory=spec["mandatory"],
+        protocol=archive_pin("protocol"),
+        development_commit=baseline,
+        validation_commit=evaluated,
+        validation_sha256=archive_pin("validation"),
         rationale="Neither alternative demonstrates non-regression in human effort. Keep function.",
     )
 
@@ -451,4 +538,7 @@ def run_paired(split, output=None):
 
 
 def archive_pin(split):
-    return read_json((REPORTS / "receipts.json").read_bytes())[split]
+    evidence = read_json((REPORTS / "receipts.json").read_bytes())
+    pin = evidence.get(split)
+    require(isinstance(pin, str) and re.fullmatch(r"[a-f0-9]{64}", pin), "Missing archive pin")
+    return pin

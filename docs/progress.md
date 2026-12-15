@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.2 paired engine, provisional thresholds. Committed development run and independent preflight next. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.2 preflight B01–B07 repaired, await review and earlier gate corrections before freezing. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -3041,6 +3041,53 @@ independently before freezing the source and limits for validation.
 Validation and held-out application execution remain untouched.
 The T15.3 entry point was included now to pin the same software and to
 exercise refusal of an early or repeated test attempt. No policy issued.
+
+### 2026-12-15 · T15.2 · development preflight and independent B01–B07 remediation
+
+`d5f5d73` on the evaluation branch. Ran
+`python -m evals.runners.ablate_retrieval --split study-dev --output <fresh-path>`.
+The complete development ledger and readback passed with the same
+12/14, 13/14 and 13/14 discovery results as the pilot. The
+[review](reviews/findings.md#t152--preflight-review-at-d5f5d73) requested
+changes to evidence verification before sealing. The original trial is
+engineering evidence only. Validation and test business data remain unused.
+
+Additional probes outside the release populations used the following paths.
+
+- A development-only native size probe used `append_order` and `capture` with
+  8,342 characters, 435 clauses and a final unsupported exception.
+  Length and final-clause hash agreed. One residual blocked eligibility.
+  Pipeline elapsed 4.725 s. No inference.
+- Launched the private offline CPU service with `python -m scripts.serve_model`
+  and ran `python -m busconfig.models.probe --exercise-failures`. Probe,
+  two intentional schema rejections and three 100 ms timeouts passed.
+  Ran `capture(..., audit=False, advice=True)` on development M36 (no
+  applicable packet or call) and complete (one local HTTP call, 2,375
+  input and 317 output tokens, 20.418 s). INVALID_CANDIDATE_ID, unchanged
+  deterministic output. Stopped the local process. These probes do not
+  replace the subsequent paired model comparison.
+- Reproduced the reviewer counterexamples using copies of the committed
+  build's development records. Eight of nine focused tests went red.
+  Two interruption/reopen tests also failed. Preserve the source records,
+  audit all membership, direction and check projections, bind advisory
+  coverage and persist the attempt ledger before a dispatch. Replayed
+  all 12 projection probes against new captures. Each was rejected.
+  A new Shelf probe exercised lexical and widened limits, with one and
+  seven retrieved revisions respectively. Replaying the full 14 orders
+  through `_gather`, `_report` and `verify` exposed input iteration order
+  dependence. Sort the registered case list explicitly. The replay then
+  passed with 31 files plus the manifest and 225 ordered journal entries.
+- `pytest tests/acceptance/test_release_gates.py -q --tb=short tests/acceptance/test_evaluation_capture.py`
+  passed 80 in 50.70 s, then 88 in 55.83 s with the additional controls.
+- `pytest tests/acceptance/test_m1_pipeline.py tests/acceptance/test_knowledge_ablations.py tests/unit/test_retrieval.py tests/integration/test_model_comparison_report.py -q --tb=short`
+  passed 157 in 80.77 s.
+- Ruff, formatting, documentation links and diff checks passed.
+
+Next request a fixed-commit recheck. An independent audit of main at
+`452cc2a` identified prerequisite gaps EG-01 through EG-05. Repair those
+on a separate branch, validate and review before freezing the runtime.
+Repeat the development capture on the integrated software. No formal
+evaluation, adoption decision or test launch yet.
 
 ## Historical record through T07 implementation
 

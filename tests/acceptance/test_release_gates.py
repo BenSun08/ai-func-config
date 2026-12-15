@@ -821,3 +821,117 @@ def test_pinned_limits_and_equal_adoption_rules():
     assert p["cutoffs"] == dict(default=20, **{"shelf-dial": 1, "paired-beacons": 2})
     assert not p["quality"]["human_timing_available"]
     assert p["quality"]["missing_comparator"] == "retain function"
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "no family",
+        "eligible",
+        "fixed",
+        "no evidence",
+        "wrong usage",
+        "zero hits",
+        "omit block",
+        "typed direction",
+    ],
+)
+def test_bound_receipts_do_not_accept_inconsistent_projections(controlled, mutation):
+    from evals.runners.comparison import compare, key, signed
+    from evals.runners.references import encode, scoring_references
+
+    pins, original = controlled["M36-r1"]
+    data = copy.deepcopy(original)
+    h = data["hybrid"]
+    if mutation == "no family":
+        h.update(families={})
+        h["observed"].update(checked=[], checks={})
+        h["usage"].update(unique_definitions=0, candidate_checks=0, incomplete_comparisons=0)
+    if mutation in {"eligible", "fixed"}:
+        h = data["fixed"] if mutation == "fixed" else h
+        check = h["observed"]["checks"]["GLINT.1"]
+        check["eligible"] = True
+        for item in check["checks"]:
+            item.update(result="PASS", proven_failure=False)
+    if mutation == "no evidence":
+        for arm, r in data.items():
+            if arm != "score":
+                r["observed"]["evidence"]["alien"] = "CURRENT_ORDER"
+                r["observed"]["fact_inputs"].append("alien")
+    if mutation == "wrong usage":
+        h["usage"]["unique_definitions"] = False
+    if mutation in {"zero hits", "omit block", "typed direction"}:
+        for arm in ("row", "fixed"):
+            r = data[arm]
+            t = r["trace"]
+            q = next(q for q in t["queries"] if q["document"]["role"] == "logic")
+            if mutation == "zero hits":
+                q["disposition"] = "ZERO_HITS"
+            if mutation == "omit block":
+                lost = next(c for c in q["clauses"] if "extinguish" in c["raw_text"])
+                q["clauses"].remove(lost)
+                q["blocks"] = [
+                    b for b in q["blocks"] if b["block_id"] != lost["source_span"]["block_id"]
+                ]
+                for hit in q["hits"]:
+                    hit["contributions"] = []
+                    hit["matches"] = [
+                        x for x in hit["matches"] if x["clause_id"] != lost["clause_id"]
+                    ]
+                t["scores"] = {"GLINT.1": 3, "SHADE.1": -1}
+            if mutation == "typed direction":
+                for hit in q["hits"]:
+                    for c in hit["contributions"]:
+                        c["sign"] = -c["sign"]
+                        c["reason"] = "TYPED_MATCH" if c["sign"] == 1 else "TYPED_MISMATCH"
+                t["scores"] = {"GLINT.1": 4, "SHADE.1": -2}
+            r.update(trace_hash=key(t), row_hit_hash=key(t["queries"]))
+        data["score"]["result"] = signed(encode(t))
+    with pytest.raises(ValueError):
+        compare(pins, data, scoring_references("development")["M36-r1"])
+
+
+def test_replay_measures_effective_pool(controlled):
+    _, data = controlled["M32-r1"]
+    replay = data["fixed"]
+    assert replay["usage"]["unique_expanded"] == len(replay["pool"]) == 3
+    assert replay["usage"]["row_queries"] == 0
+    assert replay["usage"]["replayed_queries"] == len(data["row"]["trace"]["queries"])
+
+
+def test_registered_attempt_survives_interruption(tmp_path):
+    from evals.runners.study import execute
+
+    calls = []
+
+    def interrupted(*args, **kwargs):
+        calls.append(args[1])
+        if len(calls) == 2:
+            raise KeyboardInterrupt
+        return {"distinguishing_record": "synthetic-first-arm"}
+
+    out = tmp_path / "started"
+    with pytest.raises(KeyboardInterrupt):
+        execute("development", out, "a" * 40, runner=interrupted)
+    journal = [read_json(line) for line in (out / "attempt.jsonl").read_bytes().splitlines()]
+    assert len(journal[0]["orders"]) == 14 and journal[0]["commit"] == "a" * 40
+    assert journal[-1]["event"] == "STARTED" and journal[-1]["arm"] == "function"
+    import gzip
+
+    record = read_json(gzip.decompress((out / (calls[0] + ".json.gz")).read_bytes()))
+    assert record["row"]["distinguishing_record"] == "synthetic-first-arm"
+    with pytest.raises(FileExistsError):
+        execute("development", out, "a" * 40, runner=interrupted)
+
+
+def test_sealed_test_never_reopens_when_artifact_directory_is_missing(tmp_path, monkeypatch):
+    from evals.runners import run_suite as runner
+
+    (tmp_path / "decision.json").write_text('{"policy":"function","split":"test"}')
+    (tmp_path / "receipts.json").write_text('{"test":"missing"}')
+    monkeypatch.setattr(runner, "REPORTS", tmp_path)
+    monkeypatch.setattr(runner, "decision", lambda: dict(policy="function", split="test"))
+    monkeypatch.setattr(runner, "git_head", lambda: "f" * 40)
+    monkeypatch.setattr(runner, "execute", lambda *args, **kwargs: pytest.fail("reopened"))
+    with pytest.raises((ValueError, FileNotFoundError)):
+        runner.run()

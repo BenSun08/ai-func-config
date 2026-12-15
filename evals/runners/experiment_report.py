@@ -15,6 +15,8 @@ RESOURCE_LIMITS = dict(
 )
 COUNTERS = (
     "row_queries",
+    "replayed_queries",
+    "unique_retrieved",
     "truncated_queries",
     "zero_hits",
     "unique_hits",

@@ -9,6 +9,7 @@ from time import perf_counter_ns
 
 import busconfig
 from busconfig.domain.contracts import SearchBudget
+from busconfig.domain.decisions import decision_from_plan
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.xlsx_parser import PARSER_VERSION
 from busconfig.knowledge.snapshots import KnowledgeInputs, compile_knowledge
@@ -245,6 +246,7 @@ def _normalization(folder, knowledge, order):
             assertions=len(result.assertions),
             issues=sorted({i.code for i in result.issues}),
             interpretation=canonical_hash(result),
+            contents=result,
             elapsed_ns=elapsed,
         )
     return arms
@@ -269,7 +271,9 @@ def _marginal(order, knowledge, plan, report):
     result = record(plan, report)
     if plan.coverage_claims:
         damaged = plan.model_copy(update={"coverage_claims": ()})
-        result["coverage_removed"] = record(damaged, validate_order(order, damaged, knowledge))
+        recalculated = validate_order(order, damaged, knowledge)
+        result["coverage_removed"] = record(damaged, recalculated)
+        result["removed_report"] = recalculated
     return result
 
 
@@ -349,6 +353,14 @@ def run(name, policy, limit, action):
     checks = [c for group in prep.assessments.values() for a in group for c in a.checks]
     result = dict(
         isolation=dict(orders=[name], reference_visible=False),
+        source=dict(
+            order=order,
+            knowledge=knowledge,
+            preparation=prep,
+            plan=plan,
+            report=report,
+            decision=decision_from_plan(order, plan, knowledge),
+        ),
         policy=policy,
         limit=limit,
         preparation_limit=LIMIT,
@@ -391,11 +403,15 @@ def run(name, policy, limit, action):
         usage=dict(
             input_ns=before - start,
             elapsed_ns=done - before,
-            row_queries=len(trace.queries),
+            row_queries=0 if policy == "fixed" else len(trace.queries),
+            replayed_queries=len(trace.queries) if policy == "fixed" else 0,
             zero_hits=sum(not q.hits for q in trace.queries),
             truncated_queries=sum(not q.search.complete for q in trace.queries),
             unique_hits=len(trace.raw_revision_ids),
-            unique_expanded=len(trace.expanded_revision_ids),
+            unique_expanded=len(observed["expanded"]),
+            unique_retrieved=len(
+                set(trace.raw_revision_ids) | set(observed["checked"]) | set(observed["expanded"])
+            ),
             candidate_checks=len(checks),
             unique_definitions=len(observed["checked"]),
             nodes=plan.search.nodes_visited,

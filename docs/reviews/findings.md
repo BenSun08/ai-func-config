@@ -1279,3 +1279,27 @@ order M40. A composition port and an active rule had been projected into
 the same list. The revised projection retains both origins and checks
 them separately against the paper cases. Include it in the next independent
 review. The earlier approval covers the reviewed commit only.
+
+### T15.2 · Preflight review at d5f5d73
+
+Independent review of `862dde0..d5f5d73` requested changes. The reviewer
+ran 84 offline tests, separately acquired six development orders with
+all eight arms and obtained identical non-clock fields. The original
+14-order trial with manifest SHA-256
+`c539822df6f69f26099849dd3ebc7f2554b20270ab3e2d31f0e5c2fcee56a35a`
+passed independent readback. The adverse probes below changed copies
+before sealing, or simulated interruption and invalid metadata.
+The reviewer did not run validation, test, a model or infrastructure.
+
+| ID | Severity and evidence on the reviewed source | Remediation and regression |
+| --- | --- | --- |
+| B01 | P1. `comparison.py:289–369` allowed missing or contradictory checks, missing families and incomplete preparation. A changed hybrid result still earned full credit after rewriting its summary. | Preserve the actual order, snapshot, preparation, plan, decision and independent report. Verify their hashes and projections without calling the solver. Check all selected mandatory passes and any additional joint checks, issue owners and shared assessments. Test missing evidence, failed members and M40. |
+| B02 | P1. `comparison.py:47–82,187–225` allowed deleting an entire reset cell from both traces or inverting the signs on switch fields. A wrong winner could replace GLINT.1. | Verify the entire row, all query passes, inventory, typed order and knowledge values, scope, direction and lineage. Test whole-block loss, inconsistent zero hits and polarity. |
+| B03 | P2. `capture_evaluation.py:391–400` and `comparison.py:151–165` counted completed families for a replay that was deliberately restricted to fewer IDs. | Show the effective pool, contacted union and assessed subset separately. Report original query count and replay input count separately. M32 replays three candidates. |
+| B04 | P2. `comparison.py:372–426` accepted impossible normalization counts, invented planner outcomes, missing raw issue targets and changed order obligations in controls. | Recompute from original interpretations and plan fields. Check the coverage-removal report, controls and the fact-target projection. Exercise E19 and complete. |
+| B05 | P2. `advisory.py:78–109` accepted simulated wrong-target support, unrelated request coverage and negative times. | Verify the first packet and target, coverage hashes, eligibility and timing, including no-packet and rejected-response cases. |
+| B06 | P2. `study.py:264–319,406–437` and `run_suite.py:15–25` did not preserve interrupted work or require complete prior bindings. An entry-point stub could reopen an absent directory despite an existing test receipt. | Write the inventory and start record before acquisition. Sync each arm to a private partial file before replacement. Reconcile the journal, committed protocol, build, validation seal and full decision. Never reopen an existing test seal. |
+| B07 | P3. `comparison.py:59–63` rejected a legitimate widened hybrid query after a one-hit first pass. | Validate the lexical and broad passes independently. Supplemental unknown Shelf order reproduced one row hit and seven hybrid hits. |
+
+All seven were accepted for repair before the release study. Await a
+recheck of the candidate commit.

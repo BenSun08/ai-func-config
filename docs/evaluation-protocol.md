@@ -357,3 +357,32 @@ is eligible for the first execution. No intervention, model experiment
 or retuning is allowed on that population. If output exists, verify
 the preserved result only. A new version must disclose reuse, including
 failed and partial attempts. No subsequent result restores unseen status.
+
+### Receipt verification and interruption
+
+`attempt.jsonl` starts with the ordered case population, split, commit,
+build fingerprint and input seal. Every arm has a start and completion
+record. Each successful capture is synced before replacing that order's
+partial compressed JSON. On interruption keep the existing directory,
+including partial records. Investigate the first missing completion.
+A missing output directory cannot authorize rerunning a sealed test.
+
+The compressed observations include source, preparation, plan, decision
+and validation records. Check the full hash chain and the projections
+before comparing with independent references. Distinguish logical row
+queries from replay inputs. `unique_hits` counts raw revisions.
+`unique_expanded` counts the effective discovery set or the actual fixed
+pool. `unique_definitions` counts distinct assessed revisions.
+`unique_retrieved` counts the union of those sets. Replay still includes
+the application cost of verifying the given trace. A widened hybrid
+second pass may search 100 definitions. It never extends the row cutoff
+or fills a fixed-pool hole. Record zero hits and truncated queries on the
+input trace even during replay.
+
+Pre-register the policy criteria, software and mandatory receipt before
+validation. Seal the protocol, development and validation manifest
+digests in `receipts.json`. Compare the registered source with both
+captures. Pin the complete policy decision separately before the
+first test. Verify the historical measurements against their receipt
+hashes and original software metadata without reusing the current
+application as an oracle.

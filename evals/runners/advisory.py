@@ -75,17 +75,42 @@ def business(record):
     }
 
 
+def _obligation(baseline):
+    packets = baseline["source"]["preparation"]["packets"]
+    for _, packet in sorted(packets.items()):
+        context = packet["context"]
+        if not packet["assessments"] or not context["requirements"]:
+            continue
+        equal(baseline["advisory_packet"], key(packet), "Wrong advice source")
+        if packet["obligations"] or context.get("allocation_hash"):
+            return None, []
+        revision = packet["candidates"]["candidates"][0]["config_revision_id"]
+        return revision, [key((revision, x["requirement_id"])) for x in context["requirements"]]
+    require(baseline["advisory_packet"] is None, "Invented comparison")
+    return None, []
+
+
 def verify_pair(baseline, assisted, identities=None):
     require("advice" not in baseline and baseline["policy"] == "function", "Not a baseline")
     equal(business(baseline), business(assisted), "Advice changed deterministic output")
     packet = baseline["advisory_packet"]
     model = assisted["advice"]
+    target, coverage = _obligation(baseline)
+    for run, extra in ((baseline, 0), (assisted, model["elapsed_ns"])):
+        times = run["usage"]
+        require(
+            all(type(times[k]) is int and times[k] > 0 for k in CLOCKS)
+            and times["input_ns"] + times["elapsed_ns"] + extra <= times["process_ns"],
+            "Invalid paired clocks",
+        )
     equal(model["profile"], pin(SETTINGS), "Profile drift")
     require(type(model["elapsed_ns"]) is int and model["elapsed_ns"] >= 0, "Advice timing")
     validate_usage(model["usage"], packet, elapsed_ns=model["elapsed_ns"], identities=identities)
     attempts = model["usage"]["attempts"]
     status = model["status"]
     if attempts:
+        require(target is not None, "Model sent for inapplicable packet")
+        equal(attempts[0]["coverage"], coverage, "Wrong candidate coverage")
         equal(status, attempts[0]["status"], "Model result disagrees with transport")
     elif packet is None:
         equal(status, "NO_COMPARISON", "No applicable packet")
@@ -94,10 +119,20 @@ def verify_pair(baseline, assisted, identities=None):
     if status == "VALID_PROPOSAL":
         require(
             checksum(model["proposal"])
-            and model["suggestion"][0] in baseline["observed"]["checked"]
+            and target
+            and model["suggestion"][0] == target
+            and len(model["suggestion"]) == 2
             and model["suggestion"][1] in {"SUPPORT", "REJECT", "REVIEW"},
             "Unsupported proposal",
         )
+        selected = baseline["observed"]["checks"][target]
+        if model["suggestion"][1] == "SUPPORT":
+            require(
+                selected["eligible"] and not any(c["proven_failure"] for c in selected["checks"]),
+                "Unqualified support",
+            )
+        if model["suggestion"][1] == "REJECT":
+            require(any(c["proven_failure"] for c in selected["checks"]), "Unverified rejection")
     else:
         require(model["proposal"] is None and model["suggestion"] is None, "Unverified advice")
     return dict(

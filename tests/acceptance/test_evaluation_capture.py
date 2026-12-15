@@ -104,3 +104,122 @@ def test_disabled_and_live_profiles_are_disjoint():
 
     with pytest.raises(ValueError):
         validate_usage(dict(mode="fake", calls=1), None)
+
+
+def test_real_hybrid_may_broaden_but_a_row_is_still_cut_off(tmp_path):
+    from evals.runners.comparison import signed
+    from evals.runners.observations import verify_observations
+    from evals.runners.references import read_json
+    from synthetic.renderers.review import append_order
+
+    b = tmp_path / "native"
+    materialize("development", b)
+    m = read_json((b / "manifest.json").read_bytes())
+    append_order(b, "alone", {"logic": [{"A": "Shelf", "B": "SEND.1 STORE.1 GLINT.1"}]}, m["files"])
+    (b / "manifest.json").write_bytes(encode(m))
+    for arm, limits, n in (("row", [1], 1), ("hybrid", [1, 100], 7)):
+        obj = capture(b, "alone", arm, limit=1, audit=False)
+        t = obj["trace"]
+        assert [p["limit"] for p in t["queries"][0]["search"]["passes"]] == limits
+        assert len(signed(encode(t))["pool"]) == n
+        verify_observations(obj)
+        t["queries"][0]["search"]["passes"][-1]["limit"] = 999
+        from evals.runners.observations import _passes
+
+        with pytest.raises(ValueError):
+            _passes(t["queries"][0], t)
+
+
+def test_original_checks_and_issue_targets_cannot_disappear(captures):
+    import copy
+
+    from evals.runners.observations import verify_observations
+
+    for name in ("complete", "M40-r1"):
+        r = copy.deepcopy(captures[name])
+        verify_observations(r)
+        assert len(r["observed"]["required_checks"]) > 1
+        r["observed"]["required_checks"] = r["observed"]["required_checks"][:1]
+        with pytest.raises(ValueError):
+            verify_observations(r)
+    with pytest.raises(ValueError):
+        verify_observations(dict(captures["complete"], preparation_complete=False))
+    with pytest.raises(ValueError):
+        verify_observations(dict(captures["E19"], targets={}))
+
+
+@pytest.mark.parametrize("field", ["unparsed", "planner_only", "validated"])
+def test_audit_outcomes_must_follow_the_original_records(captures, field):
+    import copy
+
+    from evals.runners.observations import inspect_audit
+
+    record = copy.deepcopy(captures["complete"])
+    inspect_audit(record)
+    if field == "unparsed":
+        record["normalization"]["without"][field] = 99999
+    else:
+        for x in (record["order_check"], record["order_check"]["coverage_removed"]):
+            x[field] = not x[field]
+    with pytest.raises(ValueError):
+        inspect_audit(record)
+
+
+@pytest.mark.parametrize("mutation", ["wrong coverage", "wrong target", "negative time"])
+def test_advice_summary_must_describe_the_compared_revision(captures, mutation):
+    # Deliberate negative control. No server, transport, or inference.
+    import copy
+
+    from evals.runners.advisory import COMPARE, SETTINGS, ModelClient, key, pin, verify_pair
+
+    base = captures["complete"]
+    record = copy.deepcopy(base)
+    usage = ModelClient(SETTINGS).report()
+    req = record["source"]["preparation"]["packets"]["F-LEVEL"]["context"]["requirements"][0]
+    coverage = [key(["LEVEL-A.1", req["requirement_id"]])]
+    event = dict(
+        attempt_id="a" * 32,
+        request_id="b" * 32,
+        packet_hash=base["advisory_packet"],
+        rendered_hash="sha256:" + "c" * 64,
+        trigger="INITIAL",
+        model_revision=usage["model_revision"],
+        contract=COMPARE.name,
+        prompt_hash=key(COMPARE.prompt),
+        schema_hash=key(COMPARE.output.model_json_schema()),
+        elapsed_ms=3.0,
+        sent=True,
+        local_input=100,
+        provider_input=100,
+        provider_output=16,
+        reserved_output=512,
+        coverage=coverage,
+        status="VALID_PROPOSAL",
+    )
+    usage.update(
+        attempts=[event],
+        elapsed_ms=3.0,
+        calls=1,
+        peak_input=100,
+        peak_request=612,
+        input_tokens=100,
+        charged_tokens=612,
+        provider_input=100,
+        provider_output=16,
+    )
+    record["advice"] = dict(
+        profile=pin(SETTINGS),
+        usage=usage,
+        status=event["status"],
+        proposal="sha256:" + "d" * 64,
+        suggestion=["LEVEL-A.1", "SUPPORT"],
+        elapsed_ns=5_000_000,
+    )
+    if mutation == "wrong coverage":
+        event["coverage"] = ["irrelevant"]
+    elif mutation == "wrong target":
+        record["advice"]["suggestion"][0] = "LEVEL-D.1"
+    else:
+        record["usage"]["process_ns"] = -1
+    with pytest.raises(ValueError):
+        verify_pair(base, record)

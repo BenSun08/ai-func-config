@@ -1,9 +1,16 @@
 """Offline, typed measurements of paired discovery and identical-input replay."""
 
-import re
 from collections import Counter, defaultdict
 
 from evals.runners.judge import observe
+from evals.runners.observations import (
+    checksum,
+    equal,
+    inspect_audit,
+    key,
+    require,
+    verify_observations,
+)
 from evals.runners.references import CATALOG, digest, encode, read_json
 
 DISCOVERY = ("row", "function", "hybrid")
@@ -26,24 +33,6 @@ IDENTITIES = (
 INVARIANT = ("coverage", "evidence", "lineages", "fact_inputs", "joins", "residuals", "query_rows")
 
 
-def key(value):
-    return "sha256:" + digest(encode(value))
-
-
-def require(condition, reason):
-    if not condition:
-        raise ValueError(reason)
-
-
-def equal(left, right, reason):
-    # Structural equality alone could identify booleans with integers.
-    require(encode(left) == encode(right), reason)
-
-
-def checksum(value):
-    return isinstance(value, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", value)
-
-
 def signed(raw):
     """Rescore bytes without the matcher, the checker, or a reference answer."""
     trace = read_json(raw)
@@ -57,10 +46,13 @@ def signed(raw):
         require(query["row_id"] not in rows, "Repeated row")
         rows.add(query["row_id"])
         ids = [h["config_revision_id"] for h in hits]
-        require(len(set(ids)) == len(ids) <= trace["row_limit"], "Repeated or excessive row hits")
-        equal(
-            len(hits), min(query["matched_revision_count"], trace["row_limit"]), "Incomplete hits"
+        limit = (
+            100
+            if trace["policy"] == "hybrid" and len(query["search"]["passes"]) == 2
+            else trace["row_limit"]
         )
+        require(len(set(ids)) == len(ids) <= limit, "Repeated or excessive row hits")
+        equal(len(hits), min(query["matched_revision_count"], limit), "Incomplete hits")
         for rank, hit in enumerate(hits, 1):
             owner = hit["function_id"]
             revision = hit["config_revision_id"]
@@ -159,8 +151,14 @@ def _resources(receipt):
             c["role"] == "REQUIRED_CONDITION" and c["result"] == "UNKNOWN" for c in checks
         ),
         unique_hits=len(trace["raw_revision_ids"]),
-        unique_expanded=len(trace["expanded_revision_ids"]),
-        row_queries=len(trace["queries"]),
+        unique_expanded=len(receipt["observed"]["expanded"]),
+        unique_retrieved=len(
+            set(trace["raw_revision_ids"])
+            | set(receipt["observed"]["checked"])
+            | set(receipt["observed"]["expanded"])
+        ),
+        row_queries=0 if receipt["policy"] == "fixed" else len(trace["queries"]),
+        replayed_queries=len(trace["queries"]) if receipt["policy"] == "fixed" else 0,
         zero_hits=sum(not q["hits"] for q in trace["queries"]),
         truncated_queries=sum(not q["search"]["complete"] for q in trace["queries"]),
         model_calls=0,
@@ -306,6 +304,7 @@ def measure(pins, receipt, arm, ref):
         )
     require("advice" not in receipt, "Unregistered model run")
     _trace_sources(receipt)
+    verify_observations(receipt)
     _resources(receipt)
     _evidence(obs, pins["cells"])
     grade = observe(ref, obs)
@@ -322,6 +321,13 @@ def measure(pins, receipt, arm, ref):
 def _same(left, right):
     for k in IDENTITIES:
         equal(left[k], right[k], f"Changed control {k}")
+    shared = set(left["observed"]["checked"]) & set(right["observed"]["checked"])
+    for revision in shared:
+        equal(
+            left["observed"]["checks"][revision],
+            right["observed"]["checks"][revision],
+            "Unequal checks on shared candidates",
+        )
     for k in INVARIANT:
         equal(left["observed"][k], right["observed"][k], f"Changed source {k}")
 
@@ -384,7 +390,7 @@ def controls(pins, base, arms, ref):
         "observed",
     ):
         equal(audit[k], base[k], f"Audit control did not reproduce {k}")
-    normalization = audit["normalization"]
+    normalization, marginal = inspect_audit(audit)
     on, off = normalization["with"], normalization["without"]
     equal(on["language"], "mica-v1", "No language profile")
     require(off["language"] is None, "Language profile still active")
@@ -399,7 +405,6 @@ def controls(pins, base, arms, ref):
             ),
             "Incomplete interpretation",
         )
-    marginal = audit["order_check"]
     equal(marginal["plan_hash"], base["plan_hash"], "Plan selection changed")
     equal(marginal["validated"], base["observed"]["approval_eligible"], "Report changed")
     equal(
@@ -419,6 +424,9 @@ def controls(pins, base, arms, ref):
     for factor in FACTORS:
         receipt = arms[factor]
         results[factor] = measure(pins, receipt, factor, ref)
+        for k, v in base["obligations"].items():
+            if factor != "rules" or k != "guards":
+                equal(receipt["obligations"][k], v, "Ablation changed ordinary obligations")
         for k in ("order_hash", "order_snapshot_id"):
             equal(base[k], receipt[k], f"Different order under {factor}")
         for k in INVARIANT:
