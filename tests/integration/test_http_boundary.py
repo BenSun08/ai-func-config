@@ -16,6 +16,13 @@ def test_health_and_required_key(site):
 
 
 def test_duplicate_keys_actor_and_role_are_never_decisions(site):
+    def submit(body):
+        return site.client.post(
+            "/orders",
+            headers={**site.headers("new"), "Content-Type": "application/json"},
+            content=body.encode(),
+        )
+
     for body in (
         '{"order_id":"A","order_id":"B","schema_version":"1.0","context":{}}',
         '{"schema_version":"1.0","order_id":"B","context":{},"actor":"admin"}',
@@ -23,9 +30,11 @@ def test_duplicate_keys_actor_and_role_are_never_decisions(site):
         '{"schema_version":"2.0","order_id":"B","context":{}}',
         '{"schema_version":"1.0","order_id":"A/B","context":{}}',
     ):
-        result = site.request("POST", "/orders", 422, key="new", content=body.encode())
-        assert result["code"] == "INVALID_REQUEST"
+        response = submit(body)
+        assert response.status_code == 422 and response.json()["code"] == "INVALID_REQUEST"
     assert not site.get("/orders")["orders"]
+    good = submit('{"order_id":"B","schema_version":"1.0","context":{}}')
+    assert good.status_code == 201 and good.json()["order_id"] == "B"
 
 
 def test_total_length_is_enforced_before_parsing(site, monkeypatch):

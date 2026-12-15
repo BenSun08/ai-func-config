@@ -30,6 +30,12 @@ def _decode(request, kind):
     return item
 
 
+def recorded_answer(request):
+    if request.action != "CLARIFY":
+        raise Conflict("UNVERIFIED_REVIEW")
+    return _decode(request, _answer_kind(request))
+
+
 def _answer_kind(request):
     if "fact_id" in request.inputs:
         return ClarifyFactCommand
@@ -66,7 +72,7 @@ def _apply(repo, request, active, knowledge_id):
         return state.model_copy(update={"choices": (*retained, choice)})
     knowledge = repo.knowledge(parent.payload.knowledge_snapshot_id)
     if request.action == "CLARIFY":
-        order, _ = apply_answer(_decode(request, _answer_kind(request)), source, knowledge)
+        order, _ = apply_answer(recorded_answer(request), source, knowledge)
         generation = request.expected_generation + 1
         expected = input_snapshot(request.order_id, generation, order)
         actual = repo.snapshot(request.order_id, generation)

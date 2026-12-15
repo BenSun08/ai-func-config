@@ -65,8 +65,11 @@ current approval of the old decision. Using the retained source-stage
 issues and original assertions, the service reconstructs links, facts,
 root demands and active rules. The REVIEW transaction commits the child.
 A crash in between leaves the prior decision visible as stale. Retry
-with the original key to resume. A concurrent input change or another
-working decision prevents the old result from moving the pointer.
+with the original key to resume. A fresh browser can also retrieve
+the accepted event digest and [resume the recorded answer](api.md#decision-and-review-routes)
+as the original reviewer. Both paths use the same recorded key
+internally. A concurrent input change or another working decision
+prevents the old result from moving the pointer.
 
 The conservative invalidation policy recomputes every comparison.
 Fact and demand edits invalidate prior manual results. New material

@@ -38,6 +38,15 @@ failed run and stage with a null attempt number. No new attempt was
 created. Both one-shot and drain modes return 3 after any such failure.
 Drain still processes other work.
 
+The version on a new run starts with `workflow-v2`. It includes the
+row and broad search limits (20 and 100), index and scoring versions,
+comparator and four validator versions. The worker checks version
+compatibility on claim and on attachment. A change during an active
+lease fails that attempt. Completed earlier runs and idempotent receipts
+remain readable. If an unfinished earlier run fails with
+`VERSION_MISMATCH`, check the input generation and working decision
+before starting a new run with a fresh key.
+
 Before attaching a checkpoint the worker verifies that inherited
 content matches the previous successful output and that the actual
 retrieval policy and limits match admission. Before publishing the
@@ -297,7 +306,10 @@ source metadata, validation checks and hashes, recorded actor, any
 historical approval and current state. The validation flag describes
 that revision's report. `current` and `can_approve` also consider the
 working pointer, generation, existing approval and report freshness.
-A superseded approval remains evidence for its own decision.
+A superseded approval remains evidence for its own decision and report.
+When a new report replaces the approved one on the same current revision,
+`approval_superseded` is true and the state is DRAFT. Even if the new
+report passes, another approval requires a new decision.
 
 `GET /decisions/{revision_id}/functions/{function_id}` returns the
 pinned packet when prepared, instances, excerpts, typed facts,
@@ -308,6 +320,11 @@ only to the recorded complete family. An absent packet gives no
 authority to choose an alternative. Even without a packet, the read
 projects relevant original evidence for that function. Review facts,
 choices, manual checks, gaps and demands have the same owner filter.
+`excluded_checks` maps excluded revisions to their original detailed
+checks. These are read-only. `correctable_facts` maps fact IDs to
+condition targets for current fields only. `fact_corrections_blocked`
+signals mapping, linking or source integrity issues. Actual values,
+identity and freshness are checked again on submission.
 
 For example, after generating review-tag send the following JSON to
 `POST /orders/TRIAL/functions/F-TAG/selection/preview`, substituting
@@ -345,7 +362,22 @@ a nonblank reason. Additional fields are
 
 A material answer first records a new input generation. If processing
 is interrupted, retry the same command, actor and key. A confirmed gap
-does not authorize a configuration or an approval.
+does not authorize a configuration or an approval. Unknown fields,
+duplicate keys and decimal values that would silently round or
+underflow in the domain contract return 422 without advancing inputs.
+
+If the original tab was lost after accepting a material answer, read
+`pending_clarification` on `GET /orders/{order_id}`. It is null when
+there is no pending answer. Otherwise inspect `actor`, `reason` and
+`inputs`. Use its `resume_key` digest as the **Idempotency-Key** for
+`POST /orders/{order_id}/clarifications/resume`. Supply only
+`expected_generation` (the advanced generation) and
+`expected_decision_revision_id` (the working parent). Only the same
+reviewer can submit it. The server retrieves the recorded answer and
+returns the normal decision and impact receipt. A different key, stale
+parent or obsolete pending generation returns 409. A completed receipt
+remains replayable without changing current state. An ordinary run while
+the answer is pending returns 409 `CLARIFICATION_PENDING`.
 
 `POST /decisions/{revision_id}/approvals` requires `expected_generation`,
 `payload_hash`, `validation_hash` and `reason`. Only a reviewer can
@@ -365,7 +397,9 @@ Use `GET /exports/{export_id}` for the pinned job and
 `GET /exports/{export_id}?download=true` for an authenticated download.
 HTTP 202 means queued. An unfinished job returns 409 on download.
 A successful download checks the private file digest. The order
-history lists the latest requests. T13 implements the durable request
+history lists the latest requests. Its `current` flag also requires
+the requested validation report to remain the latest for the decision.
+T13 implements the durable request
 and read boundary. The T14 renderer and reload verifier remain planned.
 
 ### Review interface contract
@@ -426,13 +460,16 @@ active progress leaves the last known status visible. The browser
 retries transient failures with delays up to ten seconds. A rejected
 session pauses polling and offers a manual refresh.
 
-If a write loses its session, sign in with the same identity in a
+If an editable form loses its session, sign in with the same identity in a
 new tab. Return to the original tab and choose **恢复当前表单**.
 This only renews the session proof. Review the preserved inputs
 and submit explicitly. The old version checks still apply. The
 operation is unavailable after switching to another role. For an
 uncertain result, transient busy or timeout replies preserve the
-original confirmed command and its key.
+original confirmed command and its key. After an expired cancellation
+request, refresh the run page to check its status before trying again.
+To resume accepted evidence from a fresh tab, open the order and
+choose **继续校验已保存的更正** after inspecting the recorded answer.
 
 For `ONE_OF` enter one enum value or a JSON array of permitted strings.
 A range is a two-number JSON array in the indicated unit. In ordered

@@ -1,5 +1,33 @@
 # Implementation decisions
 
+## T13 review · Reopen an accepted clarification and pin execution — 2026-12-15
+
+Keep the two transactions for a material answer. The accepted source
+evidence survives a crash during recomputation. Requiring the browser
+to persist the request would couple recovery to a device and copy
+sensitive local data. Instead return the digest of the single accepted
+event at this generation. Only its authenticated reviewer can explicitly
+resume it. The digest is a public request identifier, never a bearer
+credential. Replay the stored command with its original key. An old
+tab cannot activate an obsolete generation or replace a later decision.
+
+Separate caller identity from the implementation of a run. A new
+`workflow-v2` execution includes the retrieval limits, retrieval
+versions, comparator and validators in the database and checkpoint
+identities. Check the result metadata and search passes too. An
+incompatible pending job fails visibly. The caller can still retrieve
+its receipt. Start a new run with a fresh key to use the current
+implementation. This is a compatibility check for local workers,
+not an isolation mechanism for untrusted worker processes.
+
+Use the latest validation when computing currency, even if the decision
+ID did not change. Each decision can have only one approval. A later
+passing report can demonstrate eligibility while the original approval
+and its export remain historical. A fresh decision is required to approve
+again. Keep evaluation of field applicability with the review service,
+and expose the original failed checks behind hard exclusions as read-only
+evidence.
+
 ## T13 review · Recover forms without changing evidence — 2026-12-15
 
 Each provisioned local role maps to one server identity. Keep unsent

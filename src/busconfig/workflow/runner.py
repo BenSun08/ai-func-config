@@ -95,7 +95,7 @@ class Runner:
     def _attach(self, attempt, output, code):
         if output is None:
             with tx.transaction(self.repo.db) as c:
-                jobs.verify(c, attempt, lock=True)
+                jobs.verify(c, attempt, lock=True, version_failure=code == "VERSION_MISMATCH")
                 jobs.finish(c, attempt, None, code=code)
             return
         self._check(attempt)

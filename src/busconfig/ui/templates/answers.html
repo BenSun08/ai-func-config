@@ -1,8 +1,11 @@
 {% set demand=detail.assessment.demand_state=='UNDETERMINED' or demand_reviewed %}
-{% if corrections or manual or demand or detail.can_confirm_gap %}
+{% if corrections or manual or demand or detail.can_confirm_gap or detail.fact_corrections_blocked %}
 <section class="panel answers">
   <h2>补充核验</h2>
   <p>新证据将触发重新校验，原始记录仍可追溯。</p>
+  {% if detail.fact_corrections_blocked %}
+    <p class="note">暂时无法更正事实。请先修复资料映射或关联问题，再重新运行。<a href="/app/orders/{{ order.order_id|part }}/sources">核对资料</a></p>
+  {% endif %}
   {% if corrections %}
     <details class="receipt">
       <summary>补充或更正事实</summary>

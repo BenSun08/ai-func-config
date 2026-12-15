@@ -11,11 +11,11 @@ from busconfig.orders.native import inspect_order_sources
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict
 from busconfig.pipeline import Draft
-from busconfig.retrieval.candidates import discover_candidates
+from busconfig.retrieval import candidates
 from busconfig.retrieval.evidence import prepare_assessments
 from busconfig.review.lineage import verified_review_hash
 from busconfig.selection.planner import plan_selection
-from busconfig.validation.order import validate_order
+from busconfig.validation import order as validator
 from busconfig.workflow import jobs
 from busconfig.workflow.records import STAGES, Checkpoint
 
@@ -87,6 +87,25 @@ def check_originals(store, documents):
         store.read(doc.byte_hash, limit=ArchiveLimits().max_file_bytes)
 
 
+def _check_discovery(trace):
+    fields = candidates.DiscoveryTrace.model_fields
+    if (
+        trace.row_limit != candidates.ROW_LIMIT
+        or trace.index_version != fields["index_version"].default
+        or trace.scoring_version != fields["scoring_version"].default
+    ):
+        raise Conflict("CHECKPOINT_MISMATCH")
+    # Verify the recorded passes too. A truncated search can carry the expected header.
+    limits = {"LEXICAL": candidates.ROW_LIMIT, "BROAD": candidates.BROAD_LIMIT}
+    searches = [q.search for q in trace.queries]
+    searches.extend(trace.explorations.values())
+    for search in searches:
+        if not search.passes or any(
+            p.method not in limits or p.limit != limits[p.method] for p in search.passes
+        ):
+            raise Conflict("CHECKPOINT_MISMATCH")
+
+
 def check_output(repo, store, attempt, output):
     """Check what the stage actually produced, not only its envelope."""
     request = attempt.request
@@ -115,9 +134,12 @@ def check_output(repo, store, attempt, output):
         raise Conflict("CHECKPOINT_MISMATCH")
     prep = output.preparation
     trace = output.discovery
+    _check_discovery(trace)
     if (
         trace.policy != request.policy
         or prep.policy != request.policy
+        or prep.row_limit != trace.row_limit
+        or prep.candidate_pool is not None
         or trace.knowledge_snapshot_id != request.knowledge_snapshot_id
         or trace.order_snapshot_id != output.order.order_snapshot_id
         or trace.order_content_hash != canonical_hash(output.order)
@@ -132,11 +154,16 @@ def check_output(repo, store, attempt, output):
             plan.budget != request.budget
             or plan.preparation_hash != prep.preparation_hash
             or plan.discovery_policy != request.policy
+            or plan.row_limit != prep.row_limit
+            or plan.candidate_pool is not None
             or plan.preparation_limit != request.preparation_limit
         ):
             raise Conflict("CHECKPOINT_MISMATCH")
     if output.stage == "VALIDATE":
-        if output.decision.decision_revision_id != order_id("REV", attempt.run_id):
+        if (
+            output.decision.decision_revision_id != order_id("REV", attempt.run_id)
+            or output.validation.validator_version != validator.VERSION
+        ):
             raise Conflict("CHECKPOINT_MISMATCH")
         check_originals(store, output.order.source_documents)
         check_originals(store, (s.document for s in output.order.context.selection_sources))
@@ -156,7 +183,9 @@ def process(repo, store, attempt):
     before = _previous(repo, store, attempt)
     order = before.order
     if attempt.stage == "ASSESS":
-        discovery = discover_candidates(order, knowledge, policy=request.policy)
+        discovery = candidates.discover_candidates(
+            order, knowledge, policy=request.policy, row_limit=candidates.ROW_LIMIT
+        )
         preparation = prepare_assessments(
             order, knowledge, request.preparation_limit, discovery=discovery
         )
@@ -179,7 +208,7 @@ def process(repo, store, attempt):
     # INGEST already replayed authority and every intermediate checkpoint
     # is pinned by content. External proposals never enter this argument.
     review = order.context.review
-    report = validate_order(
+    report = validator.validate_order(
         order,
         before.plan,
         knowledge,

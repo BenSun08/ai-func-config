@@ -66,6 +66,30 @@ def test_expired_session_pauses_polling_and_explains_recovery(tab, site, release
     assert site.get("/runs/" + run_id)["status"] == "CANCELLED"
 
 
+def test_rotated_session_guides_cancellation_without_an_unavailable_action(
+    tab, site, release, review_bundle
+):
+    run_id = queued_run(site, release, review_bundle)
+    login(tab, site)
+    tab.goto(site.url + "/app/runs/" + run_id)
+    with tab.context.new_page() as other:
+        # A second login replaces the shared cookie. This page has the old CSRF proof.
+        tab.context.clear_cookies()
+        login(other, site)
+    cancel = button(tab, "取消运行")
+    cancel.click()
+    alert = tab.get_by_role("alert")
+    expect(alert).to_contain_text("INVALID_CSRF")
+    assert "手动刷新" in alert.inner_text() and "恢复当前表单" not in alert.inner_text()
+    expect(button(tab, "恢复当前表单")).to_have_count(0)
+    expect(cancel).to_be_disabled()
+    assert site.get("/runs/" + run_id)["status"] == "QUEUED"
+    link(tab, "手动刷新").click()
+    cancel.click()
+    expect(tab.get_by_text("已取消", exact=True).first).to_be_visible()
+    assert site.get("/runs/" + run_id)["status"] == "CANCELLED"
+
+
 @pytest.mark.parametrize("role", ["reviewer", "editor"])
 def test_reauthenticate_without_changing_the_pending_base(tab, site, release, review_bundle, role):
     proposal = start(site, release, review_bundle)
@@ -162,7 +186,7 @@ def test_no_packet_keeps_an_independent_evidence_scope(
         assert not info["evidence"] and not info["facts"]
 
 
-@pytest.mark.parametrize("action", ["choose", "approve"])
+@pytest.mark.parametrize("action", ["choose", "approve", "reauth"])
 def test_lost_reply_followed_by_busy_keeps_one_confirmation(
     tab, site, release, review_bundle, action
 ):
@@ -188,7 +212,7 @@ def test_lost_reply_followed_by_busy_keeps_one_confirmation(
         if len(sent) == 1:
             assert route.fetch().status == 200
             route.abort("connectionfailed")
-        elif len(sent) == 2:
+        elif len(sent) == 2 and action != "reauth":
             route.fulfill(status=503, json={"code": "BUSY"})
         else:
             route.continue_()
@@ -197,8 +221,31 @@ def test_lost_reply_followed_by_busy_keeps_one_confirmation(
     button(tab, confirm).click()
     expect(tab.get_by_role("alert")).to_contain_text("连接中断")
     retry = button(tab, "重试已确认的操作")
-    retry.click()
-    expect(tab.get_by_role("alert")).to_contain_text("BUSY")
+    if action == "reauth":
+        assert (
+            site.get("/orders/TRIAL")["current_approval"]["decision_revision_id"]
+            == (original["decision_revision_id"])
+        )
+        tab.context.clear_cookies()
+        retry.click()
+        alert = tab.get_by_role("alert")
+        expect(alert).to_contain_text("登录已失效")
+        with tab.context.new_page() as other:
+            login(other, site, "editor")
+            resume = button(tab, "恢复当前表单")
+            resume.click()
+            expect(alert).to_contain_text("登录身份已变更")
+            assert "尚未提交任何变更" not in alert.inner_text()
+            expect(alert).to_contain_text("先前操作")
+            tab.context.clear_cookies()
+            login(other, site, "reviewer")
+            resume.click()
+            expect(tab.get_by_role("status")).to_contain_text("表单已保留")
+            expect(tab.get_by_label("审批理由")).to_have_value("已核对全部证据")
+            assert len(sent) == 2
+    else:
+        retry.click()
+        expect(tab.get_by_role("alert")).to_contain_text("BUSY")
     expect(retry).to_be_visible(timeout=1800)
     retry.click()
     expect(
@@ -215,7 +262,8 @@ def test_lost_reply_followed_by_busy_keeps_one_confirmation(
         )
 
 
-def test_competing_approvals_point_to_the_committed_record(tab, site, release, review_bundle):
+@pytest.mark.parametrize("lost", [False, True])
+def test_competing_approvals_point_to_the_committed_record(tab, site, release, review_bundle, lost):
     initial = start(site, release, review_bundle, "complete")
     login(tab, site)
     link(tab, "打开 TRIAL").click()
@@ -224,8 +272,24 @@ def test_competing_approvals_point_to_the_committed_record(tab, site, release, r
     for page, reason in [(tab, "先核验"), (other, "另一标签尚未提交的理由")]:
         page.get_by_label("审批理由").fill(reason)
         button(page, "批准此版本").click()
+    sent = []
+    retry = button(other, "重试已确认的操作")
+    if lost:
+
+        def drop_first(route):
+            sent.append(route.request.headers["idempotency-key"])
+            if len(sent) == 1:
+                route.abort("connectionfailed")
+            else:
+                route.continue_()
+
+        other.route("**/approvals", drop_first)
+        button(other, "确认批准").click()
+        expect(retry).to_be_visible()
     button(tab, "确认批准").click()
     expect(tab.get_by_text("当前批准", exact=True)).to_be_visible()
+    if lost:
+        button(other, "批准此版本").click()
     button(other, "确认批准").click()
     alert = other.get_by_role("alert")
     expect(alert).to_contain_text("ALREADY_APPROVED")
@@ -233,7 +297,11 @@ def test_competing_approvals_point_to_the_committed_record(tab, site, release, r
     expect(other.get_by_label("审批理由")).to_have_value("另一标签尚未提交的理由")
     expect(button(other, "批准此版本")).to_be_disabled()
     expect(other.get_by_text("可审批", exact=True)).to_have_count(0)
-    evidence(other, "approval-race")
+    if lost:
+        assert len(sent) == 2 and len(set(sent)) == 1
+        assert not retry.is_visible()
+    else:
+        evidence(other, "approval-race")
     link(other, "读取最新版本").click()
     expect(other.get_by_text("当前批准", exact=True)).to_be_visible()
     assert (
@@ -242,3 +310,37 @@ def test_competing_approvals_point_to_the_committed_record(tab, site, release, r
     )
     assert len([e for e in site.runner.repo.events("TRIAL") if e.request.action == "APPROVE"]) == 1
     other.close()
+
+
+def test_superseded_validation_is_historical_in_both_export_views(
+    tab, site, release, review_bundle
+):
+    from tests.integration.test_export_api import export_request
+
+    current = start(site, release, review_bundle, "complete")
+    rid = current["decision_revision_id"]
+    url = "/decisions/" + rid + "/exports"
+    first = site.post(url, "old", export_request(current), 202)
+    export = "/exports/" + first["export_id"]
+    assert site.get(export)["current"]
+    repo = site.runner.repo
+    report = repo.report(rid).model_copy(
+        update=dict(report_id="follow-up", report_hash=None, approval_eligible=False)
+    )
+    repo.attach_report("TRIAL", report)
+    assert not site.get(export)["current"]
+    assert site.get("/decisions/" + rid)["validation_hash"] == report.report_hash
+    other = site.post(
+        url, "new", dict(export_request(current), validation_hash=report.report_hash), 202
+    )
+    assert other["current"]
+    login(tab, site)
+    tab.goto(site.url + "/app/orders/TRIAL/history")
+    jobs = tab.locator("article.item")
+    old = jobs.filter(has_text=first["export_id"])
+    new = jobs.filter(has_text=other["export_id"])
+    assert "历史版本" not in new.inner_text()
+    assert "历史版本" in old.inner_text()
+    recent = {e["export_id"]: e for e in site.get("/orders/TRIAL")["exports"]}
+    assert recent[other["export_id"]]["current"] is True
+    assert recent[first["export_id"]]["current"] is False

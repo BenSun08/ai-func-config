@@ -5,6 +5,8 @@ from uuid import uuid4
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.records import Conflict, Mutation
+from busconfig.retrieval import candidates
+from busconfig.validation import behavior, candidate, composition, order
 from busconfig.workflow.records import (
     MAX_ATTEMPTS,
     STAGES,
@@ -15,6 +17,25 @@ from busconfig.workflow.records import (
     RunStatus,
     StartRun,
 )
+
+
+def execution_version():
+    """Pin executable settings in the run and stage digest, outside the caller's request."""
+    trace = candidates.DiscoveryTrace.model_fields
+    return "/".join(
+        (
+            VERSION,
+            f"row={candidates.ROW_LIMIT}",
+            f"broad={candidates.BROAD_LIMIT}",
+            trace["index_version"].default,
+            trace["scoring_version"].default,
+            candidates.COMPARATOR,
+            candidate.VERSION,
+            behavior.VERSION,
+            composition.VERSION,
+            order.VERSION,
+        )
+    )
 
 
 def mutation(run_id, request):
@@ -30,7 +51,7 @@ def mutation(run_id, request):
             "run_id": run_id,
             "request_hash": canonical_hash(request),
             "knowledge": request.knowledge_snapshot_id,
-            "version": VERSION,
+            "version": execution_version(),
         },
     )
 
@@ -127,7 +148,7 @@ def enqueue(db, request, capacity, model_pin, *, server_budgets=False):
                 request.key,
                 canonical_json(request),
                 canonical_hash(request),
-                VERSION,
+                command.inputs["version"],
                 canonical_hash(snapshot),
                 model_pin,
             ),
@@ -178,12 +199,13 @@ def claim(db, seconds, *, include_failure=False):
             if row["status"] == "RUNNING":
                 _end_attempt(c, row["lease_token"], "EXPIRED")
             number = row["attempt"] + 1
-            if row["version"] != VERSION or number > MAX_ATTEMPTS:
+            incompatible = row["version"] != execution_version()
+            if incompatible or number > MAX_ATTEMPTS:
                 _end_run(
                     c,
                     row["id"],
                     "FAILED",
-                    "VERSION_MISMATCH" if row["version"] != VERSION else "ATTEMPT_LIMIT",
+                    "VERSION_MISMATCH" if incompatible else "ATTEMPT_LIMIT",
                 )
                 if include_failure:
                     return ClaimFailure(row["id"], row["stage"])
@@ -216,7 +238,7 @@ def claim(db, seconds, *, include_failure=False):
             )
 
 
-def verify(c, attempt, *, lock=False):
+def verify(c, attempt, *, lock=False, version_failure=False):
     row = c.execute(
         """SELECT * FROM workflow_run WHERE id=%s AND lease_token=%s
                      AND status='RUNNING' AND lease_until>clock_timestamp()
@@ -233,13 +255,15 @@ def verify(c, attempt, *, lock=False):
         or row["lease_until"] != attempt.deadline
         or row["stage"] != attempt.stage
         or row["model_pin"] != attempt.model_pin
-        or row["version"] != VERSION
         or row["last_output"] != attempt.previous
         or row["snapshot_hash"] != attempt.snapshot_hash
         or _input(row) != attempt.input_hash
         or row["request_hash"] != canonical_hash(attempt.request)
     ):
         raise Conflict("STALE_ATTEMPT")
+    # Even an incompatible worker must own the live lease to record that failure.
+    if row["version"] != execution_version() and not version_failure:
+        raise Conflict("VERSION_MISMATCH")
 
 
 def verify_checkpoint(db, checkpoint, digest):

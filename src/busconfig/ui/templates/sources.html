@@ -46,13 +46,26 @@
 </div>
 <div>
 <section class="panel">
+{% set pending = order.pending_clarification %}
+{% if pending %}
+  <h2>已保存更正，等待校验</h2>
+  <p>{{ pending.actor|name }} · {{ pending.reason }}</p>
+  {{ raw("查看已保存的内容",pending.inputs) }}
+  <p class="note">继续校验会沿用本次更正。更新工作簿或更换知识库会启用新资料，已保存的更正仅保留在历史记录中。</p>
+  {% if reviewer and user.actor==pending.actor %}
+    <form method="post" data-operation="resume" data-resume-key="{{ pending.resume_key }}">
+      <button>继续校验已保存的更正</button>
+    </form>
+  {% else %}<p>请联系提交更正的审核员继续校验。</p>{% endif %}
+  <hr>
+{% endif %}
 <h2>运行选配</h2>
 <p>从本次订单资料及指定知识库生成新提案。成功后当前批件将移入历史。</p>
 {% if order.knowledge_snapshot_id %}<code class="fingerprint">{{ order.knowledge_snapshot_id }}</code>{% else %}<p class="note">请在导入资料后关联知识库。</p>{% endif %}
 {% if order.signal_ids %}<p>可用信号　{{ order.signal_ids|join(" · ") }}</p>{% endif %}
 {% if editor %}
   <form method="post" data-operation="start" data-snapshot="{{ order.knowledge_snapshot_id or '' }}">
-    <button {% if not receipt or not order.knowledge_snapshot_id %}disabled{% endif %}>开始运行</button>
+    <button {% if pending or not receipt or not order.knowledge_snapshot_id %}disabled{% endif %}>开始运行</button>
   </form>
   {% set alternatives = releases|rejectattr('snapshot_id','equalto',order.knowledge_snapshot_id)|list %}
   {% if receipt and alternatives %}

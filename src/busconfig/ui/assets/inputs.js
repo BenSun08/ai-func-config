@@ -165,6 +165,7 @@ export function submission(form, command) {
     }];
     case "upload": return [root + "/documents", documents(fields)];
     case "rebind": return [root + "/context", {...base, knowledge_snapshot_id: fields.get("snapshot"), reason}];
+    case "resume": return [root + "/clarifications/resume", base, "POST", form.dataset.resumeKey];
     case "start": return [root + "/runs", {...base, knowledge_snapshot_id: form.dataset.snapshot}];
     case "cancel": return ["/runs/" + escapePart(form.dataset.run) + "/cancel", {}];
     case "export": return [decision + "/exports", {

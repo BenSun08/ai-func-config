@@ -14,7 +14,7 @@ const retryButton = $("#retry-confirmed");
 const explanations = {
   UNAUTHORIZED: csrf ? "登录已失效。请在新标签页登录，返回此页恢复当前表单。" : "令牌无效，请检查后重试。",
   INVALID_CSRF: "登录会话已变更。请核对身份，再恢复当前表单。",
-  IDENTITY_CHANGED: "登录身份已变更。请在新标签页切回原身份后恢复，尚未提交任何变更。",
+  IDENTITY_CHANGED: "登录身份已变更，未恢复表单。请切回原身份后重试。先前操作的结果请查阅版本记录。",
   SESSION_UNAVAILABLE: "暂时无法读取登录状态。请检查连接后再恢复表单。",
   ALREADY_APPROVED: "此版本已获批准。已保留原理由，请读取最新版本查看审批记录。",
   REQUEST_TIMEOUT: "请求超时，请确认连接后重试。",
@@ -38,7 +38,7 @@ const explanations = {
 
 class RequestError extends Error {
   constructor(code) {
-    const stale = code.startsWith("STALE_") || code === "CURRENT_REVISION";
+    const stale = code.startsWith("STALE_") || code === "CURRENT_REVISION" || code === "CLARIFICATION_PENDING";
     const note = stale ? "版本已更新。未覆盖当前结果，请读取最新版本后再核对。" :
       explanations[code] || "请求未能完成，请检查输入和处理记录。";
     super(note + "（" + code + "）");
@@ -51,11 +51,19 @@ function report(error) {
   message.hidden = true;
   const text = error instanceof RequestError || error instanceof InvalidInput
     ? error.message : "连接中断，暂时无法确认结果。请保持原输入重试或核对处理记录。";
-  $(".feedback span").textContent = watch && error.code === "UNAUTHORIZED"
-    ? "登录已失效。请在新标签页登录，返回此页手动刷新。" : text;
+  let notice = text;
+  if (watch && error.code === "UNAUTHORIZED") {
+    notice = "登录已失效。请在新标签页登录，返回此页手动刷新。（UNAUTHORIZED）";
+  }
+  if (watch && error.code === "INVALID_CSRF") {
+    notice = "登录会话已变更。请手动刷新，核对运行状态后再操作。（INVALID_CSRF）";
+    const cancel = $('form[data-operation="cancel"]');
+    if (cancel) cancel.dataset.closed = "true";
+  }
+  $(".feedback span").textContent = notice;
   if ($("#latest")) $("#latest").hidden = !error.stale;
   const needLogin = csrf && ["UNAUTHORIZED", "INVALID_CSRF", "IDENTITY_CHANGED", "SESSION_UNAVAILABLE"].includes(error.code);
-  $("#reauth").hidden = !needLogin;
+  $("#reauth").hidden = !needLogin || (!!watch && error.code === "INVALID_CSRF");
   recoverButton.hidden = !needLogin || !!watch;
   if (error.code === "ALREADY_APPROVED") {
     $("#latest").hidden = false;
@@ -129,6 +137,7 @@ function finish(action, result) {
     case "knowledge": return navigate("/app/knowledge/" + escapePart(result.import_id), "导入检查完成");
     case "release": return navigate(current, "知识库已发布");
     case "start": return navigate("/app/runs/" + escapePart(result.run_id));
+    case "resume": return navigate(target, "已恢复更正，校验完成");
     case "cancel": return navigate(current, "取消请求已处理");
     case "approve": return navigate(current, "审批已记录");
     case "export": return navigate("/app" + root + "/history", "导出已排队");
@@ -211,7 +220,7 @@ async function process(form, command, transaction) {
         ["SERVICE_ERROR", "STORAGE_UNAVAILABLE", "BUSY", "REQUEST_TIMEOUT"].includes(error.code);
       const session = ["UNAUTHORIZED", "INVALID_CSRF"].includes(error.code);
       if (temporary) retry = {form, command, transaction};
-      else if (!session && retry?.transaction === transaction) retry = undefined;
+      else if (!session && retry?.form === form && retry.transaction[3] === transaction[3]) retry = undefined;
       retryButton.hidden = !retry;
     }
     report(error);

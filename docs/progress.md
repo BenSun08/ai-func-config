@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | IN_REVIEW | R01–10 and U01–08 fixed locally. Re-review the repairs, cumulative feature and full candidate gate before local integration. |
+| M3 | T13 application after T10–T12 | IN_REVIEW | U01–08 independently verified. C01–07, S01, U09–11 corrected. Re-review the exact candidate and run all checks before integration. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1386,6 +1386,187 @@ JavaScript checks and all 14 template loads passed. U01–08 are
 FIXED_AND_VERIFIED locally. Next verify the exact UI correction with
 the original reviewer and independently review the full T13 range.
 Local integration and full regression are pending.
+
+### T13 · Cumulative corrections and execution compatibility
+
+The full pre-correction gate at `aee30a0` passed 1,285 tests in
+1,493.26 seconds, lint, format, patch and artifact replay. Both
+independent [reviews](reviews/findings.md) requested further changes.
+The UI reviewer also verified U01–08 on that commit. The main working
+tree remained unchanged during that run. Parallel work used separate
+`git archive` trees. The C07 implementer owned only the worker files
+`jobs`, `records`, `runner`, `stages` and the version test. I inspected
+the diff before copying, rechecked all five with the other corrections
+and verified 278 file hashes under src, tests, scripts, synthetic and
+evals against the tested archive.
+
+For each archive I set `PYTHONPATH=$PWD/src:$PWD:$PWD/tests/unit` and
+used the checkout's interpreter with `-B -m pytest -p no:cacheprovider
+-q --tb=short`. Only the marked test database, private blob directories,
+loopback HTTP and disposable Chrome profiles were used. Subsets below
+also used `-s` for unbuffered evidence.
+
+- `tests/browser/test_exclusion_trace.py` reproduced two inaccessible
+  check trails. Two session tests in `test_recovery.py` failed on U09
+  and U10. All four passed after the changes.
+- `tests/integration/test_http_boundary.py tests/integration/test_review_http.py
+  tests/browser/test_recovery.py -k 'never_rounds or duplicate_keys_actor or
+  (competing_approvals and True) or superseded_validation'` initially had
+  four failures. Three passed after repair. A new JavaScript scope error
+  caused one failure and a teardown error. Compare keys from the recorded
+  transaction instead. Both competing approval variants passed on rerun.
+- `tests/browser/test_review_eligibility.py` failed twice. The first
+  recovery probe accidentally targeted a different owner's Socket and
+  stopped at INVALID_FACT. After scoping the probe to F-TAG,
+  `tests/integration/test_resume_clarification.py tests/browser/test_pending_review.py`
+  on the untouched baseline had three failures at the actual missing
+  receipt and browser affordance. All five passed after repair. The
+  [new screen](examples/ui/pending.png) shows generation 2, accepted
+  reason, details, explicit recovery and a disabled ordinary run.
+- `tests/integration/test_worker_versions.py` initially accepted
+  mismatched row limits and validation versions. Five additional drift
+  cases failed. Relabeling a truncated trace revealed the need to check
+  each search pass. The final eight passed in 31.29 s and 28 workflow
+  and evidence cases in 128.31 s in the worker archive. This supplements
+  the integrated checks below.
+- The final isolated target group
+  `tests/browser/test_exclusion_trace.py tests/integration/test_review_http.py -k 'exclusion_evidence or manual_check_is_scoped or demand_preserves or clarify_and_approve'`
+  passed seven cases in 67.26 s. The repeated manual and false demand
+  answers used the original command and key internally and created only
+  one child each.
+
+### T13 · Upgrade and API process interruption
+
+I built two runtime wheels from the before and after exports, each
+with a fresh venv and 33 compatible packages. Both loaded 14 templates
+and six migrations. Their isolated interpreters could import none
+of tests, evals and synthetic. Commands from each corresponding source
+tree, with separate temporary `out` paths and the offline UV cache
+
+```bash
+uv build --offline --wheel --out-dir "$out"
+UV_PROJECT_ENVIRONMENT="$out/local" uv sync --offline --frozen --no-dev --no-install-project
+uv pip install --python "$out/local/bin/python" --offline --no-deps "$out"/*.whl
+uv pip check --python "$out/local/bin/python" --offline
+```
+
+The temporary client ran from the checkout with
+`PYTHONPATH="$PWD" uv run --offline --frozen python -B /private/tmp/bcfg.aE8HD1/wheel-v1/client.py`.
+It used the guarded schema injection described above and the native
+review-missing example. It ran six separate API processes and isolated
+workers with `-I`. The completed v1 receipt survived the upgrade.
+A second v1 run stopped after INGEST. The v2 worker exited 3 with
+VERSION_MISMATCH, without a new attempt or decision. A new hybrid run
+completed. The disposable API process exited 43 at an injected exit
+immediately before recomputation after the durable answer. A fresh
+process recovered the recorded Socket input and produced a single
+F-TAG = INK.1 child. The first probe compared the entire HTTP receipt
+to the smaller approval record. I corrected that assertion to check
+the generation and affected ID fields separately. A complete second
+rehearsal passed, including replay from another fresh process. Approval
+for `0de7b673-66c3-4e6a-99db-11fb8d3114f1` remained current with
+three total decisions. Temporary test state was discarded.
+
+### T13 · Integrated repair checks
+
+On the local feature branch, the focused repair suite passed in
+258.97 seconds and both JavaScript module checks, all 14 templates,
+Ruff lint, format and patch checks passed.
+
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_resume_clarification.py tests/integration/test_worker_versions.py tests/integration/test_http_boundary.py tests/integration/test_review_http.py::test_clarification_never_rounds_original_numbers tests/browser/test_exclusion_trace.py tests/browser/test_pending_review.py tests/browser/test_review_eligibility.py tests/browser/test_recovery.py -q --tb=short  # 34 passed
+uv run --offline --frozen ruff check . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+node --check src/busconfig/ui/assets/app.js && node --check src/busconfig/ui/assets/inputs.js && uv run --offline --frozen python -c 'from busconfig.ui.routes import _TEMPLATES as t;print(len([t.get_template(x) for x in t.list_templates()]),"templates")'
+```
+
+
+A temporary projection audit (`PYTHONPATH=$PWD uv run --offline --frozen
+python -B /private/tmp/bcfg.aE8HD1/probe-controls.py`) considered all 20 native development
+examples and 100 function views. All 278 original candidate checks
+were reachable. The issues cited 59 checks, none inaccessible. There
+were 61 offered fields. Replaying the 55 that had an existing non-null,
+valid value preserved the field, source and owner. The others are
+covered separately by the missing or invalid input tests. This field
+audit used the unmodified demo signal context, without the manual
+fixture's reduced signal list. There were 258 valid local file links
+in 27 tracked Markdown documents and no forbidden imports in 97
+runtime files in a separate AST audit.
+
+### T13 · Evidence and Linux runtime checks
+
+A supplementary synthetic API driver ran with
+`PYTHONPATH="$PWD" uv run --offline --frozen python -B /private/tmp/bcfg.aE8HD1/review-probe.py`.
+The five isolated order histories covered choice, manual verification,
+fact, gap and negative demand. The first three allowed approval. The
+last two stayed unapproved. Eight explicitly labeled requests matched
+their individual queued receipts and the recorded review hashes
+replayed. A temporary reference inventory over those five snapshots
+and the 20 native examples checked 1,509 references
+in evidence ID and source assertion lists, counting each ID once per case. Review requests and the
+aggregate review digest accounted for the extra reviewed references.
+There were no unaccounted references or conflicting definitions for
+shared plan and validation issue IDs. T14 still needs the actual
+renderer, independent reload and publication tests.
+
+For a runtime feasibility check, used
+`uv export --offline --frozen --no-dev --no-emit-project --no-hashes --no-header --no-annotate`
+to select runtime versions, then verified the individual files against
+the SHA-256 and length in `uv.lock`. Of 32 public CPython 3.12 Linux
+AMD64 packages, five connections initially failed and four timed out.
+Two connections with longer timeouts recovered all nine. No dependency
+change. Sent only this isolated bundle and the new application wheel
+to the project's local VM. The Python 3.12.16 image ran without network
+access, with a read-only root and UID 65534. The wheel was
+`1a00829eb5e8550deebfa9d16077e9fc41ed6e59546c974c280a3b5a54c03398`.
+A temporary venv under /tmp used
+`pip install --only-binary=:all: --no-index --find-links=/w -r /w/runtime.txt /w/ai_func_config-*.whl`.
+All copied checksums, `pip check`, `busconfig --help`, worker imports,
+six migrations and 14 templates passed. No test, evaluation or
+generator imports were available. This tests offline installation.
+Deployment, volumes, health and restoration remain separate T16 gates.
+
+### T13 · Live local interruption and deterministic fallback
+
+Used the hash-checked local [Qwen launcher](model-endpoint.md),
+the synthetic complete order, real HTTP requests and PostgreSQL.
+The temporary client changed no runtime code. The two command lines
+used the local server archive and weights described in the M2 notes.
+
+```bash
+.venv/bin/python -B -m scripts.serve_model --server "$SERVER" --weights "$WEIGHTS"
+PYTHONPATH=$PWD uv run --offline --frozen python -B /private/tmp/bcfg.aE8HD1/live-interrupt.py
+```
+
+First approved the deterministic LEVEL-A.1. After the server logged
+a real inference task, GET status showed RUNNING ASSESS with a
+persisted running attempt. Cancelled
+`RUN-fb80a5b28a134cb6a6189535b7698964` over HTTP. The assessment
+worker returned after 25.64 seconds in total. Its response was counted
+once as stale, with no output attached, no new decision and no change
+to the current approval. A fresh request using the same settings
+(`RUN-b24bb7fd526e4637a474e07953265e39`) sent exactly one comparison.
+The checker rejected INVALID_CANDIDATE_ID. The completed decision
+again selected LEVEL-A.1 and remained eligible but unapproved. The
+earlier approval was historical. The server reported 2,375 prompt
+and 317 generated tokens in each trial, 24.63 and 25.89 seconds of
+inference respectively, concurrent with regression work. This was a
+recovery check, outside the M2 and M4 evaluation denominators. Stopped
+the server, verified its cleanup message and closed loopback port.
+
+### T13 · Feature and affected regression
+
+The content-matched archive ran the following two groups in order.
+They used the same local PostgreSQL service and separate schemas.
+
+```bash
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_workflow_api.py tests/integration/test_worker_advice.py tests/integration/test_auth.py tests/integration/test_http_boundary.py tests/unit/test_local_access.py tests/integration/test_http_api.py tests/integration/test_review_http.py tests/integration/test_export_api.py tests/integration/test_review_demo.py tests/unit/test_ui_values.py tests/integration/test_workflow_consistency.py tests/integration/test_workflow_evidence.py tests/unit/test_function_routes.py tests/integration/test_worker_versions.py tests/integration/test_resume_clarification.py tests/browser -s  # 164 passed
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/unit/test_review_values.py tests/integration/test_review_preconditions.py tests/integration/test_review_reads.py tests/integration/test_repository.py tests/integration/test_concurrency.py tests/integration/test_revision_repository.py tests/integration/test_persistent_identity.py tests/integration/test_input_bindings.py tests/unit/test_retrieval.py tests/unit/test_candidate_validation.py -s  # 266 passed
+```
+
+The suites took 854.34 and 371.61 seconds. No skips. All 278 file
+hashes still agree. Next re-review U09–11, C01–07 and S01 independently
+and run the full candidate gate before local integration and T14.1.
 
 ## Historical record through T07 implementation
 

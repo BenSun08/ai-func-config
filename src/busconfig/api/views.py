@@ -8,7 +8,11 @@ from busconfig.domain.serialization import canonical_hash
 from busconfig.persistence.artifacts import load_artifacts
 from busconfig.persistence.records import Missing
 from busconfig.retrieval.evidence import build_order_evidence
-from busconfig.review.clarifications import can_confirm_gap
+from busconfig.review.clarifications import (
+    can_confirm_gap,
+    correctable_facts,
+    fact_corrections_blocked,
+)
 from busconfig.validation.candidate import may_verify
 
 router = APIRouter()
@@ -21,7 +25,7 @@ def decision_summary(a):
         state = "SUPERSEDED"
     elif a.current_approval and a.approved:
         state = "APPROVED"
-    elif a.report.approval_eligible:
+    elif a.report.approval_eligible and not a.approval:
         state = "REVIEW_READY"
     issues = {item.issue_id: item for item in (*data.issues, *a.report.issues)}
     linked = a.evidence.order
@@ -33,6 +37,7 @@ def decision_summary(a):
         validation_hash=a.report.report_hash,
         state=state,
         approval=a.approval,
+        approval_superseded=bool(a.current and a.approval and not a.current_approval),
         approval_eligible=a.report.approval_eligible,
         current=a.current,
         can_approve=state == "REVIEW_READY" and not a.approval,
@@ -50,6 +55,14 @@ def decision_summary(a):
     )
 
 
+def _check_view(check, *, manual=False):
+    return dict(
+        **check.model_dump(mode="json"),
+        check_hash=canonical_hash(check),
+        manual_available=manual,
+    )
+
+
 def _checks(packet):
     if not packet:
         return []
@@ -58,14 +71,22 @@ def _checks(packet):
     for assessment in packet.assessments:
         hard = any(item.proven_failure for item in assessment.checks)
         for check in assessment.checks:
-            output.append(
-                dict(
-                    **check.model_dump(mode="json"),
-                    check_hash=canonical_hash(check),
-                    manual_available=not (blocked or hard) and may_verify(check, packet.context),
-                )
-            )
+            manual = not (blocked or hard) and may_verify(check, packet.context)
+            output.append(_check_view(check, manual=manual))
     return output
+
+
+def _excluded_checks(packet, preparation):
+    # The compact comparison packet only retains candidates still in scope.
+    # Whole-order issues can cite checks on hard exclusions in the pinned family.
+    if not packet or not packet.candidates.exclusions:
+        return {}
+    excluded = {item.candidate.config_revision_id for item in packet.candidates.exclusions}
+    return {
+        record.config_revision_id: [_check_view(check) for check in record.checks]
+        for record in preparation.assessments[packet.context.context_hash]
+        if record.config_revision_id in excluded
+    }
 
 
 def function_detail(a, function_id):
@@ -135,7 +156,10 @@ def function_detail(a, function_id):
         documents=context.source_documents,
         requirements=context.requirements,
         facts=context.facts,
+        fact_corrections_blocked=fact_corrections_blocked(packet),
+        correctable_facts=correctable_facts(proof.order, packet, instances) if a.current else {},
         differences=_checks(packet),
+        excluded_checks=_excluded_checks(packet, proof.preparation),
         packet=packet,
         review=review,
         demand_evidence=[d for d in proof.order.demand_evidence if d.function_id == function_id],

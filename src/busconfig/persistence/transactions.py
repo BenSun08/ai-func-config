@@ -64,6 +64,16 @@ def event(row) -> Event:
     )
 
 
+def clarification(connection, order_id: str, generation: int) -> Mutation | None:
+    """Only CLARIFY advances a generation on behalf of an accepted review."""
+    row = connection.execute(
+        """SELECT * FROM change_event WHERE order_id=%s AND input_generation=%s
+           AND action='CLARIFY' ORDER BY sequence DESC LIMIT 1""",
+        (order_id, generation),
+    ).fetchone()
+    return event(row).request if row else None
+
+
 def prior(connection, command: Mutation) -> Event | None:
     row = connection.execute(
         """SELECT * FROM change_event WHERE order_id=%s AND action=%s AND idempotency_key=%s""",

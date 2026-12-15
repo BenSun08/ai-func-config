@@ -927,3 +927,23 @@ Browser fact answers preserve JSON numeric types and integer precision
 on the wire, including array items. They use the comparison operator
 for ranges and sets of permitted values. See [session and evidence
 recovery](api.md#session-and-evidence-recovery).
+
+`transactions.clarification` reads the original CLARIFY event for
+one order generation. `resume_clarification` accepts only a recorded
+mutation. It reconstructs the same strict command used by history
+replay and reuses the REVIEW receipt on duplicate requests. The HTTP
+adapter binds the digest, actor, parent and advanced generation.
+See [the recovery route](api.md#decision-and-review-routes).
+
+`jobs.execution_version()` pins retrieval and validation settings in
+the workflow row, stage digest and RUN event without changing the
+StartRun command hash. Old completed receipts remain readable.
+Actual row limits, discovery passes, preparation and plan controls
+and validation versions must match before a checkpoint is attached.
+
+Decision views expose `approval_superseded`. The current working
+decision with a newer, unapproved report stays a draft. Export
+currency also depends on the exact latest report. Function views
+include `excluded_checks`, `correctable_facts` and
+`fact_corrections_blocked`. The same source identity and condition
+policy governs the correction form and the review command.

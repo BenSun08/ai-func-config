@@ -21,7 +21,7 @@ from busconfig.domain.contracts import (
 )
 from busconfig.retrieval.candidates import DiscoveryTrace
 
-VERSION = "workflow-v1"
+VERSION = "workflow-v2"
 STAGES = ("INGEST", "ASSESS", "PLAN", "VALIDATE")
 MAX_ATTEMPTS = 3
 

@@ -101,6 +101,14 @@ See [database setup](database.md) for stopping the local database.
 
 ## Check recovery and historical views
 
+- If processing stops after a fact, demand or manual test was saved,
+  open the order from the workbench. Under **已保存更正，等待校验**,
+  inspect **查看已保存的内容** as the original reviewer. Choose
+  **继续校验已保存的更正**. This also works from a fresh tab. A new
+  workbook or knowledge binding supersedes an unfinished answer.
+- If another validation supersedes an approved report, use
+  **重新生成决策** to produce a new decision before seeking approval.
+  Prior approvals and their pinned exports remain historical.
 - Open a completed run, then change the decision in a second tab.
   Reload the run. **历史运行** identifies its older result even if
   the two decisions share an input generation. Use **当前订单** for

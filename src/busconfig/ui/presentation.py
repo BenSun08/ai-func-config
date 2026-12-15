@@ -4,7 +4,6 @@ import json
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from busconfig.domain.reviews import MISSING_MICA
 from busconfig.domain.serialization import canonical_json
 
 LABELS = {
@@ -151,28 +150,12 @@ def correction_fields(detail):
     if not packet:
         return []
     conditions = {s.target: s for s in packet.context.conditions}
-    answers = detail["review"]
-    replaced = (
-        {r.source_fact_id for r in answers.facts if r.source_fact_id != r.fact_id}
-        if answers
-        else set()
-    )
-    fields = []
-    instances = {i.instance_id for i in detail["instances"]}
-    for fact in detail["facts"]:
-        key = fact.property
-        if fact.value_state == "MISSING":
-            key = MISSING_MICA.get(key, key)
-        if (
-            key not in conditions
-            or fact.value_state == "NOT_APPLICABLE"
-            or fact.fact_id in replaced
-            or not fact.assertion_ids
-            or fact.subject_id not in instances
-        ):
-            continue
-        fields.append((fact, conditions[key]))
-    return fields
+    targets = detail["correctable_facts"]
+    return [
+        (fact, conditions[targets[fact.fact_id]])
+        for fact in detail["facts"]
+        if fact.fact_id in targets
+    ]
 
 
 def _evidence_key(block):

@@ -25,6 +25,8 @@
         <p>{{ miss.target|name }}　订单 {{ miss.order_value|show(miss.order_state) }} {{ miss.order_unit or '' }} / 候选 {{ miss.candidate_value|show(miss.candidate_state) }} {{ miss.candidate_unit or '' }}</p>
       {% endfor %}
       {{ raw("排除依据",ex.comparisons) }}
+      {% set recorded = detail.excluded_checks.get(ex.candidate.config_revision_id) %}
+      {% if recorded %}{{ raw("查看完整检查与证据编号",recorded) }}{% endif %}
     </article>
   {% endfor %}
   {% if detail.search %}

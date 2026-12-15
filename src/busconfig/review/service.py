@@ -19,7 +19,7 @@ from busconfig.review.commands import (
     ReplaceSelectionCommand,
 )
 from busconfig.review.impact import impact
-from busconfig.review.lineage import verified_review_hash
+from busconfig.review.lineage import recorded_answer, verified_review_hash
 
 
 def _base(command, repo):
@@ -167,6 +167,13 @@ def _answer(cmd, repo):
         if earlier := repo.prior(applied):
             return repo.revision(earlier.revision_id)
         raise
+
+
+def resume_clarification(change, repo: Repository) -> DecisionRevision:
+    """Recompute solely from the accepted event, including its original key and actor."""
+    if not repo.prior(change):
+        raise Conflict("UNVERIFIED_REVIEW")
+    return _answer(recorded_answer(change), repo)
 
 
 def clarify_fact(command: ClarifyFactCommand, repo: Repository) -> DecisionRevision:

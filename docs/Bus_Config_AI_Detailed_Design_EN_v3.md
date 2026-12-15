@@ -895,6 +895,7 @@ including the two-tab stale edit case, and links the inspected captures.
 | `GET /decisions/{revision_id}` | Immutable assessment/selection summary |
 | `GET /decisions/{revision_id}/functions/{function_id}` | Evidence packet, differences, checks and candidate list |
 | `POST /orders/{order_id}/clarifications` | Reviewed assertion referencing the expected base revision |
+| `POST /orders/{order_id}/clarifications/resume` | Resume the recorded answer as the original reviewer using its event digest, advanced generation and working parent |
 | `PUT /orders/{order_id}/functions/{function_id}/selection` | Replace or clear one selection, then revalidate |
 | `POST /decisions/{revision_id}/approvals` | Approve exact current revision with matching validation hash |
 | `POST /decisions/{revision_id}/exports` | Generate explicitly draft or approved export |
@@ -920,6 +921,10 @@ identical documents under a new key or rebinding identical knowledge
 must preserve answers, approval state and pending clarification recovery.
 New web approvals and final worker publication check the retained native
 order bytes. Reading an earlier receipt does not alter approval history.
+An accepted material answer can outlive a browser tab. The order read
+identifies pending evidence. Resume it without accepting replacement
+values. The [recovery contract](api.md#decision-and-review-routes) also
+distinguishes a superseded approval from eligibility of a later report.
 
 ### 16.3 Error vocabulary
 

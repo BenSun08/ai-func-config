@@ -637,3 +637,38 @@ confirmed on that original implementation. Locations refer to
 | T13-U08 P2, `ui/assets/app.js:14–52,164–178` | Two tabs tried to approve the same decision. The second still displayed approval readiness and a submit button after server rejection. | Show the recorded approval, disable the now-invalid action, preserve the unsent reason, and provide a link to the current order. Verify exactly one approval event. |
 
 **U01–08 · FIXED_AND_VERIFIED** locally. Independent re-review is pending.
+
+## T13 · UI re-review and cumulative inspection of aee30a0
+
+The original UI reviewer replayed U01–08 from a separate archive
+of `aee30a0`. All eight repairs were confirmed. There were 17 passing
+repository cases, 13 successful independent probes and one further
+successful sequence combining a timeout, busy response and recovery.
+Three new combinations produced the failures below. The separate
+cumulative review covered 112 changed files in `fac20a2..aee30a0`.
+The reviewer passed 30 repository cases and ran nine behavioral probes
+with real PostgreSQL, HTTP and Chrome where applicable. Independent
+verdicts were **CHANGES_REQUESTED**. Locations below refer to
+`aee30a0` under `src/busconfig` unless indicated otherwise.
+
+| Finding | Trigger and consequence | Disposition and regression |
+| --- | --- | --- |
+| T13-U09 P2, `ui/assets/app.js:15–18,80–97,207–216` | The approval committed, the reply was lost, then the user signed in as editor. The recovery error incorrectly claimed no change had been submitted. | Report only the identity change and direct the user to version history. Exercise the lost response, role change, restoration and exact retry. |
+| T13-U10 P3, `ui/assets/app.js:16,54–59`, `ui/templates/run.html:15–17` | Login rotation invalidated CSRF on cancellation. The notice recommended a form recovery button hidden on active runs. | Guide the user through a manual refresh and disable invalid cancellation. Check that the next page can cancel the still-active run. |
+| T13-U11 P3, `ui/assets/app.js:60–68,170,194–195,209–215` | The first approval request was dropped. After another tab approved, confirming again left an enabled retry button that did nothing. | On terminal rejection match the form and original key across confirmation arrays. Check the old retry action disappears and only one approval exists. |
+| T13-C01 P1, `review/service.py:146–165`, `workflow/jobs.py:101–105`, `api/runs.py:27–72`, `ui/templates/sources.html:48–68` | The first transaction recorded a correction, then recomputation stopped. Losing the tab also lost the original key. Ordinary runs correctly returned CLARIFICATION_PENDING but the workbench could not recover. | Expose the pending event digest and an explicit original-reviewer resume command. Recover fact, false demand and manual records from the server. Race two retries, repeat via the original key, reject extra values and superseded pending generations. Check a fresh browser tab and separate server instances. |
+| T13-C02 P2, `persistence/exports.py:121–152`, `ui/templates/history.html:14–16` | A later report on the same decision left an old export looking current in history even though the single-job view correctly reported otherwise. | Apply the same generation, revision and latest report test in one history snapshot. Verify history, status and visible label in Chrome. |
+| T13-C03 P2, `api/review.py:77–83`, `domain/serialization.py:12–20` | In a sequence, 2.0000000000000001 rounded to 2.0 and 1e-500 underflowed to 0.0. A different numeric command could replay the first receipt. No incorrect approval was demonstrated. | Enforce duplicate rejection and the domain's decimal round-trip rule before strict tagged validation. Test raw JSON, unchanged event count and an exact control. |
+| T13-C04 P3, `tests/integration/test_http_boundary.py:18–28`, `api/boundary.py:61–73` | The negative cases lacked JSON Content-Type. The request was rejected before the intended checks. | Submit valid JSON headers for duplicate keys, actor, role, version and ID. Verify the order list remains empty and that a valid control succeeds. |
+| T13-C05 P2, `ui/presentation.py:149–175`, `ui/templates/answers.html:6–21`, `review/clarifications.py:47–59` | An unmapped worksheet blocked corrections in the service while the browser offered an unusable field. | Share source resolution and mapping checks. Verify a real extra sheet blocks edits with a direct explanation. Check current, reviewed and historical field IDs separately. |
+| T13-C06 P2, `api/views.py:17–38`, `ui/templates/decision.html:4,47–72` | A later passing report for an approved decision made the browser show approval readiness even though another approval was prohibited. | Preserve independent report eligibility. Show a draft and the historical approval, with a path to generate a fresh decision. Exercise the actual link and available controls. |
+| T13-C07 P2, `workflow/records.py:24–44`, `workflow/jobs.py:138–149`, `workflow/stages.py:116–142` | Plausible worker compatibility risk. A trusted test worker changed the row limit from 20 to 1 and changed a successful selection into five issues. An older report version passed attachment but failed approval replay. No external submit route was found. | Reproduced in isolation. Pin execution versions and search limits. Inspect every pass, preparation, plan and final report. Reject relabeled and rehashed truncated searches. Reject incompatible workers before claim or at a live lease, and retain completed receipts. Legacy and current workers have separate tests. |
+| T13-S01 P2, `api/views.py:53–68`, `ui/templates/checks.html` | Additional maintainer check. Issues cited three checks on review-gap and six on M35-r1 that could not be opened in the function view. | Resolve these against the pinned preparation. Display the original checks separately on hard exclusions, without a manual action. Verify ID, scope, complete payload and actual browser disclosure on both fixtures. |
+
+U09–11 have browser regressions in `test_recovery.py`. See also
+`test_exclusion_trace.py`, `test_pending_review.py`, `test_review_eligibility.py`,
+`test_resume_clarification.py`, `test_http_boundary.py`, `test_review_http.py`
+and `test_worker_versions.py`. **U09–11, C01–07 and S01 · FIXED_AND_VERIFIED** locally. See the
+[verification record](../progress.md#t13--cumulative-corrections-and-execution-compatibility).
+The previously recorded limits on identity, transport and trusted local
+execution remain. Independent re-review is pending.

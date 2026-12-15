@@ -24,12 +24,14 @@ class ExportRequest(DomainModel):
     scope: Literal["CURRENT", "HISTORICAL"] = "CURRENT"
 
 
-def _active(c, root, revision_id, generation, validation_hash):
-    return (
-        root.working_revision_id == revision_id
-        and root.input_generation == generation
-        and tx.report(c, revision_id).report_hash == validation_hash
-    )
+def _active(c, root, revision_id, generation, validation_hash, *, reports=None):
+    if root.working_revision_id != revision_id or root.input_generation != generation:
+        return False
+    if reports is None:
+        reports = {}
+    if revision_id not in reports:
+        reports[revision_id] = tx.report(c, revision_id).report_hash
+    return reports[revision_id] == validation_hash
 
 
 def check_scope(c, order_id, revision_id, command):
@@ -143,10 +145,24 @@ def status(c, identity):
 
 
 def history(c, order_id):
-    return c.execute(
+    rows = c.execute(
         """SELECT q.id AS export_id,q.decision_revision_id,q.kind,q.scope,q.created_at,
        q.validation_hash,q.input_generation,e.status,e.file_hash,e.error_code,e.attempt
        FROM export_request q JOIN export_job e USING(id)
        WHERE q.order_id=%s ORDER BY q.created_at DESC LIMIT 100""",
         (order_id,),
     ).fetchall()
+    # All rows share this read snapshot. Only one revision can be current.
+    if rows:
+        root = tx.state(c, order_id)
+        reports = {}
+        for item in rows:
+            item["current"] = _active(
+                c,
+                root,
+                item["decision_revision_id"],
+                item["input_generation"],
+                item["validation_hash"],
+                reports=reports,
+            )
+    return rows

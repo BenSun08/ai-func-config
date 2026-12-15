@@ -48,6 +48,10 @@
     <p><b>{{ '当前批准' if d.state=='APPROVED' else '历史批准' }}</b></p>
     <p>{{ d.approval.reviewer|name }} · {{ d.approval.timestamp|stamp }}</p>
     {{ raw("审批凭据",d.approval) }}
+    {% if d.approval_superseded %}
+      <p class="note">校验报告已更新，历史批准仅适用于原报告。请生成新决策后再审批。</p>
+      <a href="/app/orders/{{ d.order_id|part }}/sources">重新生成决策</a>
+    {% endif %}
   {% elif d.current %}
     <form method="post" data-operation="approve">
       {% if not d.can_approve %}<p>请先解决全部阻断项，再审批此版本。</p>{% endif %}

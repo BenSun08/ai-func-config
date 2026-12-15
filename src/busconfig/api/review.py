@@ -1,11 +1,12 @@
 """Route-specific HTTP payloads. Only a verified principal supplies the actor."""
 
+import json
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Request
 from pydantic import Field, TypeAdapter, model_validator
 
-from busconfig.api.boundary import FunctionSegment, PublicId, read
+from busconfig.api.boundary import FunctionSegment, Problem, PublicId, read
 from busconfig.domain.contracts import (
     ConfigRevisionId,
     Digest,
@@ -14,9 +15,14 @@ from busconfig.domain.contracts import (
     FunctionId,
     Nonblank,
 )
-from busconfig.domain.serialization import reject_duplicate_json_keys
+from busconfig.domain.serialization import (
+    canonical_hash,
+    parse_representable_decimal,
+    reject_duplicate_json_keys,
+)
 from busconfig.persistence.artifacts import owner
 from busconfig.persistence.records import Conflict
+from busconfig.persistence.transactions import clarification
 from busconfig.review import commands, service
 from busconfig.workflow.stages import check_originals
 
@@ -80,7 +86,18 @@ class Answers:
     @classmethod
     def model_validate_json(cls, data):
         reject_duplicate_json_keys(data)
-        return cls.adapter.validate_json(data)
+        # Reject decimals which would silently round or underflow. Preserve integer tokens.
+        parsed = json.loads(
+            data.decode("utf-8"),
+            parse_float=parse_representable_decimal,
+            parse_constant=parse_representable_decimal,
+        )
+        return cls.adapter.validate_python(parsed)
+
+
+class Resume(DomainModel):
+    expected_generation: Annotated[int, Field(gt=0, le=2**63 - 1)]
+    expected_decision_revision_id: PublicId
 
 
 class Approve(DomainModel):
@@ -167,6 +184,23 @@ def answer(request: Request, order_id: PublicId):
     repo = request.app.state.runner.repo
     _check_command(repo, cmd, ["CLARIFY", "CONFIRM"])
     return _result(repo, submit(cmd, repo))
+
+
+@router.post("/orders/{order_id}/clarifications/resume")
+def resume(request: Request, order_id: PublicId):
+    data = read(request, Resume)
+    repo = request.app.state.runner.repo
+    with repo.db.connect() as c:
+        change = clarification(c, order_id, data.expected_generation)
+    if not change or change.expected_generation + 1 != data.expected_generation:
+        raise Conflict("STALE_GENERATION")
+    if change.actor != request.state.user.actor:
+        raise Problem(403, "FORBIDDEN")
+    if change.expected_revision_id != data.expected_decision_revision_id:
+        raise Conflict("STALE_REVISION")
+    if request.state.key != canonical_hash(change):
+        raise Conflict("IDEMPOTENCY_CONFLICT")
+    return _result(repo, service.resume_clarification(change, repo))
 
 
 @router.post("/decisions/{revision_id}/approvals")

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request
 from busconfig.api.boundary import PublicId, read
 from busconfig.api.intake import Expected, current_source
 from busconfig.domain.contracts import Digest, DomainModel, SearchBudget
+from busconfig.domain.serialization import canonical_hash
 from busconfig.persistence import approvals, exports
 from busconfig.persistence import transactions as tx
 from busconfig.workflow.records import StartRun
@@ -41,6 +42,16 @@ def order_view(repo, order_id):
                 AND order_id=%s AND input_generation=%s""",
             (root.working_revision_id, order_id, root.input_generation),
         ).fetchone()
+        pending = None
+        if root.working_revision_id and not current:
+            change = tx.clarification(c, order_id, root.input_generation)
+            if change and change.expected_revision_id == root.working_revision_id:
+                pending = dict(
+                    actor=change.actor,
+                    reason=change.reason,
+                    inputs=dict(change.inputs),
+                    resume_key=canonical_hash(change),
+                )
         runs = c.execute(
             """SELECT id AS run_id,stage,status,input_generation,result_revision_id,
             changed_at,error_code,unresolved_count,search_limits,model_failures,stale_responses
@@ -59,6 +70,7 @@ def order_view(repo, order_id):
         return {
             **asdict(root),
             "current_approval": active,
+            "pending_clarification": pending,
             "current_revision_id": current["id"] if current else None,
             "revisions": revisions,
             "label": initial.get("label"),

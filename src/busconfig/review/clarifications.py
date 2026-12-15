@@ -29,33 +29,66 @@ def _replace(records, item, key):
     return (*[r for r in records if getattr(r, key) != getattr(item, key)], item)
 
 
-def _fact(cmd, proof, state):
-    order = proof.order
-    facts = {f.fact_id: f for f in order.facts}
-    previous = next((f for f in state.facts if f.fact_id == cmd.fact_id), None)
-    source = facts.get(previous.source_fact_id if previous else cmd.fact_id)
-    if not source or source.value_state == ValueState.NOT_APPLICABLE:
-        raise Conflict("INVALID_FACT")
-    owner = next(
-        (i.function_id for i in order.instances if i.instance_id == source.subject_id), None
+def fact_corrections_blocked(packet):
+    return bool(
+        packet
+        and any(
+            issue.code
+            in {"AMBIGUOUS_JOIN", "LINK_SCOPE_LIMIT", "PARSE_INCOMPLETE", "SOURCE_REPLAY_MISMATCH"}
+            for issue in packet.context.issues
+        )
     )
-    packet = proof.preparation.packets.get(owner)
+
+
+def _target(order, facts, reviews, fact_id):
+    previous = reviews.get(fact_id)
+    source = facts.get(previous.source_fact_id if previous else fact_id)
+    if not source or not source.assertion_ids or source.value_state == ValueState.NOT_APPLICABLE:
+        return None
     key = source.property
     if source.value_state == ValueState.MISSING and order.context.language_profile == "mica-v1":
         key = MISSING_MICA.get(key, key)
     identifier = order_id("FACT", order.order_snapshot_id, source.subject_id, key)
-    if (
-        not packet
-        or not source.assertion_ids
-        or identifier in facts
-        and identifier != source.fact_id
-        and not previous
-        or any(
-            i.code
-            in {"AMBIGUOUS_JOIN", "LINK_SCOPE_LIMIT", "PARSE_INCOMPLETE", "SOURCE_REPLAY_MISMATCH"}
-            for i in packet.context.issues
-        )
-    ):
+    if identifier in facts and identifier != source.fact_id and not previous:
+        return None
+    return source, key, identifier
+
+
+def correctable_facts(order, packet, instances):
+    """Project only addressable fields. Value and generation checks remain on submit."""
+    if not packet or fact_corrections_blocked(packet):
+        return {}
+    facts = {f.fact_id: f for f in order.facts}
+    state = order.context.review or ReviewState()
+    reviews = {r.fact_id: r for r in state.facts}
+    owners = {instance.instance_id for instance in instances}
+    conditions = {s.target for s in packet.context.conditions}
+    result = {}
+    for fact in packet.context.facts:
+        target = _target(order, facts, reviews, fact.fact_id)
+        if not target:
+            continue
+        source, key, identifier = target
+        if source.subject_id not in owners or key not in conditions:
+            continue
+        if fact.fact_id != identifier and identifier in reviews:
+            continue
+        result[fact.fact_id] = key
+    return result
+
+
+def _fact(cmd, proof, state):
+    order = proof.order
+    facts = {f.fact_id: f for f in order.facts}
+    target = _target(order, facts, {r.fact_id: r for r in state.facts}, cmd.fact_id)
+    if not target:
+        raise Conflict("INVALID_FACT")
+    source, key, identifier = target
+    owner = next(
+        (i.function_id for i in order.instances if i.instance_id == source.subject_id), None
+    )
+    packet = proof.preparation.packets.get(owner)
+    if not packet or fact_corrections_blocked(packet):
         raise Conflict("INVALID_FACT")
     conditions = [s for s in packet.context.conditions if s.target == key]
     if not conditions or not all(valid_order_value(s, cmd.value) for s in conditions):

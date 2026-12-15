@@ -67,6 +67,7 @@ def test_clarify_and_approve_then_upload_keeps_history(site, release, review_bun
     packet = site.get(path)
     socket = next(f for f in packet["facts"] if f["property"] == "Socket")
     assert socket["value_state"] == "MISSING"
+    assert packet["correctable_facts"][socket["fact_id"]] == "socket"
     change = dict(
         kind="fact",
         fact_id=socket["fact_id"],
@@ -82,6 +83,11 @@ def test_clarify_and_approve_then_upload_keeps_history(site, release, review_bun
     revision = corrected["decision_revision_id"]
     child = site.get("/decisions/" + revision)
     assert child["input_generation"] == 2 and child["approval_eligible"]
+    updated = site.get(f"/decisions/{revision}/functions/F-TAG")
+    confirmed = next(f for f in updated["facts"] if f["property"] == "socket")
+    assert updated["correctable_facts"][confirmed["fact_id"]] == "socket"
+    assert socket["fact_id"] not in updated["correctable_facts"]
+    assert site.get(path)["correctable_facts"] == {}
     approval = dict(
         expected_generation=2,
         payload_hash=child["payload_hash"],
@@ -214,7 +220,31 @@ def test_one_key_cannot_mean_both_replace_and_clear(site, release, review_bundle
     }
 
 
-def test_reviewed_manual_check_is_scoped_to_the_recorded_candidate(site, release, review_bundle):
+def _submit_or_resume(site, key, data, monkeypatch, resume):
+    from tests.integration.test_resume_clarification import RESUME, URL, offline
+
+    if not resume:
+        return site.post(URL, key, data)
+    with monkeypatch.context() as mp:
+        mp.setattr("busconfig.review.service.run_pipeline", offline)
+        assert site.post(URL, key, data, 503)["code"] == "STORAGE_UNAVAILABLE"
+    order = site.get("/orders/TRIAL")
+    pending = order["pending_clarification"]
+    for name, value in pending["inputs"].items():
+        assert data[name] == value and type(data[name]) is type(value)
+    base = dict(
+        expected_generation=order["input_generation"],
+        expected_decision_revision_id=order["working_revision_id"],
+    )
+    result = site.post(RESUME, pending["resume_key"], base)
+    assert result == site.post(URL, key, data)
+    return result
+
+
+@pytest.mark.parametrize("resume", [False, True])
+def test_reviewed_manual_check_is_scoped_to_the_recorded_candidate(
+    site, release, review_bundle, monkeypatch, resume
+):
     site.runner.repo.install(release)
     site.post(
         "/orders",
@@ -262,13 +292,16 @@ def test_reviewed_manual_check_is_scoped_to_the_recorded_candidate(site, release
         site.post("/orders/TRIAL/clarifications", "manual", altered, 409)["code"]
         == "INVALID_VERIFICATION"
     )
-    revised = site.post("/orders/TRIAL/clarifications", "manual", cmd)
+    revised = _submit_or_resume(site, "manual", cmd, monkeypatch, resume)
     assert revised["input_generation"] == 2
     answer = site.get("/decisions/" + revised["decision_revision_id"])
     assert answer["selections"] == {"F-TAG": "INK.1"} and answer["approval_eligible"]
 
 
-def test_explicit_demand_preserves_decided_requirements(site, release, review_bundle):
+@pytest.mark.parametrize("resume", [False, True])
+def test_explicit_demand_preserves_decided_requirements(
+    site, release, review_bundle, monkeypatch, resume
+):
     root = start(site, release, review_bundle, "E01")
     path = "/orders/TRIAL/clarifications"
     data = dict(
@@ -281,7 +314,9 @@ def test_explicit_demand_preserves_decided_requirements(site, release, review_bu
         function_id="F-LEVEL",
     )
     assert site.post(path, "demand", data, 409)["code"] == "DEMAND_CONFLICT"
-    result = site.post(path, "demand", {**data, "function_id": "F-TAG"})
+    result = _submit_or_resume(
+        site, "demand", {**data, "function_id": "F-TAG"}, monkeypatch, resume
+    )
     child = site.get("/decisions/" + result["decision_revision_id"])
     assert child["input_generation"] == 2
     assert (
@@ -310,3 +345,51 @@ def test_fact_false_is_distinct_from_zero_and_missing(site, release, review_bund
     answer = site.get("/decisions/" + child["decision_revision_id"])
     assert next(f for f in answer["facts"] if f["property"] == "ignore_asleep")["value"] is False
     assert not answer["approval_eligible"]
+
+
+def test_clarification_never_rounds_original_numbers(site, release, review_bundle):
+    import json
+
+    base = start(site, release, review_bundle, "complete")
+    field = next(f for f in base["facts"] if f["property"] == "sequence")
+    body = json.dumps(
+        dict(
+            kind="fact",
+            fact_id=field["fact_id"],
+            expected_generation=1,
+            expected_decision_revision_id=base["decision_revision_id"],
+            reason="Read the whole sequence",
+            basis="Label",
+            value="SENTINEL",
+        )
+    )
+
+    def send(raw):
+        return site.client.post(
+            "/orders/TRIAL/clarifications",
+            headers={**site.headers("typed"), "Content-Type": "application/json"},
+            content=body.replace('"SENTINEL"', raw).encode(),
+        )
+
+    before = site.runner.repo.events("TRIAL")
+    for bad in (
+        "[0,2.0000000000000001,5,0]",
+        "[0,2.0,5,1e-500]",
+        "[0,2,5,1e500]",
+        '[{"nested":1e-500}]',
+        '[{"i":2,"i":3}]',
+        "[0,2,5,NaN]",
+    ):
+        reply = send(bad)
+        assert reply.status_code == 422 and reply.json()["code"] == "INVALID_REQUEST", bad
+    assert site.runner.repo.events("TRIAL") == before
+    assert site.get("/orders/TRIAL")["input_generation"] == 1
+    exact = "[0,2.0,5,9007199254740993]"
+    reply = send(exact)
+    assert reply.status_code == 200
+    rid = reply.json()["decision_revision_id"]
+    review = site.get("/decisions/" + rid)["review"]["facts"][0]
+    assert json.dumps(review["value"]) == json.dumps(json.loads(exact))
+    assert send(exact).json() == reply.json()
+    assert send("[0,2.0,5,9007199254740993.0]").status_code == 422
+    assert send("[0,2,5,9007199254740993]").status_code == 409
