@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 recheck pending. EG-03 R1–02 confirmed, R3–04 open. Next fix archive validation, EG-01/06 order intake, then EG-05. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-03 R3–04 recheck pending. V1b/V6b/V7/V8 resolved, V9 open. Next preserve shared text, then EG-01/06 and EG-05. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -270,6 +270,36 @@ Reject ambiguous native values that cannot be represented faithfully.
 Check completed history, approval, queued work, current intake and
 clean example bytes under an explicit version policy. Depends on
 T03/T13 and EG-02, due before T15 protocol registration.
+
+### EG-03 · New capture integrity R3/R4
+
+Independent recheck at `a96d058` closed R1/R2/N1. See the
+[review](reviews/findings.md#eg-03--worker-comparison-evidence).
+Retained all pinned M2 measurement files. The current capture reader
+and the T15 checker share the per-attempt checks. Tested tampered
+in-memory copies with the current code hash, rehashed rows and a
+recomputed summary.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_model_comparison_report.py -k "capture_enforces_client_deadline or invalid_transport_cannot" -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_advice_telemetry.py tests/unit/test_model_contracts.py tests/unit/test_model_sources.py tests/unit/test_model_comparison.py tests/integration/test_model_adapter.py tests/integration/test_model_comparison_report.py -q --tb=short
+PYTHONPATH=$PWD/src:$PWD uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest "$work"/ega-probes/test_eg03_archive_review.py -k 'not current_capture' -q --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+Before correction, the reviewer's two negative archive assertions
+failed and six controls passed. Excluded two demonstration functions
+that intentionally admit the bad captures. Permanent tests reproduced
+13 false acceptances with seven controls. After repair, 21 focused
+tests including a reported timeout before the deadline, 279 model
+checks and all eight external assertions passed. An exploratory call
+to the current three-file reader on the historical m2-v1 folder was
+rejected as expected for its additional observation file. Used the
+project verifier for the original byte pins and both v2 replays.
+No new live inference or business split acquisition was needed here.
+Artifact verification, uncached Ruff and diff checks passed. Pending
+independent R3/R4 recheck. Next prevent the shared-string decoder
+from silently changing effective review text (V9), then EG-01/06.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

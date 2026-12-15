@@ -183,12 +183,26 @@ def _new_id(value, seen):
     seen.add(value)
 
 
+_NO_REPLY = {"MODEL_UNAVAILABLE", "ENDPOINT_REJECTED", "INVALID_ENVELOPE"}
+_TRANSPORT = _NO_REPLY | {"MODEL_TIMEOUT"}
+
+
 def _usage(event, settings, live):
     n, out = event["provider_input"], event["provider_output"]
     _check(out is None or (_count(out) and out <= settings.model_output_reserve))
     _check(n is None or _count(n))
-    if not live or not event["sent"]:
+    status = event["status"]
+    elapsed = event["elapsed_ms"]
+    deadline = settings.model_timeout_seconds * 1000
+    _check(_number(elapsed) and type(event["sent"]) is bool)
+    if not live or not event["sent"] or status in _NO_REPLY:
         _check(n is None and out is None)
+    # The client rounds to microseconds. A sent timeout can retain usage
+    # only if a valid envelope arrived before the client deadline expired.
+    if status == "MODEL_TIMEOUT" and (n is not None or out is not None):
+        _check(elapsed + 0.0005 >= deadline)
+    if event["sent"] and status not in _TRANSPORT:
+        _check(elapsed <= deadline + 0.0005)
     if event["status"] == "TOKEN_COUNT_MISMATCH":
         _check(n is not None and n != event["local_input"])
     elif n is not None and event["status"] != "MODEL_TIMEOUT":
@@ -207,13 +221,11 @@ def _usage(event, settings, live):
     _check(oversized == (event["status"] == "REQUEST_TOO_LARGE"))
     if not event["sent"] and event["status"] == "MODEL_TIMEOUT":
         # Measured and eligible, but the deadline expired before HTTP handoff.
-        _check(live and _number(event["elapsed_ms"]))
-        _check(event["elapsed_ms"] + 0.0005 >= settings.model_timeout_seconds * 1000)
+        _check(live and elapsed + 0.0005 >= deadline)
     else:
         _check(event["sent"] == (not oversized and event["status"] != "ORDER_BUDGET_EXHAUSTED"))
 
 
-_TRANSPORT = {"MODEL_TIMEOUT", "MODEL_UNAVAILABLE", "ENDPOINT_REJECTED", "INVALID_ENVELOPE"}
 _RETURNED = _TRANSPORT | {
     "INVALID_SCHEMA",
     "TOKEN_COUNT_MISMATCH",
@@ -380,7 +392,6 @@ def _telemetry(row, contract, identities):
         _check(tel[attr] is None or _count(tel[attr]))
         _check(tel[attr] == (None if None in values else sum(values)))
     for a in attempts:
-        _check(_number(a["elapsed_ms"]) and type(a["sent"]) is bool)
         _check(a["model_revision"] == tel["model_revision"])
         _check(a["contract"] == contract["name"] and a["prompt_hash"] == contract["prompt_hash"])
         _check(a["schema_hash"] == contract["schema_hash"])

@@ -192,6 +192,10 @@ the full obligations. Test this with the scripted client. Provider usage
 stays unknown when the service does not report it. Unsent attempts and
 scripted requests have no provider counters. Baseline and serial attempts
 must fit inside wall time, allowing for per-interval rounding.
+The capture reader also checks the client deadline on decoded responses.
+It allows half a microsecond for rounding. Invalid envelopes and failed
+connections cannot supply provider counts or satisfy live evidence
+requirements. A timeout with known counts must cover the client deadline.
 
 The M2 validator also checks each dispatch against the remaining order
 budget, the stage's terminal statuses and any preflight errors. For these

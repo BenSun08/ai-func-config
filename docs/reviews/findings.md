@@ -79,7 +79,21 @@ the reviewer.
 | R2 confirmed P2 | `models/client.py:214–231` allowed a proposal decoded at 31 seconds under a 30 second limit. | Time the completed schema decode and response construction. Reject responses at or beyond the deadline while retaining counts from a valid envelope. Test before, at and after. |
 | N1 suggestion P3 | `models/endpoint.py:158–178` ignored apparent counts accompanying a refusal. | Document that an invalid envelope supplies no trustworthy usage. Compare refusals, bad usage and well-formed truncation. |
 
-Independent recheck pending.
+R1, R2 and N1 **FIXED_AND_VERIFIED** on `a96d058`. Independent
+recheck passed the original 13 probes, 258 related tests, three
+database controls, 16 serialization and decode boundaries and five
+preflight and budget controls. Two extra checks exposed contradictory
+measurements accepted by both capture and gate validation, even with
+the current code hash and regenerated record hash and summary. These
+were synthetic mutations in memory. The pinned historical results
+were unchanged.
+
+| ID | Evidence and impact | Correction and check |
+| --- | --- | --- |
+| R3 confirmed P2 | `evals/runners/model_results.py:186–195,507–519` admitted live evidence composed only of invalid envelopes with positive counts in the link stage. | Reject any reported counters, including zero, without a trustworthy response. Check single counters, both, no counters and correct rejection of insufficient live coverage. |
+| R4 confirmed P2 | `model_results.py:382–398` accepted VALID_PROPOSAL at 121 seconds under a 120 second limit, changing useful comparison count from zero to one. | Check the client interval even when total wall time fits. Test rounded boundaries, late schema and semantic outcomes, truncation and reported usage on a late timeout. |
+
+R3/R4 independent recheck pending.
 
 ## T07 · Retrieval
 
