@@ -358,6 +358,28 @@ or retuning is allowed on that population. If output exists, verify
 the preserved result only. A new version must disclose reuse, including
 failed and partial attempts. No subsequent result restores unseen status.
 
+### What an observation must establish
+
+The offline verifier reconstructs the inventory of substantive rows
+from the native clauses, including unresolved scope and rows without
+hits. It verifies lexical witnesses and confirmed owners against
+the released fields without calling retrieval or ranking. An omitted
+query must fail even if it disappeared from both replay branches.
+
+Require the assessed candidate set for each packet and the recorded
+unique search witness for approval. Reconcile the union of identifiers
+that support the decision with the actual payload, revision and
+validation report. Compare coverage with independent local checks
+and with every participant and port of an active composition. The
+coverage-removal control must still describe the same order. Its
+revision may change with the evidence union. The previous checks,
+issues and the targeted new mismatch must remain attributable.
+
+These checks establish agreement among recorded observations.
+They cannot prove that an arbitrary simulator or source document
+is correct. The separate references and executable scenario tests
+supply those checks.
+
 ### Receipt verification and interruption
 
 `attempt.jsonl` starts with the ordered case population, split, commit,

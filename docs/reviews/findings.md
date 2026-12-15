@@ -1301,5 +1301,22 @@ The reviewer did not run validation, test, a model or infrastructure.
 | B06 | P2. `study.py:264–319,406–437` and `run_suite.py:15–25` did not preserve interrupted work or require complete prior bindings. An entry-point stub could reopen an absent directory despite an existing test receipt. | Write the inventory and start record before acquisition. Sync each arm to a private partial file before replacement. Reconcile the journal, committed protocol, build, validation seal and full decision. Never reopen an existing test seal. |
 | B07 | P3. `comparison.py:59–63` rejected a legitimate widened hybrid query after a one-hit first pass. | Validate the lexical and broad passes independently. Supplemental unknown Shelf order reproduced one row hit and seven hybrid hits. |
 
-All seven were accepted for repair before the release study. Await a
-recheck of the candidate commit.
+The independent recheck on `724a81f` confirmed B03, B05, B06 and
+B07 as **FIXED_AND_VERIFIED**. Partial corrections for B01, B02 and
+B04 still allowed incorrect observations before the first seal.
+Verdict CHANGES_REQUESTED. These findings concern the measurement
+pipeline. The copies used no live service or reserved execution.
+
+### T15.2 · Development receipt audit on 724a81f
+
+| ID | Confirmed failure in `evals/runners/observations.py` | Correction and durable evidence |
+| --- | --- | --- |
+| B01b P1 | Lines 91–229 accepted missing plan coverage, an ambiguous search, missing delegated assessments, or ten absent connected checks. Both M40 participant traces could state FAIL while the projected hybrid record earned full credit. | Bind the order and plan to the decision payload and report identity. Reconstruct packet membership, search witnesses, exact local coverage, port checks and all joint trace participants. Require matching evidence, scope, outcomes and proof methods. |
+| B02b P1 | Lines 254–314 and 383–453 checked the queries present. Dropping a whole switch row on M36 across the arms changed the diagnostic winner from GLINT.1 to SHADE.1. Removing all match witnesses also passed. | Recover substantive and residual rows independently, including zero hits. Derive each lexical witness from the original clause, lineage, revision and field. Compare the recorded discovery passes separately. |
+| B04b P2 | Lines 476–505 allowed the coverage-removal report for M32 to stand in for E01 with unchanged control credit. | Derive the damaged payload from exactly the same order. Verify revision, report, checks, original issues and the single coverage mismatch with the right scope and requirement IDs. |
+
+The integrating author reproduced the failures on a 14-order
+development capture and verified all three repairs on new captures.
+The durable regression is `tests/acceptance/test_observed_integrity.py`.
+See the [T15.2 repair evidence](../progress.md#t152--reconcile-reported-and-original-evidence).
+Independent review of the repaired version is pending.

@@ -2,8 +2,10 @@
 
 import re
 from collections import defaultdict
+from uuid import NAMESPACE_URL, uuid5
 
 from evals.runners.references import CATALOG, digest, encode
+from evals.runners.row_evidence import vocabulary, witnesses
 
 REQUIRED = "REQUIRED_CONDITION"
 VERIFIERS = {"EXACT_FIELD", "APPROVED_RULE", "TRUTH_TABLE", "EVENT_TRACE", "MANUAL_REVIEW"}
@@ -88,6 +90,82 @@ def _candidate(record):
     )
 
 
+def _identifier(prefix, *parts):
+    return prefix + "-" + digest(encode(parts))
+
+
+def _decision_evidence(order, plan):
+    # Claims can share sources with the underlying order. Rebuild the union,
+    # including the still-live sources when the audit removes every claim.
+    ids = {a["assertion_id"] for a in order["assertions"]}
+    ids.update(b["block_id"] for b in order["source_blocks"])
+    ids.update(
+        r["requirement_id"] for r in order["requirements"] + plan["active_derived_requirements"]
+    )
+    ids.update(link["link_id"] for link in order["links"])
+    ids.update(d["document"]["document_id"] for d in order["context"].get("selection_sources", []))
+    for record in order.get("demand_evidence", []) + plan["dependency_edges"]:
+        ids.update(record["evidence_ids"])
+    for claim in plan["coverage_claims"]:
+        ids.update(claim["result"]["evidence_ids"])
+    return sorted(ids)
+
+
+def _report_binding(report, payload):
+    payload_hash = key(payload)
+    revision = str(uuid5(NAMESPACE_URL, payload_hash))
+    equal(report["payload_hash"], payload_hash, "Wrong validation payload")
+    equal(report["decision_revision_id"], revision, "Wrong validation revision")
+    checks = _indexed(report["checks"], "check_id")
+    issues = _indexed(report["issues"], "issue_id")
+    equal(
+        report["report_id"],
+        _identifier("REPORT", revision, payload_hash, report["validator_version"], checks, issues),
+        "Wrong report identity",
+    )
+    _check_digest(report, "report_hash")
+
+
+def _search(plan, report, receipt):
+    search = plan["search"]
+    count = plan["best_plan_count"]
+    complete = search["complete"]
+    require(type(complete) is bool, "Invalid completeness")
+    require(type(count) is int and 0 <= count <= search["nodes_visited"], "Invalid optimum count")
+    require(not plan["selections"] or count, "Selections without a witness")
+    require(
+        not complete
+        or (
+            receipt["preparation_complete"]
+            and not search["budget_exhausted"]
+            and search["nodes_visited"] > 0
+        ),
+        "Unfinished search",
+    )
+    equal(plan["preference_optimal"], complete and count > 0, "Unproven optimum")
+    unresolved = sorted(
+        a["function_id"]
+        for a in plan["assessments"]
+        if a["resolution"] not in {"PROPOSED", "EXCLUDED"}
+    )
+    equal(search["unresolved_function_ids"], unresolved, "Changed unresolved search inventory")
+    equal(
+        search["searched_revision_ids"], receipt["observed"]["checked"], "Changed search inventory"
+    )
+    unique = complete and count == 1 and search["nodes_visited"] > len(plan["selections"])
+    equal(
+        any(i["code"] == "INCOMPLETE_SELECTION" for i in report["issues"]),
+        not unique,
+        "Search and validation disagree",
+    )
+    if report["approval_eligible"]:
+        require(
+            unique
+            and not any(i["severity"] == "BLOCKING" for i in plan["issues"] + report["issues"]),
+            "Approval without unique unblocked selection",
+        )
+
+
 def _selection(receipt):
     source = receipt["source"]
     order, plan, prep, decision, report = (
@@ -98,7 +176,8 @@ def _selection(receipt):
     equal(key(plan), receipt["plan_hash"], "Inconsistent plan")
     equal(key(source["knowledge"]), receipt["knowledge_hash"], "Inconsistent library")
     equal(key(payload), receipt["decision_hash"], "Wrong decision digest")
-    _check_digest(report, "report_hash")
+    equal(payload["evidence_ids"], _decision_evidence(order, plan), "Different decision sources")
+    _report_binding(report, payload)
     _check_digest(prep, "preparation_hash")
     for k in ("order_content_hash", "knowledge_hash", "preparation_hash"):
         equal(plan[k], prep[k], "Plan preparation disagreement")
@@ -143,8 +222,7 @@ def _selection(receipt):
     equal(obs["approval_eligible"], report["approval_eligible"], "Eligibility drift")
     equal(receipt["usage"]["nodes"], plan["search"]["nodes_visited"], "Nodes")
     equal(receipt["usage"]["search_exhausted"], plan["search"]["budget_exhausted"], "Budget used")
-    if obs["approval_eligible"]:
-        require(receipt["preparation_complete"] and obs["complete"], "Incomplete approval")
+    _search(plan, report, receipt)
     for name, kind in (("connections", "COMPOSITION"), ("dependencies", "RULE")):
         edges = sorted(
             [e["source_function_id"], e["target_function_id"], e["rule_revision_id"]]
@@ -166,11 +244,225 @@ def _selection(receipt):
     )
 
 
+def _packet(owner, packet, prep):
+    context = packet["context"]
+    candidates = packet["candidates"]
+    context_hash = key(context)
+    _check_digest(context, "projection_hash")
+    equal(context["function_id"], owner, "Wrong packet owner")
+    equal(context["order_content_hash"], prep["order_content_hash"], "Different packet order")
+    equal(candidates["context_hash"], context_hash, "Wrong assessment context")
+    require(context_hash in prep["assessments"], "Missing assessment context")
+    group = prep["assessments"][context_hash]
+    retained = _indexed(candidates["candidates"], "config_revision_id")
+    excluded = _indexed(
+        [x["candidate"] for x in candidates.get("exclusions", [])], "config_revision_id"
+    )
+    family = candidates["search"]["searched_revision_ids"]
+    equal(sorted([*retained, *excluded]), family, "Missing or repeated retrieved revision")
+    actual = [c["config_revision_id"] for c in group]
+    expected = (
+        family
+        if "candidate_pool" not in prep
+        else sorted(set(family) & set(prep["candidate_pool"]))
+    )
+    equal(actual, expected, "Incomplete assessment family")
+    equal(
+        packet["assessments"],
+        [c for c in group if c["config_revision_id"] in retained],
+        "Different packet assessments",
+    )
+    return context_hash
+
+
+def _claim(request, revision, method, version, scope, evidence, applicable):
+    return dict(
+        requirement_id=request["requirement_id"],
+        config_revision_id=revision,
+        covered_behavior=request["action"],
+        verification_method=method,
+        result=dict(
+            schema_version="1.0",
+            outcome="PASS",
+            verifier_version=version,
+            evidence_ids=sorted(evidence),
+            counterexample=None,
+            verification_scope=scope,
+            unknowns=[],
+            applicable=applicable,
+        ),
+    )
+
+
+def _connections(template, selected, request, catalog, version):
+    # Each endpoint has its own port evidence, even when both sides agree.
+    template_id = template["template_revision_id"]
+    for link in template["connections"]:
+        sender, receiver = selected[link["producer"]], selected[link["consumer"]]
+        path = f"{link['producer']}/{link['output']}->{link['consumer']}/{link['input']}"
+        for rev, name, direction in (
+            (sender, link["output"], "OUT"),
+            (receiver, link["input"], "IN"),
+        ):
+            candidate = catalog[rev]
+            ports = [
+                p for p in candidate["ports"] if p["name"] == name and p["direction"] == direction
+            ]
+            require(len(ports) == 1, "Unbound port")
+            port = ports[0]
+            refs = {
+                template_id,
+                *request["source_assertion_ids"],
+                *port["evidence_ids"],
+                *candidate["formal_behavior"]["evidence_ids"],
+            }
+            for field in ("signal_identity", "polarity_or_encoding", "timing", "reset"):
+                target = f"{path}/{field}"
+                values = [port[field]]
+                if direction == "OUT" and field == "timing":
+                    # The second operand records the actual pulse width in the released rule.
+                    drivers = [
+                        r for r in candidate["formal_behavior"]["rules"] if r["output"] == name
+                    ]
+                    require(len(drivers) == 1, "Ambiguous pulse driver")
+                    values.append(f"pulse-{drivers[0]['timeout_ms']}ms")
+                require(all(v == link[field] for v in values), "Inconsistent connected port")
+                yield dict(
+                    check_id=_identifier("PORT", template_id, target, rev, sender, receiver),
+                    config_revision_id=rev,
+                    requirement_ids=[request["requirement_id"]],
+                    evidence_ids=sorted(refs),
+                    outcome="PASS",
+                    comparator=version,
+                    method="EXACT_FIELD",
+                    applicable=None,
+                    counterexample=None,
+                    reason=field,
+                    operands=dict(target=target, order_value=link[field], candidate_value=values),
+                )
+
+
+def _joint_coverage(receipt, catalog, requirements):
+    source = receipt["source"]
+    selected = source["plan"]["selections"]
+    checks, claims = [], []
+    # A successful local allocation is only one participant's evidence.
+    # The shared requirement needs both per-port checks and the joint verdict.
+    version = receipt["components"]["composition"]
+    templates = _indexed(source["knowledge"]["contents"]["compositions"], "template_revision_id")
+    groups = defaultdict(list)
+    for item in source["preparation"]["allocations"]:
+        groups[item["template_revision_id"], item["requirement_id"]].append(item)
+    for (template_id, req_id), allocations in groups.items():
+        template, request = templates[template_id], requirements[req_id]
+        participants = set(template["participants"])
+        if not participants <= selected.keys():
+            continue
+        equal(
+            sorted((a["function_id"], a["clause_id"]) for a in allocations),
+            sorted((a["function_id"], a["clause_id"]) for a in template["obligations"]),
+            "Incomplete composition allocation",
+        )
+        refs = {template_id, *(i for a in allocations for i in a["source_assertion_ids"])}
+        for owner in participants:
+            candidate = catalog[selected[owner]]
+            refs.update(candidate["source_block_ids"])
+            refs.update(candidate.get("parent_block_ids", []))
+        steps = template["trace"]
+        scope = f"Connected trace in ms {[step['ms'] for step in steps[:64]]}, {len(steps)} steps"
+        checks.extend(_connections(template, selected, request, catalog, version))
+        for owner in participants:
+            rev = selected[owner]
+            claims.append(_claim(request, rev, "CONNECTED_TRACE", version, scope, refs, None))
+            checks.append(
+                dict(
+                    check_id=_identifier("JOINT", template_id, rev, req_id),
+                    config_revision_id=rev,
+                    requirement_ids=[req_id],
+                    method="EVENT_TRACE",
+                    comparator=version,
+                    outcome="PASS",
+                    evidence_ids=sorted(refs),
+                    applicable=True,
+                    verification_scope=scope,
+                    counterexample=None,
+                )
+            )
+    return checks, claims
+
+
+def _coverage(receipt, checked):
+    source = receipt["source"]
+    prep, plan, order, report = (source[k] for k in ("preparation", "plan", "order", "report"))
+    selected = plan["selections"]
+    catalog = _indexed(source["knowledge"]["config_revisions"], "config_revision_id")
+    requirements = _indexed(order["requirements"], "requirement_id")
+    checks, claims = _joint_coverage(receipt, catalog, requirements)
+    evidence = set(requirements)
+    evidence.update(d["document_id"] for d in order["source_documents"])
+    for event in order.get("demand_evidence", []) + plan["dependency_edges"] + report["issues"]:
+        evidence.update(event["evidence_ids"])
+    for owner, revision in selected.items():
+        context = prep["packets"][owner]["context"]
+        evidence.update(context.get("identity_sources", []))
+        evidence.update(catalog[revision]["source_block_ids"])
+        evidence.update(catalog[revision].get("parent_block_ids", []))
+        local = checked[revision]["checks"]
+        checks.extend(local)
+        for req in context["requirements"]:
+            if req.get("composition"):
+                continue
+            equal(req, requirements.get(req["requirement_id"]), "Unbound local requirement")
+            proof = [
+                c
+                for c in local
+                if _required(c)
+                and _passed(c)
+                and (
+                    req["requirement_id"] in c["requirement_ids"]
+                    or req["action"] == f"Require {owner}"
+                )
+            ]
+            if proof:
+                refs = set(req["source_assertion_ids"])
+                refs.update(i for c in proof for i in c["evidence_ids"])
+                claims.append(
+                    _claim(
+                        req,
+                        revision,
+                        "INDEPENDENT_LOCAL_CHECKS",
+                        "selection-coverage-v1",
+                        req["scope"],
+                        refs,
+                        True,
+                    )
+                )
+    missing = requirements.keys() - {c["requirement_id"] for c in claims}
+    uncovered = [
+        i["resolution_target"]
+        for i in report["issues"]
+        if i["code"] == "UNCOVERED_REQUIREMENT" and i["resolution_target"] in requirements
+    ]
+    equal(sorted(missing), sorted(uncovered), "Missing requirement disposition")
+    equal(
+        sorted(plan["coverage_claims"], key=encode),
+        sorted(claims, key=encode),
+        "Unsupported coverage claims",
+    )
+    equal(
+        report["checks"],
+        sorted(checks, key=lambda c: c["check_id"]),
+        "Incomplete independent checks",
+    )
+    evidence.update(i for c in checks for i in c["evidence_ids"])
+    equal(report["evidence_ids"], sorted(evidence), "Changed validation evidence")
+
+
 def _checks(receipt):
     source = receipt["source"]
     prep, report, plan = source["preparation"], source["report"], source["plan"]
     obs = receipt["observed"]
-    reported = _indexed(report["checks"], "check_id")
+    checked = {}
     mandatory = [
         dict(
             config_revision_id=c["config_revision_id"],
@@ -186,10 +478,18 @@ def _checks(receipt):
     projected = {}
     families = {}
     found = defaultdict(set)
+    contexts = set()
     for owner, p in prep["packets"].items():
+        contexts.add(_packet(owner, p, prep))
         families[owner] = sorted(p["candidates"]["search"]["searched_revision_ids"])
         for f in p["context"]["facts"]:
             found[f["fact_id"]].add(owner)
+    equal(sorted(contexts), sorted(prep["assessments"]), "Unbound assessments")
+    equal(
+        prep["allocations"],
+        [a for p in prep["packets"].values() for a in p["obligations"]],
+        "Allocation disagreement",
+    )
     equal(families, receipt["families"], "Family inventory drift")
     trace = receipt["trace"]
     require(set(trace["confirmed_function_ids"]) <= set(families), "Missing confirmed assessments")
@@ -203,11 +503,10 @@ def _checks(receipt):
             projected[rev] = _candidate(a)
             if rev in selected:
                 require(projected[rev]["eligible"], "Unqualified selection")
-                for c in a["checks"]:
-                    if _required(c):
-                        equal(reported.get(c["check_id"]), c, "Omitted selected check")
+                checked[rev] = a
     equal(projected, obs["checks"], "Candidate proofs disagree")
     require(selected <= projected.keys(), "Unexamined choice")
+    _coverage(receipt, checked)
     targets = {i["issue_id"]: [i["code"], i["resolution_target"]] for i in report["issues"]}
     equal(receipt["targets"], targets, "Original issue targets lost")
     issues = [
@@ -257,6 +556,17 @@ def _native(receipt):
     blocks = _indexed(order["source_blocks"], "block_id")
     documents = _indexed(order["source_documents"], "document_id")
     rows = defaultdict(list)
+    # Preserve row identity for clauses without a subject, including unscoped
+    # residuals. Native sheets can have repeated line numbers in different files.
+    native_rows = {}
+    by_location = {}
+    for c in order["clauses"]:
+        block = blocks[c["source_span"]["block_id"]]
+        loc = block["locator"]
+        location = (block["document_id"], loc["sheet"], re.sub("^[A-Z]+", "", loc["cells"][0]))
+        native_rows[c["clause_id"]] = location
+        if c["subject_id"] is not None:
+            by_location[location] = c["subject_id"]
     addresses = {}
     by_assertion = defaultdict(set)
     subjects = {}
@@ -271,11 +581,18 @@ def _native(receipt):
         equal(obs["coverage"][addr]["text"], key(b["raw_text"]), "Wrong source text")
         native[addr] = c["statement_scope"]
         addresses[c["clause_id"]] = addr
-        rows[c["subject_id"]].append(c)
+        native_row = native_rows[c["clause_id"]]
+        row = c["subject_id"] or by_location.get(native_row) or _identifier("QUERY", *native_row)
+        rows[row].append(c)
         if loc["cells"][0].startswith("A"):
-            subjects[c["subject_id"]] = addr
+            subjects[row] = addr
         for ref in c["assertion_ids"]:
             by_assertion[ref].add(addr)
+    for query in receipt["trace"]["queries"]:
+        ids = sorted({c["source_span"]["block_id"] for c in query["clauses"]})
+        require(ids and set(ids) <= blocks.keys(), "Unbound query clauses")
+        equal(query["blocks"], [blocks[i] for i in ids], "Changed query blocks")
+        equal(query["document"], documents[blocks[ids[0]]["document_id"]], "Changed query document")
     equal(sorted(obs["coverage"]), sorted(native), "Invented cell")
     equal(obs["evidence"], native, "Invented scope")
     equal(
@@ -380,6 +697,54 @@ def _direction(definition, state, value, candidate, attribute):
     return "TYPED_MATCH" if value == cell["value"] else "TYPED_MISMATCH"
 
 
+def _queries(receipt, rows, representatives, functions, uncertain):
+    order, trace = receipt["source"]["order"], receipt["trace"]
+    residuals = {d["clause_id"] for d in order.get("residual_demands", [])}
+    equal(trace["residual_clause_ids"], sorted(residuals), "Lost discovery residual")
+    competing = defaultdict(list)
+    for link in order["links"]:
+        if link["disposition"] == "UNCERTAIN":
+            for endpoint in ("source_entity_id", "target_entity_id"):
+                competing[link[endpoint]].append(link["link_id"])
+    expected = {}
+    substantive = []
+    for row, clauses in rows.items():
+        current = [c for c in clauses if c["statement_scope"] == "CURRENT_ORDER"]
+        if not any(
+            c["raw_text"].strip() and c["disposition"] != "IRRELEVANT" for c in current
+        ) and not any(
+            c["statement_scope"] is None and c["clause_id"] in residuals for c in clauses
+        ):
+            continue
+        substantive.append(row)
+        entity = representatives.get(row, row)
+        owners = {c["function_id"] or functions.get(entity) for c in current} & CATALOG.keys()
+        residual = any(c["clause_id"] in residuals for c in clauses)
+        if trace["policy"] == "function":
+            continue
+        if trace["policy"] == "row":
+            trigger = "CURRENT_ROW"
+        elif residual:
+            trigger = "RESIDUAL_DEMAND"
+        elif competing[row]:
+            trigger = "COMPETING_LINK"
+        elif not owners:
+            trigger = "UNRESOLVED_MAPPING"
+        else:
+            continue
+        exact = (
+            next(iter(owners))
+            if len(owners) == 1 and not competing[row] and entity not in uncertain
+            else None
+        )
+        expected[row] = (trigger, exact, sorted(competing[row]), residual)
+    equal(receipt["observed"]["query_rows"], sorted(substantive), "Incomplete source row inventory")
+    equal(
+        [q["row_id"] for q in trace["queries"]], sorted(expected), "Wrong discovery row inventory"
+    )
+    return expected
+
+
 def _trace(receipt, rows, representatives, lineages):
     order = receipt["source"]["order"]
     trace = receipt["trace"]
@@ -399,6 +764,8 @@ def _trace(receipt, rows, representatives, lineages):
     conflicts = {
         (f["subject_id"], f["property"]) for f in order["facts"] if f["value_state"] == "CONFLICT"
     }
+    queries = _queries(receipt, rows, representatives, functions, uncertain)
+    words = {}
     for q in trace["queries"]:
         _passes(q, trace)
         row = q["row_id"]
@@ -410,6 +777,35 @@ def _trace(receipt, rows, representatives, lineages):
         entity = representatives.get(row, row)
         current = [c for c in expected if c["statement_scope"] == "CURRENT_ORDER"]
         owners = {c["function_id"] or functions.get(entity) for c in current} - {None}
+        trigger, exact, competing, residual = queries[row]
+        equal(q["trigger"], trigger, "Wrong query trigger")
+        equal(
+            q["instance_id"], entity if rows[row][0]["subject_id"] else None, "Wrong query instance"
+        )
+        equal(q["competing_link_ids"], competing, "Wrong competing links")
+        equal(q.get("resolved_owner"), None if residual else exact, "Wrong resolved owner")
+        broad = trace["policy"] == "hybrid" and not exact
+        passes = q["search"]["passes"]
+        equal(len(passes), 2 if broad else 1, "Wrong search width")
+        for stage in passes:
+            wide = stage["method"] == "BROAD"
+            if wide not in words:
+                words[wide] = vocabulary(library, wide)
+            matches = witnesses(
+                current, lineages[row], exact, functions.get(entity), revisions, words[wide], wide
+            )
+            if not wide:
+                equal(stage["eligible_count"], len(matches), "Wrong lexical population")
+                require(set(stage["revision_ids"]) <= matches.keys(), "Unmatched lexical candidate")
+        equal(q["matched_revision_count"], len(matches), "Missing matching revisions")
+        for hit in q["hits"]:
+            rev = hit["config_revision_id"]
+            require(rev in matches and hit.get("matches"), "Unsubstantiated row hit")
+            equal(
+                sorted(hit["matches"], key=encode),
+                sorted(matches[rev], key=encode),
+                "Changed match provenance",
+            )
         facts = [
             assertions[x]
             for c in current
@@ -473,6 +869,31 @@ def _planner(plan, report):
     )
 
 
+def _removal(source, damaged, gap):
+    original = source["report"]
+    order = source["order"]
+    payload = dict(source["decision"]["payload"], evidence_ids=_decision_evidence(order, damaged))
+    _report_binding(gap, payload)
+    for field in ("schema_version", "validator_version", "checks", "evidence_ids"):
+        equal(gap[field], original[field], "Changed validation after coverage removal")
+    require(gap["approval_eligible"] is False, "Approved despite missing coverage")
+    code = "COVERAGE_REPLAY_MISMATCH"
+    remaining = [i for i in gap["issues"] if i["code"] != code]
+    equal(remaining, original["issues"], "Changed original issues after coverage removal")
+    scope = order["order_snapshot_id"]
+    verified = sorted({c["requirement_id"] for c in source["plan"]["coverage_claims"]})
+    mismatch = [i for i in gap["issues"] if i["code"] == code]
+    require(len(mismatch) == 1, "Missing or repeated coverage finding")
+    expected = dict(
+        issue_id=_identifier(code, scope, "coverage", verified),
+        scope=scope,
+        resolution_target="coverage",
+        evidence_ids=verified,
+        severity="BLOCKING",
+    )
+    equal({k: mismatch[0][k] for k in expected}, expected, "Unbound coverage finding")
+
+
 def inspect_audit(audit):
     order = audit["source"]["order"]
     interpretation = {}
@@ -501,7 +922,9 @@ def inspect_audit(audit):
     result = _planner(plan, audit["source"]["report"])
     if plan["coverage_claims"]:
         gap = marginal["removed_report"]
-        result["coverage_removed"] = _planner(dict(plan, coverage_claims=[]), gap)
+        damaged = dict(plan, coverage_claims=[])
+        _removal(audit["source"], damaged, gap)
+        result["coverage_removed"] = _planner(damaged, gap)
         equal(marginal, dict(result, removed_report=gap), "Mismatched planner or independent check")
     else:
         equal(marginal, result, "Mismatched planner control")

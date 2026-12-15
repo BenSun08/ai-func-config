@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.2 preflight B01–B07 repaired, await review and earlier gate corrections before freezing. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.2 preflight B01b/B02b/B04b ready for independent review. Integrate earlier gates and repeat development before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -3088,6 +3088,60 @@ Next request a fixed-commit recheck. An independent audit of main at
 on a separate branch, validate and review before freezing the runtime.
 Repeat the development capture on the integrated software. No formal
 evaluation, adoption decision or test launch yet.
+
+### T15.2 · Reconcile reported and original evidence
+
+2026-12-16. The [second development review](reviews/findings.md#t152--development-receipt-audit-on-724a81f)
+verified B03 and B05–07 and requested further work on B01, B02
+and B04. I reproduced the failures at 724a81f. The new permanent
+suite failed 26 cases on that base and passed 26 in an isolated copy.
+I reviewed the witness reconstruction against the real payloads,
+copied the three reviewed files into the dedicated T15 worktree
+and verified its own Python imports after `uv sync --locked --offline`.
+
+I executed two synthetic development captures in private archive
+copies, each with 14 orders. Both used the original 724a81f input
+revision and computed the actual code fingerprints in their own tree.
+The second tree contained the repairs. Neither capture is the release
+measurement. These were the commands with `$work` pointing to local
+scratch and `$repo` to the checkout containing the interpreter.
+
+```sh
+cd $work/b15-red && export PYTHONPATH="$PWD/src:$PWD" && export PYTHONDONTWRITEBYTECODE=1
+$repo/.venv/bin/python -B -c 'from pathlib import Path; from evals.runners import study as s; assert Path(s.__file__).is_relative_to(Path.cwd()); assert s.execute("development",Path("review-development"),"724a81f35030ecdd9cb5577603100a0babff9e19")'
+cd $work/b15-red && export PYTHONPATH="$PWD/src:$PWD" && export PYTHONDONTWRITEBYTECODE=1
+for f in source controls archive; do $repo/.venv/bin/python -B ../t15b-probes/recheck_$f.py || exit 1; done
+cd $work/audit15 && export PYTHONPATH="$PWD/src:$PWD" && export PYTHONDONTWRITEBYTECODE=1
+$repo/.venv/bin/python -B -c 'from pathlib import Path; from evals.runners import study as s; assert Path(s.__file__).is_relative_to(Path.cwd()); assert s.execute("development",Path("review-development"),"724a81f35030ecdd9cb5577603100a0babff9e19")' && (
+cd $work/audit15 && export PYTHONPATH="$PWD/src:$PWD" && export PYTHONDONTWRITEBYTECODE=1
+for f in source controls archive; do $repo/.venv/bin/python -B ../t15b-probes/recheck_$f.py || exit 1; done
+)
+```
+
+The original receipts rejected changes after the external seal.
+Before that seal, seven incorrect observations and a coverage control
+for a different order received credit. Removing the switch row from
+M36 changed the score result from GLINT.1 to SHADE.1. Both joint
+traces on M40 could fail without losing credit. Four altered copies
+also survived an archive replay. On the repaired implementation all
+eight local checks rejected the changes. The archive replay now
+reports the wrong validation payload on E01, missing rows on M36,
+incomplete independent checks on M40 and different decision sources
+on complete. Unchanged development outcomes remained 12/14 for row
+and 13/14 each for function and hybrid.
+
+```sh
+uv run --offline --frozen pytest tests/acceptance/test_observed_integrity.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_evaluation_capture.py tests/acceptance/test_release_gates.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_m1_pipeline.py tests/acceptance/test_knowledge_ablations.py tests/acceptance/test_anchor_integrity.py tests/acceptance/test_interlock.py tests/unit/test_retrieval.py tests/integration/test_model_comparison_report.py -q --tb=short
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+```
+
+The T15 worktree passed 26 targeted tests, 88 capture and gate tests
+and 218 affected tests. Lint, formatting of 243 files and whitespace
+checks passed. Request a new fixed-commit review. The release protocol
+must wait for earlier-gate integration and the corresponding observation
+version checks. No validation or held-out business run was made.
 
 ## Historical record through T07 implementation
 
