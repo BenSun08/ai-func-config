@@ -17,7 +17,6 @@ from busconfig.domain.contracts import (
     Nonblank,
     SourceDocument,
 )
-from busconfig.domain.order_sources import outdated_links
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.xlsx_parser import PARSER_VERSION
 from busconfig.orders import native
@@ -252,14 +251,12 @@ def _store(runner, order, actor, key, command, parts):
         if parts and not full_upload and "link_policy" not in existing.context:
             if any(d.layout_profile == f"mica-{d.role}-v2" for d in existing.documents):
                 raise Conflict("WORKBOOK_READER_CHANGED")
-            # A v1 workbook may also have used the retired reset comparison.
-            # Keep ordinary v1 orders eligible for a first v2 role replacement.
-            if linked.context.link_policy and (parent := root.working_revision_id):
-                revision = runner.repo.revision(parent)
-                if revision.payload.input_generation == generation and outdated_links(
-                    runner.repo.evidence(parent).order
-                ):
-                    raise Conflict("WORKBOOK_READER_CHANGED")
+            # A v1 reset or connection may be in the role being replaced.
+            # Replay the original generation, including its reviews and aliases,
+            # even before a draft exists. A new role can still introduce v2.
+            inspect_documents(
+                runner.store, existing.documents, knowledge, snapshot=existing, rebind=True
+            )
         if parts and _inventory(existing.documents) == _inventory(documents.values()):
             # An explicit complete re-import can upgrade the policy for the
             # same bytes. Never erase reviews via relabeling or a partial retry.

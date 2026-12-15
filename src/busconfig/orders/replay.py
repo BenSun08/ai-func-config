@@ -2,6 +2,7 @@
 
 import re
 
+from busconfig.domain import behavior_evidence
 from busconfig.domain.contracts import ValueState, XlsxLocator
 from busconfig.domain.invariants import source_block_id
 from busconfig.domain.order_sources import issue, order_id
@@ -150,6 +151,7 @@ class NativeEvidence:
                 for key in ends:
                     self.subjects[key] = min(*ends, self.subjects.get(key, key))
         self.block_support = set()
+        self.domain_owners = set()
         if not self.intact:
             return
         blocked = set()
@@ -175,6 +177,10 @@ class NativeEvidence:
                     )
                     self.requirements[expected.requirement_id] = expected
         self.block_support.difference_update(blocked)
+        domain = context.behavior_domain
+        if domain and domain.evidence_ids:
+            clauses = tuple(item.clause for item in context.excerpts)
+            self.domain_owners = behavior_evidence.owners(context, clauses, self.subjects, domain)
 
     def _parse(self, c, b):
         if (c.template_id or "").startswith("mica."):

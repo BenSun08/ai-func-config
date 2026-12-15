@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 local rehearsal passed. EG-06 W1–10 ready for independent review. Resolve EG-01 D findings on 7259c16 and repeat the joint gate. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 local rehearsal passed. EG-01 D01–04 ready for independent review. Resolve EG-06 W11–14 on 0aefb36 and repeat the joint gate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -863,6 +863,60 @@ Every other field still matches the original after path relocation.
 All 92 tests passed together, including the mobile diagnostic.
 Next verify W1–10 independently and resolve EG-01's fresh review
 findings. The evaluation protocol remains unregistered.
+
+### EG-01 D01–04 · Device evidence and input generations
+
+**FIXED_AND_VERIFIED locally.** Independent review of `7259c16`
+reopened EG-01 for [four new cases](reviews/findings.md#eg-01--device-evidence-and-input-generations-on-7259c16).
+Reproduced six failures with seven controls on the old implementation
+and two failures alongside two controls using older unmarked uploads.
+The browser test failed with a real 409. Eight of thirteen device
+tests failed, including three successful signatures where the test
+required rejection. Added a failing version check. The isolated
+intake implementation first failed four of eight checks, then three
+of five additional cases and a reviewed alias case. Inspected its
+two files and tested all changes together on top of `0aefb36`.
+
+The [decision record](decisions.md#earlier-gate-audit--device-evidence-and-generation-upgrades--2026-12-15)
+explains scope and compatibility. Used a compiled and reloaded synthetic
+library, the actual local service, isolated PostgreSQL schemas and
+Chromium. Fixed two browser assertions that read a response body
+after navigation. Check the saved decision on success. An older
+control for the original latching mechanism also needed to allow the
+matching alternate configuration. A shell used a read-only variable
+after one successful test command. Repeated the remaining commands
+separately and checked each result.
+
+```sh
+uv run --offline --frozen pytest tests/browser/test_position_review.py -q --tb=short
+uv run --offline --frozen pytest tests/browser/test_typed_answers.py tests/browser/test_native_profiles_ui.py tests/integration/test_connection_reviews.py tests/integration/test_review_http.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_domain_evidence.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_link_policy_intake.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_condition_overlap.py tests/unit/test_source_behavior.py tests/unit/test_composition.py tests/integration/test_native_assignments.py tests/integration/test_published_bindings.py tests/integration/test_native_intent.py tests/integration/test_native_profiles.py tests/unit/test_behavior.py tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py tests/unit/test_candidate_validation.py tests/unit/test_order_validation.py tests/unit/test_planner.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_connection_reviews.py::test_identical_upload_can_refresh_a_retired_link_policy tests/integration/test_native_profiles_http.py::test_partial_replacement_preserves_pinned_layout_and_idempotency tests/integration/test_reader_upgrade.py tests/integration/test_http_api.py tests/integration/test_legacy_context.py tests/integration/test_workflow_consistency.py::test_same_inputs_do_not_clear_reviewed_facts tests/integration/test_workflow_consistency.py::test_rebind_does_not_displace_pending_clarification tests/integration/test_resume_clarification.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_manual_versions.py tests/integration/test_worker_versions.py tests/integration/test_source_behavior_http.py tests/integration/test_review_approval.py tests/integration/test_review_evidence.py -q --tb=short
+(cd $work/eg01-d-green && PYTHONPATH="$PWD/src:$PWD" "$repo"/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_review_c.py tests/test_review_policy_c.py tests/test_review_scope_c.py tests/test_review_prior_c.py -s)
+(cd $work/eg01-d-green && PYTHONPATH="$PWD/src:$PWD" "$repo"/.venv/bin/python -B $work/eg01-d-cross.py)
+node --input-type=module --check < src/busconfig/ui/assets/inputs.js
+uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+```
+
+The final focus checks passed for browser correction (1), domain
+support (14) and partial intake (14). Passed 53 related UI and review
+checks, 453 domain and pipeline checks, 42 intake and reader checks
+and 53 workflow and signature checks. All 17 additional
+probes passed. The four restarts read two signed and two unsigned
+records with their original hashes intact. A committed signature
+replayed exactly. A first signature on an obsolete report returned
+409. All four new runs stopped for review without a selection.
+The probe copy differs only in line wrapping in one Python file
+with the same parsed syntax tree. Artifact checks, JavaScript syntax,
+Ruff and whitespace checks passed.
+
+Next repeat independent EG-01 review. Resolve W11–14 from EG-06,
+then recheck the combined prerequisite changes before integration.
+No release validation or held-out case has run.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

@@ -445,7 +445,9 @@ records on restart (EG-03, T10/T13). Replay the corrected local commands
 sources and recheck the version policy (EG-06). Cover current switch
 exclusions, compiled binding lists, reviewed signal and sequence
 domains, equivalent resets and disputed constraint evidence in EG-01.
-Include workbook part identity, merged authoring fields and native
+Test input restrictions against each resolved device, typed count
+corrections in the browser and legacy partial uploads before a first
+run. Include workbook part identity, merged authoring fields and native
 dates in the EG-06 recheck. Retain old inputs, decisions and receipts,
 run the affected regressions and obtain independent review before local
 integration.

@@ -122,7 +122,16 @@ from its current-order span. Check the native row identity, assertion,
 template interpretation and resolved instance. A domain restriction cannot
 use a historical or conflicting block as support. A reviewed correction
 also removes contrary source values from the evidence available to
-restrict simultaneous actions. Joint and per-device
+restrict simultaneous actions. Apply the same rule before filtering a
+truth table or event trace. Every explicit input domain citation must
+belong to the resolved device, even within one function. A corrected
+value that differs from the original disqualifies the corresponding
+assertion and its block. Corroborating an unchanged value preserves
+its support. The limit is 128 cited references. An invalid citation
+produces `UNKNOWN` with reason `UNVERIFIED_DOMAIN_EVIDENCE`. Correct
+the domain or the cited source before verifying behavior. A manual
+check of a clause within the disputed scope cannot validate the scope.
+Joint and per-device
 results preserve the input evidence. An explicit binding outside the typed
 binding-list grammar remains a question. Model statements alone cannot
 satisfy a required check, earn preference credit or eliminate an alternative.

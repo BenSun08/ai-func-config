@@ -40,8 +40,8 @@ Drain still processes other work.
 
 The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
-comparator, five validator versions including the source-action check,
-link policy (`order-link-v2`),
+comparator, validator versions including the source-action check,
+link policy (`order-link-v2`), cited input domain policy (`domain-evidence-v1`),
 workbook package policy and value parser (`xlsx-package-v4/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
@@ -350,6 +350,16 @@ on an eligible report returns `REPORT_REPLAY_MISMATCH`. An ineligible
 report still returns `APPROVAL_BLOCKED`. Re-uploading all original
 roles for an upgrade is the exception to the equivalent inventory
 rule. Replaying the original upload key still returns the old receipt.
+
+The check for an implicitly retained role uses the previous input
+generation even before its first run, while a clarification is pending
+or after its working decision has become historical. A v1 source can
+require a new link policy because of a current connection or repeated
+resets. Sending only a replacement for that source still mixes the
+other retired files into the new generation. Resubmit the required
+files together. An explicit `replace_all=true` supplies an entire new
+inventory and discards omitted roles. An ordinary v1 generation can
+still add a role or introduce a supported extended layout.
 
 `GET /orders/{order_id}/imports/{import_id}` returns the immutable
 mapping preview, native completeness by role, issues and selection

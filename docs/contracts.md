@@ -1108,7 +1108,9 @@ projection as an assessed function. Review entries in the view are
 restricted to the requested function. The underlying proof is unchanged.
 Browser fact answers preserve JSON numeric types and integer precision
 on the wire, including array items. They use the comparison operator
-for ranges and sets of permitted values. See [session and evidence
+for ranges and sets of permitted values. A dimensionless integer count
+uses a bare JSON integer, including `positions` on Mica switches.
+Measured values still carry their declared units. See [session and evidence
 recovery](api.md#session-and-evidence-recovery).
 
 `transactions.clarification` reads the original CLARIFY event for
@@ -1132,14 +1134,17 @@ or more typed source actions it also binds `source-actions-v2`. For
 a versioned link ledger append `order-link-v2` after any action
 component. The required policy follows from the native layouts,
 explicit connection fields and reset count, including when a retired
-receipt omitted that policy. Supply
+receipt omitted that policy. For orders with a typed behavior and
+explicit input domain citations, finally append `domain-evidence-v1`.
+This also applies when the device has a single action. Supply
 the actual linked order for checkpoint, approval and display checks.
 The no-argument form identifies the base component set.
 `whole-order-v1` denotes the original tuple. Other tuples include a
 canonical digest. A mismatch disables new approval. The recorded
 verdict and existing approval remain unchanged. The worker always
 pins the source-action checker at admission, before it knows the
-number of requirements. It pins the link policy at admission as well.
+number of requirements. It also pins the link and domain evidence
+policies at admission.
 
 `DELETE /session` requires a cookie session. A valid Bearer header,
 including a mixed request, gets HTTP 403 `COOKIE_SESSION_REQUIRED`.

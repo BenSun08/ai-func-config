@@ -3,6 +3,7 @@
 from collections import Counter
 from time import monotonic
 
+from busconfig.domain import behavior_evidence
 from busconfig.domain.contracts import (
     BehaviorCheck,
     CoverageLink,
@@ -34,6 +35,8 @@ def report_version(order: LinkedOrder | None = None) -> str:
         components += (source_behavior.VERSION,)
     if order is not None and (policy := link_policy(order)):
         components += (policy,)
+    if behavior_evidence.applies(order):
+        components += (behavior_evidence.VERSION,)
     if components == _V1_COMPONENTS:
         return VERSION
     return f"{VERSION}/{canonical_hash(components)}"

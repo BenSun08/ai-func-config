@@ -187,6 +187,26 @@ two versions. Verdict CHANGES_REQUESTED.
 All five problems reproduced locally. The [repair record](../progress.md#eg-01-c0105--order-policies-and-effective-evidence)
 tracks verification and disposition.
 
+### EG-01 · Device evidence and input generations on 7259c16
+
+The independent reviewer of `a8ca331..7259c16` confirmed R1–R6
+and C01–05 as FIXED_AND_VERIFIED for the reported cases. They ran
+419 parser, linker, planner and validator tests, 44 live HTTP checks
+and two Chromium checks including inspection at two viewport sizes.
+New synthetic inputs produced the following confirmed findings.
+Verdict CHANGES_REQUESTED.
+
+| ID | Trigger, location and observed impact | Correction and regression |
+| --- | --- | --- |
+| D01 P2 | `ui/assets/inputs.js:126–133` wrapped an integer count in a quantity with unit `1`. The control in `ui/templates/answers.html:16` produced HTTP 409 at `orders/mica_v2.py:190–193`. Posting the integer 2 directly succeeded. | Send a JSON integer for a dimensionless exact count. Test invalid answers, a valid browser correction and actual approval in `test_position_review.py`. |
+| D02 P2 | `api/intake.py:251–262` used an optional working draft to infer an older generation's link policy. Before its first run, an unmarked v1 order with repeated resets or a connection mode retained roles in an HTTP 201 partial replacement. | Recheck the original retained generation outside the write transaction. Test replacement of the trigger itself, reviewed inputs, stale drafts, normal additions and whole replacements in `test_link_policy_intake.py`. |
+| D03 P1 | `validation/candidate.py:355–391` used one front device citation to restrict both devices, unlike the source comparison in `validation/source_behavior.py:74–87`. The rear light should turn on with A alone. The candidate implemented B alone. Inferring A implies B removed the one failing combination. A live signature persisted. | Require support for every cited reference on the resolved device. Test both block and assertion citations, the complete four rows, a shared function slot and the real approval boundary. |
+| D04 P1 | `orders/replay.py:147–177` and `validation/candidate.py:370–391` treated a superseded latching claim as support for a restriction after review corrected it to momentary. This enabled approval of the same incomplete behavior on a single device. | Exclude contradicted values and their blocks. Preserve an unchanged confirmation. `test_domain_evidence.py` covers D03 and D04, including a forged selection, bounded citations and version checks. |
+
+The [repair and history checks](../progress.md#eg-01-d0104--device-evidence-and-input-generations)
+record the integrating author's verification. The new version requires a
+fresh review of the feature.
+
 ### EG-06 · Visibility, worksheet inventory and native formulas
 
 Independent inspection of `8935b72..02c58ab` found new defects before

@@ -129,7 +129,9 @@ function typedFact(input, meta) {
       if (!Array.isArray(value) || value.length !== 2 || !value.every(Number.isFinite)) return fail();
     } else if (!Number.isFinite(value)) return fail();
     if (meta.type === "INTEGER" && /[.eE]/.test(text)) return fail();
-    return new FactLiteral(meta.unit
+    // A count such as physical positions is a bare integer in the native profile.
+    const count = meta.unit === "1" && meta.type === "INTEGER" && !range;
+    return new FactLiteral(meta.unit && !count
       ? '{"value":' + text + ',"unit":' + JSON.stringify(meta.unit) + "}" : text);
   }
   if (!Array.isArray(value)) return fail();

@@ -598,6 +598,12 @@ Represent supported behavior as typed conditions and transitions. The initial do
 
 Keep the source clause and its formalization together. Unsupported arithmetic, complex protocols, unspecified timing, or ambiguous priority produce a review requirement rather than a guessed AST.
 
+Bind explicit input-domain citations to the resolved device using its
+current, undisputed evidence. Apply that scope both to the comparison
+against a candidate and to independent checks between source actions.
+A contradictory correction retires the old value as supporting evidence.
+A confirmed repetition of the original value keeps its provenance.
+
 For Boolean combinational cases, enumerate valid input combinations and compare required/forbidden outputs. Default domain limit: 12 Boolean inputs per local check, or 4,096 combinations before domain restrictions. Larger cases require an explicit alternative checker or manual verification; do not label a truncated enumeration exhaustive.
 
 For stateful cases, use timestamped event traces: input changes, timer expiry, output changes, and reset events. Test boundaries immediately before, at, and after a specified threshold, with tolerance represented explicitly. A trace suite demonstrates behavior on those traces; it is not an exhaustive proof of an arbitrary state machine.

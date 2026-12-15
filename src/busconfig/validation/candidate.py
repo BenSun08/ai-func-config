@@ -368,13 +368,27 @@ def _behavior_checks(context, candidate, requirements, native, subject):
                 )
         return
     refs = {ref for r in requirements for ref in r.source_assertion_ids}
+    # An unsupported restriction can exclude the only failing case. Require
+    # a corrected domain before accepting a comparison within that scope.
+    if (
+        domain
+        and domain.evidence_ids
+        and (
+            subject not in native.domain_owners
+            or not set(domain.evidence_ids) <= native.support | native.block_support
+        )
+    ):
+        for req in requirements:
+            yield _scope_check(
+                candidate, req.requirement_id, "UNVERIFIED_DOMAIN_EVIDENCE", req, subject=subject
+            )
+        return
     if (
         not definition
         or not domain
         or not refs
         or not refs <= native.support
         or not set(definition.evidence_ids) <= candidate.definition_ids
-        or not set(domain.evidence_ids) <= native.support | native.block_support
     ):
         for req in requirements:
             yield _scope_check(

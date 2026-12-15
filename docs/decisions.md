@@ -1,5 +1,31 @@
 # Implementation decisions
 
+## Earlier gate audit · Device evidence and generation upgrades — 2026-12-15
+
+A restriction on a truth table can remove the only counterexample.
+For a lamp driven by B, a requirement to light on A fails at
+A=true, B=false. If a source confirms that A implies B for one lamp,
+it does not establish that condition for another. Use one citation
+check over the original ledger in the independent source comparison
+and over the verified function projection for candidate assessment.
+The latter also requires native replay of the cited blocks or
+assertions. Inspect each resolved device separately. Preserve the
+domain-free manual workflow. An explicitly unsupported restriction
+requires fresh evidence. Version that check on affected reports and
+pin it in every new job. Preserve previous reports and signatures.
+
+The switch profile represents physical positions as a count. Send a
+bare JSON integer for a dimensionless integer field. Keep the existing
+unit checks on measured quantities, including ranges. A Boolean, zero
+or an out-of-range integer cannot establish the position count.
+
+Link policy belongs to an input generation. On a partial upload of an
+unmarked v1 generation, recheck the retained original set before
+recording new evidence. This costs another bounded read outside the
+database write lock. The incoming source alone could have removed the
+very statement requiring an upgrade. An explicit complete replacement
+needs no implicit carry-forward or second read.
+
 ## Earlier gate audit · Workbook parts and authority — 2026-12-15
 
 The same synthetic cell appeared as `DIAL-B` in a spreadsheet viewer
