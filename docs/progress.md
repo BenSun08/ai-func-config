@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-03 R3–04 recheck pending. V1b/V6b/V7/V8 resolved, V9 open. Next preserve shared text, then EG-01/06 and EG-05. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | V9 recheck pending. R3–04 verified. Next line up client finalization with archive R5–06, then EG-01/06 and EG-05. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -300,6 +300,36 @@ No new live inference or business split acquisition was needed here.
 Artifact verification, uncached Ruff and diff checks passed. Pending
 independent R3/R4 recheck. Next prevent the shared-string decoder
 from silently changing effective review text (V9), then EG-01/06.
+
+### EG-02/04 · V9 shared text fidelity
+
+The original reviewer independently closed V1b, V6b, V7 and V8 on
+`671aed2`. V9 showed a difference between shared and inline strings.
+Compare native text at the shared-string index with the actual pinned
+decoder. Block an altered value only at a referencing cell, regardless
+of whether it is an identifier, a review state, a header or free text.
+Keep phonetic annotations outside that comparison.
+
+```sh
+PYTHONPATH=$PWD/src:$PWD uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest "$work"/egv9-probes/test_visibility_text_equivalence.py -q --tb=short
+PYTHONPATH=$PWD/src:$PWD uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest "$work"/egv9-probes/test_visibility_text_http.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_knowledge_visibility.py -k shared_strings_must -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_rules.py tests/unit/test_knowledge_compiler.py tests/integration/test_knowledge_release.py tests/unit/test_knowledge_visibility.py tests/integration/test_xlsx_parser.py -q --tb=short
+uv run --offline --frozen busconfig knowledge compile --input tests/fixtures/anchors/knowledge --output "$work"/egv9-reference --publish && (cd "$work"/egv9-reference && shasum -a 256 -c snapshot.sha256) && cmp "$work"/egv9-reference/snapshot.json docs/examples/mica-knowledge/snapshot.json && cmp "$work"/egv9-reference/issues.json docs/examples/mica-knowledge/issues.json && cmp "$work"/egv9-reference/snapshot.sha256 docs/examples/mica-knowledge/snapshot.sha256
+PYTHONPATH=$PWD/src:$PWD uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest "$work"/egv9-probes -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_workbook_policy.py tests/browser/test_knowledge_diagnostics.py tests/browser/test_knowledge_history.py tests/browser/test_workbook_policy_ui.py -q --tb=short
+```
+
+Before repair, the last two new reviewer modules in the six-module
+private suite reproduced five failures among 18 and three among six
+respectively. Five of six permanent checks failed. Afterward six
+focused and all 18 CLI/unit checks passed. Also passed 309 affected checks,
+91 reviewer probes (including the earlier two mixed-text observations)
+and 20 database/browser checks. Rebuilt snapshot, issue and digest
+files matched byte for byte. Uncached Ruff, format and diff checks
+passed. Independent recheck pending. At `0bd8171`, the independent
+model reviewer confirmed R3 and R4, and reported R5/R6 in connection
+cleanup and terminal timing. Correct the producer before EG-01/06.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

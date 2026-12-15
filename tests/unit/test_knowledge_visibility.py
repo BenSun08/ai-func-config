@@ -618,6 +618,44 @@ def test_raw_cell_cannot_silently_change_the_authored_value(bundle, case, title,
     )
 
 
+@pytest.mark.parametrize(
+    "address,native",
+    [
+        ("O2", ("x005F_CONFIRMED",)),
+        ("O2", ("CONx", "005F_FIRMED")),
+        ("O1", ("x005F_review_state",)),
+        ("P2", ("AMBERx005F_BETA",)),
+        ("P2", ("AMBER_x005F_BETA",)),
+        ("P2", ("AMBER_", "BETA")),
+    ],
+)
+def test_shared_strings_must_preserve_visible_header_status_and_reviewer(bundle, address, native):
+    from lxml import etree
+
+    with _native_sheet(bundle, "Rules") as (sheet, ns, parts):
+        cell = sheet.find(f".//{ns}c[@r='{address}']")
+        pool = etree.fromstring(parts["xl/sharedStrings.xml"])
+        unused = etree.SubElement(pool, ns + "si")
+        etree.SubElement(unused, ns + "t").text = "x005F_UNUSED"
+        cell.set("t", "s")
+        cell.find(ns + "v").text = str(len(pool))
+        value = etree.SubElement(pool, ns + "si")
+        for token in native:
+            part = value if len(native) == 1 else etree.SubElement(value, ns + "r")
+            etree.SubElement(part, ns + "t").text = token
+        annotation = etree.SubElement(value, ns + "rPh", sb="0", eb="1")
+        etree.SubElement(annotation, ns + "t").text = "x005F_ANNOTATION"
+        parts["xl/sharedStrings.xml"] = etree.tostring(pool)
+    if native == ("AMBER_", "BETA"):
+        result = compile_knowledge(_inputs(bundle), directory=bundle).validated_snapshot()
+        assert (
+            next(r for r in result.contents.rules.rules if r.rule_id == "ASSIST").reviewer
+            == "AMBER_BETA"
+        )
+    else:
+        _blocked(bundle, "Rules", address, "text")
+
+
 def test_nested_scalar_payload_cannot_hide_another_value(bundle):
     from lxml import etree
 

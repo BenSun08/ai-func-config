@@ -114,11 +114,20 @@ def _shared_markers(reader):
     if part is None:
         return {}
     with reader.archive.open(part.PartName[1:]) as stream:
-        return {
-            index: marker
-            for index, text in enumerate(_elements(stream, "si"))
-            if (marker := _text_marker(text))
-        }
+        markers = {}
+        for index, text in enumerate(_elements(stream, "si")):
+            marker = _text_marker(text)
+            if not marker:
+                # Compare visible text only. The pinned reader can strip characters
+                # even across run boundaries and change a review state or a name.
+                original = text.findtext(_NS + "t", "") + "".join(
+                    run.findtext(_NS + "t", "") for run in text.iterchildren(_NS + "r")
+                )
+                if index >= len(reader.shared_strings) or original != reader.shared_strings[index]:
+                    marker = "shared text changed during decoding"
+            if marker:
+                markers[index] = marker
+        return markers
 
 
 def _style_markers(reader):

@@ -61,7 +61,20 @@ database record for invalid input.
 | V7 confirmed P2 | `knowledge/compiler.py:171–174` and `knowledge/authoring.py:275–277` treated Rules!O1 as a valid literal header despite the spreadsheet error type. | Require a literal header before comparing names. Exercise formula, error and literal headers in all three tables and verify HTTP refusal. |
 | V8 suggestion P3 | `api/knowledge_issues.py:60–61` mentioned only formatting on an ambiguous cell. | Include safe hints on coordinates, values, headers and dimensions. Verify on an actual receipt. |
 
-Repaired after `a96d058`. Independent recheck pending.
+V1b, V6b, V7 and V8 **FIXED_AND_VERIFIED** on `671aed2`. All 67
+prior probes passed, plus 338 affected checks, 23 browser and
+PostgreSQL checks and byte comparison of all three clean outputs.
+A new finding required another correction.
+
+**V9 confirmed P2.** In `knowledge/authoring.py:110–121,317–321,361–367`
+the dependency removed `x005F_` from shared text. It turned
+`x005F_CONFIRMED` into a positive review, also across text runs,
+and changed a header and an author's name. The reviewer reproduced
+five differences in 18 native controls, including one complete escape
+of uncertain intent. Three of six HTTP probes succeeded in publishing
+the altered value. Compare visible shared text with the decoded value
+before accepting a reference. Test the three affected fields,
+unused entries and annotations. Independent recheck pending.
 
 ### EG-03 · Worker comparison evidence
 
