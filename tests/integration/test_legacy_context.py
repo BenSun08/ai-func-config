@@ -1,0 +1,221 @@
+"""Native input generations remain authoritative after installing the web workflow."""
+
+import json
+from datetime import date
+
+import pytest
+
+from busconfig.domain.contracts import InputDomain
+from busconfig.domain.serialization import canonical_hash
+from busconfig.persistence.evidence import input_snapshot
+from busconfig.persistence.records import Mutation
+from busconfig.pipeline import run_pipeline
+from busconfig.review.service import approve_decision
+from tests.http_cases import upload_items
+from tests.integration.test_resume_clarification import offline
+from tests.integration.test_review_approval import request
+from tests.integration.test_review_evidence import manual_case
+from tests.review_cases import start_order
+
+ORDER = "/orders/DRAFT"
+
+
+def restore(site, review_bundle, name):
+    repo = site.runner.repo
+    item = repo.snapshot("DRAFT", repo.state("DRAFT").input_generation)
+    for doc in item.documents:
+        data = (review_bundle / "orders" / name / doc.original_path).read_bytes()
+        assert site.runner.store.put(data) == doc.byte_hash
+
+
+def native_update(site, release, review_bundle, name, before, after):
+    repo = site.runner.repo
+    repo.install(release)
+    repo.create(input_snapshot("DRAFT", 0, before), "editor", "native")
+    change = Mutation(
+        order_id="DRAFT",
+        actor="editor",
+        key="context",
+        action="CONTEXT",
+        expected_revision_id=None,
+        expected_generation=0,
+        reason="Revised order context",
+        inputs={"signal_ids": after.context.signal_ids, "rule_scope": after.context.rule_scope},
+    )
+    item = input_snapshot("DRAFT", 1, after)
+    repo.advance(change, item)
+    restore(site, review_bundle, name)
+    return item
+
+
+def associate_and_run(site, release, item):
+    generation = item.input_generation
+    gen = dict(
+        expected_generation=generation,
+        expected_decision_revision_id=None,
+        knowledge_snapshot_id=release.snapshot_id,
+    )
+    change = site.post(ORDER + "/context", "bind", {**gen, "reason": "Associate library only"})
+    assert change["input_generation"] == generation + 1
+    assert canonical_hash(site.runner.repo.snapshot("DRAFT", generation)) == canonical_hash(item)
+    run = site.post(ORDER + "/runs", "run", {**gen, "expected_generation": generation + 1}, 202)
+    result = site.drain(run["run_id"])
+    assert result["result_revision_id"] and result["error_code"] is None, result["status"]
+    return result["result_revision_id"]
+
+
+@pytest.mark.parametrize("add", [True, False], ids=["added", "removed"])
+def test_signal_inventory_tracks_latest_input(site, release, review_case, review_bundle, add):
+    raw = review_case("review-manual")
+    active = manual_case(review_case, review_bundle)
+    before, after = (raw, active) if add else (active, raw)
+    item = native_update(site, release, review_bundle, "review-manual", before, after)
+    original = site.get(ORDER)
+    rev = associate_and_run(site, release, item)
+    order = site.runner.repo.evidence(rev).order
+    assert original["signal_ids"] == list(after.context.signal_ids)
+    assert order.context.signal_ids == after.context.signal_ids
+    receipt = site.get(ORDER + "/imports/IN-2")
+    assert receipt["requirement_count"] == len(order.requirements) == (2 if add else 1)
+    assert order.requirements == after.requirements
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"rule_scope": "unreviewed"},
+        {"rule_as_of": date(2025, 1, 1)},
+        {"rule_scope": None, "rule_as_of": None},
+    ],
+    ids=["scope", "date", "unspecified"],
+)
+def test_association_cannot_make_unverified_inputs_approvable(
+    site, release, review_case, review_bundle, update
+):
+    before = review_case("complete")
+    context = before.context.model_copy(update=update)
+    after = before.model_copy(update={"context": context})
+    item = native_update(site, release, review_bundle, "complete", before, after)
+    draft = run_pipeline(after, release, decision_revision_id="BEFORE", input_generation=1)
+    assert not draft.validation.approval_eligible
+    assert "UNVERIFIED_ORDER_SCOPE" in {i.code for i in draft.validation.issues}
+    rev = associate_and_run(site, release, item)
+    summary = site.get("/decisions/" + rev)
+    assert not summary["can_approve"]
+    assert "UNVERIFIED_ORDER_SCOPE" in {i["code"] for i in summary["report"]["issues"]}
+    assert site.runner.repo.evidence(rev).order.context == context
+    body = dict(
+        reason="Attempt approval",
+        expected_generation=2,
+        payload_hash=summary["payload_hash"],
+        validation_hash=summary["validation_hash"],
+    )
+    denial = site.post(f"/decisions/{rev}/approvals", "sign", body, 409)
+    assert denial["code"] == "APPROVAL_BLOCKED"
+    assert not site.get(ORDER)["current_approval"]
+
+
+def test_replacement_and_rebind_keep_material_context(site, release, review_case, review_bundle):
+    before = review_case("review-manual")
+    baseline = input_snapshot("REFERENCE", 0, review_case("E01"))
+    update = dict(
+        signal_ids=("LAMP",),
+        rule_scope="unreviewed",
+        language_profile=None,
+        behavior_domain=InputDomain(values={"LAMP": (False, True)}),
+        baselines=(baseline,),
+    )
+    after = before.model_copy(update={"context": before.context.model_copy(update=update)})
+    native_update(site, release, review_bundle, "review-manual", before, after)
+    form = upload_items(review_bundle, "complete", generation=1)
+    meta = json.loads(form["data"]["metadata"])
+    form["data"]["metadata"] = json.dumps({**meta, "replace_all": True})
+    site.request("POST", ORDER + "/documents", 201, key="new", **form)
+    repo = site.runner.repo
+    item = repo.snapshot("DRAFT", 2)
+    assert item.snapshot_id != before.order_snapshot_id
+    assert item.context["signal_ids"] == ("LAMP",)
+    rev = associate_and_run(site, release, item)
+    context = repo.evidence(rev).order.context
+    for key, value in update.items():
+        assert getattr(context, key) == value
+    assert context.order_snapshot_id == item.snapshot_id
+    assert context.catalog_function_ids == release.function_ids
+    assert not site.get("/decisions/" + rev)["can_approve"]
+
+
+@pytest.mark.parametrize("pending", [False, True], ids=["approved", "pending"])
+def test_native_decision_pin_prevents_destructive_noop(
+    db, site, release, review_case, review_bundle, monkeypatch, pending
+):
+    name = "review-missing" if pending else "complete"
+    repo, base = start_order(db, release, review_case(name))
+    restore(site, review_bundle, name)
+    rev = base.decision_revision_id
+    if pending:
+        details = site.get(f"/decisions/{rev}/functions/F-TAG")
+        field = next(f for f in details["facts"] if f["property"] == "Socket")
+        correction = dict(
+            kind="fact",
+            fact_id=field["fact_id"],
+            value="slate",
+            basis="Documented label",
+            reason="Verified fitting",
+            expected_generation=0,
+            expected_decision_revision_id=rev,
+        )
+        with monkeypatch.context() as patch:
+            patch.setattr("busconfig.review.service.run_pipeline", offline)
+            saved = site.post(ORDER + "/clarifications", "lost", correction, 503)
+            assert saved["code"] == "STORAGE_UNAVAILABLE"
+    else:
+        approval = approve_decision(request(repo, base), repo)
+    events = repo.events("DRAFT")
+    state = site.get(ORDER)
+    expected = dict(expected_generation=int(pending), expected_decision_revision_id=rev)
+    command = dict(**expected, knowledge_snapshot_id=release.snapshot_id, reason="Same release")
+    assert site.post(ORDER + "/context", "same", command, 409)["code"] == "UNCHANGED_INPUT"
+    assert site.get(ORDER) == state
+    assert state["knowledge_snapshot_id"] == release.snapshot_id and state["import_id"] is None
+    assert repo.events("DRAFT") == events
+    if pending:
+        key = state["pending_clarification"]["resume_key"]
+        resumed = site.post(ORDER + "/clarifications/resume", key, expected)
+        assert resumed["decision_revision_id"] != rev
+    else:
+        assert repo.current_approval("DRAFT") == approval
+
+
+@pytest.mark.parametrize("failure", ["registry", "missing-pin", "invalid-context"])
+def test_library_only_change_cannot_replace_unreplayable_evidence(
+    site, release, review_case, review_bundle, failure
+):
+    order = review_case("complete")
+    if failure == "registry":
+        registry = order.registry
+        first, *rest = registry.aliases
+        alias = first.model_copy(update={"reviewer": "another-reviewer"})
+        different = registry.model_copy(update={"aliases": (alias, *rest)})
+        order = order.model_copy(update={"registry": different})
+        draft = run_pipeline(order, release, decision_revision_id="BEFORE")
+        assert "UNVERIFIED_ORDER_SCOPE" in {i.code for i in draft.validation.issues}
+    item = input_snapshot("DRAFT", 0, order)
+    if failure != "registry":
+        context = dict(item.context)
+        context.pop("linked_order_v1" if failure == "missing-pin" else "rule_as_of")
+        item = item.model_copy(update={"context": context})
+    repo = site.runner.repo
+    repo.install(release)
+    repo.create(item, "initial", "create")
+    restore(site, review_bundle, "complete")
+    before = repo.events("DRAFT")
+    command = dict(
+        expected_generation=0,
+        expected_decision_revision_id=None,
+        knowledge_snapshot_id=release.snapshot_id,
+        reason="Only associate knowledge",
+    )
+    result = site.post(ORDER + "/context", "bind", command, 409)
+    assert result["code"] == "UNSUPPORTED_ORDER_CONTEXT"
+    assert repo.events("DRAFT") == before
+    assert repo.state("DRAFT").input_generation == 0

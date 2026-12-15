@@ -3,13 +3,13 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from busconfig.domain.contracts import ArchiveLimits
+from busconfig.domain.contracts import ArchiveLimits, OrderContext
 from busconfig.domain.decisions import decision_from_plan
 from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.file_guard import ArchiveGuardError
 from busconfig.ingest.xlsx_parser import check_stored_workbook
-from busconfig.orders.native import inspect_order_sources
+from busconfig.orders.native import inspect_order_sources, link_order_receipts
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict
 from busconfig.pipeline import Draft
@@ -22,7 +22,31 @@ from busconfig.workflow import jobs
 from busconfig.workflow.records import STAGES, Checkpoint
 
 
-def inspect_documents(store, documents, knowledge, *, signal_ids=(), review=None, incoming=None):
+def _prior_context(snapshot):
+    context = dict(snapshot.context)
+    if "linked_order_v1" not in context:
+        # Only a new, empty order may start with native profile defaults.
+        if (
+            snapshot.input_generation
+            or snapshot.documents
+            or set(context) - {"label", "signal_ids", "knowledge_snapshot_id"}
+        ):
+            raise Conflict("UNSUPPORTED_ORDER_CONTEXT")
+        return None
+    context.pop("linked_order_v1")
+    try:
+        prior = OrderContext.model_validate_json(canonical_json(context))
+    except ValueError:
+        raise Conflict("UNSUPPORTED_ORDER_CONTEXT") from None
+    if prior.order_snapshot_id != snapshot.snapshot_id:
+        raise Conflict("INPUT_MISMATCH")
+    return prior
+
+
+def inspect_documents(
+    store, documents, knowledge, *, snapshot, review=None, incoming=None, rebind=False
+):
+    prior = _prior_context(snapshot)
     # File labels are provenance, never filesystem destinations.
     names = {source.role: source.original_path for source in documents}
     with TemporaryDirectory(dir=store.root) as temp:
@@ -34,13 +58,27 @@ def inspect_documents(store, documents, knowledge, *, signal_ids=(), review=None
             path = Path(temp) / f"{i}.xlsx"
             path.write_bytes(data)
             native.append(source.model_copy(update={"original_path": str(path)}))
-        return inspect_order_sources(
+        linked, receipts = inspect_order_sources(
             native,
             knowledge,
-            signal_ids=tuple(signal_ids),
+            signal_ids=() if prior else tuple(snapshot.context.get("signal_ids", ())),
+            prior_context=prior,
             review=review,
             display_names=names,
         )
+    if rebind:
+        # A release-only change must first reproduce the existing source ledger,
+        # including the reviewed alias registry and any accepted corrections.
+        if prior is None:
+            raise Conflict("UNSUPPORTED_ORDER_CONTEXT")
+        original = linked.context.model_copy(
+            update={"catalog_function_ids": prior.catalog_function_ids, "review": prior.review}
+        )
+        replay = link_order_receipts(receipts, original)
+        recorded = input_snapshot(snapshot.order_id, snapshot.input_generation, replay)
+        if canonical_json(recorded) != canonical_json(snapshot):
+            raise Conflict("UNSUPPORTED_ORDER_CONTEXT")
+    return linked, receipts
 
 
 def _ingest(repo, store, attempt, knowledge):
@@ -61,7 +99,7 @@ def _ingest(repo, store, attempt, knowledge):
         store,
         item.documents,
         knowledge,
-        signal_ids=item.context.get("signal_ids", ()),
+        snapshot=item,
         review=review,
     )
     actual = input_snapshot(request.order_id, generation, linked)

@@ -30,6 +30,7 @@ const explanations = {
   INELIGIBLE_SELECTION: "配置尚未通过必要检查，请先补充证据。",
   SELECTION_CONFLICT: "变更不符合全单约束，请检查相关功能和规则。",
   REPLACEMENT_REQUIRED: "业务版本变更时，请一并更新全部资料。",
+  UNSUPPORTED_ORDER_CONTEXT: "无法按原有规则和审核记录还原本次资料。请联系管理员核对历史版本。",
   UNCHANGED_INPUT: "资料和关联知识库未变化，已保留当前审核记录。",
   KNOWLEDGE_CONTENT_CONFLICT: "此版本未通过当前校验。请返回版本列表，核对原始文件并重新导入。已保留发布依据。",
   IDENTITY_CONFLICT: "标识与既有内容冲突，请核对标识和版本。",

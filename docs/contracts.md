@@ -877,9 +877,16 @@ original Mica loader behavior. See [worker operation](api.md).
 
 ### Mapping and knowledge intake
 
-`inspect_order_sources` accepts the same arguments as
-`read_order_sources` and returns the linked order and original tuple
-of native parse receipts. Separate selection sources remain scoped in
+`inspect_order_sources` accepts the arguments of
+`read_order_sources` and an optional server-derived `prior_context`.
+With this argument the active signals, rule scope, effective date,
+language profile, behavior domain and baselines come from that typed
+context. A second nonempty signal inventory is invalid. Parse document
+identities and selection sources anew. The worker supplies a separately
+verified review. Return the linked order and native parse receipts.
+`link_order_receipts` allows a release change to replay the old ledger
+from the same parse with its previous catalog and accepted evidence
+before the service persists any new inputs. Separate selection sources remain scoped in
 the order context. `input_snapshot` and the canonical source digest
 bind the order ledger. A web upload or context event adds its command
 fingerprint, mapping object digest, affected functions and explicit

@@ -163,8 +163,11 @@ def inspect_order_sources(
     signal_ids: tuple[str, ...] = (),
     review: ReviewState | None = None,
     display_names: dict[str, str] | None = None,
+    prior_context: OrderContext | None = None,
 ) -> tuple[LinkedOrder, tuple[ParseResult, ...]]:
     """Retain the native parsing receipts used to build the linked ledger."""
+    if prior_context is not None and signal_ids:
+        raise ValueError("Prior context already specifies the active signal inventory")
     roles = {d.role for d in sources}
     revisions = {d.business_revision for d in sources if d.role in _COLUMNS}
     if (
@@ -185,22 +188,32 @@ def inspect_order_sources(
     context = OrderContext(
         order_snapshot_id=snapshot,
         catalog_function_ids=knowledge.function_ids,
-        signal_ids=signal_ids,
+        signal_ids=prior_context.signal_ids if prior_context else signal_ids,
         review=review,
-        language_profile="mica-v1",
-        rule_scope="mica",
-        rule_as_of=RULE_AS_OF,
+        language_profile=prior_context.language_profile if prior_context else "mica-v1",
+        rule_scope=prior_context.rule_scope if prior_context else "mica",
+        rule_as_of=prior_context.rule_as_of if prior_context else RULE_AS_OF,
+        baselines=prior_context.baselines if prior_context else (),
+        behavior_domain=prior_context.behavior_domain if prior_context else None,
         selection_sources=tuple(decisions),
     )
-    order = interpret_order(parsed, context)
-    issues = [*order.issues, *decision_issues(snapshot, decisions)]
+    return link_order_receipts(parsed, context), tuple(parsed)
+
+
+def link_order_receipts(parsed: Sequence[ParseResult], context: OrderContext) -> LinkedOrder:
+    """Apply a pinned context to parsed bytes without opening a workbook a second time."""
+    order = interpret_order(list(parsed), context)
+    issues = [
+        *order.issues,
+        *decision_issues(context.order_snapshot_id, context.selection_sources),
+    ]
     order = order.model_copy(
         update={
             "issues": tuple(issues),
             "unresolved_items": tuple(i.issue_id for i in issues if i.severity == "BLOCKING"),
         }
     )
-    return resolve_links(order, reviewed_aliases()), tuple(parsed)
+    return resolve_links(order, reviewed_aliases())
 
 
 def _inventory(directory):

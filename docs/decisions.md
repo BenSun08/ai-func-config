@@ -1,5 +1,31 @@
 # Implementation decisions
 
+## T13 review · Keep active inputs across a knowledge change — 2026-12-15
+
+An order's initial label is useful across generations. Its initial
+signals can be wrong after an explicit addition or removal. Read
+material facts from the current snapshot, including absent values.
+A new empty order uses the supplied signal inventory and the native
+Mica defaults. A retained order keeps the active scope, date, profile,
+baselines, behavior domain and signals. Replacement workbooks determine
+document and selection identities. A changed release determines the
+catalog. A genuine change starts a new review lineage.
+
+Before changing only the release, reconstruct the old ledger from the
+same parse receipts with its prior catalog and review. Compare the
+complete input snapshot. The digest includes the alias registry, so a
+different interpretation cannot silently certify earlier inputs. An
+unsupported context requires explicit investigation. Do not invent a
+new input generation to repair missing provenance.
+
+The presence of a web mapping and the identity of a bound release are
+separate facts. A generation-matched decision identifies its release
+even without a mapping. A pending answer inherits that identity only
+from its exact parent in the immediately preceding generation. An older
+decision after upload has no such authority. Use one projection for the
+mutation guard and order display. Rebinding the same release preserves
+the current signature or resumable answer.
+
 ## T13 review · Read without competing for the next lease — 2026-12-15
 
 A short shared lock is enough for a worker using SKIP LOCKED to miss

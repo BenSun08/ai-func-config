@@ -34,24 +34,17 @@ def order_view(repo, order_id):
     with repo.history() as h:
         c = h.connection
         root = tx.state(c, order_id)
-        initial, pin, source = current_source(c, order_id, root.input_generation)
+        source = current_source(c, root)
         snapshot = h.snapshot(order_id, root.input_generation)
         active = approvals.current(c, order_id)
-        current = c.execute(
-            """SELECT id FROM decision_revision WHERE id=%s
-                AND order_id=%s AND input_generation=%s""",
-            (root.working_revision_id, order_id, root.input_generation),
-        ).fetchone()
         pending = None
-        if root.working_revision_id and not current:
-            change = tx.clarification(c, order_id, root.input_generation)
-            if change and change.expected_revision_id == root.working_revision_id:
-                pending = dict(
-                    actor=change.actor,
-                    reason=change.reason,
-                    inputs=dict(change.inputs),
-                    resume_key=canonical_hash(change),
-                )
+        if change := source.pending:
+            pending = dict(
+                actor=change.actor,
+                reason=change.reason,
+                inputs=dict(change.inputs),
+                resume_key=canonical_hash(change),
+            )
         runs = c.execute(
             """SELECT id AS run_id,stage,status,input_generation,result_revision_id,
             changed_at,error_code,unresolved_count,search_limits,model_failures,stale_responses
@@ -71,13 +64,15 @@ def order_view(repo, order_id):
             **asdict(root),
             "current_approval": active,
             "pending_clarification": pending,
-            "current_revision_id": current["id"] if current else None,
+            "current_revision_id": source.current_revision_id,
             "revisions": revisions,
-            "label": initial.get("label"),
-            "signal_ids": initial.get("signal_ids", ()),
-            "knowledge_snapshot_id": pin,
+            "label": source.label,
+            "signal_ids": snapshot.context.get("signal_ids", ()),
+            "knowledge_snapshot_id": source.pin,
             "snapshot_id": snapshot.snapshot_id,
-            "import_id": f"IN-{source}" if source is not None else None,
+            "import_id": f"IN-{source.receipt_generation}"
+            if source.receipt_generation is not None
+            else None,
             "documents": snapshot.documents,
             "runs": runs,
             "exports": exports.history(c, order_id),

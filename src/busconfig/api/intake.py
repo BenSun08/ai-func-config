@@ -1,6 +1,7 @@
 """Make the same source inventory visible at import and on worker re-entry."""
 
 import json
+from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import APIRouter, Request
@@ -53,23 +54,53 @@ class Rebind(Expected):
     reason: Nonblank
 
 
-def current_source(c, order, gen):
+@dataclass(frozen=True)
+class CurrentSource:
+    label: str | None
+    pin: str | None
+    receipt_generation: int | None
+    current_revision_id: str | None
+    pending: Mutation | None
+
+
+def current_source(c, root):
+    """Resolve the same release and generation for the UI and mutation preconditions."""
+    order, generation = root.order_id, root.input_generation
     initial = tx.snapshot(c, order, 0).context
     row = c.execute(
         """SELECT * FROM change_event WHERE order_id=%s AND input_generation<=%s
         AND action IN ('UPLOAD','CONTEXT') ORDER BY sequence DESC LIMIT 1""",
-        (order, gen),
+        (order, generation),
     ).fetchone()
-    if row:
-        change = tx.event(row)
-        # A pre-web upload can advance the input without a mapping receipt.
-        inputs = change.request.inputs
-        return (
-            initial,
-            inputs.get("knowledge_snapshot_id"),
-            (change.generation if inputs.get("preview") else None),
+    change = tx.event(row) if row else None
+    inputs = change.request.inputs if change else initial
+    receipt = change.generation if change and inputs.get("preview") else None
+    pin = inputs.get("knowledge_snapshot_id")
+    current = pending = None
+    if parent := root.working_revision_id:
+        decision = tx.require(
+            c.execute(
+                """SELECT input_generation,knowledge_snapshot_id FROM decision_revision
+                   WHERE id=%s AND order_id=%s""",
+                (parent, order),
+            )
         )
-    return initial, initial.get("knowledge_snapshot_id"), None
+        prior = decision["input_generation"]
+        if prior == generation:
+            current = parent
+        elif prior + 1 == generation:
+            answer = tx.clarification(c, order, generation)
+            if (
+                answer
+                and answer.expected_revision_id == parent
+                and answer.expected_generation == prior
+            ):
+                pending = answer
+        # Native decisions can predate web receipts. Never carry a stale decision's
+        # release across an intervening upload or a new context.
+        if current or pending:
+            pin = decision["knowledge_snapshot_id"]
+    return CurrentSource(initial.get("label"), pin, receipt, current, pending)
 
 
 def _documents(existing, command, parts):
@@ -163,9 +194,10 @@ def _store(runner, order, actor, key, command, parts):
     with runner.repo.history() as h:
         if prior := _prior(h, base, action, fingerprint):
             return prior
-        tx.check_expected(base, tx.state(h.connection, order))
+        root = tx.state(h.connection, order)
+        tx.check_expected(base, root)
         existing = h.snapshot(order, generation)
-        initial, pin, _ = current_source(h.connection, order, generation)
+        pin = current_source(h.connection, root).pin
         if not parts:
             if pin == command.knowledge_snapshot_id:
                 raise Conflict("UNCHANGED_INPUT")
@@ -187,8 +219,9 @@ def _store(runner, order, actor, key, command, parts):
             runner.store,
             tuple(documents.values()),
             knowledge,
-            signal_ids=initial.get("signal_ids", ()),
+            snapshot=existing,
             incoming=incoming,
+            rebind=not parts,
         )
         snapshot = input_snapshot(order, generation + 1, linked)
     for data in incoming.values():

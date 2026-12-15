@@ -784,3 +784,21 @@ on S03 now distinguishes a viewer from an operator with existing files.
 **U18 and S05 · FIXED_AND_VERIFIED** in the focused regressions. The
 full review also found F08–10 in native order context handling. These
 block integration pending repair and independent re-review.
+
+## T13 · Active source context after upgrade
+
+The following issues were confirmed in the cumulative review of
+`df14b70`. The independent two-process reproduction created native
+inputs under 001–003 and served them under 004–006. A separate local
+probe extended the scope check to the reviewed registry.
+
+| Finding and affected location | Reproduction and effect | Change and regression |
+|---|---|---|
+| F08 · P2 · `api/intake.py:56,186`, `api/runs.py:77` | Add BUTTON and LAMP after creation. Reading or rebinding reverted to an empty inventory, losing a requirement. Removing the signals had the reverse effect. | Read and rebuild from the active snapshot. Test both directions, receipt counts, linked requirements, replacement and a control. |
+| F09 · P1 · `api/intake.py:186`, `orders/native.py:185` | Change scope or date, then associate knowledge. Mica defaults replaced the active values, removed UNVERIFIED_ORDER_SCOPE and allowed an actual first signature. | Retain typed scope, effective date, profile, domain and baselines through intake and worker replay. Exercise both variants and an unspecified pair through HTTP approval refusal. |
+| F10 · P2 · `api/intake.py:168`, `ui/templates/sources.html:83` | A native decision without a web receipt offered its current release as a change. An editor could invalidate a signature or strand a saved answer. | Resolve the pin from the current decision or the exact pending parent. Test 409, unchanged audit, successful resume, deliberate rerun and stale-parent isolation. |
+| S06 · P2 · `workflow/stages.py` and `orders/native.py` | An order with a different alias reviewer was blocked by the original validator. The first scope repair still accepted a release-only change and rebuilt links with the installed registry. | Verify the previous ledger before writing. Test an altered registry, missing ledger pin and incomplete scope. Require 409 with no new generation or event. |
+
+**F08–10 and S06 · FIXED_AND_VERIFIED** in the local HTTP, real database
+and Chrome checks. Re-review the fixes and the cumulative feature before
+integration.

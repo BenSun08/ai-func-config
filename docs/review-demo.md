@@ -128,9 +128,13 @@ See [database setup](database.md) for stopping the local database.
   keep the existing record and issue a new version for changed content.
 - **已登记的原件** lists recorded source identities when an earlier
   order lacks a web receipt or its mapping cannot be read. Check document
-  fingerprints. Restore damaged receipts from backup. For older inputs,
-  an editor can associate a release or upload changed workbooks. Inspect
-  the resulting mapping before the next run.
+  fingerprints. Restore damaged receipts from backup. A native order
+  may already show its current release without a web receipt. After
+  restoring originals, use **开始运行** only to request a new decision.
+  Reassociating the same knowledge is unnecessary and returns a conflict.
+  For an unbound order, associate a release and inspect the new mapping.
+  If the old evidence cannot be reproduced, keep the order unchanged
+  and have the operator check the original reader and reviewed aliases.
 - If another validation supersedes an approved report, use
   **重新生成决策** to produce a new decision before seeking approval.
   Prior approvals and their pinned exports remain historical. If the
@@ -139,7 +143,8 @@ See [database setup](database.md) for stopping the local database.
   generate a fresh decision.
 - Open a completed run, then change the decision in a second tab.
   Reload the run. **历史运行** identifies its older result even if
-  the two decisions share an input generation. Use **当前订单** for
+  the two decisions share an input generation. Earlier failed jobs
+  also carry this label after a retry. Use **当前订单** for
   the live view. An excluded function shows its own source rows.
 - Enter a reason and lose the login session before preview. Sign in
   again with the same identity in a separate tab. Return and use

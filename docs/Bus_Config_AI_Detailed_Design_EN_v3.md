@@ -821,6 +821,8 @@ Expensive model calls and long validation runs happen outside that short transac
 
 Updating a required function from configuration A to B is a replacement in a new revision, not an append. A failed replacement leaves the previous revision intact. An approval cannot survive a changed decision payload.
 
+A release change preserves the active signal inventory, effective date, rule scope, profile, behavior domain and baselines. Reproduce the existing ledger from the same native evidence before accepting a release-only change. A current decision or the exact parent of an interrupted clarification records its release independently of a web mapping receipt. Reassociating that release makes no change. A historical decision superseded by another upload cannot establish this binding.
+
 ### 14.4 Idempotency and crash recovery
 
 API mutation keys are scoped by order and action. Repeating the same key and payload returns the recorded result; reusing the key with a different payload returns a conflict. Workers use stage keys built from snapshot/revision, stage, and implementation versions.

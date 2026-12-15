@@ -289,6 +289,22 @@ inventory is also available if a mapping object is missing or damaged.
 Restore the object before trusting the mapping. The import endpoint
 continues to report HTTP 503 or 409 in those cases.
 
+The label comes from creation. Signals, including an empty inventory,
+come from the active generation. A native decision on that generation
+supplies its knowledge ID even if it predates the web application. An
+interrupted correction uses the exact working parent of that change.
+An unrelated historical decision cannot supply a new generation's ID.
+Rebinding the current version returns the same `UNCHANGED_INPUT`
+conflict for native and web orders.
+
+An upload or library association retains the current rule scope and
+date, profile, baseline snapshots, signal inventory and behavior
+domain. A release-only change also reproduces the old ledger before
+writing. An unsupported prior context or a non-reproducible ledger
+returns HTTP 409 `UNSUPPORTED_ORDER_CONTEXT`. Check the original
+reader version, order inputs and reviewed aliases. Keep the existing
+history until the discrepancy is resolved.
+
 A user can inspect an import before choosing knowledge. In that case
 `POST /orders/{order_id}/context` with the expected generation and
 working decision, desired `knowledge_snapshot_id` and `reason` is

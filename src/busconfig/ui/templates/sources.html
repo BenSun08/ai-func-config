@@ -48,7 +48,8 @@
     <p class="note">资料映射暂不可用。请联系管理员恢复导入回执后刷新页面。</p>
   {% else %}
     <p class="note">这批资料没有网页导入回执。请先核对文件指纹，确认原件已存入本地资料库。
-    {% if editor %}可关联知识库以重新检查，或在资料变更后更新工作簿。
+    {% if editor and order.knowledge_snapshot_id %}请核对已关联的知识版本。原件齐全后可重新运行。
+    {% elif editor %}可关联知识库以重新检查，或在资料变更后更新工作簿。
     {% else %}请联系资料编辑员或审核员核对。{% endif %}</p>
   {% endif %}
   {% for doc in existing %}{{ document(doc) }}{% endfor %}
@@ -82,7 +83,7 @@
 {% if order.signal_ids %}<p>可用信号　{{ order.signal_ids|join(" · ") }}</p>{% endif %}
 {% if editor %}
   <form method="post" data-operation="start" data-snapshot="{{ order.knowledge_snapshot_id or '' }}">
-    <button {% if pending or not receipt or not order.knowledge_snapshot_id %}disabled{% endif %}>开始运行</button>
+    <button {% if pending or not existing or (order.import_id and not receipt) or not order.knowledge_snapshot_id %}disabled{% endif %}>开始运行</button>
   </form>
   {% set alternatives = releases|rejectattr('snapshot_id','equalto',order.knowledge_snapshot_id)|list %}
   {% if existing and alternatives %}

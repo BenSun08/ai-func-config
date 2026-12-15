@@ -83,9 +83,12 @@ class Session:
 
 @contextmanager
 def with_server(session):
+    # A worker drain may take about as long as Uvicorn's 5 s idle limit.
+    # Retire idle test connections first. Never replay a request on error.
+    limits = httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=2)
     with (
         local_server(session.app) as url,
-        httpx.Client(base_url=url, timeout=45, trust_env=False) as client,
+        httpx.Client(base_url=url, timeout=45, trust_env=False, limits=limits) as client,
     ):
         session.client = client
         session.url = url

@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | IN_REVIEW | U18 and S05 repaired. Native signal, scope and approval protections F08–10 pending. |
+| M3 | T13 application after T10–T12 | IN_REVIEW | F08–10 and S06 repaired. Recheck migration, independent review and regression. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1934,6 +1934,49 @@ The same-generation retry also failed in a separate archive on `df14b70`.
 Replayed those three together against the repair, 3 passed in 28.51 s.
 The unchanged primary suite passed all six in 93.34 s. Local main remains `fac20a2`. Next
 resolve F08–10 and recheck the complete application before integration.
+
+### T13 · Preserve the current generation through release changes
+
+Local branch `codex/t13-durable-review-app` at `e32e282` before this
+repair. Reproduced the independent findings in
+`tests/integration/test_legacy_context.py` using fresh PostgreSQL
+schemas, HTTP and private synthetic originals. All eight initial
+checks failed. The first signal checks expected an eligible run on
+material that requires review. Corrected the fixture assertions to
+require a real decision and no worker error. Both directions then
+failed on the wrong signal inventory. Chrome offered the same release
+as a new binding. Domain scope, date and absent scope all became
+approvable at first. Same-version associations returned 200 and
+advanced the generation. After repairing the source projection and
+worker replay, those ten checks passed in 80.32 s, including the
+existing recovery path with a superseded decision.
+
+```bash
+pytest tests/integration/test_legacy_context.py -q --tb=short
+pytest tests/integration/test_legacy_context.py::test_signal_inventory_tracks_latest_input tests/browser/test_receipt_recovery.py::test_signed_native_order_can_rerun_without_rebinding -q --tb=short
+pytest tests/integration/test_legacy_context.py -k unreplayable -q --tb=short
+pytest tests/integration/test_legacy_context.py tests/browser/test_receipt_recovery.py::test_signed_native_order_can_rerun_without_rebinding tests/browser/test_receipt_recovery.py::test_import_before_web_receipts_has_a_recovery_path tests/integration/test_http_api.py::test_mapping_before_knowledge_requires_explicit_context tests/integration/test_workflow_consistency.py::test_rebind_does_not_displace_pending_clarification -q --tb=short
+```
+
+The alias change exposed S06 (1 failure, 2 passes). Added replay of
+the original snapshot with the same parsed inputs. The next combined
+run had 14 passes and a loopback HTTP connection reset on a status
+GET after draining. The exact removed-signal case passed in 13.53 s
+alone. Both server and client had five-second idle expiry. The
+precise timing of that reset is unknown. Retire idle fixture connections
+after two seconds. Keep the same request timeout and pool capacity.
+No retries or changes to the running application.
+
+The final combined command passed 15 in 129.14 s. Three approval
+attempts returned 409 APPROVAL_BLOCKED. An interrupted correction
+resumed and a deliberate native rerun kept input generation zero.
+Ran `python -B -m pytest -p no:cacheprovider "$probe/test_idle.py" -q -s --tb=short`
+(1 passed in 15.99 s). A real Uvicorn GET used a new socket after
+each of 2.25, 4.95 and 5.05 seconds and reused it on the next immediate
+read. Both UI modules passed `node --input-type=module --check`.
+See [source context findings](reviews/findings.md#t13--active-source-context-after-upgrade).
+Next run the exact application checks, affected suites, two-version
+migration, packaging and independent reviews. T14 remains pending.
 
 ## Historical record through T07 implementation
 

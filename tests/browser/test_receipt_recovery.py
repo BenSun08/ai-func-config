@@ -153,3 +153,26 @@ def test_damaged_receipt_keeps_source_inventory_and_history(site, tab, release, 
     assert tab.reload().status == 200
     expect(button(tab, "开始运行")).to_be_enabled()
     assert site.runner.repo.events("TRIAL") == events
+
+
+def test_signed_native_order_can_rerun_without_rebinding(
+    db, site, tab, release, review_case, review_bundle
+):
+    from tests.integration.test_legacy_context import restore
+
+    repo, base = start_order(db, release, review_case("complete"))
+    restore(site, review_bundle, "complete")
+    approval = approve_decision(request(repo, base), repo)
+    login(tab, site, "editor")
+    tab.goto(site.url + "/app/orders/DRAFT/sources")
+    expect(tab.get_by_text("没有网页导入回执", exact=False)).to_be_visible()
+    expect(button(tab, "保存关联")).to_have_count(0)
+    expect(button(tab, "开始运行")).to_be_enabled()
+    assert repo.current_approval("DRAFT") == approval
+    button(tab, "开始运行").click()
+    tab.wait_for_url("**/app/runs/*")
+    job = site.drain(tab.url.rsplit("/", 1)[-1])
+    assert job["status"] == "SUCCEEDED"
+    assert job["input_generation"] == 0
+    assert repo.approval(base.decision_revision_id) == approval
+    assert site.get("/orders/DRAFT")["current_revision_id"] == job["result_revision_id"]
