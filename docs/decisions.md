@@ -1,5 +1,14 @@
 # Implementation decisions
 
+## T13 review · Read without competing for the next lease — 2026-12-15
+
+A short shared lock is enough for a worker using SKIP LOCKED to miss
+the last runnable job. Return the run and all attempts from a single
+left join. PostgreSQL gives them a common statement snapshot, including
+the case of a queued run without attempts. Admission, cancellation and
+lease transitions retain their write locks. A continuously running
+worker may need another pass when another writer owns a job.
+
 ## T13 review · Preserve native inventory without a mapping — 2026-12-15
 
 Only a stored mapping reference justifies a link to an import.

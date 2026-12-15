@@ -758,3 +758,29 @@ declined the invalid submissions in every probe. **CHANGES_REQUESTED**.
 **U15–17, F07 and S03–04 · FIXED_AND_VERIFIED** in the local
 upgrade replay and ten tests in `test_receipt_recovery.py` and
 `test_receipt_guidance.py`. The next review covers the resulting patch.
+
+## T13 · Review of df14b70 and polling reproduction
+
+Two independent reviewers requested changes. The UI reviewer verified
+U15–17 and S03–04 in 19 browser and 12 integration tests plus 11 of
+12 independent Chrome checks. Recovery of the same publication request
+after 409 and 503, old signatures, native files and narrow previews
+worked. The cumulative reviewer verified F07 with 23 repository tests,
+three additional probes and separate old/new PostgreSQL processes.
+Both confirmed that the 004–006 upgrade preserves a historical approval
+and a native inventory without inventing a receipt. The UI suggestion
+on S03 now distinguishes a viewer from an operator with existing files.
+
+- **U18 · P3 · confirmed**. `ui/templates/run.html:4,36-42` suggested
+  another run on a failed execution after a successful retry on the
+  same input and approval. The browser test now requires a link to the
+  current order for both roles and unchanged events and approval hashes.
+- **S05 · P2 · confirmed locally**. `workflow/jobs.py:62-81` took a
+  shared row lock across two reads. A concurrent poll can hide the
+  only queued job from a worker using SKIP LOCKED, terminating a drain.
+  Hold a reader open on a real connection and claim from another.
+  Read the run and its attempts together under one statement snapshot.
+
+**U18 and S05 · FIXED_AND_VERIFIED** in the focused regressions. The
+full review also found F08–10 in native order context handling. These
+block integration pending repair and independent re-review.

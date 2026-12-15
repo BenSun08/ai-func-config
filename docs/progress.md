@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | IN_REVIEW | F05–06 and S02 independently verified. U15–17, F07, S03–04 repaired. Recheck the candidate. |
+| M3 | T13 application after T10–T12 | IN_REVIEW | U18 and S05 repaired. Native signal, scope and approval protections F08–10 pending. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1905,6 +1905,35 @@ uv run --offline --frozen pytest tests/acceptance/test_anchor_integrity.py tests
 ```
 
 Next recheck this repair and the cumulative T13 candidate.
+
+### T13 · Status polling and run history
+
+The clean integration check on `df14b70` rechecked 284 digests, Ruff
+(194 files) and 1,338 collected tests. Workflow and auth passed all 31
+in 149.34 s. The primary Chrome suite had one failure and five passes
+in 171.13 s. During polling, draining the first flow returned QUEUED
+after INGEST. The command chain stopped before the artifact check.
+
+Two independent PostgreSQL connections then established a reproducible
+cause of early exit. A poll kept the only ready row invisible to claim.
+The original browser run did not include a lock trace. Replaced the
+shared lock and two reads with a single statement. With an open poll,
+the worker now leases the job and a second poll sees its attempt.
+No extra waits, retries or assertion changes to the original flow.
+Historical failures also direct both roles to the current order once
+a later run exists. An unbound existing source shows role-specific help.
+
+```bash
+pytest tests/integration/test_workflow_api.py::test_polling_status_does_not_hide_queued_work tests/browser/test_receipt_recovery.py::test_import_before_web_receipts_has_a_recovery_path -q --tb=short
+pytest tests/browser/test_receipt_guidance.py::test_earlier_failure_after_same_generation_retry -q
+pytest tests/browser/test_review_flow.py -q
+```
+
+The poll and guidance pair failed as expected on the old implementation.
+The same-generation retry also failed in a separate archive on `df14b70`.
+Replayed those three together against the repair, 3 passed in 28.51 s.
+The unchanged primary suite passed all six in 93.34 s. Local main remains `fac20a2`. Next
+resolve F08–10 and recheck the complete application before integration.
 
 ## Historical record through T07 implementation
 

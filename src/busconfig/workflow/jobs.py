@@ -60,23 +60,27 @@ def mutation(run_id, request):
 
 
 def status(connection, run_id):
-    # A short shared lock gives status and attempt history one coherent boundary.
-    data = tx.require(
-        connection.execute(
-            """SELECT id AS run_id,order_id,input_generation,knowledge_snapshot_id,
-        version,status,stage,result_revision_id,error_code,unresolved_count,
-        search_limits,model_failures,model_pin,model_error_code,stale_responses
-        FROM workflow_run WHERE id=%s FOR SHARE""",
-            (run_id,),
-        )
-    )
-    attempts = connection.execute(
-        """SELECT attempt_id::text AS attempt_id,stage,number,input_hash,outcome,output_hash,
-           error_code,started_at,lease_until,finished_at FROM workflow_attempt
-           WHERE run_id=%s ORDER BY started_at,stage,number""",
+    # One statement gives a coherent snapshot without hiding work from SKIP LOCKED.
+    cursor = connection.execute(
+        """SELECT w.id AS run_id,w.order_id,w.input_generation,w.knowledge_snapshot_id,
+           w.version,w.status,w.stage,w.result_revision_id,w.error_code,w.unresolved_count,
+           w.search_limits,w.model_failures,w.model_pin,w.model_error_code,w.stale_responses,
+           a.attempt_id::text AS log_attempt_id,a.stage AS log_stage,a.number AS log_number,
+           a.input_hash AS log_input_hash,a.outcome AS log_outcome,a.output_hash AS log_output_hash,
+           a.error_code AS log_error_code,a.started_at AS log_started_at,
+           a.lease_until AS log_lease_until,a.finished_at AS log_finished_at
+           FROM workflow_run w LEFT JOIN workflow_attempt a ON a.run_id=w.id
+           WHERE w.id=%s ORDER BY a.started_at,a.stage,a.number""",
         (run_id,),
-    ).fetchall()
-    return RunStatus(**data, attempts=tuple(AttemptStatus(**item) for item in attempts))
+    )
+    first = tx.require(cursor)
+    data = {k: v for k, v in first.items() if not k.startswith("log_")}
+    attempts = tuple(
+        AttemptStatus(**{k.removeprefix("log_"): v for k, v in row.items() if k.startswith("log_")})
+        for row in (first, *cursor)
+        if row["log_attempt_id"] is not None
+    )
+    return RunStatus(**data, attempts=attempts)
 
 
 def enqueue(db, request, capacity, model_pin, *, server_budgets=False):

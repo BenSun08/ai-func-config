@@ -93,8 +93,15 @@ def test_import_before_web_receipts_has_a_recovery_path(
     assert order["input_generation"] == 1 and order["current_revision_id"] is None
     assert order["import_id"] is None
     assert site.get("/orders/DRAFT/imports/IN-1", 404)["code"] == "NOT_FOUND"
+    assert order["knowledge_snapshot_id"] is None
+    login(tab, site, "viewer")
+    link(tab, "打开 DRAFT").click()
+    expect(tab.get_by_text("尚未关联知识库。请联系资料编辑员或审核员。")).to_be_visible()
+    expect(button(tab, "保存关联")).to_have_count(0)
+    tab.context.clear_cookies()
     login(tab, site)
     link(tab, "打开 DRAFT").click()
+    expect(tab.get_by_text("尚未关联知识库。请在下方选择知识版本。")).to_be_visible()
     expect(tab.get_by_text("没有网页导入回执", exact=False)).to_be_visible()
     expect(tab.get_by_text(order["documents"][0]["byte_hash"], exact=True)).to_be_attached()
     expect(button(tab, "开始运行")).to_be_disabled()

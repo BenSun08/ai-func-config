@@ -1,7 +1,9 @@
 {% extends 'base.html' %}
 {% from 'macros.html' import mark,raw %}
 {% set active=job.status in ('QUEUED','RUNNING') %}
-{% set historical = job.input_generation != order.input_generation or (job.result_revision_id and job.result_revision_id != order.current_revision_id) %}
+{% set historical = job.input_generation != order.input_generation
+    or (job.result_revision_id and job.result_revision_id != order.current_revision_id)
+    or (not active and not job.result_revision_id and order.runs and job.run_id != order.runs[0].run_id) %}
 {% block badge %}{{ mark(job.status) }}{% endblock %}
 {% block content %}
 {% if historical %}

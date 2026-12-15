@@ -515,7 +515,9 @@ order and approval records are authoritative.
 
 An active run displays its own input generation. When a different
 decision or newer inputs supersede the result, the page identifies
-the historical run and links to the current order. A failed read of
+the historical run and links to the current order. An earlier terminal
+failure is also historical after a retry on the same inputs. Polling
+reads the run and attempts together without blocking a claim. A failed read of
 active progress leaves the last known status visible. The browser
 retries transient failures with delays up to ten seconds. A rejected
 session pauses polling and offers a manual refresh. A late response

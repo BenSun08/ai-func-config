@@ -18,6 +18,21 @@ def work(db, release, native_bundle, load_case, tmp_path):
     return setup_run(db, release, native_bundle, load_case, tmp_path / "work")
 
 
+def test_polling_status_does_not_hide_queued_work(db, work):
+    from busconfig.workflow import jobs
+
+    runner, request = work
+    queued = runner.enqueue(request)
+    # Keep a real poll open while a second connection drains the only runnable job.
+    with db.connect() as reader:
+        assert jobs.status(reader, queued.run_id) == queued
+        attempt = runner.claim()
+        assert attempt is not None and attempt.run_id == queued.run_id
+        polled = jobs.status(reader, queued.run_id)
+        assert polled.status == "RUNNING" and len(polled.attempts) == 1
+        assert polled.stage == polled.attempts[0].stage == "INGEST"
+
+
 def test_crash_after_stage_commit_does_not_duplicate_effect(db, work):
     runner, request = work
     queued = runner.enqueue(request)

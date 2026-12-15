@@ -111,3 +111,45 @@ def test_preview_projects_report_without_promising_approval(site, tab, review_bu
     native.write_bytes(saved)
     tab.reload()
     expect(button(tab, "批准此版本")).to_be_enabled()
+
+
+def test_earlier_failure_after_same_generation_retry(
+    site, tab, release, review_bundle, monkeypatch
+):
+    from tests.integration.test_export_api import approve_request
+    from tests.integration.test_workbook_policy import old_order
+
+    with former_policy(monkeypatch):
+        body = old_order(site, release, review_bundle, renamed=False)
+        run = site.post("/orders/TRIAL/runs", "before-upgrade", body, 202)
+        assert site.runner.run_once()
+    failure = site.drain(run["run_id"])
+    assert failure["error_code"] == "VERSION_MISMATCH"
+    path = site.url + "/app/runs/" + run["run_id"]
+    login(tab, site, "editor")
+    tab.goto(path)
+    expect(tab.get_by_text("历史运行", exact=True)).to_have_count(0)
+    notice = tab.locator("p.note").filter(has_text="VERSION_MISMATCH")
+    expect(notice).to_contain_text("重新运行")
+
+    retry = site.post("/orders/TRIAL/runs", "retry", body, 202)
+    result = site.drain(retry["run_id"])
+    assert result["status"] == "SUCCEEDED"
+    assert result["input_generation"] == failure["input_generation"] == 1
+    decision = site.get("/decisions/" + result["result_revision_id"])
+    approved = approve_request(site, decision)
+    before = site.runner.repo.events("TRIAL")
+    for role in ("editor", "viewer"):
+        if role == "viewer":
+            tab.context.clear_cookies()
+            login(tab, site, role)
+        tab.goto(path)
+        expect(notice).to_contain_text("当前订单")
+        assert "重新运行" not in notice.inner_text()
+        expect(tab.get_by_text("历史运行", exact=True)).to_be_visible()
+        link(tab, "当前订单").click()
+        expect(tab.get_by_text("当前批准", exact=True)).to_be_visible()
+    assert site.runner.repo.events("TRIAL") == before
+    current = site.get("/orders/TRIAL")["current_approval"]
+    for field in ("validation_hash", "decision_revision_id"):
+        assert current[field] == approved[field]

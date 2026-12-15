@@ -74,7 +74,11 @@
 {% endif %}
 <h2>运行选配</h2>
 <p>从本次订单资料及指定知识库生成新提案。成功后当前批件将移入历史。</p>
-{% if order.knowledge_snapshot_id %}<code class="fingerprint">{{ order.knowledge_snapshot_id }}</code>{% else %}<p class="note">请在导入资料后关联知识库。</p>{% endif %}
+{% if order.knowledge_snapshot_id %}<code class="fingerprint">{{ order.knowledge_snapshot_id }}</code>
+{% elif not editor %}<p class="note">尚未关联知识库。请联系资料编辑员或审核员。</p>
+{% elif not existing %}<p class="note">请在导入资料后关联知识库。</p>
+{% elif releases %}<p class="note">尚未关联知识库。请在下方选择知识版本。</p>
+{% else %}<p class="note">尚未关联知识库。请先登记可用的知识版本。</p>{% endif %}
 {% if order.signal_ids %}<p>可用信号　{{ order.signal_ids|join(" · ") }}</p>{% endif %}
 {% if editor %}
   <form method="post" data-operation="start" data-snapshot="{{ order.knowledge_snapshot_id or '' }}">

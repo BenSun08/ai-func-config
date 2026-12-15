@@ -840,6 +840,8 @@ and compares the active token and expiry again in the transaction.
 `execute` turns a computational failure into a typed outcome.
 `run_once` consumes at most one claim. `cancel` records actor and key.
 A returned attempt ID identifies history without exposing a claim token.
+A status read observes the run and its ordered attempts in one database
+statement, without taking a row lock that would exclude a claim.
 `claim(include_failure=True)` may also return `ClaimFailure` for
 a terminal run transition without a new lease. Regular callers keep
 the attempt-or-none interface. Direct enqueue compares the whole
