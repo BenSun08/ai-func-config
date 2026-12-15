@@ -312,7 +312,9 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
     ]
     derived_ids = {ref for c in order.clauses if c.projects_values for ref in c.assertion_ids}
     native = [a for a in current if a.assertion_id not in derived_ids]
-    observations, issues, disputed = {}, list(source_issues), set()
+    observations, issues = {}, list(source_issues)
+    # Repeated placeholders cannot establish an exact identity across sheets.
+    disputed = {i.resolution_target for i in issues if i.code == "IDENTITY_INCOMPLETE"}
     for obs, identity_disputed in _observations(order, aliases, native):
         if identity_disputed:
             disputed.add(obs.subject)

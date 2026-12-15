@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_PROGRESS | EG-02/04 approved at 8385381. EG-03 R5–06 in recheck. Next EG-01 native profiles, EG-06 raw workbook policy, EG-05 commands. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | EG-02/04 approved at 8385381 and EG-03 at a8ca331. Review EG-01 profiles. Next EG-06 workbook policy and EG-05 commands. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -364,6 +364,50 @@ as the deterministic control. The attempt digest was
 Stopped the server and checked that its port closed. Independent R5/R6
 recheck pending. EG-02/04 was independently approved at `8385381`.
 Next EG-01, followed by the EG-06 intake correction and EG-05.
+
+### EG-01 · Native profiles from intake through replay
+
+EG-03 was independently approved at `a8ca331` (94 independent checks
+and 287 model regressions). EG-01a–c extend the explicit layouts and
+controlled language under §§6.2–6.4. Reviewed and integrated an
+isolated implementation, added the three authoring profiles, protected
+condition indentation and Mica behavior continuation lines, and tested
+partial replacement. Added a separate, reproducible Pebble example.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_native_profiles.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_profiles_http.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_profiles.py -k "declared_layout or nested_action" -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_profiles.py -q --tb=short && uv run --offline --frozen pytest tests/integration/test_native_demo.py tests/integration/test_xlsx_parser.py tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py tests/unit/test_candidate_validation.py tests/unit/test_retrieval.py tests/unit/test_preparation.py tests/unit/test_order_validation.py tests/integration/test_reader_upgrade.py::test_layout_version_is_part_of_native_source_identity tests/integration/test_reader_upgrade.py::test_native_file_identity_tracks_reader_even_if_bytes_are_identical tests/unit/test_ui_values.py -q --tb=short
+node --input-type=module --check < src/busconfig/ui/assets/inputs.js
+export BUSCONFIG_UI_EVIDENCE_DIR="$work"/eg01-ui
+uv run --offline --frozen pytest tests/browser/test_native_profiles_ui.py -q --tb=short && uv run --offline --frozen pytest tests/integration/test_http_api.py tests/integration/test_reader_upgrade.py tests/integration/test_workbook_policy.py tests/browser/test_native_profiles_ui.py tests/browser/test_workbook_policy_ui.py tests/browser/test_receipt_guidance.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_profiles.py -k "rendered_profile" -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_profiles.py -q --tb=short
+example=$(mktemp -d)
+uv run --offline --frozen python -m synthetic.renderers.pebble --output "$example/source"
+uv run --offline --frozen busconfig run --order "$example/source/orders/pebble" \
+  --knowledge docs/examples/mica-knowledge \
+  --knowledge-id sha256:aee46323567681d062a860dff5686fe4f05e731adf41eb1dc7b8f90960ec764a \
+  --model disabled --output "$example/result"
+export BUSCONFIG_UI_EVIDENCE_DIR="$work"/eg01-rendered
+uv run --offline --frozen pytest tests/integration/test_native_profiles_http.py -q --tb=short && uv run --offline --frozen pytest tests/browser/test_native_profiles_ui.py -q --tb=short
+```
+
+Initially 62 of 63 profile tests failed, with only the E01 byte replay
+passing. HTTP did not accept the requested layout. The seven added
+layout and nesting cases failed before correction. Then 70 focused and
+301 affected checks passed. The browser pair and 36 database and browser
+regressions passed. Inspected the template controls on desktop and at
+390 px, and the mobile review with disabled approval. A missing example
+module failed the last new test before implementation. On the final code
+71 passed, with identical output bytes on two fixture generations.
+The real CLI returned a draft, disabled model and no calls. Repeated
+the HTTP check and both Chromium workflows using the rendered Pebble
+files in v2. The three sources link to one instance. A complete parse
+does not allow approval with unreviewed fields. JavaScript syntax,
+uncached Ruff, formatting and whitespace checks passed. Independent
+review pending. Next EG-06 and EG-05.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

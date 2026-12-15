@@ -274,6 +274,8 @@ Normalize the connection field into `connection_mode = HARDWIRED | CAN | UNKNOWN
 
 Keep `physical_position_count`, `mechanical_behavior` (momentary/latching), and `controlled_state_sequence` separate. A momentary switch with two physical positions can control a sequence with more than two functional states.
 
+The [extended synthetic profiles](source-language-templates.md#extended-mica-workbooks) implement §§6.2–6.4 alongside the original Mica example. Select the layout per role. An incomplete connection has a typed missing mode with a review issue. A group of endpoints preserves the tuple at each terminal.
+
 ### 6.5 XLSX handling rules
 
 - Detect header bands through the declared layout profile; preview uncertain mappings.

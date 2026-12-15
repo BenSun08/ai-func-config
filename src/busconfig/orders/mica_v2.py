@@ -1,0 +1,267 @@
+"""Explicit v2 Mica layouts within the existing controlled order language."""
+
+import re
+from collections import defaultdict
+
+from busconfig.domain.contracts import ValueState
+from busconfig.domain.order_sources import LABEL_FIELDS, NATIVE_ID, issue
+from busconfig.orders.templates import Match
+
+_IDENTITY = ("Component ID", "Function ID", "Location")
+_CAN_FIELDS = ("Network ID", "Frame format", "Signal ID", "Decoding")
+HEADERS = {
+    "mica-pins-v2": (
+        "Device",
+        *_IDENTITY,
+        "Controller endpoint",
+        "Current connection",
+        "Direction",
+        "Port role",
+        "Logic description",
+    ),
+    "mica-logic-v2": (
+        "Item",
+        *_IDENTITY,
+        "Control description",
+        "Change indicator",
+        "Baseline revision",
+    ),
+    "mica-switches-v2": (
+        "Component",
+        *_IDENTITY,
+        "Functional logic",
+        "Physical positions",
+        "Mechanism",
+        "Controlled state sequence",
+        "Indicator color",
+        "Backlight color",
+        "Switch type",
+        "Rocker switch ID",
+        *_CAN_FIELDS,
+    ),
+}
+# The label and three identity cells go through the existing scoped native resolver.
+COLUMNS = {
+    profile: set(headers).difference(LABEL_FIELDS, _IDENTITY)
+    for profile, headers in HEADERS.items()
+}
+DESCRIPTIONS = {"Control description", "Logic description", "Functional logic"}
+_TEXT_FIELDS = {
+    # Keep the Mica v1 product binding, including its missing-value review target.
+    "Current connection": "binding",
+    "Port role": "port_role",
+    "Indicator color": "indicator_color",
+    "Backlight color": "backlight_color",
+    "Switch type": "switch_type",
+    "Network ID": "network",
+    "Signal ID": "signal",
+    "Decoding": "decoding",
+}
+_ENDPOINT = re.compile(
+    rf"(?P<controller>{NATIVE_ID})/(?P<connector>{NATIVE_ID})\.(?P<pin>{NATIVE_ID})"
+    rf"(?:@(?P<hardware_revision>{NATIVE_ID}))?"
+)
+
+
+def _fact(code, **values):
+    return Match(f"mica.{code}.2", "FACT", fields=tuple(values.items()))
+
+
+def _known_token(value):
+    return type(value) is str and value.upper() not in {"UNKNOWN", "未知"}
+
+
+def _identity(value):
+    return _known_token(value) and re.fullmatch(NATIVE_ID, value) is not None
+
+
+def _blank(field):
+    # Preserve the native text, including whitespace-only strings, in the ledger.
+    return field.value_state == ValueState.MISSING or (
+        type(field.value) is str and not field.value.strip()
+    )
+
+
+def _connection(raw, data_type):
+    """A frame number is distinct from its network, format, signal and decoding."""
+    text = data_type in {"s", "inlineStr"}
+    if text and raw in {"硬线", "HARDWIRED"}:
+        return _fact("hardwired", connection_mode="HARDWIRED")
+    if text and raw == "CAN":
+        return _fact("can", connection_mode="CAN", communication_id=None)
+    token = None
+    if text and re.fullmatch(r"0[xX][0-9a-fA-F]{1,8}", raw):
+        token = int(raw, 16)
+    elif (text or data_type == "n") and re.fullmatch(r"[0-9]{1,9}", raw):
+        token = int(raw)
+    if token is not None and token <= 0x1FFFFFFF:
+        return _fact("can", connection_mode="CAN", communication_id=f"0x{token:X}")
+    # UNKNOWN must never be a known string usable for exact comparison.
+    return _fact("connection.UNKNOWN", connection_mode=None)
+
+
+def parse_field(header, raw, data_type):
+    """Interpret one scoped scalar. Free text is allowed only in description columns."""
+    if header == "Rocker switch ID":
+        return _connection(raw, data_type)
+    if header == "Physical positions":
+        if data_type == "n" and re.fullmatch(r"[1-9][0-9]{0,2}", raw):
+            return _fact("positions", positions=int(raw))
+        return None
+    if data_type not in {"s", "inlineStr"}:
+        return None
+    if header == "Change indicator" and raw in {
+        "No change",
+        "Changed",
+        "New",
+        "无变化",
+        "变更",
+        "新增",
+    }:
+        return Match("mica.change.2", "CONTEXT")
+    if header == "Baseline revision" and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", raw):
+        return Match("mica.baseline.2", "REFERENCE", raw)
+    if header == "Controller endpoint":
+        # All endpoints on this native row share its product, port role and direction.
+        lines = raw.split("|")
+        if not 1 <= len(lines) <= 16 or len(set(lines)) != len(lines):
+            return None
+        endpoints = []
+        for line in lines:
+            match = _ENDPOINT.fullmatch(line)
+            if not match or not all(_known_token(v) for v in match.groups() if v):
+                return None
+            endpoints.append({key: value for key, value in match.groupdict().items() if value})
+        if len(endpoints) == 1:
+            return _fact("endpoint", **endpoints[0])
+        return _fact("endpoints", bindings=tuple(endpoints))
+    if header == "Direction" and raw in {"IN", "OUT"}:
+        return _fact("direction", direction=raw)
+    if header == "Mechanism" and raw in {"momentary", "latching"}:
+        return _fact("mechanism", mechanism=raw)
+    if header == "Controlled state sequence" and re.fullmatch(
+        r"[0-9]{1,3}(?:/[0-9]{1,3}){1,15}", raw
+    ):
+        return _fact("sequence", sequence=tuple(map(int, raw.split("/"))))
+    if header == "Frame format" and raw in {"STANDARD", "EXTENDED"}:
+        return _fact("frame_format", frame_format=raw)
+    if (
+        header in _TEXT_FIELDS
+        and re.fullmatch(r"[A-Za-z0-9_.\u4e00-\u9fff-]{1,96}", raw)
+        and _known_token(raw)
+    ):
+        key = _TEXT_FIELDS[header]
+        return _fact(key, **{key: raw})
+    return None
+
+
+def row_issues(snapshot, profiles, blocks, primary, clauses, derived):
+    """Check row-dependent evidence without inventing inherited or decoded facts."""
+    rows = defaultdict(dict)
+    for block in blocks:
+        if profiles[block.document_id] not in HEADERS or block.effective_status != "CURRENT":
+            continue
+        assertion = primary.get(block.block_id)
+        if assertion and assertion.statement_scope == "CURRENT_ORDER":
+            rows[assertion.subject_id][assertion.property] = assertion
+    # Index by the native block so a generic SET clause in another cell cannot
+    # complete the identity of a signal or supply its decoding.
+    projected = defaultdict(dict)
+    for assertion in derived:
+        projected[assertion.source_block_ids[0]][assertion.property] = assertion.value
+    by_block = defaultdict(list)
+    for clause in clauses:
+        by_block[clause.source_span.block_id].append(clause)
+    for subject, fields in rows.items():
+
+        def problem(code, message, *keys):
+            refs = [ref for k in keys if k in fields for ref in fields[k].source_block_ids]
+            return issue(code, snapshot, subject, refs, message)
+
+        for key in ("Component ID", "Function ID"):
+            if key in fields and not _identity(fields[key].value):
+                yield problem("IDENTITY_INCOMPLETE", f"Supply an exact {key}.", key)
+        for key in (
+            "Current connection",
+            "Controller endpoint",
+            "Direction",
+            "Port role",
+            "Physical positions",
+            "Mechanism",
+            "Switch type",
+        ):
+            if key in fields and _blank(fields[key]):
+                yield problem("MISSING_ORDER_FIELD", f"Supply the current {key}.", key)
+        for key in ("Logic description", "Control description", "Functional logic"):
+            if key not in fields:
+                continue
+            cell = fields[key]
+            statements = by_block[cell.source_block_ids[0]]
+            if _blank(cell) or all(
+                c.kind == "REFERENCE" or c.disposition == "IRRELEVANT" for c in statements
+            ):
+                yield problem(
+                    "CURRENT_DESCRIPTION_MISSING",
+                    "Supply current logic. A change marker or baseline does not establish it.",
+                    key,
+                    "Change indicator",
+                    "Baseline revision",
+                )
+            function = fields.get("Function ID")
+            if (
+                function
+                and _identity(function.value)
+                and any(c.function_id and c.function_id != function.value for c in statements)
+            ):
+                yield problem(
+                    "SOURCE_CONFLICT",
+                    "Confirm the function named by this description.",
+                    "Function ID",
+                    key,
+                )
+        if "Rocker switch ID" in fields:
+            yield from _signal_issues(fields, projected, problem)
+
+
+def _signal_issues(fields, projected, problem):
+    rocker = fields["Rocker switch ID"]
+    values = projected[rocker.source_block_ids[0]]
+    mode = values.get("connection_mode")
+    supplied = [
+        key for key in _CAN_FIELDS if key in fields and projected[fields[key].source_block_ids[0]]
+    ]
+    if mode is None:
+        yield problem(
+            "CONNECTION_MODE_UNKNOWN",
+            "Confirm HARDWIRED or CAN and the message identifier for this switch.",
+            "Rocker switch ID",
+        )
+    elif mode == "HARDWIRED" and supplied:
+        yield problem(
+            "SOURCE_CONFLICT",
+            "Resolve the CAN fields on a hardwired switch.",
+            "Rocker switch ID",
+            *supplied,
+        )
+    if mode != "CAN":
+        return
+    frame = values.get("communication_id")
+    if not frame or len(supplied) < len(_CAN_FIELDS):
+        yield problem(
+            "SIGNAL_DEFINITION_MISSING",
+            "Supply the CAN message ID, network, frame format, signal ID and decoding.",
+            "Rocker switch ID",
+            *_CAN_FIELDS,
+        )
+    if (
+        frame
+        and "Frame format" in fields
+        and fields["Frame format"].value == "STANDARD"
+        and int(frame, 16) > 0x7FF
+    ):
+        yield problem(
+            "SOURCE_CONFLICT",
+            "The CAN message ID exceeds the standard frame range.",
+            "Rocker switch ID",
+            "Frame format",
+        )

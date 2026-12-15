@@ -954,6 +954,13 @@ unfinished run without these pins must be submitted anew.
 `orders.native.native_document_id` includes the byte hash, business
 revision, role and reader/layout profile, preserving the existing v2
 Mica v1 identifiers described in [database identity](database.md#durable-identity-registration).
+Each of `mica-pins-v2`, `mica-logic-v2` and `mica-switches-v2` pins
+the layout explicitly in its document ID, alongside `xlsx-values-v2`.
+These independent role versions use the existing `mica-v1` language.
+The [native field rules](source-language-templates.md#extended-mica-workbooks)
+define which cells supply current facts and which require clarification.
+Restore replays source blockers as well as clause and assertion identities.
+
 A change of interpreter requires a fresh upload before a run or a new
 web signature. The worker and API use `WORKBOOK_READER_CHANGED`.
 A new request cannot silently reinterpret retained documents. Replaying

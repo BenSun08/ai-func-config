@@ -1,0 +1,22 @@
+profile_id: mica-switches-v2
+role: switches
+sheet: switches
+preamble_rows: 1
+required_headers:
+  CURRENT_ORDER:
+    - Component
+    - Component ID
+    - Function ID
+    - Location
+    - Functional logic
+    - Physical positions
+    - Mechanism
+    - Controlled state sequence
+    - Indicator color
+    - Backlight color
+    - Switch type
+    - Rocker switch ID
+    - Network ID
+    - Frame format
+    - Signal ID
+    - Decoding

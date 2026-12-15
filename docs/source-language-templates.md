@@ -185,3 +185,85 @@ stays in the residual queue with its cell reference. An active connection
 and a signed exclusion of the same component require clarification. Planned
 and historical connections do not establish an active connection. A joined
 signal port must respect the declared physical ownership of that identity.
+
+## Extended Mica workbooks
+
+Choose Mica v2 for each extended workbook under **表格模板**. In a
+bundle set `layout_profile` on its entry in `manifest.json`. In an
+[HTTP upload](api.md) use `layout_profiles`. The language stays
+`mica-v1`. Existing workbooks default to v1. Only the following
+three roles have both layouts.
+
+Use the role as the worksheet name. Cell A1 contains the business
+revision, two spaces, a middle dot, two spaces and the role, for
+example `Pebble-R2  ·  pins`. Row 2 identifies the scope of each
+column. Adjacent identical scopes can share a horizontal merge.
+Row 3 contains the headers. Give each header exactly once in the
+right scope. The columns can move. Rows start at 4.
+
+All three sheets include `Component ID`, `Function ID` and `Location`
+under `CURRENT_ORDER`. Use exact identifiers made of ASCII letters,
+digits, hyphens and underscores. Repeating `UNKNOWN` cannot link a
+component. Add these current fields, including each label column.
+
+| Layout | Additional headers under CURRENT_ORDER |
+| --- | --- |
+| [mica-pins-v2](../config/layouts/mica-pins-v2.yaml) | Device, Controller endpoint, Current connection, Direction, Port role, Logic description |
+| [mica-logic-v2](../config/layouts/mica-logic-v2.yaml) | Item, Control description, Change indicator, Baseline revision |
+| [mica-switches-v2](../config/layouts/mica-switches-v2.yaml) | Component, Functional logic, Physical positions, Mechanism, Controlled state sequence, Indicator color, Backlight color, Switch type, Rocker switch ID, Network ID, Frame format, Signal ID, Decoding |
+
+On `pins`, also supply **Prior order connection** under
+`HISTORICAL_REFERENCE` and **Planned use** under `PLANNED_USE`.
+Both keep their source locations. Only current wiring contributes
+a product binding. For example `CTRL-A/K2.7@R1` connects a controller,
+connector, pin and optional hardware revision to the product in
+**Current connection**. Give `IN` or `OUT` and the port role. Use
+`|` to join up to 16 distinct endpoints with the same product,
+direction, role and logic. A group compares as whole binding records.
+Swapping pins between controllers changes the result.
+
+Use registered Mica statements or the controlled grammar for each
+description. Give complete conditional actions on separate lines.
+Unrecognized parents and indented continuations after a behavior
+require review. On `logic`, the change markers `No change`, `Changed`,
+`New`, `无变化`, `变更` and `新增` preserve the current text. A
+**Baseline revision** or `BASELINE` clause must match a pinned
+snapshot ID or yields `BASELINE_MISSING`. The link alone transfers
+no requirements. Missing current text yields
+`CURRENT_DESCRIPTION_MISSING` even with a matching baseline.
+
+For `switches`, enter 1–999 physical positions as a native integer,
+`momentary` or `latching` as the mechanism and 2–16 ordered
+states in the range 0–999, for example `0/2/4/6/0`. The three facts
+are independent. Record both colors separately. Use the following
+values for **Rocker switch ID**.
+
+| Value | Interpretation and required evidence |
+| --- | --- |
+| `硬线` or `HARDWIRED` | Hardwired. Leave all four CAN fields empty or use a standalone slash. Supplying CAN facts creates a conflict. |
+| Decimal or hexadecimal CAN ID such as `0x123` | Retain the original, normalize a separate hexadecimal ID and require the network, `STANDARD` or `EXTENDED` frame, signal and decoding identifiers. Use at most 11 bits for standard and 29 for extended. These identifiers support exact comparison. |
+| `CAN` alone, or a valid ID with incomplete fields | `SIGNAL_DEFINITION_MISSING`. No inferred signal or decoding. |
+| Other or blank | Unknown mode, a typed missing value and `CONNECTION_MODE_UNKNOWN`. |
+
+### Reproduce a review with Pebble
+
+From the repository root, use the frozen development environment.
+
+```sh
+example=$(mktemp -d)
+uv run --offline --frozen python -m synthetic.renderers.pebble --output "$example/source"
+uv run --offline --frozen busconfig run --order "$example/source/orders/pebble" \
+  --knowledge docs/examples/mica-knowledge \
+  --knowledge-id sha256:aee46323567681d062a860dff5686fe4f05e731adf41eb1dc7b8f90960ec764a \
+  --model disabled --output "$example/result"
+```
+
+Inspect `order.json` and `validation.json` in `$example/result`.
+All three source rows describe one roof control with two physical
+positions and a five-step sequence. The supplied legacy knowledge
+lacks reviewed definitions for the additional observations.
+Expect a draft ineligible for approval. To repeat in the browser,
+use the three files under `$example/source/orders/pebble` with
+business revision `Pebble-R2` and the v2 template on all three.
+The generated directory stays separate from the earlier example
+bundles and evaluation inputs.

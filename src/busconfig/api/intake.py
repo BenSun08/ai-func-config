@@ -44,6 +44,9 @@ class Expected(DomainModel):
 
 class Upload(Expected):
     revisions: dict[PublicId, PublicId]
+    layout_profiles: dict[PublicId, PublicId] = Field(
+        default_factory=dict, exclude_if=lambda v: not v
+    )
     replace_all: bool = False
     order_revision: PublicId | None = None
     reason: Nonblank = "Register native documents"
@@ -111,6 +114,8 @@ def _documents(history, existing, command, parts):
         by_role.clear()
     if len(parts) != len(command.revisions) or set(command.revisions) != {p.role for p in parts}:
         raise ValueError
+    if not command.layout_profiles.keys() <= command.revisions.keys():
+        raise ValueError("A layout can only be declared for an incoming workbook")
     revisions = {v for k, v in command.revisions.items() if k not in _AUXILIARY}
     if (
         any(
@@ -127,7 +132,9 @@ def _documents(history, existing, command, parts):
             raise ValueError
         revision = command.revisions[part.role]
         byte_hash = part.byte_hash
-        layout = f"mica-{part.role}-v1"
+        layout = command.layout_profiles.get(part.role, f"mica-{part.role}-v1")
+        if not native.supported_layout(part.role, layout):
+            raise ValueError("Layout does not match the declared workbook role")
         source = SourceDocument(
             document_id=native.native_document_id(
                 part.role, revision, byte_hash, PARSER_VERSION, layout

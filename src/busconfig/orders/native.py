@@ -27,9 +27,17 @@ from busconfig.ingest.file_guard import read_guarded_archive
 from busconfig.ingest.xlsx_parser import PARSER_VERSION, check_worksheet_work, parse_xlsx
 from busconfig.orders.interpreter import interpret_order
 from busconfig.orders.linker import resolve_links
-from busconfig.orders.mica import RULE_AS_OF, decision_issues, native_order_id, reviewed_aliases
+from busconfig.orders.mica import (
+    RULE_AS_OF,
+    decision_issues,
+    native_order_id,
+    reviewed_aliases,
+    supported_layout,
+)
+from busconfig.orders.mica_v2 import HEADERS as V2_HEADERS
 
-# Pinned v1 layouts shipped with the wheel. Tests check the authoring YAML for drift.
+# The wheel embeds v1 below and the opt-in v2 layouts in mica_v2.
+# Tests compare both sets against the reviewed profile YAML.
 _COLUMNS = {
     "pins": ("Device", "Current connection", "Loom note"),
     "logic": ("Item", "Control description", "Reset on CLEAR"),
@@ -51,20 +59,22 @@ def native_document_id(role, revision, byte_hash, parser, layout, *, versioned=F
 
 
 def current_reader(source):
-    return (
-        source.parser_version == PARSER_VERSION
-        and source.layout_profile == f"mica-{source.role}-v1"
+    return source.parser_version == PARSER_VERSION and supported_layout(
+        source.role, source.layout_profile
     )
 
 
-def mica_layout(role):
-    headers = {"CURRENT_ORDER": _COLUMNS[role]}
+def mica_layout(role, layout_profile=None):
+    profile = f"mica-{role}-v1" if layout_profile is None else layout_profile
+    if role not in _COLUMNS or not supported_layout(role, profile):
+        raise ValueError("Unknown Mica role or layout")
+    headers = {"CURRENT_ORDER": V2_HEADERS.get(profile, _COLUMNS[role])}
     if role == "pins":
         headers.update(
             HISTORICAL_REFERENCE=("Prior order connection",), PLANNED_USE=("Planned use",)
         )
     return LayoutProfile(
-        profile_id=f"mica-{role}-v1",
+        profile_id=profile,
         role=role,
         sheet=role,
         preamble_rows=1,
@@ -149,7 +159,7 @@ def _parse(source, display_name=None):
         ):
             raise ValueError("Unexpected native title, revision or preamble")
     # parse_xlsx rechecks the content hash before it consumes any bytes.
-    parsed = parse_xlsx(source, mica_layout(source.role))
+    parsed = parse_xlsx(source, mica_layout(source.role, source.layout_profile))
     return parsed.model_copy(update={"document": stable})
 
 

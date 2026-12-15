@@ -285,6 +285,27 @@ the two workbooks in the review-tag example use
 }
 ```
 
+To import the [extended Mica worksheets](source-language-templates.md#extended-mica-workbooks),
+include `layout_profiles` in `metadata`. For example, to upload the three Pebble files use
+
+```json
+{
+  "expected_generation": 0,
+  "expected_decision_revision_id": null,
+  "order_revision": "Pebble-R2",
+  "revisions": {"pins":"Pebble-R2","logic":"Pebble-R2","switches":"Pebble-R2"},
+  "layout_profiles": {"pins":"mica-pins-v2","logic":"mica-logic-v2","switches":"mica-switches-v2"}
+}
+```
+
+List only roles in this request. Each incoming role omitted from the map
+defaults to its corresponding v1 layout. Retained files keep their pinned
+profiles. Unknown or incompatible layouts, or a map mentioning extra
+roles, return HTTP 422 `INVALID_DOCUMENT`. A known layout with the wrong
+columns can still create an incomplete receipt. Check the mapping before
+running. Omit the map or send `{}` for the original request fingerprint.
+A different layout under a used request key conflicts.
+
 Set `order_revision` to the current source business revision when
 including a submission or historical parent. Those have their own
 revision IDs and scope. Other roles carry forward by default. Set

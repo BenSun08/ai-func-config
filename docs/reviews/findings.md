@@ -127,7 +127,14 @@ reader at `a96d058` admitted all six.
 | R5 | `models/client.py:205–216,247–249,271–272` retained provider counts when HTTP close failed. An unavailable attempt caused capture rejection, even after recovery. | Accept the reply only on clean context exit. Retain the dispatch reservation. Test repeated close failures, retry success and connection failure. |
 | R6 | `models/client.py:217–222,254–255` detected truncation or token mismatch just before the deadline but measured again after it. The strict reader rejected that terminal status. | Use one sample to decide and measure early terminal errors. Check before, at and after expiry, and keep separate decode timing for complete responses. |
 
-R5/R6 independent recheck pending.
+Cumulative independent **APPROVED** at `a8ca331` over `e0e0792`.
+R5/R6 **FIXED_AND_VERIFIED**. All six original full client records
+passed both readers. Four lower-level and nine new record and timing
+checks plus 75 prior controls passed (94 total), as did 287 affected
+tests. The terminal time remained 119,999 ms and close failures
+had no provider counts. Reused the earlier PostgreSQL and HTTP evidence.
+The final recheck used a controlled clock and transport. R1–R4 and N1
+remain closed.
 
 ## T07 · Retrieval
 

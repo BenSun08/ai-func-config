@@ -6,6 +6,7 @@ from busconfig.domain.contracts import ValueState, XlsxLocator
 from busconfig.domain.invariants import source_block_id
 from busconfig.domain.order_sources import issue, order_id
 from busconfig.domain.serialization import canonical_json
+from busconfig.orders import mica_v2
 from busconfig.orders.interpreter import _ledger, native_requirement
 from busconfig.orders.mica import parse_mica, projections
 from busconfig.orders.templates import REGISTRY_VERSION, parse_clause
@@ -88,9 +89,14 @@ def replay_issue(order):
             assertion.value_state == ValueState.NOT_APPLICABLE
         ) != bool(expected):
             bad.add(key)
-    clauses, derived, requirements, _ = _ledger(
+    clauses, derived, requirements, blockers = _ledger(
         order, order.context, frozenset(order.context.signal_ids), primary=primary
     )
+    if any(doc.layout_profile in mica_v2.HEADERS for doc in documents.values()):
+        # Linking rechecks derived issues from the retained source issues. Check
+        # the v2 source issues themselves against their cells before trusting them.
+        retained = {i.issue_id: i for i in order.issues}
+        bad.update(i.issue_id for i in blockers if retained.get(i.issue_id) != i)
     for actual, expected, field in (
         (order.clauses, clauses, "clause_id"),
         (claims.values(), derived, "assertion_id"),

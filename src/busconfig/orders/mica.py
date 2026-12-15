@@ -13,9 +13,16 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.invariants import SelectionInvariantError, validate_selection_rows
 from busconfig.domain.order_sources import issue, order_id
+from busconfig.orders import mica_v2
 from busconfig.orders.templates import Match
 
 RULE_AS_OF = date(2026, 1, 1)
+
+
+def supported_layout(role, profile):
+    return profile == f"mica-{role}-v1" or (
+        profile == f"mica-{role}-v2" and profile in mica_v2.HEADERS
+    )
 
 
 def native_order_id(documents, decisions):
@@ -51,7 +58,9 @@ def scope_issues(order):
     tables = ctx.selection_sources
     docs = order.source_documents
     if not (
-        ctx.language_profile or tables or any(d.layout_profile == f"mica-{d.role}-v1" for d in docs)
+        ctx.language_profile
+        or tables
+        or any(supported_layout(d.role, d.layout_profile) for d in docs)
     ):
         return
     targets = [(d.role, d.document_id) for d in (*docs, *(t.document for t in tables))]
@@ -63,7 +72,7 @@ def scope_issues(order):
         or len({role for role, _ in targets}) != len(targets)
         or len({ref for _, ref in targets}) != len(targets)
         or len({d.business_revision for d in docs}) != 1
-        or any(d.layout_profile != f"mica-{d.role}-v1" for d in docs)
+        or any(not supported_layout(d.role, d.layout_profile) for d in docs)
         or any(
             (t.document.role, t.scope, t.sheet)
             not in {
@@ -142,6 +151,7 @@ COLUMNS = {
     "mica-switches-v1": {"Mechanism", "Switch model", "Preferred lens"},
     "mica-trim-v1": {"Socket"},
     "mica-pins-v1": {"Current connection", "Loom note"},
+    **mica_v2.COLUMNS,
 }
 
 
@@ -221,11 +231,13 @@ def parse_mica(profile, header, raw, data_type):
     """Exact profile, data type and full-clause matching, including replay."""
     if header not in COLUMNS.get(profile, ()) or len(raw) > 4096:
         return None
+    if profile in mica_v2.HEADERS and header not in mica_v2.DESCRIPTIONS:
+        return mica_v2.parse_field(header, raw, data_type)
     if header == "Reset on CLEAR" and data_type == "b" and raw in {"True", "False"}:
         return _property("resets_on_clear", raw == "True")
     if data_type not in {"s", "inlineStr"}:
         return None
-    if header == "Control description":
+    if header in mica_v2.DESCRIPTIONS:
         return _description(raw)
     if header == "Loom note" and raw == "Reed collar":
         return Match("mica.collar.1", "CONTEXT")
@@ -250,7 +262,7 @@ def projections(match, clause_id, subject, block_id, raw):
             property=key,
             source_block_ids=(block_id,),
             statement_scope="CURRENT_ORDER",
-            value_state=ValueState.KNOWN,
+            value_state=ValueState.KNOWN if value is not None else ValueState.MISSING,
             value=value,
             raw_text=raw,
             origin="NATIVE_DOCUMENT",

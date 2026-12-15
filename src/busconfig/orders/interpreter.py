@@ -13,6 +13,7 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.invariants import validate_source_ids
 from busconfig.domain.order_sources import NATIVE_FIELDS, clause_text, issue, order_id
+from busconfig.orders import mica_v2
 from busconfig.orders.mica import COLUMNS, parse_mica, projections
 from busconfig.orders.templates import REGISTRY_VERSION, parse_clause
 
@@ -55,7 +56,15 @@ def _ledger(result, context, signals, *, primary=None):
         profile = profiles[block.document_id] if context.language_profile == "mica-v1" else None
         scope = native.statement_scope if native else block.formatting.get("statement_scope")
         subject = native.subject_id if native else None
+        prior_unresolved = False
+        prior_condition_indent = None
+        previous_end = 0
         for start, end, raw in clause_text(block, native):
+            gap = block.raw_text[previous_end:start]
+            # clause_text strips all Unicode whitespace. Measure the complete
+            # prefix of this line, including tabs, without moving the source span.
+            indent = len((gap + "x").splitlines()[-1].expandtabs()) - 1 if gap else 0
+            previous_end = end
             span = SourceSpan(block_id=block.block_id, text_span=TextSpan(start=start, end=end))
             clause_id = order_id("CLAUSE", context.order_snapshot_id, REGISTRY_VERSION, span)
             disposition, kind, basis = "UNRESOLVED", "CONTEXT", "No supported source clause"
@@ -66,23 +75,45 @@ def _ledger(result, context, signals, *, primary=None):
                 disposition, basis = "IRRELEVANT", f"Effective status is {block.effective_status}"
             elif block.effective_status == "UNRESOLVED":
                 basis = "Native content is unresolved"
+            elif (
+                profile == "mica-switches-v2"
+                and native
+                and native.property == "Rocker switch ID"
+                and scope == "CURRENT_ORDER"
+                and (native.value_state == ValueState.MISSING or not raw.strip())
+            ):
+                match = parse_mica(profile, native.property, raw, block.formatting.get("data_type"))
             elif not raw.strip() or native and native.value_state is ValueState.MISSING:
                 disposition, basis = "IRRELEVANT", "Blank value supplies no clause"
             elif scope in {"HISTORICAL_REFERENCE", "PLANNED_USE"}:
                 disposition, basis = "IRRELEVANT", f"{scope} supplies no current-order clause"
+            elif (
+                profile in mica_v2.HEADERS
+                and native
+                and native.property in mica_v2.DESCRIPTIONS
+                and (
+                    prior_unresolved
+                    or (prior_condition_indent is not None and indent > prior_condition_indent)
+                )
+            ):
+                basis = "An earlier clause may supply a condition for this action"
             elif (
                 native
                 and scope == "CURRENT_ORDER"
                 and native.property in COLUMNS.get(profile, ())
                 and native.value_state != ValueState.NOT_APPLICABLE
             ):
-                if native.value_state == ValueState.KNOWN:
+                if native.value_state == ValueState.KNOWN and (
+                    profile not in mica_v2.HEADERS
+                    or native.property in mica_v2.DESCRIPTIONS
+                    or raw == block.raw_text
+                ):
                     match = parse_mica(
                         profile, native.property, raw, block.formatting.get("data_type")
                     )
                     if (
                         not match
-                        and native.property == "Control description"
+                        and native.property in mica_v2.DESCRIPTIONS
                         and type(native.value) is str
                     ):
                         match = parse_clause(raw, signals)
@@ -123,7 +154,9 @@ def _ledger(result, context, signals, *, primary=None):
                     )
                 if kind == "DEMAND":
                     function_id = match.key
+                prior_condition_indent = indent if kind == "BEHAVIOR" else None
             if disposition == "UNRESOLVED":
+                prior_unresolved = True
                 issues.append(
                     issue(
                         "UNPARSED_REQUIREMENT",
@@ -150,6 +183,14 @@ def _ledger(result, context, signals, *, primary=None):
                     baseline_id=baseline_id,
                 )
             )
+    if context.language_profile == "mica-v1" and any(
+        p in mica_v2.HEADERS for p in profiles.values()
+    ):
+        issues.extend(
+            mica_v2.row_issues(
+                context.order_snapshot_id, profiles, result.source_blocks, primary, clauses, derived
+            )
+        )
     return clauses, derived, requirements, issues
 
 

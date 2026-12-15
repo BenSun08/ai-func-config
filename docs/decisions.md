@@ -77,6 +77,22 @@ and continue the deterministic order. Do not manufacture missing
 usage for historical attempts. The totals cover committed checkpoints.
 Costs for computations lost before commit remain unknown.
 
+## EG-01 · Per-workbook Mica versions — 2026-12-15
+
+The original example headers cannot supply the engineering evidence
+in design §§6.2–6.4. Extending them in place would change stored
+receipts and break earlier replay. Inferring a version from observed
+columns would also give an uncertain mapping authority over the facts.
+Add v2 for pins, logic and switches. Select it explicitly in the
+inventory, upload metadata or UI. A replacement binds only the new
+files. Trim and auxiliary sources keep v1. Keep raw observations and
+derive typed values with stable source references, including grouped
+endpoints, mode uncertainty and separate sequence and position count.
+
+The Pebble example demonstrates that a complete mapping can still need
+engineering review. It uses the existing knowledge unchanged. Expanding
+the reviewed catalog requires a new knowledge version.
+
 ## M3 review · Rechecking choice history — 2026-12-15
 
 A sequence of replacements used to reload and parse each full parent
