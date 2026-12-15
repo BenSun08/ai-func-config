@@ -1005,7 +1005,10 @@ Labels, physical Boolean selections, every catalog revision and each
 source reference have separate fields. Workbook-local keys are lookup
 aids. A text status determines the disposition. An issue with an
 unresolved evidence reference blocks file creation. No workbook field
-can add a selection slot.
+can add a selection slot. The same issue ID requires matching code,
+severity, scope, target and evidence. Two producers can use different
+descriptions of that finding. The single Open Issues row preserves both
+messages by origin without changing either pinned record.
 
 A validation row must bind to the exact typed candidate comparison
 or a connection or joint trace reconstructed from the selected

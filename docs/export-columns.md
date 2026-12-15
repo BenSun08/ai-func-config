@@ -90,6 +90,9 @@ or both (`origin`). Filter `severity` and `code`. Use `message` and
 `config_revision_ids` and `requirement_id` show the order and affected
 family where attributable. `link_count` counts the `evidence_keys`.
 A family listing is not a determination that every candidate failed.
+When the planner and validator describe the same finding differently,
+read the two lines marked `DECISION` and `VALIDATION`. A search limit
+counts once and leaves the draft unresolved.
 
 ## Coverage
 

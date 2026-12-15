@@ -129,19 +129,26 @@ class Projection:
 
     def _issues(self):
         unique = {}
-        origins = defaultdict(list)
+        messages = defaultdict(dict)
         for origin, items in (
             ("DECISION", self.payload.issues),
             ("VALIDATION", self.data.report.issues),
         ):
             for item in items:
-                if unique.setdefault(item.issue_id, item) != item:
+                previous = unique.setdefault(item.issue_id, item)
+                # The issue identity binds the finding, not the wording
+                # used by each independent producer to describe it.
+                if previous.model_dump(exclude={"message"}) != item.model_dump(exclude={"message"}):
                     raise Conflict("ISSUE_MISMATCH")
-                origins[item.issue_id].append(origin)
+                messages[item.issue_id][origin] = item.message
         for n, item in enumerate(
             sorted(unique.values(), key=lambda i: (i.severity, i.code, i.issue_id)), 1
         ):
             key = f"I-{n:03d}"
+            descriptions = messages[item.issue_id]
+            if len(set(descriptions.values())) > 1:
+                detail = "\n".join(f"{origin} · {text}" for origin, text in descriptions.items())
+                item = item.model_copy(update={"message": detail})
             target = item.resolution_target
             for source in {target, *item.evidence_ids}:
                 self.issue_refs[source].append(key)
@@ -173,7 +180,7 @@ class Projection:
                 resolution_target=target,
                 evidence_keys=self.ev.references(item.evidence_ids),
                 link_count=len(item.evidence_ids),
-                origin=lines(origins[item.issue_id]),
+                origin=lines(descriptions),
                 issue_key=key,
                 function_id=lines(sorted(owners)),
                 config_revision_ids=lines(configs),

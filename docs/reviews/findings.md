@@ -1017,3 +1017,18 @@ The unchanged six-note probe on 86131a8 with the text repair produced
 and a verified pinned receipt. The regression suite checks row growth,
 field isolation, the default worker, literal strings and full recovery.
 These local measurements cannot bound time for arbitrary sized orders.
+
+### T14-R09 · P2 · FIXED_AND_VERIFIED
+
+At e1486c7 `export/report.py:130–140` compared every field of
+two issues with a common ID. The planner and validator independently
+explain SEARCH_LIMIT_REACHED. Different wording caused ISSUE_MISMATCH,
+then EXPORT_REJECTED and HTTP 409 on an otherwise valid review draft.
+On the original direct and queued paths a node limit of zero or one and
+a timeout of zero reproduced the problem.
+
+Count one issue and display both producers' descriptions. The seven
+cases in `test_export_limits.py` include four controls that still reject
+changed code, scope, evidence or target and preserve the original file.
+An additional native HTTP run confirmed both exports retain the empty
+selection and the two explanations without approval.

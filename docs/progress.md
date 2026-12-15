@@ -2483,6 +2483,27 @@ the signed receipt against PostgreSQL. The saved approved and draft
 examples have 4,025 and 4,040 text cells respectively and no dense values.
 Next finish R09 and M3-I05, then repeat both fixed-candidate reviews.
 
+### T14-R09 · Search limits in exported drafts
+
+A common issue ID binds the conflict and its provenance. Different
+messages from the planner and validator belong in the same row with
+their respective origins. Changed non-message fields still reject the
+export. The original limit cases failed three times, including
+EXPORT_REJECTED for a queued job. Four corruption controls passed.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_export_limits.py -q --tb=short  # 7 passed, 86.07 s
+uv run --offline --frozen pytest tests/integration/test_workbook_proof.py tests/integration/test_workbook_explanations.py tests/integration/test_export_worker.py tests/integration/test_export_api.py tests/browser/test_export_flow.py -q --tb=short  # 33 passed, 374.99 s
+```
+
+Also repeated the reviewer's `python -B probe_budget_http.py` with
+download assertions. With search_max_nodes=1, model disabled and the
+native M40-r1 upload, the run reached WAITING_REVIEW with one search
+limit. Each workbook reopened as DRAFT — UNRESOLVED with nine issues,
+both messages for the limit, zero selections and no approval. The
+queued download matched the pinned digest. Next finish M3-I05 and
+request independent verification of the cumulative candidate.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration
