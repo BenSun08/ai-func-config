@@ -39,7 +39,12 @@ def test_model_diagnostics_open_without_request_contents(
     response = private if detail == "INVALID_SCHEMA" else json.dumps(content)
     monkeypatch.setattr(Endpoint, "connection", lambda self: nullcontext())
     monkeypatch.setattr(Endpoint, "measure", lambda *_: (30, canonical_hash("input")))
-    monkeypatch.setattr(Endpoint, "infer", lambda *_: Reply(response, 30, 3))
+
+    def infer(*_, dispatched):
+        dispatched()
+        return Reply(response, 30, 3)
+
+    monkeypatch.setattr(Endpoint, "infer", infer)
     site.runner.model = bounded(
         Settings(model_mode="http", model_name=SERVED, model_base_url="http://127.0.0.1:18193/v1")
     )

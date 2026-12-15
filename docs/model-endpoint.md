@@ -67,8 +67,10 @@ It reads the three committed checkpoints and compares the decision
 and report bytes with a deterministic run using the same revision ID.
 The command removes the scratch objects and schema when finished.
 Inspect the verdict, provider counts and time in the one-line output.
-A sent request can fail or receive an invalid recommendation. Confirm
-actual provider usage separately before claiming a completed inference.
+A run that stops at preflight fails this check with `NO_INFERENCE_DISPATCH`
+if its trace shows no call. A sent request can fail or receive an
+invalid recommendation. Confirm actual provider usage separately before
+claiming a completed inference.
 A successful recovery check alone establishes no semantic gain.
 The hash includes attempt IDs and timing, so it changes on a fresh run.
 
@@ -100,6 +102,17 @@ Provider usage absent for any dispatched attempt makes that provider total
 unknown. Disabled mode has zero inference calls and zero usage. The fake
 client measures serialized message bytes for reproducible boundary tests.
 Those units do not estimate Qwen tokens.
+
+Count a call when the serialized inference request passes the final
+deadline check and is handed to the HTTP client. This does not prove
+the server received or completed it. If the deadline expires after
+tokenization but before handoff, retain the local size and prompt hash
+on the unsent attempt. That attempt consumes no calls or reservation.
+Discard proposals when decoding or constructing the response finishes
+at or after the deadline, even with valid content. Keep known counts
+from an accepted envelope, including one that reports truncation.
+A refusal, tool request, invalid identity or malformed usage invalidates
+the envelope. Treat both counts as unknown in that case.
 
 A process-wide lock serializes attempts. Each attempt has a 120 s default
 deadline including preflight. Transport retry backoff is 50 ms then 100 ms.

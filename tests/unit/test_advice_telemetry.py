@@ -37,7 +37,8 @@ def profile(monkeypatch):
 
 
 def run(monkeypatch, profile, preparation, result):
-    def infer(*args):
+    def infer(*args, dispatched):
+        dispatched()
         if isinstance(result, Exception):
             raise result
         return result
@@ -224,11 +225,12 @@ def assessment(tmp_path, monkeypatch, load_case, release, profile):
     )
     monkeypatch.setattr(jobs, "verify_checkpoint", lambda *args: None)
     monkeypatch.setattr(Runner, "_check", lambda *args: None)
-    monkeypatch.setattr(
-        Endpoint,
-        "infer",
-        lambda *args: Reply(json.dumps(comparison(advice="REVIEW")), 23, 3),
-    )
+
+    def infer(*args, dispatched):
+        dispatched()
+        return Reply(json.dumps(comparison(advice="REVIEW")), 23, 3)
+
+    monkeypatch.setattr(Endpoint, "infer", infer)
     runner = Runner(repo, store, settings=profile)
     output = runner.process(attempt)
     assert output.advice.comparison.recommendation == "REVIEW"

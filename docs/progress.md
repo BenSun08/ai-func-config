@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–05 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 V1–06 recheck pending. EG-03 R1–02 open. Next correct client deadlines and usage, then EG-01, EG-05. |
+| M4 | EG-01–05 after T14, before T15 freeze | CHANGES_REQUESTED | EG-03 R1–02 recheck pending. EG-02/04 V1–06 verified, V1b/V6b/V7 open. Then EG-01 and EG-05. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -178,6 +178,50 @@ and 19 PostgreSQL/browser checks passed, repeated after the additional
 cell fix. Uncached Ruff, format and diff checks passed. Independent
 recheck pending. EG-03 review at `ff3d726` requested R1 and R2.
 Next correct pre-dispatch timeouts and bound response decoding.
+
+### EG-03 · Deadline and private usage recheck
+
+Repaired R1 and R2 and covered N1 from the [review](reviews/findings.md#eg-03--worker-comparison-evidence).
+The client now counts dispatch at HTTP handoff. The M2 reader also
+validates measured but unsent attempts for the later T15 comparison.
+No stored record or protocol was regenerated. Kept invalid envelopes
+out of provider totals and changed the exercise to identify failed
+dispatch. Used the same isolated PostgreSQL, browser and model
+conditions as for EG-03 above.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_model_adapter.py tests/integration/test_model_comparison_report.py -k "preflight_timeout or response_decode or http_fails_closed or measured_without_dispatch" -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_advice_telemetry.py tests/unit/test_model_contracts.py tests/unit/test_model_sources.py tests/unit/test_model_comparison.py tests/integration/test_model_adapter.py tests/integration/test_model_comparison_report.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_worker_advice.py -k measurement_requires_dispatch -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_worker_advice.py tests/integration/test_worker_versions.py tests/integration/test_workflow_api.py tests/integration/test_workflow_consistency.py tests/integration/test_workflow_evidence.py tests/browser/test_model_diagnostics.py -q --tb=short
+PYTHONPATH=$PWD/src:$PWD uv run --offline --frozen python -B "$work"/eg03-cross.py
+PYTHONPATH=$PWD/src:$PWD uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest "$work"/ega-probes/test_eg03_review.py -k "not cross_version" -q --tb=short
+uv run --offline --frozen python -m busconfig.models.probe --exercise-failures
+uv run --offline --frozen python -m scripts.check_worker_advice
+```
+
+Before correction, four failures exposed false charging, response
+acceptance at and after the limit, and archive rejection of valid
+measurements. All 18 focused and 258 affected checks passed.
+The operator's dispatch control passed. The external reviewer test
+copy ran ten additional probes including the isolated worker and
+HTTP paths (one Starlette TestClient deprecation warning). Its three
+cross-version checks require the reviewer's archived tree and were
+excluded here. The separate two-version driver above checked both
+resume points again.
+
+A fresh real probe succeeded, the schema control rejected two
+attempts, and all three deliberate timeouts were sent with provider
+usage unknown. The `complete` order used 2,375 input and 317 output
+tokens in one dispatch at 22,979.754 ms. The model returned
+`INVALID_CANDIDATE_ID`. The resumed decision and validation bytes
+matched the independent deterministic result. Private attempt digest
+`sha256:8704bf761c4b616fa9d7b085af58c4e5d025944f0a64ecf22459e9ff4f8fcf4d`.
+Stopped the local endpoint and verified its port closed. The 70 database,
+workflow and browser regressions passed, along with uncached Ruff,
+formatting and diff checks. Independent recheck pending. V1–V6 at
+`e462c1b` passed independent recheck, which added V1b, V6b and V7.
+Next recheck ambiguous native text, dimensions and header types.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

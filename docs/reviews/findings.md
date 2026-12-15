@@ -44,6 +44,24 @@ the candidate. Each row below is confirmed P2.
 
 Repaired after `ff3d726`. Independent recheck pending.
 
+### EG-03 · Worker comparison evidence
+
+Independent CHANGES_REQUESTED on `e0e0792..ff3d726`. The reviewer
+confirmed the two defects in the earlier T10 client affect the new
+worker record. Separate offline checks (185), expired-lease checks
+(2), PostgreSQL with FastAPI and a restarted CLI (4), and cross-version
+resumes from INGEST, ASSESS and PLAN (3) passed. The transport and
+clock for the deadline probes were simulated. No live inference by
+the reviewer.
+
+| ID | Evidence and impact | Correction and check |
+| --- | --- | --- |
+| R1 confirmed P2 | `models/client.py:205–209`, `endpoint.py:75,147` charged 515 tokens and one call after four preflight requests with no inference dispatch. At 31 seconds `scripts/check_worker_advice.py:55–59` also reported a call. | Check time after serializing the request. Charge on handoff. Test that the final call is still available, the operator command declines the measurement and the archive validator distinguishes a measured timeout from impossible events. |
+| R2 confirmed P2 | `models/client.py:214–231` allowed a proposal decoded at 31 seconds under a 30 second limit. | Time the completed schema decode and response construction. Reject responses at or beyond the deadline while retaining counts from a valid envelope. Test before, at and after. |
+| N1 suggestion P3 | `models/endpoint.py:158–178` ignored apparent counts accompanying a refusal. | Document that an invalid envelope supplies no trustworthy usage. Compare refusals, bad usage and well-formed truncation. |
+
+Independent recheck pending.
+
 ## T07 · Retrieval
 
 Independent read-only review of `e9c0a3d..7e6fbbc` on 2026-12-15. The candidate

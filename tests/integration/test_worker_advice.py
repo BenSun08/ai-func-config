@@ -54,6 +54,44 @@ def complete(db, release, native_bundle, load_case, tmp_path):
     return setup_run(db, release, native_bundle, load_case, tmp_path / "objects")
 
 
+def test_measurement_requires_dispatch(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    import httpx
+
+    from busconfig.domain.serialization import canonical_hash
+    from busconfig.models import client, endpoint
+    from scripts import check_worker_advice
+
+    clock = SimpleNamespace(seconds=0.0)
+    clock.monotonic = lambda: clock.seconds
+    monkeypatch.setattr(client, "time", clock)
+    monkeypatch.setattr(endpoint, "time", clock)
+    settings = Settings(
+        model_mode="http", model_name=SERVED, model_base_url="http://127.0.0.1:18193/v1"
+    )
+    monkeypatch.setattr(check_worker_advice, "load_settings", lambda: settings)
+    calls = []
+
+    def measure(*_):
+        clock.seconds = 31.0
+        return 3, canonical_hash("preflight")
+
+    def transport(request):
+        calls.append(request.url.path)
+        return httpx.Response(503)
+
+    monkeypatch.setattr(endpoint.Endpoint, "measure", measure)
+    monkeypatch.setattr(
+        endpoint.Endpoint,
+        "connection",
+        lambda self: httpx.Client(base_url=self.root, transport=httpx.MockTransport(transport)),
+    )
+    with pytest.raises(AssertionError, match="NO_INFERENCE_DISPATCH"):
+        check_worker_advice.measure(tmp_path)
+    assert not calls
+
+
 def test_worker_pins_model_before_io_and_keeps_deterministic_result(complete):
     base, request = complete
     with unavailable() as (settings, calls, entered, respond):
@@ -166,7 +204,8 @@ def test_reclaimed_assessment_keeps_only_current_attempt_after_restart(
     )
     calls = []
 
-    def infer(*_):
+    def infer(*_, dispatched):
+        dispatched()
         calls.append(True)
         if len(calls) == 1:
             return Reply("private stale reply", 30, 5)

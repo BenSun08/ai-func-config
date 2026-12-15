@@ -53,7 +53,8 @@ def measure(root: Path) -> dict:
         result = first.advice
         assert result == plan.advice == final.advice and result.attempt_binding
         trace = result.telemetry
-        assert trace and trace.model_pin == job.model_pin and trace.calls == 1
+        assert trace and trace.model_pin == job.model_pin
+        assert trace.calls == 1, "NO_INFERENCE_DISPATCH"
         assert result.status == trace.attempts[0].status
         assert trace.attempts[0].sent and trace.attempts[0].coverage
         assert result.request_id.encode() not in canonical_json(done)

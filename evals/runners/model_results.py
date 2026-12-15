@@ -205,7 +205,12 @@ def _usage(event, settings, live):
         or local + settings.model_output_reserve > settings.model_context_window
     )
     _check(oversized == (event["status"] == "REQUEST_TOO_LARGE"))
-    _check(event["sent"] == (not oversized and event["status"] != "ORDER_BUDGET_EXHAUSTED"))
+    if not event["sent"] and event["status"] == "MODEL_TIMEOUT":
+        # Measured and eligible, but the deadline expired before HTTP handoff.
+        _check(live and _number(event["elapsed_ms"]))
+        _check(event["elapsed_ms"] + 0.0005 >= settings.model_timeout_seconds * 1000)
+    else:
+        _check(event["sent"] == (not oversized and event["status"] != "ORDER_BUDGET_EXHAUSTED"))
 
 
 _TRANSPORT = {"MODEL_TIMEOUT", "MODEL_UNAVAILABLE", "ENDPOINT_REJECTED", "INVALID_ENVELOPE"}
@@ -249,13 +254,12 @@ def _dispatch(a, settings, stage, calls, charged):
         return calls + 1, charged + a["local_input"] + a["reserved_output"]
     if a["local_input"] is None:
         _check(status in _TRANSPORT | {"ENDPOINT_DRIFT", "TOKENIZER_UNAVAILABLE"})
-    elif status == "ORDER_BUDGET_EXHAUSTED":
-        _check(
+    elif status in {"ORDER_BUDGET_EXHAUSTED", "MODEL_TIMEOUT"}:
+        exhausted = (
             calls >= settings.model_order_call_limit
-            or (
-                charged + a["local_input"] + a["reserved_output"] > settings.model_order_token_limit
-            )
+            or charged + a["local_input"] + a["reserved_output"] > settings.model_order_token_limit
         )
+        _check(exhausted == (status == "ORDER_BUDGET_EXHAUSTED"))
     else:
         _check(status == "REQUEST_TOO_LARGE")
     return calls, charged

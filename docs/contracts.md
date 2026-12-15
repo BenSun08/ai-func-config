@@ -898,10 +898,13 @@ limits. It omits raw prompts, raw replies, endpoint URLs, lease tokens
 and backend error text. Model weights identify the bundled tokenizer.
 
 Only dispatched attempts consume the input and output reservation.
-Unsent attempts retain their measurements when available, count as
-blocked and cost no tokens. An empty sum over sent attempts is zero.
+HTTP dispatch occurs at handoff of a serialized inference request after
+the final deadline check. Unsent attempts retain their measurements
+when available, count as blocked and cost no tokens. An empty sum over
+sent attempts is zero.
 Unknown provider counts for a sent request remain null. Client timing
-includes preflight and response decoding. It excludes queuing, waiting
+includes preflight and response decoding. A response completed at or
+after the deadline supplies no proposal. Timing excludes queuing, waiting
 for the inference lock and adapter semantic checks. Disabled comparison,
 no packet, pre-client rejection and older records can have no telemetry.
 An incompatible report suppresses the advice and records `MODEL_ERROR`.
