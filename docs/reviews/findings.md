@@ -1214,3 +1214,28 @@ and 93 acceptance tests, followed by artifact reproduction. The delta
 at `af21a36` contains only progress and review evidence. No open
 blocking finding remains for T14 or M3. The plan and this gate receipt
 do not change the tested application.
+
+### T15.1 · Independent review before the validation experiment
+
+Scope `452cc2a..25b069c`. A separate reviewer checked the fixed archive,
+reconstructed the original T02 references and checked 127 distinct
+test nodes, 381 phases and ten disjoint order families. The reviewer's
+102 local nodes passed in 29.42 s and 21 release and interlock checks
+passed in 7.17 s with overlap. The reviewer did not rerun the 25
+infrastructure nodes. The integrating run includes them. Development
+probes in `development_controls.py` led to CHANGES_REQUESTED. No
+validation or test matching was used.
+
+| Finding | Source at 25b069c, observed consequence | Response and control in test_release_gates.py |
+| --- | --- | --- |
+| A01 P1 confirmed | `judge.py:123–150` credited a human-confirmed gap in place of ambiguity or conflict. A timeout alone explained all unrelated unknowns. | Check owner, demand, targeted reason and resolution. Unreviewed gaps fail. Parameterized `addressed_reason` and `missed_required_demand`. |
+| A02 P1 confirmed | `judge.py:128–150,175–181` accepted an eligible report with SOURCE_CONFLICT and UNCOVERED_REQUIREMENT. | Inspect severity, supported method, evidence and pass for every selected revision. `blocker_cannot_coexist` and `ready_checks` also allow genuine metadata. |
+| A03 P2 confirmed | `judge.py:107–113` reported two edits or one when only a duplicate row order changed. | Compute minimum across all rows and acceptable whole plans. `duplicate_correction_cost` and `correlated_alternatives`. |
+| A04 P2 confirmed | `judge.py:81–91,172–174` let a map, repeated ID or out-of-pool check admit an orphan selection. | Only distinct known IDs, checked membership and independent discovery or proven dependency. `checked_membership` and `active_reviewed_dependencies`. |
+| A05 P2 confirmed | `judge.py:8–33,63–91` credited a bridge through an invented native endpoint. | Require observed current endpoints before transitive closure. `nonexistent_subject` and `noncurrent_entity`. |
+| A06 P2 integration risk | `judge.py:219–232` could summarize just one successful record without a declared inventory. | Explicit inventory required for every summary. `partial_population`. Check paired files separately at T15.2. |
+| A07 P2 measurement risk | `judge.py:153–156,200` credited cell coverage even if links disappeared. | Score component, origin, assembly and noncurrent claims separately. `scoped_observation_recall` and `unknown_joins`. |
+| A08 P3 suggestion | `test_release_gates.py:217–233` only reached the stale file digest. | Recompute the inventory after deleting line 450. Assert independent native content failure as well as digest failure. |
+
+The fixes have focused regressions. Independent recheck of the updated
+grader is pending before freezing the experimental controls.

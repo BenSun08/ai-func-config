@@ -1118,7 +1118,11 @@ live outside the application. A case carries one order ID, family,
 whole acceptable plan maps, the demand partition and evidence relationships.
 The observer supplies individual decision rows before any collapsing into
 a map, complete catalog assessments, retrieved revisions, scoped locations,
-links, residuals, issue codes and actual eligibility. The evaluator does
+accepted links, residuals, scoped issue codes with severity and targets,
+required checks, active dependencies and actual eligibility. A checked
+candidate list cannot replace discovery evidence. Every accepted component
+link needs two observed current endpoints. Population summaries require
+the complete expected case list, including failed runs. The evaluator does
 not grant approval. Counts are integer numerator and denominator pairs.
 Missing human measurements are null. An operational scenario receipt
 requires all phases of each pinned node and the successful process exit.

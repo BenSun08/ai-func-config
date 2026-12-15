@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.1 verified in branch. T15.2 development comparisons next. No held-out execution. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.1 A01–A08 repaired in branch, recheck pending. T15.2 development only. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -2927,6 +2927,30 @@ each split's input and reference reproduced all 15 original paper cases.
 Ruff lint and format (230 files), diff, local Markdown links and import
 boundary checks passed. Next T15.2 on development only, then a control
 freeze before validation. No release policy yet.
+
+### 2026-12-15 · T15.1 · pre-experiment review corrections
+
+`25b069c` was the original freeze and matrix commit. A read-only reviewer
+confirmed five problems, two integration risks and one test gap.
+See [A01–A08](reviews/findings.md#t151--independent-review-before-the-validation-experiment).
+The paper orders, original answers, split manifest and native hashes
+are unchanged. Supplemented the originally explicit human driver
+choice in the test paper with its machine-readable ambiguity check
+before any execution. The separate criterion SHA-256 is
+`a535bc1a450971edaf2cadcff3692de988c957e01669b7c97973d6bff82dc24a`. No test results exist yet.
+
+Reproduced the invalid approved conflict and the invented gap on
+development controls. The duplicate's edit distance changed from two
+to one when reversing rows. Ran `pytest tests/acceptance/test_release_gates.py
+-q --tb=short` with subsets for the new criteria. Red groups of 5, 5, 3
+and 7, followed by 21, 26, 29 and 36 passing respectively. The extra
+truncated-text probe passed through the independent content comparison
+even after updating the temporary inventory hash. Final focused time
+6.29 s. Ruff, format, diff and local links passed.
+Repeated `python -m evals.runners.mandatory --output <new-path>` with
+the local test database and real Chromium. 127 passed in 118.75 s.
+`cmp` matched the committed receipt. Request isolated recheck on this
+commit while implementing T15.2 with development data only.
 
 ## Historical record through T07 implementation
 

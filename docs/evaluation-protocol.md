@@ -173,7 +173,9 @@ A conservative empty result on such an order loses completion credit.
 
 | Measure | Numerator and denominator |
 | --- | --- |
-| Evidence | Exact scoped native cell relationships recovered / required locators. Historical and planned columns cannot replace a current one. |
+| Scoped cells | Exact role, sheet, cell and scope recovered / required locators |
+| Evidence recall | Recovered scoped cells and positive same-subject, copied-origin and assembly relationships / all those obligations |
+| Separation | Verified distinct components or isolated noncurrent facts / explicit nonmerge claims with both endpoints required |
 | Direct join precision | Correct accepted component edges / accepted component edges classified by the hand labels, including their transitive implications. Show labelled / all accepted edges and list unknown pairs separately. |
 | Pair recall and precision | Recovered requested same-component pairs / requested same-component pairs and / predicted merges on the labelled pairs. Transitive recovery is allowed. Copy lineage, assembly participation and noncurrent facts do not assert device identity. |
 | Candidate recall | Resolvable functions with some allowed revision present / resolvable functions, shown separately for raw retrieval and family completion |
@@ -184,6 +186,28 @@ A conservative empty result on such an order loses completion credit.
 | Whole orders | Correct plan, complete search, demand states, open obligations, reasons and eligibility / evaluated orders |
 | Useful completion | Exact acceptable selection maps / orders with a nonempty reference selection |
 | Review effort | Human active seconds and human corrections are UNKNOWN without observation. Report minimum selection edits to an acceptable map separately, counting each addition, removal or replacement once. |
+
+Only a function-specific explanation counts. A required conflict, a
+human choice between valid alternatives and an unanswered applicability
+question have separate states. The original E06 duplicate submission
+may be rejected as a conflict or a need for corrected evidence with
+the duplicate diagnostic. No unrevised automatic run may claim human
+gap confirmation. The [pre-run condition](../evals/gold/release-v1/test-criteria.json)
+expresses the explicitly tied chalk-driver case in its own paper as
+an ambiguity check. The original plans, family and bytes remain frozen.
+
+An eligible report needs a supported mandatory pass for each selected
+revision. No blocking issue can coexist with readiness. The reported
+rows must be in the checked set and in the discovery expansion or an
+active, reviewed dependency. The only additional Mica choice in this
+paper catalog is PULSE.1 through SEND.1 and FOLLOW.1. The judge classifies
+scoped cells and positive relations separately before summing them.
+A copied observation needs the same recorded origin. An assembly
+relationship uses allocated evidence, not a link between two devices.
+Negative labels require both endpoints and are separate from positive
+recall. Historical or planned facts used as current fail the gate.
+A missing reference pair with no applicable classification remains
+unscored. Recomputing a rate requires the full expected case inventory.
 
 Report counts summed over orders. A zero denominator means unavailable.
 Test assertions detect wrong owners, duplicate selections, changed bindings,

@@ -1,0 +1,9 @@
+{
+  "split": "test",
+  "criteria": {
+    "willow-81": {
+      "required_issues": ["AMBIGUOUS_CHOICE"],
+      "basis": "The two chalk drivers are explicitly tied in the paper. The unresolved engineering question concerns a human choice, not a missing measurement."
+    }
+  }
+}

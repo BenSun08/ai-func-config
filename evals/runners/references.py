@@ -115,3 +115,18 @@ def references(split):
     if counts != FAMILIES[split]:
         raise ValueError("Missing case or family drift")
     return result
+
+
+def scoring_references(split):
+    """Apply the separately pinned, pre-run ambiguity criterion to the original paper."""
+    cases = references(split)
+    if split == "test":
+        raw = (GOLD / "test-criteria.json").read_bytes()
+        if digest(raw) != "a535bc1a450971edaf2cadcff3692de988c957e01669b7c97973d6bff82dc24a":
+            raise ValueError("Changed ambiguity requirement")
+        criteria = read_json(raw)
+        if criteria["split"] != split:
+            raise ValueError("Incorrect criterion partition")
+        for key, condition in criteria["criteria"].items():
+            cases[key]["required_issues"] = condition["required_issues"]
+    return cases

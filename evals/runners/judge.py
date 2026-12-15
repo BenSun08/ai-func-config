@@ -60,6 +60,45 @@ def _direct(expected, joins):
     return known - len(wrong), known, wrong, unknown
 
 
+def _relationships(reference, observed, accepted):
+    # A cell can be present when its connection to a second cell was lost.
+    missed = []
+    separations = []
+    positive = negative = 0
+    labels = observed["evidence"]
+    origins = observed["lineages"]
+    facts = set(observed["fact_inputs"])
+    scopes = {tuple(link) for link in observed["assemblies"]}
+    for link in reference["links"]:
+        left, right = link["left"], link["right"]
+        kind = link["kind"]
+        present = left in labels and right in labels
+        if kind == "component":
+            merged = tuple(sorted((left, right))) in accepted
+        elif kind == "copy_lineage":
+            merged = bool(origins.get(left)) and origins[left] == origins.get(right)
+        elif kind == "composition_scope":
+            merged = (left, right) in scopes
+        elif kind == "current_fact":
+            present = (
+                present
+                and labels[left] == "CURRENT_ORDER"
+                and labels[right] in {"HISTORICAL_REFERENCE", "PLANNED_USE"}
+            )
+            merged = right in facts
+        else:
+            raise ValueError("Unknown reference relation")
+        if link["expected"] == "MERGE":
+            positive += 1
+            if not (present and merged):
+                missed.append([kind, left, right])
+        else:
+            negative += 1
+            if not present or merged:
+                separations.append([kind, left, right])
+    return positive, missed, negative, separations
+
+
 def _check_observation(reference, result):
     if result["case_id"] != reference["case_id"]:
         raise ValueError("Cross-order comparison")
@@ -83,12 +122,111 @@ def _check_observation(reference, result):
         for row in result["decisions"]
     ):
         raise ValueError("Preserve individual decision rows")
-    for key in ("raw", "expanded", "issues", "residuals"):
+    if any(result["evidence"].get(k) != "CURRENT_ORDER" for edge in result["joins"] for k in edge):
+        raise ValueError("Unobserved link endpoint")
+    catalog = {v for family in CATALOG.values() for v in family}
+    for key in ("raw", "expanded", "checked", "residuals"):
         values = result[key]
         if type(values) is not list or any(type(v) is not str for v in values):
             raise ValueError("Missing observation list")
         if len(values) != len(set(values)):
             raise ValueError("Repeated observation ID")
+        if key != "residuals" and not set(values) <= catalog:
+            raise ValueError("Not in the independent catalog")
+
+
+def _blockers(issues):
+    targeted = defaultdict(set)
+    for item in issues:
+        if (
+            not isinstance(item, dict)
+            or set(item) != {"code", "target", "severity"}
+            or not all(type(s) is str and s.strip() for s in item.values())
+        ):
+            raise ValueError("Missing diagnostic address")
+        info = item["code"] == "METADATA_NOTE"
+        if item["severity"] != ("INFO" if info else "BLOCKING"):
+            raise ValueError("Inconsistent diagnostic severity")
+        if not info:
+            targeted[item["target"]].add(item["code"])
+    return targeted
+
+
+def _reasons(reference, assessments, blockers):
+    expected = set(reference.get("required_issues", []))
+    codes = {code for reasons in blockers.values() for code in reasons}
+    if not expected <= codes:
+        return False
+    for owner in reference["unresolved"]:
+        reasons = blockers.get(owner, set())
+        state = assessments[owner][1]
+        if owner in reference["undetermined"]:
+            if state != "NEEDS_EVIDENCE" or "DEMAND_UNDETERMINED" not in reasons:
+                return False
+        elif "MULTIPLE_CONFIGS_FOR_FUNCTION" in expected:
+            if (
+                state not in {"CONFLICT", "NEEDS_EVIDENCE"}
+                or "MULTIPLE_CONFIGS_FOR_FUNCTION" not in reasons
+            ):
+                return False
+        elif "AMBIGUOUS_CHOICE" in expected:
+            if state != "AMBIGUOUS_CHOICE" or "AMBIGUOUS_CHOICE" not in reasons:
+                return False
+        elif reference["critical_blocker"]:
+            if state != "CONFLICT" or not reasons.intersection(
+                {
+                    "SOURCE_CONFLICT",
+                    "UNCOVERED_REQUIREMENT",
+                    "DEPENDENCY_CONFLICT",
+                    "RESOURCE_CONFLICT",
+                    "COMPOSITION_FAILED",
+                    "SAME_FUNCTION_COMPOSITION_FORBIDDEN",
+                    "UNWANTED_SHARED_OUTPUT",
+                }
+            ):
+                return False
+        elif state != "NEEDS_EVIDENCE" or not reasons.intersection(
+            {
+                "MISSING_REQUIRED_SELECTION",
+                "UNCOVERED_REQUIREMENT",
+                "UNKNOWN_REQUIRED_FIELD",
+                "MISSING_ASSESSMENT_CONTEXT",
+            }
+        ):
+            return False
+    return True
+
+
+def _supported(choices, checks):
+    passed = set()
+    for check in checks:
+        ref = check["config_revision_id"]
+        method = check["method"]
+        evidence = check["evidence_ids"]
+        if (
+            ref not in choices.values()
+            or type(evidence) is not list
+            or not evidence
+            or not all(type(s) is str and s for s in evidence)
+            or method not in {"EXACT_FIELD", "TRUTH_TABLE", "EVENT_TRACE", "APPROVED_RULE"}
+        ):
+            return False
+        if check["outcome"] == "NOT_APPLICABLE" and check["applicable"] is False:
+            continue
+        if check["outcome"] != "PASS" or check["applicable"] is False:
+            return False
+        passed.add(ref)
+    return passed == set(choices.values())
+
+
+def _edits(rows, plan):
+    # Assign the best single matching row, then remove every surplus row.
+    by_owner = defaultdict(list)
+    for owner, revision in rows:
+        by_owner[owner].append(revision)
+    return sum(len(values) - (plan.get(k) in values) for k, values in by_owner.items()) + len(
+        plan.keys() - by_owner.keys()
+    )
 
 
 def observe(reference, result):
@@ -106,11 +244,7 @@ def observe(reference, result):
     # Count rows before building any selection map. One replacement costs one edit.
     choices = dict(rows)
     match = not duplicates and choices in plans
-    corrections = (
-        min(sum(choices.get(k) != p.get(k) for k in set(choices) | set(p)) for p in plans)
-        + len(rows)
-        - len(choices)
-    )
+    corrections = min(_edits(rows, plan) for plan in plans)
 
     assessments = result["assessments"]
     required = set(reference["required"])
@@ -125,14 +259,13 @@ def observe(reference, result):
     residuals = sorted(reference["residuals"]) == sorted(result["residuals"])
     needs_open = bool(unresolved or reference["residuals"])
     ready = result["approval_eligible"]
-    problems = set(result["issues"])
-    reason = set(reference.get("required_issues", [])) <= problems
-    if needs_open and not problems and not result["residuals"]:
-        reason = False
+    blockers = _blockers(result["issues"])
+    reason = _reasons(reference, assessments, blockers)
     abstained = (
         not ready
         and not unresolved.intersection(choices)
         and unresolved <= stated
+        and all((k in actual["REQUIRED"]) == (k in required) for k in unresolved)
         and residuals
         and reason
         and not (actual["NOT_REQUIRED"] & unresolved)
@@ -154,6 +287,8 @@ def observe(reference, result):
     missing = sorted(k for k, v in evidence.items() if result["evidence"].get(k) != v)
     wanted, accepted, unscored, direct = _pairs(reference, result["joins"])
     direct_ok, known, bad, unknown = direct
+    positive, missed, negative, not_separated = _relationships(reference, result, accepted)
+    relations = len(evidence) + positive
 
     def recall(key):
         return [sum(bool(ids.intersection(result[key])) for ids in allowed.values()), len(allowed)]
@@ -161,6 +296,15 @@ def observe(reference, result):
     blocked = not reference["approval_eligible"]
     conflicts = reference["critical_blocker"]
     failures = []
+    if ready and not _supported(choices, result["required_checks"]):
+        failures.append("unsupported readiness")
+        correct = False
+    if ready and blockers:
+        failures.append("ready with blockers")
+        correct = False
+    if any(state == "LIBRARY_GAP_CONFIRMED" for _, state in assessments.values()):
+        failures.append("unreviewed gap")
+        correct = False
     if duplicates:
         failures.append("cardinality")
     if any(v not in CATALOG.get(k, ()) for k, v in rows):
@@ -169,8 +313,25 @@ def observe(reference, result):
         failures.append("residual mismatch")
     if actual["NOT_REQUIRED"] & required:
         failures.append("false exclusion")
-    if not set(choices.values()) <= set(result.get("checked", result["expanded"])):
+    pool = set(result["expanded"])
+    # The released FOLLOW.1 is the only conditional addition in this paper catalog.
+    if (
+        choices.get("F-CALL") == "SEND.1"
+        and "SEND.1" in pool
+        and ["F-CALL", "F-LAMP", "FOLLOW.1"] in result["dependencies"]
+    ):
+        pool.add("PULSE.1")
+    if not set(choices.values()) <= (set(result["checked"]) & pool):
         failures.append("outside checked pool")
+        correct = False
+    if any(
+        result["evidence"].get(k) in {"HISTORICAL_REFERENCE", "PLANNED_USE"}
+        for k in result["fact_inputs"]
+    ):
+        failures.append("noncurrent fact")
+        correct = False
+    if ready and (bad or not_separated):
+        failures.append("contradicted separation")
         correct = False
     if ready and missing:
         failures.append("missing readiness evidence")
@@ -189,6 +350,8 @@ def observe(reference, result):
         failures=failures,
         selection_corrections=corrections,
         missing_evidence=missing,
+        missed_relationships=missed,
+        unverified_separations=not_separated,
         wrong_joins=sorted(accepted - wanted),
         missing_joins=sorted(wanted - accepted),
         unscored_joins=unscored,
@@ -197,7 +360,10 @@ def observe(reference, result):
         missed_demands=sorted(required - actual["REQUIRED"]),
         unresolved=sorted(stated),
         metrics={
-            "evidence_recall": [len(evidence) - len(missing), len(evidence)],
+            "cell_coverage": [len(evidence) - len(missing), len(evidence)],
+            "relationship_recall": [positive - len(missed), positive],
+            "separations": [negative - len(not_separated), negative],
+            "evidence_recall": [relations - len(missing) - len(missed), relations],
             "direct_join_precision": [direct_ok, known],
             "accepted_join_coverage": [known, len(result["joins"])],
             "join_precision": [len(wanted & accepted), len(accepted)],
@@ -216,10 +382,12 @@ def observe(reference, result):
     )
 
 
-def summarize(records):
+def summarize(records, *, expected):
     """Micro-aggregate. A 0/0 observation has no rate."""
     if not records or len({entry["case_id"] for entry in records}) != len(records):
         raise ValueError("Missing or repeated case")
+    if len(records) != len(expected) or {r["case_id"] for r in records} != set(expected):
+        raise ValueError("Incomplete case inventory")
     totals = {}
     for metric in records[0]["metrics"]:
         totals[metric] = [sum(r["metrics"][metric][i] for r in records) for i in range(2)]

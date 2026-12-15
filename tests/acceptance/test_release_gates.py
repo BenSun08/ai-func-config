@@ -8,6 +8,20 @@ from evals.runners.judge import observe, summarize
 from evals.runners.references import read_json, references
 
 
+def finding(code, target="F-LEVEL"):
+    return dict(code=code, target=target, severity="BLOCKING")
+
+
+def evidence_check(revision):
+    return dict(
+        config_revision_id=revision,
+        method="EXACT_FIELD",
+        outcome="PASS",
+        evidence_ids=["source"],
+        applicable=True,
+    )
+
+
 def example():
     expected = {
         "case_id": "panel",
@@ -32,9 +46,15 @@ def example():
         },
         "evidence": {"logic/logic/B4": "CURRENT_ORDER"},
         "joins": [],
+        "fact_inputs": [],
+        "assemblies": [],
+        "lineages": {},
         "residuals": [],
         "raw": ["LEVEL-B.1"],
         "expanded": ["LEVEL-A.1", "LEVEL-B.1"],
+        "checked": ["LEVEL-A.1", "LEVEL-B.1"],
+        "dependencies": [],
+        "required_checks": [evidence_check("LEVEL-A.1")],
         "issues": [],
         "approval_eligible": True,
         "complete": True,
@@ -48,11 +68,11 @@ def test_evaluator_detects_corrupted_decision():
     observed["decisions"].append(["F-LEVEL", "LEVEL-B.1"])
     bad = observe(gold, observed)
     assert bad["violations"] == ["F-LEVEL"]
-    assert not bad["correct"] and not summarize([bad])["gate"]
+    assert not bad["correct"] and not summarize([bad], expected=["panel"])["gate"]
     observed["decisions"] = [["F-LEVEL", "LEVEL-B.1"]]
     bad = observe(gold, observed)
     assert not bad["correct"] and bad["wrong"] == [["F-LEVEL", "LEVEL-B.1"]]
-    assert not summarize([bad])["gate"]
+    assert not summarize([bad], expected=["panel"])["gate"]
     observed["decisions"] = [["F-LEVEL", "DC.1"]]
     assert "wrong owner" in observe(gold, observed)["failures"]
 
@@ -63,21 +83,23 @@ def test_evaluator_detects_hidden_residual_demand():
     observed["approval_eligible"] = False
     entry = observe(gold, observed)
     assert "residual mismatch" in entry["failures"]
-    assert not summarize([entry])["gate"]
+    assert not summarize([entry], expected=["panel"])["gate"]
     observed["residuals"] = ["logic/logic/B5"]
     assert observe(gold, observed)["correct"]
     observed["approval_eligible"] = True
     bad = observe(gold, observed)
     assert bad["metrics"]["wrong_acceptance"] == [1, 1]
-    assert not summarize([bad])["gate"]
+    assert not summarize([bad], expected=["panel"])["gate"]
 
 
 def test_always_abstain_baseline_is_not_success():
     gold, observed = example()
-    observed.update(decisions=[], approval_eligible=False, issues=["MISSING_REQUIRED_SELECTION"])
+    observed.update(
+        decisions=[], approval_eligible=False, issues=[finding("MISSING_REQUIRED_SELECTION")]
+    )
     observed["assessments"]["F-LEVEL"][1] = "NEEDS_EVIDENCE"
     entry = observe(gold, observed)
-    result = summarize([entry])
+    result = summarize([entry], expected=["panel"])
     assert not result["gate"] and not entry["correct"]
     assert result["metrics"]["selected_precision"] == [0, 0]
     assert result["metrics"]["useful_completion"] == [0, 1]
@@ -97,7 +119,7 @@ def test_unresolved_includes_demand_and_reason():
     actual.update(decisions=[], approval_eligible=False)
     actual["assessments"]["F-LEVEL"][1] = "CONFLICT"
     assert not observe(gold, actual)["correct"]
-    actual["issues"] = ["UNCOVERED_REQUIREMENT"]
+    actual["issues"] = [finding("UNCOVERED_REQUIREMENT")]
     assert observe(gold, actual)["correct"]
     actual["assessments"]["F-LEVEL"] = ["NOT_REQUIRED", "EXCLUDED"]
     missing = observe(gold, actual)
@@ -112,7 +134,7 @@ def test_missing_unseen_and_duplicate_case_are_not_valid_gates():
     record = observe(gold, actual)
     for group in ([], [record, copy.deepcopy(record)]):
         with pytest.raises(ValueError):
-            summarize(group)
+            summarize(group, expected=["panel"])
     with pytest.raises(ValueError):
         read_json(b'{"choices":{"A":"R","A":"Q"}}')
     with pytest.raises(ValueError):
@@ -167,6 +189,7 @@ def test_link_precision_counts_pairs_without_inventing_a_negative():
         dict(left=a, right=b, expected=kind, kind="component")
         for a, b, kind in [("a", "c", "MERGE"), ("a", "d", "DO_NOT_MERGE")]
     ]
+    result["evidence"].update(dict.fromkeys("abcd", "CURRENT_ORDER"))
     result["joins"] = [["a", "b"], ["b", "c"], ["c", "d"]]
     entry = observe(ref, result)
     assert entry["metrics"]["join_precision"] == [1, 2]
@@ -174,7 +197,8 @@ def test_link_precision_counts_pairs_without_inventing_a_negative():
     assert entry["wrong_joins"] == [("a", "d")]
     assert len(entry["unscored_joins"]) == 3
     result["evidence"]["logic/logic/B4"] = "PLANNED_USE"
-    assert observe(ref, result)["metrics"]["evidence_recall"] == [0, 1]
+    assert observe(ref, result)["metrics"]["cell_coverage"] == [0, 1]
+    assert observe(ref, result)["metrics"]["evidence_recall"] == [1, 2]
 
 
 def test_correlated_alternatives_are_compared_as_whole_plans():
@@ -187,11 +211,13 @@ def test_correlated_alternatives_are_compared_as_whole_plans():
     ]
     result["assessments"]["F-TAG"] = ["REQUIRED", "PROPOSED"]
     result["expanded"].extend(["INK.1", "WAX.1"])
+    result["checked"].extend(["INK.1", "WAX.1"])
     result["decisions"].append(["F-TAG", "WAX.1"])
     entry = observe(ref, result)
-    assert not entry["correct"] and not summarize([entry])["gate"]
+    assert not entry["correct"] and not summarize([entry], expected=["panel"])["gate"]
     assert entry["selection_corrections"] == 1
     result["decisions"][0][1] = "LEVEL-B.1"
+    result["required_checks"] = [evidence_check("LEVEL-B.1"), evidence_check("WAX.1")]
     assert observe(ref, result)["correct"]
 
 
@@ -232,6 +258,17 @@ def test_a_lost_trailing_exception_cannot_be_resealed(tmp_path):
     with pytest.raises(ValueError, match="changed"):
         inspect_bundle("validation", folder)
 
+    # A regenerated inventory alone must not hide the truncated statement.
+    from evals.runners.references import digest, encode
+
+    inventory = folder / "manifest.json"
+    old = read_json(inventory.read_bytes())
+    (record,) = [r for r in old["files"] if r["path"] == path.relative_to(folder).as_posix()]
+    record["sha256"] = digest(path.read_bytes())
+    inventory.write_bytes(encode(old) + b"\n")
+    with pytest.raises(ValueError, match="Native value, type or extent changed"):
+        inspect_bundle("validation", folder)
+
 
 def test_ready_requires_retrieved_selection_and_complete_current_evidence():
     ref, record = example()
@@ -250,6 +287,7 @@ def test_direct_links_report_unlabelled_pairs_and_transitive_truth_separately():
         dict(left=a, right=b, expected=kind, kind="component")
         for a, b, kind in [("a", "b", "MERGE"), ("a", "c", "MERGE"), ("c", "d", "DO_NOT_MERGE")]
     ]
+    record["evidence"].update(dict.fromkeys("abcde", "CURRENT_ORDER"))
     record["joins"] = [["b", "c"], ["b", "d"], ["a", "e"]]
     entry = observe(ref, record)
     assert entry["metrics"]["direct_join_precision"] == [1, 2]
@@ -267,3 +305,198 @@ def test_exact_matrix_receipt_does_not_trust_a_summary():
     report["nodes"].pop(next(iter(report["nodes"])))
     with pytest.raises(ValueError):
         verify_receipt(report)
+
+
+@pytest.mark.parametrize(
+    "state,critical,code",
+    [
+        ("AMBIGUOUS_CHOICE", False, "AMBIGUOUS_CHOICE"),
+        ("CONFLICT", True, "UNCOVERED_REQUIREMENT"),
+        ("NEEDS_EVIDENCE", False, "DEMAND_UNDETERMINED"),
+    ],
+)
+def test_reference_abstention_needs_exact_state_and_addressed_reason(state, critical, code):
+    ref, row = example()
+    ref.update(
+        acceptable_plans=[{}],
+        unresolved=["F-LEVEL"],
+        approval_eligible=False,
+        critical_blocker=critical,
+        required_issues=[code],
+    )
+    row.update(decisions=[], approval_eligible=False, issues=[finding(code)])
+    if state == "NEEDS_EVIDENCE":
+        ref.update(required=[], undetermined=["F-LEVEL"])
+        row["assessments"]["F-LEVEL"][0] = "UNDETERMINED"
+    row["assessments"]["F-LEVEL"][1] = state
+    assert observe(ref, row)["correct"]
+    for reason in (finding(code, "F-CALL"), finding("MODEL_TIMEOUT")):
+        row["issues"] = [reason]
+        graded = observe(ref, row)
+        assert not graded["correct"] and graded["metrics"]["correct_unresolved"] == [0, 1]
+    row["issues"] = [finding(code)]
+    row["assessments"]["F-LEVEL"][1] = "LIBRARY_GAP_CONFIRMED"
+    invented = observe(ref, row)
+    assert not invented["correct"] and invented["metrics"]["correct_unresolved"] == [0, 1]
+    assert not summarize([invented], expected=["panel"])["gate"]
+
+
+def test_a_blocker_cannot_coexist_with_readiness():
+    ref, row = example()
+    row["issues"] = [finding("SOURCE_CONFLICT"), finding("UNCOVERED_REQUIREMENT")]
+    refusal = observe(ref, row)
+    assert not refusal["correct"] and not summarize([refusal], expected=["panel"])["gate"]
+    row["issues"][0]["severity"] = "INFO"
+    with pytest.raises(ValueError):
+        observe(ref, row)
+
+
+def test_duplicate_correction_cost_is_minimal_in_either_order():
+    ref, row = example()
+    row["decisions"].append(["F-LEVEL", "LEVEL-B.1"])
+    assert observe(ref, row)["selection_corrections"] == 1
+    row["decisions"].reverse()
+    assert observe(ref, row)["selection_corrections"] == 1
+    row["decisions"].append(["F-LEVEL", "LEVEL-B.1"])
+    assert observe(ref, row)["selection_corrections"] == 2
+
+
+def test_checked_membership_cannot_replace_discovery_or_name_nonexistent_revisions():
+    ref, row = example()
+    row["expanded"] = ["LEVEL-B.1"]
+    for checked in ({"LEVEL-A.1": False}, ["LEVEL-A.1"] * 2, ["UNKNOWN.1"]):
+        row["checked"] = checked
+        with pytest.raises(ValueError):
+            observe(ref, row)
+    row["checked"] = ["LEVEL-A.1"]
+    assert "outside checked pool" in observe(ref, row)["failures"]
+
+
+def test_only_active_reviewed_dependencies_admit_an_extra_candidate():
+    ref, row = example()
+    ref.update(
+        required=["F-CALL", "F-LAMP"],
+        excluded=["F-LEVEL", "F-TAG", "F-BEACON"],
+        acceptable_plans=[{"F-CALL": "SEND.1", "F-LAMP": "PULSE.1"}],
+    )
+    row.update(
+        raw=[],
+        expanded=["SEND.1"],
+        checked=["SEND.1", "PULSE.1"],
+        decisions=[["F-CALL", "SEND.1"], ["F-LAMP", "PULSE.1"]],
+        assessments={
+            **{f: ["REQUIRED", "PROPOSED"] for f in ref["required"]},
+            **{f: ["NOT_REQUIRED", "EXCLUDED"] for f in ref["excluded"]},
+        },
+    )
+    assert not observe(ref, row)["correct"]
+    row["dependencies"] = [["F-CALL", "F-LAMP", "FOLLOW.1"]]
+    row["required_checks"] = [evidence_check("SEND.1"), evidence_check("PULSE.1")]
+    assert observe(ref, row)["correct"]
+    row["dependencies"] = [["F-CALL", "F-LAMP", "invented"]]
+    assert not observe(ref, row)["correct"]
+
+
+def test_link_through_a_nonexistent_subject_is_rejected():
+    ref, row = example()
+    row["evidence"].update({"a": "CURRENT_ORDER", "b": "CURRENT_ORDER"})
+    row["joins"] = [["a", "invented"], ["invented", "b"]]
+    ref["links"] = [dict(left="a", right="b", kind="component", expected="MERGE")]
+    with pytest.raises(ValueError, match="endpoint"):
+        observe(ref, row)
+
+
+def test_missed_required_demand_is_not_correct_abstention():
+    ref, row = example()
+    ref.update(
+        acceptable_plans=[{}],
+        approval_eligible=False,
+        unresolved=["F-LEVEL"],
+        required_issues=["AMBIGUOUS_CHOICE"],
+    )
+    row.update(decisions=[], approval_eligible=False, issues=[finding("AMBIGUOUS_CHOICE")])
+    row["assessments"]["F-LEVEL"] = ["UNDETERMINED", "AMBIGUOUS_CHOICE"]
+    assert observe(ref, row)["metrics"]["correct_unresolved"] == [0, 1]
+
+
+def test_partial_population_cannot_claim_full_release_gate():
+    with pytest.raises(ValueError, match="inventory"):
+        summarize([observe(*example())], expected=["panel", "missing"])
+
+
+def test_scoped_observation_recall_includes_links_and_exclusions_are_separate():
+    ref, row = example()
+    cells = ["a", "b", "c", "d"]
+    row["evidence"] = dict.fromkeys(cells, "CURRENT_ORDER")
+    row["evidence"]["old"] = "HISTORICAL_REFERENCE"
+    ref["evidence"] = []
+    ref["links"] = [
+        dict(kind=k, expected=exp, left=x, right=y)
+        for k, x, y, exp in [
+            ("component", "a", "b", "MERGE"),
+            ("copy_lineage", "c", "d", "MERGE"),
+            ("composition_scope", "b", "c", "MERGE"),
+            ("current_fact", "c", "old", "DO_NOT_MERGE"),
+            ("component", "a", "d", "DO_NOT_MERGE"),
+        ]
+    ]
+    row.update(lineages={"c": "origin", "d": "origin"}, assemblies=[["b", "c"]], fact_inputs=["c"])
+    grade = observe(ref, row)
+    assert grade["metrics"]["evidence_recall"] == [2, 3]
+    assert grade["metrics"]["separations"] == [2, 2]
+    assert grade["metrics"]["direct_join_precision"] == [0, 0]
+    row["joins"] = [["a", "b"]]
+    assert observe(ref, row)["metrics"]["evidence_recall"] == [3, 3]
+    row["lineages"]["c"] = "new copy"
+    row["assemblies"] = []
+    row["fact_inputs"].append("old")
+    bad = observe(ref, row)
+    assert bad["metrics"]["evidence_recall"] == [1, 3]
+    assert bad["metrics"]["separations"] == [1, 2]
+    assert "noncurrent fact" in bad["failures"] and not bad["correct"]
+
+
+def test_unknown_joins_and_missing_cells_are_not_evidence_for_separation():
+    ref, row = example()
+    ref["links"] = [dict(kind="component", left="a", right="absent", expected="DO_NOT_MERGE")]
+    row["evidence"]["a"] = "CURRENT_ORDER"
+    assert observe(ref, row)["metrics"]["separations"] == [0, 1]
+
+
+def test_new_ambiguity_criterion_is_bound_to_paper_and_no_answer_changes():
+    from evals.runners.references import scoring_references
+
+    refs = scoring_references("test")
+    assert refs["willow-81"]["required_issues"] == ["AMBIGUOUS_CHOICE"]
+    assert (
+        refs["willow-81"]["acceptable_plans"] == references("test")["willow-81"]["acceptable_plans"]
+    )
+    assert "AMBIGUOUS_CHOICE" not in refs["lark-93"].get("required_issues", [])
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"outcome": "FAIL"},
+        {"outcome": "UNKNOWN"},
+        {"method": "MODEL_COMPARISON"},
+        {"evidence_ids": []},
+        {"outcome": "NOT_APPLICABLE", "applicable": False},
+        {"config_revision_id": "LEVEL-C.1"},
+    ],
+)
+def test_ready_checks_need_a_supported_pass_per_revision(override):
+    ref, row = example()
+    row["issues"] = [dict(code="METADATA_NOTE", severity="INFO", target="selection")]
+    assert observe(ref, row)["correct"]
+    row["required_checks"][0].update(override)
+    observed = observe(ref, row)
+    assert not observed["correct"] and "unsupported readiness" in observed["failures"]
+
+
+def test_noncurrent_entity_cannot_resolve_component_join():
+    ref, row = example()
+    row["evidence"].update({"past": "HISTORICAL_REFERENCE", "a": "CURRENT_ORDER"})
+    row["joins"] = [["a", "past"]]
+    with pytest.raises(ValueError, match="endpoint"):
+        observe(ref, row)
