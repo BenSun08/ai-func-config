@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 local rehearsal passed. EG-01 D01–04 ready for independent review. Resolve EG-06 W11–14 on 0aefb36 and repeat the joint gate. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 local rehearsal passed. EG-06 W1–14 ready for independent review. Resolve EG-01 E01–04 on ab862de and repeat the joint gate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -917,6 +917,72 @@ Ruff and whitespace checks passed.
 Next repeat independent EG-01 review. Resolve W11–14 from EG-06,
 then recheck the combined prerequisite changes before integration.
 No release validation or held-out case has run.
+
+### EG-06 W11–14 · Displayed values and chart sheets
+
+2026-12-16, local candidate on ab862de. The independent review of
+8935b72..0aefb36 verified W1–10 and requested four changes. See the
+[findings](reviews/findings.md#eg-06--displayed-values-and-chart-sheets-on-0aefb36).
+The reviewer checked 247 focused, 311 feature and 65 live tests.
+19 of 31 new cases failed. Independent reproduction included 8 failures
+with 4 controls for graphics, 7 with 5 controls for charts and 9 with
+6 controls for date and text displays. A chart named Rules made the
+compiler raise AttributeError. After the fix the CLI returned 2
+with INVALID_SHEET, a draft and issues. No snapshot was published.
+
+I reviewed the isolated worksheet and style changes, added the sheet
+type checks in both paths and repeated the tests on the combined tree.
+The isolated display tests first showed 21 failures with 9 controls,
+then another 7 failures with 4 controls. 53 focused, 594 related
+and 13 earlier cases passed in that copy. 12 chart tests passed
+separately. I corrected a test that expected a single token for an
+entire description. Four checks then exposed the missing blockers.
+In the first combined run, 143 passed and 4 failed. The controls
+had retained a zero height or the wrong mixed fixture.
+
+I checked the rendered synthetic sheets in Calc, including visible
+red text, black on black, near-white and conditional changes to only
+one color. Seven further failures and four controls exposed the
+missing combinations. Two more failures with two controls separated
+inherited ink from explicit rich text colors. Compare each possible
+solid pair against the local 3:1 review rule. Bound visits to affected
+cells and runs. The first wider run lacked a test database for four
+cases. All 342 passed with the dedicated test schema. I inspected both
+desktop and mobile results for Rules!O2. They identified the cell and
+repair and did not offer release. The worksheet rule applies to saved
+evidence. It cannot emulate every spreadsheet renderer.
+
+The final local runs used this checkout as `$repo` and the private
+scratch directory as `$work`. Use the dedicated loopback test database
+and the frozen environment. The temporary reviewer probes and earlier
+archives are local evidence. Permanent test files cover the same defects.
+The duplicate marker argument below reflects the actual invocation.
+
+```sh
+BUSCONFIG_UI_EVIDENCE_DIR=$work/w5-ui uv run --offline --frozen pytest tests/integration/test_visible_values.py tests/integration/test_chart_roles.py tests/integration/test_native_order_policy.py tests/browser/test_knowledge_diagnostics.py tests/integration/test_xlsx_parts.py tests/integration/test_authoring_cells.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_order_markers.py tests/integration/test_native_formulas.py tests/integration/test_native_format.py tests/integration/test_native_order_markers.py tests/unit/test_knowledge_visibility.py tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py tests/integration/test_knowledge_release.py tests/integration/test_xlsx_parser.py tests/integration/test_native_profiles.py tests/integration/test_native_demo.py tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_order_policy.py tests/integration/test_workbook_policy.py tests/integration/test_reader_upgrade.py tests/integration/test_native_profiles_http.py tests/integration/test_worker_versions.py tests/browser/test_workbook_policy_ui.py tests/browser/test_native_profiles_ui.py tests/browser/test_knowledge_diagnostics.py -q --tb=short
+PYTHONPATH="$PWD/src:$PWD:$work/eg06-w-red-b" uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest $work/eg06-w-red-b/test_read_live.py $work/eg06-w-red-b/test_chart_role.py $work/eg06-w-red-b/test_date_display.py $work/eg06-w-red-b/test_visual_controls.py $work/eg06-w-red-b/test_count_receipts.py -q -s --tb=short
+PYTHONPATH="$PWD/src:$PWD:$work/eg06-w7-red" uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest $work/eg06-w7-red/{adjudicate,knowledge_checks,format_checks}.py -q -s --tb=short
+PYTHONPATH="$PWD/src:$PWD" uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest $work/egr6-probes/test_eg06_review.py -q -s --tb=short
+cd $repo && export PYTHONPATH="$PWD/src:$PWD:$work/eg06-w7-red:$work/eg06-w-red-b"
+for v in 4 3 2 1; do echo "v$v → v5"; $repo/.venv/bin/python -B "$work/v$v-v5.py" || exit 1; done
+uv run --offline --frozen python -m scripts.check_artifacts && uv run --offline --frozen busconfig knowledge compile --input tests/fixtures/anchors/knowledge --output $work/eg06-reference-v5 --publish && (cd $work/eg06-reference-v5 && shasum -a 256 -c snapshot.sha256) && for f in snapshot.json snapshot.sha256 issues.json; do cmp $work/eg06-reference-v5/$f docs/examples/mica-knowledge/$f || exit 1; done
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+```
+
+The three primary groups passed 162, 647 and 59 tests (4, 13 and 2
+expected reader warnings). The archived probe sets passed 31, 17 and
+26 checks. Five upgrade paths per reader generation, v1 through v4,
+preserved existing decisions and receipts. A new signature rechecked
+the sources. Both queued states detected version changes. Clean inputs
+still ran. M1 and M2 replay passed. All three reference files matched
+byte for byte, and Ruff checked all 263 files. A combined verification
+is running on a sealed inventory of this source and test tree.
+
+Next, independently review W1–14. The parallel EG-01 review verified
+the R, C and D examples and reported E01–04 on ab862de. Resolve
+those before joint review or release measurement.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

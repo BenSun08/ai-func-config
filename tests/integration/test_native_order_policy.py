@@ -1,10 +1,13 @@
 """Cross the actual pinned native and durable approval boundaries with raw XLSX originals."""
 
 import json
+from contextlib import closing
 from copy import deepcopy
 
 import pytest
 from lxml import etree
+from openpyxl import load_workbook
+from openpyxl.styles import Font, PatternFill
 from openpyxl.xml.constants import REL_NS
 
 from busconfig.ingest.file_guard import ArchiveGuardError
@@ -17,7 +20,7 @@ from tests.integration.test_xlsx_parser import source_for
 
 
 def test_run_version_separates_order_marker_policy_from_legacy_value_identity():
-    assert jobs.execution_version().endswith("/xlsx-package-v4/xlsx-values-v2")
+    assert jobs.execution_version().endswith("/xlsx-package-v5/xlsx-values-v2")
 
 
 def test_error_typed_revision_cannot_pin_an_order_even_if_the_text_matches(tmp_path, release):
@@ -80,8 +83,18 @@ def altered_form(bundle, tmp_path, defect):
             etree.SubElement(
                 etree.SubElement(etree.SubElement(rule, NS + "dxf"), NS + "font"), NS + "strike"
             )
-        else:
+        elif defect in {"submission", "history", "hidden"}:
             cell.getparent().set("ht", "0")
+    if defect in {"same", "mixed-date"}:
+        with closing(load_workbook(path)) as book:
+            target = book["logic"]["B4"]
+            assert "DIAL-A" in target.value
+            if defect == "same":
+                target.font = Font(color="282828")
+                target.fill = PatternFill("solid", fgColor="282828")
+            else:
+                target.number_format = "yy/mm/dd@"
+            book.save(path)
     i = next(i for i, (key, _) in enumerate(form["files"]) if key == role)
     form["files"][i] = (role, (role + ".xlsx", path.read_bytes()))
     if role != "logic":
@@ -110,7 +123,8 @@ def test_unreadable_selection_or_ambiguous_value_cannot_advance_the_generation(
 
 
 @pytest.mark.parametrize(
-    "defect", ["hidden", "strike", "hide", "literal", "double-strike", "x14-strike"]
+    "defect",
+    ["hidden", "strike", "hide", "literal", "double-strike", "x14-strike", "same", "mixed-date"],
 )
 def test_obscured_source_is_retained_only_as_a_blocked_draft(
     site, native_bundle, release, tmp_path, defect

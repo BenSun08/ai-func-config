@@ -16,7 +16,7 @@ _GUIDANCE = {
     "COMPOSITION_INVALID": "组合定义无效。请核对参与功能、接口和审核记录。",
     "SOURCE_ID_COLLISION": "来源标识重复。请对照导入清单核实原始编号和引用。",
     "INVALID_HEADERS": "表头与声明的格式不一致。请核对列名、重复列和多余列。",
-    "INVALID_SHEET": "缺少必要的工作表。请核对表名和原始模板。",
+    "INVALID_SHEET": "缺少必要的数据工作表。请对照模板核对表名，确认没有用图表页替代数据表。",
     "EMPTY_SHEET": "未找到有效数据行。请补充经过审核的原始记录。",
     "XLSX_WORKSHEET_LIMIT": "工作表超过读取上限。请核对数据范围和多余的整行或整列格式。",
     "LIBRARY_INVALID": "功能库不完整或版本不一致。请核对正文、修订策略和准入版本清单。",
@@ -61,7 +61,8 @@ def review_issue(issue: Issue, inputs: KnowledgeInputs, library_issues: set[str]
     elif issue.code == "PARSE_INCOMPLETE":
         message = (
             "请核对表头、公式、日期和错误值。检查重复坐标、冲突值、合并单元格、隐藏行列、"
-            "行高列宽、删除线和显示格式。对照原件核实文字和零值是否完整可见，再重新导入。"
+            "行高列宽、删除线和显示格式。检查字体颜色与底色能否区分，数据条和图标集是否隐藏数值，"
+            "日期格式是否改写文字。对照原件核实文字和零值是否完整可见，再重新导入。"
         )
     return dict(
         code=issue.code,

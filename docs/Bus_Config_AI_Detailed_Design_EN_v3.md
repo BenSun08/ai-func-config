@@ -286,6 +286,7 @@ The [extended synthetic profiles](source-language-templates.md#extended-mica-wor
 - Retain both formulas and available cached values. A cache is not evidence of recalculation. Relevant absent or stale caches require supplied values or review.
 - Preserve rich-text deletion marks and other relevant formatting when the source profile uses them. Unsupported semantics produce an issue. When native coordinates or payloads permit competing values, reject the source before interpretation. Apply the [native workbook policy](contracts.md) to external selections and new signatures as well.
 - Check both order and authoring workbooks against their declared sheets, styles and text tables. The reader must use the same parts. Require one data grid per worksheet and complete native dates. Keep active attribute and rule fields in separate cells so that a merge cannot conceal a reviewed value.
+- Require ordinary worksheets for declared data tables. Check conditional graphics that suppress values, color combinations that obscure text, and mixed date formats that can alter displayed identifiers. Preserve raw values and native locations for review.
 - Parse only the entire standalone token `/` as the specified blank marker. Strings such as `0/1/2/3` remain actual values.
 - Normalize units with an explicit conversion registry; keep the original value and unit.
 - Export untrusted source strings as text to prevent spreadsheet formula interpretation.

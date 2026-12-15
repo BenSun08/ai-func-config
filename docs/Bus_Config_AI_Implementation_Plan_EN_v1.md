@@ -448,7 +448,9 @@ domains, equivalent resets and disputed constraint evidence in EG-01.
 Test input restrictions against each resolved device, typed count
 corrections in the browser and legacy partial uploads before a first
 run. Include workbook part identity, merged authoring fields and native
-dates in the EG-06 recheck. Retain old inputs, decisions and receipts,
+dates in the EG-06 recheck. Test chart sheets in place of data,
+conditional graphics, low contrast and date codes on text. Retain
+old inputs, decisions and receipts,
 run the affected regressions and obtain independent review before local
 integration.
 

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from openpyxl import load_workbook
+from openpyxl.styles import Font, PatternFill
 from playwright.sync_api import expect
 
 from busconfig.workflow.files import digest
@@ -34,6 +35,10 @@ def revised(kind):
             book["Rules"].merge_cells("N2:O2")
         elif kind == "format":
             book["Rules"]["O2"].number_format = '0;0;0;"DRAFT"'
+        elif kind == "same":
+            cell = book["Rules"]["O2"]
+            cell.font = Font(color="252525")
+            cell.fill = PatternFill("solid", fgColor="252525")
         elif kind == "hidden":
             book["Rules"].row_dimensions[2].hidden = True
         else:
@@ -75,6 +80,7 @@ def cannot_release(site, draft, code="KNOWLEDGE_PUBLICATION_BLOCKED"):
         ),
         ("hidden", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!2:2", "隐藏"),
         ("format", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "显示格式"),
+        ("same", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
         ("merge", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!N2:O2", "合并单元格"),
         ("header-error", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O1", "表头"),
         ("bad-rule", "RULE_INVALID", "RULE_INVALID", "Rules!2", "规则"),

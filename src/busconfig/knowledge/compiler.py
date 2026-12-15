@@ -151,7 +151,7 @@ def read_authoring_rows(authoring, name, columns, issues):
         )
 
     book = authoring.workbook
-    if name not in book.sheetnames:
+    if name not in {sheet.title for sheet in book.worksheets}:
         reject("INVALID_SHEET", name, f"Missing {name}")
     rows, problems = authoring.read_sheet(book[name], len(columns))
     for location, reason in dict.fromkeys(problems.values()):

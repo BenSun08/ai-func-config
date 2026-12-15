@@ -249,6 +249,26 @@ W7–10 **FIXED_AND_VERIFIED** by the integrating author. See the
 [reader and upgrade checks](../progress.md#eg-06-w710--workbook-identity-and-authoring).
 A fresh independent review covers the full EG-06 range before integration.
 
+### EG-06 · Displayed values and chart sheets on 0aefb36
+
+Independent review of `8935b72..0aefb36` verified W1–10 on the
+reported examples. 247 focused, 311 feature and 65 live database
+and browser tests passed. Recompiled the reference and compared
+all three files. On 300 synthetic rows, each parse retained 1,500
+blocks. The conditional strike affected 300 cells. The unverified
+formula retained its missing result. Nineteen of 31 additional
+checks exposed the following issues. Verdict CHANGES_REQUESTED.
+
+| ID | Confirmed on 0aefb36 | Remedy and regression |
+| --- | --- | --- |
+| W11 P1 | `ingest/xlsx_native.py:183–194,213–227` and `ingest/xlsx_styles.py:78–83` missed data bars and icon sets with hidden values. An effective date and a zero time in attributes could publish. The hidden count in `switches!F4` was current. | Check native and extension flags, all target lists, hidden zero and effective date, ordinary visible controls and release refusal. |
+| W12 P1 | `ingest/xlsx_styles.py:86–121` and `ingest/xlsx_native.py:153–159` accepted white on a pale fill and matching ink and paper. Concealed `logic!B4` and review state values led to an actual signature or publication. | Check styles, runs and conditional changes in both readers. Reproduce with solid pairs, inherited styles, text partly hidden by a fill and visible controls. Test signature and publication separately. |
+| W13 P2 | `knowledge/compiler.py:153–156`, `knowledge/authoring.py:44–54` and `orders/native.py:83–90,110–129` accepted the name of a chart as a worksheet. Requests for Rules, ConfigAttributes, Decision or Selections returned 500. | Require the ordinary data sheet before reading it. Test the CLI, blocked release, 422 without advancing the order and ordinary workbooks in `test_chart_roles.py`. |
+| W14 P1 | `ingest/xlsx_styles.py:29–54` allowed display prefixes from formats such as `yy/mm/dd@`. An altered identifier or review state still permitted a signature or publication. | Check the native type before interpreting a mixed date and text section. Test retained identifiers, native dates, separate text sections, conditional ranges and browser diagnostics. |
+
+See the [repair record](../progress.md#eg-06-w1114--displayed-values-and-chart-sheets)
+for retained history, controls, comparison boundaries and the next review.
+
 ### EG-05 · Local commands
 
 P3 FIXED_AND_VERIFIED locally after `dcc92d9`. Reproduced the three

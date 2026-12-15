@@ -1,5 +1,31 @@
 # Implementation decisions
 
+## Earlier gate audit · Visible workbook values — 2026-12-16
+
+A reviewer must be able to read the evidence behind a decision.
+Synthetic Calc renders showed a numeric field replaced by a graphic,
+an identifier with a date prefix, and a review state invisible against
+its background. The original XML still contained the authoritative
+value. Apply the same work and visibility limits to authoring,
+intake and approval. Preserve an obscured observation in a blocked
+order draft. A chart with the expected name cannot supply a data table.
+
+Use the stored palette, literal theme colors and saved system colors.
+For solid pairs use a conservative local review threshold of 3:1.
+This catches near-white ink on pale gray as well as exact matches.
+A style with no ink specification uses black in this profile.
+Resolve single-sided conditional colors on the actual target cell.
+The work bound applies to visited positions, including overlaps.
+Do not execute a rule to infer whether it currently applies. Prefer
+review of an uncertain combination. These checks can require a
+visible workbook to be resubmitted with simpler formatting.
+
+Package v5 affects treatment of existing workbooks. Keep value
+parser identity and original source receipts. Stop unfinished
+runs across versions and require a new source generation where a
+previously current cell can no longer support the decision. A signed
+historical decision stays signed. Only its exact receipt can replay.
+
 ## Earlier gate audit · Device evidence and generation upgrades — 2026-12-15
 
 A restriction on a truth table can remove the only counterexample.

@@ -109,7 +109,8 @@ def _rows(sheet, headers):
 
 def _selection_source(doc, book):
     parent = doc.role == "parent-decision"
-    if set(book.sheetnames) != ({"Decision", "Selections"} if parent else {"Submission"}):
+    required = {"Decision", "Selections"} if parent else {"Submission"}
+    if book.chartsheets or {sheet.title for sheet in book.worksheets} != required:
         raise ValueError("Unexpected native decision worksheet")
     meta = {}
     if parent:
@@ -149,7 +150,7 @@ def _parse(source, display_name=None):
     with closing(load_workbook(BytesIO(data), keep_links=False, data_only=False)) as book:
         if source.role in _EXTRA:
             return _selection_source(stable, book)
-        if source.role not in book.sheetnames:
+        if source.role not in {sheet.title for sheet in book.worksheets}:
             raise ValueError("Missing declared worksheet")
         sheet = book[source.role]
         if (

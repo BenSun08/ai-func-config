@@ -130,7 +130,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v4` runs before worksheet
+The native package check `xlsx-package-v5` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles and shared strings. A relocated string table can qualify if
@@ -158,6 +158,30 @@ formats, and text sections that change the token with a currency label.
 Examine all conditional target lists on the bounded grid
 without evaluating expressions. Authoring workbooks also use these
 style and zero-visibility checks.
+
+A required worksheet is an ordinary data sheet. A chart sheet cannot
+stand in for that table, even if the name matches. Data bars and icon
+sets that suppress values require review, including native Office
+2010 extensions. A date placeholder and a text placeholder in the same
+format section can prefix an identifier. Flag that combination on
+text. Preserve native dates and separate, plain text sections.
+
+For literal RGB, palette entries and the RGB values present in the
+theme, check the foreground against the solid background. Identical
+pairs, including identical tints, require review. For untinted pairs
+use the local 3:1 minimum contrast. Compare relative luminances in
+linear RGB with weights 0.2126, 0.7152 and 0.0722, adding 0.05 to both
+before dividing the lighter by the darker. Check rich text runs at
+each use site. Apply a single-sided conditional color to the saved
+cell or inherited style. Competing partial colors require review.
+Charge repeated single-sided target visits and rich run color
+comparisons against the worksheet cell budget. Do not expand rows
+that are absent from the file.
+
+This profile does not render a workbook. It does not resolve system
+display preferences, arbitrary tint transformations, gradients,
+textured fills or the execution order of conditional rules. Do not
+infer deletion, acceptance or a business value from a color.
 
 Ordinary order sheets retain obscured evidence as `UNRESOLVED` with
 a blocking issue. Visibility can invalidate a heading or the preamble
