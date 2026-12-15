@@ -281,6 +281,14 @@ document IDs, byte digests, business revisions, parser versions and
 layout profiles, including retained documents. This preserves earlier
 corrections and allows an interrupted clarification to resume.
 
+A changed workbook reader or layout requires a new import key and all
+affected workbooks, even if the bytes are unchanged. Upload the complete
+set for the new generation, including any submission or historical
+parent. Mixing retired roles into the set returns HTTP 409
+`WORKBOOK_READER_CHANGED`. A run on the old inputs records the same
+error. Historical mappings and signed receipts remain readable.
+Rerun the order and review the new interpretation before approving.
+
 `GET /orders/{order_id}/imports/{import_id}` returns the immutable
 mapping preview, native completeness by role, issues and selection
 sources. Parsing completeness concerns submitted regions. Review
@@ -382,6 +390,7 @@ when submitting for the first time.
 
 | Code | HTTP on submission | Recovery |
 | --- | --- | --- |
+| WORKBOOK_READER_CHANGED | 409 | Re-upload all workbooks with a new key and run again. |
 | WORKBOOK_POLICY_CHANGED | 409 | Replace the unsupported workbook and run the new generation. |
 | ARTIFACT_MISMATCH | 409 | Restore the exact recorded bytes from verified backup. |
 | STORAGE_UNAVAILABLE | 503 | Recover the private store and retry. |

@@ -43,6 +43,20 @@ _HISTORY = ("Parent revision", "Function", "Historical selection")
 _SUBMITTED = ("Submission revision", "Function", "Submitted revision")
 
 
+def native_document_id(role, revision, byte_hash, parser, layout, *, versioned=False):
+    """Preserve existing Mica v1 / values-v2 evidence and its frozen replays."""
+    if not versioned and parser == "xlsx-values-v2" and layout == f"mica-{role}-v1":
+        return order_id("DOC", role, revision, byte_hash[7:])
+    return order_id("DOC", role, revision, byte_hash[7:], parser, layout)
+
+
+def current_reader(source):
+    return (
+        source.parser_version == PARSER_VERSION
+        and source.layout_profile == f"mica-{source.role}-v1"
+    )
+
+
 def mica_layout(role):
     headers = {"CURRENT_ORDER": _COLUMNS[role]}
     if role == "pins":
@@ -117,10 +131,8 @@ def _selection_source(doc, book):
 
 
 def _parse(source, display_name=None):
-    if (
-        source.layout_profile != f"mica-{source.role}-v1"
-        or source.parser_version != PARSER_VERSION
-        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", source.business_revision)
+    if not current_reader(source) or not re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", source.business_revision
     ):
         raise ValueError("Invalid native order revision or profile")
     data = read_guarded_archive(source, _ARCHIVE)
@@ -275,7 +287,13 @@ def load_native_order(directory: Path, knowledge: KnowledgeSnapshot) -> LinkedOr
             raise ValueError("Mismatched parent or submission context")
         sources.append(
             SourceDocument(
-                document_id=order_id("DOC", role, entry["business_revision"], entry["sha256"]),
+                document_id=native_document_id(
+                    role,
+                    entry["business_revision"],
+                    "sha256:" + entry["sha256"],
+                    PARSER_VERSION,
+                    entry["layout_profile"],
+                ),
                 role=role,
                 business_revision=entry["business_revision"],
                 byte_hash="sha256:" + entry["sha256"],

@@ -24,7 +24,11 @@ def _source_problem(store, documents):
     try:
         check_originals(store, documents)
     except Conflict as exc:
-        if str(exc) not in {"ARTIFACT_MISMATCH", "WORKBOOK_POLICY_CHANGED"}:
+        if str(exc) not in {
+            "ARTIFACT_MISMATCH",
+            "WORKBOOK_POLICY_CHANGED",
+            "WORKBOOK_READER_CHANGED",
+        }:
             raise
         return str(exc)
     except OSError:

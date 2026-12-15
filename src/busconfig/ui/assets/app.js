@@ -16,6 +16,7 @@ const explanations = {
   INVALID_CSRF: "登录会话已变更。请核对身份，再恢复当前表单。",
   IDENTITY_CHANGED: "登录身份已变更，未恢复表单。请切回原身份后重试。先前操作的结果请查阅版本记录。",
   SESSION_UNAVAILABLE: "暂时无法读取登录状态。请检查连接后再恢复表单。",
+  WORKBOOK_READER_CHANGED: "工作簿读取版本已更新，请重新上传全部订单工作簿后再运行。",
   WORKBOOK_POLICY_CHANGED: "原工作簿不符合当前文件类型要求，无法批准。请更换为标准 .xlsx 文件后重新运行。",
   REPORT_REPLAY_MISMATCH: "原校验报告与本次复核不一致。请读取最新版本，重新生成决策后再审批。",
   ALREADY_APPROVED: "此版本已获批准。已保留原理由，请读取最新版本查看审批记录。",
@@ -81,7 +82,7 @@ function reviewFailure(form, error) {
     mark.textContent = duplicate ? "同内容已发布" : "发布受阻";
   } else {
     const approved = error.code === "ALREADY_APPROVED";
-    const policy = error.code === "WORKBOOK_POLICY_CHANGED";
+    const policy = ["WORKBOOK_POLICY_CHANGED", "WORKBOOK_READER_CHANGED"].includes(error.code);
     if (!(approved || policy || storage || error.stale || error.code === "REPORT_REPLAY_MISMATCH")) return;
     const verdict = $("#report-verdict");
     if (verdict) verdict.textContent = "原报告通过。已排除的功能无需选择。";

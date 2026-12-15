@@ -16,6 +16,7 @@ _ERRORS = frozenset(
         "PROCESSING_ERROR",
         "INVALID_DOCUMENT",
         "WORKBOOK_POLICY_CHANGED",
+        "WORKBOOK_READER_CHANGED",
         "WORKER_ERROR",
         "INPUT_MISMATCH",
         "EVIDENCE_MISMATCH",

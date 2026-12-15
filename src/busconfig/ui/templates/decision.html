@@ -54,6 +54,9 @@
   {% elif d.current %}
     <form method="post" data-operation="approve">
       {% if d.validation_outdated %}<p class="note">校验器版本已变更，原报告无法用于本次审批。</p>
+      {% elif d.source_problem == 'WORKBOOK_READER_CHANGED' %}
+        <p class="note">工作簿读取版本已更新。{% if editor %}请重新上传全部订单工作簿，再运行并核对结果。{% else %}请联系资料编辑员或审核员重新上传全部订单工作簿并运行。{% endif %}</p>
+        <p><a href="/app/orders/{{ d.order_id|part }}/sources">核对工作簿</a></p>
       {% elif d.source_problem == 'WORKBOOK_POLICY_CHANGED' %}
         <p class="note">工作簿类型已不受支持。{% if editor %}请替换为标准 .xlsx 工作簿后重新运行。{% else %}请联系资料编辑员或审核员更换工作簿并重新运行。{% endif %}</p>
         <p><a href="/app/orders/{{ d.order_id|part }}/sources">核对工作簿</a></p>

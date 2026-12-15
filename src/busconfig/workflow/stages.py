@@ -9,7 +9,7 @@ from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.file_guard import ArchiveGuardError
 from busconfig.ingest.xlsx_parser import check_stored_workbook
-from busconfig.orders.native import inspect_order_sources, link_order_receipts
+from busconfig.orders.native import current_reader, inspect_order_sources, link_order_receipts
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict
 from busconfig.pipeline import Draft
@@ -46,6 +46,8 @@ def _prior_context(snapshot):
 def inspect_documents(
     store, documents, knowledge, *, snapshot, review=None, incoming=None, rebind=False
 ):
+    if any(not current_reader(source) for source in documents):
+        raise Conflict("WORKBOOK_READER_CHANGED")
     prior = _prior_context(snapshot)
     # File labels are provenance, never filesystem destinations.
     names = {source.role: source.original_path for source in documents}
@@ -125,6 +127,8 @@ def check_originals(store, documents):
     """Verify raw bytes outside database locks before publishing a new result."""
     limits = ArchiveLimits()
     for doc in documents:
+        if not current_reader(doc):
+            raise Conflict("WORKBOOK_READER_CHANGED")
         data = store.read(doc.byte_hash, limit=limits.max_file_bytes)
         try:
             check_stored_workbook(data, limits)

@@ -17,9 +17,9 @@ from busconfig.domain.contracts import (
     Nonblank,
     SourceDocument,
 )
-from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.xlsx_parser import PARSER_VERSION
+from busconfig.orders import native
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict, Missing, Mutation
@@ -103,7 +103,7 @@ def current_source(c, root):
     return CurrentSource(initial.get("label"), pin, receipt, current, pending)
 
 
-def _documents(existing, command, parts):
+def _documents(history, existing, command, parts):
     by_role = {d.role: d for d in existing}
     if not parts:
         return by_role
@@ -121,20 +121,38 @@ def _documents(existing, command, parts):
         and set(by_role) - set(command.revisions)
     ):
         raise Conflict("REPLACEMENT_REQUIRED")
+    incoming = []
     for part in parts:
         if not part.name.lower().endswith(".xlsx"):
             raise ValueError
         revision = command.revisions[part.role]
         byte_hash = part.byte_hash
-        by_role[part.role] = SourceDocument(
-            document_id=order_id("DOC", part.role, revision, byte_hash[7:]),
+        layout = f"mica-{part.role}-v1"
+        source = SourceDocument(
+            document_id=native.native_document_id(
+                part.role, revision, byte_hash, PARSER_VERSION, layout
+            ),
             role=part.role,
             business_revision=revision,
             byte_hash=byte_hash,
             original_path=part.name,
-            layout_profile=f"mica-{part.role}-v1",
+            layout_profile=layout,
             parser_version=PARSER_VERSION,
         )
+        incoming.append(source)
+    prior = history.prior_reader_ids(incoming)
+    for source in incoming:
+        if source.document_id in prior:
+            fresh = native.native_document_id(
+                source.role,
+                source.business_revision,
+                source.byte_hash,
+                source.parser_version,
+                source.layout_profile,
+                versioned=True,
+            )
+            source = source.model_copy(update={"document_id": fresh})
+        by_role[source.role] = source
     active = {d.business_revision for k, d in by_role.items() if k not in _AUXILIARY}
     if (command.order_revision or _AUXILIARY.intersection(command.revisions)) and (
         active != {command.order_revision}
@@ -208,9 +226,10 @@ def _store(runner, order, actor, key, command, parts):
                 set(knowledge.function_ids).union(existing.context.get("catalog_function_ids", ()))
             )
         )
+        with preflight():
+            documents = _documents(h, existing.documents, command, parts)
     incoming = {p.byte_hash: p.data for p in parts}
     with preflight():
-        documents = _documents(existing.documents, command, parts)
         if not documents:
             raise Conflict("DOCUMENTS_REQUIRED")
         if parts and _inventory(existing.documents) == _inventory(documents.values()):

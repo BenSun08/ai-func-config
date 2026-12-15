@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## M3 review · Native reader identity and re-import — 2026-12-15
+
+A digest names the workbook bytes. The reader and layout determine
+what those bytes mean. The database already pins all three, so changing
+the reader while reusing a document ID can block a legitimate import
+in every order. Give new reader and layout combinations distinct IDs in
+both the directory importer and the web application.
+
+Keep the historical Mica v1 / xlsx-values-v2 identity for frozen inputs
+and existing documents. Do not rewrite the global ledger or silently
+re-parse a generation under a new interpretation. If an older writer
+already occupied a compatibility ID, require a retained older document
+with the same digest, role, revision and schema before choosing the fully
+versioned ID at upload. A conflicting digest still aborts the request.
+The directory reader has no database and cannot resolve a pre-existing
+registration conflict. Re-import such a legacy order through the web
+application. This preserves previous generations, labels and receipts.
+
 ## T14 · Publication at the pinned order and lease — 2026-12-15
 
 A committed queue instruction can outlive the worker or the order's

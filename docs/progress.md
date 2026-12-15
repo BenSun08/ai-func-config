@@ -2415,6 +2415,29 @@ number. Exercise the original expired claimant, a retry and the
 following stages. Next finish the upgrade checks and rerun the full
 gate on the fixed candidate.
 
+### M3-I02 · Reader-aware re-import and signature preflight
+
+After e1486c7, applied the isolated reader repair. Five of six new
+checks failed before repair in 80.66 s. An unrelated digest conflict
+was the control. Preserved the accepted v2 identifiers and added a
+conditional legacy recovery path. Verified the upgrade message and
+disabled approval on an already open tab and after reload. Re-import
+keeps the original bytes and creates a new generation. The prior signed
+receipt remains retrievable. See [the identity decision](decisions.md).
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_reader_upgrade.py tests/browser/test_reader_upgrade_ui.py -q --tb=short  # 6 passed in 53.43 s
+uv run --offline --frozen pytest tests/integration/test_reader_upgrade.py -q -k layout_version --tb=short  # 1 passed in 2.04 s
+uv run --offline --frozen pytest tests/integration/test_workbook_policy.py tests/integration/test_input_bindings.py tests/integration/test_persistent_identity.py tests/integration/test_native_demo.py tests/integration/test_workflow_api.py tests/browser/test_workbook_policy_ui.py tests/browser/test_receipt_guidance.py -q --tb=short  # 110 passed in 244.79 s
+uv run --offline --frozen python -m scripts.check_artifacts
+node --input-type=module --check < src/busconfig/ui/assets/app.js
+```
+
+The repair archive matched the applied sources. Both artifact families
+reproduced. A prior reader label and the pre-versioning ID convention
+were simulated on the current native workbook implementation. Next
+check component-only validator changes and repeated history reads.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

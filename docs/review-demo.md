@@ -145,6 +145,10 @@ See [database setup](database.md) for stopping the local database.
   For an unbound order, associate a release and inspect the new mapping.
   If the old evidence cannot be reproduced, keep the order unchanged
   and have the operator check the original reader and reviewed aliases.
+- For **工作簿读取版本已更新**, follow **核对工作簿** and resubmit all
+  order workbooks, including any original submission or parent. Keep
+  their actual business revisions. Check the new mapping, run the order
+  and review the new results. Previous approvals remain in history.
 - If another validation supersedes an approved report, use
   **重新生成决策** to produce a new decision before seeking approval.
   Prior approvals and their pinned exports remain historical. If the

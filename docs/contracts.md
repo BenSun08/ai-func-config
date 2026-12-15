@@ -859,6 +859,14 @@ execution version binds both `PACKAGE_VERSION` and `PARSER_VERSION`.
 Change the former when accepted native workbook types change. An
 unfinished run without these pins must be submitted anew.
 
+`orders.native.native_document_id` includes the byte hash, business
+revision, role and reader/layout profile, preserving the existing v2
+Mica v1 identifiers described in [database identity](database.md#durable-identity-registration).
+A change of interpreter requires a fresh upload before a run or a new
+web signature. The worker and API use `WORKBOOK_READER_CHANGED`.
+A new request cannot silently reinterpret retained documents. Replaying
+the exact request of a completed upload or signature keeps its receipt.
+
 `decision_summary(artifacts, store)` preserves the recorded eligibility
 and reports `source_problem` for an otherwise approvable current draft.
 The server rechecks at submission. A committed receipt can be recovered

@@ -131,6 +131,16 @@ orders and generations. A different storage path alone is harmless. Byte
 hash, role, business revision, parser or layout changes require a new document
 identity. The original path remains in every retained artifact.
 
+The original Mica v1 workbooks with `xlsx-values-v2` keep their
+three-input document IDs (role, revision, raw SHA-256). Other reader
+or layout versions include both version strings. The API checks the
+existing registry before parsing. A collision on a compatibility ID
+requires a retained document matching all fields except its path and
+reader or layout. Only then may the importer use the version-qualified
+ID for the same original bytes. The registry still checks the new ID.
+A renamed file alone gives no new identity. This exceptional legacy
+path can require a scan of historical order snapshots.
+
 The projection triggers and registry are part of the writing transaction.
 When upgrading from 001, the migration replays all existing snapshots and
 evidence with the same checks. A collision aborts the whole migration.

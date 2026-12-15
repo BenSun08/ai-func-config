@@ -977,3 +977,16 @@ INGEST last. The original clock readings were not captured. Recovery
 and status now follow the executable stage sequence and attempt number,
 retaining all observed times. The original model outage test and new
 database regression passed with the rest of the 55-case worker suite.
+
+### M3-I02 · FIXED_AND_VERIFIED
+
+A prior reader marker reproduced 409 on same-byte upload, unchanged
+native document IDs, a stale approval hint and a missing browser warning.
+Keep released v2 identities stable. Require a specific retained document
+before disambiguating an older registration. Native parsing and HTTP
+now version new profiles, and new approvals or runs reject stale input.
+Validated legacy and reader-aware imports into the original and a second
+order, exact retries, mixed replacement failure, unrelated identity
+conflicts, old signatures and a new decision in real PostgreSQL. A
+separate layout test covered all four reader/layout combinations.
+The prior reader was simulated, with no assumption of a field upgrade.

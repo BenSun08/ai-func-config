@@ -39,6 +39,9 @@
     <p class="note">
       {% if historical %}当时的运行未完成 · {{ job.error_code }}。请查看当前订单。
       {% elif not editor %}运行未完成 · {{ job.error_code }}。请联系资料编辑员或审核员核对。
+      {% elif job.error_code == 'WORKBOOK_READER_CHANGED' %}
+        工作簿读取版本已更新 · {{ job.error_code }}。请重新上传全部订单工作簿后再运行。
+        <a href="/app/orders/{{ order.order_id|part }}/sources">核对工作簿</a>
       {% elif job.error_code in ('INVALID_DOCUMENT', 'WORKBOOK_POLICY_CHANGED') %}
         工作簿未通过当前检查 · {{ job.error_code }}。请核对文件类型并更新订单资料。
       {% else %}运行未完成 · {{ job.error_code }}。请核对资料、当前版本和工作进程后重新运行。{% endif %}
