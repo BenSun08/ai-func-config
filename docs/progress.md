@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 approved at 8385381 and EG-03 at a8ca331. EG-06 in review. Repair EG-01 findings at 8935b72, then EG-05 and integrated recheck. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 approved at 8385381 and EG-03 at a8ca331. EG-01 R2–5 verified locally. Repair EG-01 R1/R6 and EG-06 findings before EG-05, full rechecks and integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -458,6 +458,35 @@ the new HTTP boundaries plus simulated policy transitions.
 Next obtain the independent EG-06 verdict and address EG-01 findings
 at `8935b72` including an approval with an unhandled current function.
 EG-05 and the cumulative review remain open.
+
+### EG-01 R2–R5 · Current function, location, document and group identity
+
+On `02c58ab` the new local suite failed 13 of 17 checks. Four of five
+new HTTP checks failed. The first draft over-cited multiple clause IDs
+for a single residual, triggering the ledger invariant in two cases.
+One owner clause now anchors the question with the original row cells
+and assertions. A detached owner on replay reproduced a KeyError.
+It now yields a typed validation failure.
+
+```sh
+export UV_CACHE_DIR=/private/tmp/busconfig-uv-cache
+uv run --offline --frozen pytest tests/integration/test_native_intent.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_profiles_http.py -k "unknown_current_function" -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_profiles.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_demo.py tests/integration/test_xlsx_parser.py tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py tests/unit/test_candidate_validation.py tests/unit/test_retrieval.py tests/unit/test_preparation.py tests/unit/test_order_validation.py tests/integration/test_reader_upgrade.py::test_layout_version_is_part_of_native_source_identity tests/integration/test_reader_upgrade.py::test_native_file_identity_tracks_reader_even_if_bytes_are_identical tests/unit/test_ui_values.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_profiles_http.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_reader_upgrade.py tests/integration/test_native_order_policy.py tests/browser/test_native_profiles_ui.py -q --tb=short
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+```
+
+The first 17, original 71 and 301 affected checks passed. All six
+profile HTTP checks and 15 reader, worker and browser checks passed
+on the private test PostgreSQL instance and local Chromium. The
+additional malformed replay raised the focused total to 18 passes.
+Ruff, format and whitespace checks passed. See the independent
+[findings](reviews/findings.md#eg-01--extended-native-profiles).
+Next handle R1 and R6. The first EG-06 review produced new reproductions
+before interruption. Repeat its probes and obtain a fresh full verdict.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

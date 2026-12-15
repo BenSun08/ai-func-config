@@ -137,6 +137,28 @@ had no provider counts. Reused the earlier PostgreSQL and HTTP evidence.
 The final recheck used a controlled clock and transport. R1–R4 and N1
 remain closed.
 
+### EG-01 · Extended native profiles
+
+Independent review of `a8ca331..8935b72` requested changes. The reviewer
+ran 375 checks, additional bilingual and CLI probes, desktop and narrow
+Chromium and PostgreSQL HTTP trials. Legacy E01/E19 digests matched.
+Removing dedicated signal diagnostics broke 15 of 28 targeted controls.
+Locations below refer to that candidate. All six are confirmed.
+
+| ID | Trigger and demonstrated impact | Correction and check |
+| --- | --- | --- |
+| R1 P1 | `orders/interpreter.py:114–147`, `orders/mica_v2.py:167–174,222–255` allowed reserved properties in descriptions to bypass the native rules. Hardwired plus CAN fields on the same or linked row, zero positions, a 1000 state and placeholder strings passed matching synthetic operands. | Apply typed checks in parsing and replay. Exercise conflicting or partial CAN definitions, typed limits and a valid linked control through independent validation. |
+| R2 P1 | `domain/order_demands.py:156–187` lost fact-only rows naming an unknown function in an otherwise complete order. All three roles signed over HTTP. An explicit positive demand was retained. | Preserve one unresolved row mapping with native evidence and no invented positive demand. Check the queue, failed signature, explicit demand and clean case. |
+| R3 P2 | `orders/mica_v2.py:181–183`, `domain/order_linking.py:78–87` treated supplied false like missing Location and allowed signing. | Check supplied identifiers before linking. Test false, zero, placeholders, genuine absence, distinct locations and denial. |
+| R4 P2 | `orders/native.py:54–64,143–163` and `orders/replay.py:49–99` accepted a generated v1 document ID on v2 via Python. Seven block IDs survived the reinterpretation. | Check the reserved namespace at admission, scope and replay. Test both v1 derivations, valid and opaque IDs. |
+| R5 P2 | `orders/mica_v2.py:124–137`, `domain/order_linking.py:259–270` marked the same endpoint group in reverse order as conflicting. | Canonicalize whole endpoints, keep raw order and test a pin transposition plus an ordered state change. |
+| R6 P1 | `domain/order_demands.py:25–63`, `validation/candidate.py:277–320,361–374` permitted two manual passes to sign opposing outputs under equivalent triggers expressed with double negation. Also reproduced on v1. | Compare conditions in device and output scope independently of manual checks. Test the real signature, complementary controls, input limits and old receipts. |
+
+R2–R5 passed local reproduction and correction tests. Full independent
+recheck pending. R1 and R6 remain open. Two hardware revisions of
+one endpoint were raised as a risk only. The supplied revision is part
+of the binding identity. No precedence between revisions is inferred.
+
 ## T07 · Retrieval
 
 Independent read-only review of `e9c0a3d..7e6fbbc` on 2026-12-15. The candidate

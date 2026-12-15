@@ -25,6 +25,28 @@ def supported_layout(role, profile):
     )
 
 
+def native_document_id(role, revision, byte_hash, parser, layout, *, versioned=False):
+    """Preserve existing Mica v1 / values-v2 evidence and its frozen replays."""
+    if not versioned and parser == "xlsx-values-v2" and layout == f"mica-{role}-v1":
+        return order_id("DOC", role, revision, byte_hash[7:])
+    return order_id("DOC", role, revision, byte_hash[7:], parser, layout)
+
+
+def valid_native_identity(document):
+    """Reserve the generated DOC namespace on extended layouts. Preserve opaque IDs."""
+    if document.layout_profile not in mica_v2.HEADERS or not re.fullmatch(
+        r"DOC-[a-f0-9]{64}", document.document_id
+    ):
+        return True
+    return document.document_id == native_document_id(
+        document.role,
+        document.business_revision,
+        document.byte_hash,
+        document.parser_version,
+        document.layout_profile,
+    )
+
+
 def native_order_id(documents, decisions):
     return order_id("ORDER", sorted(documents, key=lambda d: d.role), decisions)
 
@@ -72,7 +94,10 @@ def scope_issues(order):
         or len({role for role, _ in targets}) != len(targets)
         or len({ref for _, ref in targets}) != len(targets)
         or len({d.business_revision for d in docs}) != 1
-        or any(not supported_layout(d.role, d.layout_profile) for d in docs)
+        or any(
+            not supported_layout(d.role, d.layout_profile) or not valid_native_identity(d)
+            for d in docs
+        )
         or any(
             (t.document.role, t.scope, t.sheet)
             not in {

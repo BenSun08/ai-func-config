@@ -8,7 +8,7 @@ from busconfig.domain.order_sources import issue, order_id
 from busconfig.domain.serialization import canonical_json
 from busconfig.orders import mica_v2
 from busconfig.orders.interpreter import _ledger, native_requirement
-from busconfig.orders.mica import parse_mica, projections
+from busconfig.orders.mica import parse_mica, projections, valid_native_identity
 from busconfig.orders.templates import REGISTRY_VERSION, parse_clause
 
 
@@ -51,7 +51,7 @@ def replay_issue(order):
     documents = {d.document_id: d for d in order.source_documents}
     claims = {a.assertion_id: a for a in order.assertions}
     primary = {}
-    bad = set()
+    bad = {d.document_id for d in documents.values() if not valid_native_identity(d)}
     for b in order.source_blocks:
         doc = documents[b.document_id]
         ref = order_id("ASSERT", doc.parser_version, doc.layout_profile, b.block_id)

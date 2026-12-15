@@ -204,7 +204,13 @@ right scope. The columns can move. Rows start at 4.
 All three sheets include `Component ID`, `Function ID` and `Location`
 under `CURRENT_ORDER`. Use exact identifiers made of ASCII letters,
 digits, hyphens and underscores. Repeating `UNKNOWN` cannot link a
-component. Add these current fields, including each label column.
+component. With exact component and function IDs, a genuinely blank
+location or standalone slash supplies no location. A supplied location
+must be a valid identifier. False, zero and placeholders require review.
+A row with current observations and a function outside the catalog
+stays in the residual queue, even without an explicit demand.
+
+Add these current fields, including each label column.
 
 | Layout | Additional headers under CURRENT_ORDER |
 | --- | --- |
@@ -220,7 +226,8 @@ connector, pin and optional hardware revision to the product in
 **Current connection**. Give `IN` or `OUT` and the port role. Use
 `|` to join up to 16 distinct endpoints with the same product,
 direction, role and logic. A group compares as whole binding records.
-Swapping pins between controllers changes the result.
+Reordering whole endpoints preserves the binding set and the original
+text. Swapping pins between controllers changes the result.
 
 Use registered Mica statements or the controlled grammar for each
 description. Give complete conditional actions on separate lines.

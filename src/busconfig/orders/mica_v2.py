@@ -127,7 +127,8 @@ def parse_field(header, raw, data_type):
         if not 1 <= len(lines) <= 16 or len(set(lines)) != len(lines):
             return None
         endpoints = []
-        for line in lines:
+        # Compare as a set of complete bindings. Keep the original text on the assertion.
+        for line in sorted(lines):
             match = _ENDPOINT.fullmatch(line)
             if not match or not all(_known_token(v) for v in match.groups() if v):
                 return None
@@ -178,7 +179,13 @@ def row_issues(snapshot, profiles, blocks, primary, clauses, derived):
             refs = [ref for k in keys if k in fields for ref in fields[k].source_block_ids]
             return issue(code, snapshot, subject, refs, message)
 
-        for key in ("Component ID", "Function ID"):
+        for key in _IDENTITY:
+            if (
+                key == "Location"
+                and key in fields
+                and fields[key].value_state == ValueState.MISSING
+            ):
+                continue
             if key in fields and not _identity(fields[key].value):
                 yield problem("IDENTITY_INCOMPLETE", f"Supply an exact {key}.", key)
         for key in (

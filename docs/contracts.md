@@ -977,6 +977,10 @@ Mica v1 identifiers described in [database identity](database.md#durable-identit
 Each of `mica-pins-v2`, `mica-logic-v2` and `mica-switches-v2` pins
 the layout explicitly in its document ID, alongside `xlsx-values-v2`.
 These independent role versions use the existing `mica-v1` language.
+Extended source admission and replay reserve `DOC-` followed by
+64 lowercase hexadecimal digits for that derivation. Opaque external
+IDs remain supported. The caller must not reuse an opaque ID for
+different evidence.
 The [native field rules](source-language-templates.md#extended-mica-workbooks)
 define which cells supply current facts and which require clarification.
 Restore replays source blockers as well as clause and assertion identities.

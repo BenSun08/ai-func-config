@@ -21,7 +21,6 @@ from busconfig.domain.contracts import (
     SelectionSource,
     SourceDocument,
 )
-from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import reject_duplicate_json_keys
 from busconfig.ingest.file_guard import read_guarded_archive
 from busconfig.ingest.xlsx_parser import PARSER_VERSION, check_stored_workbook, parse_xlsx
@@ -33,6 +32,10 @@ from busconfig.orders.mica import (
     native_order_id,
     reviewed_aliases,
     supported_layout,
+    valid_native_identity,
+)
+from busconfig.orders.mica import (
+    native_document_id as native_document_id,
 )
 from busconfig.orders.mica_v2 import HEADERS as V2_HEADERS
 
@@ -51,16 +54,11 @@ _HISTORY = ("Parent revision", "Function", "Historical selection")
 _SUBMITTED = ("Submission revision", "Function", "Submitted revision")
 
 
-def native_document_id(role, revision, byte_hash, parser, layout, *, versioned=False):
-    """Preserve existing Mica v1 / values-v2 evidence and its frozen replays."""
-    if not versioned and parser == "xlsx-values-v2" and layout == f"mica-{role}-v1":
-        return order_id("DOC", role, revision, byte_hash[7:])
-    return order_id("DOC", role, revision, byte_hash[7:], parser, layout)
-
-
 def current_reader(source):
-    return source.parser_version == PARSER_VERSION and supported_layout(
-        source.role, source.layout_profile
+    return (
+        source.parser_version == PARSER_VERSION
+        and supported_layout(source.role, source.layout_profile)
+        and valid_native_identity(source)
     )
 
 

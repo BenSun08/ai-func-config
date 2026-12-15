@@ -144,6 +144,59 @@ def _assess(function, entries, instances, uncertain, conflicts, scope, complete,
     )
 
 
+def _uncatalogued_rows(order, native, canonical, functions, catalog, residual, issues):
+    """Retain an explicit out-of-catalog owner even when its row only states facts."""
+    if order.context.language_profile != "mica-v1":
+        return
+    owners = {
+        a.subject_id: a
+        for a in native
+        if a.property == "Function ID"
+        and a.value_state == ValueState.KNOWN
+        and functions.get(canonical.get(a.subject_id, a.subject_id)) == a.value
+        and a.value not in catalog
+    }
+    if not owners:
+        return
+    pending = defaultdict(list)
+    explained = set()
+    anchors = {}
+    for clause in order.clauses:
+        key = clause.subject_id
+        if key not in owners or clause.statement_scope != "CURRENT_ORDER":
+            continue
+        if owners[key].assertion_id in clause.assertion_ids:
+            anchors[key] = clause.clause_id
+        if clause.requirement_id or clause.kind == "DEMAND":
+            if not clause.function_id or clause.function_id == owners[key].value:
+                explained.add(key)
+        elif clause.projects_values and clause.kind == "FACT":
+            pending[key].append(clause)
+    for key, clauses in pending.items():
+        if key in explained:
+            continue
+        owner = owners[key]
+        # One unresolved mapping belongs to the declared Function ID. The
+        # observations remain individually traceable through their native cells.
+        if key not in anchors:
+            raise ValueError("The native Function ID needs its original row and clause")
+        target = anchors[key]
+        refs = [target, owner.assertion_id, *owner.source_block_ids]
+        for clause in clauses:
+            refs.extend((clause.source_span.block_id, *clause.assertion_ids))
+        code = "CATALOG_UNKNOWN_REQUIREMENT"
+        residual.append(ResidualDemand(clause_id=target, code=code, function_id=owner.value))
+        issues.append(
+            issue(
+                code,
+                order.order_snapshot_id,
+                target,
+                refs,
+                f"Which reviewed function covers the current observations for {owner.value}?",
+            )
+        )
+
+
 def build_demands(
     order, registry, native, observations, canonical, instances, facts, issues, source_issues
 ):
@@ -193,6 +246,7 @@ def build_demands(
                 function_id=function,
             )
         )
+    _uncatalogued_rows(order, native, canonical, functions, catalog, residual, issues)
     _behavior_conflicts(order, canonical, issues)
     _policy_claims(order, registry, native, observations, canonical, functions, facts, claims)
 
