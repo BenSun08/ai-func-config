@@ -940,8 +940,10 @@ An older validator's recorded verdict remains visible. A known validator
 version change blocks a fresh approval until a new decision is generated.
 Previously signed approvals remain bound to their exact reports.
 
-For manual verification, a passing check must match the reviewer's
-recorded scope and the digest of the complete unanswered comparison.
+Every claimed manual result must match the reviewer's recorded scope
+and the digest of the complete unanswered comparison, even in a draft.
+An incomplete draft may omit checks. A passing report must account for
+every active answer on selected configurations.
 Check the displayed and signed reports separately. If the latest report
 loses that binding, show a draft and withhold approval and printing of
 that report. A valid earlier approval can still be reprinted against

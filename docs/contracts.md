@@ -813,9 +813,17 @@ result even if its free-text scope differs. Retain the original in the
 source revision and events. Separate instances and requirements keep
 separate checks on the same single-choice configuration.
 
-For an eligible report, each manual PASS and each active answer on a
-selected configuration must correspond one to one. Verify the recorded
-request, outcome, applicability, reason and tested scope. To check the
+A check's effective method is its explicit method or, on older records
+with that field absent, its comparator. This derived property does not
+alter the stored document or hash. Checks referencing a manual request
+must be genuine scoped results. A manual reference cannot count again as
+automated evidence.
+
+Even on an ineligible report, verify each claimed manual result against
+the recorded request, outcome, applicability, reason and tested scope.
+Partial drafts can omit checks. For an eligible report, each manual PASS
+and each active answer on a selected configuration must correspond one
+to one. To check the
 original digest, remove just that request hash and restore the unanswered
 behavior check (UNKNOWN, null applicability and scope, original reason
 `UNVERIFIED_BEHAVIOR`). All other fields come from the displayed row

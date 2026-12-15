@@ -22,7 +22,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
-| M3 | T14 export after T11–T13 | IN_REVIEW | R11 / I08 at 305225f and R12 repaired. Repeat both cumulative reviews and the application gate before local integration. |
+| M3 | T14 export after T11–T13 | IN_REVIEW | R11 and R12 original probes passed. R12b–d / I09 repaired. Await both independent decisions and final application gate. |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
@@ -2706,6 +2706,62 @@ or full validation was added to the display path.
 
 Next run both reviews, all M3 layers and the cross-build upgrade on this
 committed tree before integrating. T15.1 remains pending the application gate.
+
+### 2026-12-15 · T14-R12b–d / M3-I09 · draft and legacy verification
+
+The export and integration reviews of `802126a` confirmed closure of
+the earlier cases and requested changes. See [the findings](reviews/findings.md).
+Reviewers ran separate focused tests and exercised actual files and
+browser controls. The older `b4eeece` archive finished 1,313 unit and
+integration tests in 2,474.73 seconds. These superseded archives remain
+separate from final candidate verification.
+
+Two clean `git archive 802126a` builds using `uv build --offline --wheel`
+and `cmp` produced byte-identical wheels, SHA-256
+`37b171e198e5bc85676c45411b22d2b5baf813ad99ca0f29ad60f97737960c85`. `uv pip check --offline`
+verified 33 installed packages. All 136 runtime members matched the
+tree. Isolated Python could not import test, synthetic or evaluation
+packages. `busconfig doctor` succeeded. The earlier cross-build
+regression now passed from an actual `5211f00` process to the installed
+wheel. Original files kept their hashes, both conflicting file views
+became historical, reapproval failed and legitimate historical reprint
+succeeded. Input generation 3 reran as a draft with no choices.
+
+Followed [the demo](review-demo.md) with a temporary Chromium driver and
+an installed Uvicorn API and CLI worker, using a schema-specific database
+factory only to isolate this run. Applied the six migrations twice,
+ran `python -m synthetic.renderers.review --output ../walk-inputs`
+in a separate harness, uploaded all six knowledge files and two order
+workbooks, ran `busconfig worker --drain`, compared cells B4 and C4,
+chose INK.2 and replaced it with WAX.1. The old tab received 409.
+Approved WAX.1, queued a file, stopped the API and drained the worker.
+After restarting and signing in, downloaded the approved workbook.
+A later clear removed the current approval. The earlier file downloaded
+again with the original bytes (SHA-256 prefix `308bfee21116`). The
+new draft had zero selections (`cbc56e583ff1`). Checked all five sheets,
+titles, revision IDs, filters, frozen panes, validation and file hashes
+for all three downloads. The final screenshot showed both the historical
+file marker and the historical signature. No page errors or off-site
+requests occurred.
+
+- `uv run --offline --frozen pytest tests/integration/test_manual_report.py -q --tb=short` initially failed for an
+  additional manual result encoded via the comparator. Running it with
+  `-k ineligible_supplement` failed on the read flag even though the
+  workbook correctly rejected an altered instance. With
+  `-k manual_pass_requires`, a further negative case caught a second
+  claim on the same reviewer request by a check marked EXACT_FIELD.
+- Resolve the effective method in one property with no storage changes.
+  Verify each claimed manual result, including claims on request
+  references, while retaining drafts with omitted checks. A printable
+  incomplete draft now has an explicit regression control.
+- `uv run --offline --frozen pytest tests/integration/test_manual_report.py tests/browser/test_review_eligibility.py -k 'manual_pass or changed_manual_requirement or incomplete_supplement' -q --tb=short` passed 4 cases after all
+  repairs, including Chromium.
+- `uv run --offline --frozen pytest tests/unit/test_identity_contracts.py tests/unit/test_candidate_validation.py tests/unit/test_order_validation.py tests/acceptance/test_workbook_examples.py tests/integration/test_workbook_proof.py tests/integration/test_manual_versions.py tests/integration/test_review_evidence.py tests/browser/test_review_eligibility.py -q --tb=short` passed 190 cases in 550.30 seconds.
+- Ruff and formatting passed. Checked imports for 109 runtime modules
+  and 299 file links and 148 section links. No broken target found.
+
+Next repeat both independent reviews and the M3 suite on the combined
+candidate. No merge, T15 implementation or test-split run yet.
 
 ## Historical record through T07 implementation
 

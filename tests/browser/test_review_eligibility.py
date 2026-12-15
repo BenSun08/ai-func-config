@@ -225,14 +225,32 @@ def test_signed_legacy_file_is_marked_historical_and_still_downloadable(
 
 def test_changed_manual_requirement_disables_approval_and_export(site, review_bundle, release, tab):
     from tests.integration.test_manual_report import changed_check, manual_pass
+    from tests.integration.test_workbook_proof import supplement
 
     report, check = manual_pass(site, review_bundle, release)
-    site.runner.repo.attach_report(
-        "TRIAL", changed_check(report, check, requirement_ids=("REQ-OTHER",))
+    changed = changed_check(report, check, requirement_ids=("REQ-OTHER",))
+    extra = check.model_copy(
+        update={"method": None, "comparator": "MANUAL_REVIEW", "check_id": "EXTRA-MANUAL"}
+    )
+    variants = (
+        changed,
+        changed.model_copy(update={"approval_eligible": False, "report_hash": None}),
+        supplement(report, (*report.checks, extra)),
+        supplement(
+            report,
+            (
+                *report.checks,
+                extra.model_copy(
+                    update={"method": "EXACT_FIELD", "comparator": "v1/EQ", "reason": "SAME_VALUE"}
+                ),
+            ),
+        ),
     )
     login(tab, site)
-    tab.goto(site.url + "/app/decisions/" + report.decision_revision_id)
-    expect(tab.get_by_text("最新报告未能核对全部人工结论", exact=False)).to_be_visible()
-    expect(button(tab, "批准此版本")).to_be_disabled()
-    expect(tab.locator('form[data-operation="export"]')).to_have_count(0)
-    expect(link(tab, "重新生成决策")).to_be_visible()
+    for variant in variants:
+        site.runner.repo.attach_report("TRIAL", variant)
+        tab.goto(site.url + "/app/decisions/" + report.decision_revision_id)
+        expect(tab.get_by_text("最新报告未能核对全部人工结论", exact=False)).to_be_visible()
+        expect(button(tab, "批准此版本")).to_be_disabled()
+        expect(tab.locator('form[data-operation="export"]')).to_have_count(0)
+        expect(link(tab, "重新生成决策")).to_be_visible()

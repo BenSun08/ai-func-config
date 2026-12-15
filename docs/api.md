@@ -384,9 +384,12 @@ Approval always rechecks the evidence. If the replay differs, HTTP 409
 `REPORT_REPLAY_MISMATCH` closes the approval form even in an older tab.
 Refresh the order and generate another decision before submitting again.
 
-The separate `manual_mismatch` flag identifies a passing report that
-cannot account for all active manual evidence on selected revisions.
-For each manual PASS the API checks the digest of the original comparison,
+The separate `manual_mismatch` flag identifies inconsistent manual
+results on a report. Even a draft must justify every manual result
+it claims. A partial draft may omit checks and remain printable with
+incomplete evidence. Eligibility additionally requires a matching PASS
+for every active verification on selected configurations.
+For each claimed result the API checks the digest of the original comparison,
 including its instance, requirement, operands, references and comparator.
 It also checks the reviewer request, applicability, result and tested scope.
 A supplement that changes the subject but retains the check ID fails this

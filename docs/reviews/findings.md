@@ -1140,3 +1140,41 @@ typed operands and counterexample, an extra PASS, three attached
 reports, a disabled approval form and the link to re-evaluate.
 Separate signed and displayed reports still preserve valid reprints.
 R11 and R12 await independent review on the same final tree.
+
+### T14 and M3 · Fixed candidate 802126a
+
+Both reviews requested changes. The T14 reviewer examined the 76-file
+cumulative change from `48211ad`, ran 10 focused tests and repeated
+the real legacy-service and Chromium cases. R01–R11 and the original
+R12 examples passed, including a valid `5211f00` approval, original
+downloads, later valid historical reprints and four manual comparisons
+spanning two instances. The independent M3 reviewer verified the
+204-file change from `ee40219`, 21 PostgreSQL integration and four
+browser cases plus an additional multi-process walkthrough. For the joint M40
+selection the reviewer checked all four business sheets and 18 validation
+rows independently. The reviewers confirmed the following remaining
+read-side defects. No incorrect signature or new file was issued.
+
+- **R12b · P3 · confirmed**, `domain/reviews.py` lines 57–61. Adding a
+  second manual PASS with no method and the legacy comparator
+  `MANUAL_REVIEW` left the screen ready to approve. The equivalent
+  explicit method was blocked. Approval and rendering still refused
+  the legacy variant. Use one effective method in the checks, report
+  contract and workbook explanation.
+- **M3-I09 / R12c · P3 · confirmed**, same file lines 55–56. A failing
+  report with an altered instance on a claimed PASS skipped all manual
+  checks on read. The page offered export and the worker failed with
+  `EXPORT_REJECTED`. An intact ineligible control printed successfully.
+  Validate each claimed result regardless of report status. Require
+  complete one-to-one coverage only before treating a report as passing.
+- **R12d · P3 · confirmed by the integrator** during repair. An extra
+  row described as an exact field reused the manual request reference
+  under another ID. The intermediate read predicate missed this claim.
+  Treat any check citing a verification request as a claim on that
+  record. This also blocks a second use under a different method.
+
+Regressions in `test_manual_report.py` and `test_review_eligibility.py`
+cover both formats, changed subjects in passing and failing reports,
+and reused evidence. Partial drafts with no claimed manual result can
+still be opened with incomplete evidence. Both independent decisions
+on these repairs are pending.

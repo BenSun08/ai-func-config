@@ -29,6 +29,14 @@ signed report in one database snapshot. An already issued conflicting
 approval is historical only. The read path leaves the recorded event,
 original approval pointer and any completed file untouched.
 
+A report can fail for an unrelated reason and still claim a verified
+comparison. Check every such claim even in an incomplete draft. The
+read path uses the existing method fallback for older rows, recognizes
+reviewer request references and checks each original comparison digest.
+Only an eligible report must also cover every active answer on selected
+configurations. This preserves partial drafts for investigation without
+presenting an altered conclusion as a reviewer's evidence.
+
 ## M3 review · Rechecking choice history — 2026-12-15
 
 A sequence of replacements used to reload and parse each full parent

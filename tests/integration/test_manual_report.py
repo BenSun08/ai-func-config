@@ -60,7 +60,20 @@ def test_manual_pass_requires_the_original_check(site, review_bundle, release, t
 
     # A duplicate with a new ID is not an independent verification.
     extra = check.model_copy(update={"check_id": "EXTRA-MANUAL"})
-    assert mismatch(supplement(original, (*original.checks, extra)))
+    legacy = extra.model_copy(
+        update={
+            "method": None,
+            "comparator": "MANUAL_REVIEW",
+            "reason": None,
+            "evidence_ids": ("S1",),
+        }
+    )
+    assert legacy.effective_method == extra.effective_method == "MANUAL_REVIEW"
+    # A manual request cannot also count as independent automated evidence.
+    relabelled = extra.model_copy(update={"method": "EXACT_FIELD", "reason": "SAME_VALUE"})
+    for additional in (extra, legacy, relabelled):
+        assert additional.independently_supported
+        assert mismatch(supplement(original, (*original.checks, additional)))
     assert manual_report_mismatch(None, selected, original)
 
     for field, value in subjects:
@@ -74,3 +87,39 @@ def test_manual_pass_requires_the_original_check(site, review_bundle, release, t
 
     assert not (tmp_path / "invalid.xlsx").exists()
     assert site.get("/orders/TRIAL")["current_approval"] is None
+
+
+def test_ineligible_supplement_must_still_identify_a_claimed_manual_pass(
+    site, review_bundle, release, tmp_path
+):
+    from tests.integration.test_workbook_export import produce
+
+    original, check = manual_pass(site, review_bundle, release)
+    repo = site.runner.repo
+    rid = original.decision_revision_id
+    decision = repo.revision(rid)
+    path = "/decisions/" + rid
+
+    def attach(report):
+        draft = report.model_copy(update={"approval_eligible": False, "report_hash": None})
+        attached = repo.attach_report("TRIAL", draft)
+        info = site.get(path)
+        assert info["validation_hash"] == attached.report_hash
+        assert info["state"] == "DRAFT" and not info["can_approve"]
+        return info, attached
+
+    # A partial draft that does not claim a reviewed PASS remains printable.
+    for name, checks in (("intact", original.checks), ("omitted", ())):
+        info, _ = attach(supplement(original, checks))
+        assert not info["manual_mismatch"]
+        results, *_ = produce(repo, decision, tmp_path / (name + ".xlsx"))
+        if name == "omitted":
+            selected = next(row for row in results if row["selected"])
+            assert selected["evidence_grade"] == "REVIEW_REQUIRED"
+
+    # A changed PASS must not look like the original, even in a draft.
+    info, changed = attach(changed_check(original, check, instance_id="P-OTHER"))
+    with pytest.raises(Conflict, match="CHECK_MISMATCH"):
+        render_workbook(decision, changed, tmp_path / "invalid.xlsx", repo=repo)
+    assert not (tmp_path / "invalid.xlsx").exists()
+    assert info["manual_mismatch"]

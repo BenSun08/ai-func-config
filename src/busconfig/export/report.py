@@ -42,7 +42,7 @@ def _summary(status, checks, winner, questions, human, complete):
     required = [c for c in checks if c.decision_role == "REQUIRED_CONDITION"]
     if status == "SELECTED":
         basis = "审核员选定" if human else "决策选定"
-        methods = lines(c.method or c.comparator for c in required if c.independently_supported)
+        methods = lines(c.effective_method for c in required if c.independently_supported)
         return lines((basis, methods, None if complete else "独立验证依据不完整"))
     if status == "FAILED_CHECK":
         failures = lines(

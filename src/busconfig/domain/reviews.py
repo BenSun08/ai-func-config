@@ -24,10 +24,10 @@ MISSING_MICA = {
 }
 
 
-def _verified_pass(check: CandidateCheck, record: ManualVerification) -> bool:
+def _verified_result(check: CandidateCheck, record: ManualVerification) -> bool:
     if (
-        record.conclusion != "PASS"
-        or check.outcome != "PASS"
+        check.effective_method != "MANUAL_REVIEW"
+        or check.outcome != record.conclusion
         or check.applicable is not True
         or check.reason != "SCOPED_MANUAL_VERIFICATION"
         or check.verification_scope != record.tested_scope
@@ -51,21 +51,30 @@ def _verified_pass(check: CandidateCheck, record: ManualVerification) -> bool:
 def manual_report_mismatch(
     review: ReviewState | None, selections: Mapping[str, str], report: ValidationReport
 ) -> bool:
-    """A passing report must match every manual result to one selected subject."""
-    if not report.approval_eligible:
-        return False
-    supported = {
-        (c.config_revision_id, c.check_id): c
-        for c in report.checks
-        if c.method == "MANUAL_REVIEW" and c.outcome == "PASS"
+    """Check each asserted verification, even when the overall decision is a draft."""
+    records = review.manual if review else ()
+    manual_refs = {r.request_hash for r in records}
+    active = {
+        (r.config_revision_id, r.check_id): r
+        for r in records
+        if selections.get(r.function_id) == r.config_revision_id
     }
-    for item in review.manual if review else ():
-        if selections.get(item.function_id) != item.config_revision_id:
+    for check in report.checks:
+        # Pending checks without a reviewer conclusion are ordinary draft evidence.
+        claimed = (
+            check.reason == "SCOPED_MANUAL_VERIFICATION"
+            or not manual_refs.isdisjoint(check.evidence_ids)
+            or (check.effective_method == "MANUAL_REVIEW" and check.outcome in ("PASS", "FAIL"))
+        )
+        if not claimed:
             continue
-        check = supported.pop((item.config_revision_id, item.check_id), None)
-        if check is None or not _verified_pass(check, item):
+        record = active.pop((check.config_revision_id, check.check_id), None)
+        if record is None or not _verified_result(check, record):
             return True
-    return bool(supported)
+        if report.approval_eligible and record.conclusion != "PASS":
+            return True
+    # Missing checks may downgrade a partial draft. They cannot support approval.
+    return report.approval_eligible and bool(active)
 
 
 def apply_fact_answers(order, facts, issues):

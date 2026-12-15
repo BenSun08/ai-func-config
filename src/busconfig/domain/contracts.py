@@ -415,8 +415,13 @@ class CandidateCheck(DomainModel):
     _references = field_validator("requirement_ids", "evidence_ids")(sorted_ids)
 
     @property
+    def effective_method(self) -> str:
+        """Older checks stored the verification method in the comparator field."""
+        return self.method or self.comparator
+
+    @property
     def independent_evidence(self):
-        return (self.method or self.comparator) in {
+        return self.effective_method in {
             "EXACT_FIELD",
             "APPROVED_RULE",
             "TRUTH_TABLE",
@@ -530,7 +535,7 @@ class ValidationReport(VersionedModel):
                 check.decision_role == "REQUIRED_CONDITION"
                 and (
                     check.outcome in ("FAIL", "UNKNOWN")
-                    or (check.method or check.comparator) == "MODEL_COMPARISON"
+                    or check.effective_method == "MODEL_COMPARISON"
                     or check.method is not None
                     and not check.independently_supported
                 )
