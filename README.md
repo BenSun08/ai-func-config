@@ -12,7 +12,10 @@ See the [local PostgreSQL setup](docs/database.md) for schema migrations.
 The [worker guide](docs/api.md) covers the durable queue, restart
 demonstration, model fallback and shared artifact directory.
 The [interactive demo](docs/review-demo.md) walks through local sign-in,
-native import, evidence comparison, replacement and approval in a browser.
+native import, evidence comparison, replacement, approval and export in a browser.
+Compare a [draft](tests/fixtures/exports/draft.xlsx) and the
+[earlier approval](tests/fixtures/exports/approved.xlsx) using the
+[workbook guide](docs/export-columns.md).
 The [progress ledger](docs/progress.md) tracks remaining integration work.
 
 ## Local setup

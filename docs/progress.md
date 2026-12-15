@@ -22,7 +22,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
-| M3 | T14 export after T11–T13 | IN_PROGRESS | T14.1–2 implemented. T14.3 verify approval history, viewer and M3 integration. |
+| M3 | T14 export after T11–T13 | IN_REVIEW | T14.1–3 implemented. Independent feature and M3 reviews, then integration. |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
@@ -2228,6 +2228,43 @@ export, verifies the stored bytes and checks lease and order scope at
 attachment. A lost attempt cannot make its object downloadable.
 See [publication semantics](contracts.md) and [job behavior](api.md).
 Next complete T14.3 and the independent reviews.
+
+### T14.3 · Current and historical exports
+
+On `4a70071`, real PostgreSQL and loopback HTTP. The early focused
+status and Unicode cases passed (4 in 34.62s), followed by the Chrome
+download flow (1 in 39.80s). The Calc print preview of the full index
+split evidence across nearly 190 pages. Reproduced the missing print
+range in a failing test. Kept the full filterable index and added an
+A3 summary. Its test passed in 6.17s.
+
+```bash
+python -m scripts.export_examples "$SCRATCH/m3-pair-b"
+pytest tests/acceptance/test_workbook_examples.py -q --tb=short  # 1 passed in 0.23s
+pytest tests/integration/test_workbook_export.py -q  # 18 passed in 90.64s
+pytest tests/integration/test_workbook_export.py tests/integration/test_workbook_integrity.py tests/integration/test_export_worker.py -q --tb=short  # 54 passed in 330.76s
+pytest tests/browser/test_export_flow.py -q --tb=short  # 1 passed in 33.83s
+ruff check --no-cache .
+ruff format --check src synthetic evals tests scripts
+git diff --check
+```
+
+Generated and verified both [example files](export-columns.md#compare-two-saved-examples)
+via a fresh order. Read their XML separately and traced positive and
+negative operands through `trim!C4`, `logic!B4` and the Word definitions.
+The signed copy has one choice, no open issues and a verified obligation.
+The later draft has zero choices, three open issues and unknown coverage.
+The browser exercised an independent change from INK.2 to WAX.1, then
+downloaded both revisions. Reopened the copies and checked the hashes.
+
+Imported the files into a spreadsheet renderer and used
+`soffice --headless --convert-to pdf`, `pdftoppm` and the PDF text layer.
+Verified the Chinese headers, status, symbols, wrapped locations, review
+and source IDs, nine pages per summary with repeated label and footer,
+and continuation excerpts with the first two of 139 numbered parts.
+See [inspection limits](export-columns.md#screen-and-print-inspection).
+Next review the cumulative T14 change and integrated T11–T14 behavior
+against the M3 gate.
 
 ## Historical record through T07 implementation
 

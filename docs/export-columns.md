@@ -110,3 +110,63 @@ the count against `parts`. The short preview is outside that sequence.
 Then, if the value begins with `~J~`, remove those three characters and
 decode the remaining JSON string once. This reversible representation
 preserves empty strings, XML controls, Excel escapes and literal markers.
+
+## Compare two saved examples
+
+Open the [approved copy](../tests/fixtures/exports/approved.xlsx)
+and its [later draft](../tests/fixtures/exports/draft.xlsx). Both use
+the synthetic TRIAL order. Filter the first column for `F-TAG`.
+The historical copy records a reviewed `INK.2` selection and VERIFIED
+coverage. Its signature is visible in Run Manifest. A reviewer then
+cleared the choice. The current draft has no selected configuration,
+three open issues, UNKNOWN coverage and a link to the signed parent.
+Neither file changes the other. The [reload report](../tests/fixtures/exports/reload.json)
+includes the two receipts, the selected maps and the actual reopened
+counts. The workbook document IDs and the report hashes permit inspection without a running
+database.
+
+With the locked development dependencies, check the saved bytes
+directly. To generate a fresh pair also configure the
+[disposable PostgreSQL test database](database.md) and use an absent
+output directory. The sample script opens a loopback application,
+submits two export jobs, drains a separate worker, downloads each
+file as a viewer and verifies it against its persisted revision before
+the temporary schema is removed.
+
+```sh
+uv run pytest tests/acceptance/test_workbook_examples.py -q
+uv run python -m scripts.export_examples runtime/trial-exports
+```
+
+New orders receive fresh revision IDs, timestamps and approvals.
+Compare their meaning and internal hashes. Byte identity applies to
+repeated exports of the same records, scope and locked writer on
+the same platform. Editing and saving a copy invalidates its file
+receipt. Retain the original download.
+
+## Screen and print inspection
+
+For the two supplied files, the first five rows and columns A–B
+stay visible during scrolling. Row 5 contains the filters. Long
+identifiers wrap. The draft has 339 rows in Match Evidence, the
+approved copy has 340. The `INK.1` row leads to a mismatching
+socket. The `INK.2` row leads to the passing socket check and
+the original cells. In the draft, filter Open Issues for
+`SELECTION_CLEARED` to trace the cleared selection.
+
+The A3 landscape print preset is a summary. It includes the
+first ten columns of Results and the comparison part of Match
+Evidence, the first nine of Open Issues, the first eight of
+Coverage and the entire Run Manifest. Headers repeat. A footer
+directs readers to the full electronic evidence, including source
+records and continuations. In LibreOfficeDev Calc 26.8 alpha on
+the local test host, both summaries produced nine pages. Each
+retained the label and notice. Pagination and glyphs depend on
+the viewer and fonts. The check used the Calc PDF output and an
+independent spreadsheet renderer. Excel desktop was not tested.
+
+The separate long-text test reconstructed the change reason and
+approval including Chinese text, combining marks, line breaks,
+formula prefixes, emoji and literal escape markers. Some viewers
+substitute glyphs. Copy the decoded text for comparison, using
+the unmodified workbook.

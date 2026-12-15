@@ -268,3 +268,148 @@ def test_planned_scope_and_literal_states_survive_reload(db, release, load_case,
     assert attributes["GLINT.1", "resets_on_clear"] == "false"
     assert attributes["SEND.1", "emit_delay_ms"] == "0"
     assert any(r["order_state"] == "MISSING" and r["order_value"] == "null" for r in evidence)
+
+
+def test_unresolved_draft_is_not_approved(db, release, load_case, tmp_path):
+    repo, rev = start_order(db, release, load_case("M35-r1"))
+    path = tmp_path / "unresolved.xlsx"
+    results, _, issues, _, meta = produce(repo, rev, path)
+    assert not any(r["selected"] for r in results)
+    assert any(i["code"] == "SAME_FUNCTION_COMPOSITION_FORBIDDEN" for i in issues)
+    assert not any(r["section"] == "Approval" for r in meta)
+    assert next(r["value"] for r in meta if r["key"] == "approval_eligible") is False
+    before = path.read_bytes()
+    with pytest.raises(Conflict, match="APPROVAL_REQUIRED"):
+        produce(repo, rev, path, kind="APPROVED")
+    assert path.read_bytes() == before
+
+
+def test_old_approved_revision_label_survives_new_draft(db, release, load_case, tmp_path):
+    from busconfig.export.workbook import render_workbook, verify_workbook
+    from busconfig.review.service import approve_decision, clarify_fact
+    from tests.integration.test_review_approval import request
+    from tests.integration.test_review_evidence import correction, fact
+
+    repo, rev = start_order(db, release, load_case("complete"))
+    signed = approve_decision(request(repo, rev), repo)
+    report = repo.report(rev.decision_revision_id)
+    old = tmp_path / "approved.xlsx"
+    record = render_workbook(rev, report, old, repo=repo, kind="APPROVED")
+    # E33. The selected map is unchanged but the source generation is new.
+    updated = clarify_fact(correction(rev, fact(rev, "binding"), "DIAL-A"), repo)
+    assert updated.payload.selections == rev.payload.selections
+    assert updated.payload.input_generation == 1 and not repo.current_approval("DRAFT")
+    new = tmp_path / "draft.xlsx"
+    _, evidence, _, _, current = produce(repo, updated, new)
+    assert any(e["target"] == "ReviewedFact" for e in evidence)
+    assert all(m["section"] != "Approval" for m in current)
+    with pytest.raises(Conflict, match="APPROVAL_REQUIRED"):
+        produce(repo, updated, new, kind="APPROVED")
+    with pytest.raises(Conflict, match="STALE_GENERATION"):
+        produce(repo, rev, old, kind="APPROVED")
+    history = verify_workbook(old, rev, report, record, repo=repo)
+    assert (
+        history["scope"] == "CURRENT"
+        and history["signed_validation_hash"] == signed.validation_hash
+    )
+    *_, meta = produce(repo, rev, tmp_path / "archive.xlsx", kind="APPROVED", scope="HISTORICAL")
+    assert next(m["value"] for m in meta if m["key"] == "scope") == "HISTORICAL"
+    assert (
+        next(m["value"] for m in meta if m["key"] == "signed_payload_hash") == signed.payload_hash
+    )
+    assert repo.approval(rev.decision_revision_id) == signed
+
+
+def test_approval_uses_signed_report_if_another_is_attached(db, release, load_case, tmp_path):
+    from busconfig.export.workbook import render_workbook
+    from busconfig.review.service import approve_decision
+    from tests.integration.test_review_approval import request
+
+    repo, rev = start_order(db, release, load_case("complete"))
+    signed = approve_decision(request(repo, rev), repo)
+    approved = repo.report(rev.decision_revision_id)
+    later = repo.attach_report(
+        "DRAFT",
+        approved.model_copy(
+            update={"report_id": "later", "report_hash": None, "approval_eligible": False}
+        ),
+    )
+    path = tmp_path / "signed-copy.xlsx"
+    with pytest.raises(Conflict, match="APPROVAL_REQUIRED"):
+        render_workbook(rev, later, path, kind="APPROVED", repo=repo)
+    with pytest.raises(Conflict, match="STALE_VALIDATION"):
+        render_workbook(rev, approved, path, kind="APPROVED", repo=repo)
+    assert not path.exists()
+    receipt = render_workbook(rev, approved, path, kind="APPROVED", scope="HISTORICAL", repo=repo)
+    *_, meta = read_tables(path, "APPROVED", rev)
+    assert (
+        signed.validation_hash == receipt.validation_hash
+        and later.report_hash != receipt.validation_hash
+    )
+    assert next(r["value"] for r in meta if r["key"] == "validation_hash") == signed.validation_hash
+
+
+def test_unicode_long_text_retained(db, release, review_case, tmp_path):
+    import json
+    import re
+
+    from busconfig.review.service import approve_decision
+    from tests.integration.test_review_approval import request
+
+    repo, base = start_order(db, release, review_case("review-tag"))
+    reason = "=审核记录\t复核时序\r\n" + ("测量·😀é控制" * 5200) + " _x000D_ / [T-0001] 末尾"
+    approval = "@审批记录\n" + "💡已核实原文" * 2500 + " / ~J~"
+    selected = replace_selection(choose(base, "INK.2").model_copy(update={"reason": reason}), repo)
+    approve_decision(request(repo, selected).model_copy(update={"reason": approval}), repo)
+    path = tmp_path / "合成批准版.xlsx"
+    rows, ev, _, _, manifest = produce(repo, selected, path, kind="APPROVED")
+
+    def recover(text):
+        key = re.search(r"\[(T-\d+)\]$", text)[1]
+        parts = [r for r in ev if r["entry_kind"] == "TEXT" and r["record_id"] == key]
+        assert all(p["parts"] == len(parts) for p in parts)
+        assert [p["part"] for p in parts] == list(range(1, len(parts) + 1))
+        encoded = "".join(p["excerpt"] for p in parts)
+        return json.loads(encoded[3:]) if encoded.startswith("~J~") else encoded
+
+    assert recover(next(r["review_reason"] for r in rows if r["selected"])) == reason
+    assert recover(next(r["reason"] for r in ev if r["entry_kind"] == "HUMAN")) == reason
+    assert recover(next(r["value"] for r in manifest if r["key"] == "approval_reason")) == approval
+    workbook = load_workbook(path)
+    try:
+        for sheet in workbook:
+            assert sheet.sheet_state == "visible"
+            assert all(0 < r.height <= 409 and not r.hidden for r in sheet.row_dimensions.values())
+            for row in sheet.iter_rows(min_row=6):
+                assert all(c.alignment.wrap_text and c.data_type != "f" for c in row)
+        assert "●" in workbook.worksheets[0]["C3"].value
+        assert "candidate_status" in workbook.worksheets[0]["C3"].value
+    finally:
+        workbook.close()
+
+
+def test_print_summary_keeps_all_evidence_in_the_file(db, release, load_case, tmp_path):
+    from openpyxl.utils.cell import range_boundaries
+
+    repo, rev = start_order(db, release, load_case("complete"))
+    path = tmp_path / "summary.xlsx"
+    _, evidence, _, _, _ = produce(repo, rev, path)
+    assert len(evidence) > 100
+    wb = load_workbook(path)
+    try:
+        for ws, last in zip(wb, (10, 10, 9, 8, 4), strict=True):
+            assert ws.print_area
+            left, top, right, bottom = range_boundaries(ws.print_area.split("!")[-1])
+            assert (left, top, right) == (1, 1, last)
+            assert ws.page_setup.fitToWidth == 1
+            assert ws.sheet_properties.pageSetUpPr.fitToPage
+            assert "电子工作簿" in ws.oddFooter.center.text
+            if ws.title == "Match Evidence":
+                assert 5 < bottom < ws.max_row
+                assert ws.cell(bottom + 1, 1).value == "ORDER"
+                assert len(evidence) == ws.max_row - 5
+                assert ws.auto_filter.ref.endswith(str(ws.max_row))
+            else:
+                assert bottom == ws.max_row
+    finally:
+        wb.close()

@@ -8,7 +8,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.properties import PageSetupProperties
 
-from busconfig.export.columns import SHEETS
+from busconfig.export.columns import COVERAGE, EVIDENCE, ISSUES, MANIFEST, RESULTS, SHEETS
 from busconfig.export.text import encode, wrapped
 
 NAVY = "16344A"
@@ -134,6 +134,16 @@ def _body(ws, sheet, rows):
         ws.row_dimensions[n].height = min(400, 18 * depth + 12)
 
 
+def _print_area(sheet, rows):
+    """Keep comparison rows together, leaving the full index searchable on screen."""
+    last = {RESULTS: "J", EVIDENCE: "J", ISSUES: "I", COVERAGE: "H", MANIFEST: "D"}[sheet]
+    count = len(rows)
+    if sheet == EVIDENCE:
+        # Comparisons precede the pinned order and its source index.
+        count = next(n for n, row in enumerate(rows) if row[0] == "ORDER")
+    return f"A1:{last}{5 + count}"
+
+
 def build_book(report, matrices):
     wb = Workbook()
     wb.remove(wb.active)
@@ -151,12 +161,14 @@ def build_book(report, matrices):
         _body(ws, spec, rows)
         ws.freeze_panes = "C6"
         ws.auto_filter.ref = f"A5:{get_column_letter(len(spec.fields))}{5 + len(rows)}"
+        ws.print_area = _print_area(spec, rows)
         ws.print_title_rows = "1:5"
         ws.print_title_cols = "A:B"
         ws.page_setup.orientation = "landscape"
         ws.page_setup.paperSize = ws.PAPERSIZE_A3
-        ws.page_setup.fitToWidth = max(1, round(sum(w for _, _, w in spec.fields) / 205))
+        ws.page_setup.fitToWidth = 1
         ws.page_setup.fitToHeight = 0
         ws.oddFooter.left.text = report.snapshot.title
+        ws.oddFooter.center.text = "打印摘要  ·  完整证据及续文请查阅电子工作簿"
         ws.oddFooter.right.text = "&P / &N"
     return wb

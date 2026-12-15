@@ -1,0 +1,132 @@
+{
+  "catalog": [
+    [
+      "F-LAMP",
+      "DC.1"
+    ],
+    [
+      "F-BEACON",
+      "GLINT.1"
+    ],
+    [
+      "F-TAG",
+      "INK.1"
+    ],
+    [
+      "F-TAG",
+      "INK.2"
+    ],
+    [
+      "F-LEVEL",
+      "LEVEL-A.1"
+    ],
+    [
+      "F-LEVEL",
+      "LEVEL-B.1"
+    ],
+    [
+      "F-LEVEL",
+      "LEVEL-C.1"
+    ],
+    [
+      "F-LEVEL",
+      "LEVEL-D.1"
+    ],
+    [
+      "F-LAMP",
+      "PULSE.1"
+    ],
+    [
+      "F-CALL",
+      "SEND.1"
+    ],
+    [
+      "F-BEACON",
+      "SHADE.1"
+    ],
+    [
+      "F-CALL",
+      "STORE.1"
+    ],
+    [
+      "F-TAG",
+      "WAX.1"
+    ]
+  ],
+  "examples": {
+    "approved": {
+      "approval": {
+        "affected_function_ids": [],
+        "decision_revision_id": "3ac0f0a9-abfe-4100-a927-b5c5539b58af",
+        "input_generation": 1,
+        "payload_hash": "sha256:e1f6de734efc237439e55671d138c0481e420e675f4aea5cc73d7c79162506cd",
+        "reviewer": "reviewer",
+        "schema_version": "1.0",
+        "timestamp": "2026-12-15T05:30:42.947805+00:00",
+        "validation_hash": "sha256:60d839e313932c88376cb5085da44be8dff9539c89a66d51692f1b821e21bb65"
+      },
+      "export_id": "EX-138e02f6e62942c096e4f7a971970006",
+      "file": "approved.xlsx",
+      "manifest": {
+        "decision_revision_id": "3ac0f0a9-abfe-4100-a927-b5c5539b58af",
+        "destination": "objects/8ff4282c8bbf36be5e7d0c9e842f4c2490ed512ef1439c579f302d9d43dab774",
+        "file_hash": "sha256:8ff4282c8bbf36be5e7d0c9e842f4c2490ed512ef1439c579f302d9d43dab774",
+        "label": "APPROVED",
+        "payload_hash": "sha256:e1f6de734efc237439e55671d138c0481e420e675f4aea5cc73d7c79162506cd",
+        "schema_version": "1.0",
+        "validation_hash": "sha256:60d839e313932c88376cb5085da44be8dff9539c89a66d51692f1b821e21bb65"
+      },
+      "manifest_hash": "sha256:a2f9546b1670dfaacec1ce925462987f77376cea0e79db7ca5090d155efcb7b6",
+      "reload": {
+        "coverage_count": 1,
+        "decision_revision_id": "3ac0f0a9-abfe-4100-a927-b5c5539b58af",
+        "issue_count": 0,
+        "knowledge_snapshot_id": "sha256:3af2c1ee19512da76c2457a14e0718498ea09e53365ac7d20b77de8ae5ea1480",
+        "label": "APPROVED",
+        "order_snapshot_id": "ORDER-a2610960b8f91302c86aacc5c690a7d8c060871d354a7a6e2b453daa282c9deb",
+        "payload_hash": "sha256:e1f6de734efc237439e55671d138c0481e420e675f4aea5cc73d7c79162506cd",
+        "required_count": 1,
+        "scope": "HISTORICAL",
+        "selected_count": 1,
+        "signed_payload_hash": "sha256:e1f6de734efc237439e55671d138c0481e420e675f4aea5cc73d7c79162506cd",
+        "signed_validation_hash": "sha256:60d839e313932c88376cb5085da44be8dff9539c89a66d51692f1b821e21bb65",
+        "unresolved_count": 0,
+        "validation_hash": "sha256:60d839e313932c88376cb5085da44be8dff9539c89a66d51692f1b821e21bb65"
+      },
+      "selected": {
+        "F-TAG": "INK.2"
+      }
+    },
+    "draft": {
+      "approval": null,
+      "export_id": "EX-c530406d7c544a31961813483cee62e5",
+      "file": "draft.xlsx",
+      "manifest": {
+        "decision_revision_id": "4d0687a9-dde8-448b-bb20-e23e03c3c1fa",
+        "destination": "objects/ddf4d504b73b26a9ec278a847df95577eda9ed69b45cab051e4ac932d5e9adc4",
+        "file_hash": "sha256:ddf4d504b73b26a9ec278a847df95577eda9ed69b45cab051e4ac932d5e9adc4",
+        "label": "DRAFT",
+        "payload_hash": "sha256:2972b98dfa28da465a7bfe3a2bdd77f0c1ab3b9d5b700be30bc426c08262ea54",
+        "schema_version": "1.0",
+        "validation_hash": "sha256:ec578903e5c5b708e81e94c13e1da3ae49fcdba052f10d66fd862543b78c043d"
+      },
+      "manifest_hash": "sha256:e4928fe03c725ebffdbde000897357d4694cae5d2afc20326e2ff47350dda71b",
+      "reload": {
+        "coverage_count": 1,
+        "decision_revision_id": "4d0687a9-dde8-448b-bb20-e23e03c3c1fa",
+        "issue_count": 3,
+        "knowledge_snapshot_id": "sha256:3af2c1ee19512da76c2457a14e0718498ea09e53365ac7d20b77de8ae5ea1480",
+        "label": "DRAFT — UNRESOLVED",
+        "order_snapshot_id": "ORDER-a2610960b8f91302c86aacc5c690a7d8c060871d354a7a6e2b453daa282c9deb",
+        "payload_hash": "sha256:2972b98dfa28da465a7bfe3a2bdd77f0c1ab3b9d5b700be30bc426c08262ea54",
+        "required_count": 1,
+        "scope": "CURRENT",
+        "selected_count": 0,
+        "unresolved_count": 1,
+        "validation_hash": "sha256:ec578903e5c5b708e81e94c13e1da3ae49fcdba052f10d66fd862543b78c043d"
+      },
+      "selected": {}
+    }
+  },
+  "knowledge_snapshot_id": "sha256:3af2c1ee19512da76c2457a14e0718498ea09e53365ac7d20b77de8ae5ea1480"
+}

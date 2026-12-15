@@ -31,7 +31,7 @@ RESULTS = Sheet(
         ("evidence_grade", "证据等级", 33),
         ("issue_keys", "待办编号", 26),
         ("critical_differences", "不符或未知的条件", 34),
-        ("missing_conflicts", "缺失与冲突", 50),
+        ("missing_conflicts", "缺失与冲突", 86),
         ("demand_basis", "需求依据", 45),
         ("demand_keys", "需求证据", 30),
         ("evidence_keys", "定义与检查证据", 30),
@@ -43,8 +43,8 @@ RESULTS = Sheet(
         ("configuration_id", "配置 ID", 23),
         ("revision", "版次", 16),
         ("document_id", "定义文档", 38),
-        ("source_locator", "定义位置", 47),
-        ("issue_ids", "问题完整 ID", 56),
+        ("source_locator", "定义位置", 67),
+        ("issue_ids", "问题完整 ID", 130),
     ),
 )
 
