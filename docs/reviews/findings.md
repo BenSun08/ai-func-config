@@ -936,3 +936,12 @@ intermediate step reports QUEUED. Explicit cancellation remains a normal
 terminal event. Six new PostgreSQL cases covered both worker modes and
 a forced race. Five exposed incorrect logs or exit status on 147cc23.
 The repaired six and the wider 63-case regression passed.
+
+### M3-I03 · FIXED_AND_VERIFIED
+
+Verified in Chrome with a real viewer session and the approved object.
+A 409, 503, 401 or an intercepted HTTP 200 with substituted bytes leaves
+no download and no positive availability badge. The page offers recovery
+without losing the original job. After sign-in and restoration that link
+produced one byte-identical file with the pinned ID and label. Browser
+disk writes after handoff are outside the page's control.

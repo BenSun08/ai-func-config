@@ -9,7 +9,7 @@
       <div class="line">
         <b>{{ '批准版' if job.kind=='APPROVED' else '草稿' }}</b>
         {{ mark(job.status) }} <small>{{ job.created_at|stamp }}</small>
-        {% if job.status=='READY' %}<a class="button secondary" href="/exports/{{ job.export_id|part }}?download=true" download>下载 {{ '批准版' if job.kind=='APPROVED' else '草稿' }}</a>{% endif %}
+        {% if job.status=='READY' %}<a class="button secondary" href="/exports/{{ job.export_id|part }}?download=true" data-receipt="{{ job.file_hash }}" download="{{ job.export_id }}-{{ job.kind }}.xlsx">下载 {{ '批准版' if job.kind=='APPROVED' else '草稿' }}</a>{% endif %}
       </div>
       <p>第 {{ job.input_generation }} 版 ·
         <a href="/app/decisions/{{ job.decision_revision_id|part }}">{{ job.decision_revision_id|short }}</a>

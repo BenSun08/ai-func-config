@@ -69,3 +69,74 @@ def test_download_is_the_requested_snapshot(tab, site, release, review_bundle, t
         assert any(job["validation_hash"] in str(i.values()) for i in meta)
         assert job["validation_hash"] == job["manifest"]["validation_hash"]
     assert site.get("/orders/TRIAL")["current_approval"] is None
+
+
+def test_history_reports_failed_download_and_retries_the_same_receipt(
+    tab, site, release, review_bundle, tmp_path
+):
+    from busconfig.export.worker import ExportWorker
+    from tests.integration.test_export_api import approve_request
+    from tests.integration.test_export_worker import job_for
+
+    info = start(site, release, review_bundle, "complete")
+    approval = approve_request(site, info)
+    path = job_for(site, info, kind="APPROVED")
+    worker = ExportWorker(site.runner.repo, site.runner.store)
+    assert worker.run_once().status == "READY"
+    job = site.get(path)
+    obj = worker.store.path(job["file_hash"])
+    source = obj.read_bytes()
+    login(tab, site, "viewer")
+    history = site.url + "/app/orders/TRIAL/history"
+    tab.goto(history)
+    save_file = link(tab, "下载 批准版")
+    notice = tab.get_by_role("alert")
+    downloads = []
+    tab.on("download", downloads.append)
+    url = site.url + path + "?download=true"
+
+    responses = []
+    tab.on(
+        "response",
+        lambda response: responses.append(response.status) if response.url == url else None,
+    )
+
+    def attempt(status, code):
+        responses.clear()
+        save_file.click()
+        expect(notice).to_contain_text(code, timeout=6000)
+        assert responses == [status]
+        expect(tab.get_by_text("可下载", exact=True)).to_have_count(0)
+        expect(save_file).to_be_enabled()
+        assert not downloads and tab.url == history
+
+    obj.write_bytes(b"corrupt")
+    attempt(409, "ARTIFACT_MISMATCH")
+    expect(notice).to_contain_text("恢复原件")
+    evidence(tab, "failed-download")
+    obj.unlink()
+    attempt(503, "STORAGE_UNAVAILABLE")
+    obj.write_bytes(source)
+    tab.context.clear_cookies()
+    attempt(401, "UNAUTHORIZED")
+    expect(link(tab, "在新标签页登录")).to_be_visible()
+    second = tab.context.new_page()
+    login(second, site, "viewer")
+    second.close()
+
+    # Even a successful HTTP response must match the displayed receipt.
+    def alter(route):
+        original = route.fetch()
+        route.fulfill(response=original, body=b"unrelated bytes")
+
+    tab.route(url, alter, times=1)
+    attempt(200, "ARTIFACT_MISMATCH")
+    with tab.expect_download() as result:
+        save_file.click()
+    file = tmp_path / "restored.xlsx"
+    result.value.save_as(file)
+    assert result.value.suggested_filename == job["export_id"] + "-APPROVED.xlsx"
+    assert file.read_bytes() == source and len(downloads) == 1
+    expect(notice).to_be_hidden()
+    expect(tab.get_by_text("可下载", exact=True)).to_be_visible()
+    assert site.get(path) == job and job["validation_hash"] == approval["validation_hash"]

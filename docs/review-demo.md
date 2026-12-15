@@ -88,6 +88,11 @@ password field. Never paste it into an address, screenshot or log.
    running or run `busconfig worker --drain` in the same environment.
    In **版本与导出** use **刷新状态**, verify the decision and label
    under **文件详情**, then download the ready [workbook](export-columns.md).
+   Use loopback or HTTPS for the browser's hash check. If you see
+   **下载未完成**, check the message at the top of the page. For an expired
+   session use **在新标签页登录**, then retry the same link. If the object
+   is unavailable or its hash fails, ask the operator to restore the exact
+   file. Verify the receipt before using any copy.
 7. To see the historical distinction, return to the approved
    function, enter a reason, select **清空选择** and confirm the
    preview. The child has no selected alternative. Current approval

@@ -504,6 +504,16 @@ the ETag contains the digest. The manifest names the private content
 object and contains no host path. See the
 [workbook guide](export-columns.md) to interpret and trace the result.
 
+In the review interface, use loopback or HTTPS with Web Crypto enabled.
+The history page makes one authenticated request on a download click.
+It checks the ETag and the SHA-256 of the response against the receipt
+before handing a file to the browser. The 60-second download deadline
+covers the response body. A failed transfer marks just that attempt
+**下载未完成**. It does not revoke the stored receipt or the approval.
+After signing in again or restoring the exact object, use the same
+link. Check the browser's download list for cancellation or disk errors
+after handoff.
+
 ### Review interface contract
 
 A Chinese-language workbench for one local engineer. The first screen

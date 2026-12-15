@@ -2313,6 +2313,23 @@ uv run --offline --frozen pytest tests/integration/test_workflow_consistency.py 
 Next verify the download recovery and the pinned workbook proof
 repairs independently, then the reader upgrade path and M3 review.
 
+### M3-I03 · Keep failed downloads recoverable
+
+Changed the browser's test observer from a navigation response event
+to the visible alert because the old native attachment path can cancel
+navigation before the event. The regression then failed on a missing
+ARTIFACT_MISMATCH alert. A single authenticated request, ETag and browser
+SHA-256 checks now precede handing bytes to Chrome. Inspected the failure
+screenshot and visible retry link. The original approval remains intact.
+
+```sh
+uv run --offline --frozen pytest tests/browser/test_export_flow.py -q --tb=short -k history_reports  # 1 passed in 27.64 s
+uv run --offline --frozen pytest tests/browser/test_export_flow.py tests/browser/test_recovery.py tests/browser/test_review_flow.py tests/integration/test_export_api.py -q --tb=short  # 26 passed in 309.54 s
+node --input-type=module --check < src/busconfig/ui/assets/app.js
+```
+
+Next finish and recheck export evidence, then the reader upgrade path.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

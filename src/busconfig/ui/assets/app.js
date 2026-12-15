@@ -19,6 +19,7 @@ const explanations = {
   WORKBOOK_POLICY_CHANGED: "原工作簿不符合当前文件类型要求，无法批准。请更换为标准 .xlsx 文件后重新运行。",
   REPORT_REPLAY_MISMATCH: "原校验报告与本次复核不一致。请读取最新版本，重新生成决策后再审批。",
   ALREADY_APPROVED: "此版本已获批准。已保留原理由，请读取最新版本查看审批记录。",
+  DOWNLOAD_INTERRUPTED: "下载中断，请检查连接并使用本机回环地址或 HTTPS 重试。",
   REQUEST_TIMEOUT: "请求超时，请确认连接后重试。",
   INVALID_DOCUMENT: "文件检查未通过。请检查文件类型、角色、版本、表头和清单。",
   INVALID_REQUEST: "提交内容无效，请核对编号、字段类型与必填项。",
@@ -278,6 +279,64 @@ async function process(form, command, transaction) {
       }
     }
   }
+}
+
+async function downloadExport(link) {
+  if (pending) return;
+  pending = true;
+  alert.hidden = true;
+  const badge = link.closest(".line").querySelector(".status");
+  link.setAttribute("aria-busy", "true");
+  badge.textContent = "正在核验";
+  badge.className = "status";
+  status("正在下载并核对文件指纹。");
+  try {
+    const response = await fetch(link.href, {
+      credentials: "same-origin", cache: "no-store", redirect: "error",
+      signal: AbortSignal.timeout(60000),
+    });
+    if (!response.ok) {
+      const result = await response.json();
+      throw new RequestError(result.code || "SERVICE_ERROR");
+    }
+    const expected = link.dataset.receipt;
+    if (response.headers.get("ETag") !== '"' + expected + '"') {
+      throw new RequestError("ARTIFACT_MISMATCH");
+    }
+    const bytes = await response.arrayBuffer();
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const actual = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, "0")).join("");
+    if ("sha256:" + actual !== expected) throw new RequestError("ARTIFACT_MISMATCH");
+
+    const copy = document.createElement("a");
+    copy.download = link.download;
+    copy.href = URL.createObjectURL(new Blob([bytes], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }));
+    copy.click();
+    setTimeout(() => URL.revokeObjectURL(copy.href), 30000);
+    badge.className = "status READY";
+    badge.textContent = "可下载";
+    status("文件指纹已核对，请查看浏览器的下载记录。");
+  } catch (error) {
+    badge.textContent = "下载未完成";
+    badge.className = "status FAILED";
+    report(error instanceof RequestError ? error : new RequestError("DOWNLOAD_INTERRUPTED"));
+    if (error.code === "UNAUTHORIZED") {
+      $(".feedback span").textContent = "登录已失效。在新标签页登录后，返回此页重新下载。（UNAUTHORIZED）";
+      recoverButton.hidden = true;
+    }
+  } finally {
+    link.removeAttribute("aria-busy");
+    pending = false;
+  }
+}
+
+for (const link of document.querySelectorAll("a[data-receipt]")) {
+  link.addEventListener("click", event => {
+    event.preventDefault();
+    downloadExport(link);
+  });
 }
 
 retryButton.addEventListener("click", () => {
