@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–05 after T14, before T15 freeze | CHANGES_REQUESTED | EG-03 R1–02 recheck pending. EG-02/04 V1–06 verified, V1b/V6b/V7 open. Then EG-01 and EG-05. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 recheck pending. EG-03 R1–02 confirmed, R3–04 open. Next fix archive validation, EG-01/06 order intake, then EG-05. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -222,6 +222,54 @@ workflow and browser regressions passed, along with uncached Ruff,
 formatting and diff checks. Independent recheck pending. V1–V6 at
 `e462c1b` passed independent recheck, which added V1b, V6b and V7.
 Next recheck ambiguous native text, dimensions and header types.
+
+### EG-02/04 · V1b, V6b, V7 and V8
+
+Reviewed and transferred the two isolated files, extending tests and
+diagnostics here. The first two commands replayed the additional
+review probes against the uncorrected knowledge reader in `a96d058`.
+The private temporary directory held all four original test modules
+with sibling imports and project browser settings as in V1–V6.
+
+```sh
+PYTHONPATH=$PWD/src:$PWD uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest "$work"/egvb-probes/test_visibility_recheck.py -q --tb=short
+PYTHONPATH=$PWD/src:$PWD uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest "$work"/egvb-probes/test_visibility_recheck_http.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_knowledge_visibility.py -k "native_text_representation or nested_scalar or dimension_values or header_uses_literal or rich_text_never" -q --tb=short
+uv run --offline --frozen pytest tests/browser/test_knowledge_diagnostics.py -k header-error -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_knowledge_visibility.py -k raw_cell_cannot -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_knowledge_visibility.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_rules.py tests/unit/test_knowledge_compiler.py tests/integration/test_knowledge_release.py tests/unit/test_knowledge_visibility.py tests/integration/test_xlsx_parser.py -q --tb=short
+uv run --offline --frozen busconfig knowledge compile --input tests/fixtures/anchors/knowledge --output "$work"/egvb-reference --publish && (cd "$work"/egvb-reference && shasum -a 256 -c snapshot.sha256) && cmp "$work"/egvb-reference/snapshot.json docs/examples/mica-knowledge/snapshot.json && cmp "$work"/egvb-reference/issues.json docs/examples/mica-knowledge/issues.json && cmp "$work"/egvb-reference/snapshot.sha256 docs/examples/mica-knowledge/snapshot.sha256
+PYTHONPATH=$PWD/src:$PWD uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest "$work"/egvb-probes -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_workbook_policy.py tests/browser/test_knowledge_diagnostics.py tests/browser/test_knowledge_history.py tests/browser/test_workbook_policy_ui.py -q --tb=short
+```
+
+Reproduced nine CLI/unit and six browser failures, 34 failures in
+the 41 new native checks and a releasable error header in the real
+app. The transferred changes passed 41 focused checks. All five
+additional raw-cell tests failed on that version before the type
+and payload corrections. The final branch passed those five, 126
+visibility and 303 combined checks. The new error-header UI check,
+all 67 reviewer probes and 20 affected database and browser checks
+passed. Clean digest, snapshot and issue bytes matched. Uncached
+Ruff, format and diff checks passed. Pending independent recheck.
+
+EG-03 review at `a96d058` confirmed R1/R2/N1 but requested R3 and
+R4 on the measurement reader. Next address those before freezing
+the experiments.
+
+### EG-06 · Order workbook policy after the native reader findings
+
+The same ambiguity can affect order facts. In a private temporary
+copy of M32-r1 pins, changing B6 to a repeated or mismatched cell,
+two text nodes, zero width or height, or a potential conditional
+strike left the parse complete. In one case DIAL-B disappeared
+behind DIAL-A. Check these inputs on the order path before and
+after EG-01. Preserve traceable unresolved evidence where possible.
+Reject ambiguous native values that cannot be represented faithfully.
+Check completed history, approval, queued work, current intake and
+clean example bytes under an explicit version policy. Depends on
+T03/T13 and EG-02, due before T15 protocol registration.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

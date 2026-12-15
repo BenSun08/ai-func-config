@@ -47,13 +47,19 @@ columns, zero dimensions and strikethrough need review. This includes
 grouped columns, inherited styles, marked parts of a rich-text value
 and conditional formats that could strike out an authoring cell.
 Check the default column width too. At a zero default, every required
-column needs an explicit positive width. The compiler inspects standard
+column needs an explicit positive width. Supply finite, positive row
+heights and column widths for visible records. The compiler inspects standard
 and Office 2010 (x14) conditional formats. It does not run conditional
 expressions or infer the author's intention. Bold and color alone do
 not mean deletion.
 
-Keep rows in ascending order. Each cell must belong to its row and have
-one unambiguous value representation. Invalid shared-string or style
+Use literal header text. A formula or spreadsheet error in a header
+is invalid even if cached text matches. Keep rows in ascending order.
+Each cell must belong to its row and have one unambiguous value.
+Use plain text or a series of rich text runs, each with one text
+value. Pronunciation annotations are separate. For native Boolean
+cells, the profile accepts the stored values `0` and `1`.
+Invalid shared-string or style
 references, repeated rows or cells and conflicting cell values require
 correction in the source. For conditional formats, a target can be a
 range. The draft retains unaffected attribute rows and reports one

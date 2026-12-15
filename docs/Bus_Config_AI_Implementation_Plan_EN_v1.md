@@ -440,7 +440,9 @@ verify native intake through replay (EG-01, T03/T06/T13). Check native
 visibility during knowledge compilation and give reviewers corrective
 diagnostics (EG-02 and EG-04, T05/T13). Preserve private model attempt
 records on restart (EG-03, T10/T13). Replay the corrected local commands
-(EG-05). Retain old inputs, decisions and receipts, run the affected
+(EG-05). Apply the native ambiguity and visibility checks to order
+sources and recheck the version policy (EG-06). Retain old inputs,
+decisions and receipts, run the affected
 regressions and obtain independent review before local integration.
 
 ### T03. Spreadsheet ingestion with provenance

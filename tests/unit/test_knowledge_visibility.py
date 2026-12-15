@@ -338,7 +338,7 @@ def test_authoring_structure_has_a_native_target(bundle, role, title, case, expe
 
 @contextmanager
 def _native_sheet(bundle, title):
-    # The pinned examples use sheet2 for both Rules and ConfigAttributes.
+    # The pinned examples use sheet2 for Rules and ConfigAttributes, sheet3 for definitions.
     # Round-tripping through openpyxl would discard x14 and duplicate coordinates.
     from zipfile import ZipFile
 
@@ -348,9 +348,10 @@ def _native_sheet(bundle, title):
     path = bundle / getattr(_inputs(bundle), _role(title)).original_path
     with ZipFile(path) as src:
         parts = {name: src.read(name) for name in src.namelist()}
-    part = "xl/worksheets/sheet2.xml"
+    number = 3 if title == "AttributeDefinitions" else 2
+    part = f"xl/worksheets/sheet{number}.xml"
     sheet = etree.fromstring(parts[part])
-    yield sheet, f"{{{SHEET_MAIN_NS}}}"
+    yield sheet, f"{{{SHEET_MAIN_NS}}}", parts
     parts[part] = etree.tostring(sheet)
     with ZipFile(path, "w") as dest:
         for name, data in parts.items():
@@ -360,7 +361,7 @@ def _native_sheet(bundle, title):
 
 @pytest.mark.parametrize("override", ["absent", "unspecified", "explicit", "group"])
 def test_zero_default_width_applies_only_to_unoverridden_authoring_columns(bundle, override):
-    with _native_sheet(bundle, "Rules") as (sheet, ns):
+    with _native_sheet(bundle, "Rules") as (sheet, ns, _):
         sheet.find(ns + "sheetFormatPr").set("defaultColWidth", "0")
         column = sheet.find(f".//{ns}col[@min='7']")
         if override == "unspecified":
@@ -380,7 +381,7 @@ def test_zero_default_width_applies_only_to_unoverridden_authoring_columns(bundl
 def test_native_conditional_formats_check_only_applicable_ranges(bundle, kind, address):
     from lxml import etree
 
-    with _native_sheet(bundle, "Rules") as (sheet, ns):
+    with _native_sheet(bundle, "Rules") as (sheet, ns, _):
         if kind.startswith("x14"):
             x14 = "{http://schemas.microsoft.com/office/spreadsheetml/2009/9/main}"
             xm = "{http://schemas.microsoft.com/office/excel/2006/main}"
@@ -466,7 +467,7 @@ def test_native_coordinates_are_validated_before_reading_values(
 ):
     from copy import deepcopy
 
-    with _native_sheet(bundle, title) as (sheet, ns):
+    with _native_sheet(bundle, title) as (sheet, ns, _):
         row = sheet.find(f".//{ns}row[@r='2']")
         cell = row.find(f"{ns}c[@r='G2']")
         if case == "row":
@@ -499,7 +500,7 @@ def test_native_coordinates_are_validated_before_reading_values(
 def test_implicit_coordinates_and_unpopulated_hidden_rows_remain_supported(bundle):
     from lxml import etree
 
-    with _native_sheet(bundle, "Rules") as (sheet, ns):
+    with _native_sheet(bundle, "Rules") as (sheet, ns, _):
         row = sheet.find(f".//{ns}row[@r='2']")
         del row.attrib["r"]
         del row.find(f"{ns}c[@r='G2']").attrib["r"]
@@ -512,8 +513,208 @@ def test_implicit_coordinates_and_unpopulated_hidden_rows_remain_supported(bundl
 def test_unresolved_conditional_targets_report_the_sheet_without_echoing_input(bundle, address):
     from lxml import etree
 
-    with _native_sheet(bundle, "Rules") as (sheet, ns):
+    with _native_sheet(bundle, "Rules") as (sheet, ns, _):
         region = etree.SubElement(sheet, ns + "conditionalFormatting", sqref=address)
         rule = etree.SubElement(region, ns + "cfRule", type="expression", priority="1", dxfId="99")
         etree.SubElement(rule, ns + "formula").text = "1=0"
     _blocked(bundle, "Rules", "", "invalid conditional range")
+
+
+@pytest.mark.parametrize("shared", [False, True], ids=["inline", "shared"])
+@pytest.mark.parametrize(
+    "case", ["duplicate", "mixed", "duplicate-run", "missing-run-text", "nested", "plain", "runs"]
+)
+def test_native_text_representation_is_unique_and_preserves_annotations(bundle, shared, case):
+    from lxml import etree
+
+    with _native_sheet(bundle, "ConfigAttributes") as (sheet, ns, parts):
+        cell = sheet.find(f".//{ns}c[@r='H2']")
+        assert cell.findtext(ns + "v") == "CONFIRMED"
+        if shared:
+            pool = etree.fromstring(parts["xl/sharedStrings.xml"])
+            # An unused ambiguous item must neither block nor shift the next reference.
+            unused = etree.SubElement(pool, ns + "si")
+            for text in ("REJECTED", "CONFIRMED"):
+                etree.SubElement(unused, ns + "t").text = text
+            cell.set("t", "s")
+            cell.find(ns + "v").text = str(len(pool))
+            value = etree.SubElement(pool, ns + "si")
+        else:
+            cell.set("t", "inlineStr")
+            cell.remove(cell.find(ns + "v"))
+            value = etree.SubElement(cell, ns + "is")
+
+        if case in {"duplicate", "duplicate-run"}:
+            parent = etree.SubElement(value, ns + "r") if case == "duplicate-run" else value
+            for text in ("REJECTED", "CONFIRMED"):
+                etree.SubElement(parent, ns + "t").text = text
+        elif case in {"mixed", "runs"}:
+            first = etree.SubElement(value, ns + "r") if case == "runs" else value
+            etree.SubElement(first, ns + "t").text = "CON"
+            etree.SubElement(etree.SubElement(value, ns + "r"), ns + "t").text = "FIRMED"
+        elif case == "missing-run-text":
+            etree.SubElement(value, ns + "r")
+            etree.SubElement(etree.SubElement(value, ns + "r"), ns + "t").text = "CONFIRMED"
+        else:
+            text = etree.SubElement(value, ns + "t")
+            text.text = "CONFIRMED"
+            if case == "nested":
+                etree.SubElement(text, ns + "t").text = "REJECTED"
+        if case in {"plain", "runs"}:
+            annotation = etree.SubElement(value, ns + "rPh", sb="0", eb="3")
+            etree.SubElement(annotation, ns + "t").text = "con"
+            etree.SubElement(value, ns + "phoneticPr", fontId="0")
+        if shared:
+            parts["xl/sharedStrings.xml"] = etree.tostring(pool)
+    if case in {"plain", "runs"}:
+        result = compile_knowledge(_inputs(bundle), directory=bundle).validated_snapshot()
+        assert len(result.contents.attributes.assertions) == 5
+    else:
+        draft = _blocked(bundle, "ConfigAttributes", "H2", "ambiguous")
+        assert {a.sheet_locator.cells[0] for a in draft.attributes.assertions} == {
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+        }
+
+
+@pytest.mark.parametrize(
+    "case, title, address",
+    [
+        ("misstated-boolean", "ConfigAttributes", "G5"),
+        ("misstated-string", "Rules", "O2"),
+        ("extra-content", "Rules", "O2"),
+        ("extra-child", "Rules", "O2"),
+        ("invalid-index", "Rules", "O2"),
+    ],
+)
+def test_raw_cell_cannot_silently_change_the_authored_value(bundle, case, title, address):
+    from lxml import etree
+
+    with _native_sheet(bundle, title) as (sheet, ns, parts):
+        cell = sheet.find(f".//{ns}c[@r='{address}']")
+        value = cell.find(ns + "v")
+        if case == "misstated-boolean":
+            assert value.text == "1" and cell.get("t") == "b"
+            value.text = "2"
+        elif case == "misstated-string":
+            cell.set("t", "unrecognized")
+        elif case == "extra-content":
+            value.tail = "REJECTED"
+        elif case == "extra-child":
+            etree.SubElement(cell, ns + "t").text = "REJECTED"
+        else:
+            pool = etree.fromstring(parts["xl/sharedStrings.xml"])
+            cell.set("t", "s")
+            value.text = f"0_{len(pool)}"
+            etree.SubElement(etree.SubElement(pool, ns + "si"), ns + "t").text = "CONFIRMED"
+            parts["xl/sharedStrings.xml"] = etree.tostring(pool)
+    _blocked(
+        bundle,
+        title,
+        address,
+        "invalid" if case.startswith(("misstated", "invalid")) else "ambiguous",
+    )
+
+
+def test_nested_scalar_payload_cannot_hide_another_value(bundle):
+    from lxml import etree
+
+    with _native_sheet(bundle, "Rules") as (sheet, ns, _):
+        value = sheet.find(f".//{ns}c[@r='O2']/{ns}v")
+        assert value.text == "CONFIRMED"
+        etree.SubElement(value, ns + "t").text = "REJECTED"
+    _blocked(bundle, "Rules", "O2", "ambiguous")
+
+
+@pytest.mark.parametrize(
+    "field, value, target",
+    [
+        ("width", "-2", "G:G"),
+        ("width", "NaN", "G:G"),
+        ("width", "INF", "G:G"),
+        ("width", "not-a-width", "G:G"),
+        ("width", "1_2", "G:G"),
+        ("ht", "-2", "2:2"),
+        ("ht", "NaN", "2:2"),
+        ("ht", "INF", "2:2"),
+        ("defaultColWidth", "-2", ""),
+        ("defaultColWidth", "NaN", ""),
+        ("defaultRowHeight", "-2", ""),
+        ("defaultRowHeight", "INF", ""),
+    ],
+)
+def test_dimension_values_must_be_finite_and_visible(bundle, field, value, target):
+    with _native_sheet(bundle, "Rules") as (sheet, ns, _):
+        element = sheet.find(ns + "sheetFormatPr")
+        if field == "width":
+            element.set("defaultColWidth", "0")
+            element = sheet.find(f".//{ns}col[@min='7']")
+        elif field == "ht":
+            element = sheet.find(f".//{ns}row[@r='2']")
+        element.set(field, value)
+    _blocked(bundle, "Rules", target, "invalid")
+
+
+@pytest.mark.parametrize(
+    "title, coordinate, header",
+    [
+        ("Rules", "O1", "review_state"),
+        ("ConfigAttributes", "H1", "review_state"),
+        ("AttributeDefinitions", "G1", "decision_role"),
+    ],
+)
+@pytest.mark.parametrize("kind", ["formula", "error", "literal"])
+def test_header_uses_literal_values_even_if_cached_text_matches(
+    bundle, title, coordinate, header, kind
+):
+    from lxml import etree
+
+    with _native_sheet(bundle, title) as (sheet, ns, _):
+        cell = sheet.find(f".//{ns}c[@r='{coordinate}']")
+        assert cell.findtext(ns + "v") == header
+        if kind == "formula":
+            cell.insert(0, etree.Element(ns + "f"))
+            cell[0].text = f'"{header}"'
+        elif kind == "error":
+            cell.set("t", "e")
+    if kind == "literal":
+        snapshot = compile_knowledge(_inputs(bundle), directory=bundle).validated_snapshot()
+        assert len(snapshot.contents.attributes.definitions) == 3
+        assert len(snapshot.contents.attributes.assertions) == 5
+        assert len(snapshot.contents.rules.rules) == 7
+        return
+    draft = _blocked(bundle, title, coordinate, kind)
+    if title == "Rules":
+        assert draft.rules is None
+    else:
+        assert not draft.attributes.assertions
+        if title == "AttributeDefinitions":
+            assert not draft.attributes.definitions
+
+
+@pytest.mark.parametrize("case", ["other-value", "nested-run", "foreign-text", "tail", "style"])
+def test_rich_text_never_discards_a_second_possible_value(bundle, case):
+    from lxml import etree
+
+    with _native_sheet(bundle, "Rules") as (sheet, ns, _):
+        cell = sheet.find(f".//{ns}c[@r='O2']")
+        cell.set("t", "inlineStr")
+        cell.remove(cell.find(ns + "v"))
+        value = etree.SubElement(cell, ns + "is")
+        run = etree.SubElement(value, ns + "r")
+        if case == "style":
+            etree.SubElement(etree.SubElement(run, ns + "rPr"), ns + "t").text = "REJECTED"
+        text = etree.SubElement(run, ns + "t")
+        text.text = "CONFIRMED"
+        if case == "other-value":
+            etree.SubElement(value, ns + "v").text = "REJECTED"
+        elif case == "nested-run":
+            etree.SubElement(etree.SubElement(run, ns + "r"), ns + "t").text = "REJECTED"
+        elif case == "foreign-text":
+            text.text = "REJECTED"
+            etree.SubElement(run, "{urn:example}t").text = "CONFIRMED"
+        elif case == "tail":
+            text.tail = "REJECTED"
+    _blocked(bundle, "Rules", "O2", "ambiguous")

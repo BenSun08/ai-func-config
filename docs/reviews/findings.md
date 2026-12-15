@@ -42,7 +42,26 @@ the candidate. Each row below is confirmed P2.
 | V5 | `knowledge/authoring.py:93–106` and `compiler.py:437` lost all five draft rows on a strike at G3 and hid other diagnostics. | Intersect marked ranges with active rows. Exercise multiple ranges, overlaps, hidden rows, header, unused cells and preserved unaffected assertions. |
 | V6 | `knowledge/authoring.py:138–159` and `compiler.py:155–175` dropped duplicate rows including REJECTED, repeated cells or G7 under row 2. | Read native coordinates before scalar selection. Exercise implicit, duplicate and inconsistent coordinates. Additional maintainer tests found four silent acceptances of repeated or mixed value payloads, now covered at the same boundary. |
 
-Repaired after `ff3d726`. Independent recheck pending.
+Repaired after `ff3d726`. All V1–V6 original reproductions
+**FIXED_AND_VERIFIED** by independent recheck of
+`452cc2a..e462c1b`. The original 42 probes passed, as did 292
+additional checks, 22 browser and database checks, clean example bytes
+and legacy receipt replay.
+
+New probes at `e462c1b` required changes. Nine failures among 18
+unit/CLI probes included six ambiguous approvals. Two of the other
+nine were observational mixed-text cases. Six of seven browser probes
+showed an empty issue list, publish button, HTTP 201 and one new
+database record for invalid input.
+
+| ID | Evidence and impact | Correction and check |
+| --- | --- | --- |
+| V1b confirmed P2 | `knowledge/authoring.py:171–187` treated negative or nonfinite widths as valid explicit overrides. | Validate defaults and explicit sizes. Exercise zero defaults, positive overrides, invalid widths and heights. |
+| V6b confirmed P2 | `knowledge/authoring.py:51–58,251–276` could read only CONFIRMED at Rules!O2 and drop REJECTED from repeated or nested text in a run, shared string or scalar. | Inspect referenced payloads and direct cell contents. Keep valid multi-run text, pronunciation annotations and unused entries. Five more maintainer probes reproduced a nonbinary Boolean, invalid type or string index, and additional content. |
+| V7 confirmed P2 | `knowledge/compiler.py:171–174` and `knowledge/authoring.py:275–277` treated Rules!O1 as a valid literal header despite the spreadsheet error type. | Require a literal header before comparing names. Exercise formula, error and literal headers in all three tables and verify HTTP refusal. |
+| V8 suggestion P3 | `api/knowledge_issues.py:60–61` mentioned only formatting on an ambiguous cell. | Include safe hints on coordinates, values, headers and dimensions. Verify on an actual receipt. |
+
+Repaired after `a96d058`. Independent recheck pending.
 
 ### EG-03 · Worker comparison evidence
 

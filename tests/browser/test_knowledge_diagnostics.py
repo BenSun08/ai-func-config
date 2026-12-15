@@ -26,6 +26,10 @@ def revised(kind):
             cell = book["ConfigAttributes"]["G3"]
             assert cell.value is False
             cell.value = True
+        elif kind == "header-error":
+            cell = book["Rules"]["O1"]
+            assert cell.value == "review_state"
+            cell.data_type = "e"
         elif kind == "hidden":
             book["Rules"].row_dimensions[2].hidden = True
         else:
@@ -66,6 +70,7 @@ def cannot_release(site, draft, code="KNOWLEDGE_PUBLICATION_BLOCKED"):
             "正文",
         ),
         ("hidden", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!2:2", "隐藏"),
+        ("header-error", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O1", "表头"),
         ("bad-rule", "RULE_INVALID", "RULE_INVALID", "Rules!2", "规则"),
     ],
 )
@@ -82,6 +87,8 @@ def test_review_target_and_original_evidence(site, tab, kind, code, public_code,
     assert issue["resolution_target"] == target
     assert issue["document_id"] == source["document_id"]
     assert issue["evidence_ids"] and action in issue["message"]
+    if kind == "header-error":
+        assert "重复坐标" in issue["message"] and "冲突值" in issue["message"]
     assert "PRIVATE-SYNTHETIC" not in str(draft) and str(site.runner.store.root) not in str(draft)
     login(tab, site)
     path = site.url + "/app/knowledge/" + draft["import_id"]

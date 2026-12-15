@@ -5,6 +5,7 @@ from bisect import bisect_left
 from contextlib import contextmanager
 from dataclasses import dataclass
 from io import BytesIO
+from math import isfinite
 
 from lxml import etree
 from openpyxl import Workbook
@@ -21,6 +22,9 @@ _NS = f"{{{SHEET_MAIN_NS}}}"
 _X14 = "{http://schemas.microsoft.com/office/spreadsheetml/2009/9/main}"
 _XM = "{http://schemas.microsoft.com/office/excel/2006/main}"
 _CONDITIONS = (_NS + "conditionalFormatting", _X14 + "conditionalFormatting")
+_CELL_CHILDREN = {_NS + name for name in ("f", "v", "is", "extLst")}
+_AMBIGUOUS = "ambiguous cell value"
+_STRUCK = "rich text strikethrough"
 
 
 def _elements(stream, *names):
@@ -36,7 +40,20 @@ def _enabled(value):
     return value not in {"0", "false", "False"}
 
 
+def _dimension(value):
+    # Zero has its own visibility semantics, including explicit width overrides.
+    if isinstance(value, str) and ("_" in value or not value.isascii()):
+        return None  # Python also accepts numeric separators and non-ASCII digits.
+    try:
+        size = float(value)
+    except ValueError:
+        return None
+    return size if isfinite(size) and size >= 0 else None
+
+
 def _index(value, count):
+    if isinstance(value, str) and not re.fullmatch(r"[+-]?[0-9]+", value.strip()):
+        return None
     try:
         index = int(value)
     except (ValueError, TypeError):
@@ -48,14 +65,60 @@ def _struck(text):
     return any(_enabled(mark.get("val")) for mark in text.iter(_NS + "strike"))
 
 
-def _struck_strings(reader):
+def _valid_run(run):
+    # One text leaf per run. Styling instructions cannot supply another value.
+    if (run.text or "").strip():
+        return False
+    found = False
+    for part in run:
+        if (part.tail or "").strip():
+            return False
+        if part.tag == _NS + "t":
+            if found or len(part):
+                return False
+            found = True
+        elif part.tag == _NS + "rPr":
+            if any(text.strip() for text in part.itertext()):
+                return False
+        elif isinstance(part.tag, str):
+            return False
+    return found
+
+
+def _text_marker(value):
+    # Only direct t or a sequence of r/t forms the value. Phonetic annotations
+    # also contain t nodes, but do not contribute to the visible string.
+    if (value.text or "").strip():
+        return _AMBIGUOUS
+    plain = runs = False
+    for part in value:
+        if (part.tail or "").strip():
+            return _AMBIGUOUS
+        if part.tag == _NS + "t":
+            if plain or runs or len(part):
+                return _AMBIGUOUS
+            plain = True
+        elif part.tag == _NS + "r":
+            if plain or not _valid_run(part):
+                return _AMBIGUOUS
+            runs = True
+        elif isinstance(part.tag, str) and part.tag not in {_NS + "rPh", _NS + "phoneticPr"}:
+            return _AMBIGUOUS
+    return _STRUCK if _struck(value) else None
+
+
+def _shared_markers(reader):
     # read_only flattens inline rich text even with rich_text=True. Inspect both
     # representations without changing how the original scalar is decoded.
     part = reader.package.find(SHARED_STRINGS)
     if part is None:
-        return set()
+        return {}
     with reader.archive.open(part.PartName[1:]) as stream:
-        return {i for i, text in enumerate(_elements(stream, "si")) if _struck(text)}
+        return {
+            index: marker
+            for index, text in enumerate(_elements(stream, "si"))
+            if (marker := _text_marker(text))
+        }
 
 
 def _style_markers(reader):
@@ -92,7 +155,7 @@ class AuthoringBook:
     workbook: Workbook
     document_id: str
     style_markers: tuple[str | None, ...]
-    struck_strings: set[int]
+    shared_markers: dict[int, str]
     limits: ArchiveLimits
 
     def _style(self, value):
@@ -168,22 +231,26 @@ class AuthoringBook:
             )
             for item in _elements(stream, "sheetFormatPr", "col", "row", *_CONDITIONS):
                 if item.tag == _NS + "sheetFormatPr":
-                    zero_width = float(item.get("defaultColWidth", 1)) == 0
-                    if (
-                        _enabled(item.get("zeroHeight", "0"))
-                        or float(item.get("defaultRowHeight", 1)) == 0
-                    ):
+                    default_width = _dimension(item.get("defaultColWidth", 1))
+                    default_height = _dimension(item.get("defaultRowHeight", 1))
+                    zero_width = default_width == 0
+                    if default_width is None or default_height is None:
+                        problems[1] = ("", "invalid default width or height")
+                    elif _enabled(item.get("zeroHeight", "0")) or default_height == 0:
                         problems[1] = ("", "hidden rows by default")
                 elif item.tag == _NS + "col":
                     start, end = int(item.get("min")), int(item.get("max"))
                     if start > width:
                         continue
                     address = f"{get_column_letter(start)}:{get_column_letter(end)}"
-                    if _enabled(item.get("hidden", "0")) or float(item.get("width", 1)) == 0:
+                    size = _dimension(item.get("width", 1))
+                    if size is None:
+                        problems[1] = (address, "invalid column width")
+                    elif _enabled(item.get("hidden", "0")) or size == 0:
                         problems[1] = (address, "hidden column")
                     elif marker := self._style(item.get("style")):
                         problems[1] = (address, f"column {marker}")
-                    if "width" in item.attrib:
+                    if size and "width" in item.attrib:
                         explicit_widths.update(range(start, min(width, end) + 1))
                 elif item.tag in _CONDITIONS:
                     self._conditional_ranges(item, width, regions, problems)
@@ -204,7 +271,7 @@ class AuthoringBook:
             for index in range(1, width + 1):
                 if index not in explicit_widths:
                     column = get_column_letter(index)
-                    problems[1] = (f"{column}:{column}", "hidden column by default")
+                    problems.setdefault(1, (f"{column}:{column}", "hidden column by default"))
                     break
         return rows, self.visibility(sheet, rows, regions, problems)
 
@@ -224,15 +291,48 @@ class AuthoringBook:
             for n, (address, reason) in problems.items()
         }
 
+    def _value_marker(self, cell, string_count):
+        if (cell.text or "").strip() or any(
+            (part.tail or "").strip()
+            or isinstance(part.tag, str)
+            and part.tag not in _CELL_CHILDREN
+            for part in cell
+        ):
+            return _AMBIGUOUS
+        kind = cell.get("t", "n")
+        if kind not in {"n", "d", "s", "str", "inlineStr", "b", "e"}:
+            return "invalid cell type"
+        payloads = cell.iterchildren(_NS + "v", _NS + "is")
+        value = next(payloads, None)
+        if next(payloads, None) is not None:
+            return _AMBIGUOUS
+        if value is not None:
+            if value.tag == _NS + "is":
+                return _text_marker(value) if cell.get("t") == "inlineStr" else _AMBIGUOUS
+            if kind == "inlineStr" or len(value):
+                return _AMBIGUOUS
+            # The scalar decoder converts every nonzero integer to true.
+            if kind == "b" and value.text not in {"0", "1"}:
+                return "invalid Boolean value"
+        if cell.get("t") == "s":
+            index = _index(cell.findtext(_NS + "v"), string_count)
+            if index is None:
+                return "invalid shared string reference"
+            return self.shared_markers.get(index)
+        return _STRUCK if _struck(cell) else None
+
     def _row(self, row, number, parser, problems):
         marker = None
-        if _enabled(row.get("hidden", "0")) or float(row.get("ht", 1)) == 0:
+        height = _dimension(row.get("ht", 1))
+        if height is None:
+            marker = (f"{number}:{number}", "invalid row height")
+        elif _enabled(row.get("hidden", "0")) or height == 0:
             marker = (f"{number}:{number}", "hidden row")
         elif style := self._style(row.get("s")):
             marker = (f"{number}:{number}", f"row {style}")
         column = 0
         values = {}
-        unsafe = False
+        unsafe_address = None
         for cell in row.iterchildren(_NS + "c"):
             ref = cell.get("r")
             actual, column = coordinate_to_tuple(ref) if ref else (number, column + 1)
@@ -248,33 +348,26 @@ class AuthoringBook:
             values[column] = None
             if style := self._style(cell.get("s", 0)):
                 marker = (address, f"cell {style}")
-            payloads = cell.iterchildren(_NS + "v", _NS + "is")
-            first = next(payloads, None)
-            if next(payloads, None) is not None or (
-                first is not None and (first.tag == _NS + "is") != (cell.get("t") == "inlineStr")
-            ):
-                problems.setdefault(number, (address, "ambiguous cell value"))
-                continue
-            if cell.get("t") == "s":
-                index = _index(cell.findtext(_NS + "v"), len(parser.shared_strings))
-                if index is None:
-                    problems.setdefault(number, (address, "invalid shared string reference"))
+            if reason := self._value_marker(cell, len(parser.shared_strings)):
+                if reason != _STRUCK:
+                    problems.setdefault(number, (address, reason))
                     continue
-                if index in self.struck_strings:
-                    marker = (address, "rich text strikethrough")
-            elif _struck(cell):
-                marker = (address, "rich text strikethrough")
+                # Retain struck values for duplicate detection in blocked drafts.
+                marker = (address, reason)
             if cell.find(_NS + "f") is not None:
-                unsafe = True
+                unsafe_address = unsafe_address or address
                 continue
             try:
                 scalar = parser.parse_cell(cell)
             except (TypeError, ValueError, OverflowError):
                 problems.setdefault(number, (address, "invalid cell value or style"))
                 continue
-            unsafe |= scalar["data_type"] in {"f", "e"}
+            if scalar["data_type"] in {"f", "e"}:
+                unsafe_address = unsafe_address or address
             values[column] = scalar["value"]
-        return values, unsafe, marker
+        if number == 1 and unsafe_address:
+            problems.setdefault(1, (unsafe_address, "formula or error in header"))
+        return values, bool(unsafe_address), marker
 
 
 @contextmanager
@@ -290,6 +383,6 @@ def authoring_book(source: SourceDocument):
             reader.wb,
             source.document_id,
             _style_markers(reader),
-            _struck_strings(reader),
+            _shared_markers(reader),
             limits,
         )
