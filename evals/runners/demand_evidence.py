@@ -1,0 +1,141 @@
+"""Verify current applicability directly from the registered Mica rows and clauses."""
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+
+from evals.runners.records import _indexed, equal, require
+from evals.runners.references import CATALOG
+
+
+@dataclass
+class _Support:
+    refs: set[str] = field(default_factory=set)
+    votes: set[bool] = field(default_factory=set)
+    policies: set[str] = field(default_factory=set)
+    excluded: set[str] = field(default_factory=set)
+    disputed: bool = False
+
+
+def _fitment(order, rows, cells, layouts, entities, owners, support):
+    policies = {
+        (p["layout_profile"], p["subject"], p["function_id"]): p
+        for p in order["registry"]["completeness_policies"]
+    }
+    signatures = {
+        f["subject_id"]: f["value"]
+        for f in order["facts"]
+        if f["property"] == "Signed by" and f["value_state"] == "KNOWN"
+    }
+    for row, columns in rows.items():
+        if "Fitted" not in columns:
+            continue
+        device = entities[row]
+        owner = owners[device]
+        label, fitted, signer = (cells[columns[k]] for k in ("Component", "Fitted", "Signed by"))
+        policy = policies.get((layouts[columns["Component"]], label["value"], owner))
+        if (
+            not policy
+            or any(
+                a["statement_scope"] != "CURRENT_ORDER" or a["value_state"] != "KNOWN"
+                for a in (label, fitted, signer)
+            )
+            or type(fitted["value"]) is not bool
+            or signatures.get(device) != policy["signer"]
+            or signer["value"] != policy["signer"]
+        ):
+            continue
+        basis = support[owner]
+        basis.refs.update([fitted["assertion_id"], signer["assertion_id"], policy["source_ref"]])
+        basis.policies.add(policy["policy_id"])
+        basis.votes.add(fitted["value"])
+        if not fitted["value"]:
+            basis.excluded.add(device)
+
+
+def _assessment(owner, basis, covered):
+    state, resolution, questions = "UNDETERMINED", "NEEDS_EVIDENCE", []
+    if basis.disputed or len(basis.votes) > 1:
+        resolution = "CONFLICT"
+        questions = [f"Is {owner} required? Resolve conflicting current applicability evidence."]
+    elif True in basis.votes:
+        state = "REQUIRED"
+    elif covered:
+        state, resolution = "NOT_REQUIRED", "EXCLUDED"
+    else:
+        questions = [f"Confirm whether {owner} is required for this order."]
+    return dict(
+        function_id=owner,
+        demand_state=state,
+        resolution=resolution,
+        unresolved_questions=questions,
+        candidate_revision_ids=[],
+        preferred_config_revision_id=None,
+    )
+
+
+def verify_demands(order, cells, entities, rows, layouts):
+    """Bind the complete proof before its references can expand any candidate packet."""
+    owners = {i["instance_id"]: i["function_id"] for i in order["instances"]}
+    support = defaultdict(_Support)
+    _fitment(order, rows, cells, layouts, entities, owners, support)
+    for clause in order["clauses"]:
+        if (
+            clause["statement_scope"] != "CURRENT_ORDER"
+            or clause["disposition"] != "PARSED"
+            or (not clause["requirement_id"] and clause["kind"] != "DEMAND")
+        ):
+            continue
+        device = entities[clause["subject_id"]]
+        owner = clause["function_id"] or owners[device]
+        if owner not in CATALOG:
+            continue
+        basis = support[owner]
+        basis.votes.add(bool(clause["requirement_id"]))
+        basis.refs.update(
+            [clause["clause_id"], clause["source_span"]["block_id"], *clause["assertion_ids"]]
+        )
+
+    uncertain = {
+        i["resolution_target"]
+        for i in order["issues"]
+        if i["code"] in {"AMBIGUOUS_JOIN", "SOURCE_CONFLICT"}
+    }
+    for fact in order["facts"]:
+        device = fact["subject_id"]
+        basis = support[owners[device]]
+        disputed = fact["value_state"] == "CONFLICT"
+        if disputed:
+            uncertain.add(device)
+        wiring = (
+            device in basis.excluded
+            and fact["property"] in {"Current connection", "binding"}
+            and fact["value_state"] in {"KNOWN", "CONFLICT"}
+        )
+        if wiring or disputed and fact["property"] in {"Fitted", "Signed by", "Function ID"}:
+            basis.refs.update(fact["assertion_ids"])
+            basis.disputed = True
+
+    roots = _indexed(order["root_demands"], "function_id")
+    equal(sorted(roots), sorted(CATALOG), "Missing root assessment")
+    expected = []
+    complete = not order.get("source_issue_ids")
+    for owner in sorted(CATALOG):
+        basis = support[owner]
+        if basis.refs:
+            require(len(basis.policies) <= 1, "Unregistered fitment row policies")
+            expected.append(
+                dict(
+                    function_id=owner,
+                    evidence_ids=sorted(basis.refs),
+                    policy_id=next(iter(basis.policies), None),
+                )
+            )
+        devices = {k for k, v in owners.items() if v == owner}
+        covered = (
+            bool(devices)
+            and devices <= basis.excluded
+            and devices.isdisjoint(uncertain)
+            and complete
+        )
+        equal(roots[owner], _assessment(owner, basis, covered), f"Contradictory root for {owner}")
+    equal(order.get("demand_evidence", []), expected, "Wrong demand evidence or signed fitment row")

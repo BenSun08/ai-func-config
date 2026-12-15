@@ -1443,3 +1443,21 @@ did not exercise these contradictions. Locations refer to
 
 See [the reproduction and verification record](../progress.md#t152--bind-the-measurement-to-its-original-rows).
 Require independent re-review of the whole measurement boundary.
+
+## T15.2 · Verify each demand and packet at 80f84ef
+
+Independent review of `862dde0..80f84ef` requested changes.
+IR4-01–04 passed the reviewer's probes. The following development
+observations exposed three defects and a fourth risk. I confirmed
+all four. Records and references for validation and test were untouched.
+Paths below are relative to `evals/runners`.
+
+| ID | Observed condition and impact | Correction and regression |
+| --- | --- | --- |
+| IR5-01 P2 | `decision_inventory.py:99–120` and `native_evidence.py:533–547` credited exchanged F-CALL and F-LAMP support in M41-r1. E01 could cite one clause in place of seven references and keep full credit. | Derive exact support, votes, policy, coverage and conflict state for each catalog function. Check swaps, omissions and additions in `test_demand_evidence.py`. |
+| IR5-02 P2 | `native_evidence.py:490–517`, `candidate_evidence.py:119–136` and `measurement.py:596–606` accepted a packet-only conflict on M36-r1. GLINT.1 and SHADE.1 became candidates and the model gained a comparison. E19 also lost its outstanding questions without detection. | Bind issues, unanswered questions, signal scope and outstanding items to the verified source. Exercise both affected beacon orders, the missing questions and additional context. |
+| IR5-03 P2 | `comparison.py:239–260,309,389–404` and `study.py:323–333` accepted E01's longer audit capture as an ordinary function run. Its extra work distorted timing. | Require the full separate audit only on its named arm and reject each audit-only field elsewhere. Check ordinary observations, paired advice and the controls. |
+| IR5-04 P3 | `advisory.py:121–141` accepted a preflight failure with no attempt on a usable comparison. This could understate eligible work. | Reconstruct the exact comparison frame locally. A packet with no attempt must reproduce the same failure. Exercise both usable E01 and allocated M40-r1 in `test_advisory_status.py`. |
+
+See [author verification](../progress.md#t152--verify-the-basis-for-each-demand-and-comparison).
+Recheck the cumulative evaluation feature before registration.

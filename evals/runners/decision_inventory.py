@@ -70,79 +70,6 @@ def _initial_revision(source):
         equal(ids, sorted(ids), "Noncanonical payload inventory")
 
 
-def _signed_fitment(order, owner, basis):
-    policies = _indexed(order["registry"]["completeness_policies"], "policy_id")
-    policy = policies.get(basis.get("policy_id"))
-    refs = set(basis["evidence_ids"])
-    require(
-        policy and policy["function_id"] == owner and policy["source_ref"] in refs,
-        "Unsubstantiated fitment policy",
-    )
-    instances = {i["instance_id"] for i in order["instances"] if i["function_id"] == owner}
-    facts = {
-        (f["subject_id"], f["property"]): f["value"]
-        for f in order["facts"]
-        if f["value_state"] == "KNOWN" and refs.intersection(f["assertion_ids"])
-    }
-    return {
-        i: facts.get((i, "Fitted"))
-        for i in instances
-        if facts.get((i, "Signed by")) == policy["signer"]
-    }
-
-
-def _roots(order):
-    roots = _indexed(order["root_demands"], "function_id")
-    equal(sorted(roots), sorted(CATALOG), "Missing root assessment")
-    bases = _indexed(order.get("demand_evidence", []), "function_id")
-    require(bases.keys() <= roots.keys(), "Unknown demand owner")
-    positive = {
-        c["clause_id"]
-        for c in order["clauses"]
-        if c["statement_scope"] == "CURRENT_ORDER" and c["requirement_id"]
-    }
-    for owner, root in roots.items():
-        state = root["demand_state"]
-        basis = bases.get(owner, {})
-        declared = positive.intersection(basis.get("evidence_ids", []))
-        fitted = _signed_fitment(order, owner, basis) if basis.get("policy_id") else {}
-        required = bool(declared) or any(v is True for v in fitted.values())
-        questions = []
-        resolution = "NEEDS_EVIDENCE"
-        if state == "NOT_REQUIRED":
-            instances = {i["instance_id"] for i in order["instances"] if i["function_id"] == owner}
-            require(
-                instances and not required and all(fitted.get(i) is False for i in instances),
-                "Exclusion without signed negative coverage",
-            )
-            resolution = "EXCLUDED"
-        elif state == "REQUIRED":
-            require(required, "Required root without current demand")
-        else:
-            equal(state, "UNDETERMINED", "Unknown root state")
-            if root["resolution"] == "CONFLICT":
-                resolution = "CONFLICT"
-                questions = [
-                    f"Is {owner} required? Resolve conflicting current applicability evidence."
-                ]
-            else:
-                require(not required, "Lost explicit demand")
-                questions = [f"Confirm whether {owner} is required for this order."]
-        equal(
-            root,
-            dict(
-                function_id=owner,
-                demand_state=state,
-                resolution=resolution,
-                unresolved_questions=questions,
-                candidate_revision_ids=[],
-                preferred_config_revision_id=None,
-            ),
-            f"Contradictory root for {owner}",
-        )
-    return roots
-
-
 def _packet_rule(rule, document):
     # Packet rules carry the original locator and serialize the two expressions.
     # Compare those as data without evaluating the condition or its action.
@@ -417,7 +344,8 @@ def verify_decision_inventory(receipt):
         receipt["trace"]["inventory_function_ids"],
     ):
         equal(inventory, sorted(CATALOG), "Different function catalog")
-    roots = _roots(order)
+    # Native evidence has checked each root before preparing the family inventory.
+    roots = _indexed(order["root_demands"], "function_id")
     _prepared_families(receipt)
     _connections(source)
     selected = plan["selections"]

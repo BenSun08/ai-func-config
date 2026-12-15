@@ -160,3 +160,40 @@ def test_timeout_usage_requires_the_post_reply_deadline(monkeypatch, baseline):
         advisory.verify_pair(baseline, record)
     _counters(record, (None, None))
     advisory.verify_pair(baseline, record)
+
+
+def _preflight(baseline, status):
+    usage = client.ModelClient(advisory.SETTINGS).report()
+    return dict(
+        baseline,
+        advice=dict(
+            profile=advisory.pin(advisory.SETTINGS),
+            status=status,
+            proposal=None,
+            suggestion=None,
+            elapsed_ns=1,
+            usage=usage,
+        ),
+    )
+
+
+@pytest.mark.parametrize("status", ["INCOMPLETE_COMPARISON", "UNVERIFIED_COMPARISON"])
+def test_preflight_failure_requires_the_same_failure_on_packet_replay(baseline, status):
+    from busconfig.models.packet import Frame
+
+    packet = baseline["source"]["preparation"]["packets"]["F-LEVEL"]
+    frame = Frame(EvidencePacket.model_validate_json(encode(packet)))
+    assert frame.packet_hash == baseline["advisory_packet"]
+    record = _preflight(baseline, status)
+    with pytest.raises(ValueError, match="Dropped attempt"):
+        advisory.verify_pair(baseline, record)
+
+
+def test_allocated_pair_has_a_reproducible_preflight_failure(development_bundle):
+    record = advisory.capture(development_bundle, "M40-r1", "function", limit=20, audit=False)
+    assert record["advisory_packet"] is not None
+    assert any(p["obligations"] for p in record["source"]["preparation"]["packets"].values())
+    response = _preflight(record, "INCOMPLETE_COMPARISON")
+    assert advisory.verify_pair(record, response)["usage"]["calls"] == 0
+    with pytest.raises(ValueError, match="Different comparison preflight failure"):
+        advisory.verify_pair(record, _preflight(record, "UNVERIFIED_COMPARISON"))

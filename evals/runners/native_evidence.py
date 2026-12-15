@@ -10,6 +10,7 @@ import re
 from collections import defaultdict
 from decimal import Decimal
 
+from evals.runners.demand_evidence import verify_demands
 from evals.runners.link_evidence import verify_links
 from evals.runners.native_clauses import CALL_INTERFACE, verify_clause
 from evals.runners.records import _identifier, _indexed, equal, key, require
@@ -487,7 +488,50 @@ def _role(c, primary, disputed, uncertain):
     return "SUPPORT" if c["disposition"] == "PARSED" else "REFERENCE"
 
 
-def _context_sources(order, context, subjects, links, excerpts, sources, assertions, blocks):
+def _questions(owner, order, knowledge, expected, uncertain):
+    """Each open question needs a source issue, an open root or a required operand."""
+    questions = {q["question"] for q in expected["clarifications"]}
+    for root in order["root_demands"]:
+        if root["function_id"] == owner:
+            questions.update(root["unresolved_questions"])
+    codes = {
+        name.rsplit("/", 1)[-1]
+        for revision in knowledge["config_revisions"]
+        if revision["function_id"] == owner
+        for name in revision["attributes"]
+    }
+    available = {
+        (f["subject_id"], f["property"])
+        for f in expected["facts"]
+        if f["value_state"] in {"KNOWN", "NOT_APPLICABLE"}
+    }
+    devices = [i["instance_id"] for i in expected["instances"] if i["function_id"] == owner]
+    for definition in knowledge["contents"]["attributes"]["definitions"]:
+        code = definition["attribute_code"]
+        if code not in codes or definition["decision_role"] != "REQUIRED_CONDITION":
+            continue
+        for device in devices or [None]:
+            if device in uncertain or (device, code) not in available:
+                questions.add(
+                    f"Confirm {code} for {owner} {device or '(unmapped device)'} "
+                    f"(see {definition['order_evidence_hints']})."
+                )
+    return sorted(questions)
+
+
+def _context_sources(
+    order,
+    context,
+    subjects,
+    links,
+    excerpts,
+    sources,
+    assertions,
+    blocks,
+    owner,
+    knowledge,
+    uncertain,
+):
     """Exact closure from excerpt, fact, requirement and link references."""
     requirement_ids = {e["clause"]["requirement_id"] for e in excerpts}
     requirements = [r for r in order["requirements"] if r["requirement_id"] in requirement_ids]
@@ -513,6 +557,24 @@ def _context_sources(order, context, subjects, links, excerpts, sources, asserti
         "identity_sources": sorted({ref for s in subjects for ref in sources[s]}),
         "excerpts": sorted(excerpts, key=lambda e: e["clause"]["clause_id"]),
     }
+    # Bind the local issues to the same verified evidence as the excerpts.
+    scope = refs | bids | requirement_ids | subjects | {owner}
+    scope.update(e["clause"]["clause_id"] for e in excerpts)
+    scope.update(f["fact_id"] for f in facts)
+    expected["issues"] = [
+        i
+        for i in order["issues"]
+        if i["resolution_target"] in scope
+        or not scope.isdisjoint(i["evidence_ids"])
+        or i["code"] == "PARSE_INCOMPLETE"
+        and i["scope"] in docs
+    ]
+    relevant = {i["issue_id"] for i in expected["issues"]}
+    expected["clarifications"] = [
+        q for q in order.get("clarifications", []) if q["issue_id"] in relevant
+    ]
+    expected["unresolved_items"] = [i for i in order["unresolved_items"] if i in relevant]
+    expected["unanswered_questions"] = _questions(owner, order, knowledge, expected, uncertain)
     for field, values in expected.items():
         equal(context.get(field, []), values, f"Incomplete or foreign packet {field}")
 
@@ -527,7 +589,8 @@ def verify(receipt, rows, representatives, lineages, owners, sources, uncertain)
     disputed = _contrary(order, assertions)
     entities = {row: representatives.get(row, row) for row in rows}
     instances = _indexed(order["instances"], "instance_id")
-    verify_links(order, cells, entities)
+    by_row, layouts = verify_links(order, cells, entities)
+    verify_demands(order, cells, entities, by_row, layouts)
     assemblies = set()
     for owner, packet in source["preparation"]["packets"].items():
         demand = {
@@ -576,7 +639,17 @@ def verify(receipt, rows, representatives, lineages, owners, sources, uncertain)
                 if cells[bid]["property"] == "Item":
                     logic.add("logic/logic/" + blocks[bid]["locator"]["cells"][0])
         _context_sources(
-            order, packet["context"], subjects, links, excerpts, sources, assertions, blocks
+            order,
+            packet["context"],
+            subjects,
+            links,
+            excerpts,
+            sources,
+            assertions,
+            blocks,
+            owner,
+            source["knowledge"],
+            uncertain,
         )
         # A connection belongs to the assigned participant. Its current pin row
         # and the participant's logic labels need not denote the same device.

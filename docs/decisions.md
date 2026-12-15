@@ -1,5 +1,21 @@
 # Implementation decisions
 
+## T15.2 · Demand support and comparison scope — 2026-12-16
+
+A complete plan can cite the wrong current instruction. Start from
+each verified row and reconstruct the votes and citations for its
+function. Verify the whole set, including singleton identities and
+signed fits, before interpreting a candidate packet. A conflict
+invented inside a packet can change eligibility for advice even
+when the final decision is unchanged.
+
+Keep ordinary retrieval observations separate from the capture
+that audits normalization and native receipts. They have different
+timing costs. Count a preflight failure without an attempt only
+when the same sealed packet reproduces that failure locally. This
+last check verifies eligibility to send. It does not determine the
+reference answer, grades or model response.
+
 ## T15.2 · Verify the original row and the reason for exclusion — 2026-12-16
 
 Counting correct selections can conceal two swapped negative decisions.

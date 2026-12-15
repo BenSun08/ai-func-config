@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR4-01–04 checked locally. Require independent re-review and reconciliation with the input, version and model changes before experiment registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR5-01–04 checked locally. Require independent re-review and reconciliation with the input, version and model changes before experiment registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -3592,6 +3592,82 @@ pending.
 Next review the cumulative evaluation feature and integrate the
 separately reviewed prerequisite branch before registration. No
 validation or held-out measurements were made.
+
+### T15.2 · Verify the basis for each demand and comparison
+
+2026-12-16. The [independent review](reviews/findings.md#t152--verify-each-demand-and-packet-at-80f84ef)
+of `862dde0..80f84ef` requested changes after confirming IR4-01–04.
+I checked the altered receipts against an archive of `80f84ef` and
+added faults to the isolated development dispatcher. Neither a
+matcher decision nor its own citation list establishes the truth
+of that list. Check current demand support, coverage and open
+questions against each verified native row.
+
+```sh
+cd "$work/t15-demand-audit"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_demand_evidence.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_demand_evidence.py tests/acceptance/test_advisory_status.py -k 'independent_discovery or preflight_failure'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_demand_evidence.py tests/acceptance/test_observation_scope.py tests/acceptance/test_advisory_status.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_demand_evidence.py -k 'signal_ids or bindings'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_demand_evidence.py tests/acceptance/test_advisory_status.py -k 'signal_ids or bindings or preflight_failure'
+$p -Bu preflight.py
+$p -Bu frameprobe.py
+```
+
+All eight initial evidence probes and all six audit and missing-call
+probes failed before repair. Six targeted and 54 combined cases
+passed after the first changes. I then found an extra signal could
+enter a packet. The first binding control used an invalid reference,
+then hit the existing local-proof rejection. Verify the registered
+scope before the downstream proof. All five scope and preflight
+controls passed, including the legitimate allocated comparison.
+
+The private preflight driver checked the earlier development manifest
+`4bba23f1ec8bc9a15ccd704c48351996ae0f20e2956ee37634de97f86275c26b`,
+all 112 observations and their 14 case records. It verified identical
+summaries after rescoring. The frame probe rejected audit reuse on all
+three discovery arms. Seven comparisons could proceed to the transport,
+six had no comparison and one reproduced the preflight failure. These
+probes made zero model calls. They are development diagnostics only.
+
+In the linked worktree, with PYTHONPATH unset, I compared each changed
+module and test to the private copy and ran the following checks.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_demand_evidence.py \
+  tests/acceptance/test_search_evidence.py \
+  tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_decision_inventory.py \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_row_proofs.py \
+  tests/acceptance/test_native_values.py \
+  tests/acceptance/test_decision_sources.py \
+  tests/acceptance/test_observation_scope.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_m1_pipeline.py \
+  tests/acceptance/test_knowledge_ablations.py \
+  tests/acceptance/test_anchor_integrity.py \
+  tests/acceptance/test_interlock.py \
+  tests/unit/test_retrieval.py \
+  tests/integration/test_model_comparison_report.py -q --tb=short
+```
+
+All 433 focused cases passed in 622.69 seconds. The 306 related
+cases passed in 396.34 seconds. Lint, the format check on 266
+files and whitespace checks passed. Both development drivers also
+passed again after tightening the signal checks. IR5-01–04
+FIXED_AND_VERIFIED locally. Independent acceptance pending.
+
+Next obtain a fresh review and reconcile the outstanding input and
+version changes before registration. No validation or test split
+was measured.
 
 ## Historical record through T07 implementation
 

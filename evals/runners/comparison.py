@@ -236,7 +236,17 @@ def _evidence(obs, expected):
         require(checksum(obs["lineages"][location]), "Missing lineage")
 
 
+def verify_audit_fields(receipt, arm):
+    """The separate audit measures additional work after ordinary discovery."""
+    fields = {"normalization", "native_receipts", "order_check"}
+    require(
+        fields.intersection(receipt) == (fields if arm == "audit" else set()),
+        f"Unexpected or incomplete audit fields on {arm}",
+    )
+
+
 def measure(pins, receipt, arm, ref):
+    verify_audit_fields(receipt, arm)
     policy = "function" if arm in FACTORS or arm == "audit" else arm
     trace = receipt["trace"]
     obs = receipt["observed"]
@@ -389,6 +399,7 @@ def compare(pins, data, ref):
 def controls(pins, base, arms, ref):
     """Measure separate changes after the two primary experiments."""
     require(set(arms) == {"audit", *FACTORS}, "Missing control")
+    verify_audit_fields(base, "function")
     audit = arms["audit"]
     measure(pins, audit, "audit", ref)
     _same(base, audit)

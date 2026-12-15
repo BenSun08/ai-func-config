@@ -79,6 +79,26 @@ def packet(receipt, owner, packet, assignments, representatives):
     _check_digest(options, "material_hash")
     equal(context["knowledge_snapshot_id"], knowledge["snapshot_id"], "Changed packet knowledge")
     equal(context["order_snapshot_id"], order["order_snapshot_id"], "Changed packet order")
+    # Fresh, unreviewed Mica observations have no manual overrides, second
+    # order, or independent signal bindings. Allocations are checked against
+    # their full template in local_evidence.assignments.
+    equal(context["schema_version"], order["schema_version"], "Different packet schema")
+    equal(context["bindings"], [], "Unexpected packet bindings")
+    for field in (
+        "context",
+        "registry",
+        "clauses",
+        "root_demands",
+        "residual_demands",
+        "demand_evidence",
+        "linked_baselines",
+        "source_issue_ids",
+        "signal_ids",
+        "behavior_domain",
+        "reviewed_facts",
+        "manual",
+    ):
+        require(field not in context, f"Unexpected packet {field}")
     family = {
         r["config_revision_id"]: r
         for r in knowledge["config_revisions"]

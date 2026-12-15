@@ -5,13 +5,15 @@ import gzip
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from busconfig.models.client import ModelClient
+from busconfig.domain.contracts import EvidencePacket
+from busconfig.models.client import ModelClient, ModelFailure
 from busconfig.models.compare import COMPARE
 from busconfig.models.endpoint import SERVED
+from busconfig.models.packet import Frame
 from busconfig.settings import Settings
 from busconfig.workflow.advice import bounded, pin
 from evals.runners.acquire import capture
-from evals.runners.comparison import checksum, equal, key, require
+from evals.runners.comparison import checksum, equal, key, require, verify_audit_fields
 from evals.runners.freeze import materialize
 from evals.runners.model_results import _TRANSPORT, _sequence
 from evals.runners.records import retained_candidates
@@ -113,7 +115,20 @@ def _obligation(baseline):
     return None, []
 
 
+def _verify_unsent(baseline, status):
+    """Reconstruct a local preflight failure without consulting a model or its answer."""
+    packets = baseline["source"]["preparation"]["packets"]
+    candidate = next(p for p in packets.values() if key(p) == baseline["advisory_packet"])
+    try:
+        Frame(EvidencePacket.model_validate_json(encode(candidate)))
+    except ModelFailure as failure:
+        equal(failure.code, status, "Different comparison preflight failure")
+        return
+    raise ValueError("Dropped attempt for a usable comparison")
+
+
 def verify_pair(baseline, assisted, identities=None):
+    verify_audit_fields(baseline, "function")
     require("advice" not in baseline and baseline["policy"] == "function", "Not a baseline")
     equal(business(baseline), business(assisted), "Advice changed deterministic output")
     packet = baseline["advisory_packet"]
@@ -138,7 +153,7 @@ def verify_pair(baseline, assisted, identities=None):
     elif packet is None:
         equal(status, "NO_COMPARISON", "No applicable packet")
     else:
-        require(status in {"INCOMPLETE_COMPARISON", "UNVERIFIED_COMPARISON"}, "Dropped attempt")
+        _verify_unsent(baseline, status)
     if status == "VALID_PROPOSAL":
         require(
             checksum(model["proposal"])

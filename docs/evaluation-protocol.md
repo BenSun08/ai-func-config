@@ -411,6 +411,15 @@ context. Check this before using the first alternative for advice.
 Each registered run also verifies the copy of the acquisition script
 in its isolated directory before starting it.
 
+Reconstruct the full set of demand votes, policy and evidence for each
+owner. Check all open local issues, outstanding questions, signal
+context and clarifications against that order. The ordinary timing
+sample must omit all three diagnostic sections of the separate audit.
+An advisory measurement with a packet and no attempt must reproduce
+the same frame-construction failure locally. The replay checks the
+measured transport boundary only. It consumes no tokens and cannot
+substitute for a live response.
+
 Both normalization controls preserve the parse receipts as
 `native_receipts`. Reconcile their documents, cells and primary
 assertions with the source. The enabled arm must agree with the order.

@@ -1172,6 +1172,15 @@ For the frozen Mica catalog, only the registered exact field comparison
 with typed, confirmed and fully cited values can exclude a candidate.
 Keep any later engineering failure at its own stage. Record every open
 comparison and keep identical contexts consistent across arms.
+Derive complete demand support from the current native rows, including
+the owner, signed policy and original evidence. Reject missing,
+extra and foreign support. Reconcile every packet's issues, pending
+questions and signal scope before crediting a candidate.
+
+Only the audit capture includes `normalization`, `native_receipts`
+and `order_check`. A comparison packet with no recorded attempt
+requires the same preflight failure when preparing its model frame
+offline. An absent packet requires `NO_COMPARISON`.
 
 The unique ascending candidate order also fixes the optional advisory
 target. `confirmed` counts sent attempts with positive provider input
