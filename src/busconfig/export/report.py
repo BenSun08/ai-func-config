@@ -37,14 +37,12 @@ def _status(item, selected, record, excluded):
     return "NOT_CHOSEN" if record.eligible else "INCONCLUSIVE"
 
 
-def _summary(status, record, winner, questions, human):
-    required = (
-        [c for c in record.checks if c.decision_role == "REQUIRED_CONDITION"] if record else []
-    )
+def _summary(status, checks, winner, questions, human, complete):
+    required = [c for c in checks if c.decision_role == "REQUIRED_CONDITION"]
     if status == "SELECTED":
         basis = "审核员选定" if human else "决策选定"
         methods = lines(c.method or c.comparator for c in required if c.independently_supported)
-        return lines((basis, methods))
+        return lines((basis, methods, None if complete else "独立验证依据不完整"))
     if status == "FAILED_CHECK":
         failures = lines(
             (c.operands.target if c.operands else c.reason or c.comparator)
@@ -206,7 +204,10 @@ class Projection:
             state = "SELECTED" if selected else "NOT_SELECTED"
             if not winner and assessment.demand_state != "NOT_REQUIRED":
                 state = "UNRESOLVED"
-            checked = record.checks if record else ()
+            local_checks = record.checks if record else ()
+            validated = self.ev.checks.validated[cid]
+            complete = self.ev.checks.complete(cid)
+            checked = validated if selected else local_checks
             differences = lines(
                 (c.operands.target if c.operands else c.reason or c.comparator) + " · " + c.outcome
                 for c in checked
@@ -220,7 +221,7 @@ class Projection:
             ):
                 grade = "INSUFFICIENT_OR_CONFLICTING"
             elif self.data.report.approval_eligible and (
-                status == "OUT_OF_SCOPE" or selected and record and record.eligible
+                status == "OUT_OF_SCOPE" or selected and record and record.eligible and complete
             ):
                 grade = "COMPLETE_SUPPORTED"
             definition = self.ev.definitions[cid]
@@ -236,7 +237,9 @@ class Projection:
                 ),
                 None,
             )
-            reason = _summary(status, record, winner, assessment.unresolved_questions, choice)
+            reason = _summary(
+                status, checked, winner, assessment.unresolved_questions, choice, complete
+            )
             demand, refs = self._demand(fid)
             yield dict(
                 function_id=fid,
@@ -255,7 +258,9 @@ class Projection:
                 ),
                 demand_basis=demand,
                 demand_keys=self.ev.references(refs),
-                evidence_keys=self.ev.references([cid, *(c.check_id for c in checked)]),
+                evidence_keys=self.ev.references(
+                    [cid, *(c.check_id for c in local_checks), *(c.check_id for c in validated)]
+                ),
                 source_locator=location(
                     self.ev.blocks[definition.configuration_heading_id].locator
                 ),
@@ -276,14 +281,14 @@ class Projection:
         result = link.result
         if result.outcome != "PASS" or result.applicable is False or result.unknowns:
             return False
+        if not self.ev.checks.complete(link.config_revision_id):
+            return False
         if any(i.code == "COVERAGE_REPLAY_MISMATCH" for i in self.data.report.issues):
             return False
         checks = [
             c
-            for c in self.data.report.checks
-            if c.config_revision_id == link.config_revision_id
-            and c.decision_role == "REQUIRED_CONDITION"
-            and c.independently_supported
+            for c in self.ev.checks.validated[link.config_revision_id]
+            if c.decision_role == "REQUIRED_CONDITION" and c.independently_supported
         ]
         if link.verification_method == "CONNECTED_TRACE":
             return any(
@@ -299,11 +304,7 @@ class Projection:
         if link.verification_method != "INDEPENDENT_LOCAL_CHECKS" or result.applicable is not True:
             return False
         local = self.ev.assessed.get(link.config_revision_id)
-        return bool(
-            local
-            and local.eligible
-            and all(c in checks for c in local.checks if c.decision_role == "REQUIRED_CONDITION")
-        )
+        return bool(local and local.eligible)
 
     def _coverage(self):
         claims = defaultdict(list)
@@ -326,6 +327,7 @@ class Projection:
                     state = "VERIFIED" if len(owners) == len(passed) == len(links) else "PARTIAL"
                 refs = [
                     *req.source_assertion_ids,
+                    *self.ev.checks.by_obligation[key],
                     *(r for c in links for r in c.result.evidence_ids),
                 ]
                 yield dict(

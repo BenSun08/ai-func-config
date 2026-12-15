@@ -5,7 +5,6 @@ from time import monotonic
 
 from busconfig.domain.contracts import (
     BehaviorCheck,
-    CandidateCheck,
     CoverageLink,
     DecisionRevision,
     KnowledgeSnapshot,
@@ -19,6 +18,7 @@ from busconfig.domain.order_sources import issue, order_id
 from busconfig.domain.serialization import canonical_hash
 from busconfig.retrieval.preparation import allocated_context, replay_preparation
 from busconfig.validation.candidate import _check_candidate
+from busconfig.validation.composition import joint_trace_check
 from busconfig.validation.constraints import OrderConstraints
 
 VERSION = "whole-order-v1"
@@ -401,21 +401,7 @@ class _Validation:
                     verification_method="CONNECTED_TRACE",
                     result=verdict,
                 )
-                self.checks.append(
-                    CandidateCheck(
-                        check_id=order_id(
-                            "JOINT", result.template_revision_id, revision, request.requirement_id
-                        ),
-                        config_revision_id=revision,
-                        requirement_ids=(request.requirement_id,),
-                        outcome="PASS",
-                        comparator=verdict.verifier_version,
-                        method="EVENT_TRACE",
-                        evidence_ids=verdict.evidence_ids,
-                        applicable=True,
-                        verification_scope=verdict.verification_scope,
-                    )
-                )
+                self.checks.append(joint_trace_check(result, revision, request.requirement_id))
         verified = {k for k, _ in self.covered}
         for req in self.order.requirements:
             if req.requirement_id not in verified:

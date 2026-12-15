@@ -945,3 +945,13 @@ no download and no positive availability badge. The page offers recovery
 without losing the original job. After sign-in and restoration that link
 produced one byte-identical file with the pinned ID and label. Browser
 disk writes after handoff are outside the page's control.
+
+### T14-R02, R03, R04 and R06 · FIXED_AND_VERIFIED
+
+Canonical comparison checks typed values across candidate and validation
+records. A reference to an unrelated instance or requirement, owner drift,
+a new unsupported check or a cycle fails before publishing either kind of
+file. Missing validation cannot confer full support or verified coverage.
+Results now link every recorded validation row, with the validated methods
+and requirement-specific links, including the joint trace. See
+`test_workbook_proof.py` for 13 passing counterexamples and controls.

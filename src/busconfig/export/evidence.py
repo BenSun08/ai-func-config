@@ -2,9 +2,9 @@
 
 from collections import defaultdict
 
-from busconfig.domain.contracts import CandidateCheck
 from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
+from busconfig.export.proof import CheckIndex
 from busconfig.export.snapshot import Snapshot
 from busconfig.persistence.records import Conflict
 
@@ -111,7 +111,6 @@ class Evidence:
         return lines(location(b.locator) for b in blocks.values())
 
     def _comparisons(self):
-        checks: dict[str, CandidateCheck] = {}
         for owner, packet in sorted(self.prep.packets.items()):
             for blocked in packet.candidates.exclusions:
                 cid = blocked.candidate.config_revision_id
@@ -130,8 +129,6 @@ class Evidence:
                     )
             for record in self.prep.assessments[packet.context.context_hash]:
                 self.assessed[record.config_revision_id] = record
-                for item in record.checks:
-                    checks[item.check_id] = item
                 for issue in record.issues:
                     self.add(
                         "CANDIDATE_ISSUE",
@@ -154,18 +151,17 @@ class Evidence:
                     reason=item.reason,
                     scope="PREFILTER",
                 )
-        report = {c.check_id: c for c in self.data.report.checks}
-        for check in report.values():
-            if checks.setdefault(check.check_id, check) != check:
-                raise Conflict("CHECK_MISMATCH")
-        for item in sorted(checks.values(), key=lambda c: (c.config_revision_id, c.check_id)):
+        self.checks = CheckIndex(self.data, self.assessed)
+        for item in sorted(
+            self.checks.rows.values(), key=lambda c: (c.config_revision_id, c.check_id)
+        ):
             self.add(
                 "CHECK",
                 item.check_id,
                 item.evidence_ids,
                 config_revision_id=item.config_revision_id,
                 function_id=self.owners[item.config_revision_id],
-                scope="VALIDATION" if item.check_id in report else "CANDIDATE",
+                scope="VALIDATION" if item.check_id in self.checks.report_ids else "CANDIDATE",
                 outcome=item.outcome,
                 method=item.method,
                 comparator=item.comparator,

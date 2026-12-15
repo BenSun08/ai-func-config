@@ -996,6 +996,18 @@ aids. A text status determines the disposition. An issue with an
 unresolved evidence reference blocks file creation. No workbook field
 can add a selection slot.
 
+A validation row must bind to the exact typed candidate comparison
+or a connection or joint trace reconstructed from the selected
+participants in the pinned composition. Reusing a check ID with changed
+operands, requirements, instance, owner or counterexample is an error.
+A report check cannot be its own evidence or cite another check as its
+source. On a mismatch the export fails before publication. Replay
+supplies an identity check only. It cannot fill in missing report rows.
+The report's recorded eligibility is displayed as such. A selected row
+can earn COMPLETE_SUPPORTED only with all its required independent
+checks. Coverage cannot credit a participant missing one of those
+checks. A partial connected proof preserves the other participants.
+
 ### Reload, publish and replay
 
 The writer accepts an existing local parent directory. A successful

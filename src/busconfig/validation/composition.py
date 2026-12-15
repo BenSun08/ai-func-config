@@ -528,6 +528,24 @@ def _allocation_result(template, allocation, result):
     return ObligationResult(allocation=allocation, result=result.model_copy(update=update))
 
 
+def joint_trace_check(
+    result: CompositionCheck, revision: str, requirement_id: str
+) -> CandidateCheck:
+    """The validation row for one participant in a successful trace."""
+    verdict = result.behavior
+    return CandidateCheck(
+        check_id=order_id("JOINT", result.template_revision_id, revision, requirement_id),
+        config_revision_id=revision,
+        requirement_ids=(requirement_id,),
+        outcome="PASS",
+        comparator=verdict.verifier_version,
+        method="EVENT_TRACE",
+        evidence_ids=verdict.evidence_ids,
+        applicable=True,
+        verification_scope=verdict.verification_scope,
+    )
+
+
 def verify_composition(
     template: CompositionTemplate,
     selections: SelectionMap,

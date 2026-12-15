@@ -2330,6 +2330,32 @@ node --input-type=module --check < src/busconfig/ui/assets/app.js
 
 Next finish and recheck export evidence, then the reader upgrade path.
 
+### T14-R02–04 and R06 · Bind workbook claims to typed proof
+
+Reproduced 12 failures with one passing control in 161.34 s against
+147cc23. Checked report attachment through PostgreSQL, local file
+replacement and the HTTP queue. Exercise mismatched Boolean, numeric,
+nested and counterexample values, ghost and circular proof, missing rows,
+an incomplete port proof and both owners of a connected requirement.
+A prepared candidate check remains distinct from an independent check.
+Rebuild only the pinned composition identity for comparison. Never
+substitute it for a missing validation row.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_workbook_proof.py -q --tb=short  # 13 passed in 69.88 s
+uv run --offline --frozen pytest tests/integration/test_workbook_export.py tests/unit/test_order_validation.py tests/unit/test_composition.py tests/unit/test_candidate_validation.py -q --tb=short  # 155 passed in 172.23 s
+uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+Used a separate source archive during the first M3 regression. M1 and
+M2 artifacts reproduced, including all three recorded model runs.
+Also projected all 25 retained synthetic pipeline samples. Both M40
+results refer to all nine checks each, including EVENT_TRACE.
+With the same files in the working tree and a short-circuit reference
+lookup, reran the first command. All 13 passed in 51.77 s.
+Next address branch reasons, clause ownership, filenames and repeated
+long notes, then regenerate both examples.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration
