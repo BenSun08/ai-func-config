@@ -52,6 +52,12 @@ including the parent revision, reviewer and timestamp.
 | Supply manual verification | A named unknown behavior check on an exact revision and instance, digest of the original check, tested scope, evidence and PASS or FAIL. | A known failure, unknown type, missing input, unsupported structure, changed check or another configuration. |
 | Confirm gap | A mapped required function, resolved material requirements and an exhaustive family search witnessing a hard failure for each revision. | Incomplete search, outstanding source blockers anywhere in the order, unknown conditions, an eligible revision or residual demands. A confirmed gap is still unconfigured. |
 
+A confirmed connection mode affects only the assertions in that
+fact. Check dedicated CAN evidence separately. A Mica scalar marked
+`UNKNOWN` or `未知` cannot confirm a value. When correcting one
+statement in a multiline cell, use the exact assertion ID to cite
+any independent unchanged statement.
+
 A current exclusion can contradict a positive answer even when it
 has insufficient coverage to exclude the function unaided. For Mica,
 a current connection on any mapped instance also prevents a negative

@@ -5,7 +5,13 @@ from collections import defaultdict
 from collections.abc import Mapping
 
 from busconfig.domain.contracts import ValueState
-from busconfig.domain.order_sources import LABEL_FIELDS, NATIVE_ID, SIGNAL_PROPERTIES, issue
+from busconfig.domain.order_sources import (
+    LABEL_FIELDS,
+    NATIVE_ID,
+    SIGNAL_PROPERTIES,
+    issue,
+    placeholder,
+)
 from busconfig.orders.templates import Match
 
 _IDENTITY = ("Component ID", "Function ID", "Location")
@@ -71,7 +77,7 @@ def _fact(code, **values):
 
 
 def _known_token(value):
-    return type(value) is str and value.upper() not in {"UNKNOWN", "未知"}
+    return type(value) is str and not placeholder(value)
 
 
 def _identity(value):
@@ -177,11 +183,22 @@ _ASSIGNMENT_HEADERS = {
 }
 
 
-def valid_assignment(match):
-    """Apply the same field domains to a controlled property in an extended order."""
-    if not match or match.template_id not in {"property-v1", "property-json-v1"}:
+def valid_claim(match, *, extended):
+    """Check controlled and legacy fields before projecting a Mica claim."""
+    if not match:
         return True
-    return valid_property(match.key, match.value)
+    if match.template_id in {"property-v1", "property-json-v1"}:
+        fields = ((match.key, match.value),)
+    elif match.template_id.startswith("mica.") and match.template_id.endswith(".1"):
+        fields = match.fields
+    else:
+        # Native extended fields have already passed their dedicated
+        # parser, including fields which a SET must never supply.
+        return True
+    return all(
+        not placeholder(value) and (not extended or valid_property(key, value))
+        for key, value in fields
+    )
 
 
 NATIVE_ONLY = frozenset({"bindings", "communication_id"})
@@ -222,7 +239,11 @@ def extended_order(order):
 def check_review(order):
     """Validate the resolved facts on each affected device without joining signals."""
     state = order.context.review
-    if not state or not state.facts or not extended_order(order):
+    if not state or not state.facts or order.context.language_profile != "mica-v1":
+        return
+    if any(placeholder(edit.value) for edit in state.facts):
+        raise InvalidReviewedFact("An unknown marker cannot confirm a reviewed value")
+    if not extended_order(order):
         return
     affected = set()
     for edit in state.facts:

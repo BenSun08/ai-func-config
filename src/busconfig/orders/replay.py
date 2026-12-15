@@ -9,7 +9,7 @@ from busconfig.domain.order_sources import issue, order_id
 from busconfig.domain.serialization import canonical_json
 from busconfig.orders import mica_v2
 from busconfig.orders.interpreter import _ledger, native_requirement
-from busconfig.orders.mica import parse_mica, projections, valid_native_identity
+from busconfig.orders.mica import COLUMNS, parse_mica, projections, valid_native_identity
 from busconfig.orders.templates import REGISTRY_VERSION, parse_clause
 
 
@@ -100,14 +100,14 @@ def replay_issue(order):
         primary=primary,
         extended=extended,
     )
-    if extended:
+    if order.context.language_profile == "mica-v1":
         if order.context.link_policy:
             try:
                 mica_v2.check_review(order)
             except mica_v2.InvalidReviewedFact:
                 bad.update(r.request_hash for r in order.context.review.facts)
-        # Linking rechecks derived issues from the retained source issues. Check
-        # the v2 source issues themselves against their cells before trusting them.
+        # Linking rechecks derived issues from retained import issues. Also
+        # verify the interpretation blockers against the original cells.
         retained = {i.issue_id: i for i in order.issues}
         bad.update(i.issue_id for i in blockers if retained.get(i.issue_id) != i)
     for actual, expected, field in (
@@ -183,15 +183,16 @@ class NativeEvidence:
             self.domain_owners = behavior_evidence.owners(context, clauses, self.subjects, domain)
 
     def _parse(self, c, b):
+        profile = self.documents[b.document_id].layout_profile
         if (c.template_id or "").startswith("mica."):
-            return parse_mica(
-                self.documents[b.document_id].layout_profile,
-                b.formatting.get("header"),
-                c.raw_text,
-                b.formatting.get("data_type"),
+            parsed = parse_mica(
+                profile, b.formatting.get("header"), c.raw_text, b.formatting.get("data_type")
             )
-        parsed = parse_clause(c.raw_text, self.signals)
-        if self.extended and not mica_v2.valid_assignment(parsed):
+        else:
+            parsed = parse_clause(c.raw_text, self.signals)
+        if (self.extended or profile in COLUMNS) and not mica_v2.valid_claim(
+            parsed, extended=self.extended
+        ):
             return None
         return parsed
 

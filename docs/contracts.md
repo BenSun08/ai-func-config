@@ -1028,10 +1028,20 @@ define which cells supply current facts and which require clarification.
 Restore replays source blockers as well as clause and assertion identities.
 
 The optional `OrderContext.link_policy` field is absent on earlier
-receipts. A newly linked order uses `order-link-v2` for extended
-Mica layouts, Mica connection mode or message ID assertions, or
-more than one explicit behavior reset. The immutable input snapshot
-binds this value. Direct validation returns a blocking
+receipts. A new order uses `order-link-v3` for multiple explicit
+behavior resets and for the following Mica inputs.
+
+- Any extended sheet, connection mode or communication ID assertion.
+- A current v1 Control description with multiple nonblank lines
+  and either an indented continuation or an unresolved clause
+  followed by further nonblank text. A final unparsed line still blocks
+  approval without changing the scope of earlier statements.
+- A current scalar unknown marker or a saved review value with
+  that marker. The current source check includes the final token
+  after an equals sign, after trimming and case normalization.
+
+Earlier `order-link-v2` snapshots remain readable. The immutable
+input snapshot binds the version. Direct validation returns a blocking
 `SOURCE_REPLAY_MISMATCH` on a retired link ledger. The historical
 decision and its bound report still describe the original reading.
 
@@ -1155,11 +1165,11 @@ The latter compares the recorded validation version with the running
 whole-order validator. `report_version(order)` binds the order, typed
 candidate, finite behavior and connected trace implementations. For two
 or more typed source actions it also binds `source-actions-v2`. For
-a versioned link ledger append `order-link-v2` after any action
-component. The required policy follows from the native layouts,
-explicit connection fields and reset count, including when a retired
-receipt omitted that policy. For orders with a typed behavior and
-explicit input domain citations, finally append `domain-evidence-v1`.
+a versioned link ledger append `order-link-v3` after any action
+component. Derive the required policy from the retained evidence
+as specified above, including when a retired receipt omitted it.
+For orders with a typed behavior and explicit input domain citations,
+finally append `domain-evidence-v2`.
 This also applies when the device has a single action. Supply
 the actual linked order for checkpoint, approval and display checks.
 The no-argument form identifies the base component set.

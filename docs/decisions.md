@@ -1,5 +1,26 @@
 # Implementation decisions
 
+## Earlier gate audit · Scope and corrected statements — 2026-12-16
+
+A person can correct a mistaken binding without retracting another
+statement on a different line. Record that distinction at the finest
+supported span. Restrict input combinations only on an undisputed
+clause with an independent projection. A correction keeps the entire
+original ledger, including contrary and superseded assertions.
+
+Use the effective connection mode in description checks. The precise
+assertion IDs covered by the answer bound its effect. An answer about
+a mode cannot invent the dedicated switch signal or change a neighbour.
+Apply the same unknown markers and scope rules to the first Mica
+layout and to mixed orders. A dictionary entry named UNKNOWN does
+not turn an unknown source value into a part.
+
+Use `order-link-v3` for the affected link policies and
+`domain-evidence-v2` for explicit domain citations. Preserve old
+decisions and exact receipts. Reinterpret an affected order only
+through a new complete upload. Leave the unversioned path intact
+for inputs with unchanged semantics.
+
 ## Earlier gate audit · Visible workbook values — 2026-12-16
 
 A reviewer must be able to read the evidence behind a decision.

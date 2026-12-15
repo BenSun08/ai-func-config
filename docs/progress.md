@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 local rehearsal passed. EG-06 W1–14 ready for independent review. Resolve EG-01 E01–04 on ab862de and repeat the joint gate. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. EG-01 E01–04 locally rechecked. Review that range, resolve EG-06 W15–18 and repeat the joint gate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -983,6 +983,114 @@ is running on a sealed inventory of this source and test tree.
 Next, independently review W1–14. The parallel EG-01 review verified
 the R, C and D examples and reported E01–04 on ab862de. Resolve
 those before joint review or release measurement.
+
+### EG-01 E01–04 · Scope and corrected statements
+
+The cumulative review on `ab862de` verified the earlier paths and
+returned CHANGES_REQUESTED. See the [four findings](reviews/findings.md#eg-01--scope-and-corrected-statements-on-ab862de).
+Use all supported Mica versions for subordinate action detection and
+unknown scalar markers. Keep corrected statements on the same device
+and scope. Check both sides of each correction, including the independent
+statement on a different line and the retired claims on the same line.
+
+The original description probe failed 4 of 12 cases. The new permanent
+suite initially failed 15 of 17. Signal correction, domain evidence
+and literal unknown bindings reproduced separately. The combined
+candidate passed 100 focused cases including the 32 reviewer examples.
+The first related HTTP run passed 141 and failed two assertions expecting
+the distinction between reviewed and native values. Restored the explicit
+reviewed-value message and repeated 17 field checks. No assertion was
+removed. In a temporary checkout the new service opened the actual
+`ab862de` database state, with a separate PostgreSQL schema per scenario.
+
+A later artifact replay detected a change in the M2 long-tail case.
+Only its input, packet and report hashes differed. The last unparsed
+exception cannot govern a subsequent line when there is none.
+Preserve the unparsed blocker and the old version in that case. Both
+line orders are permanent controls. The new test first failed one of two.
+All 14 non-HTTP description checks and the original artifact pins
+then passed in isolation. No reference, policy threshold or previously
+recorded measurement changed.
+
+Repeated in the linked worktree based on `9702bbd`. PostgreSQL 16.16,
+an isolated schema per test, a private temporary filesystem and local
+headless Chrome for browser paths.
+
+```sh
+uv run --offline --frozen pytest \
+  tests/integration/test_description_scope.py \
+  tests/integration/test_effective_signal_review.py \
+  tests/integration/test_domain_evidence.py \
+  tests/integration/test_binding_placeholders.py \
+  tests/integration/test_connection_reviews.py -q --tb=short
+uv run --offline --frozen pytest \
+  tests/unit/test_condition_overlap.py \
+  tests/unit/test_source_behavior.py \
+  tests/unit/test_composition.py \
+  tests/integration/test_native_assignments.py \
+  tests/integration/test_published_bindings.py \
+  tests/integration/test_native_intent.py \
+  tests/integration/test_native_profiles.py \
+  tests/unit/test_behavior.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_candidate_validation.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_planner.py \
+  tests/integration/test_native_demo.py \
+  tests/acceptance/test_m1_pipeline.py -q --tb=short && \
+  uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen pytest \
+  tests/browser/test_position_review.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_reader_upgrade.py \
+  tests/integration/test_http_api.py \
+  tests/integration/test_legacy_context.py \
+  tests/integration/test_workflow_consistency.py::test_same_inputs_do_not_clear_reviewed_facts \
+  tests/integration/test_workflow_consistency.py::test_rebind_does_not_displace_pending_clarification \
+  tests/integration/test_resume_clarification.py \
+  tests/integration/test_manual_versions.py \
+  tests/integration/test_worker_versions.py \
+  tests/integration/test_source_behavior_http.py \
+  tests/integration/test_review_approval.py \
+  tests/integration/test_review_evidence.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/browser/test_native_profiles_ui.py -q --tb=short
+uv run --offline --frozen pytest \
+  tests/integration/test_description_scope.py -q --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+The two service groups passed 98 and 115 tests. The affected group
+passed 531 tests and the extra description replay passed 19.
+Both artifact checks reproduced the native draft, paired smoke run,
+all three model captures and offline controls. The earlier host
+restart interrupted the second service group. The counts above use
+the repeated commands on the final files.
+
+The temporary old-generation check used the following commands with
+the project test database. Each case has its own schema. After the
+restart I resumed at index 8, the first unfinished case.
+
+```sh
+cd "$work/e-final2"
+export PYTHONPATH="$PWD/src:$PWD"
+"$repo/.venv/bin/python" -B "$work/eg01-e-cross.py"
+"$repo/.venv/bin/python" -B "$work/eg01-e-cross.py" 8
+```
+
+All nine passed. Three historical approvals and the prior source
+bytes remained readable. Three unsigned drafts, two unstarted
+orders and one reviewed order retained their old generations. A
+partial replacement returned 409 with WORKBOOK_READER_CHANGED.
+A fresh generation replayed the sources, refused unresolved
+signatures and allowed the corrected connection to be signed after
+review. The permanent tests cover both source revisions and mixed
+orders. These checks used local synthetic workbooks only.
+
+The source-only checks and version rehearsal are local evidence.
+Next obtain an independent cumulative EG-01 review. Keep the workbook
+follow-up and the complete prerequisite integration review open.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

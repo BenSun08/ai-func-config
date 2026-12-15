@@ -4,7 +4,7 @@ from collections import defaultdict
 
 from busconfig.domain.serialization import canonical_json
 
-VERSION = "domain-evidence-v1"
+VERSION = "domain-evidence-v2"
 _MAX_DOMAIN_REFS = 128
 
 
@@ -28,17 +28,18 @@ def owners(order, clauses, canonical, domain):
         if problem.severity == "BLOCKING"
         for ref in problem.evidence_ids
     }
-    # A contrary assertion invalidates its block as a whole-domain citation,
-    # including when another statement in that cell remains usable as a fact.
+    # A correction retires the entire cited cell and its changed clause.
+    # Independently projected statements have their own spans and identities.
     assertions = {a.assertion_id: a for a in order.assertions}
-    for fact in order.facts:
-        if fact.review_state == "CONFIRMED":
-            disputed.update(
-                ref
-                for ref in fact.assertion_ids
-                if ref not in assertions
-                or canonical_json(assertions[ref].value) != canonical_json(fact.value)
-            )
+    contrary = {
+        ref
+        for fact in order.facts
+        if fact.review_state == "CONFIRMED"
+        for ref in fact.assertion_ids
+        if ref not in assertions
+        or canonical_json(assertions[ref].value) != canonical_json(fact.value)
+    }
+    corrected = set()
     for clause in clauses:
         block = clause.source_span.block_id
         if (
@@ -47,12 +48,20 @@ def owners(order, clauses, canonical, domain):
             or not disputed.isdisjoint((block, clause.clause_id, *clause.assertion_ids))
         ):
             current.discard(block)
+        if not contrary.isdisjoint(clause.assertion_ids):
+            corrected.add(block)
     for clause in clauses:
         block = clause.source_span.block_id
         if block not in current or not clause.subject_id:
             continue
         subject = canonical.get(clause.subject_id, clause.subject_id)
-        for ref in (block, *clause.assertion_ids):
-            if ref in wanted:
-                supported[subject].add(ref)
+        if block in corrected:
+            # A primary assertion can cover several lines. Never use it
+            # or a sibling value of the same multi-field projection here.
+            if not clause.projects_values or not contrary.isdisjoint(clause.assertion_ids):
+                continue
+            refs = clause.assertion_ids
+        else:
+            refs = (block, *clause.assertion_ids)
+        supported[subject].update(wanted.intersection(refs))
     return {subject for subject, refs in supported.items() if refs == wanted}

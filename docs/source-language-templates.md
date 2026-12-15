@@ -181,6 +181,12 @@ Only a full registered line may supply fields. Each projected value retains
 its clause, native block and original text. The native assertion remains
 available separately. These rules never read configuration descriptions.
 
+Both Mica layouts reserve `UNKNOWN` (case insensitive) and `未知`
+as scalar placeholders after trimming. A placeholder in a current
+connection or a controlled assignment remains in the source and
+requires clarification. It cannot name a binding or confirm a property
+during review. Blank, Boolean false and numeric zero remain distinct.
+
 | Column or statement | Order-side meaning |
 | --- | --- |
 | Current connection | A named binding, or the exact reviewed call interface |
@@ -258,8 +264,10 @@ remain visible but the grouped comparison stays `UNKNOWN`.
 
 Use registered Mica statements or the controlled grammar for each
 description. Give complete conditional actions on separate lines.
-Unrecognized parents and indented continuations after a behavior
-require review. On `logic`, the change markers `No change`, `Changed`,
+In v1, v2 and mixed workbooks, any statements after an unresolved
+parent and deeper continuations after a behavior require review.
+For example, do not indent an independent mechanism assignment
+under a condition. On `logic`, the change markers `No change`, `Changed`,
 `New`, `无变化`, `变更` and `新增` preserve the current text. A
 **Baseline revision** or `BASELINE` clause must match a pinned
 snapshot ID or yields `BASELINE_MISSING`. The link alone transfers
@@ -292,7 +300,9 @@ even when they appear on separate sheets.
 
 These field limits also apply to reviewed corrections. Check the
 effective signal fields on the same device and use the original
-message identifier. A switch with current CAN or hardwired evidence
+message identifier. A confirmed mode supersedes only the declarations
+covered by the answer. A switch that needs CAN still needs its own
+native declaration and all dedicated signal cells. A switch with current CAN or hardwired evidence
 cannot be signed away as absent. A signed negative for that device
 yields `UNDETERMINED` with `SOURCE_CONFLICT`. Investigate the switch
 row and the fitment record together. Planned use and old connections

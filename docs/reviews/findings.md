@@ -207,6 +207,25 @@ The [repair and history checks](../progress.md#eg-01-d0104--device-evidence-and-
 record the integrating author's verification. The new version requires a
 fresh review of the feature.
 
+### EG-01 · Scope and corrected statements on ab862de
+
+A fresh reviewer of `a8ca331..ab862de` reproduced closure of R1–R6,
+C01–05 and D01–04. They ran 31 citation checks, 508 related cases,
+42 HTTP and browser cases, 17 upgrade cases and three retained receipts.
+They compared 3,500 pairs of conditions and exercised 256 checks at the
+4,096-input bound. Their 32 further synthetic probes included 14 HTTP
+cases. Twelve probes failed, six through HTTP. Verdict CHANGES_REQUESTED.
+
+| ID | Trigger, location and observed impact | Correction and regression |
+| --- | --- | --- |
+| E01 P1 | `orders/interpreter.py:90–99,111–125,159` applied description scope only on v2 sheets. A v1 Tide step followed by an indented `SET ignore_asleep = TRUE` supplied an unconditional field. The pure v1 and mixed orders could both be signed. | Retain the clause and block an ambiguous continuation on all Mica descriptions. Replay the actual spans and original blockers. Cover newline forms, flat statements, signatures and old generations in `test_description_scope.py`. |
+| E02 P2 | `domain/order_linking.py:260–298,379–382` reintroduced a retired `SET connection_mode = CAN` after a confirmed hardwired correction on the same device. Saving worked but a stale conflict still blocked signing. | Check confirmed values by covered assertion and require independent native CAN evidence. Test both same-row and linked descriptions, corrections, native fields and another switch in `test_effective_signal_review.py`. |
+| E03 P2 | `domain/behavior_evidence.py:42–57` lost a separate mechanism statement when a reviewer corrected a binding in the same cell. A valid cited domain on the child decision remained unverified. | Disallow the cell, its primary claim and the corrected clause as support. Keep separate undisputed projections with their own spans. Exercise both validator paths and actual signatures in `test_domain_evidence.py`. |
+| E04 P1 | `orders/mica.py:276–278` and `orders/mica_v2.py:180–184` let a current v1 connection labelled `UNKNOWN` match a literal configuration binding and pass approval even with extended inputs. | Reserve unknown markers on scalar Mica claims, controlled assignments and confirmed edits. Exercise real named products, blanks and a matching literal in `test_binding_placeholders.py`. |
+
+The [correction and upgrade evidence](../progress.md#eg-01-e0104--scope-and-corrected-statements)
+records the author checks. A fresh full review is required.
+
 ### EG-06 · Visibility, worksheet inventory and native formulas
 
 Independent inspection of `8935b72..02c58ab` found new defects before

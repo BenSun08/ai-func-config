@@ -88,7 +88,7 @@ def _ledger(result, context, signals, *, primary=None, extended=False):
             elif scope in {"HISTORICAL_REFERENCE", "PLANNED_USE"}:
                 disposition, basis = "IRRELEVANT", f"{scope} supplies no current-order clause"
             elif (
-                profile in mica_v2.HEADERS
+                profile in COLUMNS
                 and native
                 and native.property in mica_v2.DESCRIPTIONS
                 and (
@@ -122,7 +122,9 @@ def _ledger(result, context, signals, *, primary=None, extended=False):
                 template_id = "native-field-v1"
             elif native and type(native.value) is str:
                 match = parse_clause(raw, signals)
-            if extended and not mica_v2.valid_assignment(match):
+            if context.language_profile == "mica-v1" and not mica_v2.valid_claim(
+                match, extended=extended
+            ):
                 match = None
             if match:
                 disposition, kind, basis = "PARSED", match.kind, "Registered controlled clause"

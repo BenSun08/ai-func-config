@@ -21,13 +21,29 @@ def lamps(tmp_path_factory):
     return lamp_release(tmp_path_factory.mktemp("lamp-library"))
 
 
-def _trial(tmp_path, lamps, *, rear=False, latching=False, basis="assertion", two=True):
-    text = BASE + "\nWHEN A = TRUE THEN SET L = TRUE"
+def _trial(
+    tmp_path, lamps, *, rear=False, latching=False, basis="assertion", two=True, correction=None
+):
+    description = BASE
+    other = "WHEN B = TRUE THEN SET L = TRUE"
+    if correction:
+        other = "WHEN B = FALSE THEN SET L = FALSE"
+        description = BASE.replace("DIAL-A", "DIAL-B")
+        if correction != "combined":
+            description = (
+                "Tide step. While the gallery is awake advance through 0/2/5/0, "
+                "once per actuation.\nWhile asleep ignore it.\nSET mechanism = momentary"
+            )
+            if correction == "separate":
+                description += "\nSET binding = DIAL-B"
+    text = description + "\nWHEN A = TRUE THEN SET L = TRUE"
     if two:
-        text += "\nWHEN B = TRUE THEN SET L = TRUE"
+        text += "\n" + other
     if latching:
         text = text.replace("momentary", "latching")
     rows = [LOGIC | {"Control description": text}]
+    if correction == "another":
+        rows.append(LOGIC | {"Control description": "SET binding = DIAL-B"})
     if rear:
         rows.append(rows[0] | {"Location": "rear", "Component ID": "REAR"})
     docs = [scoped_trial(tmp_path)[0], workbook(tmp_path, "logic", *rows)]
@@ -54,6 +70,18 @@ def _trial(tmp_path, lamps, *, rear=False, latching=False, basis="assertion", tw
         "none": (),
         "over": (claim.assertion_id,) * 129,
     }
+    if correction:
+        [binding] = [a for a in raw.assertions if a.property == "binding"]
+        [native] = [
+            a
+            for a in raw.assertions
+            if a.property == "Control description" and block.block_id in a.source_block_ids
+        ]
+        refs.update(
+            binding=(binding.assertion_id,),
+            native=(native.assertion_id,),
+            both=(claim.assertion_id, block.block_id),
+        )
     domain = InputDomain(
         values={"A": (False, True), "B": (False, True)},
         valid_when=restriction if basis != "none" else None,
@@ -168,6 +196,79 @@ def test_effective_domain_binding_at_signature(site, db, tmp_path, lamps, review
     )
     assert not info["can_approve"] and not info["selections"]
     assert site.get("/orders/DRAFT")["current_approval"] is None
+
+
+@pytest.mark.parametrize(
+    ("form", "basis", "valid"),
+    [
+        ("separate", "assertion", True),
+        ("separate", "block", False),
+        ("separate", "native", False),
+        ("separate", "binding", False),
+        ("separate", "both", False),
+        ("combined", "assertion", False),
+        ("another", "assertion", True),
+        ("another", "block", True),
+    ],
+)
+def test_domain_after_an_independent_line_is_corrected(tmp_path, lamps, form, basis, valid):
+    from busconfig.validation import source_behavior
+    from tests.integration.test_connection_reviews import _fact_edit
+
+    docs, order = _trial(tmp_path, lamps, correction=form, basis=basis)
+    child = read(
+        lamps, *docs, prior_context=order.context, review=_fact_edit(order, "binding", "DIAL-A")
+    )
+    # A -> B under the restriction. A and NOT B cannot assign contrary outputs.
+    assert len([r for r in child.requirements if r.behavior]) == 2
+    findings = [i.code for i in source_behavior.findings(child)]
+    assert findings == ([] if valid else ["UNVERIFIED_BEHAVIOR"])
+    draft = run_pipeline(child, lamps)
+    assert bool(draft.plan.selections) is valid
+    checks = _candidate(draft).checks
+    if valid:
+        [joint] = [c for c in checks if c.method == "TRUTH_TABLE" and c.outcome == "PASS"]
+        assert set(joint.requirement_ids) == {
+            r.requirement_id for r in child.requirements if r.behavior
+        }
+    else:
+        assert any(c.reason == "UNVERIFIED_DOMAIN_EVIDENCE" for c in checks)
+
+
+@pytest.mark.parametrize("basis", ["assertion", "block"])
+def test_confirming_one_line_and_correcting_another_at_signature(site, db, tmp_path, lamps, basis):
+    docs, order = _trial(tmp_path, lamps, correction="separate", basis=basis, two=False)
+    _, initial = start_order(db, lamps, order)
+    for doc in docs:
+        assert site.runner.store.put(Path(doc.original_path).read_bytes()) == doc.byte_hash
+    current = site.get("/decisions/" + initial.decision_revision_id)
+    for key, value in (("mechanism", "momentary"), ("binding", "DIAL-A")):
+        [target] = [f for f in current["facts"] if f["property"] == key]
+        response = site.post(
+            "/orders/DRAFT/clarifications",
+            key,
+            dict(
+                kind="fact",
+                fact_id=target["fact_id"],
+                value=value,
+                expected_generation=current["input_generation"],
+                expected_decision_revision_id=current["decision_revision_id"],
+                basis="Individual bench observations",
+                reason="Verify the contact separately from the product binding",
+            ),
+        )
+        current = site.get("/decisions/" + response["decision_revision_id"])
+    assert current["input_generation"] == 2
+    assert {
+        f["property"]: f["value"] for f in current["facts"] if f["review_state"] == "CONFIRMED"
+    } == {"mechanism": "momentary", "binding": "DIAL-A"}
+    if basis == "assertion":
+        assert current["selections"] == {"F-LEVEL": "LEVEL-A.1"}
+        assert approve_request(site, current)["validation_hash"] == current["validation_hash"]
+        assert site.get("/orders/DRAFT")["current_approval"]
+    else:
+        assert not current["can_approve"] and not current["selections"]
+        assert site.get("/orders/DRAFT")["current_approval"] is None
 
 
 def test_only_cited_domains_add_a_worker_and_report_version(lamps, tmp_path, monkeypatch):

@@ -126,8 +126,11 @@ restrict simultaneous actions. Apply the same rule before filtering a
 truth table or event trace. Every explicit input domain citation must
 belong to the resolved device, even within one function. A corrected
 value that differs from the original disqualifies the corresponding
-assertion and its block. Corroborating an unchanged value preserves
-its support. The limit is 128 cited references. An invalid citation
+assertion, other projections of the same clause, the full-cell
+assertion and the block. A distinct, undisputed projected assertion
+on another line keeps its own support. Cite that assertion directly.
+An unresolved clause or an outstanding source conflict still blocks
+the shared cell. Corroborating an unchanged value preserves its support. The limit is 128 cited references. An invalid citation
 produces `UNKNOWN` with reason `UNVERIFIED_DOMAIN_EVIDENCE`. Correct
 the domain or the cited source before verifying behavior. A manual
 check of a clause within the disputed scope cannot validate the scope.

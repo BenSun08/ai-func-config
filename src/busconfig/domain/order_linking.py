@@ -17,6 +17,7 @@ from busconfig.domain.contracts import (
 from busconfig.domain.order_demands import build_demands
 from busconfig.domain.order_sources import (
     LABEL_FIELDS,
+    LINK_POLICY,
     NATIVE_FIELDS,
     NATIVE_ID,
     SIGNAL_PROPERTIES,
@@ -257,7 +258,7 @@ def _link_rows(order, observations, disputed):
     return canonical, links, issues
 
 
-def _signal_context(order, current, canonical):
+def _signal_context(order, current, canonical, facts):
     """Check description claims after entity links, keeping each signal on its own switch."""
     if order.context.language_profile != "mica-v1" or not any(
         d.layout_profile == f"mica-{d.role}-v2" for d in order.source_documents
@@ -271,6 +272,16 @@ def _signal_context(order, current, canonical):
     }
     if not assignments:
         return
+    # Resolve only the mode assertions named by the answer. The switch's
+    # own CAN declaration and dedicated fields still require native evidence.
+    reviewed_modes = {}
+    if order.context.link_policy == LINK_POLICY:
+        reviewed_modes = {
+            ref: fact.value
+            for fact in facts
+            if fact.property == "connection_mode" and fact.review_state == "CONFIRMED"
+            for ref in fact.assertion_ids
+        }
     signals = SIGNAL_PROPERTIES
     groups = defaultdict(list)
     for a in current:
@@ -280,11 +291,10 @@ def _signal_context(order, current, canonical):
         if not any(a.assertion_id in assignments for a in claims):
             continue
         modes = [a for a in claims if a.property == "connection_mode"]
-        if not any(a.property in signals for a in claims) and not any(
-            a.value == "CAN" for a in modes
-        ):
+        values = [reviewed_modes.get(a.assertion_id, a.value) for a in modes]
+        if not any(a.property in signals for a in claims) and "CAN" not in values:
             continue
-        if any(a.value == "HARDWIRED" for a in modes):
+        if "HARDWIRED" in values:
             code = "SOURCE_CONFLICT"
             question = "Resolve the CAN and hardwired descriptions of this component."
         elif not any(a.assertion_id not in assignments and a.value == "CAN" for a in modes):
@@ -379,7 +389,7 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
     facts, fact_issues = _resolve_facts(order, fact_claims, canonical)
     facts, fact_issues = apply_fact_answers(order, facts, fact_issues)
     issues.extend((*link_issues, *fact_issues))
-    issues.extend(_signal_context(order, current, canonical))
+    issues.extend(_signal_context(order, current, canonical, facts))
     functions = defaultdict(set)
     for obs in observations.values():
         if obs.function_id and obs.subject not in disputed:

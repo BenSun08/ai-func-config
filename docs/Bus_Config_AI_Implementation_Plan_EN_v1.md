@@ -450,8 +450,10 @@ corrections in the browser and legacy partial uploads before a first
 run. Include workbook part identity, merged authoring fields and native
 dates in the EG-06 recheck. Test chart sheets in place of data,
 conditional graphics, low contrast and date codes on text. Retain
-old inputs, decisions and receipts,
-run the affected regressions and obtain independent review before local
+old inputs, decisions and receipts. Exercise v1 and mixed description
+scope, placeholders, corrected signal declarations and the separate
+statements in one corrected cell. Recheck changed interpreter versions
+before both partial uploads and approval. Run the affected regressions and obtain independent review before local
 integration.
 
 ### T03. Spreadsheet ingestion with provenance

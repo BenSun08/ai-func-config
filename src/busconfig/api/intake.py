@@ -17,6 +17,7 @@ from busconfig.domain.contracts import (
     Nonblank,
     SourceDocument,
 )
+from busconfig.domain.order_sources import LINK_POLICY
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.xlsx_parser import PARSER_VERSION
 from busconfig.orders import native
@@ -248,10 +249,12 @@ def _store(runner, order, actor, key, command, parts):
             rebind=not parts,
         )
         full_upload = {p.role for p in parts} == set(documents)
-        if parts and not full_upload and "link_policy" not in existing.context:
-            if any(d.layout_profile == f"mica-{d.role}-v2" for d in existing.documents):
+        if parts and not full_upload and existing.context.get("link_policy") != LINK_POLICY:
+            if existing.context.get("link_policy") or any(
+                d.layout_profile == f"mica-{d.role}-v2" for d in existing.documents
+            ):
                 raise Conflict("WORKBOOK_READER_CHANGED")
-            # A v1 reset or connection may be in the role being replaced.
+            # A v1 condition or connection may be in the role being replaced.
             # Replay the original generation, including its reviews and aliases,
             # even before a draft exists. A new role can still introduce v2.
             inspect_documents(

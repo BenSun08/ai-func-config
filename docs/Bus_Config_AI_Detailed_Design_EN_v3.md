@@ -458,6 +458,14 @@ There is no global “pin table always wins” or “longest description wins”
 
 Keep orders and their baselines separate. Inheritance requires a linked baseline revision and an explicit change/inheritance policy. A historical reference column is not automatically an inherited baseline.
 
+A confirmed mode replaces the covered declarations for the same device.
+Keep the switch's native CAN definition as an independent requirement.
+Apply these checks on linked rows as well as a single row. A Mica
+scalar marked unknown stays unresolved even if a product carries
+that name. Preserve ambiguous continuations of descriptions for review
+in both workbook layouts. A partial upload cannot carry an affected
+interpretation forward into a new generation.
+
 ### 9.3 Independent requirement discovery
 
 Scan all relevant current-order logic cells and descriptions before consulting candidate behavior. Classify each source clause as a requirement, factual assertion, reference, explicit exclusion, or unresolved content. Track a ledger from each relevant source block to its extracted clauses or justified exclusion.
@@ -603,7 +611,9 @@ Bind explicit input-domain citations to the resolved device using its
 current, undisputed evidence. Apply that scope both to the comparison
 against a candidate and to independent checks between source actions.
 A contradictory correction retires the old value as supporting evidence.
-A confirmed repetition of the original value keeps its provenance.
+A corrected clause and its cell cannot support a restriction. A separate
+projected assertion from another undisputed clause in the same cell
+can still support it at that assertion's own span. A confirmed repetition of the original value keeps its provenance.
 
 For Boolean combinational cases, enumerate valid input combinations and compare required/forbidden outputs. Default domain limit: 12 Boolean inputs per local check, or 4,096 combinations before domain restrictions. Larger cases require an explicit alternative checker or manual verification; do not label a truncated enumeration exhaustive.
 

@@ -41,7 +41,7 @@ Drain still processes other work.
 The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
-link policy (`order-link-v2`), cited input domain policy (`domain-evidence-v1`),
+link policy (`order-link-v3`), cited input domain policy (`domain-evidence-v2`),
 workbook package policy and value parser (`xlsx-package-v5/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts

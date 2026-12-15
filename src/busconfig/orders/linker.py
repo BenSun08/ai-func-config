@@ -39,8 +39,9 @@ def replay_linked_order(data: bytes | str, aliases: AliasRegistry) -> LinkedOrde
         i.code == "UNVERIFIED_ORDER_SCOPE" or i not in linked.issues for i in scope_issues(linked)
     ):
         raise ValueError("The retained decision rows or order scope do not replay")
-    if any(d.layout_profile in mica_v2.HEADERS for d in linked.source_documents) and replay_issue(
-        linked
-    ):
+    if (
+        linked.context.language_profile == "mica-v1"
+        or any(d.layout_profile in mica_v2.HEADERS for d in linked.source_documents)
+    ) and replay_issue(linked):
         raise ValueError("The retained native ledger does not replay")
     return linked
