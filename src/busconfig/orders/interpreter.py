@@ -195,7 +195,7 @@ def _ledger(result, context, signals, *, primary=None, extended=False):
                 context.order_snapshot_id, profiles, result.source_blocks, primary, clauses, derived
             )
         )
-        issues = mica_v2.effective_frame_issues(context, derived, issues)
+        issues = mica_v2.effective_source_issues(context, (*primary.values(), *derived), issues)
     return clauses, derived, requirements, issues
 
 

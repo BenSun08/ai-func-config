@@ -1,5 +1,29 @@
 # Implementation decisions
 
+## Earlier gate audit · Current statements and scoped answers — 2026-12-16
+
+Use `order-link-v5` for [affected interpretations](contracts.md).
+The previous v4 reader could credit a statement to the function named
+in the text while assigning its associated facts to another device.
+It could also treat an incomplete signal as no connection evidence at
+all. Compare the two identities on the original row. Preserve both
+statements for the reviewer. Treat a signal property as evidence of
+a connection even when it cannot define a usable signal.
+
+Require the original message ID and a compatible frame. A dispute
+with an actual native value and a blocking problem can remain open
+while a related field is corrected. This permits sequential answers
+without inventing defaults or shortening the approval checklist.
+A confirmed missing scalar supersedes only its own native issue.
+Earlier versions keep their original interpretation and signature
+receipts. Reimport all required documents for a current decision.
+
+Two different explicit reset expressions can both be false for all
+inputs. Compare their truth sets directly within the existing bounds.
+For action triggers the same empty sets establish disjointness.
+The report already includes the new link policy whenever two resets
+are present, including a change to this comparison.
+
 ## Earlier gate audit · Visible and representable workbook inputs — 2026-12-16
 
 Keep the scalar reader ID `xlsx-values-v2` and change the package

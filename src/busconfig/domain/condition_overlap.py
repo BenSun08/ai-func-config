@@ -74,12 +74,17 @@ def _masks(partitions, rows):
 
 
 def compare_conditions(
-    left: Predicate | None, right: Predicate | None, domain: InputDomain | None = None
+    left: Predicate | None,
+    right: Predicate | None,
+    domain: InputDomain | None = None,
+    *,
+    reset: bool = False,
 ) -> Literal["EQUIVALENT", "OVERLAP", "DISJOINT", "UNKNOWN"]:
     """Compare triggers or explicit resets. Only a supplied domain proves partial overlap.
 
     Without a domain, equivalence and exclusion hold over all typed EQ partitions.
-    Neither proves physical reachability. A pair with no shared true row is disjoint.
+    Neither proves physical reachability. Triggers with no shared true row are
+    disjoint. Two reset predicates with the same empty truth set agree.
     Missing resets, event priority, delays and signal binding belong to the caller.
     """
     if left is None or right is None:
@@ -105,8 +110,8 @@ def compare_conditions(
     if not valid:
         return "UNKNOWN"
     a, b = truth(left) & valid, truth(right) & valid
+    if a == b and (a or reset):
+        return "EQUIVALENT"
     if not a & b:
         return "DISJOINT"
-    if a == b:
-        return "EQUIVALENT"
     return "OVERLAP" if domain is not None else "UNKNOWN"

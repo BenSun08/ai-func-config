@@ -17,10 +17,10 @@ from busconfig.domain.contracts import (
 from busconfig.domain.order_demands import build_demands
 from busconfig.domain.order_sources import (
     LABEL_FIELDS,
-    LINK_POLICY,
     NATIVE_FIELDS,
     NATIVE_ID,
     SIGNAL_PROPERTIES,
+    V4_OR_LATER,
     is_explicit_function_id,
     is_function_id,
     issue,
@@ -275,7 +275,7 @@ def _signal_context(order, current, canonical, facts):
     # Resolve only the mode assertions named by the answer. The switch's
     # own CAN declaration and dedicated fields still require native evidence.
     reviewed_modes = {}
-    if order.context.link_policy in {"order-link-v3", LINK_POLICY}:
+    if order.context.link_policy in {"order-link-v3", *V4_OR_LATER}:
         reviewed_modes = {
             ref: fact.value
             for fact in facts

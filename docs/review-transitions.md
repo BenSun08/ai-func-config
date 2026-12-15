@@ -62,7 +62,19 @@ For a frame correction, retain the original message ID. Check every
 native switch row covered by the fact. A correction that admits the
 ID resolves that row's width conflict. Reducing the width below the
 ID returns `INVALID_FACT` without advancing the generation. Missing
-signal fields and unrelated conflicts remain open.
+signal fields and unrelated conflicts remain open. With v5 links,
+make corrections one at a time. When the native fields are present,
+correct the frame or another disputed property first. An original
+width problem can stay open during another edit. An answer that
+introduces or confirms an invalid frame is rejected. Resolve all
+remaining issues before approval.
+
+A confirmed mechanism or current connection can settle its own missing
+field. An explicit hardwired answer can settle an unknown switch mode
+without signal data. Neither operation supplies a missing CAN message ID
+or a dedicated signal field. Only the original cell and assertions
+covered by the answer are eligible. Earlier input records and problem
+lists are immutable.
 
 A current exclusion can contradict a positive answer even when it
 has insufficient coverage to exclude the function unaided. For Mica,

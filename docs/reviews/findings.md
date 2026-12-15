@@ -245,6 +245,23 @@ Verdict CHANGES_REQUESTED.
 See the [author's checks](../progress.md#eg-01-f0104--current-facts-and-corrected-frames).
 Review the complete feature again before integration.
 
+### EG-01 · Scoped claims and corrections on 3c92b41
+
+The independent `a8ca331..3c92b41` review reproduced four defects
+through the real service and one in predicate comparison. These are synthetic orders and isolated
+database records. Verdict CHANGES_REQUESTED.
+
+| ID | Trigger, location and impact | Correction and regression |
+| --- | --- | --- |
+| G01 P1 | `domain/order_sources.py:166–171` and `order_demands.py:358–377` omitted v1 network, format, signal and decoding declarations unless another trigger selected the newer policy. A signed exclusion and an untrue manual negative both reached signatures. Indenting the text changed the result. | Use current signal statements with or without a message ID, and test signed and manual negatives in `test_scoped_claims.py`. |
+| G02 P1 | `domain/order_demands.py:162–164,235–257` used an explicit F-LEVEL demand on an excluded F-TAG row without its latching requirement. The service signed LEVEL-A.1 despite the incompatible association, with and without a v2 document. | Identify contradictions from the original label and assertion, then preserve the evidence for each owner. Check English and Chinese declarations, exclusions and a mixed-layout order. |
+| G03 P2 | `orders/mica_v2.py:330–347` rejected a valid frame correction for 0x800 while another signal field was disputed. Correcting the other field first also returned 409. | Verify the message and corrected frame. Keep unrelated native disputes open. `test_signal_edits.py` checks both orders of HTTP answers, signatures and negative controls. |
+| G04 P2 | `orders/mica_v2.py:382–392,431–436` retained a missing-field issue after the service recorded a valid hardwired or mechanism answer. The new decision could never be signed. | Resolve the issue by original cell and answer. Check both switches and current connections, another missing field, legacy replay and service approval in `test_missing_fields_review.py`. |
+| G05 P3 | `domain/condition_overlap.py:108–111` and `validation/source_behavior.py:52` reported UNVERIFIED_BEHAVIOR for two differently written reset conditions that were both false on every Boolean input. | Compare the two explicit reset truth sets for equality. Keep non-overlapping triggers disjoint, and keep unsupported comparisons open. Exercise true differences, Boolean versus numeric zero and contrary actions in `test_source_behavior.py`. |
+
+See [the verification record](../progress.md#eg-01-g0105--scoped-claims-and-corrections).
+Require a new cumulative review before integration.
+
 ### EG-06 · Visibility, worksheet inventory and native formulas
 
 Independent inspection of `8935b72..02c58ab` found new defects before

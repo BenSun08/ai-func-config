@@ -55,7 +55,9 @@ Clarify the source and revalidate the order. Separate manual passes for
 the two clauses leave this check in force. The same reset comparison
 applies to identical and equivalent triggers. For example,
 `BUTTON = FALSE` and `NOT(BUTTON = TRUE)` are equivalent on Boolean
-inputs. Numeric zero does not establish the same fact.
+inputs. Numeric zero does not establish the same fact. Two explicit
+reset predicates that are false on every supported input are equivalent.
+Two actions that never trigger together remain independent.
 
 The check has a budget of 256 pairs per order. Each comparison admits
 128 predicate nodes, depth 12, up to 12 Boolean signals and 4,096 rows.
@@ -317,13 +319,23 @@ message identifier. A confirmed mode supersedes only the declarations
 covered by the answer. For example, confirming `EXTENDED` for an
 original `0x800` can resolve that row's frame width conflict. The
 original ID, frame cell and prior decision remain available. The
-same correction cannot remove a different row's conflict. A switch
+same correction cannot remove a different row's conflict. On v5
+the reviewer can correct a native frame and a disputed network,
+signal, decoding or mode in either order. The original width issue
+stays open until corrected. All open disputes still block approval. A switch
 that needs CAN still needs its own
 native declaration and all dedicated signal cells. A switch with current CAN or hardwired evidence
 cannot be signed away as absent. A signed negative for that device
 yields `UNDETERMINED` with `SOURCE_CONFLICT`. Investigate the switch
 row and the fitment record together. Planned use and old connections
 cannot settle the question.
+
+In `mica-logic-v1`, keep the explicit function declaration and its
+Item on the same row. For example, `Route tag` identifies F-TAG.
+Adding `FUNCTION F-LEVEL REQUIRED` on that row conflicts with this
+identity. A separate shelf-light row cannot reconcile them. Current
+signal details in a description can also contradict an exclusion,
+even when they do not form a complete signal.
 
 ### Reproduce a review with Pebble
 

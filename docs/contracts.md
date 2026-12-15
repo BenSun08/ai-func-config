@@ -1063,10 +1063,17 @@ define which cells supply current facts and which require clarification.
 Restore replays source blockers as well as clause and assertion identities.
 
 The optional `OrderContext.link_policy` field is absent on earlier
-receipts. A new order uses `order-link-v4` for multiple explicit
+receipts. A new order uses `order-link-v5` for multiple explicit
 behavior resets and for the following Mica inputs.
 
-- Any extended sheet, connection mode or communication ID assertion.
+- Any extended sheet, explicit demand or signal declaration. Include
+  the connection mode, message ID, network, frame format, signal and
+  decoding. Test these fields independently of indentation or the
+  presence of a message ID.
+- A v1 explicit demand must agree with the function on the same
+  original logic row. Where a label or reviewed alias names a
+  different owner, keep the exact row and statement evidence on
+  both catalog assessments. Do not reassign the other facts.
 - A current v1 Control description with multiple nonblank lines
   and either an indented continuation or an unresolved clause
   followed by further nonblank text. A final unparsed line still blocks
@@ -1079,7 +1086,7 @@ behavior resets and for the following Mica inputs.
   Check the original label cell. A similarly named property in prose
   cannot assign ownership.
 
-Earlier `order-link-v2` and `order-link-v3` snapshots remain readable. The immutable
+Earlier v2, v3 and v4 link snapshots remain readable. The immutable
 input snapshot binds the version. Direct validation returns a blocking
 `SOURCE_REPLAY_MISMATCH` on a retired link ledger. The historical
 decision and its bound report still describe the original reading.
@@ -1204,7 +1211,7 @@ The latter compares the recorded validation version with the running
 whole-order validator. `report_version(order)` binds the order, typed
 candidate, finite behavior and connected trace implementations. For two
 or more typed source actions it also binds `source-actions-v2`. For
-a versioned link ledger append `order-link-v4` after any action
+a versioned link ledger append `order-link-v5` after any action
 component. Derive the required policy from the retained evidence
 as specified above, including when a retired receipt omitted it.
 For orders with a typed behavior and explicit input domain citations,

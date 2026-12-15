@@ -9,7 +9,13 @@ from busconfig.domain.contracts import (
     ResidualDemand,
     ValueState,
 )
-from busconfig.domain.order_sources import LABEL_FIELDS, LINK_POLICY, SIGNAL_PROPERTIES, issue
+from busconfig.domain.order_sources import (
+    LABEL_FIELDS,
+    LINK_POLICY,
+    SIGNAL_PROPERTIES,
+    V4_OR_LATER,
+    issue,
+)
 from busconfig.domain.serialization import canonical_json
 
 
@@ -164,7 +170,7 @@ def _uncatalogued_rows(order, native, canonical, functions, catalog, residual, i
             continue
         # Old snapshots used only the explicit Function ID. The current
         # policy includes label-based owners and rows without an assignment.
-        if order.context.link_policy != LINK_POLICY and not (
+        if order.context.link_policy not in V4_OR_LATER and not (
             a.property == "Function ID"
             and a.value_state == ValueState.KNOWN
             and function == a.value
@@ -231,6 +237,7 @@ def build_demands(
     available = {snapshot.snapshot_id for snapshot in order.context.baselines}
     baselines, residual = set(), []
     claims = defaultdict(list)
+    conflicts = defaultdict(set)
     functions = {instance.instance_id: instance.function_id for instance in instances}
     for clause in order.clauses:
         subject = canonical.get(clause.subject_id, clause.subject_id)
@@ -252,6 +259,21 @@ def build_demands(
         if clause.disposition == "UNRESOLVED":
             code = "UNPARSED_REQUIREMENT"
         elif clause.requirement_id or clause.kind == "DEMAND":
+            # In the original layout an explicit FUNCTION clause must
+            # agree with a reviewed label, just as it must with a dedicated
+            # Function ID on the extended sheet. Keep both sources visible.
+            row = observations.get(clause.subject_id)
+            if (
+                order.context.language_profile == "mica-v1"
+                and order.context.link_policy == LINK_POLICY
+                and clause.function_id
+                and row
+                and row.profile == "mica-logic-v1"
+                and row.function_id
+                and row.function_id != clause.function_id
+            ):
+                for disputed in (row.function_id, clause.function_id):
+                    conflicts[disputed].update((*row.evidence, *evidence))
             if function in catalog:
                 claims[function].append(DemandClaim(subject, evidence, bool(clause.requirement_id)))
                 continue
@@ -348,7 +370,6 @@ def build_demands(
         and i.resolution_target not in fact_ids
         and i.resolution_target in functions
     }
-    conflicts = defaultdict(set)
     for fact in facts:
         if fact.value_state != ValueState.CONFLICT:
             continue

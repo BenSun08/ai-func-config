@@ -49,7 +49,7 @@ def _verdict(left, right, domain, valid):
         return "UNVERIFIED_BEHAVIOR" if shared == "UNKNOWN" else "SOURCE_CONFLICT"
     # Two explicit reset predicates may differ without proving a simultaneous
     # contrary output. Never infer a missing reset or an event priority.
-    if compare_conditions(left.reset, right.reset, domain) != "EQUIVALENT":
+    if compare_conditions(left.reset, right.reset, domain, reset=True) != "EQUIVALENT":
         return "UNVERIFIED_BEHAVIOR"
     return None
 

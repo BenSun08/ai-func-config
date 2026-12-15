@@ -34,7 +34,8 @@ NATIVE_FIELDS = frozenset(
     }
 )
 LABEL_FIELDS = ("Item", "Device", "Component")
-LINK_POLICY = "order-link-v4"
+LINK_POLICY = "order-link-v5"
+V4_OR_LATER = frozenset({"order-link-v4", LINK_POLICY})
 SIGNAL_PROPERTIES = frozenset({"network", "frame_format", "signal", "decoding", "communication_id"})
 
 
@@ -167,7 +168,11 @@ def link_policy(order, registry=None):
             _scoped_descriptions(order)
             or _placeholder_claim(order)
             or _unassigned_observations(order, registry)
-            or any(a.property in {"connection_mode", "communication_id"} for a in order.assertions)
+            or any(c.function_id for c in order.clauses if c.kind == "DEMAND")
+            or any(
+                a.property == "connection_mode" or a.property in SIGNAL_PROPERTIES
+                for a in order.assertions
+            )
         ):
             return LINK_POLICY
     return None

@@ -505,6 +505,10 @@ the effective reviewed values as well as to controlled descriptions.
 A correction to a frame format must still admit the original message
 ID. Reconcile the width finding against every native row cited by
 the correction. Preserve original cells and unrelated issues.
+Apply current signal evidence to exclusions even without a message ID.
+An explicit demand must agree with the reviewed owner of its source
+row. Independent facts on the same device can be corrected separately.
+A missing scalar is settled only by an answer for its own source.
 An endpoint group or message ID must come from the original cells.
 Hidden columns and values under a hidden scope heading cannot
 authorize decisions.

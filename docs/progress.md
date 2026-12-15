@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Recheck EG-01 F01–04 and EG-06 W19–22 independently. Joint gate pending. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Recheck EG-01 G01–05 independently. Repair EG-06 W23–26 before the joint gate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -1535,6 +1535,120 @@ uv run --offline --frozen pytest tests/integration/test_graphic_visibility.py -q
 
 Next obtain a fresh EG-06 review, reconcile EG-01 and verify the
 combined application before registering the experiment.
+
+### EG-01 G01–05 · Scoped claims and corrections
+
+2026-12-16. The [independent review](reviews/findings.md#eg-01--scoped-claims-and-corrections-on-3c92b41)
+of `a8ca331..3c92b41` requested changes. The reviewer reported 189
+focused, 600 related and three browser passes, plus eight positive
+controls. Of 25 exploratory cases, 14 failed their initial expectations.
+Twelve concerned G01–04 and one G05. The remaining probe tried to
+substitute a manual answer for absent native decoding. Rejection with
+409 conforms to the signal contract. Keep that negative control. Four
+synthetic decisions were signed in spite of current conflicting evidence.
+
+I used two disposable archives, the first from `3c92b41` and the
+second from `7bc2090` with the scoped changes applied. The commands
+below use the root interpreter, the archive on PYTHONPATH and the
+marked loopback PostgreSQL instance with a schema per service case.
+
+```sh
+cd "$work/eg01-g-source"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_scoped_claims.py -k 'not prevents_an_approval'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_signal_edits.py -k 'not two_reviews'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_signal_edits.py -k 'three_disagreements'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_signal_edits.py tests/integration/test_scoped_claims.py tests/integration/test_link_policy_intake.py
+$p -Bu "$work/eg01-g-cross.py"
+
+cd "$work/eg01-g-with-v7"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_missing_fields_review.py -k 'not offered'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_missing_fields_review.py -k 'offered'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_signal_edits.py -k 'native_width_problem'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_signal_edits.py -k 'not two_reviews'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_scoped_claims.py tests/integration/test_signal_edits.py -k 'two_reviews or adding_a_native_switch'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/unit/test_source_behavior.py -k 'empty_reset_sets'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/unit/test_condition_overlap.py tests/unit/test_source_behavior.py tests/unit/test_behavior.py tests/unit/test_order_validation.py
+```
+
+- Scope probes went from 10 failures and 12 passes to 22 passes.
+  Reproduced four failed frame edits and a separate three-dispute
+  failure. All nine passed after fixing the pending field checks.
+  The first combined service and interpreter run passed 55 cases.
+- A separate diagnostic ran the real previous worker and the new
+  worker with the same workbook policy. All ten upgrade cases passed.
+  Check three affected sources at draft, signed and uploaded-only
+  stages, plus one draft with network details. Read the original
+  receipt, require full reimport and confirm the new blocked revision.
+- One missing-field test initially used an invalid field name. After
+  correcting the fixture all three edits still left their original
+  gaps open. All three then passed, followed by nine expanded controls
+  and two actual approvals through the service.
+- The reverse edit order reproduced eight failures. Require the exact
+  retained width issue or an independently blocked native disagreement.
+  This preserves the message ID bound and still rejects a confirmed
+  STANDARD answer for 0x800. All 17 interpreter controls and five
+  service cases passed, including the mixed-layout owner dispute.
+- One of four reset cases failed before the comparison fix. All four
+  and all 131 related cases passed afterwards.
+
+The first linked-worktree run passed 193 focused and 260 related
+cases, including Chrome. After the additional edit-order, mixed
+layout and reset cases I compared all 16 implementation and test
+files against the combined archive and repeated the affected checks.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest \
+  tests/integration/test_missing_fields_review.py \
+  tests/integration/test_scoped_claims.py \
+  tests/integration/test_signal_edits.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_connection_reviews.py \
+  tests/integration/test_effective_signal_review.py \
+  tests/integration/test_frame_review.py \
+  tests/integration/test_description_scope.py \
+  tests/integration/test_binding_placeholders.py \
+  tests/integration/test_retired_review.py \
+  tests/integration/test_native_assignments.py -q --tb=short
+uv run --offline --frozen pytest \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_source_behavior.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_review_values.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_source_behavior_http.py \
+  tests/integration/test_review_http.py \
+  tests/integration/test_review_evidence.py \
+  tests/integration/test_resume_clarification.py \
+  tests/integration/test_worker_versions.py \
+  tests/browser/test_native_profiles_ui.py \
+  tests/browser/test_position_review.py \
+  tests/browser/test_review_eligibility.py -q --tb=short
+uv run --offline --frozen pytest \
+  tests/unit/test_condition_overlap.py \
+  tests/unit/test_source_behavior.py \
+  tests/unit/test_behavior.py \
+  tests/unit/test_order_validation.py \
+  tests/integration/test_scoped_claims.py \
+  tests/integration/test_signal_edits.py \
+  tests/integration/test_frame_review.py \
+  tests/integration/test_connection_reviews.py \
+  tests/integration/test_effective_signal_review.py \
+  tests/integration/test_source_behavior_http.py -q --tb=short
+```
+
+All 233 final cases passed in 856.08 seconds. Lint, formatting on
+277 files and the diff check passed. Local disposition for G01–05
+is FIXED_AND_VERIFIED. Independent acceptance remains pending.
+
+Next obtain a fresh cumulative EG-01 review. Resolve the workbook
+review and verify the complete prerequisite branch before integration.
+The release experiment remains unregistered.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

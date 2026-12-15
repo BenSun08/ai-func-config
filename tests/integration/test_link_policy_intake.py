@@ -94,7 +94,16 @@ def _import(site, release, tmp_path, extra, monkeypatch):
     return docs, receipt
 
 
-@pytest.mark.parametrize("extra", [_RESETS, _MODE, "\nSET communication_id = CAN_52"])
+@pytest.mark.parametrize(
+    "extra",
+    [
+        _RESETS,
+        _MODE,
+        "\nSET communication_id = CAN_52",
+        "\nSET network = SAND",
+        "\nFUNCTION F-TAG REQUIRED",
+    ],
+)
 def test_retired_v1_needs_all_roles_before_the_first_run(
     site, release, tmp_path, monkeypatch, extra
 ):

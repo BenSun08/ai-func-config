@@ -281,3 +281,28 @@ def test_only_corroborated_original_claims_can_supply_a_domain(tmp_path, replace
         [result] = findings(updated)
         assert result.code == "UNVERIFIED_BEHAVIOR"
         assert not set(result.evidence_ids).intersection(fact.assertion_ids)
+
+
+@pytest.mark.parametrize(
+    ("reset", "expected"),
+    [
+        ("ALL(B = TRUE, B = FALSE)", []),
+        ("NOT(ANY(B = TRUE, B = FALSE))", []),
+        ("B = FALSE", ["UNVERIFIED_BEHAVIOR"]),
+        ("B = 0", ["UNVERIFIED_BEHAVIOR"]),
+    ],
+)
+def test_two_empty_reset_sets_agree_without_inventing_a_shared_trigger(tmp_path, reset, expected):
+    never = "ALL(B = TRUE, B = FALSE)"
+    order = native(
+        tmp_path,
+        statement(A, "L = TRUE RESET WHEN " + never),
+        statement(DOUBLE, "L = TRUE RESET WHEN " + reset),
+    )
+    assert [i.code for i in run(order)] == expected
+    mutually_inactive = native(
+        tmp_path,
+        statement(never, "L = TRUE"),
+        statement("NOT(ANY(B = TRUE, B = FALSE))", "L = FALSE"),
+    )
+    assert not run(mutually_inactive)

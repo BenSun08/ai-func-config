@@ -463,6 +463,9 @@ before both partial uploads and approval. Exercise label-only ownership,
 unassigned current facts, corrected frame width and reserved values
 inside conditions, actions, resets and structured operands. Include
 a retained human answer as the sole reason for upgrading a ledger.
+Cross-check native owners with explicit demands and partial signal
+details with negative fitment. Resolve independent signal conflicts in
+successive revisions and verify missing-field corrections by cell.
 Reproduce catalog assignment after an unbound upload. Run the affected
 regressions and obtain independent review before local integration.
 

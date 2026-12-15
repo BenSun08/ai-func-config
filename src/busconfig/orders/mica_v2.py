@@ -10,7 +10,9 @@ from busconfig.domain.order_sources import (
     LINK_POLICY,
     NATIVE_ID,
     SIGNAL_PROPERTIES,
+    V4_OR_LATER,
     issue,
+    order_id,
     placeholder,
 )
 from busconfig.orders.templates import Match
@@ -273,18 +275,44 @@ def _width_conflict(snapshot, rocker, frame_format):
     )
 
 
-def effective_frame_issues(context, assertions, issues):
-    """Recheck only the native cell pairs covered by a frame correction."""
+def _answered_gaps(context, assertions):
+    """Close only the gap at the exact original cell behind a supported answer."""
+    from busconfig.domain.reviews import MISSING_MICA
+
+    edits = {ref: e for e in context.review.facts for ref in e.assertion_ids}
+    for claim in assertions:
+        answer = edits.get(claim.assertion_id)
+        if not answer or claim.value_state != ValueState.MISSING:
+            continue
+        if claim.property == "connection_mode":
+            # CAN still needs its own message identifier and dedicated fields.
+            if answer.property != "connection_mode" or answer.value != "HARDWIRED":
+                continue
+            code = "CONNECTION_MODE_UNKNOWN"
+        elif MISSING_MICA.get(claim.property) == answer.property:
+            code = "MISSING_ORDER_FIELD"
+        else:
+            continue
+        yield order_id(
+            code, context.order_snapshot_id, claim.subject_id, sorted(set(claim.source_block_ids))
+        )
+
+
+def effective_source_issues(context, assertions, issues):
+    """Recheck the native fields covered by each correction."""
     # Fresh imports pin their policy in resolve_links. Do not change the
     # original source findings before that point or on a historical replay.
     if (
         not issues
         or not context
         or context.language_profile != "mica-v1"
-        or context.link_policy != LINK_POLICY
+        or context.link_policy not in V4_OR_LATER
         or not context.review
     ):
         return issues
+    if context.link_policy == LINK_POLICY:
+        settled = set(_answered_gaps(context, assertions))
+        issues = tuple(i for i in issues if i.issue_id not in settled)
     formats = {
         ref: edit.value
         for edit in context.review.facts
@@ -310,6 +338,62 @@ def effective_frame_issues(context, assertions, issues):
     return tuple(i for i in issues if i.issue_id not in resolved)
 
 
+def _open_width_claims(order, native, conflicts):
+    """Locate the dedicated format cells that still have a blocking width finding."""
+    active = {issue.issue_id for issue in conflicts}
+    frames = {a.subject_id: a for a in order.assertions if a.property == "communication_id"}
+    for claim in order.assertions:
+        if (
+            claim.property == "frame_format"
+            and claim.assertion_id in native
+            and claim.value == "STANDARD"
+            and (frame := frames.get(claim.subject_id))
+            and _width_conflict(order.order_snapshot_id, frame, claim).issue_id in active
+        ):
+            yield claim.assertion_id
+
+
+def _disputed_signal_fields(order):
+    """Keep independent disagreements open while a different field is reviewed."""
+    pending = defaultdict(set)
+    if order.context.link_policy != LINK_POLICY:
+        return pending
+    conflicts = [
+        i for i in order.issues if i.code == "SOURCE_CONFLICT" and i.severity == "BLOCKING"
+    ]
+    if not conflicts:
+        return pending
+    blocked = {i.resolution_target for i in conflicts}
+    # Generic SET statements cannot stand in for missing native data.
+    native = {
+        ref
+        for clause in order.clauses
+        if clause.template_id
+        in {
+            "mica.can.2",
+            "mica.network.2",
+            "mica.signal.2",
+            "mica.decoding.2",
+            "mica.frame_format.2",
+        }
+        for ref in clause.assertion_ids
+    }
+    widths = set(_open_width_claims(order, native, conflicts))
+    for fact in order.facts:
+        if fact.review_state == "CONFIRMED" or native.isdisjoint(fact.assertion_ids):
+            continue
+        if fact.property == "frame_format" and not widths.isdisjoint(fact.assertion_ids):
+            pending[fact.subject_id].add("frame_format")
+        if (
+            fact.value_state == ValueState.CONFLICT
+            and fact.fact_id in blocked
+            and fact.property
+            in {"connection_mode", "network", "signal", "decoding", "frame_format"}
+        ):
+            pending[fact.subject_id].add(fact.property)
+    return pending
+
+
 def check_review(order):
     """Validate the resolved facts on each affected device without joining signals."""
     state = order.context.review
@@ -333,16 +417,21 @@ def check_review(order):
             fact.property == "connection_mode" or fact.property in SIGNAL_PROPERTIES
         ):
             signals[fact.subject_id][fact.property] = fact.value
+    pending = _disputed_signal_fields(order)
     for subject in affected:
         values = signals[subject]
+        disputed = pending[subject]
         if values == {"connection_mode": "HARDWIRED"}:
             continue
         # A message ID is native-only. A reviewed mode cannot create a bus,
         # supply an absent switch row or import another switch's fields.
         if (
-            values.get("connection_mode") != "CAN"
-            or not all(values.get(k) for k in SIGNAL_PROPERTIES)
-            or not _fits_frame(values.get("communication_id"), values.get("frame_format"))
+            (values.get("connection_mode") != "CAN" and "connection_mode" not in disputed)
+            or not all(values.get(k) or k in disputed for k in SIGNAL_PROPERTIES)
+            or not _fits_frame(
+                values.get("communication_id"),
+                "EXTENDED" if "frame_format" in disputed else values.get("frame_format"),
+            )
         ):
             raise InvalidReviewedFact("Incomplete or inconsistent reviewed signal")
 

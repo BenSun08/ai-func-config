@@ -23,7 +23,7 @@ def resolve_links(order: OrderInterpretation, aliases: AliasRegistry) -> LinkedO
         )
         order = order.model_copy(update={"context": retained["context"]})
     # A clarification can relink the parent's source issues without reparsing.
-    issues = mica_v2.effective_frame_issues(order.context, order.assertions, order.issues)
+    issues = mica_v2.effective_source_issues(order.context, order.assertions, order.issues)
     linked = LinkedOrder(
         **retained,
         registry=aliases,
