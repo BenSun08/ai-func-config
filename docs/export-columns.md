@@ -129,6 +129,10 @@ sheet shares a continuation. The short preview is outside that sequence.
 Then, if the value begins with `~J~`, remove those three characters and
 decode the remaining JSON string once. This reversible representation
 preserves empty strings, XML controls, Excel escapes and literal markers.
+It also preserves dense multiline text. When there are at least 15 line
+breaks and at least one per eight characters, JSON escapes keep blank
+lines from consuming thousands of worksheet rows. Read a `\n` in that
+JSON string as a line break only when decoding the complete value.
 
 ## Compare two saved examples
 

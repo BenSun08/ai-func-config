@@ -127,3 +127,67 @@ def test_unmapped_residual_keeps_issue_links_without_borrowing_an_owner(
     keys = {i["issue_key"] for i in affected}
     assert set(entry["issue_keys"].split()) == keys
     assert all(keys.isdisjoint((r["issue_keys"] or "").split()) for r in rows)
+
+
+def test_large_multiline_review_and_signature_reopen_after_download(
+    site, release, review_bundle, tmp_path
+):
+    import re
+
+    from busconfig.export.worker import ExportWorker
+    from tests.integration.test_export_worker import job_for
+    from tests.integration.test_workbook_export import read_tables
+
+    initial = start(site, release, review_bundle)
+    note = "=核实" + "\n" * 29990 + "记录末尾"
+    signature = "确认\n" * 7200 + "@尾行"
+    change = site.request(
+        "PUT",
+        "/orders/TRIAL/functions/F-TAG/selection",
+        key="long",
+        json=dict(
+            expected_decision_revision_id=initial["decision_revision_id"],
+            config_revision_id="INK.2",
+            reason=note,
+        ),
+    )
+    identity = change["decision_revision_id"]
+    url = "/decisions/" + identity
+    info = site.get(url)
+    site.post(
+        url + "/approvals",
+        "sign",
+        dict(
+            expected_generation=info["input_generation"],
+            payload_hash=info["payload_hash"],
+            validation_hash=info["validation_hash"],
+            reason=signature,
+        ),
+    )
+    path = job_for(site, info, kind="APPROVED")
+    repo = site.runner.repo
+    result = ExportWorker(repo, site.runner.store).run_once()
+    assert result.status == "READY"
+    file = tmp_path / "下载.xlsx"
+    response = site.client.get(path + "?download=true", headers=site.headers(role="viewer"))
+    assert response.status_code == 200
+    file.write_bytes(response.content)
+    rows, proof, _, _, metadata = read_tables(file, "APPROVED", repo.revision(identity))
+    parts = [r for r in proof if r["entry_kind"] == "TEXT"]
+    assert 0 < len(parts) < 700
+
+    def recover(value):
+        key = re.search(r"\[(T-\d+)\]$", value)[1]
+        group = [r for r in parts if r["record_id"] == key]
+        assert [r["part"] for r in group] == list(range(1, group[0]["parts"] + 1))
+        encoded = "".join(r["excerpt"] for r in group)
+        assert encoded.startswith("~J~")
+        return json.loads(encoded[3:])
+
+    assert [recover(row["review_reason"]) for row in rows if row["function_id"] == "F-TAG"] == [
+        note
+    ] * 3
+    assert recover(next(p["reason"] for p in proof if p["entry_kind"] == "HUMAN")) == note
+    values = {r["key"]: r["value"] for r in metadata}
+    assert recover(values["reason"]) == note
+    assert recover(values["approval_reason"]) == signature

@@ -1000,3 +1000,20 @@ validator tuple. PostgreSQL-backed HTTP tests for each component
 verified a blocked older page, current report regeneration and exact
 signed receipt replay. The earlier application and model artifacts
 still reproduce.
+
+### T14-P1 · Reopened as P2 · FIXED_AND_VERIFIED
+
+On e1486c7 the independent reviewer confirmed that removing repeated
+values within one column still left 42,017 TEXT rows for six distinct
+legal notes. Each input was below 64 KiB. The default 180 s lease expired
+during normal generation in `export/text.py` and `export/worker.py`.
+After 202.29 s the worker correctly refused late publication. The user
+saw no file, a missing manifest and HTTP 409. The next claim was possible.
+
+Dense line breaks now use the existing reversible JSON text encoding.
+The unchanged six-note probe on 86131a8 with the text repair produced
+1,565 continuation rows. The first attempt finished in 31.38 s, with a
+200 response, the original 20 notes across four fields, exact selections
+and a verified pinned receipt. The regression suite checks row growth,
+field isolation, the default worker, literal strings and full recovery.
+These local measurements cannot bound time for arbitrary sized orders.

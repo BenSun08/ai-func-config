@@ -2455,6 +2455,34 @@ uv run --offline --frozen python -m scripts.check_artifacts
 Both artifact suites reproduced. Next verify bounded history reads and
 the additional export edge cases identified on the re-review of e1486c7.
 
+### T14-P1 · Multiple distinct dense notes
+
+A second independent pass on e1486c7 verified T14-R01–08, 36 test
+cases, 20 native orders, seven workbook XML structures and corruption
+controls. It requested changes for R09 and a multi-note lease failure.
+See [the findings](reviews/findings.md). Initial same-field de-duplication
+was insufficient across distinct fields. Use reversible JSON for dense
+line breaks without extending the lease or changing accepted input sizes.
+
+```sh
+uv run --offline --frozen pytest tests/unit/test_export_text.py -q  # 1 failed, 1 passed before, 2 passed after
+uv run --offline --frozen pytest tests/integration/test_workbook_explanations.py -k large_multiline -q --tb=short --durations=2  # 1 passed, 42.36 s
+uv run --offline --frozen pytest tests/unit/test_export_text.py tests/integration/test_workbook_explanations.py tests/integration/test_workbook_integrity.py tests/integration/test_workbook_export.py tests/acceptance/test_workbook_examples.py -q --tb=short  # 55 passed, 560.01 s
+```
+
+On an isolated 86131a8 archive with only the text fix, repeated the
+reviewer's `python -B probe_multi_verify.py` using the same six HTTP
+requests. On M40-r1 clarify F-TAG, F-BEACON and F-LEVEL as absent,
+confirm SEND.1 and PULSE.1, then approve. Give each command 31,500
+newlines and `核实 ` followed by the function ID or `approval`. Each
+body used 63,127–63,249 bytes. Instead of expiring at 202.29 s the first
+default worker attempt completed in 31.38 s (25.57 s CPU, process peak
+165.7 MiB). A viewer downloaded 234,905 bytes. Compared SHA-256,
+independently reassembled every reason from 1,565 TEXT rows and verified
+the signed receipt against PostgreSQL. The saved approved and draft
+examples have 4,025 and 4,040 text cells respectively and no dense values.
+Next finish R09 and M3-I05, then repeat both fixed-candidate reviews.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

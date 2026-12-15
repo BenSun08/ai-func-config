@@ -15,7 +15,12 @@ _START = 0x10000
 
 
 def encode(text):
-    if not text or _UNSAFE.search(text):
+    # At least 15 breaks already exceed a display cell. With short
+    # lines the height limit would multiply rows across the whole sheet.
+    # The same reversible JSON encoding preserves every line break.
+    breaks = text.count("\n")
+    dense = breaks >= 15 and breaks * 8 >= len(text)
+    if not text or dense or _UNSAFE.search(text):
         value = json.dumps(text, ensure_ascii=False)
         for char in ("_", "\ufffe", "\uffff"):
             value = value.replace(char, f"\\u{ord(char):04x}")
