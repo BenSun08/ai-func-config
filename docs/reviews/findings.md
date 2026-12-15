@@ -1139,7 +1139,7 @@ changed references and subjects, applicability, reason, scope,
 typed operands and counterexample, an extra PASS, three attached
 reports, a disabled approval form and the link to re-evaluate.
 Separate signed and displayed reports still preserve valid reprints.
-R11 and R12 await independent review on the same final tree.
+The next review considered R11 and R12 on the same tree.
 
 ### T14 and M3 · Fixed candidate 802126a
 
@@ -1150,7 +1150,10 @@ R12 examples passed, including a valid `5211f00` approval, original
 downloads, later valid historical reprints and four manual comparisons
 spanning two instances. The independent M3 reviewer verified the
 204-file change from `ee40219`, 21 PostgreSQL integration and four
-browser cases plus an additional multi-process walkthrough. For the joint M40
+browser cases. Their independent walkthrough recreated the HTTP service,
+repository and worker, using a separate Chromium process. The integrator
+also exercised a separate installed API and CLI worker and read old
+production-format receipts across builds. For the joint M40
 selection the reviewer checked all four business sheets and 18 validation
 rows independently. The reviewers confirmed the following remaining
 read-side defects. No incorrect signature or new file was issued.
@@ -1176,5 +1179,28 @@ read-side defects. No incorrect signature or new file was issued.
 Regressions in `test_manual_report.py` and `test_review_eligibility.py`
 cover both formats, changed subjects in passing and failing reports,
 and reused evidence. Partial drafts with no claimed manual result can
-still be opened with incomplete evidence. Both independent decisions
-on these repairs are pending.
+still be opened with incomplete evidence. Both reviewers rechecked these
+repairs on the candidate below.
+
+### T14 and M3 · Acceptance of ec9092b
+
+Both independent reviewers approved `ec9092b035de134e7fadcdcf4c4259992073452b`
+on 2026-12-15. Each used a new archive, checked the Git bytes and reviewed
+all eleven paths changed since `802126a`. The cumulative decisions include
+their earlier direct tests and rechecks. No open finding remains in either
+review.
+
+| Independent review | Evidence on the fixed tree | Disposition |
+| --- | --- | --- |
+| T14 export, `48211ad..ec9092b`, 77 changed paths | The reviewer ran two scoped comparison tests, a separate unsigned browser matrix and eight contract, candidate and workbook checks. Eight incorrect variants, three legitimate incomplete controls and four distinct comparisons on two instances were exercised. The worker, browser and direct export agreed on the printable partial draft. | APPROVE. R01–R12, R12b–d and the continuation performance finding are FIXED_AND_VERIFIED. |
+| M3 application, `ee40219..ec9092b`, 204 changed paths | The independent PG, HTTP and Chromium walkthrough in `python -B -u independent_probe.py` passed after the 21 integration and four browser cases on the preceding tree. Nine mismatched reports did not allow another signature or produce a file. Changing the knowledge version retained the original documents and signal inventory. The upgraded FAIL survived a comparator rollback. | APPROVE. I01–I09 are FIXED_AND_VERIFIED. I01/R08, I08/R11 and I09/R12c describe shared causes. |
+
+The M3 reviewer recreated the server, repository and worker inside a
+single Python process. Chrome ran separately. That reviewer switched
+comparator versions within the test, imported a second knowledge release
+and checked five-sheet original and historical downloads. Both contained
+13 configuration rows, 359 evidence rows, zero issues, two coverage rows
+and 74 manifest entries. The T14 reviewer tested unsigned controls.
+Neither reviewer claimed to restart the database or run a complete suite.
+The integrator's full regression, two-build upgrade, installed processes
+and independent downloads are recorded in [progress](../progress.md).

@@ -22,7 +22,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
-| M3 | T14 export after T11–T13 | IN_REVIEW | R11 and R12 original probes passed. R12b–d / I09 repaired. Await both independent decisions and final application gate. |
+| M3 | T14 export after T11–T13 | IN_REVIEW | ec9092b approved by both independent reviewers. Await full clean-archive regression and local integration. |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
@@ -2762,6 +2762,49 @@ requests occurred.
 
 Next repeat both independent reviews and the M3 suite on the combined
 candidate. No merge, T15 implementation or test-split run yet.
+
+### 2026-12-15 · T14 and M3 · dual approval and installed walkthrough
+
+Both cumulative reviews approved the same source tree at `ec9092b`.
+See [acceptance details](reviews/findings.md#t14-and-m3--acceptance-of-ec9092b).
+All R01–R12, R12b–d, performance and I01–I09 findings have a
+FIXED_AND_VERIFIED disposition. No pending implementation changes.
+The full regression on this candidate is still running independently
+of the older `802126a` archive. For `b4eeece`, 65 Chromium and 93
+acceptance checks and `scripts.check_artifacts` also completed after
+the 1,313 earlier checks. This is historical evidence.
+
+Repeated the cold installation from `git archive ec9092b`. The archive
+passed Ruff and formatting. Two `uv build --offline --wheel` runs in
+different directories and `cmp` yielded the same package SHA-256,
+`b6fdccfe3006593f0c6c34d6d0b6464608bf2cd0ce2bf47110b98caca0e11eac`. Verified all 136 installed
+runtime resources against the tree, `uv pip check --offline` (33
+packages), isolated Python import boundaries and `busconfig doctor`.
+The application and worker did not have the test, evaluation or synthetic
+code installed.
+
+- Repeated the two-build PostgreSQL exercise from `5211f00` into the
+  installed `ec9092b`. Both files retained their SHA-256 values
+  (prefixes `3a5d087d28c9` and `d5fd32ed25e8`). A valid historical
+  report reprinted. A conflicting old signature was historical on
+  both reads, reapproval failed, and re-evaluation remained a draft.
+- Repeated the cold [browser walkthrough](review-demo.md) using the
+  installed CLI worker and a separate Uvicorn process. Only database
+  schema selection was injected for isolation in the disposable test
+  database. The same PostgreSQL server remained running. Applied all
+  six migrations, then rechecked them unchanged. Native knowledge and
+  order uploads, the stale 409, approval, file queue, server restart,
+  download and subsequent clearing all passed. Chromium made no off-site
+  requests. A visual check of the history page distinguished the historical
+  approved file and signature from the current draft. The approved WAX.1
+  workbook and the original download after invalidation both had SHA-256
+  `30eb0ed04e295c7ff34a8b4a9457c6b5ad573a67874ef557f10dee383e871e09`.
+  The draft (`d4a1607ae04a`) selected nothing. Reopened all three downloads
+  and checked five sheets, exact decision, report and file hashes.
+
+Next collect full gate results in the isolated source archives. Only a
+passing final application gate allows local integration. The validation
+and test authoring drafts remain separate. No held-out run has occurred.
 
 ## Historical record through T07 implementation
 
