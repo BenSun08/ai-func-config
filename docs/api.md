@@ -144,6 +144,12 @@ as advice. The planner and independent validator only consume their
 deterministic input. Cancelling the job can discard a late response
 while the HTTP request itself is still in progress.
 
+The [private worker record](contracts.md#private-worker-comparison-evidence)
+retains usage and validation details on a committed assessment. No prompt,
+raw reply or attempt telemetry is sent with the run response. The run
+page shows the public diagnostic category alongside a schema or evidence
+rejection. See the [local worker check](model-endpoint.md#verify-a-real-worker-checkpoint).
+
 ## Local HTTP service
 
 Run a single application process on loopback. With the database

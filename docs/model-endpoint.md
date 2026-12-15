@@ -49,6 +49,29 @@ deliberately refuses both Boolean values after parsing, exercising the one
 repair path. These negative controls do not measure natural error frequency.
 Use Ctrl-C in the server terminal to stop. Verify the log reports cleanup.
 
+## Verify a real worker checkpoint
+
+After the endpoint probe above, leave the server running. In the test
+terminal set `BUSCONFIG_TEST_DATABASE_URL` for the
+[marked disposable database](database.md)
+and the same three model variables. From a development checkout run
+
+```sh
+uv run --frozen python -m scripts.check_worker_advice
+```
+
+This installs the synthetic release in an isolated test schema, uses
+the `complete` order and invokes the optional comparison once. A new
+CLI worker process continues PLAN and VALIDATE with inference disabled.
+It reads the three committed checkpoints and compares the decision
+and report bytes with a deterministic run using the same revision ID.
+The command removes the scratch objects and schema when finished.
+Inspect the verdict, provider counts and time in the one-line output.
+A sent request can fail or receive an invalid recommendation. Confirm
+actual provider usage separately before claiming a completed inference.
+A successful recovery check alone establishes no semantic gain.
+The hash includes attempt IDs and timing, so it changes on a fresh run.
+
 ## Budget and failure semantics
 
 The launcher uses `127.0.0.1:18193`, one slot, three CPU threads, no GPU

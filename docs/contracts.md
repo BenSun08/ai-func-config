@@ -884,6 +884,43 @@ transaction still locks the order and checks the expected pointers.
 
 ## T13.1 · Durable execution
 
+### Private worker comparison evidence
+
+The worker's optional HTTP profile is `worker-comparison-v1`. Its
+pin includes the model settings, generation options, server version,
+weights, chat template, comparison prompt and response schema. Compare
+only with the same pin. The public `RunStatus` keeps the pin, failure
+count and last failure reason. The typed `Advice.telemetry` on the
+committed ASSESS checkpoint records the complete effective profile,
+the request and attempt IDs, packet, rendered prompt, instruction and
+schema hashes, obligation IDs, client timings, verdict, usage and
+limits. It omits raw prompts, raw replies, endpoint URLs, lease tokens
+and backend error text. Model weights identify the bundled tokenizer.
+
+Only dispatched attempts consume the input and output reservation.
+Unsent attempts retain their measurements when available, count as
+blocked and cost no tokens. An empty sum over sent attempts is zero.
+Unknown provider counts for a sent request remain null. Client timing
+includes preflight and response decoding. It excludes queuing, waiting
+for the inference lock and adapter semantic checks. Disabled comparison,
+no packet, pre-client rejection and older records can have no telemetry.
+An incompatible report suppresses the advice and records `MODEL_ERROR`.
+One successful worker attempt records at most one model call. A worker
+reclaim after expiry can incur a new call. Expired and cancelled work
+cannot attach results. Their uncommitted inference costs are unknown.
+
+For a fresh ASSESS attachment the trusted worker authenticates the
+canonical advice with the active private lease, run, attempt, input,
+profile and preparation digest. On restart the immutable object hash
+and committed attempt identify the checkpoint. Older serialized advice
+remains byte-compatible. A previously enqueued job reaching ASSESS
+with a different profile takes `MODEL_PROFILE_MISMATCH` without a
+model call. An earlier committed ASSESS output resumes unchanged.
+Neither the binding nor any proposed comparison enters the selection
+plan, decision, independent validation or export.
+
+### Queue and lease protocol
+
 `Runner.enqueue(StartRun)` returns a `RunStatus` with an immutable
 run ID. `claim()` commits one active attempt with a private lease token
 before returning. `process` reads only the pinned inputs and the prior

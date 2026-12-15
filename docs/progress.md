@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–05 after T14, before T15 freeze | IN_PROGRESS | EG-02 e34a09e. EG-04 implemented. Next EG-03 then EG-01, EG-05 and independent verification. |
+| M4 | EG-01–05 after T14, before T15 freeze | CHANGES_REQUESTED | EG-03 implemented. EG-02/04 V1–06 open. Repair and review before integration. EG-01, EG-05 pending. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -99,6 +99,50 @@ unit. The broader commands passed 382 checks and 58 HTTP, browser
 and storage checks respectively. Removed one unused test import.
 Uncached Ruff, format and diff checks passed. Next EG-03 private
 attempt recovery including a separate live measurement.
+
+### EG-03 · Recover private attempts and compare after a process restart
+
+Base `e0e0792`. Rechecked the six isolated files and added a PostgreSQL
+lease-recovery regression and an opt-in live exercise. These commands
+used the marked local PostgreSQL 16.16 test database and the frozen
+environment. Only the last two used the [real loopback server](model-endpoint.md#reproduce-the-local-endpoint).
+
+```sh
+uv run --offline --frozen pytest tests/unit/test_advice_telemetry.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_worker_advice.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_advice_telemetry.py tests/unit/test_model_contracts.py tests/unit/test_model_sources.py tests/unit/test_model_comparison.py tests/integration/test_model_adapter.py tests/integration/test_model_comparison_report.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_worker_advice.py tests/integration/test_worker_versions.py tests/integration/test_workflow_api.py tests/integration/test_workflow_consistency.py tests/integration/test_workflow_evidence.py tests/browser/test_model_diagnostics.py -q --tb=short
+uv run --offline --frozen python -m busconfig.models.probe --exercise-failures
+uv run --offline --frozen python -m scripts.check_worker_advice
+```
+
+The old reader failed 18 of 20 unit cases and 3 of 5 database cases.
+It accepted an expired comparison inside a new attempt envelope. After
+repair all 20 and 5 passed. The wider runs passed 252 and 69 checks,
+including actual PostgreSQL recovery, cancellation and both model refusal
+views in Chromium. Those automated model responses used substitutes.
+
+A separate temporary `eg03-cross.py` driver used `git archive e0e0792`
+and two marked disposable schemas. The old process stopped after INGEST
+or ASSESS. The new worker completed both. The former made zero calls
+with `MODEL_PROFILE_MISMATCH`. The latter retained one prior substituted
+call and `INVALID_SCHEMA`. No new model request occurred. Canonical
+checkpoint bytes survived reopening and each selected `LEVEL-A.1`.
+
+With pinned CPU Qwen, the real probe and rejection and timeout controls
+passed. The `complete` worker called once, rejected `INVALID_CANDIDATE_ID`,
+counted 2,375 input tokens locally and received provider counts 2,375
+and 317. Client time was 19,745.595 ms. The private report digest was
+`sha256:a1a274826f4a5faead6d82e49ff243190a3a83686217a73597ef7a59644da463`.
+A model-free CLI process resumed PLAN and VALIDATE. A separate deterministic
+run using the same revision ID reproduced both decision and report bytes.
+The temporary files and schema were removed by the exercise and the model
+stopped. This measures one committed attempt without demonstrating benefit.
+
+The independent review of EG-02 and EG-04 at `e0e0792` requested
+changes V1–V6. Next fix structured rule errors and unambiguous document
+identity, integrate native marker repairs, then recheck published-history
+compatibility and the original negative probes.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

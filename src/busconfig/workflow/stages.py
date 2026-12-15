@@ -18,7 +18,7 @@ from busconfig.retrieval.evidence import prepare_assessments
 from busconfig.review.lineage import verified_review_hash
 from busconfig.selection.planner import plan_selection
 from busconfig.validation import order as validator
-from busconfig.workflow import jobs
+from busconfig.workflow import jobs, telemetry
 from busconfig.workflow.records import STAGES, Checkpoint
 
 
@@ -196,6 +196,11 @@ def check_output(repo, store, attempt, output):
         or prep.discovery_hash != canonical_hash(trace)
         or prep.limit != request.preparation_limit
         or (output.advice is not None) != (attempt.model_pin is not None)
+        or (
+            output.stage == "ASSESS"
+            and output.advice
+            and not telemetry.matches(attempt, prep, output.advice)
+        )
     ):
         raise Conflict("CHECKPOINT_MISMATCH")
     if plan := output.plan:

@@ -50,6 +50,24 @@ require the original sources. A previously compiled digest alone cannot
 certify source visibility. Recheck the pinned openpyxl reader's style,
 shared string and sheet interfaces on dependency upgrades.
 
+## EG-03 · Keep request evidence in the committed assessment
+
+A development comparison report cannot explain an application run.
+Capture the bounded client's typed report at ASSESS. Keep it private
+and pin generation as well as the model and text. Protect a new
+attachment with an HMAC over the immutable inputs and output using
+the worker's existing lease. Checking only the outer attempt ID also
+accepted a different worker attempt's suggestion copied into that
+envelope. The worker holding the current lease remains trusted. This
+does not authenticate an inference server.
+
+Keep the existing workflow version and omit absent private fields.
+Thus the reader can resume a committed old checkpoint. An upgraded
+worker with an older queued pin will decline the optional comparison
+and continue the deterministic order. Do not manufacture missing
+usage for historical attempts. The totals cover committed checkpoints.
+Costs for computations lost before commit remain unknown.
+
 ## M3 review · Rechecking choice history — 2026-12-15
 
 A sequence of replacements used to reload and parse each full parent

@@ -6,7 +6,7 @@ from busconfig.persistence import transactions as tx
 from busconfig.persistence.evidence import RevisionEvidence
 from busconfig.persistence.records import Conflict, Missing
 from busconfig.settings import Settings
-from busconfig.workflow import advice, jobs, stages
+from busconfig.workflow import advice, jobs, stages, telemetry
 from busconfig.workflow.records import Cancel, Checkpoint
 
 _ERRORS = frozenset(
@@ -84,7 +84,8 @@ class Runner:
         if attempt.stage == "ASSESS" and attempt.model_pin:
             self._check(attempt)
             comparison = advice.advise(self.model, attempt.model_pin, output.preparation)
-            output = output.model_copy(update={"advice": comparison})
+            bound = telemetry.bind(attempt, output.preparation, comparison)
+            output = output.model_copy(update={"advice": bound})
         return output
 
     def _record_late(self, attempt):

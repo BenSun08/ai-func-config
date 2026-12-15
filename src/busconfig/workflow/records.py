@@ -20,6 +20,7 @@ from busconfig.domain.contracts import (
     VersionedModel,
 )
 from busconfig.retrieval.candidates import DiscoveryTrace
+from busconfig.workflow.telemetry import AdviceTelemetry
 
 VERSION = "workflow-v2"
 STAGES = ("INGEST", "ASSESS", "PLAN", "VALIDATE")
@@ -113,6 +114,30 @@ class Advice(VersionedModel):
     calls: int = 0
     request_id: Identifier | None = None
     comparison: SemanticComparison | None = None
+    telemetry: AdviceTelemetry | None = Field(default=None, exclude_if=lambda v: v is None)
+    attempt_binding: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+
+    @model_validator(mode="after")
+    def check_telemetry(self):
+        report = self.telemetry
+        if report is None:
+            return self  # Legacy checkpoints and skips have no client report.
+        last = report.attempts[-1] if report.attempts else None
+        if (
+            self.attempts != len(report.attempts)
+            or self.calls != report.calls
+            or self.request_id != (last.request_id if last else None)
+            or (last and (self.status != last.status or self.packet_hash != last.packet_hash))
+            or (self.comparison is not None) != (self.status == "VALID_PROPOSAL")
+            or (
+                self.comparison
+                and (not self.calls or self.comparison.function_id != self.function_id)
+            )
+        ):
+            raise ValueError("Advice does not match model attempts")
+        return self
 
     @property
     def failure(self):
