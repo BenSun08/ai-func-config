@@ -17,7 +17,7 @@ const explanations = {
   IDENTITY_CHANGED: "登录身份已变更，未恢复表单。请切回原身份后重试。先前操作的结果请查阅版本记录。",
   SESSION_UNAVAILABLE: "暂时无法读取登录状态。请检查连接后再恢复表单。",
   WORKBOOK_READER_CHANGED: "工作簿读取版本已更新，请重新上传全部订单工作簿后再运行。",
-  WORKBOOK_POLICY_CHANGED: "原工作簿不符合当前文件类型要求，无法批准。请更换为标准 .xlsx 文件后重新运行。",
+  WORKBOOK_POLICY_CHANGED: "原工作簿未通过检查，无法批准。请核对文件类型、重复单元格、隐藏内容和删除线，更新 .xlsx 后重新运行。",
   REPORT_REPLAY_MISMATCH: "原校验报告与本次复核不一致。请读取最新版本，重新生成决策后再审批。",
   ALREADY_APPROVED: "此版本已获批准。已保留原理由，请读取最新版本查看审批记录。",
   DOWNLOAD_INTERRUPTED: "下载中断，请检查连接并使用本机回环地址或 HTTPS 重试。",

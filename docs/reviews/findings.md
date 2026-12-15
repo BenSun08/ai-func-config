@@ -23,6 +23,7 @@ Locations below refer to that tree under `src/busconfig`.
 | EG-03 P2 | `workflow/advice.py:44–77`, `workflow/records.py:108–115` lost request settings, latency, usage and validation details on ASSESS. | Record private per-attempt metadata. Test success, failure, retry, missing usage and restart. |
 | EG-04 P2 | `api/knowledge.py:105–121` and `ui/templates/knowledge_detail.html:13` lost scope, explanation and target. Four public diagnostic categories used different internal spellings. | Preserve detail and publish a consistent classification with safe corrective guidance. Test E22, model rejection and blocked imports. |
 | EG-05 P3 | Plan §5.5 and T10 reused nonempty outputs. Several authoring and setup notes described superseded stages. | Exercise fresh destinations and document current dependencies and historical evidence. |
+| EG-06 P1 | At `8935b72` the order path in `ingest/xlsx_parser.py:75–85,469–547` and `orders/native.py:143–164` silently kept the last of two conflicting values and could treat hidden evidence as current. An actual prior service approved a synthetic hidden current statement. | Reject unrepresentable observations, block hidden evidence and new signatures, and test old and new approvals, unfinished runs and clean replacement. |
 
 ### EG-02 and EG-04 · Native sources and blocked imports
 

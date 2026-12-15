@@ -24,7 +24,7 @@ from busconfig.domain.contracts import (
 from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import reject_duplicate_json_keys
 from busconfig.ingest.file_guard import read_guarded_archive
-from busconfig.ingest.xlsx_parser import PARSER_VERSION, check_worksheet_work, parse_xlsx
+from busconfig.ingest.xlsx_parser import PARSER_VERSION, check_stored_workbook, parse_xlsx
 from busconfig.orders.interpreter import interpret_order
 from busconfig.orders.linker import resolve_links
 from busconfig.orders.mica import (
@@ -146,7 +146,7 @@ def _parse(source, display_name=None):
     ):
         raise ValueError("Invalid native order revision or profile")
     data = read_guarded_archive(source, _ARCHIVE)
-    check_worksheet_work(data, _ARCHIVE, dense_rows=True)
+    check_stored_workbook(data, _ARCHIVE, require_visible=source.role in _EXTRA)
     stable = source.model_copy(update={"original_path": display_name or source.role + ".xlsx"})
     with closing(load_workbook(BytesIO(data), keep_links=False, data_only=False)) as book:
         if source.role in _EXTRA:
@@ -154,8 +154,12 @@ def _parse(source, display_name=None):
         if source.role not in book.sheetnames:
             raise ValueError("Missing declared worksheet")
         sheet = book[source.role]
-        if sheet["A1"].value != f"{source.business_revision}  ·  {source.role}" or any(
-            cell.value is not None or cell.hyperlink or cell.comment for cell in sheet[1][1:]
+        if (
+            sheet["A1"].data_type != "s"
+            or sheet["A1"].value != f"{source.business_revision}  ·  {source.role}"
+            or any(
+                cell.value is not None or cell.hyperlink or cell.comment for cell in sheet[1][1:]
+            )
         ):
             raise ValueError("Unexpected native title, revision or preamble")
     # parse_xlsx rechecks the content hash before it consumes any bytes.

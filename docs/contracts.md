@@ -130,6 +130,26 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
+The native package check `xlsx-package-v2` runs before editable
+worksheet decoding. Coordinates, cell payloads and referenced text
+must each have one interpretation. Duplicate cells, mismatched rows,
+overlapping merges that lose values and altered shared or inline text
+are rejected. A formula and its optional cache remain distinct.
+The Mica title must be a literal string matching the declared revision
+and role. Inspect default, row and column visibility, including zero
+sizes, and potential conditional strikes before library projection.
+Conditional ranges are intersected with the bounded worksheet grid.
+No expression is evaluated.
+
+Ordinary order sheets retain obscured evidence as `UNRESOLVED` with
+a blocking issue. Visibility can invalidate a heading or the preamble
+as well as an observed value. External selections and every sheet of
+a historical decision must be readable before inclusion.
+`check_stored_workbook(data, limits, *, require_visible=True)` rechecks
+digest-verified originals under the same work limits. Only ordinary
+intake and ineligible draft publication may relax visibility. New
+web approvals always recheck the originals in strict mode.
+
 A layout may declare `blank_inapplicable_if_false` within a statement scope.
 A blank field becomes `NOT_APPLICABLE` only when its named flag in the same
 row and scope contains native Boolean false. The assertion also cites that
@@ -945,10 +965,10 @@ binds that key to one run and actor within the order.
 `finish` compares the stage's inherited typed values to the pinned
 predecessor by canonical bytes. The order envelope, trace, preparation,
 budget and final revision identity must match admission. Native
-document digests and the accepted workbook package type are checked
+document digests and current workbook package policy are checked
 again before workflow publication and new web approvals. The worker
 execution version binds both `PACKAGE_VERSION` and `PARSER_VERSION`.
-Change the former when accepted native workbook types change. An
+Change the former when the workbook admission rules change. An
 unfinished run without these pins must be submitted anew.
 
 `orders.native.native_document_id` includes the byte hash, business

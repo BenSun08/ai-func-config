@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
 from typing import get_args
+from zipfile import BadZipFile
 
 import yaml
 from lxml import etree
@@ -35,12 +36,13 @@ from busconfig.domain.contracts import (
 from busconfig.domain.invariants import source_block_id, validate_source_ids
 from busconfig.domain.serialization import canonical_hash
 from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
+from busconfig.ingest.xlsx_native import OrderMarkers
 
 _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # A stricter intake rule changes which bytes may proceed even when the
 # extracted values for accepted documents do not change.
-PACKAGE_VERSION = "xlsx-package-v1"
+PACKAGE_VERSION = "xlsx-package-v2"
 
 
 class _UniqueProfileLoader(yaml.SafeLoader):
@@ -72,14 +74,48 @@ def _read_package(reader: ExcelReader, limits: ArchiveLimits) -> None:
         raise ArchiveGuardError("INVALID_XLSX", limits)
 
 
-def check_stored_workbook(data: bytes, limits: ArchiveLimits) -> None:
-    """Recheck the type of digest-verified, previously archive-guarded order bytes."""
-    reader = ExcelReader(BytesIO(data), read_only=True, keep_links=False)
-    with reader.archive:
-        _read_package(reader, limits)
+def _order_sheets(data, limits, *, dense_rows=False, require_visible=False):
+    try:
+        check_worksheet_work(data, limits, dense_rows=dense_rows, order=True)
+        reader = ExcelReader(BytesIO(data), read_only=True, keep_links=False)
+        with reader.archive:
+            reader.read()
+            markers = OrderMarkers.from_reader(reader, limits)
+            sheets = {}
+            for sheet in reader.wb.worksheets:
+                if sheet.title in sheets:
+                    raise ValueError("duplicate sheet")
+                sheets[sheet.title] = markers.inspect(sheet, require_visible=require_visible)
+            return sheets
+    except ArchiveGuardError:
+        raise
+    except (
+        BadZipFile,
+        OSError,
+        KeyError,
+        ValueError,
+        SyntaxError,
+        TypeError,
+        IndexError,
+        OverflowError,
+    ) as exc:
+        raise ArchiveGuardError("INVALID_XLSX", limits) from exc
 
 
-def check_worksheet_work(data: bytes, limits: ArchiveLimits, *, dense_rows=False) -> None:
+def check_stored_workbook(
+    data: bytes, limits: ArchiveLimits, *, require_visible: bool = True
+) -> None:
+    """Recheck digest-verified, archive-guarded order bytes under the current package policy.
+
+    Only a reviewable draft may retain obscured evidence. No caller may accept
+    competing native coordinates or values, including an already stored workbook.
+    """
+    _order_sheets(data, limits, dense_rows=True, require_visible=require_visible)
+
+
+def check_worksheet_work(
+    data: bytes, limits: ArchiveLimits, *, dense_rows=False, order=False
+) -> None:
     """Bound native decoding and sparse-grid work before loading any worksheet."""
     reader = ExcelReader(BytesIO(data), read_only=True, keep_links=False)
     with reader.archive as archive:
@@ -104,6 +140,8 @@ def check_worksheet_work(data: bytes, limits: ArchiveLimits, *, dense_rows=False
                     if event == "start":
                         if tag == sheet_ns + "row":
                             row_index = int(item.get("r", row_index + 1))
+                            if order and not 1 <= row_index <= 1048576:
+                                raise ArchiveGuardError("INVALID_XLSX", limits, target)
                             last_row = max(last_row, row_index)
                             column_index = 0
                             work += 1
@@ -119,6 +157,12 @@ def check_worksheet_work(data: bytes, limits: ArchiveLimits, *, dense_rows=False
                             row, column_index = coordinate_to_tuple(ref)
                         else:
                             row, column_index = row_index, column_index + 1
+                        if order and (
+                            item.getparent().tag != sheet_ns + "row"
+                            or row != row_index
+                            or not 1 <= column_index <= 16384
+                        ):
+                            raise ArchiveGuardError("INVALID_XLSX", limits, target)
                         rows.add(row)
                         columns.add(column_index)
                     elif tag in {sheet_ns + name for name in ("mergeCell", "hyperlink", "f")} and (
@@ -251,14 +295,8 @@ def _table_rows(sheet, rows, header_row, profile, extracted):
     return data_rows, []
 
 
-def _requires_format_review(cell, struck_columns):
-    if cell.font.strike or isinstance(cell.value, CellRichText):
-        return True
-    if cell.has_style:
-        return False
-    sheet = cell.parent
-    row_style = sheet.row_dimensions.get(cell.row)
-    return bool(row_style and row_style.font.strike) or cell.column in struck_columns
+def _requires_format_review(cell, markers):
+    return (cell.row, cell.column) in markers.marked or isinstance(cell.value, CellRichText)
 
 
 def _map_headers(
@@ -269,9 +307,9 @@ def _map_headers(
     unsupported_merges,
     extracted,
     formula_cells,
-    struck_columns,
-    hidden_columns,
+    markers,
 ):
+    hidden_columns = markers.hidden_columns
     # Only a horizontal merge *in the scope band* grants inheritance.
     band_merges = {
         col: region
@@ -307,8 +345,9 @@ def _map_headers(
         if header.coordinate in formula_cells or scope.coordinate in formula_cells:
             continue
         if scope.data_type == header.data_type == "s" and not (
-            _requires_format_review(scope, struck_columns)
-            or _requires_format_review(header, struck_columns)
+            _requires_format_review(scope, markers)
+            or _requires_format_review(header, markers)
+            or (band_row, col) in markers.marked
         ):
             pairs[col] = (scope.value, header.value)
 
@@ -466,7 +505,7 @@ def _assert_row(source, sheet_name, row, observations, profile):
         )
 
 
-def _extract_sheet(sheet, source, profile, extracted, data, limits):
+def _extract_sheet(sheet, source, profile, extracted, data, limits, markers):
     # iter_rows() materializes the bounding rectangle, including distant, unauthored cells.
     # Index the native cells once before requesting blank cells in profiled rows.
     rows = defaultdict(set)
@@ -512,18 +551,6 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits):
         raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, sheet.title)
     for region in unsupported_merges:
         extracted.unsupported_region(f"{sheet.title}!{region}", "merge outside the scope band")
-    struck_columns = {
-        col
-        for dimension in sheet.column_dimensions.values()
-        if dimension.font.strike
-        for col in range(dimension.min, dimension.max + 1)
-    }
-    hidden_columns = {
-        col
-        for dimension in sheet.column_dimensions.values()
-        if dimension.hidden
-        for col in range(dimension.min, dimension.max + 1)
-    }
     contexts = _map_headers(
         sheet,
         band_row,
@@ -532,20 +559,33 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits):
         unsupported_merges,
         extracted,
         caches,
-        struck_columns,
-        hidden_columns,
+        markers,
     )
     if not data_rows:
         extracted.mandatory_found = False
         extracted.messages.append(f"{sheet.title}: missing data rows beneath the headers")
-    hidden_band = any(sheet.row_dimensions[r].hidden for r in (band_row, header_row))
+    hidden_band = any(r in markers.hidden_rows for r in (band_row, header_row))
     hidden_table = hidden_band or sheet.sheet_state != "visible"
     if hidden_table:
         extracted.unsupported_region(sheet.title, "sheet or header band is hidden")
 
+    # The declared preamble may bind the native order revision to this sheet.
+    for cell in sheet._cells.values():
+        if (
+            cell.row <= profile.preamble_rows
+            and cell.value is not None
+            and (
+                cell.row in markers.hidden_rows
+                or cell.column in markers.hidden_columns
+                or _requires_format_review(cell, markers)
+            )
+        ):
+            extracted.unsupported_region(f"{sheet.title}!{cell.coordinate}", "obscured preamble")
+            hidden_table = True
+
     for row in data_rows:
         observations = {}
-        hidden_row = bool(sheet.row_dimensions[row].hidden)
+        hidden_row = row in markers.hidden_rows
         if hidden_row:
             extracted.unsupported_region(f"{sheet.title}!{row}:{row}", "hidden data row")
         for col, context in contexts.items():
@@ -574,8 +614,9 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits):
                 review = "formula requires value review"
             elif emit_values and not _native_scalar(cell.value):
                 review = "native value requires type review"
-            if _requires_format_review(cell, struck_columns):
-                review = "effective text requires formatting review"
+            if _requires_format_review(cell, markers):
+                review = markers.marked.get((row, col), "effective text requires formatting review")
+                metadata["format_review"] = review
             if review and not is_formula:
                 extracted.unsupported_region(f"{sheet.title}!{cell.coordinate}", review)
             block = _data_block(cell, source, metadata, unresolved or bool(review))
@@ -608,7 +649,7 @@ def parse_xlsx(
     data = read_guarded_archive(source, limits)
     extracted = _Extraction()
     try:
-        check_worksheet_work(data, limits)
+        markers = _order_sheets(data, limits)
         with closing(
             load_workbook(BytesIO(data), data_only=False, keep_links=False, rich_text=True)
         ) as book:
@@ -618,7 +659,9 @@ def parse_xlsx(
             if profile.sheet in {sheet.title for sheet in book.worksheets}:
                 sheet = book[profile.sheet]
                 _restore_link_blanks(sheet, data)
-                _extract_sheet(sheet, source, profile, extracted, data, limits)
+                _extract_sheet(
+                    sheet, source, profile, extracted, data, limits, markers[sheet.title]
+                )
             else:
                 extracted.unsupported_region(profile.sheet, "required worksheet missing")
     except ArchiveGuardError:

@@ -93,6 +93,23 @@ The Pebble example demonstrates that a complete mapping can still need
 engineering review. It uses the existing knowledge unchanged. Expanding
 the reviewed catalog requires a new knowledge version.
 
+## EG-06 · Order evidence across workbook policy changes — 2026-12-15
+
+An editable workbook can collapse duplicate coordinates and ignore
+visibility metadata. The knowledge and order readers now share checks
+of the original XML before accepting decoded observations. Reject
+unrepresentable content. Retain a uniquely identified obscured value
+in an ordinary draft with its location and blocker. Selection tables
+have no partial row contract, so they require full visibility.
+
+Bump the run's package policy to v2. Clean examples keep their
+value identities and byte-for-byte replays. A blanket reader change
+would require replacing even those documents. An unfinished stage under
+the old policy cannot attach under the new one. Never overwrite the
+input ledger when a fresh interpretation changes it. The operator
+must supply corrected sources. A prior signature still binds the
+same historical evidence. A first web signature uses the new checks.
+
 ## M3 review · Rechecking choice history — 2026-12-15
 
 A sequence of replacements used to reload and parse each full parent

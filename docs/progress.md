@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | EG-02/04 approved at 8385381 and EG-03 at a8ca331. Review EG-01 profiles. Next EG-06 workbook policy and EG-05 commands. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 approved at 8385381 and EG-03 at a8ca331. EG-06 in review. Repair EG-01 findings at 8935b72, then EG-05 and integrated recheck. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -408,6 +408,56 @@ files in v2. The three sources link to one instance. A complete parse
 does not allow approval with unreviewed fields. JavaScript syntax,
 uncached Ruff, formatting and whitespace checks passed. Independent
 review pending. Next EG-06 and EG-05.
+
+### EG-06 · Enforce native evidence and retain review history
+
+Compared the isolated order reader with the current tree and integrated
+the original V9 shared-string check into the common marker code.
+The package version advances to v2. Updated the intake, worker,
+approval checks and browser recovery text. See the
+[decision](decisions.md#eg-06--order-evidence-across-workbook-policy-changes--2026-12-15).
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_native_order_markers.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_order_policy.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_knowledge_visibility.py -k 'native_text_representation or shared_strings_must' -q --tb=short
+uv run --offline --frozen pytest tests/browser/test_workbook_policy_ui.py -k "policy_visible or retired_workbook" -q --tb=short && uv run --offline --frozen pytest tests/integration/test_native_order_policy.py tests/integration/test_workbook_policy.py tests/integration/test_reader_upgrade.py tests/integration/test_native_profiles_http.py tests/integration/test_worker_versions.py tests/browser/test_workbook_policy_ui.py tests/browser/test_native_profiles_ui.py tests/browser/test_knowledge_diagnostics.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_order_markers.py tests/unit/test_knowledge_visibility.py tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py tests/integration/test_knowledge_release.py tests/integration/test_xlsx_parser.py tests/integration/test_native_profiles.py tests/integration/test_native_demo.py tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py -q --tb=short && uv run --offline --frozen python -m scripts.check_artifacts && uv run --offline --frozen busconfig knowledge compile --input tests/fixtures/anchors/knowledge --output "$work"/eg06-reference --publish && (cd "$work"/eg06-reference && shasum -a 256 -c snapshot.sha256) && for f in snapshot.json snapshot.sha256 issues.json; do cmp "$work"/eg06-reference/$f docs/examples/mica-knowledge/$f || exit 1; done
+node --input-type=module --check < src/busconfig/ui/assets/app.js
+mkdir "$work"/eg06-old
+git archive 8935b72d91a76b4de88d31eb00cf10a00805d40a | tar -x -C "$work"/eg06-old
+PYTHONPATH="$PWD/src:$PWD" uv run --offline --frozen python -B "$work"/eg06-cross.py
+```
+
+At `8935b72`, 59 of 61 original and all seven new policy checks
+failed. After repair all 68 passed. The hand probe on M32-r1 B6
+returned three rejections, three incomplete readings with the original
+value retained and one unchanged control. First combined check had
+528 passes and two failures. Preserved the diagnostic priority for
+ambiguous shared text in addition to V9 loss detection. Repeated the
+20 affected checks. Both UI guidance cases went from red to green.
+Final regression results were 530 local and 42 database/browser passes.
+One openpyxl warning on the unsupported x14 extension was expected.
+Its conditional deletion mark blocked the cell before projection.
+Ruff, formatting, JS syntax, whitespace, M1/M2 artifact verification
+and the three byte comparisons for the original knowledge release passed.
+
+The temporary cross-version driver used an archived `8935b72`
+process and the current process with the same private object store
+per isolated PostgreSQL schema. Five scenarios used the test forms
+in `tests/integration/test_native_order_policy.py`. The original signed
+hidden statement retained its receipt. The old unsigned struck statement
+returned 409 on first signature and a visible policy warning. Both
+INGEST and ASSESS pending work stopped with `VERSION_MISMATCH` on
+three older orders. A new run reported `WORKBOOK_POLICY_CHANGED`
+for newly detected hidden text and `INVALID_DOCUMENT` for duplicate
+values. The clean control and both replacement generations succeeded.
+The driver and captured logs are temporary. The permanent tests cover
+the new HTTP boundaries plus simulated policy transitions.
+
+Next obtain the independent EG-06 verdict and address EG-01 findings
+at `8935b72` including an approval with an unhandled current function.
+EG-05 and the cumulative review remain open.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

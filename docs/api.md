@@ -41,7 +41,7 @@ Drain still processes other work.
 The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, four validator versions, workbook package policy and
-value parser (`xlsx-package-v1/xlsx-values-v2`). The worker checks
+value parser (`xlsx-package-v2/xlsx-values-v2`). The worker checks
 compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -52,6 +52,16 @@ INGEST. Stop all older workers and API processes before restarting
 the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
+
+Package v2 also checks the original worksheet grid. Duplicate cell
+values or coordinates and obscured selection sheets fail intake.
+An ordinary sheet with hidden or potentially struck fields can produce
+an incomplete preview and a draft waiting for review. Restore the
+intended source in a new workbook and upload the corrected file.
+If an older run treated the content as visible, the new worker refuses
+to replace its evidence in place. A fresh run can then report
+`WORKBOOK_POLICY_CHANGED`. A new approval on such a draft returns 409.
+An exact replay of an earlier committed approval still returns its receipt.
 
 Before attaching a checkpoint the worker verifies that inherited
 content matches the previous successful output and that the actual
@@ -458,7 +468,7 @@ when submitting for the first time.
 | Code | HTTP on submission | Recovery |
 | --- | --- | --- |
 | WORKBOOK_READER_CHANGED | 409 | Re-upload all workbooks with a new key and run again. |
-| WORKBOOK_POLICY_CHANGED | 409 | Replace the unsupported workbook and run the new generation. |
+| WORKBOOK_POLICY_CHANGED | 409 | Check the file type, duplicate coordinates or values, visibility and strike formatting. Replace the affected workbook and run the new generation. |
 | ARTIFACT_MISMATCH | 409 | Restore the exact recorded bytes from verified backup. |
 | STORAGE_UNAVAILABLE | 503 | Recover the private store and retry. |
 

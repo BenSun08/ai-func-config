@@ -106,6 +106,9 @@ def _ingest(repo, store, attempt, knowledge):
     )
     actual = input_snapshot(request.order_id, generation, linked)
     if canonical_json(actual) != canonical_json(item):
+        # If a stricter package policy exposed formerly hidden evidence,
+        # report that actionable cause without replacing the historic ledger.
+        check_originals(store, item.documents)
         raise Conflict("INPUT_MISMATCH")
     return linked
 
@@ -123,7 +126,7 @@ def _previous(repo, store, attempt):
     return checkpoint
 
 
-def check_originals(store, documents):
+def check_originals(store, documents, *, require_visible=True):
     """Verify raw bytes outside database locks before publishing a new result."""
     limits = ArchiveLimits()
     for doc in documents:
@@ -131,7 +134,7 @@ def check_originals(store, documents):
             raise Conflict("WORKBOOK_READER_CHANGED")
         data = store.read(doc.byte_hash, limit=limits.max_file_bytes)
         try:
-            check_stored_workbook(data, limits)
+            check_stored_workbook(data, limits, require_visible=require_visible)
         except ArchiveGuardError:
             raise Conflict("WORKBOOK_POLICY_CHANGED") from None
 
@@ -219,7 +222,13 @@ def check_output(repo, store, attempt, output):
             or output.validation.validator_version != validator.report_version()
         ):
             raise Conflict("CHECKPOINT_MISMATCH")
-        check_originals(store, output.order.source_documents)
+        # Ordinary sheets retain obscured cells in the unresolved ledger.
+        # Keep approval and external selection sources on the strict path.
+        check_originals(
+            store,
+            output.order.source_documents,
+            require_visible=output.validation.approval_eligible,
+        )
         check_originals(store, (s.document for s in output.order.context.selection_sources))
 
 
