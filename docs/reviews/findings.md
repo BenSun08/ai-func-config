@@ -155,8 +155,14 @@ Locations below refer to that candidate. All six are confirmed.
 | R6 P1 | `domain/order_demands.py:25–63`, `validation/candidate.py:277–320,361–374` permitted two manual passes to sign opposing outputs under equivalent triggers expressed with double negation. Also reproduced on v1. | Compare conditions in device and output scope independently of manual checks. Test the real signature, complementary controls, input limits and old receipts. |
 
 R2–R5 passed local reproduction and correction tests at `4d4a666`.
-R1 passed the same-operand, mixed layout and linked controls.
-Full independent recheck pending. R6 remains open. Two hardware revisions of
+R1 passed the same-operand, mixed layout and linked controls at
+`d483d3e`. For R6 the author reproduced three invalid signatures
+plus one valid complementary case against that build. The new
+whole-order source check passed the four live HTTP cases. The old
+unsigned v1 and v2 drafts each refused a first signature. Both
+existing signed receipts remained readable and replayable. All four
+fresh runs reported the contradiction, superseding any prior current
+approval. Full independent recheck pending. Two hardware revisions of
 one endpoint were raised as a risk only. The supplied revision is part
 of the binding identity. No precedence between revisions is inferred.
 

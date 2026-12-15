@@ -1100,11 +1100,16 @@ and validation versions must match before a checkpoint is attached.
 
 Decision views expose `approval_superseded` and `validation_outdated`.
 The latter compares the recorded validation version with the running
-whole-order validator. `report_version()` binds the order, typed candidate,
-finite behavior and connected trace implementations. The original
-`whole-order-v1` value denotes the released v1 tuple. Other component
-tuples include a canonical digest. A mismatch disables new approval.
-The recorded verdict and existing approval remain unchanged.
+whole-order validator. `report_version(order)` binds the order, typed
+candidate, finite behavior and connected trace implementations. For two
+or more typed source actions it also binds `source-actions-v1`. Supply
+the actual linked order for checkpoint, approval and display checks.
+The no-argument form identifies the base component set.
+`whole-order-v1` denotes the original tuple. Other tuples include a
+canonical digest. A mismatch disables new approval. The recorded
+verdict and existing approval remain unchanged. The worker always
+pins the source-action checker at admission, before it knows the
+number of requirements.
 `DELETE /session` requires a cookie session. A valid Bearer header,
 including a mixed request, gets HTTP 403 `COOKIE_SESSION_REQUIRED`.
 

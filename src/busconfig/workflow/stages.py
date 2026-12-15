@@ -217,10 +217,9 @@ def check_output(repo, store, attempt, output):
         ):
             raise Conflict("CHECKPOINT_MISMATCH")
     if output.stage == "VALIDATE":
-        if (
-            output.decision.decision_revision_id != order_id("REV", attempt.run_id)
-            or output.validation.validator_version != validator.report_version()
-        ):
+        if output.decision.decision_revision_id != order_id(
+            "REV", attempt.run_id
+        ) or output.validation.validator_version != validator.report_version(output.order):
             raise Conflict("CHECKPOINT_MISMATCH")
         # Ordinary sheets retain obscured cells in the unresolved ledger.
         # Keep approval and external selection sources on the strict path.

@@ -40,8 +40,9 @@ Drain still processes other work.
 
 The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
-comparator, four validator versions, workbook package policy and
-value parser (`xlsx-package-v2/xlsx-values-v2`). The worker checks
+comparator, five validator versions including the source-action check,
+workbook package policy and value parser (`xlsx-package-v2/xlsx-values-v2`).
+The worker checks
 compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with

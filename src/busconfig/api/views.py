@@ -40,7 +40,7 @@ def _source_problem(store, documents):
 
 def decision_summary(a, store):
     data = a.decision.payload
-    outdated = a.report.validator_version != validator.report_version()
+    outdated = a.report.validator_version != validator.report_version(a.evidence.order)
     manual_mismatch = manual_report_mismatch(
         a.evidence.order.context.review, data.selections, a.report
     )

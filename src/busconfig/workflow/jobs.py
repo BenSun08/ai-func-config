@@ -7,7 +7,7 @@ from busconfig.ingest import xlsx_parser
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.records import Conflict, Mutation
 from busconfig.retrieval import candidates
-from busconfig.validation import behavior, candidate, composition, order
+from busconfig.validation import behavior, candidate, composition, order, source_behavior
 from busconfig.workflow.records import (
     MAX_ATTEMPTS,
     STAGES,
@@ -35,6 +35,7 @@ def execution_version():
             behavior.VERSION,
             composition.VERSION,
             order.VERSION,
+            source_behavior.VERSION,
             xlsx_parser.PACKAGE_VERSION,
             xlsx_parser.PARSER_VERSION,
         )

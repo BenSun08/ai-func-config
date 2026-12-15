@@ -42,6 +42,25 @@ native assertions, role, location, byte hash and revision remain available.
 Each prose span uses zero-based Unicode character offsets, end-exclusive,
 relative to its native source block.
 
+## Multiple actions on one device
+
+Two clauses can have the same effect on the same output even if their
+wording differs. For example, `POWER = TRUE` and `NOT(NOT(POWER = TRUE))`
+have the same Boolean trigger. Opposite assignments or conflicting
+explicit delays or polarities under equivalent or proven overlapping
+triggers block approval with `SOURCE_CONFLICT`. Complementary triggers
+remain separate. Possible overlap without a supporting domain, or an
+unresolved difference in explicit resets, yields `UNVERIFIED_BEHAVIOR`.
+Clarify the source and revalidate the order. Separate manual passes for
+the two clauses leave this check in force.
+
+The check has a budget of 256 pairs per order. Each comparison admits
+128 predicate nodes, depth 12, up to 12 Boolean signals and 4,096 rows.
+A supplied domain may declare at most 64 signals, 4,096 values total and
+128 evidence references. Where references are supplied they must belong
+to parsed current observations for that device. Unsupported comparisons
+and budget exhaustion require review. See [the validation contract](contracts.md).
+
 ## Entity and demand scope
 
 Use an explicit `Component ID` for a device, or a reviewed alias with an exact

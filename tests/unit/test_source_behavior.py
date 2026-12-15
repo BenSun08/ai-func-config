@@ -1,0 +1,196 @@
+"""Whole-order consistency over native, typed clauses is independent of candidate checks."""
+
+import pytest
+from test_order_interpretation import interpret, link, source
+from test_order_validation import validate
+from test_planner import select
+from test_retrieval import catalog
+
+from busconfig.domain.contracts import InputDomain, Predicate
+from busconfig.domain.serialization import canonical_json
+from busconfig.validation import order as validator
+from busconfig.validation.source_behavior import findings
+
+A = "A = TRUE"
+DOUBLE = "NOT(NOT(A = TRUE))"
+BOTH = "ALL(A = TRUE, B = TRUE)"
+SIGNALS = ("A", "B", "C", "L", "M")
+VALUES = {"A": (True, False), "B": (True, False)}
+AB = Predicate(
+    operator="ALL",
+    operands=tuple(Predicate(operator="EQ", signal=k, value=True) for k in ("A", "B")),
+)
+
+
+def statement(trigger=A, action="L = TRUE"):
+    return f"WHEN {trigger} THEN SET {action}"
+
+
+def run(order):
+    k = catalog([], "F-LAMP")
+    proposal = select(order, k)
+    # No candidate and no planner warning can settle a contradiction in the order.
+    report = validate(order, proposal.model_copy(update={"issues": ()}), k)
+    return [i for i in report.issues if i.code in {"SOURCE_CONFLICT", "UNVERIFIED_BEHAVIOR"}]
+
+
+def description(text, component="X"):
+    return {"Item": "F-LAMP", "Component ID": component, "Control description": text}
+
+
+def native(tmp_path, left, right, domain=None):
+    doc = source(tmp_path, "L", [description(left + "\n" + right)])
+    return link(interpret(doc, signal_ids=SIGNALS, behavior_domain=domain))
+
+
+@pytest.mark.parametrize(
+    ("trigger", "domain", "code"),
+    [
+        (DOUBLE, None, "SOURCE_CONFLICT"),
+        ("NOT(A = FALSE)", None, "SOURCE_CONFLICT"),
+        ("ANY(A = TRUE, ALL(B = TRUE,A = TRUE))", None, "SOURCE_CONFLICT"),
+        ("A = FALSE", None, None),
+        ("NOT(A = TRUE)", None, None),
+        (BOTH, None, "UNVERIFIED_BEHAVIOR"),
+        (BOTH, InputDomain(values=VALUES), "SOURCE_CONFLICT"),
+        (
+            BOTH,
+            InputDomain(values=VALUES, valid_when=Predicate(operator="NOT", operands=(AB,))),
+            None,
+        ),
+        (
+            "B = TRUE",
+            InputDomain(values=VALUES, valid_when=Predicate(operator="NOT", operands=(AB,))),
+            None,
+        ),
+        ("B = TRUE", InputDomain(values={"A": (False, True)}), "UNVERIFIED_BEHAVIOR"),
+        ("A = 1", None, "UNVERIFIED_BEHAVIOR"),
+        ("A = TRUE", None, "SOURCE_CONFLICT"),
+    ],
+)
+def test_opposing_actions_on_a_single_device(tmp_path, trigger, domain, code):
+    order = native(tmp_path, statement(), statement(trigger, "L = FALSE"), domain)
+    raw = canonical_json(order)
+    issues = run(order)
+    if code:
+        [problem] = issues
+        assert problem.code == code and problem.severity == "BLOCKING"
+        assert {c.clause_id for c in order.clauses if c.kind == "BEHAVIOR"} <= set(
+            problem.evidence_ids
+        )
+        assert problem.resolution_target == order.instances[0].instance_id
+    else:
+        assert not issues
+    assert canonical_json(order) == raw
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "code"),
+    [
+        ("TRUE", "TRUE", None),
+        ("FALSE", "0", "SOURCE_CONFLICT"),
+        ("TRUE POLARITY ACTIVE_LOW", "TRUE POLARITY ACTIVE_HIGH", "SOURCE_CONFLICT"),
+        ("TRUE AFTER 1 s", "TRUE AFTER 1000 ms", None),
+        ("TRUE AFTER 2 ms", "TRUE AFTER 1 ms", "SOURCE_CONFLICT"),
+        ("TRUE", "TRUE AFTER 1 ms", None),
+        ("TRUE RESET WHEN B = TRUE", "TRUE RESET WHEN NOT(B = FALSE)", None),
+        ("TRUE RESET WHEN B = TRUE", "TRUE RESET WHEN B = FALSE", "UNVERIFIED_BEHAVIOR"),
+        ("TRUE RESET WHEN B = FALSE", "TRUE RESET WHEN B = 0", "UNVERIFIED_BEHAVIOR"),
+        ("TRUE RESET WHEN B = 1", "TRUE RESET WHEN B = TRUE", "UNVERIFIED_BEHAVIOR"),
+    ],
+)
+def test_typed_values_and_explicit_timing_polarity_and_reset(tmp_path, first, second, code):
+    order = native(tmp_path, statement(A, "L = " + first), statement(DOUBLE, "L = " + second))
+    assert [i.code for i in run(order)] == ([code] if code else [])
+
+
+@pytest.mark.parametrize(
+    ("other", "action", "code"),
+    [
+        ("X", "L = FALSE", "SOURCE_CONFLICT"),
+        ("Y", "L = FALSE", None),
+        ("X", "M = FALSE", None),
+    ],
+)
+def test_only_confirmed_linked_entities_with_the_same_output_share_scope(
+    tmp_path, other, action, code
+):
+    doc1 = source(tmp_path, "ONE", [description(statement())])
+    doc2 = source(tmp_path, "TWO", [description(statement(DOUBLE, action), other)], role="pins")
+    order = link(interpret(doc1, doc2, signal_ids=SIGNALS))
+    issues = run(order)
+    assert [i.code for i in issues] == ([code] if code else [])
+    if code:
+        assert {c.source_span.block_id for c in order.clauses if c.kind == "BEHAVIOR"} <= set(
+            issues[0].evidence_ids
+        )
+
+
+@pytest.mark.parametrize("scope", ["PLANNED_USE", "HISTORICAL_REFERENCE", "OTHER_DEVICE"])
+def test_noncurrent_or_unrelated_domain_evidence_cannot_hide_simultaneous_outputs(tmp_path, scope):
+    text = statement() + "\n" + statement(BOTH, "L = FALSE")
+    if scope == "OTHER_DEVICE":
+        doc = source(
+            tmp_path, "D", [description(text), description("FUNCTION F-LAMP REQUIRED", "Y")]
+        )
+        ref = next(
+            b.block_id for b in doc.source_blocks if b.raw_text == "FUNCTION F-LAMP REQUIRED"
+        )
+    else:
+        row = description(text)
+        doc = source(
+            tmp_path,
+            "D",
+            [row | {"Earlier": "Restrict B"}],
+            scopes={"CURRENT_ORDER": tuple(row), scope: ("Earlier",)},
+        )
+        ref = next(b.block_id for b in doc.source_blocks if b.raw_text == "Restrict B")
+    domain = InputDomain(
+        values=VALUES, valid_when=Predicate(operator="NOT", operands=(AB,)), evidence_ids=(ref,)
+    )
+    order = link(interpret(doc, signal_ids=SIGNALS, behavior_domain=domain))
+    [result] = run(order)
+    assert result.code == "UNVERIFIED_BEHAVIOR" and ref not in result.evidence_ids
+
+
+def test_cross_clause_comparison_is_bounded_and_exhaustion_is_visible(tmp_path):
+    lines = [statement(f"A = {i}", f"L = {i}") for i in range(26)]
+    doc = source(tmp_path, "MANY", [description("\n".join(lines))])
+    order = link(interpret(doc, signal_ids=SIGNALS))
+    [blocker] = run(order)
+    assert blocker.code == "UNVERIFIED_BEHAVIOR" and "limit" in blocker.message
+    assert len([r for r in blocker.evidence_ids if r.startswith("CLAUSE-")]) >= 2
+
+
+def test_multiple_source_actions_bind_the_validator_but_simple_snapshots_keep_their_pin(tmp_path):
+    base = source(tmp_path, "ONE", [description(statement())])
+    original = link(interpret(base, signal_ids=SIGNALS))
+    multiple = native(tmp_path, statement(), statement(DOUBLE, "L = FALSE"))
+    assert validator.report_version(original) == validator.report_version()
+    assert validator.report_version(multiple) != validator.report_version()
+
+
+def test_missing_device_on_a_clause_is_not_an_implicit_match_or_a_sort_error(tmp_path):
+    doc = source(tmp_path, "L", [description(statement() + "\n" + statement(DOUBLE, "L = FALSE"))])
+    order = interpret(doc, signal_ids=SIGNALS)
+    target = next(c for c in order.clauses if c.kind == "BEHAVIOR")
+    clauses = tuple(
+        c.model_copy(update={"subject_id": None}) if c is target else c for c in order.clauses
+    )
+    [problem] = findings(link(order.model_copy(update={"clauses": clauses})))
+    assert problem.code == "UNVERIFIED_BEHAVIOR"
+    assert target.clause_id in problem.evidence_ids
+    assert problem.resolution_target == target.clause_id
+
+
+def test_large_domain_evidence_cannot_expand_every_pair_or_silence_a_contradiction(tmp_path):
+    doc = source(tmp_path, "L", [description(statement() + "\n" + statement(BOTH, "L = FALSE"))])
+    ref = next(b.block_id for b in doc.source_blocks if b.raw_text.startswith("WHEN"))
+    domain = InputDomain(
+        values=VALUES,
+        valid_when=Predicate(operator="NOT", operands=(AB,)),
+        evidence_ids=(ref,) * 129,
+    )
+    order = link(interpret(doc, signal_ids=SIGNALS, behavior_domain=domain))
+    [blocker] = run(order)
+    assert blocker.code == "UNVERIFIED_BEHAVIOR" and len(blocker.evidence_ids) <= 6

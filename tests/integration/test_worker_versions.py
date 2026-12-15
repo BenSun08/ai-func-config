@@ -7,6 +7,7 @@ from busconfig.persistence.records import Conflict
 from busconfig.retrieval import candidates
 from busconfig.retrieval.evidence import prepare_assessments
 from busconfig.validation import order as validator
+from busconfig.validation import source_behavior
 from busconfig.workflow import jobs, stages
 from tests.integration.test_workflow_api import claim_final
 from tests.workflow_cases import execute_run, setup_run
@@ -102,6 +103,7 @@ def test_assess_and_plan_check_the_recorded_limits(work, release):
         (candidates, "ROW_LIMIT", 1),
         (candidates, "BROAD_LIMIT", 21),
         (validator, "VERSION", "other"),
+        (source_behavior, "VERSION", "alternative-source-policy"),
     ],
 )
 def test_recovery_rejects_different_worker_without_changing_request(

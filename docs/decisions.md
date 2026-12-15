@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## Earlier gate audit · Whole-order source actions — 2026-12-15
+
+Separate manual results can each describe a valid bench observation and
+still contradict one another on a shared device. Preserve the immutable
+T06 link ledger and the individual review records. At whole-order
+validation compare explicit current actions from the native clauses per
+accepted device and output, before treating any manual result as sufficient.
+This makes the check independent of the candidate set and planner.
+
+A bounded Boolean comparison can establish logical equivalence or exclusion
+for typed equalities. Only an applicable finite input domain can establish
+a more specific partial overlap. Unknown overlap, cost limits and uncertain
+reset differences require clarification. Do not infer rule priority,
+temporal traces or a missing delay. Keep the original validator identity
+for orders with at most one typed action. Pin the additional component
+for multi-action reports. An old signature remains part of history. A new
+signature on an outdated draft needs a new validation.
+
 ## M3 review · Manual verification after a version change — 2026-12-15
 
 Active manual verification used a versioned comparator ID as its key.

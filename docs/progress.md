@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-01 R2–5 verified at 4d4a666 and R1 verified locally. Repair R6 and EG-06 review findings before EG-05, full rechecks and local integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-01 R2–5 verified at 4d4a666 and R1 at d483d3e. R6 verified locally. Complete EG-06 repairs before EG-05, full rechecks and local integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -513,6 +513,82 @@ with an otherwise matching description. The rerun passed all 41 and
 real HTTP reproduction is in progress. Next test equivalent and
 possibly overlapping conditions independently of individual manual
 verifications, then obtain full independent review.
+
+### EG-01 R6 · Cross-clause behavior before a fresh signature
+
+Reproduced on `d483d3e` using a private schema, HTTP sessions and the
+synthetic shelf light. Two manual passes led to a committed approval on
+v1 and v2 for opposing outputs under double negation, and on v2 for a
+possible overlap with no finite domain. The complementary control
+signed correctly. Three negatives failed and one control passed after
+comparing the receipt only on fields present in the command response.
+
+```sh
+uv run --offline --frozen pytest tests/unit/test_condition_overlap.py tests/unit/test_source_behavior.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_condition_overlap.py tests/unit/test_source_behavior.py tests/unit/test_behavior.py tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py tests/unit/test_candidate_validation.py tests/unit/test_order_validation.py tests/unit/test_planner.py tests/integration/test_native_assignments.py tests/integration/test_native_intent.py tests/integration/test_native_profiles.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_source_behavior_http.py -q --tb=short
+```
+
+Before the repair the missing comparison helper failed collection.
+The isolated comparison passed 33 checks and agreed with the scalar
+interpreter on 1,536 controlled comparisons. The order tests failed
+17 of 28 then passed all 28. The four HTTP checks passed in 108.32 s.
+After a host restart, verified the retained branch, base, recovery
+files and private workspace. Repeated all 393 affected checks in
+113.97 s. The previous disposable PostgreSQL and parts of a
+cross-process trial were lost. Recreate them and repeat from scratch.
+Follow-up probes found a mixed missing/known device sort error and an
+overlong domain witness list. Both failed after applying the missing
+scope before linking. The new focused run passed 63 checks and all
+395 affected checks passed in 75.43 s. No validation or held-out study
+has run.
+
+Restored Lima 2.3.1 and Ubuntu 24.04. Recombined interrupted downloads
+from the same release and verified the original SHA-256 before use.
+The virtual machine has no host mounts or automatic port forwarding.
+After a partial apt download, verified five Ubuntu packages against
+the signed index. The local apt invocation using `--no-download` did
+not find its archives. `dpkg --install ./*.deb` and `apt-get check`
+succeeded. Docker 29.1.3, Compose 2.40.3 and Buildx 0.30.1.
+The first PostgreSQL volume could not read the bootstrap SQL after a
+restrictive transfer. Kept the private environment file at 0600,
+made only `deploy/init-dev.sql` readable in the guest and used a new
+Compose project and empty volume. The database is healthy. Only
+loopback 15432 forwards to the guest's loopback 5432. Repeated
+`uv run --offline --frozen busconfig db migrate`. All six applied once
+and all six were current on the second command. Test processes use
+the separate marked database and disposable schemas. Next finish the
+worker checkpoint and upgrade runs and obtain independent re-review.
+
+### EG-01 R6 · Repeated HTTP, worker and history checks
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_source_behavior_http.py -q --tb=short && uv run --offline --frozen pytest tests/integration/test_manual_versions.py tests/integration/test_review_approval.py tests/integration/test_worker_versions.py tests/integration/test_export_versions.py tests/integration/test_native_profiles_http.py -q --tb=short
+PYTHONPATH="$PWD/src:$PWD" uv run --offline --frozen python -B "$work/egr6-cross.py"
+uv run --offline --frozen pytest tests/unit/test_source_behavior.py -q --tb=short -k typed_values
+uv run --offline --frozen pytest tests/integration/test_source_behavior_http.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_condition_overlap.py tests/unit/test_source_behavior.py tests/unit/test_behavior.py tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py tests/unit/test_candidate_validation.py tests/unit/test_order_validation.py tests/unit/test_planner.py tests/integration/test_native_assignments.py tests/integration/test_native_intent.py tests/integration/test_native_profiles.py -q --tb=short && uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check && uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+The four initial HTTP checks passed in 61.30 s and the 44 related
+worker, manual, approval, export and profile checks in 445.23 s.
+The temporary driver used two processes, the old `d483d3e` source
+tree, a shared private file store per trial and four isolated schemas.
+The v1 and v2 unsigned receipts retained the original eligible report
+but refused a new approval with HTTP 409 `REPORT_REPLAY_MISMATCH`.
+Both previously signed receipts replayed unchanged. Each new run
+reported `SOURCE_CONFLICT`, cleared current approval and kept the prior
+history. No historical row was rewritten.
+
+A final typed check found Python equates Boolean false with integer
+zero inside a reset predicate. Two of ten unit cases failed, as did
+both added v1 and v2 HTTP eligibility controls in an isolated copy
+before correcting the comparison. The typed encoding fixed both
+directions. All ten passed. The six final HTTP cases passed in 76.02 s
+including denial and absence of an approval. The final regression
+passed all 397 checks in 78.00 s. Ruff, formatting, whitespace,
+M1 outputs and all three M2 capture checks passed. Next request
+cumulative review over `a8ca331` and finish the EG-06 repairs.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 
