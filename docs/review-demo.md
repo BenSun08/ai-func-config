@@ -109,6 +109,9 @@ See [database setup](database.md) for stopping the local database.
   inspect **查看已保存的内容** as the original reviewer. Choose
   **继续校验已保存的更正**. This also works from a fresh tab. A new
   workbook or knowledge binding supersedes an unfinished answer.
+  A deliberate workbook or release change also starts a fresh review
+  after a completed correction. The original facts may differ from the
+  corrected facts in history. Recheck them before selecting or signing.
 - Create a separate order for each case. For `E19`, use `logic.xlsx`
   and `pins.xlsx` with business revision `Mica-dispute-r1`. For `M38-r1`,
   use `trim.xlsx` and `submission.xlsx` with business revision `M38-r1`

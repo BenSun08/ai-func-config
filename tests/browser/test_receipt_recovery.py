@@ -106,7 +106,11 @@ def test_import_before_web_receipts_has_a_recovery_path(
     expect(tab.get_by_text(order["documents"][0]["byte_hash"], exact=True)).to_be_attached()
     expect(button(tab, "开始运行")).to_be_disabled()
     expect(button(tab, "保存关联")).to_be_enabled()
+    expect(tab.locator("form[data-operation=rebind]")).to_contain_text("人工更正仅保留在历史记录中")
     tab.get_by_text("更新订单工作簿", exact=True).click()
+    expect(tab.locator("details", has=button(tab, "导入并检查"))).to_contain_text(
+        "人工更正仅保留在历史记录中"
+    )
     folder = review_bundle / "orders" / "complete"
     tab.get_by_label("订单工作簿", exact=True).set_input_files(
         [str(p) for p in folder.glob("*.xlsx")]

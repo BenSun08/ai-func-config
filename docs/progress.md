@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | IN_REVIEW | F08–10 and S06 repaired. Recheck migration, independent review and regression. |
+| M3 | T13 application after T10–T12 | IN_REVIEW | Both reviews approved b7d9080. Recheck focused S07 recovery wording and integration. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1977,6 +1977,114 @@ read. Both UI modules passed `node --input-type=module --check`.
 See [source context findings](reviews/findings.md#t13--active-source-context-after-upgrade).
 Next run the exact application checks, affected suites, two-version
 migration, packaging and independent reviews. T14 remains pending.
+
+### T13 · Post-repair installation and two-process checks
+
+Archived `fac20a2` and `b7d9080` separately. Repeated the earlier
+`check.py` exercise against the latter and ran a second upgrade with
+the cumulative reviewer's two-process probe, adding positive assertions
+on retained requirements and negative assertions on attempts to sign.
+Each pair used a separate marked disposable schema.
+
+```bash
+git archive fac20a2 | tar -xf - -C "$probe/old"
+git archive b7d9080 | tar -xf - -C "$probe/app"
+PYTHONPATH="$PWD" "$py" -B "$original/check.py" "$probe/app"
+(cd "$probe/app" && PYTHONPATH="$PWD/src:$PWD:$PWD/tests/unit" "$py" -B "$probe/unbound.py")
+```
+
+The old process applied migrations 001–003. The new one required
+004–006 and its repeat applied nothing. Approval, evidence, decision,
+event request, input and validation digests survived the first pair.
+The second checked an existing upload without a mapping, three roles,
+missing and restored originals and same-key recovery to `IN-2`.
+The added, removed and unchanged signal inventories produced 2, 1 and
+2 original requirements respectively. The old date and unverified
+scope each retained UNVERIFIED_ORDER_SCOPE and a rejected signature
+with HTTP 409 APPROVAL_BLOCKED.
+
+Repeated the local package check on two separate `git archive` copies
+of `b7d9080`. Both wheels matched byte for byte, SHA-256
+`12c89ff8a9d370982b78d6aa9f4804545bc27bcf30e3cb162d4f7502fdd2e6fe`.
+An isolated interpreter compared all 124 packaged application files
+with their sources, compiled 14 Jinja templates and imported the runtime
+modules without installing any evaluator, tests or synthetic renderer.
+All 33 packages passed compatibility checks. The installed doctor
+reported a writable temporary store and disabled model on Python 3.12.1.
+
+```bash
+# From each separate archive, using the matching a or b destination.
+uv build --offline --wheel --out-dir "$out/$name"
+cmp "$out/a/"*.whl "$out/b/"*.whl
+UV_PROJECT_ENVIRONMENT="$out/runtime" uv sync --offline --frozen --no-dev --no-install-project
+uv pip install --offline --python "$out/runtime/bin/python" --no-deps "$out/a/"*.whl
+uv pip check --offline --python "$out/runtime/bin/python"
+BUSCONFIG_ENV=test BUSCONFIG_DATA_DIR="$out/environment" BUSCONFIG_MODEL_MODE=disabled "$out/runtime/bin/busconfig" doctor
+```
+
+Installed the wheel into the isolated runtime and used a second
+process to drain the worker with an open database status reader and
+concurrent HTTP polling. Used the project's disposable schema fixture
+in the parent and `"$out/runtime/bin/python" -I` in each child.
+Neither synthetic authoring nor evaluation code was importable.
+Observed the complete order through successful drain in 16.220 s and
+the incomplete order through WAITING_REVIEW in 14.568 s. Observed 48 reads per order.
+Every read had one active attempt precisely when the run was RUNNING.
+Both finished with four first attempts and one decision. The test
+exercised installed `Runner.run_once` with a schema-specific database.
+See the separate CLI restart test above.
+
+### T13 · Cumulative regression on b7d9080
+
+Local main remained `fac20a2`. Ran three disjoint groups in sequence
+against the unchanged candidate. A separate collection compared all
+test IDs and module memberships. Observed 1,352 unique tests in 66
+modules. All passed with the default disabled model except for the
+explicit model controls. The actual inference runs above are separate.
+
+```bash
+pytest tests/integration/test_workflow_api.py tests/integration/test_worker_advice.py tests/integration/test_auth.py tests/integration/test_http_boundary.py tests/unit/test_local_access.py tests/integration/test_http_api.py tests/integration/test_review_http.py tests/integration/test_export_api.py tests/integration/test_review_demo.py tests/unit/test_ui_values.py tests/integration/test_workflow_consistency.py tests/integration/test_workflow_evidence.py tests/unit/test_function_routes.py tests/integration/test_worker_versions.py tests/integration/test_resume_clarification.py tests/integration/test_workbook_policy.py tests/integration/test_legacy_context.py tests/browser -q --tb=short  # 209 in 1,411.12 s
+pytest tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/unit/test_review_values.py tests/integration/test_review_preconditions.py tests/integration/test_review_reads.py tests/integration/test_repository.py tests/integration/test_concurrency.py tests/integration/test_revision_repository.py tests/integration/test_persistent_identity.py tests/integration/test_input_bindings.py tests/unit/test_retrieval.py tests/unit/test_candidate_validation.py tests/integration/test_xlsx_parser.py tests/integration/test_knowledge_release.py tests/integration/test_native_demo.py tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py -q --tb=short  # 472 in 392.31 s
+pytest tests/acceptance/test_anchor_integrity.py tests/acceptance/test_m1_pipeline.py tests/integration/test_docx_parser.py tests/integration/test_model_adapter.py tests/integration/test_model_comparison_report.py tests/unit/test_behavior.py tests/unit/test_composition.py tests/unit/test_entity_linking.py tests/unit/test_identity_contracts.py tests/unit/test_model_comparison.py tests/unit/test_model_contracts.py tests/unit/test_model_sources.py tests/unit/test_order_interpretation.py tests/unit/test_order_validation.py tests/unit/test_planner.py tests/unit/test_preparation.py tests/unit/test_selection_contracts.py tests/unit/test_settings.py tests/unit/test_shared_outputs.py -q --tb=short  # 671 in 158.69 s
+ruff check .
+ruff format --check src synthetic evals tests scripts
+pytest tests -q --collect-only
+pytest tests/integration/test_workflow_api.py tests/integration/test_auth.py -q  # 32 in 162.65 s
+pytest tests/browser/test_review_flow.py -q  # 6 in 154.96 s
+python -m scripts.check_artifacts
+git diff --check fac20a2..HEAD
+```
+
+Ruff passed with 195 files formatted. Reproduced native draft,
+paired cases, signed scores, recorded summary and offline controls.
+Checked the three existing model captures. Neither the 38 repeated
+checks nor independent probes inflate the 1,352 count.
+
+### T13 · State the effect of changing source inputs
+
+The independent UI and cumulative reviewers approved `b7d9080`.
+See the [integration reviews](reviews/findings.md#t13--independent-integration-approvals-of-b7d9080).
+Before merging, addressed S07 in two isolated copies from that same
+commit. Kept the main checkout fixed for the regression run. Compared
+the changed template and tests with the tested archive.
+
+```bash
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_legacy_context.py::test_native_decision_pin_prevents_destructive_noop
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_receipt_recovery.py::test_import_before_web_receipts_has_a_recovery_path
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_legacy_context.py tests/browser/test_receipt_recovery.py tests/browser/test_pending_review.py tests/browser/test_receipt_guidance.py
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_legacy_context.py::test_native_decision_pin_prevents_destructive_noop tests/browser/test_receipt_recovery.py::test_import_before_web_receipts_has_a_recovery_path tests/browser/probe_switch.py tests/browser/test_receipt_recovery.py::test_signed_native_order_can_rerun_without_rebinding -s
+```
+
+The signed control passed and the pending message failed on the
+original. The second red test showed the form omitted the review reset.
+The first prompt repair passed 24 cases in 252.02 s. With both
+prompts in place the five targeted cases passed in 93.11 s. The last
+command includes a temporary two-release probe with a live
+Chrome assertion. The 1440 px capture placed the warning immediately
+before **保存关联**. The old correction remained false and a new review
+used the original true. The editor could not sign (403). The reviewer
+confirmed the new decision (200). Next re-review this narrow patch
+against the approved parent, then integrate after all checks.
 
 ## Historical record through T07 implementation
 

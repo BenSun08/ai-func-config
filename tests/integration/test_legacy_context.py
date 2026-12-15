@@ -172,6 +172,12 @@ def test_native_decision_pin_prevents_destructive_noop(
         approval = approve_decision(request(repo, base), repo)
     events = repo.events("DRAFT")
     state = site.get(ORDER)
+    for role in ("editor", "reviewer"):
+        page = site.client.get("/app/orders/DRAFT/sources", headers=site.headers(role=role))
+        assert page.status_code == 200
+        assert ("原件齐全后可重新运行" in page.text) == (not pending)
+        if pending:
+            assert "请由提交更正的审核员继续校验" in page.text
     expected = dict(expected_generation=int(pending), expected_decision_revision_id=rev)
     command = dict(**expected, knowledge_snapshot_id=release.snapshot_id, reason="Same release")
     assert site.post(ORDER + "/context", "same", command, 409)["code"] == "UNCHANGED_INPUT"

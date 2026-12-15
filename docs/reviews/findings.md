@@ -802,3 +802,59 @@ probe extended the scope check to the reviewed registry.
 **F08–10 and S06 · FIXED_AND_VERIFIED** in the local HTTP, real database
 and Chrome checks. Re-review the fixes and the cumulative feature before
 integration.
+
+## T13 · Independent integration approvals of b7d9080
+
+Both reviewers approved `fac20a2..b7d9080`. They ran the fixed checkout
+from new Git archives with isolated PostgreSQL schemas. The backend
+reviewer verified 207 and 309 exported blobs against their respective
+commits. The browser reviewer checked all 20 changed files since
+`df14b70` and 129 since `fac20a2`, compiled 14 templates and checked
+both JavaScript modules.
+
+- **Cumulative application review**. 27 targeted pytest cases, two
+  independent probes and 17 old-to-new upgrade scenarios passed. The
+  two processes used 001–003, then 004–006 and a second knowledge
+  version. Six fresh signatures were refused for unverified scope.
+  Under concurrent claim, expiry and completion the status query
+  retained a coherent snapshot. One late response and five attempts
+  led to just one committed decision.
+- **UI and integration review**. 12 integration, four repository
+  browser and ten independent browser cases passed. A first test input
+  with inconsistent knowledge authoring scope was correctly refused.
+  Corrected that fixture before replaying the intended switch. Verified
+  historical failures, role guidance, original recovery, both signal
+  directions, exact same-version refusal, pending answer recovery,
+  loss of alias identity and a deliberate release switch. Chrome polled
+  three jobs with a separate open reader. All four stages completed.
+- **Commands**. Each used the repository interpreter with
+  `-B -m pytest -p no:cacheprovider -q --tb=short -s` on its own
+  archive. The cumulative reviewer also ran `"$py" -B ../paired.py`
+  against separate version roots. The probe published a second
+  synthetic snapshot via HTTP, then verified approval authority.
+
+U18, F08–10 and S05–06 are independently **FIXED_AND_VERIFIED**. The
+cumulative reviewer also suggested improving the explanation of an
+intentional knowledge version change. See S07 below.
+
+### S07 · P3 · Explain original evidence and saved corrections
+
+An independent improvement suggestion concerned normal release
+switches at `ui/templates/sources.html:90–93`. The reviewer corrected
+a synthetic Boolean from true to false, verified refusal to rebind the
+same version, then published a second snapshot changing only release
+membership provenance. A deliberate switch reinstated the original
+true value while preserving false in the prior decision. The new
+decision required a separate reviewer. This matches the review
+contract. The form did not tell the operator to recheck facts.
+
+On the same candidate the local narrow-screen inspection found that
+a native order with a pending answer still suggested rerunning once
+originals were present (`sources.html:49–52`). The run button was
+correctly disabled. Show the pending review instruction instead. Before
+upload and rebind, state that corrections stay in history. Verify an
+approved order, both editors and reviewers on a pending order, the two
+forms and the new-version path through fresh approval.
+
+**S07 · FIXED_AND_VERIFIED** in the focused screen and HTTP tests.
+No workflow, authority, stored version or validation behavior changed.
