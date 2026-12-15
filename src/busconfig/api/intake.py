@@ -24,7 +24,7 @@ from busconfig.orders import native
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict, Missing, Mutation
-from busconfig.workflow.stages import inspect_documents
+from busconfig.workflow.stages import inspect_documents, retired_review
 
 router = APIRouter()
 _UNBOUND = KnowledgeSnapshot(
@@ -240,6 +240,10 @@ def _store(runner, order, actor, key, command, parts):
     with preflight():
         if not documents:
             raise Conflict("DOCUMENTS_REQUIRED")
+        full_upload = {p.role for p in parts} == set(documents)
+        review_upgrade = retired_review(existing)
+        if review_upgrade and not full_upload:
+            raise Conflict("WORKBOOK_READER_CHANGED")
         linked, receipts = inspect_documents(
             runner.store,
             tuple(documents.values()),
@@ -248,7 +252,6 @@ def _store(runner, order, actor, key, command, parts):
             incoming=incoming,
             rebind=not parts,
         )
-        full_upload = {p.role for p in parts} == set(documents)
         if parts and not full_upload and existing.context.get("link_policy") != LINK_POLICY:
             if existing.context.get("link_policy") or any(
                 d.layout_profile == f"mica-{d.role}-v2" for d in existing.documents
@@ -263,7 +266,8 @@ def _store(runner, order, actor, key, command, parts):
         if parts and _inventory(existing.documents) == _inventory(documents.values()):
             # An explicit complete re-import can upgrade the policy for the
             # same bytes. Never erase reviews via relabeling or a partial retry.
-            if not full_upload or existing.context.get("link_policy") == linked.context.link_policy:
+            unchanged = existing.context.get("link_policy") == linked.context.link_policy
+            if not full_upload or (unchanged and not review_upgrade):
                 raise Conflict("UNCHANGED_INPUT")
         snapshot = input_snapshot(order, generation + 1, linked)
     for data in incoming.values():

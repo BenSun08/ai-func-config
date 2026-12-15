@@ -1,6 +1,8 @@
 """Shared source segmentation and evidence identifiers for extraction and replay."""
 
+import json
 import re
+from collections.abc import Mapping
 
 from busconfig.domain.contracts import Issue
 from busconfig.domain.serialization import canonical_hash
@@ -32,22 +34,51 @@ NATIVE_FIELDS = frozenset(
     }
 )
 LABEL_FIELDS = ("Item", "Device", "Component")
-LINK_POLICY = "order-link-v3"
+LINK_POLICY = "order-link-v4"
 SIGNAL_PROPERTIES = frozenset({"network", "frame_format", "signal", "decoding", "communication_id"})
 
 
 def placeholder(value):
-    """Reserve an explicit unknown marker in a Mica property, preserving the native text."""
+    """Reserve unknown scalar values, including values nested in a typed operand."""
+    if isinstance(value, Mapping):
+        return any(placeholder(v) for v in value.values())
+    if isinstance(value, (tuple, list)):
+        return any(placeholder(v) for v in value)
     return type(value) is str and value.strip().upper() in {"UNKNOWN", "未知"}
+
+
+_BEHAVIOR_MARKER = re.compile(r"(?:^|[\s(,=])(?:UNKNOWN|未知)(?=$|[\s),=])", re.IGNORECASE)
+
+
+def _structured_marker(text):
+    # Inspect the same bounded input before or after projection. A key
+    # bearing a marker's spelling is not itself a value.
+    if len(text) > 4096 or not text.startswith(("SET ", "设置 ")) or " = JSON " not in text:
+        return False
+    try:
+        return placeholder(json.loads(text.split(" = JSON ", 1)[1]))
+    except (ValueError, RecursionError):
+        return False  # Invalid JSON already requires clarification.
+
+
+def reserved_review(context):
+    return context.language_profile == "mica-v1" and bool(
+        context.review and any(placeholder(r.value) for r in context.review.facts)
+    )
 
 
 def _placeholder_claim(order):
     # Detect old projections and the corresponding unparsed replacement
     # from the same retained evidence, even before the first draft exists.
-    if order.context.review and any(placeholder(r.value) for r in order.context.review.facts):
+    if reserved_review(order.context):
         return True
     return any(
-        c.statement_scope == "CURRENT_ORDER" and placeholder(c.raw_text.rsplit("=", 1)[-1])
+        c.statement_scope == "CURRENT_ORDER"
+        and (
+            placeholder(c.raw_text.rsplit("=", 1)[-1])
+            or _structured_marker(c.raw_text)
+            or (c.raw_text.startswith(("WHEN ", "当 ")) and _BEHAVIOR_MARKER.search(c.raw_text))
+        )
         for c in order.clauses
     )
 
@@ -83,7 +114,49 @@ def _scoped_descriptions(order):
     return False
 
 
-def link_policy(order):
+def _unassigned_observations(order, registry):
+    """Detect v1 fact rows whose ownership needs the new mapping check."""
+    pending = {
+        c.subject_id
+        for c in order.clauses
+        if c.statement_scope == "CURRENT_ORDER" and c.projects_values and c.kind == "FACT"
+    }
+    if not pending:
+        return False
+    # The v1 layouts have one label and no location column. Extended
+    # layouts already carry a policy marker, independently of their labels.
+    catalog = set(order.context.catalog_function_ids)
+    registry = registry or getattr(order, "registry", None)
+    aliases = (
+        {
+            (a.layout_profile, a.label)
+            for a in registry.aliases
+            if a.location is None and a.function_id in catalog
+        }
+        if registry
+        else set()
+    )
+    profiles = {d.document_id: d.layout_profile for d in order.source_documents}
+    cells = {
+        b.block_id: profiles[b.document_id]
+        for b in order.source_blocks
+        if b.formatting.get("header") in LABEL_FIELDS and b.effective_status == "CURRENT"
+    }
+    for a in order.assertions:
+        if a.subject_id not in pending or a.property not in LABEL_FIELDS:
+            continue
+        if a.statement_scope != "CURRENT_ORDER" or type(a.value) is not str:
+            continue
+        label = a.value
+        profile = cells.get(a.source_block_ids[0])
+        if profile and (
+            (profile, label) in aliases or (label in catalog and is_function_id(label))
+        ):
+            pending.discard(a.subject_id)
+    return bool(pending)
+
+
+def link_policy(order, registry=None):
     """Only change receipts whose interpretation uses the new engineering rules."""
     if sum(r.behavior is not None and r.behavior.reset is not None for r in order.requirements) > 1:
         return LINK_POLICY
@@ -93,6 +166,7 @@ def link_policy(order):
         if (
             _scoped_descriptions(order)
             or _placeholder_claim(order)
+            or _unassigned_observations(order, registry)
             or any(a.property in {"connection_mode", "communication_id"} for a in order.assertions)
         ):
             return LINK_POLICY

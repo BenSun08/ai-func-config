@@ -18,13 +18,17 @@ def resolve_links(order: OrderInterpretation, aliases: AliasRegistry) -> LinkedO
     if order.context is not None:
         # New interpretations use the current policy. Loading an immutable
         # LinkedOrder still recomputes its ledger with the original policy.
-        retained["context"] = order.context.model_copy(update={"link_policy": link_policy(order)})
+        retained["context"] = order.context.model_copy(
+            update={"link_policy": link_policy(order, aliases)}
+        )
         order = order.model_copy(update={"context": retained["context"]})
+    # A clarification can relink the parent's source issues without reparsing.
+    issues = mica_v2.effective_frame_issues(order.context, order.assertions, order.issues)
     linked = LinkedOrder(
         **retained,
         registry=aliases,
-        source_issue_ids=tuple(i.issue_id for i in order.issues),
-        **derive_links(order, aliases, order.issues),
+        source_issue_ids=tuple(i.issue_id for i in issues),
+        **derive_links(order, aliases, issues),
     )
     mica_v2.check_review(linked)
     return linked

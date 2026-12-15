@@ -58,6 +58,12 @@ fact. Check dedicated CAN evidence separately. A Mica scalar marked
 statement in a multiline cell, use the exact assertion ID to cite
 any independent unchanged statement.
 
+For a frame correction, retain the original message ID. Check every
+native switch row covered by the fact. A correction that admits the
+ID resolves that row's width conflict. Reducing the width below the
+ID returns `INVALID_FACT` without advancing the generation. Missing
+signal fields and unrelated conflicts remain open.
+
 A current exclusion can contradict a positive answer even when it
 has insufficient coverage to exclude the function unaided. For Mica,
 a current connection on any mapped instance also prevents a negative

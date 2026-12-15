@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from busconfig.domain.contracts import ValueState
 from busconfig.domain.order_sources import (
     LABEL_FIELDS,
+    LINK_POLICY,
     NATIVE_ID,
     SIGNAL_PROPERTIES,
     issue,
@@ -183,10 +184,27 @@ _ASSIGNMENT_HEADERS = {
 }
 
 
+def _known_predicate(predicate):
+    if predicate is None:
+        return True
+    return (
+        not placeholder(predicate.signal)
+        and not placeholder(predicate.value)
+        and all(_known_predicate(operand) for operand in predicate.operands)
+    )
+
+
 def valid_claim(match, *, extended):
     """Check controlled and legacy fields before projecting a Mica claim."""
     if not match:
         return True
+    if action := match.behavior:
+        return (
+            not placeholder(action.output)
+            and not placeholder(action.value)
+            and _known_predicate(action.condition)
+            and _known_predicate(action.reset)
+        )
     if match.template_id in {"property-v1", "property-json-v1"}:
         fields = ((match.key, match.value),)
     elif match.template_id.startswith("mica.") and match.template_id.endswith(".1"):
@@ -236,6 +254,62 @@ def extended_order(order):
     )
 
 
+def _fits_frame(message_id, frame_format):
+    return (
+        type(message_id) is str
+        and re.fullmatch(r"0x[0-9A-F]{1,8}", message_id)
+        and frame_format in ("STANDARD", "EXTENDED")
+        and int(message_id, 16) <= (0x7FF if frame_format == "STANDARD" else 0x1FFFFFFF)
+    )
+
+
+def _width_conflict(snapshot, rocker, frame_format):
+    return issue(
+        "SOURCE_CONFLICT",
+        snapshot,
+        rocker.subject_id,
+        (*rocker.source_block_ids, *frame_format.source_block_ids),
+        "The CAN message ID exceeds the standard frame range.",
+    )
+
+
+def effective_frame_issues(context, assertions, issues):
+    """Recheck only the native cell pairs covered by a frame correction."""
+    # Fresh imports pin their policy in resolve_links. Do not change the
+    # original source findings before that point or on a historical replay.
+    if (
+        not issues
+        or not context
+        or context.language_profile != "mica-v1"
+        or context.link_policy != LINK_POLICY
+        or not context.review
+    ):
+        return issues
+    formats = {
+        ref: edit.value
+        for edit in context.review.facts
+        if edit.property == "frame_format"
+        for ref in edit.assertion_ids
+    }
+    if not formats:
+        return issues
+    # A linked fact can include several rows and SET statements. Each width
+    # issue belongs to one switch's own message ID and dedicated format cell.
+    frames = {a.subject_id: a for a in assertions if a.property == "communication_id"}
+    resolved = set()
+    for claim in assertions:
+        if claim.assertion_id not in formats or claim.property != "frame_format":
+            continue
+        frame = frames.get(claim.subject_id)
+        if (
+            frame
+            and claim.value == "STANDARD"
+            and _fits_frame(frame.value, formats[claim.assertion_id])
+        ):
+            resolved.add(_width_conflict(context.order_snapshot_id, frame, claim).issue_id)
+    return tuple(i for i in issues if i.issue_id not in resolved)
+
+
 def check_review(order):
     """Validate the resolved facts on each affected device without joining signals."""
     state = order.context.review
@@ -265,13 +339,10 @@ def check_review(order):
             continue
         # A message ID is native-only. A reviewed mode cannot create a bus,
         # supply an absent switch row or import another switch's fields.
-        frame = values.get("communication_id")
         if (
             values.get("connection_mode") != "CAN"
             or not all(values.get(k) for k in SIGNAL_PROPERTIES)
-            or type(frame) is not str
-            or not re.fullmatch(r"0x[0-9A-F]{1,8}", frame)
-            or int(frame, 16) > (0x7FF if values.get("frame_format") == "STANDARD" else 0x1FFFFFFF)
+            or not _fits_frame(values.get("communication_id"), values.get("frame_format"))
         ):
             raise InvalidReviewedFact("Incomplete or inconsistent reviewed signal")
 
@@ -347,10 +418,10 @@ def row_issues(snapshot, profiles, blocks, primary, clauses, derived):
                     key,
                 )
         if "Rocker switch ID" in fields:
-            yield from _signal_issues(fields, projected, problem)
+            yield from _signal_issues(snapshot, fields, projected, problem)
 
 
-def _signal_issues(fields, projected, problem):
+def _signal_issues(snapshot, fields, projected, problem):
     rocker = fields["Rocker switch ID"]
     values = projected[rocker.source_block_ids[0]]
     mode = values.get("connection_mode")
@@ -384,11 +455,6 @@ def _signal_issues(fields, projected, problem):
         frame
         and "Frame format" in fields
         and fields["Frame format"].value == "STANDARD"
-        and int(frame, 16) > 0x7FF
+        and not _fits_frame(frame, "STANDARD")
     ):
-        yield problem(
-            "SOURCE_CONFLICT",
-            "The CAN message ID exceeds the standard frame range.",
-            "Rocker switch ID",
-            "Frame format",
-        )
+        yield _width_conflict(snapshot, rocker, fields["Frame format"])

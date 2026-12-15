@@ -493,11 +493,18 @@ Check those inputs again on replay. An unmapped positive fitment is a residual
 demand even when no instance could be identified. A signed exclusion with a
 current connection on the same reviewed device needs clarification. The
 profile does not certify that a current connection is spare wiring.
+A row with current projected properties needs a catalog owner even
+when the workbook uses a label instead of a Function ID. Keep an
+unresolved mapping and cite its native cells. Preserve explicit
+unknowns in nested values, conditions, actions and resets as source
+questions. Manual verification cannot turn them into known values.
 This includes a linked hardwired or CAN mode. A human negative answer
 cannot override it. Apply the native field and signal constraints to
 the effective reviewed values as well as to controlled descriptions.
 A correction to a frame format must still admit the original message
-ID. An endpoint group or message ID must come from the original cells.
+ID. Reconcile the width finding against every native row cited by
+the correction. Preserve original cells and unrelated issues.
+An endpoint group or message ID must come from the original cells.
 Hidden columns and values under a hidden scope heading cannot
 authorize decisions.
 

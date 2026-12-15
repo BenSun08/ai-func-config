@@ -456,8 +456,12 @@ display format through approval, release and policy upgrades. Retain
 old inputs, decisions and receipts. Exercise v1 and mixed description
 scope, placeholders, corrected signal declarations and the separate
 statements in one corrected cell. Recheck changed interpreter versions
-before both partial uploads and approval. Run the affected regressions and obtain independent review before local
-integration.
+before both partial uploads and approval. Exercise label-only ownership,
+unassigned current facts, corrected frame width and reserved values
+inside conditions, actions, resets and structured operands. Include
+a retained human answer as the sole reason for upgrading a ledger.
+Reproduce catalog assignment after an unbound upload. Run the affected
+regressions and obtain independent review before local integration.
 
 ### T03. Spreadsheet ingestion with provenance
 

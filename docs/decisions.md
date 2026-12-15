@@ -1,5 +1,25 @@
 # Implementation decisions
 
+## Earlier gate audit · Unassigned Mica rows and corrections — 2026-12-16
+
+An explicit Function ID and a controlled label can both identify an
+owner. Neither creates a new catalog entry. Classify current claims
+after linking. Preserve a separate question for each source row
+without a catalog owner. Keep a row's existing demand question when
+it already identifies the same problem.
+
+Use `order-link-v4` on the [affected receipts](contracts.md).
+Preserve previous ledgers on historical readback. An old answer can
+itself require migration even when the underlying sources are still
+valid. Recheck a release-only change against the original catalog
+first. Require a complete upload when the reading has changed.
+
+Reconcile a frame correction only with the exact assertions that
+support the reviewed fact. Resolve the original row's width finding
+by its issue ID. Do not discard other findings with the same code
+or target. A source action containing an unknown value still needs
+clarification before a separate bench finding can apply.
+
 ## Earlier gate audit · Workbook display policy v6 — 2026-12-16
 
 Inspect the value that an author or reviewer could read. A format

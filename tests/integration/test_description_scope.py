@@ -38,8 +38,8 @@ def test_v1_scope_survives_exact_native_segmentation(tmp_path, release, leader, 
     assert child.clause_id in {r.clause_id for r in order.residual_demands}
     assert any(child.clause_id in issue.evidence_ids for issue in order.issues)
     assert not any(f.property == "ignore_asleep" for f in order.facts)
-    assert order.context.link_policy == "order-link-v3"
-    assert "order-link-v3" in jobs.execution_version().split("/")
+    assert order.context.link_policy == "order-link-v4"
+    assert "order-link-v4" in jobs.execution_version().split("/")
 
 
 def _sources(folder, mixed, indent):
@@ -71,7 +71,7 @@ def test_previous_link_marker_cannot_survive_partial_upload(site, release, tmp_p
     docs = scoped_trial(tmp_path)
     with monkeypatch.context() as old:
         for module in (linker, order_sources, validator):
-            old.setattr(module, "link_policy", lambda order: "order-link-v2")
+            old.setattr(module, "link_policy", lambda order, registry=None: "order-link-v2")
         preview, _, info = run_sources(site, release, docs)
         assert info["can_approve"]
     rid = info["decision_revision_id"]
@@ -83,7 +83,7 @@ def test_previous_link_marker_cannot_survive_partial_upload(site, release, tmp_p
         == "WORKBOOK_READER_CHANGED"
     )
     assert _post(site, docs, "whole", parent=rid)["input_generation"] == 2
-    assert site.runner.repo.snapshot("TRIAL", 2).context["link_policy"] == "order-link-v3"
+    assert site.runner.repo.snapshot("TRIAL", 2).context["link_policy"] == "order-link-v4"
     assert site.get("/orders/TRIAL/imports/IN-1") == preview
 
 
@@ -95,6 +95,6 @@ def test_unparsed_tail_is_retained_without_changing_unaffected_receipts(tmp_path
     [unparsed] = [c for c in order.clauses if c.raw_text == qualifier]
     assert unparsed.disposition == "UNRESOLVED"
     assert unparsed.clause_id in {d.clause_id for d in order.residual_demands}
-    assert order.context.link_policy == ("order-link-v3" if first else None)
+    assert order.context.link_policy == ("order-link-v4" if first else None)
     [action] = [c for c in order.clauses if c.raw_text == statement]
     assert action.disposition == ("UNRESOLVED" if first else "PARSED")

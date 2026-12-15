@@ -185,7 +185,12 @@ Both Mica layouts reserve `UNKNOWN` (case insensitive) and `未知`
 as scalar placeholders after trimming. A placeholder in a current
 connection or a controlled assignment remains in the source and
 requires clarification. It cannot name a binding or confirm a property
-during review. Blank, Boolean false and numeric zero remain distinct.
+during review. This also applies to an output value, a condition,
+a reset and any scalar inside an array or object. A JSON key is not
+a value. For example, `WHEN POWER = unknown THEN SET LAMP = TRUE`
+requires source clarification. A manual behavior verdict cannot
+supply the trigger. Blank, Boolean false and numeric zero remain
+distinct. A complete token such as `UNKNOWN-A` is a different name.
 
 | Column or statement | Order-side meaning |
 | --- | --- |
@@ -215,6 +220,14 @@ stays in the residual queue with its cell reference. An active connection
 and a signed exclusion of the same component require clarification. Planned
 and historical connections do not establish an active connection. A joined
 signal port must respect the declared physical ownership of that identity.
+
+On a v1 sheet a function label such as `F-WATER` can identify a
+function that is absent from the release. A label such as `Pond light`
+might lack a reviewed mapping. For either case, resolve any current
+property on that row before approval. The residual queue cites the
+original label and the contributing cells. Each row remains traceable
+when several rows have the same label. A historical connection or
+a future plan alone does not create a current requirement.
 
 ## Extended Mica workbooks
 
@@ -301,7 +314,11 @@ even when they appear on separate sheets.
 These field limits also apply to reviewed corrections. Check the
 effective signal fields on the same device and use the original
 message identifier. A confirmed mode supersedes only the declarations
-covered by the answer. A switch that needs CAN still needs its own
+covered by the answer. For example, confirming `EXTENDED` for an
+original `0x800` can resolve that row's frame width conflict. The
+original ID, frame cell and prior decision remain available. The
+same correction cannot remove a different row's conflict. A switch
+that needs CAN still needs its own
 native declaration and all dedicated signal cells. A switch with current CAN or hardwired evidence
 cannot be signed away as absent. A signed negative for that device
 yields `UNDETERMINED` with `SOURCE_CONFLICT`. Investigate the switch

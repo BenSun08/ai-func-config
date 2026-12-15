@@ -26,7 +26,7 @@ _RESETS = (
 def _old_reader(monkeypatch):
     with monkeypatch.context() as old:
         for module in (linker, order_sources, validator):
-            old.setattr(module, "link_policy", lambda order: None)
+            old.setattr(module, "link_policy", lambda order, registry=None: None)
         yield
 
 

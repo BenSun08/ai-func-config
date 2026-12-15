@@ -41,7 +41,7 @@ Drain still processes other work.
 The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
-link policy (`order-link-v3`), cited input domain policy (`domain-evidence-v2`),
+link policy (`order-link-v4`), cited input domain policy (`domain-evidence-v2`),
 workbook package policy and value parser (`xlsx-package-v6/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
@@ -356,6 +356,15 @@ on an eligible report returns `REPORT_REPLAY_MISMATCH`. An ineligible
 report still returns `APPROVAL_BLOCKED`. Re-uploading all original
 roles for an upgrade is the exception to the equivalent inventory
 rule. Replaying the original upload key still returns the old receipt.
+
+An old correction can be the only reason an interpretation is
+obsolete. For example, the original value was `DIAL-A` and the
+reviewer supplied `UNKNOWN`. Keep that decision and the answer in
+history. Submit the original files together under a new key and
+review the new generation. A current, valid correction still
+survives an equivalent upload attempt. When assigning a catalog for
+the first time the service replays the original inventory against its
+previous catalog before applying the new ownership checks.
 
 The check for an implicitly retained role uses the previous input
 generation even before its first run, while a clarification is pending

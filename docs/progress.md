@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Independently review EG-06 W15–18. Resolve EG-01 F01–04 on 6ecc33b before the joint gate. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Independently review EG-01 F01–04 and fix EG-06 W19–22 before the joint gate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -1199,6 +1199,147 @@ All three published example files matched byte for byte.
 Next request a fresh full EG-06 review, resolve the new EG-01 F01–04 findings
 and check the integrated fixes against the M3 base. No model results
 or frozen application measurements have been changed.
+
+### EG-01 F01–04 · Current facts and corrected frames
+
+2026-12-16. The [independent review](reviews/findings.md#eg-01--current-facts-and-corrected-frames-on-6ecc33b)
+returned CHANGES_REQUESTED on the cumulative feature. I repeated
+all 18 new business checks on `6ecc33b` after fixing the isolated
+fixture path. Eleven failed and seven passed. In the isolated
+development tree 24 of 36 initial checks failed. Six of eight
+additional label and nested marker controls failed. All 44 then
+passed with seven HTTP cases deselected. The frame correction in a
+separate copy went from two failures and two passes to 11 passes.
+I inspected the diff and combined the two repairs. A third group
+reproduced three failures in upgrade and first catalog assignment.
+
+The first combined pass using PostgreSQL passed 77 of 81 cases.
+Two historical fixtures called the policy lookup with an obsolete
+signature. Two repeat uploads omitted their actual parent and
+correctly failed the stale revision check. I reproduced the latter
+once more before fixing both fixtures. The retest of 16 scenarios
+included four real upgrades from an older service. The former
+review alone can require a new generation even when all original
+workbooks still parse unchanged.
+
+These temporary diagnostics used isolated schemas and the indicated
+application sources. Their copies and commands remain local to this
+run. The permanent regressions are in the repository.
+
+```sh
+cd "$work/eg01-f-combined"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short \
+  tests/integration/test_retired_review.py \
+  tests/integration/test_frame_review.py tests/test_older.py \
+  --basetemp="$work/eg01-f-history/replay1" -s
+$p -Bu "$work/eg01-f-cross.py"
+```
+
+All eleven transfers from the real `6ecc33b` service passed. They
+covered a retained approval, a draft or a queued source for the
+label, assignment, condition and reset paths, plus a corrected CAN
+frame. The old input snapshots, receipts and decision hashes were
+unchanged. Partial upgrades returned 409. Complete replacements
+advanced the generation, deactivated the old decision and retained
+the original import preview. The corrected frame could be approved.
+
+The linked tree at `dd8cc81` passed 161 focused tests. Three of 531
+related cases showed an extra mapping question when an explicit
+catalog demand already existed on a row with an incomplete identity.
+Retain that identity blocker. Suppress the duplicate question only
+for the covered row. No current fact on a different row is excused.
+The focused correction passed 18 tests with 70 deselected.
+
+```sh
+cd "$work/eg01-f-combined"
+$p -B -m pytest -p no:cacheprovider -q --tb=short \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_unassigned_rows.py \
+  -k 'incomplete_identity or repeated_unknown or (not signature and unassigned_rows)'
+```
+
+From the linked prerequisite worktree, with offline dependencies
+and the isolated local database, I used these commands.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest \
+  tests/integration/test_binding_placeholders.py \
+  tests/integration/test_description_scope.py \
+  tests/integration/test_unassigned_rows.py \
+  tests/integration/test_action_placeholders.py \
+  tests/integration/test_connection_reviews.py \
+  tests/integration/test_retired_review.py \
+  tests/integration/test_frame_review.py \
+  tests/integration/test_effective_signal_review.py \
+  tests/integration/test_domain_evidence.py -q --tb=short
+uv run --offline --frozen pytest \
+  tests/unit/test_condition_overlap.py \
+  tests/unit/test_source_behavior.py \
+  tests/unit/test_composition.py \
+  tests/integration/test_native_assignments.py \
+  tests/integration/test_published_bindings.py \
+  tests/integration/test_native_intent.py \
+  tests/integration/test_native_profiles.py \
+  tests/unit/test_behavior.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_candidate_validation.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_planner.py \
+  tests/integration/test_native_demo.py \
+  tests/acceptance/test_m1_pipeline.py -q --tb=short && \
+  uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen pytest \
+  tests/browser/test_position_review.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_reader_upgrade.py \
+  tests/integration/test_http_api.py \
+  tests/integration/test_legacy_context.py \
+  tests/integration/test_workflow_consistency.py::test_same_inputs_do_not_clear_reviewed_facts \
+  tests/integration/test_workflow_consistency.py::test_rebind_does_not_displace_pending_clarification \
+  tests/integration/test_resume_clarification.py \
+  tests/integration/test_manual_versions.py \
+  tests/integration/test_worker_versions.py \
+  tests/integration/test_source_behavior_http.py \
+  tests/integration/test_review_approval.py \
+  tests/integration/test_review_evidence.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/browser/test_native_profiles_ui.py -q --tb=short
+```
+
+The service and browser regression passed all 115 cases. In the
+isolated copy with the additional identity fix and the preceding
+workbook reader I repeated the 531 tests and artifact checks. Both
+the related tests and the reviewer's 22 new
+business and historical examples passed in those respective runs.
+
+```sh
+cd "$work/eg01-f-combined"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/test_first.py \
+  tests/test_older.py -s --basetemp="$work/eg01-f-history/replay2"
+```
+
+On the linked branch I compared all 18 application and test files
+with the evaluated copy, then repeated the 531 related cases and
+the two earlier milestone artifact checks. I also ran this targeted
+regression, including the full native profile service path.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_native_profiles.py \
+  tests/integration/test_unassigned_rows.py \
+  tests/integration/test_native_profiles_http.py -q --tb=short
+```
+
+All 94 targeted and 531 related cases passed. Both artifact checks,
+lint, format on 271 files and the diff check passed.
+
+Next obtain an independent review of the complete EG-01 range,
+recheck the workbook repairs and run the joint gate. The registered
+comparison is still pending.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

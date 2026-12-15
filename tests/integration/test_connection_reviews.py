@@ -236,7 +236,7 @@ def test_identical_upload_can_refresh_a_retired_link_policy(
     with monkeypatch.context() as old:
         # Unversioned contexts used just the v1 binding and connection fields.
         for module in (linker, order_sources, validator):
-            old.setattr(module, "link_policy", lambda order: None)
+            old.setattr(module, "link_policy", lambda order, registry=None: None)
         preview, _, previous = run_sources(site, release, docs)
         assert previous["can_approve"]
         if signed:

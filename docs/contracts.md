@@ -1036,7 +1036,7 @@ define which cells supply current facts and which require clarification.
 Restore replays source blockers as well as clause and assertion identities.
 
 The optional `OrderContext.link_policy` field is absent on earlier
-receipts. A new order uses `order-link-v3` for multiple explicit
+receipts. A new order uses `order-link-v4` for multiple explicit
 behavior resets and for the following Mica inputs.
 
 - Any extended sheet, connection mode or communication ID assertion.
@@ -1045,10 +1045,14 @@ behavior resets and for the following Mica inputs.
   followed by further nonblank text. A final unparsed line still blocks
   approval without changing the scope of earlier statements.
 - A current scalar unknown marker or a saved review value with
-  that marker. The current source check includes the final token
-  after an equals sign, after trimming and case normalization.
+  that marker. This includes values inside structured operands,
+  conditions, actions and resets.
+- A current v1 property projection whose label fails to identify
+  a catalog function directly or through the reviewed alias registry.
+  Check the original label cell. A similarly named property in prose
+  cannot assign ownership.
 
-Earlier `order-link-v2` snapshots remain readable. The immutable
+Earlier `order-link-v2` and `order-link-v3` snapshots remain readable. The immutable
 input snapshot binds the version. Direct validation returns a blocking
 `SOURCE_REPLAY_MISMATCH` on a retired link ledger. The historical
 decision and its bound report still describe the original reading.
@@ -1173,7 +1177,7 @@ The latter compares the recorded validation version with the running
 whole-order validator. `report_version(order)` binds the order, typed
 candidate, finite behavior and connected trace implementations. For two
 or more typed source actions it also binds `source-actions-v2`. For
-a versioned link ledger append `order-link-v3` after any action
+a versioned link ledger append `order-link-v4` after any action
 component. Derive the required policy from the retained evidence
 as specified above, including when a retired receipt omitted it.
 For orders with a typed behavior and explicit input domain citations,

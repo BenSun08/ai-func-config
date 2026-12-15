@@ -43,7 +43,7 @@ def _release(manifest, data):
     return load_release(target)
 
 
-def switch_release(folder):
+def switch_release(folder, *, signal_fields=None):
     _, _, world = next(iter_order_inputs(fixtures.WORLDS))
     fields = {
         "positions [1]": 2,
@@ -51,6 +51,7 @@ def switch_release(folder):
         "backlight_color": "ice",
         "switch_type": "rocker",
         "connection_mode": "HARDWIRED",
+        **(signal_fields or {}),
     }
     for revision in world["functions"]["F-LEVEL"]["revisions"].values():
         revision.update(fields)

@@ -275,7 +275,7 @@ def _signal_context(order, current, canonical, facts):
     # Resolve only the mode assertions named by the answer. The switch's
     # own CAN declaration and dedicated fields still require native evidence.
     reviewed_modes = {}
-    if order.context.link_policy == LINK_POLICY:
+    if order.context.link_policy in {"order-link-v3", LINK_POLICY}:
         reviewed_modes = {
             ref: fact.value
             for fact in facts

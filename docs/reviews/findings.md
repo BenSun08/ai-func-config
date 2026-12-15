@@ -226,6 +226,25 @@ cases. Twelve probes failed, six through HTTP. Verdict CHANGES_REQUESTED.
 The [correction and upgrade evidence](../progress.md#eg-01-e0104--scope-and-corrected-statements)
 records the author checks. A fresh full review is required.
 
+### EG-01 · Current facts and corrected frames on 6ecc33b
+
+The independent review of `a8ca331..6ecc33b` confirmed the original
+R1–6, C01–05, D01–04 and E01–04 controls. It passed 600 related
+tests and 129 service and browser cases. Its own business examples
+failed 11 of 18 checks. Its cross-version trials failed two of four.
+Five inappropriate approvals persisted in isolated test databases.
+Verdict CHANGES_REQUESTED.
+
+| ID | Trigger, location and observed impact | Correction and regression |
+| --- | --- | --- |
+| F01 P1 | `domain/order_demands.py:157–193` left a label-only F-WATER device with current facts outside the reviewed catalog. A v1 order and a mixed order could both be signed. | Anchor one residual to each unassigned current fact row. Cover known and unknown labels, blanks, repeated rows and a property with a label's name. Do not use historical or planned connections. See `test_unassigned_rows.py`. |
+| F02 P2 | `orders/mica_v2.py:383–394` and `orders/replay.py:103–113` retained an invalid-width finding after the user confirmed EXTENDED for 0x800. A valid correction could not be signed. | Recalculate the specific native finding with the confirmed frame and original ID. Test multiple devices and separate conflicts, incomplete references, replay and actual signatures in `test_frame_review.py`. |
+| F03 P1 | `orders/mica_v2.py:186–205` and `validation/candidate.py:286–305` accepted UNKNOWN as an output, condition or reset value. A manual PASS allowed all three signatures. | Reserve unresolved markers inside supported statements and structured values. Preserve their clauses, keep them out of the accepted behavior and test the DARK control through approval in `test_action_placeholders.py`. |
+| F04 P2 | `api/intake.py:251–267` and `workflow/stages.py:71–83` failed to detect a retired policy when only a human answer supplied UNKNOWN. Partial replacement returned 422 and a full resubmission returned 409. | Check the recorded review before interpreting the replacement. Keep the old receipts, require all originals and allow the next generation exactly once. Exercise approved, draft, ordinary and previously unbound imports in `test_retired_review.py`. |
+
+See the [author's checks](../progress.md#eg-01-f0104--current-facts-and-corrected-frames).
+Review the complete feature again before integration.
+
 ### EG-06 · Visibility, worksheet inventory and native formulas
 
 Independent inspection of `8935b72..02c58ab` found new defects before

@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 
 from busconfig.domain.contracts import ArchiveLimits, OrderContext
 from busconfig.domain.decisions import decision_from_plan
-from busconfig.domain.order_sources import order_id, outdated_links
+from busconfig.domain.order_sources import LINK_POLICY, order_id, outdated_links, reserved_review
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.file_guard import ArchiveGuardError
 from busconfig.ingest.xlsx_parser import check_stored_workbook
@@ -43,6 +43,12 @@ def _prior_context(snapshot):
     return prior
 
 
+def retired_review(snapshot):
+    """An old answer can be the sole reason the original interpretation is obsolete."""
+    prior = _prior_context(snapshot)
+    return bool(prior and prior.link_policy != LINK_POLICY and reserved_review(prior))
+
+
 def inspect_documents(
     store, documents, knowledge, *, snapshot, review=None, incoming=None, rebind=False
 ):
@@ -68,7 +74,7 @@ def inspect_documents(
             review=review,
             display_names=names,
         )
-    if prior and not incoming and linked.context.link_policy != prior.link_policy:
+    if prior and not incoming and not rebind and linked.context.link_policy != prior.link_policy:
         raise Conflict("WORKBOOK_READER_CHANGED")
     if rebind:
         # A release-only change must first reproduce the existing source ledger,
@@ -79,6 +85,8 @@ def inspect_documents(
             update={"catalog_function_ids": prior.catalog_function_ids, "review": prior.review}
         )
         replay = link_order_receipts(receipts, original)
+        if replay.context.link_policy != prior.link_policy:
+            raise Conflict("WORKBOOK_READER_CHANGED")
         recorded = input_snapshot(snapshot.order_id, snapshot.input_generation, replay)
         if canonical_json(recorded) != canonical_json(snapshot):
             raise Conflict("UNSUPPORTED_ORDER_CONTEXT")
