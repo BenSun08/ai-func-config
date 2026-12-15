@@ -395,6 +395,22 @@ released definition, subject, evidence, operands, comparator and result.
 The measurement covers the typed Mica comparisons in this frozen
 catalog. An unsupported comparator requires a new protocol.
 
+For this catalog, test even a singleton instance against its original
+label, reviewed identity and scope. Each signed fitment citation must
+include the fitted value and the signer on one row of the registered
+layout. Include all required but unselected functions and all unknown
+demands with their actual target and evidence in the blocker inventory.
+
+Compute the candidate partition again from the confirmed workbook
+attributes. Require a supported, unitless exact comparison, usable
+current evidence and no unresolved subject ambiguity. Do not move
+a candidate-specific engineering condition such as ONE_OF to this
+filter. Check all remaining open comparisons and the family outcome.
+Compare each pair of discovery or replay arms that prepared the same
+context. Check this before using the first alternative for advice.
+Each registered run also verifies the copy of the acquisition script
+in its isolated directory before starting it.
+
 Both normalization controls preserve the parse receipts as
 `native_receipts`. Reconcile their documents, cells and primary
 assertions with the source. The enabled arm must agree with the order.

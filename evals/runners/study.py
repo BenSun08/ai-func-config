@@ -155,6 +155,7 @@ def _execute_arm(folder, pins, phase, previous, runner):
     if phase in FACTORS:
         opts["knowledge"] = folder.parent / phase
     policy = "function" if phase in FACTORS or phase == "audit" else phase
+    opts["dispatch_digest"] = pins["software"]["harness"]["scripts/capture_evaluation.py"]
     return runner(folder, name, policy, **opts)
 
 

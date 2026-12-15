@@ -78,7 +78,18 @@ def _stage(root, bundle, name, knowledge):
     return runtime_hash(root / "busconfig")
 
 
-def capture(bundle, name, policy, *, limit, trace=None, knowledge=None, audit=True, advice=False):
+def capture(
+    bundle,
+    name,
+    policy,
+    *,
+    limit,
+    trace=None,
+    knowledge=None,
+    audit=True,
+    advice=False,
+    dispatch_digest=None,
+):
     if advice and (policy != "function" or audit or knowledge is not None):
         raise ValueError("Limit the separate model comparison to the original function path")
     if not re.fullmatch("[a-zA-Z0-9-]{1,32}", name) or policy not in {
@@ -105,6 +116,11 @@ def capture(bundle, name, policy, *, limit, trace=None, knowledge=None, audit=Tr
     with TemporaryDirectory() as work:
         root = Path(work)
         software = _stage(root, bundle, name, knowledge or bundle / "knowledge")
+        if (
+            dispatch_digest is not None
+            and digest((root / "capture.py").read_bytes()) != dispatch_digest
+        ):
+            raise ValueError("Staged capture script differs from the registered build")
         if trace is not None:
             (root / "row.json").write_bytes(trace)
         env = {

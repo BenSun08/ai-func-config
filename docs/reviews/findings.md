@@ -1425,3 +1425,21 @@ The initial profile now allows only its registered keys. Require
 the version witness when integrating newer readers. See the
 [combined checks](../progress.md#t152--verify-clauses-links-and-search-prefixes).
 Obtain a fresh review before registering a release measurement.
+
+## T15.2 · Check native ownership and candidate evidence at 295797c
+
+The independent review of `862dde0..295797c` returned CHANGES_REQUESTED.
+It compared the synthetic development records with acquisitions from
+deliberately altered workers. The 92 focused and 33 related passes
+did not exercise these contradictions. Locations refer to
+`evals/runners/` at the reviewed revision.
+
+| ID | Trigger and observed impact | Repair and regression |
+| --- | --- | --- |
+| IR4-01 P1 | `link_evidence.py:17–51,70–100` and `native_evidence.py:528–531` accepted swapped Route tag and Call lamp identities when no pair needed a link. The wrong F-TAG and F-LAMP exclusions received full credit in complete. | Check every instance against its own label, alias, layout and scope. Require both cited schedule fields on the same original row. Exercise real altered singleton and exchanged mappings, and foreign signatures or fitment cells. |
+| IR4-02 P2 | `disposition.py:127–180` credited unresolved correctness 1/1 when a missing determination for F-BEACON cited F-CALL in E01. A missing selection could also report the wrong owner. | Reconcile the exact obligations of all unsettled assessments and the complete ordered citations. Remove, redirect and add blockers for E01 and M37-r1. |
+| IR4-03 P2 | `measurement.py:120–141`, `comparison.py:325–336` and `advisory.py:99–111` accepted an engineering ONE_OF failure as an exact workbook exclusion in M42-r2. Removing SEND.1 made STORE.1 the first model alternative even with the same packet inputs. | Independently reconstruct the retained candidates, exclusions and open comparisons. Recheck shared packets across each pair of discovery and fixed arms. Test the changed first alternative, duplicates, omissions, invalid comparisons and outcomes. |
+| IR4-04 P3 | `study.py:66–81,361–378` and `acquire.py:74–78` hashed the source dispatcher but did not compare its staged copy with the registered bytes. A different script could run under the original receipt. | Check the staged file before launching each acquisition. Intercept the process boundary in ordinary and controlled captures and check the advisory arguments too. |
+
+See [the reproduction and verification record](../progress.md#t152--bind-the-measurement-to-its-original-rows).
+Require independent re-review of the whole measurement boundary.

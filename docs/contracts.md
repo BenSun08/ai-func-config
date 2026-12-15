@@ -1165,6 +1165,14 @@ obligations and every failed or unknown check. Rejected search paths
 retain ordered choices, reasons and affected functions. The measured
 node count includes the empty prefix when search starts.
 
+Validate instance ownership on singleton rows and after grouping.
+Match signed schedule citations in pairs on each native trim row.
+Each unsettled assessment must retain its own complete blocker evidence.
+For the frozen Mica catalog, only the registered exact field comparison
+with typed, confirmed and fully cited values can exclude a candidate.
+Keep any later engineering failure at its own stage. Record every open
+comparison and keep identical contexts consistent across arms.
+
 The unique ascending candidate order also fixes the optional advisory
 target. `confirmed` counts sent attempts with positive provider input
 and output and a non-transport outcome. `valid` separately counts

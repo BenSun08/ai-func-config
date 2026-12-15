@@ -14,12 +14,43 @@ from evals.runners.records import _identifier, _indexed, equal, require
 _ENDPOINT = re.compile(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(?:@[A-Za-z0-9_-]+)?")
 
 
-def _origins(order, cells):
-    profiles = {d["document_id"]: d["layout_profile"] for d in order["source_documents"]}
-    layouts = {b["block_id"]: profiles[b["document_id"]] for b in order["source_blocks"]}
-    by_row = defaultdict(dict)
-    for bid, claim in cells.items():
-        by_row[claim["subject_id"]][claim["property"]] = bid
+def _signed_rows(order, cells, by_row, layouts):
+    """Citations for one signed decision must pair values within each native trim row."""
+    policies = _indexed(order["registry"]["completeness_policies"], "policy_id")
+    rows = {}
+    for fields in by_row.values():
+        if "Fitted" not in fields:
+            continue
+        component = fields["Component"]
+        fitted, signer = (cells[fields[k]] for k in ("Fitted", "Signed by"))
+        pair = {fitted["assertion_id"], signer["assertion_id"]}
+        for ref in pair:
+            rows[ref] = pair, layouts[component], cells[component], fitted, signer
+    for basis in order.get("demand_evidence", []):
+        if not basis.get("policy_id"):
+            continue
+        policy = policies.get(basis["policy_id"])
+        require(policy, "Unknown fitment row policy")
+        cited = rows.keys() & set(basis["evidence_ids"])
+        require(cited, "Missing signed fitment row")
+        for ref in cited:
+            pair, layout, component, fitted, signer = rows[ref]
+            require(
+                pair <= cited
+                and policy["function_id"] == basis["function_id"]
+                and policy["layout_profile"] == layout
+                and policy["subject"] == component["value"]
+                and component["value_state"]
+                == fitted["value_state"]
+                == signer["value_state"]
+                == "KNOWN"
+                and type(fitted["value"]) is bool
+                and signer["value"] == policy["signer"],
+                "Different signed fitment row",
+            )
+
+
+def _origins(order, cells, by_row, layouts):
     registry = order["registry"]
     aliases = {
         (a["layout_profile"], a["label"]): a for a in registry["aliases"] if a["location"] is None
@@ -67,9 +98,33 @@ def _relation(a, b):
     return "UNCERTAIN", "INSUFFICIENT_SCOPE"
 
 
-def verify_links(order, cells):
+def verify_links(order, cells, entities):
     by_key = defaultdict(list)
-    origins = dict(_origins(order, cells))
+    profiles = {d["document_id"]: d["layout_profile"] for d in order["source_documents"]}
+    layouts = {b["block_id"]: profiles[b["document_id"]] for b in order["source_blocks"]}
+    by_row = defaultdict(dict)
+    for bid, claim in cells.items():
+        by_row[claim["subject_id"]][claim["property"]] = bid
+    origins = dict(_origins(order, cells, by_row, layouts))
+    # Every instance is owned by the accepted component, even if its row
+    # never had a join candidate. A demand is not an alias for its row.
+    owners = defaultdict(set)
+    for row, subject in entities.items():
+        owner = origins[row][3]
+        if owner:
+            owners[subject].add(owner)
+    expected = []
+    for subject in sorted(set(entities.values())):
+        names = owners[subject]
+        expected.append(
+            dict(
+                instance_id=subject,
+                scope=subject,
+                function_id=next(iter(names)) if len(names) == 1 else None,
+            )
+        )
+    equal(order["instances"], expected, "Wrong native instance scope or owner")
+    _signed_rows(order, cells, by_row, layouts)
     for row, origin in sorted(origins.items()):
         for field, value in enumerate(origin[:3]):
             if value:

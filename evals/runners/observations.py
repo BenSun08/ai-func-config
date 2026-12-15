@@ -5,6 +5,7 @@ from collections import defaultdict
 from uuid import NAMESPACE_URL, uuid5
 
 from evals.runners import local_evidence, measurement, native_evidence
+from evals.runners.candidate_evidence import direction as _direction
 from evals.runners.decision_inventory import verify_decision_inventory
 from evals.runners.records import (
     _check_digest,
@@ -666,35 +667,6 @@ def _passes(query, trace):
     else:
         equal(matched, first["eligible_count"], "Wrong count")
     equal(hits, visited[:matched], "Incorrect hit order")
-
-
-def _direction(definition, state, value, candidate, attribute):
-    if definition["decision_role"] == "DISPLAY_ONLY":
-        return "DISPLAY_ONLY"
-    if state != "KNOWN":
-        return "ORDER_" + state
-    cell = candidate["attributes"].get("configuration/" + attribute)
-    if cell is None:
-        return "CANDIDATE_MISSING"
-    if cell["value_state"] != "KNOWN":
-        return "CANDIDATE_" + cell["value_state"]
-    if cell["review_state"] != "CONFIRMED":
-        return "CANDIDATE_UNREVIEWED"
-    kind = {"BOOLEAN": bool, "INTEGER": int, "DECIMAL": float, "STRING_ID": str, "ENUM": str}.get(
-        definition["value_type"]
-    )
-    domain = definition["domain"]
-    if (
-        definition["comparison_operator"] != "EQ"
-        or definition["unit"] is not None
-        or kind is None
-        or type(value) is not kind
-        or type(cell["value"]) is not kind
-        or domain is not None
-        and (value not in domain or cell["value"] not in domain)
-    ):
-        return "UNSUPPORTED_COMPARISON"
-    return "TYPED_MATCH" if value == cell["value"] else "TYPED_MISMATCH"
 
 
 def _queries(receipt, rows, representatives, functions, uncertain):

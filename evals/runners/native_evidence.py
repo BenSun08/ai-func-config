@@ -527,8 +527,7 @@ def verify(receipt, rows, representatives, lineages, owners, sources, uncertain)
     disputed = _contrary(order, assertions)
     entities = {row: representatives.get(row, row) for row in rows}
     instances = _indexed(order["instances"], "instance_id")
-    equal(sorted(set(entities.values())), sorted(instances), "Changed instance inventory")
-    verify_links(order, cells)
+    verify_links(order, cells, entities)
     assemblies = set()
     for owner, packet in source["preparation"]["packets"].items():
         demand = {

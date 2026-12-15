@@ -7,6 +7,7 @@ scenario references determine correctness after the recorded evidence agrees.
 from collections import defaultdict
 
 from evals.runners import local_evidence, native_evidence
+from evals.runners.candidate_evidence import verify_candidates
 from evals.runners.disposition import verify_disposition
 from evals.runners.records import _check_digest, _identifier, _indexed, equal, key, require
 from evals.runners.references import encode
@@ -113,6 +114,7 @@ def packet(receipt, owner, packet, assignments, representatives):
         {i: key([knowledge["snapshot_id"], family[i], context.get("conditions", [])]) for i in ids},
         "Unbound family definition",
     )
+    verify_candidates(packet, family, knowledge)
     delegated = _indexed(packet["assessments"], "config_revision_id")
     selected = source["plan"]["selections"].get(owner)
     require(not selected or selected in retained and selected in delegated, "Selected exclusion")

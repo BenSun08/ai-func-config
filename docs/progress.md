@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IRRR01–07 checked locally. Require independent re-review and reconciliation with the input, version and model changes before experiment registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR4-01–04 checked locally. Require independent re-review and reconciliation with the input, version and model changes before experiment registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -3505,6 +3505,93 @@ affected regression passed 306 in 359.29 seconds.
 Next review the cumulative measurement feature, then integrate the
 verified prerequisite versions and check the combined controls. No
 validation or held-out business measurement has taken place.
+
+### T15.2 · Bind the measurement to its original rows
+
+2026-12-16. The [independent review](reviews/findings.md#t152--check-native-ownership-and-candidate-evidence-at-295797c)
+of `862dde0..295797c` requested changes before registration. I
+copied its synthetic development probes into a private archive of
+`295797c` and checked the retained records before and after changing
+the verifier. These diagnostics used the root interpreter.
+
+```sh
+cd "$work/t15-origin-validator"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -Bu verify_prior.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_observation_scope.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_observation_scope.py -k 'candidate_partition'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_observation_scope.py -k 'staged_dispatch'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_observation_scope.py tests/acceptance/test_advisory_journal.py tests/acceptance/test_advisory_status.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_observation_scope.py -k 'signature_references'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_observation_scope.py -k 'signature_references or instance_owner'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_capture_origin.py -k 'resealed_packet_requires_exact_native_evidence'
+$p -Bu verify_prior.py
+$p -Bu preflight.py verify
+```
+
+- The previous verifier accepted all five contradictory receipts.
+  The nine first regression cases failed. A partial fix still
+  accepted the invented exclusion. Five of seven candidate partition
+  controls and all three changed dispatcher controls failed before
+  their fixes. The first expanded check passed 41 tests. I corrected
+  an assumption that every packet has a nonempty assertion list.
+- Two additional worker changes attached a foreign fitment or
+  signature to an otherwise valid exclusion. Both were accepted
+  before the same-row check. The extra check initially reported a
+  row problem before the more specific instance mismatch. After
+  ordering these diagnostics, all four worker probes passed.
+- With the final changes all five contradictions were rejected and
+  the three ordinary controls remained admissible. A missing schedule
+  alone remained measurable, with the expected loss of credit.
+  I regraded an earlier unregistered 14-order development archive
+  (manifest SHA-256 `4bba23f1ec8bc9a15ccd704c48351996ae0f20e2956ee37634de97f86275c26b`).
+  All 98 pipeline observations and 14 score-only replays reproduced
+  the complete original grades and summary. Complete orders stayed
+  12/14 for row and 13/14 each for function and hybrid. These are
+  diagnostics on the earlier application build.
+- The linked focus run passed 414 cases and exposed two missing or foreign assertion
+  references raising KeyError. These records did not earn credit.
+  Reject with an explicit evidence error before looking up an
+  assertion. The nine isolated packet checks, five contradictions
+  and full archive regrade then passed again.
+
+I compared all twelve changed files in the T15 worktree with the
+verified copy and ran these offline checks.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest \
+  tests/acceptance/test_search_evidence.py \
+  tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_decision_inventory.py \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_row_proofs.py \
+  tests/acceptance/test_native_values.py \
+  tests/acceptance/test_decision_sources.py \
+  tests/acceptance/test_observation_scope.py -q --tb=short
+uv run --offline --frozen pytest \
+  tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_m1_pipeline.py \
+  tests/acceptance/test_knowledge_ablations.py \
+  tests/acceptance/test_anchor_integrity.py \
+  tests/acceptance/test_interlock.py \
+  tests/unit/test_retrieval.py \
+  tests/integration/test_model_comparison_report.py -q --tb=short
+```
+
+Ruff passed and all 264 files met formatting checks. The 416 focused
+cases passed in 570.93 s and all 306 regression cases passed in
+477.23 s. IR4-01–04 FIXED_AND_VERIFIED locally. Independent acceptance
+pending.
+
+Next review the cumulative evaluation feature and integrate the
+separately reviewed prerequisite branch before registration. No
+validation or held-out measurements were made.
 
 ## Historical record through T07 implementation
 

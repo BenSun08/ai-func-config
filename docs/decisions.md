@@ -1,5 +1,22 @@
 # Implementation decisions
 
+## T15.2 · Verify the original row and the reason for exclusion — 2026-12-16
+
+Counting correct selections can conceal two swapped negative decisions.
+Check the owner even when no other row was considered for a join. A
+reviewed signature is meaningful only with the fitted value and label
+on its own original row.
+
+An engineering rejection can be valid while an exclusion at retrieval
+is unsupported. The latter changes candidate recall and which alternative
+is offered first to the optional advisor. Reconstruct each stage from the
+workbook evidence before comparing the arms. Requiring agreement across
+arms alone would leave identical mistakes in all arms undetected.
+
+Compare the staged dispatcher with the receipt before starting the
+child. This detects a changed copy at launch. The local execution
+environment and the supervisor remain part of the trusted boundary.
+
 ## T15.2 · Check the evidence before establishing an archive digest — 2026-12-16
 
 An intact journal can still describe a wrong measurement. A changed

@@ -1,6 +1,7 @@
 """Offline, typed measurements of paired discovery and identical-input replay."""
 
 from collections import Counter, defaultdict
+from itertools import combinations
 
 from evals.runners.decision_sources import verify_sources
 from evals.runners.judge import observe
@@ -325,6 +326,12 @@ def measure(pins, receipt, arm, ref):
 def _same(left, right):
     for k in IDENTITIES:
         equal(left[k], right[k], f"Changed control {k}")
+    packets = left["source"]["preparation"]["packets"]
+    paired = right["source"]["preparation"]["packets"]
+    for owner in packets.keys() & paired.keys():
+        a, b = packets[owner], paired[owner]
+        if encode(a["context"]) == encode(b["context"]):
+            equal(a["candidates"], b["candidates"], "Unequal retrieval for the same packet context")
     shared = set(left["observed"]["checked"]) & set(right["observed"]["checked"])
     for revision in shared:
         equal(
@@ -373,8 +380,8 @@ def compare(pins, data, ref):
         "Unbound answer",
     )
     arms = {k: measure(pins, data[k], k, ref) for k in (*DISCOVERY, "fixed")}
-    for arm in ("function", "hybrid", "fixed"):
-        _same(data["row"], data[arm])
+    for left, right in combinations(arms, 2):
+        _same(data[left], data[right])
     diagnostic = _replay(data["row"], data["fixed"], data["score"], arms.pop("fixed"), ref)
     return dict(discovery=arms, diagnostic=diagnostic)
 

@@ -284,7 +284,13 @@ def run(out):
                 _append(out, _event(split, name, "STARTED"))
                 try:
                     results[name] = capture(
-                        native, name, "function", limit=case["pins"]["k"], audit=False, advice=True
+                        native,
+                        name,
+                        "function",
+                        limit=case["pins"]["k"],
+                        audit=False,
+                        advice=True,
+                        dispatch_digest=revision["harness"]["scripts/capture_evaluation.py"],
                     )
                 except Exception as ex:
                     results[name] = dict(error=type(ex).__name__)

@@ -11,7 +11,7 @@ from evals.runners.references import digest, encode, read_json
 def _setup(monkeypatch, tmp_path):
     folder = tmp_path / "development"
     folder.mkdir()
-    revision = dict(commit="a" * 40, harness="v1")
+    revision = dict(commit="a" * 40, harness={"scripts/capture_evaluation.py": "b" * 64})
     ledger = dict(software=revision, orders={n: {"pins": {"k": 1}} for n in ("one", "two")})
     raw = encode(ledger)
     (folder / "manifest.json").write_bytes(raw)
@@ -30,7 +30,8 @@ def test_partial_advice_is_durable_and_single_use(monkeypatch, tmp_path, signal)
     out = _setup(monkeypatch, tmp_path)
     calls = []
 
-    def capture(folder, name, policy, *, limit, audit, advice):
+    def capture(folder, name, policy, *, limit, audit, advice, dispatch_digest):
+        assert dispatch_digest == "b" * 64
         assert policy == "function" and limit == 1 and not audit and advice
         calls.append(name)
         if signal and name == "two":

@@ -103,6 +103,27 @@ def family_reasons(preparation, owner, checks):
     return reasons
 
 
+def _applicability(plan, report):
+    # Even a correct abstention needs its own outstanding question.
+    expected = []
+    for assessment in plan["assessments"]:
+        owner = assessment["function_id"]
+        demand = assessment["demand_state"]
+        if demand == "UNDETERMINED":
+            expected.append(("DEMAND_UNDETERMINED", owner, [owner]))
+        elif demand == "REQUIRED" and owner not in plan["selections"]:
+            expected.append(("MISSING_REQUIRED_SELECTION", owner, [owner]))
+    equal(
+        sorted(
+            (i["code"], i["resolution_target"], i["evidence_ids"])
+            for i in report["issues"]
+            if i["code"] in {"DEMAND_UNDETERMINED", "MISSING_REQUIRED_SELECTION"}
+        ),
+        sorted(expected),
+        "Incomplete or misdirected applicability issues",
+    )
+
+
 def verify_disposition(receipt):
     source = receipt["source"]
     order, prep, plan, report = (source[k] for k in ("order", "preparation", "plan", "report"))
@@ -160,6 +181,7 @@ def verify_disposition(receipt):
             "Unsubstantiated retrieval disposition",
         )
         prior = issues
+    _applicability(plan, report)
     demands = {a["function_id"]: a["demand_state"] for a in plan["assessments"]}
     for i in report["issues"]:
         owner = i["resolution_target"]
