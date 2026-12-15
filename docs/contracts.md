@@ -1127,3 +1127,16 @@ not grant approval. Counts are integer numerator and denominator pairs.
 Missing human measurements are null. An operational scenario receipt
 requires all phases of each pinned node and the successful process exit.
 Changing a frozen reference or split is a new experiment version.
+
+An offline audit arm also carries `native_receipts` from the unlinked
+input documents. Each normalization arm binds its own interpretation to
+that common digest. Verify the retained spans, native references, unresolved
+items and unique requirements before counting them. The disabled control
+removes only the registered Mica vocabulary. Source material and ordinary
+controlled statements stay in scope. This observer-only contract is
+separate from the application API and from the historical M1 smoke report.
+
+The evaluator requires recorded comparison operands, revision definitions
+and search priorities. A digest alone can establish the identity of a
+record without establishing the validity of what was measured. See
+[measurement checks](evaluation-protocol.md#what-an-observation-must-establish).

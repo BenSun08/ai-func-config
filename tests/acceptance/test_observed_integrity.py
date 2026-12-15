@@ -210,3 +210,276 @@ def test_hybrid_zero_hit_residual_is_still_a_required_query(tmp_path):
     _seal_trace(record)
     with pytest.raises(ValueError):
         verify_observations(record)
+
+
+def _refresh(record):
+    _seal_trace(record)
+    packets = record["source"]["preparation"]["packets"]
+    first = next(
+        (
+            p
+            for _, p in sorted(packets.items())
+            if p["assessments"] and p["context"]["requirements"]
+        ),
+        None,
+    )
+    record["advisory_packet"] = key(first) if first else None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "limit",
+        "policy",
+        "row_limit",
+        "pending",
+        "unsupported",
+        "inventory",
+        "unfinished",
+        "passes",
+        "count",
+        "revision",
+        "material",
+        "catalog",
+        "condition",
+        "definition",
+        "spans",
+        "coverage",
+        "sections",
+    ],
+)
+def test_measurement_uses_the_captured_settings_definition_and_ledger(records, change):
+    pins, data, ref = deepcopy(records["complete"])
+    prep = data["source"]["preparation"]
+    packet = prep["packets"]["F-LEVEL"]
+    candidates = packet["candidates"]
+    search = candidates["search"]
+    cell = next(iter(data["observed"]["coverage"].values()))
+    if change in {"limit", "policy", "row_limit"}:
+        prep[change] = "row" if change == "policy" else 99
+    elif change == "pending":
+        prep["pending_function_ids"] = ["F-LEVEL"]
+    elif change == "unsupported":
+        prep["completeness"]["unsupported_regions"] = ["F-LEVEL"]
+    elif change == "inventory":
+        prep["completeness"]["supported_regions"].clear()
+    elif change == "sections":
+        prep["completeness"]["mandatory_sections_found"] = False
+    elif change == "unfinished":
+        search.update(complete=False, budget_exhausted=True, nodes_visited=0)
+    elif change == "passes":
+        search.pop("passes")
+    elif change == "count":
+        search["passes"][0]["eligible_count"] += 1
+    elif change == "revision":
+        candidates["candidates"][0]["function_id"] = "F-CALL"
+    elif change == "material":
+        candidates["material_hash"] = key("unrelated")
+    elif change == "catalog":
+        candidates["candidates"][0]["attributes"]["configuration/awake_step"]["value"] = False
+    elif change == "condition":
+        packet["context"]["conditions"][0]["attribute_code"] = "unrelated"
+    elif change == "definition":
+        candidates["sources"][0]["body"].clear()
+    elif change == "spans":
+        cell["spans"] += 1
+    else:
+        cell["last"] = key("a different clause")
+    if change != "material":
+        candidates["material_hash"] = key(
+            {k: v for k, v in candidates.items() if k != "material_hash"}
+        )
+    _refresh(data)
+    with pytest.raises(ValueError):
+        measure(pins, data, "hybrid", ref)
+
+
+@pytest.mark.parametrize(
+    "change", ["target", "value", "order", "scope", "method", "check", "version", "result"]
+)
+def test_pass_must_describe_the_actual_comparison(records, change):
+    from evals.runners.observations import _candidate
+
+    pins, data, ref = deepcopy(records["complete"])
+    source = data["source"]
+    prep = source["preparation"]
+    report = source["report"]
+    revision = "LEVEL-A.1"
+    [assessment] = [
+        a
+        for group in prep["assessments"].values()
+        for a in group
+        if a["config_revision_id"] == revision
+    ]
+    [delegated] = [
+        a for a in prep["packets"]["F-LEVEL"]["assessments"] if a["config_revision_id"] == revision
+    ]
+    for group in (assessment, delegated, report):
+        [c] = [
+            v
+            for v in group["checks"]
+            if v["config_revision_id"] == revision
+            and (v.get("operands") or {}).get("target") == "awake_step"
+        ]
+        if change == "target":
+            c["operands"]["target"] = "binding"
+        elif change == "value":
+            c["operands"]["candidate_value"] = False
+        elif change == "order":
+            c["operands"]["order_value"] = 1
+        elif change == "method":
+            c["method"] = "TRUTH_TABLE"
+        elif change == "version":
+            c["comparator"] = "other/EQ"
+        elif change == "scope":
+            c["instance_id"] = "another-device"
+        elif change == "check":
+            c["check_id"] = "CHECK-" + "a" * 64
+        else:
+            c["reason"] = "ORDER_CONFLICT"
+    if change == "method":
+        for described in data["observed"]["required_checks"]:
+            if described["evidence_ids"] == c["evidence_ids"]:
+                described["method"] = c["method"]
+    data["observed"]["checks"][revision] = _candidate(assessment)
+    _seal_report(report)
+    data["report_hash"] = report["report_hash"]
+    _refresh(data)
+    with pytest.raises(ValueError):
+        measure(pins, data, "hybrid", ref)
+
+
+def test_a_prepared_dependency_did_not_establish_direct_discovery(records):
+    pins, data, ref = deepcopy(records["M40-r1"])
+    grade = measure(pins, data, "hybrid", ref)
+    assert grade["metrics"]["candidate_after"] == [1, 2]
+    trace = data["trace"]
+    trace["confirmed_function_ids"].append("F-LAMP")
+    trace["expanded_revision_ids"] = sorted([*trace["expanded_revision_ids"], "DC.1", "PULSE.1"])
+    data["observed"]["expanded"] = trace["expanded_revision_ids"]
+    data["usage"]["unique_expanded"] = 4
+    _refresh(data)
+    with pytest.raises(ValueError):
+        measure(pins, data, "hybrid", ref)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "both",
+        "copy",
+        "source",
+        "drop",
+        "span",
+        "repeat",
+        "native",
+        "mute",
+        "waive",
+        "issues",
+        "invent",
+        "empty",
+        "credit",
+    ],
+)
+def test_normalization_preserves_the_native_ledger_and_each_interpretation(records, change):
+    _, data, _ = deepcopy(records["E01"])
+    pair = data["normalization"]
+    enabled = pair["with"]["contents"]
+    disabled = pair["without"]["contents"]
+    if change == "both":
+        for side in pair.values():
+            side["contents"]["clauses"].clear()
+    elif change == "drop":
+        enabled["assertions"].clear()
+        enabled["requirements"].clear()
+    elif change == "copy":
+        disabled.update(deepcopy(enabled) | {"context": disabled["context"]})
+    elif change == "repeat":
+        enabled["requirements"] *= 5
+    elif change == "span":
+        disabled["clauses"][0]["raw_text"] = ""
+    elif change == "native":
+        for side in pair.values():
+            side["native"] = key("different receipts")
+    elif change in {"mute", "waive", "credit"}:
+        [unread] = [c for c in disabled["clauses"] if c["disposition"] == "UNRESOLVED"]
+        if change == "waive":
+            disabled["unresolved_items"].clear()
+        elif change == "mute":
+            disabled["issues"].clear()
+            disabled["unresolved_items"].clear()
+        else:
+            unread.update(disposition="IRRELEVANT", basis="Already reviewed")
+            disabled["issues"].clear()
+            disabled["unresolved_items"].clear()
+    elif change == "issues":
+        enabled["issues"] = deepcopy(disabled["issues"])
+        enabled["unresolved_items"] = deepcopy(disabled["unresolved_items"])
+    elif change == "invent":
+        [req] = deepcopy(enabled["requirements"])
+        [c] = [c for c in disabled["clauses"] if c["disposition"] == "UNRESOLVED"]
+        c.update(
+            requirement_id=req["requirement_id"],
+            kind="BEHAVIOR",
+            disposition="PARSED",
+            template_id="behavior-v1",
+        )
+        req["source_assertion_ids"] = c["assertion_ids"]
+        disabled["requirements"].append(req)
+        disabled["issues"].clear()
+        disabled["unresolved_items"].clear()
+    elif change == "empty":
+        disabled["clauses"][0]["assertion_ids"].clear()
+    else:
+        disabled["clauses"][0]["assertion_ids"] = ["missing"]
+    for side in pair.values():
+        c = side["contents"]
+        side.update(
+            requirements=len(c["requirements"]),
+            assertions=len(c["assertions"]),
+            clauses=len(c["clauses"]),
+            interpretation=key(c),
+            issues=sorted({i["code"] for i in c["issues"]}),
+            unparsed=sum(i["disposition"] == "UNRESOLVED" for i in c["clauses"]),
+        )
+    with pytest.raises(ValueError):
+        inspect_audit(data)
+
+
+def test_incomplete_preparation_cannot_claim_a_completed_search(tmp_path):
+    work = tmp_path
+    folder = work / "native"
+    materialize("development", folder)
+    pins = inputs("development", folder, work, software("b" * 40))["M38-r1"]
+    ref = scoring_references("development")["M38-r1"]
+    data = capture(folder, "M38-r1", "hybrid", limit=pins["k"], audit=False)
+    assert not measure(pins, data, "hybrid", ref)["correct"]
+    data["preparation_complete"] = True
+    data["source"]["preparation"]["completeness"]["complete"] = True
+    data["search_complete"] = data["observed"]["complete"] = True
+    data["source"]["plan"]["search"].update(complete=True, nodes_visited=1)
+    data["usage"]["nodes"] = 1
+    _refresh(data)
+    with pytest.raises(ValueError):
+        measure(pins, data, "hybrid", ref)
+
+
+def test_selected_revision_must_still_be_a_retained_and_assessed_option(records):
+    pins, data, ref = deepcopy(records["complete"])
+    selected = data["source"]["plan"]["selections"]["F-LEVEL"]
+    packet = data["source"]["preparation"]["packets"]["F-LEVEL"]
+    options = packet["candidates"]
+    [winner] = [v for v in options["candidates"] if v["config_revision_id"] == selected]
+    options["candidates"].remove(winner)
+    contrary = deepcopy(options["exclusions"][0])
+    contrary["candidate"] = winner
+    options["exclusions"].append(contrary)
+    if not options["candidates"]:
+        options["outcome"] = "NO_MATCH_FOUND"
+    options["material_hash"] = key({k: v for k, v in options.items() if k != "material_hash"})
+    packet["assessments"] = [
+        c for c in packet["assessments"] if c["config_revision_id"] != selected
+    ]
+    _refresh(data)
+    with pytest.raises(ValueError):
+        measure(pins, data, "hybrid", ref)

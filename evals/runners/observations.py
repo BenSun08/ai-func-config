@@ -4,39 +4,25 @@ import re
 from collections import defaultdict
 from uuid import NAMESPACE_URL, uuid5
 
-from evals.runners.references import CATALOG, digest, encode
-from evals.runners.row_evidence import vocabulary, witnesses
+from evals.runners import measurement
+from evals.runners.records import _check_digest, _identifier, _indexed, equal, key, require
+from evals.runners.references import CATALOG, encode
+from evals.runners.row_evidence import (
+    check_search,
+    exploration_text,
+    exploratory_terms,
+    identity_sources,
+    matched_prefix,
+    vocabulary,
+    witnesses,
+)
 
 REQUIRED = "REQUIRED_CONDITION"
 VERIFIERS = {"EXACT_FIELD", "APPROVED_RULE", "TRUTH_TABLE", "EVENT_TRACE", "MANUAL_REVIEW"}
 
 
-def key(value):
-    return "sha256:" + digest(encode(value))
-
-
-def require(condition, reason):
-    if not condition:
-        raise ValueError(reason)
-
-
-def equal(left, right, reason):
-    # Treat a boolean and a number as different observations.
-    require(encode(left) == encode(right), reason)
-
-
 def checksum(value):
     return isinstance(value, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", value)
-
-
-def _check_digest(item, field):
-    equal(item[field], key({k: v for k, v in item.items() if k != field}), f"Wrong {field}")
-
-
-def _indexed(values, field):
-    result = {v[field]: v for v in values}
-    require(len(result) == len(values), f"Repeated {field}")
-    return result
 
 
 def _required(c):
@@ -88,10 +74,6 @@ def _candidate(record):
         issues=sorted({i["code"] for i in record["issues"]}),
         checks=[_describe(c) for c in record["checks"]],
     )
-
-
-def _identifier(prefix, *parts):
-    return prefix + "-" + digest(encode(parts))
 
 
 def _decision_evidence(order, plan):
@@ -222,6 +204,7 @@ def _selection(receipt):
     equal(obs["approval_eligible"], report["approval_eligible"], "Eligibility drift")
     equal(receipt["usage"]["nodes"], plan["search"]["nodes_visited"], "Nodes")
     equal(receipt["usage"]["search_exhausted"], plan["search"]["budget_exhausted"], "Budget used")
+    measurement.preparation(receipt)
     _search(plan, report, receipt)
     for name, kind in (("connections", "COMPOSITION"), ("dependencies", "RULE")):
         edges = sorted(
@@ -423,7 +406,12 @@ def _coverage(receipt, checked):
                     or req["action"] == f"Require {owner}"
                 )
             ]
-            if proof:
+            passed = {
+                c["operands"]["target"]
+                for c in proof
+                if c.get("operands") and c["outcome"] == "PASS"
+            }
+            if proof and set(req.get("property_keys", ())) <= passed:
                 refs = set(req["source_assertion_ids"])
                 refs.update(i for c in proof for i in c["evidence_ids"])
                 claims.append(
@@ -481,6 +469,7 @@ def _checks(receipt):
     contexts = set()
     for owner, p in prep["packets"].items():
         contexts.add(_packet(owner, p, prep))
+        measurement.packet(receipt, owner, p)
         families[owner] = sorted(p["candidates"]["search"]["searched_revision_ids"])
         for f in p["context"]["facts"]:
             found[f["fact_id"]].add(owner)
@@ -593,6 +582,7 @@ def _native(receipt):
         require(ids and set(ids) <= blocks.keys(), "Unbound query clauses")
         equal(query["blocks"], [blocks[i] for i in ids], "Changed query blocks")
         equal(query["document"], documents[blocks[ids[0]]["document_id"]], "Changed query document")
+    measurement.cell_ledger(order, obs, addresses, receipt["components"]["language"])
     equal(sorted(obs["coverage"]), sorted(native), "Invented cell")
     equal(obs["evidence"], native, "Invented scope")
     equal(
@@ -633,39 +623,23 @@ def _passes(query, trace):
     hits = [h["config_revision_id"] for h in query["hits"]]
     equal(query["disposition"], "HITS" if hits else "ZERO_HITS", "Wrong row disposition")
     search = query["search"]
-    passes = search["passes"]
-    methods = [("LEXICAL", trace["row_limit"])]
-    if trace["policy"] == "hybrid" and len(passes) == 2:
-        methods.append(("BROAD", 100))
-    equal([(r["method"], r["limit"]) for r in passes], methods, "Incorrect query limits")
-    for r in passes:
-        ids = r["revision_ids"]
-        require(
-            len(set(ids)) == len(ids) == min(r["limit"], r["eligible_count"]), "Incomplete pass"
+    require(isinstance(search, dict) and isinstance(search.get("passes"), list), "Missing search")
+    broad = trace["policy"] == "hybrid" and len(search["passes"]) == 2
+    visited = check_search(search, trace["row_limit"], broad)
+    matched = query["matched_revision_count"]
+    require(type(matched) is int and matched >= 0, "Invalid row hit count")
+    first = search["passes"][0]
+    if broad:
+        equal(
+            search["passes"][1]["eligible_count"],
+            sum(map(len, CATALOG.values())),
+            "Wrong inventory",
         )
-    final = passes[-1]
-    ids = final["revision_ids"]
-    equal(hits, ids[: len(hits)], "Incorrect hit order")
-    if len(passes) == 1:
-        equal(query["matched_revision_count"], final["eligible_count"], "Wrong count")
+        require(first["eligible_count"] <= matched <= len(visited), "Wrong count")
+        equal(first["revision_ids"], visited[: len(first["revision_ids"])], "Missing first pass")
     else:
-        equal(
-            final["eligible_count"], sum(map(len, CATALOG.values())), "Wrong broad search inventory"
-        )
-        require(
-            passes[0]["eligible_count"]
-            <= query["matched_revision_count"]
-            <= final["eligible_count"],
-            "Unbounded matched revision count",
-        )
-        equal(
-            passes[0]["revision_ids"], ids[: len(passes[0]["revision_ids"])], "Missing first pass"
-        )
-    complete = len(ids) == final["eligible_count"]
-    equal(search["complete"], complete, "Pass completeness")
-    equal(search["budget_exhausted"], not complete, "Pass budget")
-    equal(search["nodes_visited"], len(ids), "Pass visits")
-    equal(search["searched_revision_ids"], sorted(ids), "Changed searched family")
+        equal(matched, first["eligible_count"], "Wrong count")
+    equal(hits, visited[:matched], "Incorrect hit order")
 
 
 def _direction(definition, state, value, candidate, attribute):
@@ -707,9 +681,12 @@ def _queries(receipt, rows, representatives, functions, uncertain):
             for endpoint in ("source_entity_id", "target_entity_id"):
                 competing[link[endpoint]].append(link["link_id"])
     expected = {}
+    by_row = {}
     substantive = []
     for row, clauses in rows.items():
         current = [c for c in clauses if c["statement_scope"] == "CURRENT_ORDER"]
+        entity = representatives.get(row, row)
+        by_row[row] = {c["function_id"] or functions.get(entity) for c in current} - {None}
         if not any(
             c["raw_text"].strip() and c["disposition"] != "IRRELEVANT" for c in current
         ) and not any(
@@ -717,8 +694,7 @@ def _queries(receipt, rows, representatives, functions, uncertain):
         ):
             continue
         substantive.append(row)
-        entity = representatives.get(row, row)
-        owners = {c["function_id"] or functions.get(entity) for c in current} & CATALOG.keys()
+        owners = by_row[row] & CATALOG.keys()
         residual = any(c["clause_id"] in residuals for c in clauses)
         if trace["policy"] == "function":
             continue
@@ -742,12 +718,13 @@ def _queries(receipt, rows, representatives, functions, uncertain):
     equal(
         [q["row_id"] for q in trace["queries"]], sorted(expected), "Wrong discovery row inventory"
     )
-    return expected
+    return expected, by_row
 
 
 def _trace(receipt, rows, representatives, lineages):
     order = receipt["source"]["order"]
     trace = receipt["trace"]
+    equal(trace["row_limit"], receipt["limit"], "Changed discovery cutoff")
     library = receipt["source"]["knowledge"]
     revisions = _indexed(library["config_revisions"], "config_revision_id")
     definitions = _indexed(library["contents"]["attributes"]["definitions"], "attribute_code")
@@ -764,8 +741,39 @@ def _trace(receipt, rows, representatives, lineages):
     conflicts = {
         (f["subject_id"], f["property"]) for f in order["facts"] if f["value_state"] == "CONFLICT"
     }
-    queries = _queries(receipt, rows, representatives, functions, uncertain)
+    queries, owners = _queries(receipt, rows, representatives, functions, uncertain)
+    sources = identity_sources(order, rows, representatives, functions, assertions)
+    required = {d["function_id"] for d in order["root_demands"] if d["demand_state"] == "REQUIRED"}
+    excluded = {
+        d["function_id"] for d in order["root_demands"] if d["demand_state"] == "NOT_REQUIRED"
+    }
+    scoped = {f for group in owners.values() if len(group) == 1 for f in group}
+    confirmed = ((required | scoped) - excluded) & CATALOG.keys()
+    equal(trace["confirmed_function_ids"], sorted(confirmed), "Unsubstantiated discovery owners")
+    unknown = {
+        d["function_id"]
+        for d in order.get("residual_demands", [])
+        if d["function_id"] and d["function_id"] not in CATALOG and trace["policy"] != "row"
+    }
+    searches = trace.get("explorations", {})
+    require(isinstance(searches, dict), "Missing exploration records")
+    equal(sorted(searches), sorted(unknown), "Wrong named explorations")
     words = {}
+    exploratory = set()
+    if unknown:
+        words = {wide: vocabulary(library, wide) for wide in (False, True)}
+    for owner, search in searches.items():
+        check_search(search, 20, True, owner)
+        text = exploration_text(owner, order, rows, owners, representatives, functions, uncertain)
+        exploratory.update(
+            matched_prefix(
+                search,
+                revisions,
+                exploratory_terms(text, words[False], False),
+                exploratory_terms(text, words[True], True),
+            )
+        )
+    contributions_by_revision = defaultdict(set)
     for q in trace["queries"]:
         _passes(q, trace)
         row = q["row_id"]
@@ -776,8 +784,8 @@ def _trace(receipt, rows, representatives, lineages):
         equal(q["clauses"], expected, "Missing or altered clause")
         entity = representatives.get(row, row)
         current = [c for c in expected if c["statement_scope"] == "CURRENT_ORDER"]
-        owners = {c["function_id"] or functions.get(entity) for c in current} - {None}
         trigger, exact, competing, residual = queries[row]
+        equal(q.get("identity_sources", []), sorted(sources[entity]), "Wrong identity sources")
         equal(q["trigger"], trigger, "Wrong query trigger")
         equal(
             q["instance_id"], entity if rows[row][0]["subject_id"] else None, "Wrong query instance"
@@ -787,6 +795,7 @@ def _trace(receipt, rows, representatives, lineages):
         broad = trace["policy"] == "hybrid" and not exact
         passes = q["search"]["passes"]
         equal(len(passes), 2 if broad else 1, "Wrong search width")
+        tokens = {}
         for stage in passes:
             wide = stage["method"] == "BROAD"
             if wide not in words:
@@ -794,12 +803,14 @@ def _trace(receipt, rows, representatives, lineages):
             matches = witnesses(
                 current, lineages[row], exact, functions.get(entity), revisions, words[wide], wide
             )
-            if not wide:
-                equal(stage["eligible_count"], len(matches), "Wrong lexical population")
-                require(set(stage["revision_ids"]) <= matches.keys(), "Unmatched lexical candidate")
+            tokens[wide] = {r: {m["token"] for m in evidence} for r, evidence in matches.items()}
+        prefix = matched_prefix(q["search"], revisions, tokens[False], tokens.get(True), exact)
         equal(q["matched_revision_count"], len(matches), "Missing matching revisions")
-        for hit in q["hits"]:
+        equal([h["config_revision_id"] for h in q["hits"]], prefix, "Incomplete row hits")
+        for rank, hit in enumerate(q["hits"], 1):
             rev = hit["config_revision_id"]
+            equal(hit["rank"], rank, "Wrong hit position")
+            equal(hit["function_id"], revisions[rev]["function_id"], "Wrong hit owner")
             require(rev in matches and hit.get("matches"), "Unsubstantiated row hit")
             equal(
                 sorted(hit["matches"], key=encode),
@@ -814,6 +825,7 @@ def _trace(receipt, rows, representatives, lineages):
         ]
         for h in q["hits"]:
             contributions = h["contributions"]
+            observations = contributions_by_revision[h["config_revision_id"]]
             equal(
                 [c["assertion_id"] for c in contributions],
                 [f["assertion_id"] for f in facts],
@@ -829,7 +841,7 @@ def _trace(receipt, rows, representatives, lineages):
                 candidate = revisions[h["config_revision_id"]]
                 if entity in uncertain:
                     reason = "AMBIGUOUS_JOIN"
-                elif owners != {h["function_id"]}:
+                elif owners[row] != {h["function_id"]}:
                     reason = "OUT_OF_SCOPE"
                 else:
                     reason = _direction(definitions[attr], state, value, candidate, attr)
@@ -840,11 +852,19 @@ def _trace(receipt, rows, representatives, lineages):
                     "Rekeyed contribution",
                 )
                 equal(item["reason"], reason, "Unsubstantiated direction")
-    expanded = set(trace["raw_revision_ids"])
-    for owner in trace["confirmed_function_ids"]:
-        expanded.update(CATALOG[owner])
-    for search in trace.get("explorations", {}).values():
-        expanded.update(search["searched_revision_ids"])
+                sign = {"TYPED_MATCH": 1, "TYPED_MISMATCH": -1}.get(reason, 0)
+                equal(item["sign"], sign, "Wrong contribution sign")
+                observations.add((item["lineage_id"], sign))
+    scores = {
+        r: sum(sign for _, sign in observations)
+        for r, observations in contributions_by_revision.items()
+    }
+    equal(trace["scores"], scores, "Wrong signed totals")
+    equal(trace["raw_revision_ids"], sorted(scores), "Wrong raw revisions")
+    leads = scores.keys() | exploratory
+    tentative = {revisions[r]["function_id"] for r in leads} - confirmed
+    equal(trace["tentative_function_ids"], sorted(tentative), "Wrong tentative owners")
+    expanded = leads | {r for f in confirmed for r in CATALOG[f]}
     equal(sorted(expanded), trace["expanded_revision_ids"], "Incorrect family expansion")
 
 
@@ -896,6 +916,7 @@ def _removal(source, damaged, gap):
 
 def inspect_audit(audit):
     order = audit["source"]["order"]
+    measurement.normalization(audit)
     interpretation = {}
     for arm in ("with", "without"):
         sample = audit["normalization"][arm]

@@ -362,9 +362,42 @@ failed and partial attempts. No subsequent result restores unseen status.
 
 The offline verifier reconstructs the inventory of substantive rows
 from the native clauses, including unresolved scope and rows without
-hits. It verifies lexical witnesses and confirmed owners against
-the released fields without calling retrieval or ranking. An omitted
-query must fail even if it disappeared from both replay branches.
+hits. Use the recorded terms and fields to count higher-priority
+competitors for every returned position. Compare exact owner, exact
+revision ID, exact configuration ID, descending distinct term count
+and then ascending revision ID. Repetition across fields cannot buy a
+higher position. Apply the check to the original and widened passes.
+A widened pass keeps the whole lexical order, then new matches from
+compound words and finally unmatched visits in release order. A visit
+by itself is never a raw hit. Verify both identity and contribution
+sources. Reconcile the recorded signs by lineage before scoring. An
+omitted query must fail even if both replay branches omitted it.
+
+Separate direct evidence for a confirmed owner from later preparation
+of dependencies. Unmapped functions can trigger their own lexical and
+broad explorations with limits 20 and 100. Reconstruct the current
+evidence for each name and add only genuine matches to the expanded
+set. Distinguish a complete visit with zero matches from an order
+with no exploration. The offline verifier imports no runtime retrieval,
+planning or validation functions.
+
+Preparation has to account for its settings, complete and unsupported
+regions, pending work, actual search and report. Require the released
+revision, complete native citations and the exclusion or assessment
+record for each candidate. A chosen revision must have survived both
+retrieval and assessment. Reconcile each measured field with its own
+released definition, subject, evidence, operands, comparator and result.
+The measurement covers the typed Mica comparisons in this frozen
+catalog. An unsupported comparator requires a new protocol.
+
+Both normalization controls preserve the parse receipts as
+`native_receipts`. Reconcile their documents, cells and primary
+assertions with the source. The enabled arm must agree with the order.
+The disabled arm must preserve ordinary statements, native fields and
+all spans. Mica-only prose becomes unresolved. Check each interpretation
+for repeated or missing requirements, lost references, changed issues
+and unattributed dispositions. Only the original parse and the
+registered vocabulary switch are allowed as causes of differences.
 
 Require the assessed candidate set for each packet and the recorded
 unique search witness for approval. Reconcile the union of identifiers

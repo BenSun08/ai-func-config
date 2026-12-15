@@ -1,5 +1,21 @@
 # Implementation decisions
 
+## T15.2 · Check the observation before sealing it — 2026-12-16
+
+A digest detects a changed archive after it has been pinned. The first
+measurement also needs enough evidence to reject a false report. Check
+the frozen catalog's actual priority order by counting competitors
+at each recorded position. This guards the cutoff even if a different
+row returns the omitted revision and the union stays unchanged.
+
+Verify the measured inputs and field comparisons with plain data in
+the evaluator. Keep the rules bounded to this catalog and reject new
+operators or scopes that lack an independent check. Preserve both
+normalization interpretations with their original native receipts.
+A later dependency, a catalog visit or a repeated requirement cannot
+raise a discovery or coverage count. The existing external reference
+and release gate still decide correctness.
+
 ## T15.2 · Compare discovery separately from decision quality — 2026-12-15
 
 Use the [paired protocol](evaluation-protocol.md) and independent

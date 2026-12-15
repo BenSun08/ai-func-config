@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.2 preflight B01b/B02b/B04b ready for independent review. Integrate earlier gates and repeat development before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.2 development W01–07 checked locally. Request independent review, integrate earlier gates and recheck versions before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -3142,6 +3142,78 @@ and 218 affected tests. Lint, formatting of 243 files and whitespace
 checks passed. Request a new fixed-commit review. The release protocol
 must wait for earlier-gate integration and the corresponding observation
 version checks. No validation or held-out business run was made.
+
+### T15.2 · Check measurement witnesses
+
+2026-12-16. The [independent preflight](reviews/findings.md#t152--measurement-witnesses-on-929fe50)
+closed B01b, B02b and B04b at `929fe50`. I reproduced W01–07 before
+changing the observer. The reviewer had a genuine development receipt
+with SHA-256 `9b697680f6add78fdec0f59ff275e9aa743624a1874cb71ebf1800472a3890bb`.
+The altered development archive
+`7d856698a50aabd87481eb3584812433416db9fc5d8c17be2036fabcf4a3b08c`
+verified with its own digest. The original pin refused it. This
+prompted a check on the inputs of the first measurement.
+
+I used scratch archives of `929fe50` and its development captures.
+The first permanent preparation, field and normalization cases failed
+33 times with one control. The excluded winner also reproduced.
+An isolated implementation verified the ranking and unknown-function
+cases. Three fixtures initially did not introduce a broad-only token.
+With those corrected, each demonstrated the missing rejection.
+I inspected that implementation and merged just three functions
+and the import into my updated observer. The isolated ranking changes
+passed 22 tests and 42 affected cases. All 59 adjacent hit exchanges
+and 27 deletions of identity sources were refused. Nine additional
+native orders or policy combinations ran. The combined focus passed
+83, and affected tests passed 306. Another six failures showed that
+the disabled language control could still change a disposition, drop
+an issue or add a requirement. Fixed those cases and checked the
+original 14 controls. The final focus passed 89.
+
+The following commands ran in the disposable development directories
+with `$repo` pointing to the checkout containing the interpreter.
+Temporary reviewer scripts and captures are local diagnostic material.
+The permanent tests below retain the conditions.
+
+```sh
+cd "$work/bc-verify"
+export PYTHONPATH="$PWD/src:$PWD" PYTHONDONTWRITEBYTECODE=1
+p="$repo/.venv/bin/python"
+$p -u -B -c 'from pathlib import Path; from evals.runners import study as s; assert Path(s.__file__).resolve().is_relative_to(Path.cwd()); assert s.execute("development",Path("review-development"),"929fe50fcbb101c8da6c0b7d45f0e90dacb201f5")'
+$p -u -B witness_archive.py
+```
+
+The trial used the base commit ID and its own computed software
+fingerprints, including the new capture and ranking code. Manifest
+`8dc2546851852a27bdbd5f3adab6f9151b41d97a8c10f81430fe50f1bd54cc85`
+passed. The altered run failed on all five orders. E01 had a changed
+interpretation, M32 a different first hit, M38 missing preparation,
+M40 a false owner and complete a different source operand. I also
+verified the same 31 files with the stricter normalization rules.
+An initial interpreter path check failed before evaluation. I used
+`python -PBu -` with the revised module path first, verified that
+import and called `study.verify` with the recorded digest. Readback
+passed for 98 pipeline records, 120 packets and 14 controls. Replaying
+the reviewer's individual probes refused 28 inconsistencies and
+accepted all six real named-function captures. Correct development
+outcomes remained 12/14 row and 13/14 function and hybrid. Map-only
+replay was 8/14 by score and 12/14 with checks. Six checked replays
+had incomplete searches.
+
+On the actual T15 worktree I then ran these commands.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_observed_integrity.py tests/acceptance/test_row_proofs.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_evaluation_capture.py tests/acceptance/test_release_gates.py tests/acceptance/test_m1_pipeline.py tests/acceptance/test_knowledge_ablations.py tests/acceptance/test_anchor_integrity.py tests/acceptance/test_interlock.py tests/unit/test_retrieval.py tests/integration/test_model_comparison_report.py -q --tb=short
+```
+
+Ruff passed, 246 files were formatted, whitespace passed and the
+test commands passed 89 and 306 cases. W01–07 are FIXED_AND_VERIFIED
+by the author. Request a new independent review of the fixed commit.
+The earlier application corrections are on a separate branch. Reconcile
+the version receipts and repeat development after their integration.
+Nothing in this entry is a registration, validation or held-out run.
 
 ## Historical record through T07 implementation
 

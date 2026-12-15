@@ -249,7 +249,7 @@ def _normalization(folder, knowledge, order):
             contents=result,
             elapsed_ns=elapsed,
         )
-    return arms
+    return arms, receipts
 
 
 def _marginal(order, knowledge, plan, report):
@@ -438,8 +438,10 @@ def run(name, policy, limit, action):
         result["advice"] = _optional_comparison(packet)
         draft.check_binding()
     if policy == "function" and action == "audit":
+        normalization, receipts = _normalization(folder, knowledge, order)
         result.update(
-            normalization=_normalization(folder, knowledge, order),
+            normalization=normalization,
+            native_receipts=receipts,
             order_check=_marginal(order, knowledge, plan, report),
         )
     return result

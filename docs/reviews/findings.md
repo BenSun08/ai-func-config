@@ -1319,4 +1319,32 @@ The integrating author reproduced the failures on a 14-order
 development capture and verified all three repairs on new captures.
 The durable regression is `tests/acceptance/test_observed_integrity.py`.
 See the [T15.2 repair evidence](../progress.md#t152--reconcile-reported-and-original-evidence).
-Independent review of the repaired version is pending.
+The fresh review on `929fe50` confirmed B01b, B02b and B04b as
+**FIXED_AND_VERIFIED** for the reported examples and rechecked B01–07.
+It also identified the following pre-seal discrepancies.
+
+### T15.2 · Measurement witnesses on 929fe50
+
+Independent review covered `862dde0..929fe50`, with 122 evaluator
+tests, 39 affected tests, one additional check and seven deselected
+tests. The reviewer reconciled 98 captured pipeline arms, 120 packets
+and 14 controls. A valid development capture and a second capture with
+modified observations each passed when verified against their own
+digest. The latter failed verification with the original external pin.
+These findings concern what could be credited **before** the first
+seal. Verdict CHANGES_REQUESTED.
+
+| ID | Confirmed trigger and impact | Required proof and regression |
+| --- | --- | --- |
+| W01 P1 | `observations.py:129–165,181–193,216–275` accepted M38 hybrid as complete by changing the completion flags and node count while its mandatory region was missing. Correct orders rose from 13 to 14. A zero limit or pending work could also pass. | Bind preparation settings, sections, unsupported work and report. Reject false completion and missing visits. |
+| W02 P1 | `observations.py:247–275,493–509` accepted a selected LEVEL-A.1 moved into exclusions with its delegated assessment removed. A wrong owner or changed awake operand survived a new digest. | Reconcile released members, definitions, original citations and the retained assessment of every selection. |
+| W03 P1 | `observations.py:46–58,394–458` credited a PASS for binding in place of awake step or for an altered operand, comparator or device. | Establish the measured field inventory and compare each exact check with its scoped inputs and cited release. |
+| W04 P1 | `observations.py:495,700–745,843–848` counted a later dependency on F-LAMP as direct discovery on M40. The incoming family count rose from 1/2 to 2/2 and expanded recall from 7/8 to 8/8. | Separate direct confirmation from later reachable families. Reconstruct the raw and expanded sets. |
+| W05 P2 | `observations.py:632–668,787–808` and `row_evidence.py:57–84` accepted real but lower-ranked M32 hits with the same overall pool. A tie became a wrong D.1 choice and the error count rose from 2/5 to 3/6. | For every returned position count better competitors, including candidates beyond the cutoff. Verify identity evidence and the signed totals. |
+| W06 P2 | `observations.py:846–848` counted every visited revision as a match for an unknown function. On a fresh synthetic F-X request with SEND.1 or no clue, all 13 revisions were visited but only one or zero matched. Valid receipts failed verification. | Verify named explorations separately from hits, with zero-hit, compound term and multiple owner controls. |
+| W07 P2 | `observations.py:897–919` and `comparison.py:393–407` counted the same E01 requirement five times. The total rose from 16 to 20. Dropped or dangling clauses also passed. | Bind both normalization controls to the parse ledger and unique, scoped evidence. Reconcile each unresolved clause and blocking issue. |
+
+The regressions in `test_observed_integrity.py` and
+`test_row_proofs.py` cover these findings. See the
+[author verification](../progress.md#t152--check-measurement-witnesses).
+The updated implementation requires independent review.
