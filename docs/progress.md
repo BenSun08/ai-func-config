@@ -2392,6 +2392,29 @@ source cells, signatures, labels and reopened selections.
 Next resolve the separate workflow ordering regression and reader
 upgrade, then re-review the accumulated M3 repairs.
 
+### M3-I06 · Stable workflow attempt order
+
+On the first archived M3 gate at 147cc23, the unit and integration
+step reported 1,253 passes and one failure in 1,911.53 s. The chained
+browser, acceptance and artifact steps did not execute. A model outage
+test observed INGEST last while ASSESS was active. A separate rerun of
+all three advice cases passed. Retained the failure and reproduced a
+definite sorting defect in a disposable schema with forced timestamps.
+No change to the system clock or to production schema defaults.
+
+```sh
+uv run --offline --frozen pytest tests/unit tests/integration -q --tb=short  # 1 failure
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest tests/integration/test_worker_advice.py --tb=short -q --durations=6  # 3 passed in 26.19 s
+uv run --offline --frozen pytest tests/integration/test_workflow_api.py -q --tb=short -k logical_attempt_order  # 1 failed in 5.28 s then 1 passed in 7.09 s
+uv run --offline --frozen pytest tests/integration/test_worker_advice.py tests/integration/test_workflow_api.py tests/integration/test_workflow_consistency.py tests/integration/test_worker_versions.py -q --tb=short  # 55 passed in 259.14 s
+```
+
+After 297b42d, order the attempt log by stage index and attempt
+number. Exercise the original expired claimant, a retry and the
+following stages. Next finish the upgrade checks and rerun the full
+gate on the fixed candidate.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

@@ -966,3 +966,14 @@ Document names retain Unicode without exposing directories. Identical
 continuations within a sheet and field share one copy. The workbook
 regression and the refreshed downloads passed, including independent
 XML and visual inspection. See the T14 progress entry for measurements.
+
+### M3-I06 · P2 · FIXED_AND_VERIFIED
+
+The first full run on 147cc23 reported the INGEST attempt last while
+the worker was in ASSESS. `workflow/jobs.py:62–74` used wall-clock
+order with a lexical stage tie break. An isolated regression with
+nonmonotonic and identical timestamps put ASSESS first and an expired
+INGEST last. The original clock readings were not captured. Recovery
+and status now follow the executable stage sequence and attempt number,
+retaining all observed times. The original model outage test and new
+database regression passed with the rest of the 55-case worker suite.

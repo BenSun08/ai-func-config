@@ -531,3 +531,39 @@ def test_stage_artifact_shape_checked_before_publish(work):
     assert runner.status(run.run_id).attempts[-1].outcome == "RUNNING"
     runner.finish(second, assessed)
     assert execute_run(runner, request).status == "SUCCEEDED"
+
+
+def test_logical_attempt_order_survives_clock_ties_and_reversal(db, work):
+    runner, request = work
+    run = runner.enqueue(request)
+    # The schema is disposable. Give real inserts both a backwards clock
+    # reading and a tie without rewriting a committed attempt or a lease.
+    with db.connect() as c:
+        c.execute("""ALTER TABLE workflow_attempt ALTER COLUMN started_at
+                     SET DEFAULT TIMESTAMPTZ '2026-01-02 00:00:00+00'""")
+    first = runner.claim()
+    expire(db, first)
+    with db.connect() as c:
+        c.execute("""ALTER TABLE workflow_attempt ALTER COLUMN started_at
+                     SET DEFAULT TIMESTAMPTZ '2026-01-01 00:00:00+00'""")
+    second = runner.claim()
+    runner.execute(second)
+    third = runner.claim()
+    state = runner.status(run.run_id)
+    assert state.stage == third.stage == "ASSESS"
+    assert [(a.stage, a.number, a.outcome) for a in state.attempts] == [
+        ("INGEST", 1, "EXPIRED"),
+        ("INGEST", 2, "SUCCEEDED"),
+        ("ASSESS", 1, "RUNNING"),
+    ]
+    a, b, c = state.attempts
+    assert a.started_at > b.started_at == c.started_at
+    assert [a.attempt_id for a in state.attempts] == [
+        first.attempt_id,
+        second.attempt_id,
+        third.attempt_id,
+    ]
+    runner.execute(third)
+    done = execute_run(runner, request)
+    assert done.status == "SUCCEEDED"
+    assert [a.stage for a in done.attempts] == ["INGEST", "INGEST", "ASSESS", "PLAN", "VALIDATE"]

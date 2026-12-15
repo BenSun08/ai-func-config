@@ -61,6 +61,7 @@ def mutation(run_id, request):
 
 def status(connection, run_id):
     # One statement gives a coherent snapshot without hiding work from SKIP LOCKED.
+    # Stages have a fixed order. Database clock readings can tie or go backwards.
     cursor = connection.execute(
         """SELECT w.id AS run_id,w.order_id,w.input_generation,w.knowledge_snapshot_id,
            w.version,w.status,w.stage,w.result_revision_id,w.error_code,w.unresolved_count,
@@ -70,8 +71,8 @@ def status(connection, run_id):
            a.error_code AS log_error_code,a.started_at AS log_started_at,
            a.lease_until AS log_lease_until,a.finished_at AS log_finished_at
            FROM workflow_run w LEFT JOIN workflow_attempt a ON a.run_id=w.id
-           WHERE w.id=%s ORDER BY a.started_at,a.stage,a.number""",
-        (run_id,),
+           WHERE w.id=%s ORDER BY array_position(%s::text[],a.stage),a.number""",
+        (run_id, list(STAGES)),
     )
     first = tx.require(cursor)
     data = {k: v for k, v in first.items() if not k.startswith("log_")}

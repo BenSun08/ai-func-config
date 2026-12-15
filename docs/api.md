@@ -332,7 +332,10 @@ published knowledge ID.
 
 HTTP 202 acknowledges queue admission. Read `GET /runs/{run_id}`
 for status, version, generation, stage, public attempt IDs, digests,
-timings, errors, counters and result revision. POST an empty JSON
+timings, errors, counters and result revision. Attempts are listed in
+INGEST, ASSESS, PLAN, VALIDATE order, then by attempt number within a
+stage. Stored times remain unchanged if clocks tie or regress.
+POST an empty JSON
 object to `/runs/{run_id}/cancel` to stop an active run. Retrying
 a run request with its original key returns that run's current status.
 
