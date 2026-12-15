@@ -36,6 +36,8 @@ def resolve(
     report: ValidationReport,
     kind: str,
     scope: str,
+    *,
+    for_read: bool = False,
 ) -> Snapshot:
     ident = decision.decision_revision_id
     request = ExportRequest(
@@ -53,7 +55,8 @@ def resolve(
     if kind == "APPROVED" and (not data.approved or not report.approval_eligible):
         raise Conflict("APPROVAL_REQUIRED")
     with repo.db.connect() as c:
-        check_scope(c, data.state.order_id, ident, request)
+        if not for_read:
+            check_scope(c, data.state.order_id, ident, request)
         rows = c.execute(
             """SELECT function_id,config_revision_id FROM selection
             WHERE decision_revision_id=%s ORDER BY function_id""",

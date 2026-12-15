@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## T14 · Publication at the pinned order and lease — 2026-12-15
+
+A committed queue instruction can outlive the worker or the order's
+working revision. Process it outside any order lock. A second projection
+at attachment costs CPU but checks that the output is exactly what the
+immutable request specified. Pin ZIP metadata and decision time so the
+same locked writer can do this byte for byte. Verify the private copy
+and acquire the order lock before the lease check. Re-evaluate the
+lease after waiting for the job lock. Late completions cannot resurrect
+an expired attempt. An unreferenced content object is recoverable
+without exposing an unverified file or mutating the signature.
+
+The two queues keep their existing schemas. Compare oldest eligible
+timestamps on each worker step, including across separate one-shot
+commands. A fixed order could indefinitely postpone exports while
+new orders keep arriving. A competing claim can change the order of
+execution. If the first queue is empty or locked, try the other one.
+
 ## T14 · Explain a single persisted decision offline — 2026-12-15
 
 A decision and its validation hashes do not contain the entire catalog

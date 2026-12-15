@@ -90,3 +90,12 @@ def physical(report: Report):
     if any(len(rows) > 1048571 for rows in matrices):
         raise Conflict("WORKBOOK_LIMIT")
     return matrices
+
+
+def decode(value, continuations):
+    if not isinstance(value, str):
+        return value
+    marker = re.search(r"… \[(T-\d+)\]$", value)
+    if marker:
+        value = continuations[marker[1]]
+    return json.loads(value[3:]) if value.startswith("~J~") else value

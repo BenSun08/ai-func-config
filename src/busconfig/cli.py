@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="busconfig")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="Check local versions, settings and writable data directory")
-    worker = commands.add_parser("worker", help="Process durable native order stages")
+    worker = commands.add_parser("worker", help="Process durable order stages and workbook exports")
     mode = worker.add_mutually_exclusive_group()
     mode.add_argument("--once", action="store_true", help="Process at most one stage")
     mode.add_argument("--drain", action="store_true", help="Drain the currently available queue")

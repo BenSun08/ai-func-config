@@ -49,10 +49,9 @@ def _brief(value, width):
     return text if wrapped(text, width) <= 2 else text[: width // 2] + "…"
 
 
-def _banner(ws, sheet, report):
+def banner(sheet, report):
     snapshot = report.snapshot
     data = snapshot.artifacts
-    accent = TEAL if snapshot.request.kind == "APPROVED" else AMBER
     left = sum(w for _, _, w in sheet.fields[:2])
     right = sum(w for _, _, w in sheet.fields[2:8])
     count = len(data.decision.payload.selections)
@@ -67,6 +66,12 @@ def _banner(ws, sheet, report):
             sheet.guide,
         ),
     )
+    return left, right, labels
+
+
+def _banner(ws, sheet, report):
+    accent = TEAL if report.snapshot.request.kind == "APPROVED" else AMBER
+    left, right, labels = banner(sheet, report)
     for n, (lhs, rhs) in enumerate(labels, 1):
         ws.merge_cells(start_row=n, end_row=n, start_column=1, end_column=2)
         ws.merge_cells(start_row=n, end_row=n, start_column=3, end_column=min(len(sheet.fields), 8))

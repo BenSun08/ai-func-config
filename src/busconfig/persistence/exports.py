@@ -1,12 +1,11 @@
 """Enqueue an immutable workbook instruction against a validated decision."""
 
-import json
 from typing import Annotated, Literal
 from uuid import uuid4
 
 from pydantic import Field
 
-from busconfig.domain.contracts import Digest, DomainModel
+from busconfig.domain.contracts import Digest, DomainModel, ExportManifest
 from busconfig.domain.serialization import canonical_hash
 from busconfig.persistence import approvals
 from busconfig.persistence import transactions as tx
@@ -120,6 +119,31 @@ def enqueue(db, revision_id, command, actor, key, capacity):
         return status(c, export_id)
 
 
+def object_name(file_hash):
+    return "objects/" + file_hash.removeprefix("sha256:")
+
+
+def has_receipt(repo, manifest, scope):
+    """An HTTP download may be renamed. Require an actual READY attachment."""
+    with repo.db.connect() as c:
+        row = c.execute(
+            """SELECT 1 FROM export_request q JOIN export_job j USING(id)
+            WHERE q.decision_revision_id=%s AND q.scope=%s AND q.kind=%s
+              AND q.validation_hash=%s AND q.payload_hash=%s AND j.status='READY'
+              AND j.manifest_hash=%s AND j.file_hash=%s LIMIT 1""",
+            (
+                manifest.decision_revision_id,
+                scope,
+                manifest.label,
+                manifest.validation_hash,
+                manifest.payload_hash,
+                canonical_hash(manifest),
+                manifest.file_hash,
+            ),
+        ).fetchone()
+        return row is not None
+
+
 def status(c, identity):
     result = tx.require(
         c.execute(
@@ -140,7 +164,26 @@ def status(c, identity):
         result["validation_hash"],
     )
     if result["manifest"] is not None:
-        result["manifest"] = json.loads(result["manifest"])
+        try:
+            manifest = ExportManifest.model_validate_json(result["manifest"])
+        except ValueError:
+            raise Conflict("MANIFEST_MISMATCH") from None
+        if (
+            canonical_hash(manifest) != result["manifest_hash"]
+            or manifest.label != result["kind"]
+            or manifest.destination != object_name(manifest.file_hash)
+            or any(
+                result[field] != getattr(manifest, field)
+                for field in (
+                    "decision_revision_id",
+                    "payload_hash",
+                    "validation_hash",
+                    "file_hash",
+                )
+            )
+        ):
+            raise Conflict("MANIFEST_MISMATCH")
+        result["manifest"] = manifest.model_dump(mode="json")
     return result
 
 

@@ -995,3 +995,41 @@ source reference have separate fields. Workbook-local keys are lookup
 aids. A text status determines the disposition. An issue with an
 unresolved evidence reference blocks file creation. No workbook field
 can add a selection slot.
+
+### Reload, publish and replay
+
+The writer accepts an existing local parent directory. A successful
+return replaces the one named file, only after checking the private
+same-filesystem copy and locking the pinned order again. The destination
+field is the file name for this operation. A symlink, short read or
+version conflict fails closed.
+
+`verify_workbook(path, decision, report, manifest, *, repo=None,
+scope="CURRENT")` in the same module returns the verified revision,
+hashes, label, scope and counts or raises a conflict on disagreement.
+Pass the original export scope, including after a decision becomes
+historical. It verifies an existing copy and never confers new export
+or approval authority. A local copy keeps its recorded file name.
+A queued export has a stable destination of `objects/<SHA-256 hex>`.
+The downloaded copy can have a different name when backed by the exact
+completed queue receipt.
+
+The verifier compares the complete saved bytes to the locked writer's
+expected package. Only matching content is opened as a workbook.
+It checks the five sheets, every header and typed value, filters,
+freezes, wrapped rows, source and issue links, label, counts and the
+entire selected-row list against normalized storage and the immutable
+decision. Validate all selected rows before projecting to a mapping.
+Even a repeated identical selection fails. Treat a re-saved workbook
+as a derivative. Regenerate from the pinned records to obtain a new
+verified file.
+
+`ExportWorker.claim` returns an Attempt, a terminal preclaim Outcome
+or None. One lease owns one job attempt. `process` computes bytes and
+`finish` checks the request, regenerates from the pinned evidence,
+checks the stored private object and locks the order before attaching.
+The final conditional write requires a matching attempt number, token,
+state and a live lease after locking the row. There is no mutable
+latest-file alias. A failure after the private write can leave an
+unattached object. It has no download route. Recovery inventory must
+still include the entire object store.

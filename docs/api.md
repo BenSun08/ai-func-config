@@ -475,8 +475,29 @@ HTTP 202 means queued. An unfinished job returns 409 on download.
 A successful download checks the private file digest. The order
 history lists the latest requests. Its `current` flag also requires
 the requested validation report to remain the latest for the decision.
-The [five-sheet renderer](export-columns.md) is available for local
-projection. Queue consumption and publication remain planned for T14.2.
+
+Run `busconfig worker` to process both queues. The worker uses the
+older ready queue first and takes one stage or one export per step.
+Use `--once` for a single step or `--drain` until no task is currently
+claimable. Neither mode waits for another worker's unexpired lease.
+A drain continues after a failed task and exits with code 3 if a step
+failed or lost its lease. Inspect the actual job status after a crash.
+
+A file progresses from QUEUED to RUNNING to READY or FAILED. With
+the default 180-second lease, an abandoned job can be reclaimed up
+to three attempts in total. Unsupported request versions fail before
+rendering. A changed selection, input generation or report prevents
+publication under CURRENT. For an old signed copy, explicitly request
+HISTORICAL with the original report hash. Retrying an idempotency key
+returns the same instruction, including a terminal failure. After
+correcting a failure, submit a new key and check the version again.
+
+On READY the response includes the [workbook receipt](contracts.md#reload-publish-and-replay),
+`file_hash` and `manifest_hash`. Verify the downloaded SHA-256 against
+the file hash. Its HTTP filename includes the export ID and kind, and
+the ETag contains the digest. The manifest names the private content
+object and contains no host path. See the
+[workbook guide](export-columns.md) to interpret and trace the result.
 
 ### Review interface contract
 

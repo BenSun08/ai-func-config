@@ -1,11 +1,14 @@
-"""A durable worker with optional advisory comparison. One process handles one stage at a time."""
+"""Consume one durable order stage or verified workbook export at a time."""
 
 import json
 import sys
 import time
+from dataclasses import asdict
 
 import psycopg
 
+from busconfig.export.jobs import export_first
+from busconfig.export.worker import ExportWorker
 from busconfig.persistence.migrate import Database, SchemaError, check_current
 from busconfig.persistence.records import Conflict
 from busconfig.persistence.repository import PostgresRepository
@@ -15,37 +18,53 @@ from busconfig.workflow.records import ClaimFailure
 from busconfig.workflow.runner import Runner
 
 
+def _order_step(runner):
+    attempt = runner.claim(include_failure=True)
+    if attempt is None:
+        return None
+    if not isinstance(attempt, ClaimFailure):
+        runner.execute(attempt)
+    status = runner.status(attempt.run_id)
+    return dict(
+        run_id=attempt.run_id,
+        stage=attempt.stage,
+        attempt=None if isinstance(attempt, ClaimFailure) else attempt.number,
+        status=status.status,
+        error_code=status.error_code,
+    )
+
+
+def _step(runner, exporter):
+    # Claim from the older queue first. If another process got that job,
+    # try the second queue in this iteration before reporting IDLE.
+    first = export_first(runner.repo.db)
+    for is_export in (first, not first):
+        if is_export:
+            if outcome := exporter.run_once():
+                return dict(stage="EXPORT", **asdict(outcome))
+        elif order := _order_step(runner):
+            return order
+    return None
+
+
 def run_worker(*, once=False, drain=False):
     try:
         db = Database.from_env()
         check_current(db)
         settings = load_settings()
         runner = Runner(PostgresRepository(db), BlobStore(settings.data_dir), settings=settings)
+        exporter = ExportWorker(runner.repo, runner.store, lease_seconds=runner.lease_seconds)
         failed = False
         while True:
-            attempt = runner.claim(include_failure=True)
-            if attempt is None:
+            result = _step(runner, exporter)
+            if result is None:
                 if once or drain:
                     print(json.dumps({"status": "IDLE"}), flush=True)
                     return 3 if failed else 0
                 time.sleep(1)
                 continue
-            if not isinstance(attempt, ClaimFailure):
-                runner.execute(attempt)
-            status = runner.status(attempt.run_id)
-            print(
-                json.dumps(
-                    dict(
-                        run_id=attempt.run_id,
-                        stage=attempt.stage,
-                        attempt=None if isinstance(attempt, ClaimFailure) else attempt.number,
-                        status=status.status,
-                        error_code=status.error_code,
-                    )
-                ),
-                flush=True,
-            )
-            failed |= status.status == "FAILED"
+            print(json.dumps(result), flush=True)
+            failed |= result["status"] in ("FAILED", "EXPIRED")
             if once:
                 return 3 if failed else 0
     except KeyboardInterrupt:

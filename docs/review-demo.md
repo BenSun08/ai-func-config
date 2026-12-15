@@ -84,8 +84,10 @@ password field. Never paste it into an address, screenshot or log.
 6. In **全单审核** inspect the coverage, checks and hashes. Enter an
    approval reason and confirm the exact decision. Inspect the
    approval in **版本与导出**. Use a draft request for unfinished work
-   or an approved request for the approved revision. T13 records the
-   queue request. Workbook publication is planned for T14.
+   or an approved request for the approved revision. Leave the worker
+   running or run `busconfig worker --drain` in the same environment.
+   In **版本与导出** use **刷新状态**, verify the decision and label
+   under **文件详情**, then download the ready [workbook](export-columns.md).
 7. To see the historical distinction, return to the approved
    function, enter a reason, select **清空选择** and confirm the
    preview. The child has no selected alternative. Current approval

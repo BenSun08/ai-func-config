@@ -22,7 +22,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
-| M3 | T14 export after T11–T13 | IN_PROGRESS | T14.1 projected five sheets. Next T14.2 reload, atomic publication and worker. |
+| M3 | T14 export after T11–T13 | IN_PROGRESS | T14.1–2 implemented. T14.3 verify approval history, viewer and M3 integration. |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
@@ -2195,6 +2195,39 @@ exclusions. E19 kept ten actionable findings. No application job
 publishes this initial writer. T14.2 must verify the saved package,
 protect the destination and attach the file under the order lock.
 The final reproducible pair and viewer inspection belong to T14.3.
+
+### T14.2 · Reopen, verify and atomically publish
+
+Built on `d0f353b`. Six negative cases caught the missing verifier,
+duplicate selections, incomplete writes, corruption and unsafe
+destinations. Three more caught altered captions and scope. Four
+queue tests first failed with no export processor. The download test
+then found that an intact HTTP copy with a new local name failed
+verification. Only a matching READY object receipt can authorize
+that name change. Direct output remains bound to its supplied name.
+
+Use the disposable loopback PostgreSQL database and real API.
+The first three groups below are focused reruns, so do not sum
+their counts with the feature suite.
+
+```bash
+pytest tests/integration/test_workbook_integrity.py -q --tb=short  # 27 passed in 149.47s
+pytest tests/integration/test_export_worker.py -q --tb=short -k saved_download  # 1 passed in 14.14s
+pytest tests/integration/test_export_worker.py -q --tb=short  # 9 passed in 99.33s
+pytest tests/integration/test_workflow_api.py tests/integration/test_workflow_consistency.py tests/integration/test_workflow_evidence.py tests/integration/test_worker_versions.py tests/integration/test_http_boundary.py tests/integration/test_export_api.py tests/integration/test_review_approval.py tests/integration/test_concurrency.py tests/unit/test_selection_contracts.py -q --tb=short  # 130 passed in 350.56s
+pytest tests/integration/test_workbook_export.py tests/integration/test_workbook_integrity.py tests/integration/test_export_worker.py -q --tb=short  # 53 passed in 328.01s
+ruff check --no-cache .
+ruff format --check src synthetic evals tests scripts
+git diff --check
+```
+
+The combined run includes four early T14.3 status and long-text
+cases in the working copy. Keep the examples and viewer checks for
+the next commit. The worker takes the oldest eligible workflow or
+export, verifies the stored bytes and checks lease and order scope at
+attachment. A lost attempt cannot make its object downloadable.
+See [publication semantics](contracts.md) and [job behavior](api.md).
+Next complete T14.3 and the independent reviews.
 
 ## Historical record through T07 implementation
 

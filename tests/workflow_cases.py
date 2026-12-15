@@ -37,3 +37,40 @@ def execute_run(runner, request):
         if not runner.run_once():
             return runner.status(started.run_id)
     raise AssertionError("The bounded worker did not drain")
+
+
+def invoke_worker(db, runner, flag, *, expected_code=0):
+    import os
+    import subprocess
+    import sys
+
+    # Substitute only the test connection factory in the child. Never let
+    # a schema-specific test touch the application database.
+    script = """
+from busconfig.cli import main
+from busconfig.persistence.migrate import Database
+from tests.postgres import _test_database_url
+import os
+
+db=Database(_test_database_url(),os.environ['TEST_SCHEMA'])
+Database.from_env=classmethod(lambda cls:db)
+raise SystemExit(main())
+"""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("BUSCONFIG_")}
+    env.update(
+        BUSCONFIG_TEST_DATABASE_URL=db.url,
+        TEST_SCHEMA=db.schema,
+        BUSCONFIG_DATA_DIR=str(runner.store.root),
+        BUSCONFIG_MODEL_MODE="disabled",
+    )
+
+    completed = subprocess.run(
+        [sys.executable, "-B", "-c", script, "worker", flag],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=75,
+    )
+    assert completed.returncode == expected_code, completed.stderr
+    assert db.url not in completed.stderr + completed.stdout
+    return completed.stdout
