@@ -1,5 +1,22 @@
 # Implementation decisions
 
+## T15.1 · Freeze the unit appropriate to each question — 2026-12-15
+
+A database race, an export overwrite and a Boolean counterexample cannot
+be counted as three retrieved orders. Keep the 42 mandatory scenarios,
+five operational checks and five evaluator controls as a pinned matrix
+of executable tests. Separately compare full orders under the
+[evaluation protocol](evaluation-protocol.md). Keep the historical T02
+manifest unchanged. Freeze answer-independent native files by family
+and preserve the independent paper decisions even if the system errs.
+
+A system may reject every proposal and avoid incorrect approvals. Require
+useful completion alongside the error measures. Report label coverage
+and unknown links instead of inferring negative relationships from absent
+labels. A minimum edit count is observable from a reference and proposed
+selection. It does not measure human activity or authorize a change to
+the operational default.
+
 ## M3 review · Manual verification after a version change — 2026-12-15
 
 Active manual verification used a versioned comparator ID as its key.

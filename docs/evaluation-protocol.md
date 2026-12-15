@@ -87,3 +87,112 @@ The offline check verifies the reviewed measurements against a separate
 byte digest and replays the deterministic controls. It does not execute
 the model or regenerate recorded timings. See the [M2 report](../evals/reports/m2-comparison.md)
 for coverage, retained failures and limits. Stop the server afterward.
+
+## M4 synthetic 0.1 review
+
+The [engineering definitions](Bus_Config_AI_Detailed_Design_EN_v3.md#184-metrics)
+and [adoption rule](Bus_Config_AI_Detailed_Design_EN_v3.md#185-gates-and-experiments)
+govern this evaluation. Results concern invented orders only. A family
+is the unit of separation. Related orders are not independent samples.
+
+### What is frozen
+
+| Population | Orders or scenarios | Purpose |
+| --- | --- | --- |
+| [Mandatory](../evals/gold/release-v1/mandatory.json) | E01–E42, O01–O05 and C01–C05 | Application, database and workbook invariants, operational faults, evaluation controls |
+| [Development](../evals/gold/release-v1/development.json) | 14 in four Mica families | Original 12 references, the complete signed schedule and the contradictory binding. Includes the M32 cutoff and M36 misleading positive. |
+| [Validation](../synthetic/scenarios/release-v1/validation.json) | 9 in three families | Repeated negative evidence, joint and standalone lamp demands, a 450-line controlled description with a decisive last line |
+| [Test](../synthetic/scenarios/release-v1/test.json) | 6 in three other families | Reserved for a single first execution under the policy declared after validation |
+
+The [frozen inventory](../evals/gold/release-v1/freeze.json) binds each case
+to native document hashes, split, family, knowledge files, scoped evidence,
+reference and manifest hashes. It is itself pinned in
+[freeze.py](../evals/runners/freeze.py). All use the ordinary MICA-K1 catalog
+with MICA-ENGINEERING-R1, RELAY.1 and FOLLOW.1. The optional alternate
+indicator knowledge trial in the paper notes is excluded from every arm.
+
+The original [T02 anchors](../evals/gold/anchors.json) and split are preserved.
+Development adds full-catalog coverage, manually specified entity pairs and
+the two previously demonstrated M1 orders. Independent paper authors used
+the published synthetic vocabulary, tables, constraints and source grammar
+to specify the new orders, evidence, acceptable plans, exclusions and open
+questions. They did not run the parser or matcher to derive an answer.
+The [validation](../evals/gold/release-v1/validation.json) and
+[test](../evals/gold/release-v1/test.json) references record the paper hashes.
+The static checks open both as data, including review of the hand-written
+answers. “Untouched” means no execution against the test families and no
+selection or calibration of policy from their performance. These are new
+scenario families in the same fictional world, not unseen product lines.
+
+The renderer supplies only named native tables to the input builder.
+Readback checks the actual sheet, coordinates and merged scope row, full
+text including newlines, Boolean and numeric types and the source inventory.
+The release bundle contains the knowledge inputs, order files and their
+inventory. The runtime receives no answers, expected IDs, scoring code or
+split metadata. Do not pass an evaluation directory to the application.
+
+### Reproduce the mandatory matrix
+
+Use the locked developer environment, [disposable PostgreSQL setup](database.md)
+and local Chromium as in the [application walkthrough](review-demo.md).
+From the root use a new path on every invocation.
+
+```sh
+uv run --frozen pytest tests/acceptance/test_release_gates.py -q
+uv run --frozen python -m evals.runners.mandatory --output runtime/matrix-01.json
+```
+
+The [recorded receipt](../evals/reports/v0.1/mandatory.json) gives every
+scenario and the 127 distinct pytest node outcomes. One case can require
+several node IDs and one node can discharge several checks. The pinned IDs
+include parametrizations. The runner checks setup, call, teardown and the
+exit code. A missing, added, skipped, repeated, failed or expected-failure
+node cannot pass. Missing infrastructure is a failure. Verify the receipt
+by recomputing each outcome from its three phases. Invariant probes are
+not additional orders in any retrieval denominator.
+
+E04 also covers an independent [gallery display](../synthetic/renderers/interlock.py).
+It has one function and two alternatives in its own typed catalog, a real
+DOCX, three native orders and a reviewed local alias. The two Boolean
+inputs give four combinations. A-only selects I1.1, B-only selects I2.1,
+both must remain open. The two forced singletons miss 01 and 10.
+An unregistered subject remains unresolved. The catalog is an isolated
+test projection, not a deployable knowledge release. This developmental
+control stays out of Mica discovery.
+
+### Independent scoring
+
+[The judge](../evals/runners/judge.py) uses only offline references and
+observed records. It counts rows before building a map, checks the pinned
+revision owner, classifies each function, checks residuals, compares against
+whole acceptable plans and keeps all alternatives coupled. Unknown,
+excluded and unmet requirements remain distinct. A case with no planned
+approval can still have a correct selection. The references require
+independent selections to survive a separate conflict where justified.
+A conservative empty result on such an order loses completion credit.
+
+| Measure | Numerator and denominator |
+| --- | --- |
+| Evidence | Exact scoped native cell relationships recovered / required locators. Historical and planned columns cannot replace a current one. |
+| Direct join precision | Correct accepted component edges / accepted component edges classified by the hand labels, including their transitive implications. Show labelled / all accepted edges and list unknown pairs separately. |
+| Pair recall and precision | Recovered requested same-component pairs / requested same-component pairs and / predicted merges on the labelled pairs. Transitive recovery is allowed. Copy lineage, assembly participation and noncurrent facts do not assert device identity. |
+| Candidate recall | Resolvable functions with some allowed revision present / resolvable functions, shown separately for raw retrieval and family completion |
+| Demand and exclusion | Required owners identified and required owners wrongly excluded, each / required owners |
+| Selected precision | Permitted proposed revisions / proposed rows. A mixture of individually allowed choices may still fail whole-order correctness. |
+| Open cases | Cases retaining required abstentions, reason and residuals / cases requiring abstention. A remaining independent omission still costs whole-order credit. |
+| Wrong acceptance | Approval-eligible when disqualified / disqualified orders. The critical subset is separate. |
+| Whole orders | Correct plan, complete search, demand states, open obligations, reasons and eligibility / evaluated orders |
+| Useful completion | Exact acceptable selection maps / orders with a nonempty reference selection |
+| Review effort | Human active seconds and human corrections are UNKNOWN without observation. Report minimum selection edits to an acceptable map separately, counting each addition, removal or replacement once. |
+
+Report counts summed over orders. A zero denominator means unavailable.
+Test assertions detect wrong owners, duplicate selections, changed bindings,
+lost demands, inconsistent readiness, mixed alternatives, blanket abstention
+and dropped text. The release gate rejects any mandatory failure, cardinality
+violation or critical wrong acceptance. The judge additionally rejects
+wrong readiness, wrong ownership, silent residual changes, false exclusions,
+out-of-pool choices and no useful completion where positive controls exist.
+Blocked quality misses remain in the case ledger. A run on the same cases
+after first execution must always disclose reuse.
+
+T15.2 paired commands and T15.3 first execution are PLANNED.

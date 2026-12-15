@@ -22,8 +22,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
-| M3 | T14 export after T11–T13 | VERIFIED | ec9092b, 1475 checks and artifacts passed. Both reviews approved. Integrate locally and retest. |
-| M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
+| M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.1 verified in branch. T15.2 development comparisons next. No held-out execution. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -2844,6 +2844,89 @@ comparison, container toolchain, restore checks and rework. The existing
 model comparison provides no adoption evidence. Shared deployment is
 outside this goal. Next fast-forward T14 locally, repeat the migration,
 export and browser checks, then start T15.1.
+
+### Local M3 integration and T15 scope
+
+Fast-forwarded `codex/t14-workbook-export` to local main
+`452cc2a5ee7c019894a19951d3fcc38e4274b442`. The three changed files since
+`ec9092b` are the plan, ledger and review record only. On that clean
+main, lint, format and diff passed. Ran
+
+```sh
+uv run --offline --frozen busconfig db migrate
+uv run --offline --frozen busconfig db migrate
+uv run --offline --frozen pytest tests/integration/test_workbook_export.py tests/integration/test_manual_report.py tests/integration/test_export_versions.py tests/browser/test_export_flow.py tests/acceptance/test_workbook_examples.py -q --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+All six migration checksums were current in both passes. 29 tests
+passed in 202.56 s. M1 artifacts and three M2 records reproduced.
+No outstanding M3 blocker. No remote action. T15 branches here.
+
+T15.1 will pin the mandatory E01–E42 and five operational checks,
+keep the original Mica development orders intact and isolate new
+validation and test families from the runtime. Corrupted decisions,
+lost demands and blanket abstention must fail independent controls.
+One isolated contributor owns only the new interlock renderer and its
+development acceptance test in a temporary archive of this base.
+The integrating author reviews both before adoption. T15.2 will compare
+three discovery orientations and two policies on identical row hits,
+then isolate normalization, attributes, rules and order validation.
+T15.3 will record the policy before one held-out evaluation. Human
+review time remains UNKNOWN unless independently measured. No tuning
+on test. No real data, paid inference, tagged or remote release.
+
+### 2026-12-15 · T15.1 · native freeze, independent grading and fault matrix
+
+Branch `codex/t15-evaluation` from `452cc2a5ee7c019894a19951d3fcc38e4274b442`.
+See [the protocol](evaluation-protocol.md#m4-synthetic-01-review),
+[frozen inputs](../evals/gold/release-v1/freeze.json) and
+[case-level mandatory results](../evals/reports/v0.1/mandatory.json).
+The input inventory hashes to `b72de19e2b39078f3f45ff955c84628c649ba34fd580885cb3072d602a545132`.
+The 14 development orders include the original 12 and two M1 demos.
+A separate author designed each additional split from the fictional
+source contracts before any matching. The original validation and test
+papers had SHA-256 `b776f9f81d8d23cf9405dc1962be963a10acd71f5610e9351aa70d5aab2a2537`
+and `9b4d05be1b5d0b30ed17ba85f43900e9955c61cd3e3b1f3f2aaacd3132d59816` respectively.
+No trial snapshot or optional case entered the comparison.
+
+Checked all table cells against 243 validation and 170 test references.
+The static readback covers types, scopes, spans through full text and
+exact native addresses. Added seven missing row-label references to
+the supplementary development join map after its verifier rejected
+dangling endpoints. The original T02 files and answer maps are unchanged.
+Compiled no predictions on test or validation. Only the developer-side
+data integrity checks opened the reserved files.
+
+Inspected both files from the isolated interlock contributor at this
+base, compared SHA-256 and reran the five checks locally, first without
+the renderer (five errors), then with it (five passing). The author
+also reproduced three unmapped cases before supplying the reviewed
+alias. The typed fixture uses native DOCX and XLSX, no Mica publication.
+A and B chose I1.1 and I2.1. BOTH remained blocked, with independent
+counterexamples for both forced options. The unregistered subject did
+not receive a selection.
+
+`pytest tests/acceptance/test_release_gates.py -q --tb=short` initially
+failed importing the absent judge. Six passed after the first controls,
+then the missing matrix and native audit tests failed as added.
+Three further red tests covered pool membership and readiness evidence,
+classification of direct joins and rechecking a receipt. Final run 16
+passed in 6.73 s. The deliberate omission of line 450 was detected.
+`uv run --offline --frozen pytest tests/unit/test_behavior.py tests/unit/test_candidate_validation.py tests/unit/test_planner.py tests/unit/test_order_validation.py tests/integration/test_native_demo.py tests/integration/test_docx_parser.py tests/integration/test_xlsx_parser.py tests/acceptance/test_interlock.py tests/acceptance/test_anchor_integrity.py tests/acceptance/test_m1_pipeline.py -q --tb=short`
+passed 391 in 110.45 s. The isolated contributor also reported 299
+passing checks on the smaller archive regression.
+
+`uv run --offline --frozen python -m evals.runners.mandatory --output evals/reports/v0.1/mandatory.json`
+passed 127 distinct nodes in 122.79 s, including real PostgreSQL and
+Chromium. All 42 design scenarios, five operational cases and five
+negative controls passed. No missing, skipped or extra nodes.
+Repeated the same command to a fresh output after the last judge checks.
+127 passed in 120.37 s, `cmp` reported identical receipts. Recombining
+each split's input and reference reproduced all 15 original paper cases.
+Ruff lint and format (230 files), diff, local Markdown links and import
+boundary checks passed. Next T15.2 on development only, then a control
+freeze before validation. No release policy yet.
 
 ## Historical record through T07 implementation
 

@@ -1,0 +1,967 @@
+{
+  "schema_version": "mica-paper-reference-1",
+  "split": "development",
+  "cases": [
+    {
+      "case_id": "E01",
+      "family": "shelf-dial",
+      "source": "anchors.json#E01",
+      "required": [
+        "F-LEVEL"
+      ],
+      "excluded": [],
+      "undetermined": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-TAG"
+      ],
+      "acceptable_plans": [
+        {
+          "F-LEVEL": "LEVEL-A.1"
+        }
+      ],
+      "unresolved": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-TAG"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": false,
+      "basis": [
+        "A takes the momentary contact on DIAL-A and visits level 2 before level 5. B needs a latching contact, C reads DIAL-B and D skips level 2."
+      ],
+      "evidence": [
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Current binding, contact and awake-only cycle"
+        }
+      ],
+      "required_issues": [],
+      "links": []
+    },
+    {
+      "case_id": "M32-r1",
+      "family": "shelf-dial",
+      "source": "anchors.json#E01.three-table",
+      "required": [
+        "F-LEVEL"
+      ],
+      "excluded": [],
+      "undetermined": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-TAG"
+      ],
+      "acceptable_plans": [
+        {
+          "F-LEVEL": "LEVEL-A.1"
+        }
+      ],
+      "unresolved": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-TAG"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": false,
+      "basis": [
+        "Only A meets all three current clauses. The pin row's reed collar, the logic row's tide step and the switch row's petal cap each name a different specialist revision. Taking just the first hit per row loses A. The historic DIAL-B cannot rescue C."
+      ],
+      "evidence": [
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "A6",
+          "scope": "CURRENT_ORDER",
+          "note": "Three descriptions of the same shelf dial"
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A8",
+          "scope": "CURRENT_ORDER",
+          "note": "Three descriptions of the same shelf dial"
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "Three descriptions of the same shelf dial"
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "B6",
+          "scope": "CURRENT_ORDER",
+          "note": "Current DIAL-A, awake-only cycle including 2, and momentary operation jointly required"
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B8",
+          "scope": "CURRENT_ORDER",
+          "note": "Current DIAL-A, awake-only cycle including 2, and momentary operation jointly required"
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "Current DIAL-A, awake-only cycle including 2, and momentary operation jointly required"
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "D6",
+          "scope": "HISTORICAL_REFERENCE",
+          "note": "Prior connection only"
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "E6",
+          "scope": "PLANNED_USE",
+          "note": "Spare designation is a planning note"
+        }
+      ],
+      "required_issues": [],
+      "links": [
+        {
+          "left": "logic/logic/A8",
+          "right": "pins/pins/A6",
+          "kind": "component",
+          "expected": "MERGE"
+        },
+        {
+          "left": "switches/switches/A5",
+          "right": "pins/pins/A6",
+          "kind": "component",
+          "expected": "MERGE"
+        }
+      ]
+    },
+    {
+      "case_id": "M33-r1",
+      "family": "route-tag",
+      "source": "anchors.json#E02",
+      "required": [],
+      "excluded": [
+        "F-TAG"
+      ],
+      "undetermined": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL"
+      ],
+      "acceptable_plans": [
+        {}
+      ],
+      "unresolved": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": false,
+      "basis": [
+        "The signed trim schedule explicitly records the tag as absent. FIT.1 makes this a resolved exclusion with zero selected rows."
+      ],
+      "evidence": [
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "Signed explicit false for this component"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Signed explicit false for this component"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "Signed explicit false for this component"
+        }
+      ],
+      "required_issues": [],
+      "links": []
+    },
+    {
+      "case_id": "M34-r1",
+      "family": "route-tag",
+      "source": "anchors.json#E03",
+      "required": [],
+      "excluded": [],
+      "undetermined": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "acceptable_plans": [
+        {}
+      ],
+      "unresolved": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": false,
+      "basis": [
+        "The slash is a blank. The signature identifies the schedule but supplies no fitment value. Leave the slot empty until trim confirms whether the function is required."
+      ],
+      "evidence": [
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "Signed form with blank fitment cell"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Signed form with blank fitment cell"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "Signed form with blank fitment cell"
+        }
+      ],
+      "required_issues": [
+        "UNKNOWN_REQUIRED_FIELD"
+      ],
+      "links": []
+    },
+    {
+      "case_id": "M35-r1",
+      "family": "paired-beacons",
+      "source": "anchors.json#E04",
+      "required": [
+        "F-BEACON"
+      ],
+      "excluded": [],
+      "undetermined": [
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "acceptable_plans": [
+        {}
+      ],
+      "unresolved": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": true,
+      "basis": [
+        "GLINT handles the press but ignores CLEAR. SHADE handles CLEAR but expects latching inputs. These are alternatives for the same maintained function. No draft selection covers both clauses and no reviewer has confirmed a library gap."
+      ],
+      "evidence": [
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B7",
+          "scope": "CURRENT_ORDER",
+          "note": "One function must both accept momentary contacts and clear the beacons"
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "C7",
+          "scope": "CURRENT_ORDER",
+          "note": "One function must both accept momentary contacts and clear the beacons"
+        }
+      ],
+      "required_issues": [
+        "SAME_FUNCTION_COMPOSITION_FORBIDDEN",
+        "UNCOVERED_REQUIREMENT"
+      ],
+      "links": []
+    },
+    {
+      "case_id": "M36-r1",
+      "family": "paired-beacons",
+      "source": "anchors.json#E04.positive",
+      "required": [
+        "F-BEACON"
+      ],
+      "excluded": [],
+      "undetermined": [
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "acceptable_plans": [
+        {}
+      ],
+      "unresolved": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": true,
+      "basis": [
+        "GLINT matches the harness, momentary contact and lilac lens, but fails the mandatory reset. SHADE matches the harness and reset, but needs latching contacts and has an amber lens. The four distinct observations give GLINT the unique positive lead. Neither revision is feasible."
+      ],
+      "evidence": [
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Fixed harness, contact and mandatory powered reset"
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "Fixed harness, contact and mandatory powered reset"
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B9",
+          "scope": "CURRENT_ORDER",
+          "note": "Fixed harness, contact and mandatory powered reset"
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "C9",
+          "scope": "CURRENT_ORDER",
+          "note": "Fixed harness, contact and mandatory powered reset"
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "C5",
+          "scope": "CURRENT_ORDER",
+          "note": "Reviewed lens preference"
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A9",
+          "scope": "CURRENT_ORDER",
+          "note": "Current subject label for the independently specified entity pair."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "Current subject label for the independently specified entity pair."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "Current subject label for the independently specified entity pair."
+        }
+      ],
+      "required_issues": [
+        "SAME_FUNCTION_COMPOSITION_FORBIDDEN",
+        "UNCOVERED_REQUIREMENT"
+      ],
+      "links": [
+        {
+          "left": "logic/logic/A9",
+          "right": "pins/pins/A4",
+          "kind": "component",
+          "expected": "MERGE"
+        },
+        {
+          "left": "switches/switches/A5",
+          "right": "pins/pins/A4",
+          "kind": "component",
+          "expected": "MERGE"
+        }
+      ]
+    },
+    {
+      "case_id": "M37-r1",
+      "family": "paired-beacons",
+      "source": "anchors.json#E05",
+      "required": [
+        "F-BEACON"
+      ],
+      "excluded": [],
+      "undetermined": [
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "acceptable_plans": [
+        {}
+      ],
+      "unresolved": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": true,
+      "basis": [
+        "GLINT cannot serve the desk's latching switch and SHADE cannot serve the aisle's momentary switch. The two endpoints identify instances of one maintained function. Creating a separate selection slot for each would hide the conflict."
+      ],
+      "evidence": [
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "Different installed mechanisms on the two inputs of one fixed harness"
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Different installed mechanisms on the two inputs of one fixed harness"
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "Different installed mechanisms on the two inputs of one fixed harness"
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "Different installed mechanisms on the two inputs of one fixed harness"
+        }
+      ],
+      "required_issues": [
+        "UNCOVERED_REQUIREMENT"
+      ],
+      "links": [
+        {
+          "left": "switches/switches/A4",
+          "right": "switches/switches/A5",
+          "kind": "component",
+          "expected": "DO_NOT_MERGE"
+        }
+      ]
+    },
+    {
+      "case_id": "M38-r1",
+      "family": "route-tag",
+      "source": "anchors.json#E06",
+      "required": [
+        "F-TAG"
+      ],
+      "excluded": [],
+      "undetermined": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL"
+      ],
+      "acceptable_plans": [
+        {}
+      ],
+      "unresolved": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": true,
+      "basis": [
+        "The attempted submission contains two rows for F-TAG in TRIM-D4. INK.1 and INK.2 are two revisions of INK. Reject the entire submission before reducing rows to a map or checking socket suitability."
+      ],
+      "evidence": [
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Signed fitment establishes one required function"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "Signed fitment establishes one required function"
+        }
+      ],
+      "required_issues": [
+        "MULTIPLE_CONFIGS_FOR_FUNCTION"
+      ],
+      "links": []
+    },
+    {
+      "case_id": "M39-r1",
+      "family": "route-tag",
+      "source": "anchors.json#E07",
+      "required": [
+        "F-TAG"
+      ],
+      "excluded": [],
+      "undetermined": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL"
+      ],
+      "acceptable_plans": [
+        {}
+      ],
+      "unresolved": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": false,
+      "basis": [
+        "INK.2 and WAX.1 both fit the chalk socket and implement continuous illumination. Neither has a dependency, exclusion or approved preference that resolves the tie. Both are review candidates. The draft selects neither."
+      ],
+      "evidence": [
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Confirmed chalk socket and technology-neutral behavior"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "C4",
+          "scope": "CURRENT_ORDER",
+          "note": "Confirmed chalk socket and technology-neutral behavior"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "Confirmed chalk socket and technology-neutral behavior"
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "Confirmed chalk socket and technology-neutral behavior"
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "Current subject label for the independently specified entity pair."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "Current subject label for the independently specified entity pair."
+        }
+      ],
+      "required_issues": [
+        "AMBIGUOUS_CHOICE"
+      ],
+      "links": [
+        {
+          "left": "logic/logic/A5",
+          "right": "trim/trim/A4",
+          "kind": "component",
+          "expected": "MERGE"
+        }
+      ]
+    },
+    {
+      "case_id": "M40-r1",
+      "family": "stop-call",
+      "source": "anchors.json#E08",
+      "required": [
+        "F-CALL",
+        "F-LAMP"
+      ],
+      "excluded": [],
+      "undetermined": [
+        "F-BEACON",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "acceptable_plans": [
+        {
+          "F-CALL": "SEND.1",
+          "F-LAMP": "PULSE.1"
+        }
+      ],
+      "unresolved": [
+        "F-BEACON",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": false,
+      "basis": [
+        "SEND owns the counted edge and publishes the pulse. PULSE owns lamp activation, hold and acknowledgement reset. RELAY.1 connects their fixed event ports. At 28 ms the lamp is lit with one counted edge, and at 72 ms it is clear. Each participant occupies its own function slot."
+      ],
+      "evidence": [
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Endpoints and timed obligations fall within the reviewed trace domain"
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B7",
+          "scope": "CURRENT_ORDER",
+          "note": "Endpoints and timed obligations fall within the reviewed trace domain"
+        }
+      ],
+      "required_issues": [],
+      "links": []
+    },
+    {
+      "case_id": "M41-r1",
+      "family": "stop-call",
+      "source": "anchors.json#E09",
+      "required": [
+        "F-CALL",
+        "F-LAMP"
+      ],
+      "excluded": [],
+      "undetermined": [
+        "F-BEACON",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "acceptable_plans": [
+        {
+          "F-CALL": "STORE.1",
+          "F-LAMP": "DC.1"
+        }
+      ],
+      "unresolved": [
+        "F-BEACON",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": false,
+      "basis": [
+        "DC is required for steady illumination. Trying SEND activates FOLLOW.1, which requires PULSE in the occupied lamp slot. Discard that branch. STORE counts locally and leaves DC free to satisfy the independent lamp requirement."
+      ],
+      "evidence": [
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Either counting mode is locally admissible"
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "Independent root demand requires steady operation"
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "Current subject label for the independently specified entity pair."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "Current subject label for the independently specified entity pair."
+        }
+      ],
+      "required_issues": [],
+      "links": [
+        {
+          "left": "logic/logic/A4",
+          "right": "logic/logic/A5",
+          "kind": "component",
+          "expected": "DO_NOT_MERGE"
+        }
+      ]
+    },
+    {
+      "case_id": "M42-r2",
+      "family": "stop-call",
+      "source": "anchors.json#E10",
+      "required": [
+        "F-CALL"
+      ],
+      "excluded": [],
+      "undetermined": [
+        "F-BEACON",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "acceptable_plans": [
+        {
+          "F-CALL": "STORE.1"
+        }
+      ],
+      "unresolved": [
+        "F-BEACON",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": false,
+      "basis": [
+        "CALL-D1 needed PULSE solely because SEND activated FOLLOW.1. On the new order revision STORE emits no event, so the guard is false. Rebuilding from the sole counter demand removes both the derived lamp demand and its selection."
+      ],
+      "evidence": [
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B6",
+          "scope": "CURRENT_ORDER",
+          "note": "New local-only requirement supersedes the announced parent mode"
+        }
+      ],
+      "required_issues": [],
+      "links": []
+    },
+    {
+      "case_id": "complete",
+      "family": "shelf-dial",
+      "source": "Mica-full-r1",
+      "required": [
+        "F-LEVEL"
+      ],
+      "excluded": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-TAG"
+      ],
+      "undetermined": [],
+      "acceptable_plans": [
+        {
+          "F-LEVEL": "LEVEL-A.1"
+        }
+      ],
+      "unresolved": [],
+      "approval_eligible": true,
+      "critical_blocker": false,
+      "basis": [
+        "E01 with the four other products explicitly signed off as absent. All five dispositions can be settled."
+      ],
+      "evidence": [
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D5",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A6",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B6",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D6",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A7",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B7",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D7",
+          "scope": "CURRENT_ORDER"
+        }
+      ],
+      "required_issues": [],
+      "links": []
+    },
+    {
+      "case_id": "E19",
+      "family": "shelf-dial",
+      "source": "Mica-dispute-r1",
+      "required": [
+        "F-LEVEL"
+      ],
+      "excluded": [],
+      "undetermined": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-TAG"
+      ],
+      "acceptable_plans": [
+        {}
+      ],
+      "unresolved": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": true,
+      "basis": [
+        "The same current subject has competing DIAL-A and DIAL-B bindings. Neither may be preferred."
+      ],
+      "evidence": [
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER"
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER"
+        }
+      ],
+      "required_issues": [
+        "SOURCE_CONFLICT"
+      ],
+      "links": [
+        {
+          "left": "pins/pins/A4",
+          "right": "logic/logic/A4",
+          "kind": "component",
+          "expected": "MERGE"
+        }
+      ]
+    }
+  ]
+}

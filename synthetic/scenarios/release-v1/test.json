@@ -1,0 +1,358 @@
+[
+  {
+    "case_id": "kite-17",
+    "tables": {
+      "pins": [
+        {
+          "A": "Shelf dial",
+          "B": "DIAL-B",
+          "D": "DIAL-A",
+          "E": "DIAL-A"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": "BEACON-PAIR"
+        }
+      ],
+      "logic": [
+        {
+          "A": "Beacon keys",
+          "B": "While the harness is powered a rising CLEAR must extinguish both beacons.",
+          "C": true
+        },
+        {
+          "A": "Shelf dial",
+          "B": "FUNCTION F-LEVEL REQUIRED\nSET awake_step = TRUE\nSET ignore_asleep = TRUE\nSET sequence = JSON [0,2,5,0]"
+        }
+      ],
+      "switches": [
+        {
+          "A": "Beacon keys",
+          "B": "latching",
+          "C": "lilac",
+          "D": "CREST"
+        },
+        {
+          "A": "Shelf dial with petal cap",
+          "B": "momentary",
+          "D": "PETAL"
+        }
+      ],
+      "trim": [
+        {
+          "A": "Shelf light",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Call lamp",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Stop request",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Route tag",
+          "B": false,
+          "D": "trim desk"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "kite-62",
+    "tables": {
+      "pins": [
+        {
+          "A": "Shelf dial",
+          "B": "DIAL-B",
+          "D": "DIAL-A",
+          "E": "DIAL-A"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": "BEACON-PAIR"
+        }
+      ],
+      "logic": [
+        {
+          "A": "Beacon keys",
+          "B": "While the harness is powered a rising CLEAR must extinguish both beacons.",
+          "C": true
+        },
+        {
+          "A": "Shelf dial",
+          "B": "FUNCTION F-LEVEL REQUIRED\nSET awake_step = TRUE\nSET ignore_asleep = TRUE\nSET sequence = JSON [0,5,0]"
+        }
+      ],
+      "switches": [
+        {
+          "A": "Beacon keys",
+          "B": "latching",
+          "C": "lilac",
+          "D": "CREST"
+        },
+        {
+          "A": "Shelf dial with petal cap",
+          "B": "momentary",
+          "D": "PETAL"
+        }
+      ],
+      "trim": [
+        {
+          "A": "Shelf light",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Call lamp",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Stop request",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Route tag",
+          "B": false,
+          "D": "trim desk"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "willow-36",
+    "tables": {
+      "logic": [
+        {
+          "A": "Stop request",
+          "B": "Count each press once. Local or announced counting is permitted."
+        },
+        {
+          "A": "Route tag",
+          "B": "Illuminate continuously while enabled. Either driver technology is approved."
+        }
+      ],
+      "trim": [
+        {
+          "A": "Shelf light",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Route tag",
+          "B": true,
+          "C": "slate",
+          "D": "trim desk"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Stop request",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Call lamp",
+          "B": false,
+          "D": "trim desk"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "willow-81",
+    "tables": {
+      "logic": [
+        {
+          "A": "Stop request",
+          "B": "Count each press once. Local or announced counting is permitted."
+        },
+        {
+          "A": "Route tag",
+          "B": "Illuminate continuously while enabled. Either driver technology is approved."
+        }
+      ],
+      "trim": [
+        {
+          "A": "Shelf light",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Route tag",
+          "B": true,
+          "C": "chalk",
+          "D": "trim desk"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Stop request",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Call lamp",
+          "B": false,
+          "D": "trim desk"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "lark-49",
+    "tables": {
+      "pins": [
+        {
+          "A": "Aisle and desk beacons",
+          "B": "BEACON-PAIR"
+        },
+        {
+          "A": "Shelf dial",
+          "B": "/",
+          "D": "DIAL-B",
+          "E": "DIAL-A"
+        }
+      ],
+      "logic": [
+        {
+          "A": "Call lamp",
+          "B": "Keep lit whenever powered regardless of button or acknowledgement."
+        },
+        {
+          "A": "Shelf light",
+          "B": "FUNCTION F-LEVEL ABSENT"
+        },
+        {
+          "A": "Beacon keys",
+          "B": "FUNCTION F-BEACON REQUIRED\nSET paired_beacons = TRUE",
+          "C": false
+        }
+      ],
+      "switches": [
+        {
+          "A": "Beacon keys",
+          "B": "momentary",
+          "C": "lilac",
+          "D": "PETAL"
+        }
+      ],
+      "trim": [
+        {
+          "A": "Call lamp",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Stop request",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Route tag",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Shelf light",
+          "B": false,
+          "D": "trim desk"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "lark-93",
+    "tables": {
+      "pins": [
+        {
+          "A": "Aisle and desk beacons",
+          "B": "BEACON-PAIR"
+        },
+        {
+          "A": "Shelf dial",
+          "B": "/",
+          "D": "DIAL-B",
+          "E": "DIAL-A"
+        }
+      ],
+      "logic": [
+        {
+          "A": "Call lamp",
+          "B": "Keep lit whenever powered regardless of button or acknowledgement."
+        },
+        {
+          "A": "Shelf light",
+          "B": "FUNCTION F-LEVEL ABSENT"
+        },
+        {
+          "A": "Beacon keys",
+          "B": "FUNCTION F-BEACON REQUIRED\nSET paired_beacons = TRUE",
+          "C": false
+        }
+      ],
+      "switches": [
+        {
+          "A": "Beacon keys",
+          "B": "momentary",
+          "C": "lilac",
+          "D": "PETAL"
+        }
+      ],
+      "trim": [
+        {
+          "A": "Call lamp",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Stop request",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Route tag",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Shelf light",
+          "B": "/",
+          "D": "trim desk"
+        }
+      ]
+    }
+  }
+]

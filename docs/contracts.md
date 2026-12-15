@@ -1110,3 +1110,16 @@ state and a live lease after locking the row. There is no mutable
 latest-file alias. A failure after the private write can leave an
 unattached object. It has no download route. Recovery inventory must
 still include the entire object store.
+
+## T15 · Offline evaluation
+
+The independent [protocol](evaluation-protocol.md) and frozen inventories
+live outside the application. A case carries one order ID, family,
+whole acceptable plan maps, the demand partition and evidence relationships.
+The observer supplies individual decision rows before any collapsing into
+a map, complete catalog assessments, retrieved revisions, scoped locations,
+links, residuals, issue codes and actual eligibility. The evaluator does
+not grant approval. Counts are integer numerator and denominator pairs.
+Missing human measurements are null. An operational scenario receipt
+requires all phases of each pinned node and the successful process exit.
+Changing a frozen reference or split is a new experiment version.

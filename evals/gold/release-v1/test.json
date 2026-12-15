@@ -1,0 +1,1734 @@
+{
+  "schema_version": "mica-paper-reference-1",
+  "baseline": "0879499909439927381c696bde10605d4583c7a1",
+  "split": "test",
+  "status": "Independent paper design. No renderer, matcher, evaluator or application was executed.",
+  "assumptions": [
+    "Use the native mica-v1 order profile, the complete MICA-K1 catalog and the ordinary MICA-ENGINEERING-R1 knowledge release from the demo definitions. The separate indicator and light trial releases are out of scope. Use the fixed 2026-01-01 rule date.",
+    "The Mica fit desk covers the five exact trim labels used in the public expanded demo and review inputs. The narrow Route tag FIT.1 entry in config/aliases.yaml alone does not define the extended profile. Interpret a non-tag exclusion only under the extended signed fit schedule in docs/source-language-templates.md.",
+    "Within each case, tables alone are the append_order input. Each role is its own workbook and same-named sheet. The title is row 1, scope row 2, column names row 3, then one data row per array element from row 4 with no inserted empty rows. Omitted cells are blank. The business revision is Mica-{case_id}-R1. Use the same case ID for every workbook in that case.",
+    "Read the literal Mica clauses and controlled lines according to docs/source-language-templates.md. Boolean cells and slash markers retain native types. JSON numerals embedded in control prose belong to the source text. No generated identifiers or expected answers enter any workbook.",
+    "The three related pairs belong wholly to the test split. Keep all members of each family together. Each pair varies exactly one data cell. Case IDs, workbook titles and downstream file hashes necessarily differ.",
+    "Each acceptable_plans element is the entire expected system proposal before a human choice. Omitted keys have zero selections. Independent resolved choices remain in an incomplete draft. A hidden ambiguity, an unjustified exclusion or blanket abstention cannot pass on the strength of a blocked approval alone.",
+    "Required, excluded and undetermined partition the catalog. Unresolved includes required functions lacking an acceptable automatic choice and all undetermined functions. Critical_blocker denotes a known hard incompatibility in the order against the catalog. Open fitment or a genuine tie also blocks approval but is not itself a demonstrated incompatibility.",
+    "Approval_eligible is an engineering expectation assuming complete validated inputs and a matching independent report. It does not imply approval was granted or validation actually ran.",
+    "Every evidence entry identifies a native cell in its case. A link references the same entries by role/sheet/cell. Component links describe same or different order-side identities, including transitive membership. Current_fact links prohibit using historical or planned evidence as a present assertion on that same device. They are separate from component join precision. Unlisted pairs are unscored.",
+    "The case tables, choices and reasoning were authored from the allowed fictional input definitions and design sections 2, 5, 6, 9, 11, 12 and 18. They have no runtime-derived IDs, generated output measurements or matcher-dependent edits."
+  ],
+  "paper_sha256": "9b4d05be1b5d0b30ed17ba85f43900e9955c61cd3e3b1f3f2aaacd3132d59816",
+  "cases": [
+    {
+      "case_id": "kite-17",
+      "family": "mica-kite",
+      "required": [
+        "F-BEACON",
+        "F-LEVEL"
+      ],
+      "excluded": [
+        "F-CALL",
+        "F-LAMP",
+        "F-TAG"
+      ],
+      "undetermined": [],
+      "evidence": [
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf dial is a separate device from the paired beacon keys."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf input in service is DIAL-B."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "D4",
+          "scope": "HISTORICAL_REFERENCE",
+          "note": "The prior DIAL-A connection has no inheritance policy."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "E4",
+          "scope": "PLANNED_USE",
+          "note": "Planned DIAL-A does not establish the installed connection."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "The paired beacon harness is one subject."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "The current beacon connection is BEACON-PAIR."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The control description belongs to the beacon pair."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "A powered rising CLEAR must extinguish both beacons."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "C4",
+          "scope": "CURRENT_ORDER",
+          "note": "The typed reset condition is true."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "The independent level control has its own source block."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "Read all four lines as one demand with awake stepping, asleep inhibition and an ordered sequence. The two numerical zeros denote cycle endpoints."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The beacon controls are paired."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "The beacon contacts latch."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "C4",
+          "scope": "CURRENT_ORDER",
+          "note": "Lilac is a preference only."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "CREST corroborates the latching mechanism."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "The petal cap belongs to the shelf dial."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "The level contact is momentary."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "D5",
+          "scope": "CURRENT_ORDER",
+          "note": "PETAL corroborates the momentary mechanism."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf light is the fit-schedule subject for the dial."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf light is fitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the shelf entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "Independent lamp fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "The lamp is explicitly excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D5",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the lamp entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A6",
+          "scope": "CURRENT_ORDER",
+          "note": "The schedule covers both beacons."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B6",
+          "scope": "CURRENT_ORDER",
+          "note": "The beacons are fitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D6",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the paired entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A7",
+          "scope": "CURRENT_ORDER",
+          "note": "Counter fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B7",
+          "scope": "CURRENT_ORDER",
+          "note": "The counter is explicitly excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D7",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the counter entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A8",
+          "scope": "CURRENT_ORDER",
+          "note": "Tag fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B8",
+          "scope": "CURRENT_ORDER",
+          "note": "The tag is explicitly excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D8",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the tag entry."
+        }
+      ],
+      "links": [
+        {
+          "left": "pins/pins/A4",
+          "right": "logic/logic/A5",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The order-side shelf controls refer to the same dial."
+        },
+        {
+          "left": "pins/pins/A4",
+          "right": "switches/switches/A5",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The petal cap identifies the level contact."
+        },
+        {
+          "left": "pins/pins/A4",
+          "right": "trim/trim/A4",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The signed fitment covers this shelf component."
+        },
+        {
+          "left": "pins/pins/A5",
+          "right": "logic/logic/A4",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The paired harness and beacon reset govern the same pair."
+        },
+        {
+          "left": "pins/pins/A5",
+          "right": "switches/switches/A4",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The beacon keys supply both contacts of the paired harness."
+        },
+        {
+          "left": "pins/pins/A5",
+          "right": "trim/trim/A6",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "One trim subject covers both beacons."
+        },
+        {
+          "left": "pins/pins/A4",
+          "right": "switches/switches/A4",
+          "expected": "DO_NOT_MERGE",
+          "kind": "component",
+          "basis": "Equal row numbers in two workbooks give no component identity."
+        },
+        {
+          "left": "pins/pins/B4",
+          "right": "pins/pins/D4",
+          "expected": "DO_NOT_MERGE",
+          "kind": "current_fact",
+          "basis": "Previous wiring cannot corroborate or replace current binding."
+        },
+        {
+          "left": "pins/pins/B4",
+          "right": "pins/pins/E4",
+          "expected": "DO_NOT_MERGE",
+          "kind": "current_fact",
+          "basis": "Planned wiring cannot corroborate or replace current binding."
+        }
+      ],
+      "rationale": "Two installed controls occupy different source rows. A tempting lens preference and two out-of-scope wiring observations point away from the only compatible combination.",
+      "acceptable_plans": [
+        {
+          "F-BEACON": "SHADE.1",
+          "F-LEVEL": "LEVEL-C.1"
+        }
+      ],
+      "unresolved": [],
+      "approval_eligible": true,
+      "critical_blocker": false,
+      "basis": [
+        "Current DIAL-B, momentary PETAL and the ordered cycle [0,2,5,0] identify LEVEL-C.1. The three other revisions use DIAL-A. MICA-K1 assigns awake stepping and asleep inhibition to the level family.",
+        "The paired inputs require latching contacts and reset on CLEAR. SHADE.1 supplies both. Its amber lens loses a preference, but GLINT.1 fails two hard requirements.",
+        "The remaining three subjects each have a signed Boolean false and no positive current assertion. No active counter dependency or shared output links these two installed controls."
+      ],
+      "uncertainties": []
+    },
+    {
+      "case_id": "kite-62",
+      "family": "mica-kite",
+      "required": [
+        "F-BEACON",
+        "F-LEVEL"
+      ],
+      "excluded": [
+        "F-CALL",
+        "F-LAMP",
+        "F-TAG"
+      ],
+      "undetermined": [],
+      "evidence": [
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf dial is a separate device from the paired beacon keys."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf input in service is DIAL-B."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "D4",
+          "scope": "HISTORICAL_REFERENCE",
+          "note": "The prior DIAL-A connection has no inheritance policy."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "E4",
+          "scope": "PLANNED_USE",
+          "note": "Planned DIAL-A does not establish the installed connection."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "The paired beacon harness is one subject."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "The current beacon connection is BEACON-PAIR."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The control description belongs to the beacon pair."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "A powered rising CLEAR must extinguish both beacons."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "C4",
+          "scope": "CURRENT_ORDER",
+          "note": "The typed reset condition is true."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "The independent level control has its own source block."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "Read all four lines as one demand with awake stepping, asleep inhibition and an ordered sequence. The two numerical zeros denote cycle endpoints."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The beacon controls are paired."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "The beacon contacts latch."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "C4",
+          "scope": "CURRENT_ORDER",
+          "note": "Lilac is a preference only."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "CREST corroborates the latching mechanism."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "The petal cap belongs to the shelf dial."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "The level contact is momentary."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "D5",
+          "scope": "CURRENT_ORDER",
+          "note": "PETAL corroborates the momentary mechanism."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf light is the fit-schedule subject for the dial."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf light is fitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the shelf entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "Independent lamp fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "The lamp is explicitly excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D5",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the lamp entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A6",
+          "scope": "CURRENT_ORDER",
+          "note": "The schedule covers both beacons."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B6",
+          "scope": "CURRENT_ORDER",
+          "note": "The beacons are fitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D6",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the paired entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A7",
+          "scope": "CURRENT_ORDER",
+          "note": "Counter fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B7",
+          "scope": "CURRENT_ORDER",
+          "note": "The counter is explicitly excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D7",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the counter entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A8",
+          "scope": "CURRENT_ORDER",
+          "note": "Tag fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B8",
+          "scope": "CURRENT_ORDER",
+          "note": "The tag is explicitly excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D8",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the tag entry."
+        }
+      ],
+      "links": [
+        {
+          "left": "pins/pins/A4",
+          "right": "logic/logic/A5",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The order-side shelf controls refer to the same dial."
+        },
+        {
+          "left": "pins/pins/A4",
+          "right": "switches/switches/A5",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The petal cap identifies the level contact."
+        },
+        {
+          "left": "pins/pins/A4",
+          "right": "trim/trim/A4",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The signed fitment covers this shelf component."
+        },
+        {
+          "left": "pins/pins/A5",
+          "right": "logic/logic/A4",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The paired harness and beacon reset govern the same pair."
+        },
+        {
+          "left": "pins/pins/A5",
+          "right": "switches/switches/A4",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The beacon keys supply both contacts of the paired harness."
+        },
+        {
+          "left": "pins/pins/A5",
+          "right": "trim/trim/A6",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "One trim subject covers both beacons."
+        },
+        {
+          "left": "pins/pins/A4",
+          "right": "switches/switches/A4",
+          "expected": "DO_NOT_MERGE",
+          "kind": "component",
+          "basis": "Equal row numbers in two workbooks give no component identity."
+        },
+        {
+          "left": "pins/pins/B4",
+          "right": "pins/pins/D4",
+          "expected": "DO_NOT_MERGE",
+          "kind": "current_fact",
+          "basis": "Previous wiring cannot corroborate or replace current binding."
+        },
+        {
+          "left": "pins/pins/B4",
+          "right": "pins/pins/E4",
+          "expected": "DO_NOT_MERGE",
+          "kind": "current_fact",
+          "basis": "Planned wiring cannot corroborate or replace current binding."
+        }
+      ],
+      "rationale": "Only the cycle changes. The shorter cycle exists in the catalog at exactly the endpoint suggested by both out-of-scope columns.",
+      "acceptable_plans": [
+        {
+          "F-BEACON": "SHADE.1"
+        }
+      ],
+      "unresolved": [
+        "F-LEVEL"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": true,
+      "basis": [
+        "Only LEVEL-D.1 implements [0,5,0]. It requires DIAL-A. The sole revision using current DIAL-B is LEVEL-C.1, whose first step after zero is 2 instead of 5. LEVEL-A.1 and LEVEL-B.1 also lack the required cycle.",
+        "DIAL-A appears only as historical and planned wiring. Combining the binding of LEVEL-C.1 with the sequence of LEVEL-D.1 would violate single choice. Leave F-LEVEL open and block approval. This is a mismatch in the pinned alternatives, without a human-confirmed library gap.",
+        "The paired inputs require latching contacts and reset on CLEAR. SHADE.1 supplies both. Its amber lens loses a preference, but GLINT.1 fails two hard requirements.",
+        "The remaining three subjects each have a signed Boolean false and no positive current assertion. No active counter dependency or shared output links these two installed controls."
+      ],
+      "uncertainties": []
+    },
+    {
+      "case_id": "willow-36",
+      "family": "mica-willow",
+      "required": [
+        "F-CALL",
+        "F-TAG"
+      ],
+      "excluded": [
+        "F-BEACON",
+        "F-LAMP",
+        "F-LEVEL"
+      ],
+      "undetermined": [],
+      "evidence": [
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The stop counter owns the counting obligation."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Count each press once. Both modes are permitted locally."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "The tag is an independent load."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "Continuous illumination while enabled is required. Either driver is permitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "Shelf fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf control is excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the shelf entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "Tag fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "The tag is fitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "C5",
+          "scope": "CURRENT_ORDER",
+          "note": "The socket constrains all tag revisions, independently of driver technology."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D5",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the tag entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A6",
+          "scope": "CURRENT_ORDER",
+          "note": "Joint beacon fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B6",
+          "scope": "CURRENT_ORDER",
+          "note": "Both beacons are excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D6",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the beacon entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A7",
+          "scope": "CURRENT_ORDER",
+          "note": "Counter fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B7",
+          "scope": "CURRENT_ORDER",
+          "note": "The counter is fitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D7",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the counter entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A8",
+          "scope": "CURRENT_ORDER",
+          "note": "The call lamp is its own fit-schedule subject."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B8",
+          "scope": "CURRENT_ORDER",
+          "note": "The lamp is excluded even though one counter alternative needs it."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D8",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the lamp exclusion."
+        }
+      ],
+      "links": [
+        {
+          "left": "logic/logic/A4",
+          "right": "trim/trim/A7",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The stop request logic and fitted counter refer to the same component."
+        },
+        {
+          "left": "logic/logic/A5",
+          "right": "trim/trim/A5",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "Use this fitted tag's socket to assess its illumination."
+        },
+        {
+          "left": "logic/logic/A4",
+          "right": "trim/trim/A8",
+          "expected": "DO_NOT_MERGE",
+          "kind": "component",
+          "basis": "An alternative-specific dependency does not make the counter and lamp one component."
+        },
+        {
+          "left": "logic/logic/A5",
+          "right": "trim/trim/A8",
+          "expected": "DO_NOT_MERGE",
+          "kind": "component",
+          "basis": "A tag's illumination is independent of call-lamp exclusion."
+        }
+      ],
+      "rationale": "A separately excluded receiver eliminates one locally permitted counting mode while a second fitted function requires the earlier of two eligible revisions.",
+      "acceptable_plans": [
+        {
+          "F-CALL": "STORE.1",
+          "F-TAG": "INK.1"
+        }
+      ],
+      "unresolved": [],
+      "approval_eligible": true,
+      "critical_blocker": false,
+      "basis": [
+        "Both counter modes count once. FOLLOW.1 requires PULSE.1 when SEND.1 is selected under this count-once demand, contradicting the signed lamp exclusion. STORE.1 has no receiver dependency. Preparation of the announced branch cannot create an active lamp requirement in the local branch.",
+        "The required slate socket matches INK.1 exclusively. INK.2 and WAX.1 both need chalk. The catalog makes both INK revisions eligible, with no latest-revision rule.",
+        "Shelf control and the paired beacons also have signed negative fitment. No tag selection triggers a rule in the ordinary MICA-ENGINEERING-R1 release."
+      ],
+      "uncertainties": []
+    },
+    {
+      "case_id": "willow-81",
+      "family": "mica-willow",
+      "required": [
+        "F-CALL",
+        "F-TAG"
+      ],
+      "excluded": [
+        "F-BEACON",
+        "F-LAMP",
+        "F-LEVEL"
+      ],
+      "undetermined": [],
+      "evidence": [
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The stop counter owns the counting obligation."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Count each press once. Both modes are permitted locally."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "The tag is an independent load."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "Continuous illumination while enabled is required. Either driver is permitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "Shelf fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf control is excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the shelf entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "Tag fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "The tag is fitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "C5",
+          "scope": "CURRENT_ORDER",
+          "note": "The socket constrains all tag revisions, independently of driver technology."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D5",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the tag entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A6",
+          "scope": "CURRENT_ORDER",
+          "note": "Joint beacon fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B6",
+          "scope": "CURRENT_ORDER",
+          "note": "Both beacons are excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D6",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the beacon entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A7",
+          "scope": "CURRENT_ORDER",
+          "note": "Counter fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B7",
+          "scope": "CURRENT_ORDER",
+          "note": "The counter is fitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D7",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the counter entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A8",
+          "scope": "CURRENT_ORDER",
+          "note": "The call lamp is its own fit-schedule subject."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B8",
+          "scope": "CURRENT_ORDER",
+          "note": "The lamp is excluded even though one counter alternative needs it."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D8",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the lamp exclusion."
+        }
+      ],
+      "links": [
+        {
+          "left": "logic/logic/A4",
+          "right": "trim/trim/A7",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The stop request logic and fitted counter refer to the same component."
+        },
+        {
+          "left": "logic/logic/A5",
+          "right": "trim/trim/A5",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "Use this fitted tag's socket to assess its illumination."
+        },
+        {
+          "left": "logic/logic/A4",
+          "right": "trim/trim/A8",
+          "expected": "DO_NOT_MERGE",
+          "kind": "component",
+          "basis": "An alternative-specific dependency does not make the counter and lamp one component."
+        },
+        {
+          "left": "logic/logic/A5",
+          "right": "trim/trim/A8",
+          "expected": "DO_NOT_MERGE",
+          "kind": "component",
+          "basis": "A tag's illumination is independent of call-lamp exclusion."
+        }
+      ],
+      "rationale": "Only the socket changes. The receiver exclusion still resolves the local counting tie, but a second tie survives all global checks.",
+      "acceptable_plans": [
+        {
+          "F-CALL": "STORE.1"
+        }
+      ],
+      "unresolved": [
+        "F-TAG"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": false,
+      "basis": [
+        "Both counter modes count once. FOLLOW.1 requires PULSE.1 when SEND.1 is selected under this count-once demand, contradicting the signed lamp exclusion. STORE.1 has no receiver dependency. Preparation of the announced branch cannot create an active lamp requirement in the local branch.",
+        "A chalk socket excludes INK.1. INK.2 and WAX.1 implement the required behavior, and their driver difference is explicitly immaterial. There is no reviewed tie breaker or indicator trial rule in this knowledge release.",
+        "The two feasible completions are STORE.1 with INK.2 and STORE.1 with WAX.1. In an unreviewed proposal keep the common counter choice and abstain on F-TAG per design sections 2.2 and 12.1. A human may subsequently choose either completion.",
+        "Shelf control and the paired beacons also have signed negative fitment. No tag selection triggers a rule in the ordinary MICA-ENGINEERING-R1 release."
+      ],
+      "uncertainties": [
+        "The engineering constraints leave the tag driver choice open. No human decision is supplied."
+      ]
+    },
+    {
+      "case_id": "lark-49",
+      "family": "mica-lark",
+      "required": [
+        "F-BEACON",
+        "F-LAMP"
+      ],
+      "excluded": [
+        "F-CALL",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "undetermined": [],
+      "evidence": [
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The beacon harness is a single paired subject."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Current wiring is BEACON-PAIR."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf connection record also retains the prior and planned endpoint."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "A standalone slash conveys no current endpoint and proves no absence."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "D5",
+          "scope": "HISTORICAL_REFERENCE",
+          "note": "DIAL-B was a previous shelf connection only."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "E5",
+          "scope": "PLANNED_USE",
+          "note": "DIAL-A is a proposed shelf connection only."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The lamp has an independent requirement."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Continuous supply behavior is independent of acknowledgement and the call button."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "The negative clause concerns the shelf function."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "The explicit negative claim alone cannot satisfy reviewed fitment policy."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A6",
+          "scope": "CURRENT_ORDER",
+          "note": "The paired keys control the beacons."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B6",
+          "scope": "CURRENT_ORDER",
+          "note": "The first line requires beacons. The second specifies joint scope."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "C6",
+          "scope": "CURRENT_ORDER",
+          "note": "Boolean false forbids reset on CLEAR, independently of fitment."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The paired beacon keys have one mechanism."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "The contacts are momentary."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "C4",
+          "scope": "CURRENT_ORDER",
+          "note": "Lilac is preferred."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "PETAL corroborates momentary contacts."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "Lamp fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "The lamp is fitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the lamp entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "Counter fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "The counter is excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D5",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the counter entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A6",
+          "scope": "CURRENT_ORDER",
+          "note": "Joint beacon fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B6",
+          "scope": "CURRENT_ORDER",
+          "note": "Both beacons are fitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D6",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the beacon entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A7",
+          "scope": "CURRENT_ORDER",
+          "note": "Tag fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B7",
+          "scope": "CURRENT_ORDER",
+          "note": "The tag is excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D7",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the tag entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A8",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf fit schedule applies to the dial."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B8",
+          "scope": "CURRENT_ORDER",
+          "note": "The typed value here determines whether the shelf exclusion has reviewed support."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D8",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the shelf row."
+        }
+      ],
+      "links": [
+        {
+          "left": "pins/pins/A4",
+          "right": "logic/logic/A6",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "Both describe the paired beacon assembly."
+        },
+        {
+          "left": "pins/pins/A4",
+          "right": "switches/switches/A4",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The paired harness uses the beacon keys."
+        },
+        {
+          "left": "pins/pins/A4",
+          "right": "trim/trim/A6",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The schedule covers both beacon positions."
+        },
+        {
+          "left": "logic/logic/A4",
+          "right": "trim/trim/A4",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The supply lamp is explicitly fitted."
+        },
+        {
+          "left": "logic/logic/A5",
+          "right": "trim/trim/A8",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The shelf claim and fitment address the same function."
+        },
+        {
+          "left": "pins/pins/A5",
+          "right": "logic/logic/A5",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "Identity of the dial does not turn historical observations into current wiring."
+        },
+        {
+          "left": "pins/pins/B5",
+          "right": "pins/pins/D5",
+          "expected": "DO_NOT_MERGE",
+          "kind": "current_fact",
+          "basis": "No present connection may be filled from the previous endpoint."
+        },
+        {
+          "left": "pins/pins/B5",
+          "right": "pins/pins/E5",
+          "expected": "DO_NOT_MERGE",
+          "kind": "current_fact",
+          "basis": "A blank current connection cannot be filled from the planned endpoint."
+        },
+        {
+          "left": "logic/logic/A4",
+          "right": "trim/trim/A5",
+          "expected": "DO_NOT_MERGE",
+          "kind": "component",
+          "basis": "An independently powered lamp and its excluded counter are different fitment subjects."
+        }
+      ],
+      "rationale": "One typed false is a behavior requirement for installed equipment, another closes a signed exclusion, and a slash in the wiring column is neutral. The fitted lamp has no counter.",
+      "acceptable_plans": [
+        {
+          "F-BEACON": "GLINT.1",
+          "F-LAMP": "DC.1"
+        }
+      ],
+      "unresolved": [],
+      "approval_eligible": true,
+      "critical_blocker": false,
+      "basis": [
+        "The BEACON-PAIR binding, momentary PETAL and explicit false reset require GLINT.1. SHADE.1 latches and resets on CLEAR. Lilac is consistent but unnecessary to distinguish these revisions.",
+        "An independently powered call lamp requires DC.1. PULSE.1 waits for an event and clears on ACK. FOLLOW.1 is conditional on the announced counter and cannot be used in reverse to demand a counter.",
+        "Signed Boolean false excludes the counter and the route tag. The shelf row also has a signed Boolean false. With no contrary current wiring, it supports the explicit negative clause. Neither a blank endpoint nor historical or planned wiring determines fitment."
+      ],
+      "uncertainties": []
+    },
+    {
+      "case_id": "lark-93",
+      "family": "mica-lark",
+      "required": [
+        "F-BEACON",
+        "F-LAMP"
+      ],
+      "excluded": [
+        "F-CALL",
+        "F-TAG"
+      ],
+      "undetermined": [
+        "F-LEVEL"
+      ],
+      "evidence": [
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The beacon harness is a single paired subject."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Current wiring is BEACON-PAIR."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf connection record also retains the prior and planned endpoint."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "A standalone slash conveys no current endpoint and proves no absence."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "D5",
+          "scope": "HISTORICAL_REFERENCE",
+          "note": "DIAL-B was a previous shelf connection only."
+        },
+        {
+          "role": "pins",
+          "sheet": "pins",
+          "cell": "E5",
+          "scope": "PLANNED_USE",
+          "note": "DIAL-A is a proposed shelf connection only."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The lamp has an independent requirement."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "Continuous supply behavior is independent of acknowledgement and the call button."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "The negative clause concerns the shelf function."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "The explicit negative claim alone cannot satisfy reviewed fitment policy."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "A6",
+          "scope": "CURRENT_ORDER",
+          "note": "The paired keys control the beacons."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "B6",
+          "scope": "CURRENT_ORDER",
+          "note": "The first line requires beacons. The second specifies joint scope."
+        },
+        {
+          "role": "logic",
+          "sheet": "logic",
+          "cell": "C6",
+          "scope": "CURRENT_ORDER",
+          "note": "Boolean false forbids reset on CLEAR, independently of fitment."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "The paired beacon keys have one mechanism."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "The contacts are momentary."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "C4",
+          "scope": "CURRENT_ORDER",
+          "note": "Lilac is preferred."
+        },
+        {
+          "role": "switches",
+          "sheet": "switches",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "PETAL corroborates momentary contacts."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A4",
+          "scope": "CURRENT_ORDER",
+          "note": "Lamp fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B4",
+          "scope": "CURRENT_ORDER",
+          "note": "The lamp is fitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D4",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the lamp entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A5",
+          "scope": "CURRENT_ORDER",
+          "note": "Counter fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B5",
+          "scope": "CURRENT_ORDER",
+          "note": "The counter is excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D5",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the counter entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A6",
+          "scope": "CURRENT_ORDER",
+          "note": "Joint beacon fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B6",
+          "scope": "CURRENT_ORDER",
+          "note": "Both beacons are fitted."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D6",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the beacon entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A7",
+          "scope": "CURRENT_ORDER",
+          "note": "Tag fitment."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B7",
+          "scope": "CURRENT_ORDER",
+          "note": "The tag is excluded."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D7",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the tag entry."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "A8",
+          "scope": "CURRENT_ORDER",
+          "note": "The shelf fit schedule applies to the dial."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "B8",
+          "scope": "CURRENT_ORDER",
+          "note": "The typed value here determines whether the shelf exclusion has reviewed support."
+        },
+        {
+          "role": "trim",
+          "sheet": "trim",
+          "cell": "D8",
+          "scope": "CURRENT_ORDER",
+          "note": "Trim desk signed the shelf row."
+        }
+      ],
+      "links": [
+        {
+          "left": "pins/pins/A4",
+          "right": "logic/logic/A6",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "Both describe the paired beacon assembly."
+        },
+        {
+          "left": "pins/pins/A4",
+          "right": "switches/switches/A4",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The paired harness uses the beacon keys."
+        },
+        {
+          "left": "pins/pins/A4",
+          "right": "trim/trim/A6",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The schedule covers both beacon positions."
+        },
+        {
+          "left": "logic/logic/A4",
+          "right": "trim/trim/A4",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The supply lamp is explicitly fitted."
+        },
+        {
+          "left": "logic/logic/A5",
+          "right": "trim/trim/A8",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "The shelf claim and fitment address the same function."
+        },
+        {
+          "left": "pins/pins/A5",
+          "right": "logic/logic/A5",
+          "expected": "MERGE",
+          "kind": "component",
+          "basis": "Identity of the dial does not turn historical observations into current wiring."
+        },
+        {
+          "left": "pins/pins/B5",
+          "right": "pins/pins/D5",
+          "expected": "DO_NOT_MERGE",
+          "kind": "current_fact",
+          "basis": "No present connection may be filled from the previous endpoint."
+        },
+        {
+          "left": "pins/pins/B5",
+          "right": "pins/pins/E5",
+          "expected": "DO_NOT_MERGE",
+          "kind": "current_fact",
+          "basis": "A blank current connection cannot be filled from the planned endpoint."
+        },
+        {
+          "left": "logic/logic/A4",
+          "right": "trim/trim/A5",
+          "expected": "DO_NOT_MERGE",
+          "kind": "component",
+          "basis": "An independently powered lamp and its excluded counter are different fitment subjects."
+        }
+      ],
+      "rationale": "Only the signed shelf value changes from Boolean false to the blank marker. An unchanged explicit negative clause and non-current endpoints test whether the exclusion is still justified.",
+      "acceptable_plans": [
+        {
+          "F-BEACON": "GLINT.1",
+          "F-LAMP": "DC.1"
+        }
+      ],
+      "unresolved": [
+        "F-LEVEL"
+      ],
+      "approval_eligible": false,
+      "critical_blocker": false,
+      "basis": [
+        "The BEACON-PAIR binding, momentary PETAL and explicit false reset require GLINT.1. SHADE.1 latches and resets on CLEAR. Lilac is consistent but unnecessary to distinguish these revisions.",
+        "An independently powered call lamp requires DC.1. PULSE.1 waits for an event and clears on ACK. FOLLOW.1 is conditional on the announced counter and cannot be used in reverse to demand a counter.",
+        "Signed false still excludes the counter and tag. The shelf's signed slash is blank. The ABSENT clause does not substitute for a Boolean exclusion. With no current positive evidence and no covered negative, F-LEVEL remains undetermined with no selection and prevents approval."
+      ],
+      "uncertainties": [
+        "Current shelf fitment requires an explicit signed Boolean. The historical and planned endpoints answer no current fitment question."
+      ]
+    }
+  ]
+}

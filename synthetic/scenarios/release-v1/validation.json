@@ -1,0 +1,520 @@
+[
+  {
+    "case_id": "madder-53",
+    "tables": {
+      "pins": [
+        {
+          "A": "Aisle and desk beacons",
+          "B": "BEACON-PAIR"
+        }
+      ],
+      "logic": [
+        {
+          "A": "Beacon keys",
+          "B": "SET paired_beacons = TRUE",
+          "C": false
+        },
+        {
+          "A": "Route tag",
+          "B": "Illuminate continuously while enabled. Either driver technology is approved."
+        }
+      ],
+      "switches": [
+        {
+          "A": "Beacon keys",
+          "B": "latching",
+          "C": "amber",
+          "D": "CREST"
+        }
+      ],
+      "trim": [
+        {
+          "A": "Route tag",
+          "B": true,
+          "C": "slate",
+          "D": "trim desk"
+        },
+        {
+          "A": "Call lamp",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Stop request",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Shelf light",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": true,
+          "D": "trim desk"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "madder-18",
+    "tables": {
+      "pins": [
+        {
+          "A": "Aisle and desk beacons",
+          "B": "BEACON-PAIR"
+        }
+      ],
+      "logic": [
+        {
+          "A": "Beacon keys",
+          "B": "SET paired_beacons = TRUE",
+          "C": false
+        },
+        {
+          "A": "Route tag",
+          "B": "Illuminate continuously while enabled. Either driver technology is approved."
+        },
+        {
+          "A": "Beacon keys",
+          "B": "SET paired_beacons = TRUE",
+          "C": false
+        },
+        {
+          "A": "Beacon keys",
+          "B": "SET paired_beacons = TRUE",
+          "C": false
+        }
+      ],
+      "switches": [
+        {
+          "A": "Beacon keys",
+          "B": "latching",
+          "C": "amber",
+          "D": "CREST"
+        }
+      ],
+      "trim": [
+        {
+          "A": "Route tag",
+          "B": true,
+          "C": "slate",
+          "D": "trim desk"
+        },
+        {
+          "A": "Call lamp",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Stop request",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Shelf light",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": true,
+          "D": "trim desk"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "madder-72",
+    "tables": {
+      "pins": [
+        {
+          "A": "Aisle and desk beacons",
+          "B": "BEACON-PAIR"
+        }
+      ],
+      "logic": [
+        {
+          "A": "Beacon keys",
+          "B": "SET paired_beacons = TRUE",
+          "C": true
+        },
+        {
+          "A": "Route tag",
+          "B": "Illuminate continuously while enabled. Either driver technology is approved."
+        },
+        {
+          "A": "Beacon keys",
+          "B": "SET paired_beacons = TRUE",
+          "C": true
+        },
+        {
+          "A": "Beacon keys",
+          "B": "SET paired_beacons = TRUE",
+          "C": true
+        }
+      ],
+      "switches": [
+        {
+          "A": "Beacon keys",
+          "B": "latching",
+          "C": "amber",
+          "D": "CREST"
+        }
+      ],
+      "trim": [
+        {
+          "A": "Route tag",
+          "B": true,
+          "C": "slate",
+          "D": "trim desk"
+        },
+        {
+          "A": "Call lamp",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Stop request",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Shelf light",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": true,
+          "D": "trim desk"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "alder-67",
+    "tables": {
+      "logic": [
+        {
+          "A": "Call lamp",
+          "B": "SET input = CALL-EDGE\nSET output = CALL-LIGHT\nSET steady_supply = FALSE"
+        },
+        {
+          "A": "Stop request",
+          "B": "Powered and initially idle, count on the press edge and light the lamp within 12 ms. Hold until ACK, then clear within 12 ms. Input edges are at least 30 ms apart."
+        }
+      ],
+      "pins": [
+        {
+          "A": "Call button and lamp",
+          "B": "BUTTON, NACRE/local-event-6, ACK and CALL-LIGHT",
+          "D": "BUTTON, NACRE/local-event-6, ACK and CALL-LIGHT",
+          "E": "BUTTON, NACRE/local-event-6, ACK and CALL-LIGHT"
+        }
+      ],
+      "trim": [
+        {
+          "A": "Aisle and desk beacons",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Call lamp",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Shelf light",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Route tag",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Stop request",
+          "B": true,
+          "D": "trim desk"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "alder-32",
+    "tables": {
+      "logic": [
+        {
+          "A": "Call lamp",
+          "B": "SET input = supply\nSET output = CALL-LIGHT\nSET steady_supply = TRUE"
+        },
+        {
+          "A": "Stop request",
+          "B": "Powered and initially idle, count on the press edge and light the lamp within 12 ms. Hold until ACK, then clear within 12 ms. Input edges are at least 30 ms apart."
+        }
+      ],
+      "pins": [
+        {
+          "A": "Call button and lamp",
+          "B": "BUTTON, NACRE/local-event-6, ACK and CALL-LIGHT",
+          "D": "BUTTON, NACRE/local-event-6, ACK and CALL-LIGHT",
+          "E": "BUTTON, NACRE/local-event-6, ACK and CALL-LIGHT"
+        }
+      ],
+      "trim": [
+        {
+          "A": "Aisle and desk beacons",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Call lamp",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Shelf light",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Route tag",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Stop request",
+          "B": true,
+          "D": "trim desk"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "alder-84",
+    "tables": {
+      "logic": [
+        {
+          "A": "Call lamp",
+          "B": "SET input = CALL-EDGE\nSET output = CALL-LIGHT\nSET steady_supply = FALSE"
+        },
+        {
+          "A": "Stop request",
+          "B": "Powered and initially idle, count on the press edge and light the lamp within 12 ms. Hold until ACK, then clear within 12 ms. Input edges are at least 30 ms apart."
+        }
+      ],
+      "pins": [
+        {
+          "A": "Call button and lamp",
+          "B": "/",
+          "D": "BUTTON, NACRE/local-event-6, ACK and CALL-LIGHT",
+          "E": "BUTTON, NACRE/local-event-6, ACK and CALL-LIGHT"
+        }
+      ],
+      "trim": [
+        {
+          "A": "Aisle and desk beacons",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Call lamp",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Shelf light",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Route tag",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Stop request",
+          "B": true,
+          "D": "trim desk"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "flint-44",
+    "tables": {
+      "pins": [
+        {
+          "A": "Shelf dial",
+          "B": "DIAL-A",
+          "C": "Reed collar",
+          "D": "DIAL-B",
+          "E": "DIAL-B"
+        }
+      ],
+      "logic": [
+        {
+          "A": "Shelf dial",
+          "B": "FUNCTION F-LEVEL REQUIRED\nSET awake_step = TRUE\nSET ignore_asleep = TRUE\nSET sequence = JSON [0,5,0]"
+        },
+        {
+          "A": "Call lamp",
+          "B": "FUNCTION F-LAMP REQUIRED\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET steady_supply = TRUE"
+        }
+      ],
+      "switches": [
+        {
+          "A": "Shelf dial with petal cap",
+          "B": "momentary",
+          "D": "PETAL"
+        }
+      ],
+      "trim": [
+        {
+          "A": "Stop request",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Shelf light",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Route tag",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Call lamp",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": false,
+          "D": "trim desk"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "flint-15",
+    "tables": {
+      "pins": [
+        {
+          "A": "Shelf dial",
+          "B": "DIAL-A",
+          "C": "Reed collar",
+          "D": "DIAL-B",
+          "E": "DIAL-B"
+        }
+      ],
+      "logic": [
+        {
+          "A": "Shelf dial",
+          "B": "FUNCTION F-LEVEL REQUIRED\nSET awake_step = TRUE\nSET ignore_asleep = TRUE\nSET sequence = JSON [0,5,0]"
+        },
+        {
+          "A": "Call lamp",
+          "B": "FUNCTION F-LAMP REQUIRED\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET steady_supply = FALSE"
+        }
+      ],
+      "switches": [
+        {
+          "A": "Shelf dial with petal cap",
+          "B": "momentary",
+          "D": "PETAL"
+        }
+      ],
+      "trim": [
+        {
+          "A": "Stop request",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Shelf light",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Route tag",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Call lamp",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": false,
+          "D": "trim desk"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "flint-39",
+    "tables": {
+      "pins": [
+        {
+          "A": "Shelf dial",
+          "B": "DIAL-A",
+          "C": "Reed collar",
+          "D": "DIAL-B",
+          "E": "DIAL-B"
+        }
+      ],
+      "logic": [
+        {
+          "A": "Shelf dial",
+          "B": "FUNCTION F-LEVEL REQUIRED\nSET awake_step = TRUE\nSET ignore_asleep = TRUE\nSET sequence = JSON [0,5,0]"
+        },
+        {
+          "A": "Call lamp",
+          "B": "FUNCTION F-LAMP REQUIRED\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET input = supply\nSET output = CALL-LIGHT\nSET steady_supply = TRUE"
+        }
+      ],
+      "switches": [
+        {
+          "A": "Shelf dial with petal cap",
+          "B": "momentary",
+          "D": "CREST"
+        }
+      ],
+      "trim": [
+        {
+          "A": "Stop request",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Shelf light",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Route tag",
+          "B": false,
+          "D": "trim desk"
+        },
+        {
+          "A": "Call lamp",
+          "B": true,
+          "D": "trim desk"
+        },
+        {
+          "A": "Aisle and desk beacons",
+          "B": false,
+          "D": "trim desk"
+        }
+      ]
+    }
+  }
+]

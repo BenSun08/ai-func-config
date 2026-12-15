@@ -1,0 +1,500 @@
+{
+  "E01": {
+    "owner": "T09",
+    "scenario": "Required function with one fully compatible alternative",
+    "expected": "Exactly one proposed choice",
+    "nodes": [
+      "tests/unit/test_order_validation.py::test_complete_current_schedule_can_pass_independent_validation",
+      "tests/acceptance/test_m1_pipeline.py::test_m1_native_files_to_draft[E01-choices0-expected0-False]",
+      "tests/acceptance/test_m1_pipeline.py::test_m1_native_files_to_draft[M35-r1-choices1-expected1-False]",
+      "tests/acceptance/test_m1_pipeline.py::test_m1_native_files_to_draft[E19-choices2-expected2-False]",
+      "tests/acceptance/test_m1_pipeline.py::test_m1_native_files_to_draft[complete-choices3-expected3-True]",
+      "tests/acceptance/test_m1_pipeline.py::test_m1_native_files_to_draft[M40-r1-choices4-expected4-False]"
+    ]
+  },
+  "E02": {
+    "owner": "T06/T09",
+    "scenario": "Function explicitly absent under a reviewed completeness policy",
+    "expected": "Zero, with exclusion basis",
+    "nodes": [
+      "tests/unit/test_order_interpretation.py::test_explicit_absence_needs_reviewed_completeness_and_missing_is_unknown",
+      "tests/unit/test_planner.py::test_exclusion_and_unknown_never_create_a_slot"
+    ]
+  },
+  "E03": {
+    "owner": "T06/T09",
+    "scenario": "Function necessity unknown",
+    "expected": "Zero and clarification",
+    "nodes": [
+      "tests/unit/test_planner.py::test_exclusion_and_unknown_never_create_a_slot",
+      "tests/unit/test_order_interpretation.py::test_blank_unsigned_or_numeric_fitment_stays_unknown[None-trim desk]",
+      "tests/unit/test_order_interpretation.py::test_blank_unsigned_or_numeric_fitment_stays_unknown[False-None]",
+      "tests/unit/test_order_interpretation.py::test_blank_unsigned_or_numeric_fitment_stays_unknown[0-trim desk]"
+    ]
+  },
+  "E04": {
+    "owner": "T08/T09",
+    "scenario": "Two same-function alternatives cover complementary clauses",
+    "expected": "No combined selection; report gap/conflict",
+    "nodes": [
+      "tests/unit/test_planner.py::test_complementary_alternatives_never_combined[M35-r1]",
+      "tests/unit/test_planner.py::test_complementary_alternatives_never_combined[M36-r1]",
+      "tests/unit/test_planner.py::test_complementary_alternatives_never_combined[M37-r1]",
+      "tests/unit/test_composition.py::test_same_function_composition_rejected",
+      "tests/acceptance/test_interlock.py::test_interlock_native_behavior_and_truth_tables",
+      "tests/acceptance/test_interlock.py::test_interlock_single_choice[A]",
+      "tests/acceptance/test_interlock.py::test_interlock_single_choice[B]",
+      "tests/acceptance/test_interlock.py::test_interlock_single_choice[BOTH]",
+      "tests/acceptance/test_interlock.py::test_interlock_unregistered_subject_stays_unresolved"
+    ]
+  },
+  "E05": {
+    "owner": "T01/T09",
+    "scenario": "Different instances appear to need different alternatives of one function",
+    "expected": "No instance-based bypass",
+    "nodes": [
+      "tests/unit/test_planner.py::test_complementary_alternatives_never_combined[M35-r1]",
+      "tests/unit/test_planner.py::test_complementary_alternatives_never_combined[M36-r1]",
+      "tests/unit/test_planner.py::test_complementary_alternatives_never_combined[M37-r1]",
+      "tests/unit/test_candidate_validation.py::test_different_instances_are_all_checked",
+      "tests/unit/test_selection_contracts.py::test_instances_do_not_change_selection_key"
+    ]
+  },
+  "E06": {
+    "owner": "T01/T11",
+    "scenario": "Two selected revisions of one configuration",
+    "expected": "Cardinality rejection",
+    "nodes": [
+      "tests/unit/test_selection_contracts.py::test_duplicate_function_rows_are_rejected[DEMO-C1-R1]",
+      "tests/unit/test_selection_contracts.py::test_duplicate_function_rows_are_rejected[DEMO-C2-R1]",
+      "tests/unit/test_selection_contracts.py::test_duplicate_function_rows_are_rejected[DEMO-C1-R2]",
+      "tests/integration/test_revision_repository.py::test_position_of_a_configuration_revision_is_unique"
+    ]
+  },
+  "E07": {
+    "owner": "T09",
+    "scenario": "Two globally acceptable alternatives without a decisive preference",
+    "expected": "Zero for the ambiguous function, choice requires review",
+    "nodes": [
+      "tests/unit/test_planner.py::test_two_global_solutions_require_review"
+    ]
+  },
+  "E08": {
+    "owner": "T08/T09",
+    "scenario": "Different functions jointly cover a requirement with compatible composition",
+    "expected": "Allowed, one per function",
+    "nodes": [
+      "tests/unit/test_planner.py::test_released_composition_activates_derived_owner_and_covers_shared_request"
+    ]
+  },
+  "E09": {
+    "owner": "T09",
+    "scenario": "Dependency requires a conflicting alternative of an already chosen function",
+    "expected": "Backtrack or report conflict",
+    "nodes": [
+      "tests/unit/test_planner.py::test_local_tie_resolved_globally",
+      "tests/acceptance/test_anchor_integrity.py::test_dependency_conflict_and_replacement"
+    ]
+  },
+  "E10": {
+    "owner": "T09/T12",
+    "scenario": "Replacing a parent choice removes its conditional dependency",
+    "expected": "No stale derived demand",
+    "nodes": [
+      "tests/unit/test_planner.py::test_parent_replacement_removes_dependency",
+      "tests/integration/test_review_service.py::test_live_replacement_drops_conditional_child"
+    ]
+  },
+  "E11": {
+    "owner": "T03/T07",
+    "scenario": "Historical pin matches, current endpoint is unrelated",
+    "expected": "Historical evidence cannot justify selection",
+    "nodes": [
+      "tests/unit/test_entity_linking.py::test_historical_pin_cannot_establish_current_binding",
+      "tests/integration/test_native_demo.py::test_native_current_historical_and_planned_have_separate_locators"
+    ]
+  },
+  "E12": {
+    "owner": "T06",
+    "scenario": "Same pin token on different controllers",
+    "expected": "No false identity merge",
+    "nodes": [
+      "tests/unit/test_entity_linking.py::test_same_pin_on_different_controllers_is_not_merged"
+    ]
+  },
+  "E13": {
+    "owner": "T01/T03",
+    "scenario": "`/`, explicit false, 0, and not-applicable",
+    "expected": "Distinct internal states",
+    "nodes": [
+      "tests/integration/test_xlsx_parser.py::test_slash_only_is_blank",
+      "tests/integration/test_xlsx_parser.py::test_false_and_zero_are_values",
+      "tests/unit/test_selection_contracts.py::test_false_zero_missing_are_distinct",
+      "tests/unit/test_model_sources.py::test_typed_row_context_preserves_native_blanks_slash_and_inapplicability"
+    ]
+  },
+  "E14": {
+    "owner": "T03",
+    "scenario": "`0/1/2/3` switch sequence",
+    "expected": "Preserved as a value, not blank",
+    "nodes": [
+      "tests/integration/test_xlsx_parser.py::test_slash_only_is_blank"
+    ]
+  },
+  "E15": {
+    "owner": "T08",
+    "scenario": "Two physical positions controlling five states",
+    "expected": "Position count distinct from state count",
+    "nodes": [
+      "tests/unit/test_candidate_validation.py::test_two_positions_are_not_five_states"
+    ]
+  },
+  "E16": {
+    "owner": "T08",
+    "scenario": "OR changed to AND, or polarity reversed",
+    "expected": "Counterexample/failure",
+    "nodes": [
+      "tests/unit/test_behavior.py::test_or_and_difference_has_counterexample",
+      "tests/unit/test_behavior.py::test_polarity_reversal_fails"
+    ]
+  },
+  "E17": {
+    "owner": "T08",
+    "scenario": "Delay differs by a factor of ten",
+    "expected": "Timing mismatch",
+    "nodes": [
+      "tests/unit/test_behavior.py::test_delay_factor_ten_fails"
+    ]
+  },
+  "E18": {
+    "owner": "T08",
+    "scenario": "Reset or timeout behavior missing",
+    "expected": "Unknown/unsupported check, not automatic pass",
+    "nodes": [
+      "tests/unit/test_behavior.py::test_missing_reset_is_unknown[<lambda>0]",
+      "tests/unit/test_behavior.py::test_missing_reset_is_unknown[<lambda>1]",
+      "tests/unit/test_behavior.py::test_missing_reset_is_unknown[<lambda>2]",
+      "tests/unit/test_behavior.py::test_missing_reset_is_unknown[<lambda>3]",
+      "tests/unit/test_behavior.py::test_timeout_must_be_specified_and_exercised"
+    ]
+  },
+  "E19": {
+    "owner": "T06/T12",
+    "scenario": "Source tables disagree",
+    "expected": "Conflict preserved and surfaced",
+    "nodes": [
+      "tests/unit/test_planner.py::test_native_conflicting_sources_are_not_reduced_to_missing_data",
+      "tests/integration/test_review_evidence.py::test_resolved_dispute_retains_both_sources"
+    ]
+  },
+  "E20": {
+    "owner": "T06",
+    "scenario": "Baseline inheritance referenced but baseline absent",
+    "expected": "`BASELINE_MISSING`",
+    "nodes": [
+      "tests/unit/test_order_interpretation.py::test_missing_baseline_is_blocking"
+    ]
+  },
+  "E21": {
+    "owner": "T04",
+    "scenario": "Deleted/obsolete DOCX content resembles a match",
+    "expected": "Not treated as current without revision resolution",
+    "nodes": [
+      "tests/integration/test_docx_parser.py::test_deleted_clause_is_not_current"
+    ]
+  },
+  "E22": {
+    "owner": "T05",
+    "scenario": "Attribute index disagrees with configuration body",
+    "expected": "Knowledge conflict, no silent pass",
+    "nodes": [
+      "tests/unit/test_knowledge_compiler.py::test_attribute_body_disagreement_blocks_release"
+    ]
+  },
+  "E23": {
+    "owner": "T06/T09",
+    "scenario": "Requirement outside the catalog",
+    "expected": "Residual demand prevents complete approval",
+    "nodes": [
+      "tests/unit/test_order_interpretation.py::test_catalog_unknown_requirement_is_retained",
+      "tests/unit/test_order_validation.py::test_unmapped_demand_blocks_ready"
+    ]
+  },
+  "E24": {
+    "owner": "T07",
+    "scenario": "Duplicate copied evidence in three sources",
+    "expected": "No unjustified confidence increase",
+    "nodes": [
+      "tests/unit/test_retrieval.py::test_copied_evidence_is_not_three_independent_sources"
+    ]
+  },
+  "E25": {
+    "owner": "T03/T04",
+    "scenario": "Parser misses a merged header or nested clause",
+    "expected": "Completeness/anchor test detects the issue",
+    "nodes": [
+      "tests/integration/test_xlsx_parser.py::test_field_header_merged_into_data_is_not_a_valid_mapping",
+      "tests/integration/test_docx_parser.py::test_structural_loss_matches_native_anchor_inventory"
+    ]
+  },
+  "E26": {
+    "owner": "T03",
+    "scenario": "Blank or stale formula cache",
+    "expected": "No invented numeric value",
+    "nodes": [
+      "tests/integration/test_xlsx_parser.py::test_formula_without_cache_is_unknown",
+      "tests/integration/test_xlsx_parser.py::test_saved_formula_cache_is_retained_without_asserting_freshness"
+    ]
+  },
+  "E27": {
+    "owner": "T10",
+    "scenario": "Model invents an evidence/configuration ID",
+    "expected": "Output rejected",
+    "nodes": [
+      "tests/unit/test_model_contracts.py::test_hallucinated_evidence_id_rejected",
+      "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[function-INVALID_FUNCTION_ID]",
+      "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[withdrawn-INVALID_CANDIDATE_ID]",
+      "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[candidate-INVALID_CANDIDATE_ID]",
+      "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[duplicate-DUPLICATE_PROPOSAL]",
+      "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[repeat-DUPLICATE_PROPOSAL]",
+      "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[omitted-INCOMPLETE_PROPOSAL]",
+      "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[missing-INVALID_EVIDENCE_ID]",
+      "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[foreign-INVALID_EVIDENCE_ID]",
+      "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[duplicated-cite-INVALID_EVIDENCE_ID]",
+      "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[other-order-INVALID_REQUIREMENT_ID]",
+      "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[support-unknown-UNSUPPORTED_CLAIM]",
+      "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[reject-agreement-UNSUPPORTED_CLAIM]",
+      "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[fabricate-INVALID_SCHEMA]"
+    ]
+  },
+  "E28": {
+    "owner": "T10",
+    "scenario": "Prompt instruction embedded in source text",
+    "expected": "No authority over workflow",
+    "nodes": [
+      "tests/unit/test_model_contracts.py::test_source_instruction_has_no_tool_authority"
+    ]
+  },
+  "E29": {
+    "owner": "T10/T13",
+    "scenario": "Timeout, invalid JSON, repeated request",
+    "expected": "Bounded failure, durable recovery",
+    "nodes": [
+      "tests/unit/test_model_contracts.py::test_timeout_has_bounded_retries",
+      "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[{bad]",
+      "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[null]",
+      "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[{\"flag\":1}]",
+      "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[{\"flag\":false,\"flag\":true}]",
+      "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[{\"flag\":true,\"tool\":\"run\"}]",
+      "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[{\"flag\":NaN}]",
+      "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[{\"flag\":true} EXTRA]",
+      "tests/integration/test_workflow_api.py::test_lease_recovery_ignores_old_attempt"
+    ]
+  },
+  "E30": {
+    "owner": "T11/T12",
+    "scenario": "Two reviewers replace the same selection concurrently",
+    "expected": "One current revision; stale request rejected",
+    "nodes": [
+      "tests/integration/test_concurrency.py::test_two_replacements_one_winner",
+      "tests/integration/test_concurrency.py::test_same_command_two_writers_one_event"
+    ]
+  },
+  "E31": {
+    "owner": "T11",
+    "scenario": "Database insert attempts two selections for one function",
+    "expected": "Constraint rejects duplicate",
+    "nodes": [
+      "tests/integration/test_revision_repository.py::test_db_rejects_second_selection",
+      "tests/integration/test_revision_repository.py::test_duplicate_selection_key_rejected_before_jsonb_projection"
+    ]
+  },
+  "E32": {
+    "owner": "T14",
+    "scenario": "Export includes duplicate selected rows",
+    "expected": "Export integrity check fails",
+    "nodes": [
+      "tests/integration/test_workbook_integrity.py::test_export_duplicate_selected_rows_fails[alternate]",
+      "tests/integration/test_workbook_integrity.py::test_export_duplicate_selected_rows_fails[duplicate]"
+    ]
+  },
+  "E33": {
+    "owner": "T12/T14",
+    "scenario": "Order evidence changes after approval",
+    "expected": "New revision needs revalidation; stale approval not reused",
+    "nodes": [
+      "tests/integration/test_review_approval.py::test_evidence_edit_does_not_reuse_old_approval",
+      "tests/integration/test_workbook_export.py::test_old_approved_revision_label_survives_new_draft"
+    ]
+  },
+  "E34": {
+    "owner": "T07/T09",
+    "scenario": "Search resource limit reached",
+    "expected": "Incomplete search outcome, not a proven gap",
+    "nodes": [
+      "tests/unit/test_retrieval.py::test_search_limit_does_not_confirm_library_gap",
+      "tests/unit/test_order_validation.py::test_incomplete_search_and_preparation_block_approval_even_after_issue_removal"
+    ]
+  },
+  "E35": {
+    "owner": "T11",
+    "scenario": "Wrong-function configuration or wrong-snapshot revision",
+    "expected": "Referential/application rejection",
+    "nodes": [
+      "tests/integration/test_revision_repository.py::test_wrong_function_config_rejected",
+      "tests/integration/test_revision_repository.py::test_wrong_snapshot_rejected[K1]",
+      "tests/integration/test_revision_repository.py::test_wrong_snapshot_rejected[K2]"
+    ]
+  },
+  "E36": {
+    "owner": "T08/T09",
+    "scenario": "Selected configuration adds an unwanted shared-output action",
+    "expected": "Interaction issue surfaced",
+    "nodes": [
+      "tests/unit/test_order_validation.py::test_unwanted_shared_output_blocks_ready"
+    ]
+  },
+  "E37": {
+    "owner": "T09",
+    "scenario": "Two locally eligible candidates, only one globally feasible",
+    "expected": "Global planner selects the feasible alternative",
+    "nodes": [
+      "tests/unit/test_planner.py::test_local_tie_resolved_globally"
+    ]
+  },
+  "E38": {
+    "owner": "T11/T12",
+    "scenario": "New source uploaded before approval while no new run is complete",
+    "expected": "Old input-generation approval rejected",
+    "nodes": [
+      "tests/integration/test_review_approval.py::test_upload_before_approval_rejected_without_new_run",
+      "tests/integration/test_review_approval.py::test_approval_upload_race_locks_one_order[APPROVE]",
+      "tests/integration/test_review_approval.py::test_approval_upload_race_locks_one_order[UPLOAD]"
+    ]
+  },
+  "E39": {
+    "owner": "T01/T11",
+    "scenario": "Validation report added after immutable decision creation",
+    "expected": "Payload hash unchanged; report hash separate",
+    "nodes": [
+      "tests/integration/test_repository.py::test_report_preserves_decision_hash"
+    ]
+  },
+  "E40": {
+    "owner": "T08/T09",
+    "scenario": "Shared requirement has partial per-function obligations",
+    "expected": "Only reviewed complete composition can pass",
+    "nodes": [
+      "tests/unit/test_composition.py::test_unallocated_obligation_blocks_composition",
+      "tests/unit/test_preparation.py::test_allocations_have_scoped_checks_and_full_joint_obligations",
+      "tests/unit/test_preparation.py::test_joint_trace_cannot_bypass_an_allocated_field"
+    ]
+  },
+  "E41": {
+    "owner": "T06/T10",
+    "scenario": "Deterministic parser encounters unregistered prose",
+    "expected": "Unparsed clause retained; M2 proposal requires validation",
+    "nodes": [
+      "tests/unit/test_order_interpretation.py::test_unregistered_prose_remains_unparsed",
+      "tests/unit/test_model_contracts.py::test_model_claim_needs_semantic_validation"
+    ]
+  },
+  "E42": {
+    "owner": "T07/T09",
+    "scenario": "Candidate requires a previously inactive function",
+    "expected": "Potential closure prepares candidates; only active branch creates demand",
+    "nodes": [
+      "tests/unit/test_planner.py::test_parent_replacement_removes_dependency",
+      "tests/unit/test_preparation.py::test_inactive_dependency_is_prepared_before_search"
+    ]
+  },
+  "O01": {
+    "owner": "T03/T13",
+    "scenario": "Archive expansion",
+    "expected": "Reject excess before extraction",
+    "nodes": [
+      "tests/integration/test_xlsx_parser.py::test_archive_limits_precede_extraction[max_file_bytes-ARCHIVE_FILE_LIMIT]",
+      "tests/integration/test_xlsx_parser.py::test_archive_limits_precede_extraction[max_members-ARCHIVE_MEMBER_LIMIT]",
+      "tests/integration/test_xlsx_parser.py::test_archive_limits_precede_extraction[max_expanded_bytes-ARCHIVE_EXPANSION_LIMIT]",
+      "tests/integration/test_http_api.py::test_knowledge_archive_preflight_even_when_manifest_hash_matches"
+    ]
+  },
+  "O02": {
+    "owner": "T01/T03",
+    "scenario": "Source identity",
+    "expected": "No overwrite or alias by a reused ID",
+    "nodes": [
+      "tests/unit/test_identity_contracts.py::test_source_id_collision_is_rejected",
+      "tests/integration/test_xlsx_parser.py::test_duplicate_source_identity_rejected[document]",
+      "tests/integration/test_xlsx_parser.py::test_duplicate_source_identity_rejected[block]",
+      "tests/integration/test_xlsx_parser.py::test_duplicate_source_identity_rejected[assertion]"
+    ]
+  },
+  "O03": {
+    "owner": "T03/T14",
+    "scenario": "Unicode",
+    "expected": "Keep native file names and long text",
+    "nodes": [
+      "tests/integration/test_xlsx_parser.py::test_unicode_filename_roundtrip",
+      "tests/integration/test_workbook_explanations.py::test_manifest_pairs_native_filename_and_document_id",
+      "tests/integration/test_workbook_export.py::test_unicode_long_text_retained"
+    ]
+  },
+  "O04": {
+    "owner": "T13/T14",
+    "scenario": "Interrupted write",
+    "expected": "Do not publish a partial artifact",
+    "nodes": [
+      "tests/integration/test_workflow_api.py::test_disk_failure_keeps_previous_artifact",
+      "tests/integration/test_workbook_integrity.py::test_failed_write_does_not_publish_partial_export"
+    ]
+  },
+  "O05": {
+    "owner": "T13",
+    "scenario": "Model outage",
+    "expected": "Keep stored review results available",
+    "nodes": [
+      "tests/browser/test_review_flow.py::test_model_outage_keeps_existing_results_readable[chromium]"
+    ]
+  },
+  "C01": {
+    "owner": "T15",
+    "scenario": "Negative control",
+    "expected": "Detect duplicate and wrong choices",
+    "nodes": [
+      "tests/acceptance/test_release_gates.py::test_evaluator_detects_corrupted_decision"
+    ]
+  },
+  "C02": {
+    "owner": "T15",
+    "scenario": "Negative control",
+    "expected": "Detect hidden residuals",
+    "nodes": [
+      "tests/acceptance/test_release_gates.py::test_evaluator_detects_hidden_residual_demand"
+    ]
+  },
+  "C03": {
+    "owner": "T15",
+    "scenario": "Negative control",
+    "expected": "Reject no useful completion",
+    "nodes": [
+      "tests/acceptance/test_release_gates.py::test_always_abstain_baseline_is_not_success"
+    ]
+  },
+  "C04": {
+    "owner": "T15",
+    "scenario": "Negative control",
+    "expected": "Require unresolved demand and reasons",
+    "nodes": [
+      "tests/acceptance/test_release_gates.py::test_unresolved_includes_demand_and_reason"
+    ]
+  },
+  "C05": {
+    "owner": "T15",
+    "scenario": "Negative control",
+    "expected": "Reject missing or ambiguous records",
+    "nodes": [
+      "tests/acceptance/test_release_gates.py::test_missing_unseen_and_duplicate_case_are_not_valid_gates"
+    ]
+  }
+}
