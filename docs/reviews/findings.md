@@ -189,6 +189,14 @@ HTTP controls, parser and knowledge checks, UI diagnostics and
 upgrades from both former policies are in the [verification record](../progress.md#eg-06-w16--integrated-regression-on-760642d-plus-the-candidate).
 Independent cumulative review pending.
 
+### EG-05 · Local commands
+
+P3 FIXED_AND_VERIFIED locally after `dcc92d9`. Reproduced the three
+CLI failures in the original plan and corrected the destination
+sequence, Python examples and dependency instructions. See the
+[clean command rehearsal](../progress.md#eg-05--verify-local-guide-commands-in-a-new-checkout).
+Cumulative integration review is still pending.
+
 ## T07 · Retrieval
 
 Independent read-only review of `e9c0a3d..7e6fbbc` on 2026-12-15. The candidate

@@ -355,7 +355,9 @@ Register `[project.scripts] busconfig = "busconfig.cli:main"` in T01; implement 
 | T01.1 | `uv run busconfig doctor` | Reports versions, configured mode, writable paths; redacts credentials |
 | T02.3 | `uv run python -m synthetic.renderers.fixtures --suite anchors --output runtime/anchors` | Fictional XLSX/DOCX plus input manifest; no gold files |
 | T05.3 | `uv run busconfig knowledge compile --input runtime/anchors/knowledge --output runtime/knowledge` | Draft knowledge snapshot and publication-blocker report |
-| T09.3 | `uv run busconfig run --order runtime/anchors/orders/E01 --knowledge runtime/knowledge --model disabled --output runtime/runs/E01` | Draft decision JSON, independent validation JSON, readable Markdown |
+| T09.3 | `uv run python -m synthetic.renderers.demo --output runtime/demo` | Native orders and extended reviewed knowledge inputs |
+| T09.3 | `uv run busconfig knowledge compile --input runtime/demo/knowledge --output runtime/demo-release --publish` | Validated local snapshot, checksum and compilation receipt |
+| T09.3 | `uv run busconfig run --order runtime/anchors/orders/E01 --knowledge runtime/demo-release --model disabled --output runtime/runs/E01` | Draft decision JSON, independent validation JSON, readable Markdown |
 | T11.1 | `uv run busconfig db migrate` | Applies unapplied checksummed SQL migrations once |
 | T13.1 | `uv run busconfig worker` | Polls durable jobs with leases and bounded concurrency |
 | T13.2 | `uv run uvicorn busconfig.api.app:app --factory --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --ws none` | API/UI reachable on loopback |
@@ -363,12 +365,11 @@ Register `[project.scripts] busconfig = "busconfig.cli:main"` in T01; implement 
 | T16.2 | `uv run busconfig backup --output runtime/backups/demo` | Consistent DB/file backup and verified manifest |
 | T16.2 | `uv run busconfig restore --input runtime/backups/demo --target-env .env.restore.local` | Restores only to a verified empty, isolated target |
 
-Use separate output directories for the T05 draft and T09 exercise. For T09
-generate the extended release inputs with
-`uv run python -m synthetic.renderers.demo --output runtime/demo` and run
-`uv run busconfig knowledge compile --input runtime/demo/knowledge --output runtime/knowledge --publish`
-in a fresh destination. This is a local compilation receipt. The smaller T05
-draft lacks several reviewed conditions. See [the M1 guide](m1-demo.md).
+The T05 draft lacks several reviewed conditions and cannot serve as a T09
+release. Run the T09 commands in order after rendering the T02 anchors.
+For a repeat run, choose new output paths for compilation, demo rendering
+and the draft, and update the matching input paths. The [M1 guide](m1-demo.md)
+uses the identical E01 order from the demo bundle.
 
 Use exit codes consistently: `0` for a successfully completed operation, `2` for invalid input/settings, `3` for an operational failure. A successfully generated unresolved draft returns `0` and carries its unresolved state in the output. The evaluation runner returns nonzero for gate failure. Do not confuse business abstention with process failure.
 
@@ -650,7 +651,15 @@ IDs. Build an independent final validator and a model-free CLI draft.
 
 Exercise the §2.1 token limits in `tests/unit/test_model_contracts.py`. Count the fully rendered request including schema, chat framing and reserved output. Record peak request size, order totals, splits, blocked attempts and retries. Repeat the long-exception case under a small window and compare its disposition with the intact deterministic check.
 
-**Verification:** `uv run pytest tests/unit/test_model_contracts.py tests/integration/test_model_adapter.py -q`; `uv run python -m evals.runners.compare_models --split dev --output evals/reports/m2`. Default tests use the fake client; the report must explicitly identify any real endpoint run. **Evidence:** real versus mocked test status and measured comparison.
+**Verification:** Run `uv run pytest tests/unit/test_model_contracts.py tests/integration/test_model_adapter.py -q`.
+These tests use offline clients and simulated HTTP responses.
+For the live comparison, configure and probe the [local endpoint](model-endpoint.md#reproduce-the-local-endpoint),
+then run `uv run python -m evals.runners.compare_models --split dev --output runtime/model-study`.
+For disabled and scripted controls only, run
+`uv run python -m evals.runners.compare_models --split dev --offline --output runtime/model-controls`.
+Choose a new output directory for each run. Keep the [recorded measurements](../evals/reports/m2/)
+intact. **Evidence:** Identify real endpoint runs separately from mocked tests
+and report the [measured comparison](../evals/reports/m2-comparison.md).
 
 **Codex task prompt:**
 

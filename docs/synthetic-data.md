@@ -117,7 +117,8 @@ policy, `literal-catalog-terms-v1`. Within the shelf-dial family, count each
 distinct catalog term appearing in the lowercased current cells of one row once.
 Sort by decreasing count and then by revision ID. At a cutoff of one, the three
 rows return B, C and D respectively. These ranks are fixture expectations for
-the stated policy. T09.3 will measure the operational retrieval paths.
+the stated policy. The [T09.3 development report](../evals/reports/m1/summary.md)
+shows how family expansion recovered the missing revision in the checked runs.
 
 For **E04.positive**, compare the four current cells identified in the reference
 against each beacon revision. Each observation contributes once under
@@ -137,7 +138,7 @@ Use fresh output directories in the following example.
 
 ```sh
 uv run python -m synthetic.renderers.demo --output runtime/demo
-uv run busconfig knowledge compile --input runtime/demo/knowledge --output runtime/knowledge --publish
+uv run busconfig knowledge compile --input runtime/demo/knowledge --output runtime/demo-release --publish
 ```
 
 The demo preserves all original order workbook bytes. It adds a separate

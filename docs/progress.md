@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-06 W1–6 locally verified. Obtain review and resolve EG-01 C01–04 at 760642d. Check EG-05 and integration before freezing. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-06 under review at dcc92d9. EG-05 command rehearsal passed. Resolve EG-01 C01–05 and recheck integration before freezing. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -679,6 +679,72 @@ Next submit the cumulative reader for independent review. EG-01
 re-review raised fresh issues at `760642d`. I reproduced the signed
 connection exclusion and the manual override at that revision.
 Track these separately while the release evaluation remains sealed.
+
+### EG-05 · Verify local guide commands in a new checkout
+
+See [EG-05](reviews/findings.md#eg-05--local-commands). At `d483d3e`
+the former T09 commands failed on duplicate output (exit 3) or an
+unpublished draft (exit 2). T10 with the existing report destination
+exited 3. The authoring examples also failed a standalone Ruff check.
+Reviewed the four-file documentation change in isolation. Repeated
+the corrected steps from a new `git archive 760642d` with the EG-06
+reader and the EG-05 documentation overlaid. Seeded the local cache
+for a new virtual environment first. One initial dependency download
+failed and succeeded on retry. The rehearsal itself ran offline.
+
+```sh
+export UV_OFFLINE=1 BUSCONFIG_MODEL_MODE=disabled
+uv sync --locked
+uv run python --version
+uv run python -c 'import busconfig'
+uv run busconfig doctor
+uv run pytest tests/unit/test_selection_contracts.py tests/unit/test_settings.py -q
+uv run ruff check --no-cache .
+uv run ruff format --no-cache --check .
+uv run python -m synthetic.renderers.fixtures --suite anchors --output runtime/anchors
+uv run busconfig knowledge compile --input runtime/anchors/knowledge --output runtime/knowledge
+uv run busconfig knowledge compile --input runtime/anchors/knowledge --output runtime/knowledge-release --publish
+uv run python -m synthetic.renderers.demo --output runtime/demo
+uv run busconfig knowledge compile --input runtime/demo/knowledge --output runtime/demo-release --publish
+(cd runtime/knowledge-release && shasum -a 256 -c snapshot.sha256)
+(cd runtime/demo-release && shasum -a 256 -c snapshot.sha256)
+uv run busconfig run --order runtime/anchors/orders/E01 --knowledge runtime/demo-release --model disabled --output runtime/runs/E01
+diff -qr docs/examples/m1/E01 runtime/runs/E01
+# Run both reviewed Python snippets from docs/knowledge-authoring.md
+uv run pytest tests/unit/test_model_contracts.py tests/integration/test_model_adapter.py -q
+uv run python -m evals.runners.compare_models --split dev --offline --output runtime/model-controls
+uv run pytest tests/acceptance/test_anchor_integrity.py tests/unit/test_knowledge_compiler.py tests/integration/test_knowledge_release.py -q
+```
+
+Doctor, import, lint and formatting passed. The three test groups
+passed 68, 77 and 141 checks. Both knowledge checksums verified.
+All eight E01 output files matched the retained example. Both
+reviewed authoring snippets ran successfully. Offline disabled and
+scripted controls each retained all nine decisions, with seven
+eligible and two blocked orders. No live requests were made. This
+rehearsal does not replace T10's local endpoint evidence. The fresh
+live destination is documented separately. Include these paths in
+the cumulative review.
+
+### EG-01 C01–05 · New independent probes against 760642d
+
+**CHANGES_REQUESTED.** The original recheck and reproduction are
+independent of the release study. In a separate archive I copied
+the two synthetic probe modules and ran
+
+```sh
+PYTHONPATH="$PWD/src:$PWD" "$repo"/.venv/bin/python -B -m pytest -p no:cacheprovider tests/test_review_extra.py::test_exclusions tests/test_review_release.py::test_reviewed_value tests/test_review_release.py::test_published_group -q -s --tb=short
+```
+
+Seven failures and two controls. Four connected exclusions and two
+invalid corrections produced real, repeatable signatures. The other
+failure lost a supported group of bindings after knowledge compilation.
+The controls covered a positive demand and a correctly matched ordinary
+set. New permanent tests in `test_connection_reviews.py` first failed
+3/3 checks of the excluded root. Next reproduce equivalent reset and
+disputed domain evidence findings. Repair the source and clarification
+paths, including prior reads. Recheck all five on the integrated tree
+before approval. No release split has been opened.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

@@ -137,10 +137,18 @@ def source(path, role, profile, parser):
 
 
 profile = load_layout_profile(Path("config/layouts/mica-function-library-v1.json"))
-library = parse_docx(source("tests/fixtures/anchors/knowledge/function-library.docx",
-                            profile.role, profile.profile_id, "docx-effective-v2"), profile)
-workbook = source("templates/configuration_attributes.xlsx", "attributes",
-                  "config-attributes-v1", "attributes-v1")
+library = parse_docx(
+    source(
+        "tests/fixtures/anchors/knowledge/function-library.docx",
+        profile.role,
+        profile.profile_id,
+        "docx-effective-v2",
+    ),
+    profile,
+)
+workbook = source(
+    "templates/configuration_attributes.xlsx", "attributes", "config-attributes-v1", "attributes-v1"
+)
 report = import_attributes(workbook, library)
 print(report.model_dump_json(indent=2))
 assert not report.blocked, report.issues
@@ -284,7 +292,8 @@ Use a fresh output directory for each invocation. The command writes a
 `draft.json` and an `issues.json` report and prints the draft ID. A completed
 draft compile returns 0 even with blockers. An explicit `--publish` request with
 blockers returns 2 and retains the draft and issue report. On a successful
-local release, the output also includes `snapshot.json` and `snapshot.sha256`.
+local release, the output also includes `snapshot.json`, `snapshot.sha256` and
+the compilation receipt `snapshot.id`.
 Invalid bundle metadata returns 2. Output write failures, including exceeding
 the inclusive 64 MiB serialized snapshot budget, return 3 and leave the output
 destination available for a retry.
@@ -300,9 +309,10 @@ candidate text, lifecycle, attributes and membership from the embedded records.
 It checks source references, rule owners, composition participants and known
 conflicts. Both disk reads and emitted snapshot files use the same size limit.
 Earlier v1 snapshots remain readable as historical compiled records. To use one
-in a new release, supply the reviewed membership and recompile its pinned inputs. Keep the original pinned
-input files for source replay. Reviewer authentication and durable publication
-belong to later tasks.
+in a new release, supply the reviewed membership and recompile its pinned inputs.
+Keep the original pinned input files for source replay. The CLI's `--publish`
+writes local files only. For an authenticated reviewer and a durable release
+receipt, use the [knowledge import and release API](api.md#native-knowledge-and-order-data).
 
 The compiler catches a catalog-wide prohibition that overlaps a demand with the
 same typed equality condition during any interval without a potential reviewed
