@@ -5,6 +5,25 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## Earlier gate audit before the M4 freeze
+
+Independent read-only trace at `452cc2a5ee7c019894a19951d3fcc38e4274b442`.
+The reviewer located 108 named tests and checked the 28 native anchor
+sources, historical M1/M2 artifact digests and workbook receipts.
+This was a trace and synthetic probe pass, with no new claim about
+model, database, browser or field performance. Changes requested.
+Locations below refer to that tree under `src/busconfig`.
+
+| Confirmed ID | Evidence and impact | Required correction and verification |
+| --- | --- | --- |
+| EG-01a P2 | `orders/native.py:32–38,133–153` and `api/intake.py:130–139` left controller, revision, connector, pin, endpoint and logic columns unmapped in an extended synthetic input. | Version the declared mapping, distinguish repeated pins and replay multiple endpoints under their correct scope. |
+| EG-01b P2 | `orders/mica.py:139–145,220–242` had no separate change indicator and revision path. “No change” blocked a full current description. | Test metadata alongside complete text and explicit inheritance without a supplied baseline. |
+| EG-01c P2 | The same entry path left five switch columns unmapped. Candidate checks alone did not exercise the source. | Separate physical positions, colors, modes, identifiers and state sequences through actual intake and replay. |
+| EG-02 P2 | `knowledge/compiler.py:134–154`, `knowledge/rules.py:83–98` silently accepted six hidden or struck edits to three authoritative sheets into validated snapshots. | Reject ambiguity at the precise native target while keeping untouched content, rich text and inert display controls under test. |
+| EG-03 P2 | `workflow/advice.py:44–77`, `workflow/records.py:108–115` lost request settings, latency, usage and validation details on ASSESS. | Record private per-attempt metadata. Test success, failure, retry, missing usage and restart. |
+| EG-04 P2 | `api/knowledge.py:105–121` and `ui/templates/knowledge_detail.html:13` lost scope, explanation and target. Four public diagnostic categories used different internal spellings. | Preserve detail and publish a consistent classification with safe corrective guidance. Test E22, model rejection and blocked imports. |
+| EG-05 P3 | Plan §5.5 and T10 reused nonempty outputs. Several authoring and setup notes described superseded stages. | Exercise fresh destinations and document current dependencies and historical evidence. |
+
 ## T07 · Retrieval
 
 Independent read-only review of `e9c0a3d..7e6fbbc` on 2026-12-15. The candidate

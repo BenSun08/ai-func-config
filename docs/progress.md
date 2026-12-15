@@ -15,6 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
+| M4 | EG-01–05 after T14, before T15 freeze | IN_PROGRESS | EG-02 implemented. Follow with EG-04, EG-03, EG-01, EG-05 and independent verification. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -28,6 +29,40 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### M4 prerequisites · Earlier gate audit
+
+On local main `452cc2a` after the M3 fast-forward, an independent trace
+of T01–T14 found five gaps relevant to the release. See the
+[review record](reviews/findings.md#earlier-gate-audit-before-the-m4-freeze).
+Branch `codex/fix-source-and-review-evidence` starts at that exact tree.
+Preserve the separate T15 work through `724a81f`. Do not open validation
+or test until the prerequisite and evaluator findings are closed and
+the experiment is registered. The exposures concern ingestion,
+diagnostics and measurement. They do not authorize changes to gold.
+
+### EG-02 · Visibility of knowledge inputs
+
+The reviewed native markers must block compilation for release, retain the
+source and target and leave the clean example unchanged. Transferred only
+the five reviewed files from the isolated implementation into this branch.
+Ran these commands here with the offline frozen environment below.
+
+```sh
+uv run --offline --frozen pytest tests/unit/test_knowledge_visibility.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_knowledge_visibility.py tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py tests/integration/test_knowledge_release.py tests/integration/test_xlsx_parser.py -q --tb=short
+uv run --offline --frozen busconfig knowledge compile --input tests/fixtures/anchors/knowledge --output "$work/eg02-reference" --publish
+(cd "$work/eg02-reference" && shasum -a 256 -c snapshot.sha256)
+cmp "$work/eg02-reference/snapshot.json" docs/examples/mica-knowledge/snapshot.json
+```
+
+`$work` denotes a private temporary parent. Before the change 30 failed
+and 5 passed, including six silent acceptances across rules, attribute
+definitions and configuration rows. Afterward 35 focused and 199 combined
+checks passed. The snapshot matched the original bytes and checksum.
+Ruff check, format check and `git diff --check` passed. No old receipt
+or released snapshot is rewritten. Next EG-04 user-facing diagnostics,
+including blocked imports and replay across a compiler change.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

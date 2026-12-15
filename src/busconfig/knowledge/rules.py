@@ -4,14 +4,11 @@ import json
 import operator
 from collections import defaultdict
 from datetime import date, datetime, time
-from io import BytesIO
 
-from openpyxl import load_workbook
 from pydantic import TypeAdapter
 
 from busconfig.domain.contracts import (
     AppliedEffect,
-    ArchiveLimits,
     BranchGuard,
     CandidateAction,
     Demand,
@@ -32,9 +29,9 @@ from busconfig.domain.serialization import (
     parse_representable_decimal,
     reject_duplicate_json_keys,
 )
-from busconfig.ingest.file_guard import read_guarded_archive
-from busconfig.ingest.xlsx_parser import check_worksheet_work
+from busconfig.knowledge.authoring import authoring_book
 from busconfig.knowledge.compiler import (
+    AuthoringReviewRequired,
     authoring_locator,
     read_authoring_rows,
 )
@@ -80,13 +77,11 @@ def compile_rules(
         "rules-v1",
     ):
         raise ValueError("Expected the v1 experience-rule workbook profile")
-    limits = ArchiveLimits()
-    data = read_guarded_archive(source, limits)
-    check_worksheet_work(data, limits, dense_rows=True)
-    book = load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
-    try:
+    with authoring_book(source) as book:
         issues = []
-        rows = read_authoring_rows(book, "Rules", COLUMNS, issues)
+        rows, _ = read_authoring_rows(book, "Rules", COLUMNS, issues)
+        if any(i.code == "PARSE_INCOMPLETE" for i in issues):
+            raise AuthoringReviewRequired(issues)
         if issues:
             raise ValueError(issues[0].message)
         compiled = []
@@ -118,8 +113,6 @@ def compile_rules(
                 compiled.append(CompiledRule.model_validate_json(canonical_json(row)))
             except (TypeError, ValueError, RecursionError) as exc:
                 raise ValueError(f"Rules!{index}: {exc}") from exc
-    finally:
-        book.close()
     return RuleSet(
         source=source,
         fact_paths=fact_paths,

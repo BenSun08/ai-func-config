@@ -39,6 +39,25 @@ ranges for larger authoring sessions. The importer reads all rows of the two
 normalized input sheets and ignores the display. A blank intersection in the
 display means no matching row in that range. The view does not perform review.
 
+## Visibility and deletion marks
+
+Keep `AttributeDefinitions`, `ConfigAttributes` and `Rules` visible.
+Check both the header and the populated rows. Hidden sheets, rows or
+columns, zero dimensions and strikethrough need review. This includes
+grouped columns, inherited styles, marked parts of a rich-text value
+and conditional formats that could strike out an authoring cell.
+The compiler does not run conditional expressions or infer the author's
+intention. Bold and color alone do not mean deletion.
+
+For `PARSE_INCOMPLETE`, use the document ID and target, such as
+`Rules!G2` or `ConfigAttributes!2:2`. Reconcile the original with the
+reviewer. Enter only the confirmed active content in a fresh visible
+copy, refresh its revision and digest and compile again. Keep the previous
+file. A hidden duplicate cannot make the visible row authoritative.
+A marked header or sheet affects the whole table. One unresolved rule
+blocks compilation of the rule set. The display and guide sheets carry
+no authority. Limits on package size and worksheet work still apply.
+
 ## Supported field conventions
 
 The v1 importer checks an exact, two-cell row in the configuration's effective

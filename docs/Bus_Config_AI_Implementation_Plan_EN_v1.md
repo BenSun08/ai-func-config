@@ -432,6 +432,17 @@ answer files outside all runtime inputs and model packets. Generate a
 small readable fixture suite before adding random or large datasets.
 ```
 
+### Release prerequisites found during the T15 audit
+
+After M3, close the [earlier gate findings](reviews/findings.md#earlier-gate-audit-before-the-m4-freeze)
+before registering the release experiment. Extend the source profiles and
+verify native intake through replay (EG-01, T03/T06/T13). Check native
+visibility during knowledge compilation and give reviewers corrective
+diagnostics (EG-02 and EG-04, T05/T13). Preserve private model attempt
+records on restart (EG-03, T10/T13). Replay the corrected local commands
+(EG-05). Retain old inputs, decisions and receipts, run the affected
+regressions and obtain independent review before local integration.
+
 ### T03. Spreadsheet ingestion with provenance
 
 **Depends on:** T01–T02. **Design:** [§6](Bus_Config_AI_Detailed_Design_EN_v3.md#6-source-documents-and-ingestion-contracts). **Skills/plugins:** Common + SS; no service plugin.

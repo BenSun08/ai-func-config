@@ -2,17 +2,14 @@
 
 import json
 from collections import Counter, defaultdict
-from io import BytesIO
 from typing import Literal
 from zipfile import BadZipFile
 
-from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 from openpyxl.utils.exceptions import InvalidFileException
 from pydantic import ValidationError
 
 from busconfig.domain.contracts import (
-    ArchiveLimits,
     AttributeValue,
     CatalogConfiguration,
     DocxLocator,
@@ -32,8 +29,7 @@ from busconfig.domain.serialization import (
     parse_representable_decimal,
     reject_duplicate_json_keys,
 )
-from busconfig.ingest.file_guard import read_guarded_archive
-from busconfig.ingest.xlsx_parser import check_worksheet_work
+from busconfig.knowledge.authoring import authoring_book
 
 TYPES = {
     "BOOLEAN": {"EQ"},
@@ -131,8 +127,17 @@ def validate_authoring_locator(locator, sheet, width):
         raise ValueError("Invalid native authoring row locator")
 
 
-def read_authoring_rows(book, name, columns, issues):
+class AuthoringReviewRequired(ValueError):
+    """Keep native review locations when an all-or-nothing rule compilation fails."""
+
+    def __init__(self, issues):
+        self.issues = tuple(issues)
+        super().__init__(issues[0].message)
+
+
+def read_authoring_rows(authoring, name, columns, issues):
     """Read a normalized authoring sheet by exact headers and flag formula/error rows."""
+    book = authoring.workbook
     if name not in book.sheetnames:
         raise _Invalid("INVALID_SHEET", f"Missing {name}")
     # Dimension hints can understate the actual rows after spreadsheet edits.
@@ -153,7 +158,21 @@ def read_authoring_rows(book, name, columns, issues):
         records.append((number, row, unsafe))
     if not records:
         issues.append(ImportIssue(code="EMPTY_SHEET", location=name, message="No authoring rows"))
-    return records
+    active = {number for number, _, _ in records} | {1}
+    problems = authoring.visibility(book[name], len(header), active)
+    for location, reason in problems.values():
+        issues.append(
+            ImportIssue(
+                code="PARSE_INCOMPLETE",
+                location=location,
+                message=(
+                    f"{location}: {reason}. Review the original and resubmit confirmed values "
+                    "without hidden or struck formatting."
+                ),
+                evidence_ids=(authoring.document_id,),
+            )
+        )
+    return records, set(problems)
 
 
 def _definition(row):
@@ -382,14 +401,17 @@ def validate_attribute_sources(report, library):
         _check_body_value(block, definition, fact.value_state, fact.value)
 
 
-def _validated_rows(records, key_fields, sheet, validate, issues):
+def _validated_rows(rows, key_fields, sheet, validate, issues):
     # Count before validation so even a malformed duplicate cannot select a winner.
     def key(row):
         return tuple(row[field] for field in key_fields)
 
+    records, unresolved = rows
     counts = Counter(key(row) for _, row, _ in records)
     accepted = []
     for index, row, unsafe in records:
+        if 1 in unresolved or index in unresolved:
+            continue
         try:
             if counts[key(row)] > 1:
                 raise _Invalid("DUPLICATE_ATTRIBUTE", "Each attribute key must be unique")
@@ -435,11 +457,7 @@ def import_attributes(workbook: SourceDocument, library: ParseResult) -> Attribu
         units = {u.config_revision_id: u for u in library.configurations}
         if len(units) != len(library.configurations):
             raise _Invalid("LIBRARY_UNRESOLVED", "Ambiguous configuration revision")
-        limits = ArchiveLimits()
-        data = read_guarded_archive(workbook, limits)
-        check_worksheet_work(data, limits, dense_rows=True)
-        book = load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
-        try:
+        with authoring_book(workbook) as book:
             rows = read_authoring_rows(
                 book, "AttributeDefinitions", AttributeDefinition.model_fields, issues
             )
@@ -460,8 +478,6 @@ def import_attributes(workbook: SourceDocument, library: ParseResult) -> Attribu
                 lambda row, index: _assertion(row, index, by_code, units, library, bodies),
                 issues,
             )
-        finally:
-            book.close()
     except (
         BadZipFile,
         InvalidFileException,

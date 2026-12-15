@@ -37,6 +37,19 @@ Only an eligible report must also cover every active answer on selected
 configurations. This preserves partial drafts for investigation without
 presenting an altered conclusion as a reviewer's evidence.
 
+## EG-02 · Inspect authoring visibility before accepting scalar values
+
+A streaming cell value can look reviewed after its entire row has been
+hidden or only part of a rich-text value has been struck through. Keep
+the existing guarded read and inspect native metadata against the same
+pinned bytes before accepting a row. The profile has no revision
+precedence for these marks. Require a reviewer to resolve them. A new
+version of the compiled record is unnecessary because valid clean
+records have the same projection. Checks of the original formatting
+require the original sources. A previously compiled digest alone cannot
+certify source visibility. Recheck the pinned openpyxl reader's style,
+shared string and sheet interfaces on dependency upgrades.
+
 ## M3 review · Rechecking choice history — 2026-12-15
 
 A sequence of replacements used to reload and parse each full parent
