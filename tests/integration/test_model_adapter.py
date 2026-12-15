@@ -139,6 +139,69 @@ def test_response_decode_must_finish_within_attempt_deadline(monkeypatch, second
     assert adapter.report()["charged_tokens"] == 515
 
 
+@pytest.mark.parametrize("recover", [True, False])
+def test_connection_close_failure_cannot_publish_usage(monkeypatch, recover):
+    from evals.runners.model_results import _usage
+
+    client, paths = setup(monkeypatch, model_transport_retries=1)
+    closed = 0
+
+    def close(self):
+        nonlocal closed
+        closed += 1
+        if not recover or closed == 1:
+            raise httpx.CloseError("synthetic private error")
+
+    monkeypatch.setattr(httpx.MockTransport, "close", close)
+    if recover:
+        assert probe(client).content["flag"] is True
+    else:
+        with pytest.raises(ModelFailure, match="MODEL_UNAVAILABLE"):
+            probe(client)
+    report = client.report()
+    assert report["calls"] == paths.count("/v1/chat/completions") == closed == 2
+    assert report["transport_retries"] == 1 and report["charged_tokens"] == 1030
+    assert report["provider_input"] is report["provider_output"] is None
+    first, second = report["attempts"]
+    for event in (first, second):
+        _usage(event, client.settings, True)
+        if event is second and recover:
+            assert event["status"] == "VALID_PROPOSAL"
+            assert event["provider_input"] == 3 and event["provider_output"] == 5
+        else:
+            assert event["status"] == "MODEL_UNAVAILABLE"
+            assert event["provider_input"] is event["provider_output"] is None
+
+
+@pytest.mark.parametrize("response", ["INCOMPLETE_RESPONSE", "TOKEN_COUNT_MISMATCH"])
+@pytest.mark.parametrize("received", [29.999, 30.0, 30.001])
+def test_response_error_uses_the_terminal_clock_reading(monkeypatch, response, received):
+    from evals.runners.model_results import _usage
+
+    clock = clock_for_attempt(monkeypatch)
+
+    def mutate(path, message):
+        if path == "/v1/chat/completions":
+            if response == "INCOMPLETE_RESPONSE":
+                message["choices"][0]["finish_reason"] = "length"
+            else:
+                message["usage"]["prompt_tokens"] = 4
+
+    def closed(self):
+        readings = iter([received])
+        clock.monotonic = lambda: next(readings, 30.002)
+
+    monkeypatch.setattr(httpx.MockTransport, "close", closed)
+    client, _ = setup(monkeypatch, mutate, model_timeout_seconds=30, model_transport_retries=0)
+    expected = response if received < 30 else "MODEL_TIMEOUT"
+    with pytest.raises(ModelFailure, match=expected):
+        probe(client)
+    (event,) = client.report()["attempts"]
+    assert event["elapsed_ms"] == round(received * 1000, 3)
+    assert event["provider_output"] == 5 and event["sent"]
+    _usage(event, client.settings, True)
+
+
 def test_http_connectivity_takes_a_real_schema_round_trip(monkeypatch):
     c, paths = setup(monkeypatch)
     result = probe(c)

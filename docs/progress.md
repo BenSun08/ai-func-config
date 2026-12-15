@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | V9 recheck pending. R3–04 verified. Next line up client finalization with archive R5–06, then EG-01/06 and EG-05. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_PROGRESS | EG-02/04 approved at 8385381. EG-03 R5–06 in recheck. Next EG-01 native profiles, EG-06 raw workbook policy, EG-05 commands. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -330,6 +330,40 @@ files matched byte for byte. Uncached Ruff, format and diff checks
 passed. Independent recheck pending. At `0bd8171`, the independent
 model reviewer confirmed R3 and R4, and reported R5/R6 in connection
 cleanup and terminal timing. Correct the producer before EG-01/06.
+
+### EG-03 · Align terminal events and report checks (R5/R6)
+
+Accept an HTTP reply only after successful connection teardown.
+Use the same monotonic reading to decide and record a terminal
+response error. Do not relax the R3/R4 admission rules.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_model_adapter.py -k "close_failure or terminal_clock" -q --tb=short
+PYTHONPATH=$PWD/src:$PWD uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest "$work"/ega-probes/test_eg03_producer_ledger.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_advice_telemetry.py tests/unit/test_model_contracts.py tests/unit/test_model_sources.py tests/unit/test_model_comparison.py tests/integration/test_model_adapter.py tests/integration/test_model_comparison_report.py -q --tb=short && PYTHONPATH=$PWD/src:$PWD uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest "$work"/ega-probes/test_eg03_archive_review.py -k 'not current_capture' -q --tb=short && uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen pytest tests/integration/test_worker_advice.py tests/browser/test_model_diagnostics.py tests/integration/test_worker_versions.py -q --tb=short
+PYTHONPATH=$PWD/src:$PWD uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest "$work"/ega-probes/test_eg03_review.py -k "not cross_version" -q --tb=short
+uv run --offline --frozen python -m busconfig.models.probe --exercise-failures > "$work"/ega3-probe.json && uv run --offline --frozen python -m scripts.check_worker_advice
+```
+
+Four of six independent joint probes and eight new permanent cases
+failed before this correction. All 14 passed afterward. The 287 model
+checks, eight archive probes, artifact verifier and 16 PostgreSQL and
+browser checks passed. Repeated the ten external checks with a single
+Starlette deprecation warning. The external tests and exclusions use
+the same temporary files and scope as above. Uncached Ruff, format and
+diff checks passed.
+
+The real CPU service returned the Boolean control, rejected both schema
+attempts and timed out on all three forced attempts. One fresh worker
+call for `complete` used 2,375 input tokens, 317 output tokens and
+26,983.650 ms. It rejected `INVALID_CANDIDATE_ID` and the model-free
+CLI resumed PLAN and VALIDATE with the same decision and report bytes
+as the deterministic control. The attempt digest was
+`sha256:266244ca7d0629749243519fa2369d3f874a211c7518d41b45fb8b30c913c532`.
+Stopped the server and checked that its port closed. Independent R5/R6
+recheck pending. EG-02/04 was independently approved at `8385381`.
+Next EG-01, followed by the EG-06 intake correction and EG-05.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

@@ -112,7 +112,12 @@ Discard proposals when decoding or constructing the response finishes
 at or after the deadline, even with valid content. Keep known counts
 from an accepted envelope, including one that reports truncation.
 A refusal, tool request, invalid identity or malformed usage invalidates
-the envelope. Treat both counts as unknown in that case.
+the envelope. Treat both counts as unknown in that case. Accept the
+response only after the HTTP connection closes cleanly. A close
+failure leaves both counts unknown even when a retry succeeds. The
+original dispatch still consumes its reservation. When truncation or
+a count mismatch ends an attempt, record the timestamp used to check
+its deadline.
 
 A process-wide lock serializes attempts. Each attempt has a 120 s default
 deadline including preflight. Transport retry backoff is 50 ms then 100 ms.

@@ -74,7 +74,15 @@ five differences in 18 native controls, including one complete escape
 of uncertain intent. Three of six HTTP probes succeeded in publishing
 the altered value. Compare visible shared text with the decoded value
 before accepting a reference. Test the three affected fields,
-unused entries and annotations. Independent recheck pending.
+unused entries and annotations.
+
+Independent **APPROVED** at `8385381` over `452cc2a`. V9
+**FIXED_AND_VERIFIED**. All 24 original V9 controls, 12 new scope
+checks, 13 affected UI and receipt checks, one simulated earlier
+release, and 308 knowledge and existing probe checks passed. The
+three altered inputs had correct targets, no publish action, HTTP
+409 and no new database row. Verified clean bytes, signed history
+and new-key rejection. V1–V8 including V1b and V6b remain closed.
 
 ### EG-03 · Worker comparison evidence
 
@@ -106,7 +114,20 @@ were unchanged.
 | R3 confirmed P2 | `evals/runners/model_results.py:186–195,507–519` admitted live evidence composed only of invalid envelopes with positive counts in the link stage. | Reject any reported counters, including zero, without a trustworthy response. Check single counters, both, no counters and correct rejection of insufficient live coverage. |
 | R4 confirmed P2 | `model_results.py:382–398` accepted VALID_PROPOSAL at 121 seconds under a 120 second limit, changing useful comparison count from zero to one. | Check the client interval even when total wall time fits. Test rounded boundaries, late schema and semantic outcomes, truncation and reported usage on a late timeout. |
 
-R3/R4 independent recheck pending.
+R3 and R4 **FIXED_AND_VERIFIED** at `0bd8171`. The reviewer ran
+eight controls including historical artifact verification, 46 new
+checks and 279 affected tests. Further full client output probes
+uncovered two confirmed P2 producer issues. With a substituted
+transport and clock on the E01 development input, both archive
+readers rejected four of six genuine client records. Only the old
+reader at `a96d058` admitted all six.
+
+| ID | Evidence and impact | Correction and check |
+| --- | --- | --- |
+| R5 | `models/client.py:205–216,247–249,271–272` retained provider counts when HTTP close failed. An unavailable attempt caused capture rejection, even after recovery. | Accept the reply only on clean context exit. Retain the dispatch reservation. Test repeated close failures, retry success and connection failure. |
+| R6 | `models/client.py:217–222,254–255` detected truncation or token mismatch just before the deadline but measured again after it. The strict reader rejected that terminal status. | Use one sample to decide and measure early terminal errors. Check before, at and after expiry, and keep separate decode timing for complete responses. |
+
+R5/R6 independent recheck pending.
 
 ## T07 · Retrieval
 

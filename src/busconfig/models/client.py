@@ -210,16 +210,22 @@ class ModelClient:
                 self._check_budget(count)
                 if model:
                     schema = request.model_dump(mode="json")["allowed_schema"]
-                    reply = model.infer(connection, end, messages, schema, dispatched=dispatched)
+                    received = model.infer(connection, end, messages, schema, dispatched=dispatched)
                 else:
                     dispatched()
-                    reply = self._scripted(request)
-            if time.monotonic() >= end:
+                    received = self._scripted(request)
+            # Require a clean transport exit. A failed close still consumes the
+            # dispatched reservation, but there is no accepted reply or usage.
+            reply = received
+            finished = time.monotonic()
+            if finished >= end:
                 raise ModelFailure("MODEL_TIMEOUT")
             if reply.provider_input is not None and reply.provider_input != count:
                 raise ModelFailure("TOKEN_COUNT_MISMATCH")
             if reply.status:
                 raise ModelFailure(reply.status)
+            # Successful envelopes continue on the same clock through decoding.
+            finished = None
             try:
                 value = contract.output.model_validate_json(reply.content)
                 response = ModelResponse(
