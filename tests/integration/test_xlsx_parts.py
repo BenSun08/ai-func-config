@@ -8,14 +8,17 @@ import pytest
 from lxml import etree
 from openpyxl import Workbook, load_workbook
 from openpyxl.chart import BarChart, Reference
+from openpyxl.styles import Color, Font
 from openpyxl.xml.constants import (
     ARC_CONTENT_TYPES,
     ARC_ROOT_RELS,
     ARC_SHARED_STRINGS,
     ARC_STYLE,
+    ARC_THEME,
     ARC_WORKBOOK,
     ARC_WORKBOOK_RELS,
     CHARTSHEET_TYPE,
+    DRAWING_NS,
     REL_NS,
     XLSX,
 )
@@ -28,6 +31,7 @@ from tests.integration.test_native_format import _style
 from tests.integration.test_native_order_markers import NS, PINS, _cell, _edit, _share, _stored
 from tests.integration.test_xlsx_parser import assertions_by_cell, parse
 from tests.unit.test_knowledge_visibility import ANCHORS, _inputs, _native_sheet
+from tests.unit.test_knowledge_visibility import _edit as author
 
 
 def _relation(rels, name):
@@ -210,6 +214,97 @@ def test_default_workbook_and_consistently_relocated_strings_are_readable(tmp_pa
     result = parse(path, "pins")
     assert result.completeness.complete
     assert assertions_by_cell(result)["B6"].value == "DIAL-A"
+    _stored(path)
+    check_worksheet_work(path.read_bytes(), ArchiveLimits(), dense_rows=True)
+
+
+def _move_theme(parts, *, keep_original):
+    rels = etree.fromstring(parts[ARC_WORKBOOK_RELS])
+    _relation(rels, "theme").set("Target", "theme/reviewed.xml")
+    parts[ARC_WORKBOOK_RELS] = etree.tostring(rels)
+    types = etree.fromstring(parts[ARC_CONTENT_TYPES])
+    original = _override(types, ARC_THEME)
+    moved = deepcopy(original)
+    moved.set("PartName", "/xl/theme/reviewed.xml")
+    types.append(moved)
+    # The native accent is white. The old fixed path still says black.
+    theme = etree.fromstring(parts[ARC_THEME])
+    accent = theme.find(f".//{{{DRAWING_NS}}}accent1/{{{DRAWING_NS}}}srgbClr")
+    accent.set("val", "FFFFFF")
+    parts["xl/theme/reviewed.xml"] = etree.tostring(theme)
+    if keep_original:
+        accent.set("val", "000000")
+        parts[ARC_THEME] = etree.tostring(theme)
+    else:
+        types.remove(original)
+        del parts[ARC_THEME]
+    parts[ARC_CONTENT_TYPES] = etree.tostring(types)
+
+
+@pytest.mark.parametrize("keep_original", [False, True])
+def test_workbook_theme_cannot_disagree_with_loaded_colors(tmp_path, keep_original):
+    path = tmp_path / "pins.xlsx"
+    with closing(load_workbook(PINS)) as book:
+        book.active["B6"].font = Font(color=Color(theme=4))
+        book.save(path)
+    with _edit(path, path) as (_, parts):
+        _move_theme(parts, keep_original=keep_original)
+    _reject(path)
+
+
+@pytest.mark.parametrize("case", ["orphan", "unlinked", "wrong-type", "unreadable", "duplicate"])
+def test_theme_members_need_an_unambiguous_native_declaration(tmp_path, case):
+    path = tmp_path / "pins.xlsx"
+    with _edit(path) as (_, parts):
+        rels = etree.fromstring(parts[ARC_WORKBOOK_RELS])
+        types = etree.fromstring(parts[ARC_CONTENT_TYPES])
+        if case == "orphan":
+            rels.remove(_relation(rels, "theme"))
+            types.remove(_override(types, ARC_THEME))
+        elif case == "unlinked":
+            rels.remove(_relation(rels, "theme"))
+        elif case == "wrong-type":
+            _override(types, ARC_THEME).set("ContentType", "application/xml")
+        elif case == "unreadable":
+            tree = etree.fromstring(parts[ARC_THEME])
+            tree.tag = NS + "notTheme"
+            parts[ARC_THEME] = etree.tostring(tree)
+        else:
+            rels.append(deepcopy(_relation(rels, "theme")))
+            rels[-1].set("Id", "other")
+        parts[ARC_WORKBOOK_RELS] = etree.tostring(rels)
+        parts[ARC_CONTENT_TYPES] = etree.tostring(types)
+    _reject(path)
+
+
+@pytest.mark.parametrize("keep_original", [False, True])
+def test_knowledge_uses_only_declared_theme_colors(tmp_path, keep_original):
+    bundle = copytree(ANCHORS, tmp_path / "bundle")
+    with author(bundle, "Rules") as sheet:
+        assert sheet["O2"].value == "CONFIRMED"
+        sheet["O2"].font = Font(color=Color(theme=4))
+    with _native_sheet(bundle, "Rules") as (_, __, parts):
+        _move_theme(parts, keep_original=keep_original)
+    result = compile_knowledge(_inputs(bundle), directory=bundle)
+    assert any(i.code == "INVALID_XLSX" and i.severity == "BLOCKING" for i in result.issues)
+    with pytest.raises(ValueError, match="KNOWLEDGE_PUBLICATION_BLOCKED"):
+        result.validated_snapshot()
+
+
+def test_literal_colors_need_no_theme(tmp_path):
+    path = tmp_path / "plain.xlsx"
+    with closing(Workbook()) as book:
+        book.active["A1"] = "text"
+        book.active["A1"].font = Font(color="101010")
+        book.save(path)
+    with _edit(path, path) as (_, parts):
+        rels = etree.fromstring(parts[ARC_WORKBOOK_RELS])
+        rels.remove(_relation(rels, "theme"))
+        parts[ARC_WORKBOOK_RELS] = etree.tostring(rels)
+        types = etree.fromstring(parts[ARC_CONTENT_TYPES])
+        types.remove(_override(types, ARC_THEME))
+        parts[ARC_CONTENT_TYPES] = etree.tostring(types)
+        del parts[ARC_THEME]
     _stored(path)
     check_worksheet_work(path.read_bytes(), ArchiveLimits(), dense_rows=True)
 

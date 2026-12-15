@@ -299,7 +299,8 @@ def test_date_and_text_in_one_section_can_change_a_current_identifier(tmp_path, 
     assert "date format" in block.formatting["format_review"]
     native_date = next(b for b in parsed.source_blocks if b.locator.cells == ("C6",))
     assert native_date.raw_text.startswith("2026-01-06")
-    assert "format_review" not in native_date.formatting
+    assert native_date.effective_status == "UNRESOLVED"
+    assert "number format" in native_date.formatting["format_review"]
 
 
 @pytest.mark.parametrize("code", ["yy/mm/dd@", "yyyy/mm/dd@"])
@@ -323,7 +324,7 @@ def test_separate_date_and_text_sections_preserve_identifiers(tmp_path, code):
     with _author(bundle, "Rules") as sheet:
         sheet["O2"].number_format = code
         sheet["E2"].value = date(2025, 1, 1)
-        sheet["E2"].number_format = "yy/mm/dd@"
+        sheet["E2"].number_format = "yy/mm/dd;@"
     compile_knowledge(_inputs(bundle), directory=bundle).validated_snapshot()
 
 
@@ -372,19 +373,23 @@ def test_mixed_date_style_applies_to_inherited_and_conditional_text(tmp_path, so
     assert "format_review" not in numeric.formatting
 
 
-@pytest.mark.parametrize("source", ["column", "row", "condition"])
-def test_mixed_date_rule_checks_only_authoritative_text(tmp_path, source):
+@pytest.mark.parametrize("source", ["column", "row", "condition", "condition-both"])
+def test_mixed_date_rule_checks_authoritative_text_and_dates(tmp_path, source):
     bundle = copytree(ANCHORS, tmp_path / "knowledge")
     with _author(bundle, "Rules") as sheet:
         sheet["E2"].value = date(2025, 1, 1)
         sheet["O2"]._style = None
-        if source == "condition":
-            sheet.conditional_formatting.add("E2 O2", _mixed_date_rule())
+        if source in {"condition", "condition-both"}:
+            target = "O2" if source == "condition" else "E2 O2"
+            sheet.conditional_formatting.add(target, _mixed_date_rule())
         elif source == "column":
             sheet.column_dimensions["O"].number_format = "yy/mm/dd@"
         else:
             sheet.row_dimensions[2].number_format = "yy/mm/dd@"
-    assert _blocked(bundle, "Rules", "O2", "date format").rules is None
+    if source == "condition-both":
+        assert _blocked(bundle, "Rules", "E2", "conditional number format").rules is None
+    else:
+        assert _blocked(bundle, "Rules", "O2", "date format").rules is None
 
 
 def _paint_conditional(sheet, address, field, visible):

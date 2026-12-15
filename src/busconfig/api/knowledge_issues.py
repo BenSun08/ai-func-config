@@ -16,6 +16,7 @@ _GUIDANCE = {
     "COMPOSITION_INVALID": "组合定义无效。请核对参与功能、接口和审核记录。",
     "SOURCE_ID_COLLISION": "来源标识重复。请对照导入清单核实原始编号和引用。",
     "INVALID_HEADERS": "表头与声明的格式不一致。请核对列名、重复列和多余列。",
+    "INVALID_XLSX": "工作簿结构无法确认。请核对工作表、样式、主题引用和数字精度，再重新导入。",
     "INVALID_SHEET": "缺少必要的数据工作表。请对照模板核对表名，确认没有用图表页替代数据表。",
     "EMPTY_SHEET": "未找到有效数据行。请补充经过审核的原始记录。",
     "XLSX_WORKSHEET_LIMIT": "工作表超过读取上限。请核对数据范围和多余的整行或整列格式。",
@@ -52,6 +53,36 @@ def _document(issue, inputs, library_issues):
     return None
 
 
+def _workbook_guidance(issue):
+    # Read only the fixed diagnostic that follows the exact target. Neither
+    # raw cell content nor exception messages belong in the response.
+    reason = issue.message.removeprefix(f"{issue.resolution_target}: ").partition(". ")[0]
+    if reason.endswith("font color may obscure the value"):
+        action = "请调整字体颜色与底色的对比度，并检查色阶、数据条和条件格式。"
+    elif reason.endswith(
+        ("number format may obscure the value", "date format may change the text")
+    ):
+        action = "请核对显示格式。避免舍入和缩放，保留年月日、时间精度和完整文字。"
+    elif reason in {"invalid numeric value", "invalid numeric value or precision"}:
+        action = "请核对数字的原始值和精度。不要用舍入后的数值替代原件。"
+    elif reason in {
+        "data bar hides the value",
+        "icon set hides the value",
+        "conditional data bar hides the value",
+        "conditional icon set hides the value",
+    }:
+        action = "请在数据条或图标集的显示设置中保留单元格数值。"
+    elif reason == "merged cells":
+        action = "请拆分数据区的合并单元格，逐行核对原始值。"
+    elif reason.startswith("hidden "):
+        action = "请取消隐藏工作表和行列，检查行高列宽，再核对原始值。"
+    elif reason.endswith("strikethrough"):
+        action = "请核对删除线标记，只保留确认仍有效的内容。"
+    else:
+        action = "请核对表头、公式、日期、错误值、重复坐标和冲突值，并检查工作表的显示格式。"
+    return action + "核实后请重新导入。"
+
+
 def review_issue(issue: Issue, inputs: KnowledgeInputs, library_issues: set[str]) -> dict:
     """Only structured native targets and curated explanations cross this boundary."""
     source = _document(issue, inputs, library_issues)
@@ -59,12 +90,7 @@ def review_issue(issue: Issue, inputs: KnowledgeInputs, library_issues: set[str]
     if not message and source is inputs.library:
         message = "无法确认原文内容。请核对功能库中对应位置的结构、修订和完整性。"
     elif issue.code == "PARSE_INCOMPLETE":
-        message = (
-            "请核对表头、公式、日期和错误值。检查重复坐标、冲突值、合并单元格、隐藏行列、"
-            "行高列宽、删除线和显示格式。检查字体颜色与底色能否区分，数据条和图标集是否隐藏数值，"
-            "数字格式是否舍入、缩放或添加字符，日期格式是否改写数值或文字。"
-            "对照原件核实文字和零值是否完整可见，再重新导入。"
-        )
+        message = _workbook_guidance(issue)
     return dict(
         code=issue.code,
         public_code=issue.public_code,

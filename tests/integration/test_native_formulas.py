@@ -247,16 +247,33 @@ def test_date_or_cached_date_must_be_consumed_in_full(tmp_path, release, raw, ex
     _reject(path, release)
 
 
-@pytest.mark.parametrize("raw", ["2026-01-01", "2026-01-01T10:20:30.123", "11:12:13", "PT1H"])
-def test_complete_date_scalar_still_requires_type_review(tmp_path, raw):
+@pytest.mark.parametrize(
+    "raw,decoded,visible",
+    [
+        ("2026-01-01", "2026-01-01", False),
+        ("2026-01-01T10:20:30.123", "2026-01-01 10:20:30.123000", False),
+        ("11:12:13", "11:12:13", True),
+        ("PT1H", "1:00:00", True),
+    ],
+)
+def test_complete_date_scalar_still_requires_type_review(tmp_path, raw, decoded, visible):
     path = tmp_path / "date.xlsx"
     with _edit(path) as (sheet, _):
         _write_cell(sheet, "B6", raw, kind="d")
-    _stored(path)
     _stored(path, require_visible=False)
     parsed = parse(path, "pins")
     assert not parsed.completeness.complete
     assert assertions_by_cell(parsed)["B6"].value_state == ValueState.MISSING
+    block = next(b for b in parsed.source_blocks if b.locator.cells == ("B6",))
+    assert block.raw_text == decoded and block.effective_status == "UNRESOLVED"
+    if visible:
+        _stored(path)
+        assert "format_review" not in block.formatting
+    else:
+        # General can render a calendar date as its serial number.
+        with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+            _stored(path)
+        assert "number format" in block.formatting["format_review"]
 
 
 def test_distant_hyperlinks_are_bounded_before_order_projection(tmp_path):

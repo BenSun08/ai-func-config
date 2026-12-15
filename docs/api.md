@@ -42,7 +42,7 @@ The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v4`), cited input domain policy (`domain-evidence-v2`),
-workbook package policy and value parser (`xlsx-package-v6/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v7/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -54,11 +54,18 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v6 checks that the workbook, sheets, styles and shared strings
+Package v7 checks that the workbook, sheets, styles, theme and shared strings
 used by the reader agree with the file's declarations and relationships.
 Each worksheet has one grid. A disagreement returns 422 on order intake
 and leaves the generation unchanged. The policy also checks formula
-ownership and possible changes to the displayed value.
+ownership and possible changes to the displayed value. A number
+that cannot survive scalar conversion blocks intake, including
+a cached number. A supported ordinary order can retain a value
+obscured by a color scale, data bar or partial date format in a
+blocked draft. See the [native workbook rules](contracts.md).
+For a blocked knowledge field use the reported location to inspect
+the original and the stated display or precision problem. Correct
+the source and its declared digest before importing it again.
 Flag hidden data bar and icon values, low contrast between text
 and its fill, and date codes that modify text. Check saved tints,
 rich text and conditional fills. Flag formats that round, scale or

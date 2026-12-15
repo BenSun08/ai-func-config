@@ -45,7 +45,7 @@ _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # A stricter intake rule changes which bytes may proceed even when the
 # extracted values for accepted documents do not change.
-PACKAGE_VERSION = "xlsx-package-v6"
+PACKAGE_VERSION = "xlsx-package-v7"
 
 
 class _UniqueProfileLoader(yaml.SafeLoader):

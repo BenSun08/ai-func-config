@@ -7,13 +7,16 @@ from openpyxl.xml.constants import (
     ARC_CONTENT_TYPES,
     ARC_ROOT_RELS,
     ARC_STYLE,
+    ARC_THEME,
     CHARTSHEET_TYPE,
     CONTYPES_NS,
+    DRAWING_NS,
     PKG_REL_NS,
     REL_NS,
     SHARED_STRINGS,
     SHEET_MAIN_NS,
     STYLES_TYPE,
+    THEME_TYPE,
     WORKSHEET_TYPE,
     XLSM,
     XLSX,
@@ -31,6 +34,7 @@ _PART_TYPES = {
     _WORKSHEET: WORKSHEET_TYPE,
     _CHARTSHEET: CHARTSHEET_TYPE,
     f"{REL_NS}/styles": STYLES_TYPE,
+    f"{REL_NS}/theme": THEME_TYPE,
     f"{REL_NS}/sharedStrings": SHARED_STRINGS,
 }
 
@@ -95,12 +99,12 @@ def _relationships(reader, member, limits):
     return by_id
 
 
-def _check_root(reader, path, tag, limits):
+def _check_root(reader, path, tag, limits, namespace=SHEET_MAIN_NS):
     # Only the root is needed here. Leave large string and style tables streamed.
     with reader.archive.open(path) as stream:
         events = etree.iterparse(stream, events=("start",), resolve_entities=False, no_network=True)
         _, root = next(events, (None, None))
-        if root is None or root.tag != _NS + tag:
+        if root is None or root.tag != f"{{{namespace}}}{tag}":
             raise ArchiveGuardError("INVALID_XLSX", limits, path)
 
 
@@ -135,9 +139,12 @@ def worksheet_parts(reader: ExcelReader, limits: ArchiveLimits):
     if declared != related:
         raise ArchiveGuardError("INVALID_XLSX", limits, ARC_CONTENT_TYPES)
 
-    # The library reads styles at a fixed path, but selects strings by the first
-    # matching Override. A workbook relationship alone cannot redirect either.
+    # The reader uses fixed paths for styles and theme and the first matching
+    # Override for strings. A relationship alone cannot redirect any of them.
     selected = {workbook: XLSX}
+    if ARC_THEME in reader.valid_files:
+        selected[ARC_THEME] = THEME_TYPE
+        _check_root(reader, ARC_THEME, "theme", limits, DRAWING_NS)
     if ARC_STYLE in reader.valid_files:
         selected[ARC_STYLE] = STYLES_TYPE
         _check_root(reader, ARC_STYLE, "styleSheet", limits)

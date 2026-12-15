@@ -260,23 +260,31 @@ def test_normal_numbers_text_and_unreferenced_styles_are_inert(tmp_path, code):
 
 
 @pytest.mark.parametrize(
-    "value,code,raw",
+    "value,code,raw,visible",
     [
-        (date(2026, 1, 6), "yyyy-mm-dd", "2026-01-06"),
-        (date(2026, 1, 6), "yy/mm/dd@", "2026-01-06"),
-        (time(9, 15, 30), "h:mm:ss@", "09:15:30"),
-        (datetime(2026, 1, 6, 9, 15), "yyyy-mm-dd hh:mm;@", "2026-01-06 09:15"),
+        (date(2026, 1, 6), "yyyy-mm-dd", "2026-01-06", True),
+        (date(2026, 1, 6), "yy/mm/dd@", "2026-01-06", False),
+        (date(2026, 1, 6), "yy/mm/dd;@", "2026-01-06", True),
+        (time(9, 15, 30), "h:mm:ss@", "09:15:30", False),
+        (time(9, 15, 30), "h:mm:ss;@", "09:15:30", True),
+        (datetime(2026, 1, 6, 9, 15), "yyyy-mm-dd hh:mm;@", "2026-01-06 09:15", True),
     ],
 )
-def test_a_date_keeps_the_existing_native_type_policy(tmp_path, value, code, raw):
+def test_a_date_keeps_the_existing_native_type_policy(tmp_path, value, code, raw, visible):
     path = tmp_path / "dated.xlsx"
     with closing(load_workbook(PINS)) as book:
         book.active["B6"].value = value
         book.active["B6"].number_format = code
         book.save(path)
-    _stored(path)
     block = next(b for b in parse(path, "pins").source_blocks if b.locator.cells == ("B6",))
-    assert block.raw_text.startswith(raw) and "format_review" not in block.formatting
+    assert block.raw_text.startswith(raw)
+    if visible:
+        _stored(path)
+        assert "format_review" not in block.formatting
+    else:
+        with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+            _stored(path)
+        assert "number format" in block.formatting["format_review"]
 
 
 def test_authoring_style_without_a_reference_does_not_block_publication(tmp_path):

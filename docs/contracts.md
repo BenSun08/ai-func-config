@@ -130,15 +130,25 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v6` runs before worksheet
+The native package check `xlsx-package-v7` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
-styles and shared strings. A relocated string table can qualify if
-all three agree. The supported reader expects styles at its fixed path.
+styles, theme and shared strings. A relocated string table can qualify
+if all three agree. The supported reader expects styles and theme
+at their fixed paths. A file with literal colors may omit the theme.
+A competing or relocated theme cannot authorize an import.
 Each worksheet has one grid and each sheet has its own name, numeric
 ID and target. The authoring tables reject merged headers and merges
 that intersect populated rows in the input columns. Each native date
 must parse in full, including in rule approval data.
+
+Keep native integers on the integer path. For a decimal or exponent,
+compare its exact decimal value with the decimal representation
+returned by the scalar reader. Reject invalid or unrepresentable
+numbers before using a rounded result. Apply this to order cells,
+their formula caches and knowledge fields. Formula evaluation is
+never part of this check. A bad knowledge field blocks the row at
+its original address.
 
 For orders, reject duplicate cells, mismatched rows, merges that lose
 values, altered shared or inline text and partially decoded dates.
@@ -173,6 +183,15 @@ sets that suppress values require review, including native Office
 2010 extensions. A date placeholder and a text placeholder in the same
 format section can prefix an identifier. Flag that combination on
 text. Preserve native dates and separate, plain text sections.
+A calendar display must retain the year, month and day of the
+month. A month initial or weekday alone is insufficient. Keep
+the nonzero time components at the precision of the input. Accept
+a supported full date such as `yyyy-mm-dd` or `yyyy/mm/dd;@`.
+A mixed `yyyy/mm/dd@` may show only a serial. General can also
+display an ISO calendar date as a number. Native ISO date-times
+with fractional seconds can lose the fraction on display. Require
+review in these cases. Distinguish an elapsed duration from a
+clock time and check the text section for literal ISO times.
 
 For literal RGB, palette entries and the colors saved in the theme,
 apply the tint to HLS lightness before comparing foreground and
@@ -181,7 +200,15 @@ linear RGB with weights 0.2126, 0.7152 and 0.0722. Add 0.05 to each
 luminance and divide the lighter by the darker. Inspect named format
 colors and rich runs at the cell where they appear, even when a
 conditional rule supplies both foreground and background. Competing
-conditional formats require review. Charge visited positions and rich
+conditional formats require review. For a numeric color scale or
+data bar, include its saved colors and the original background.
+Bound every intermediate color by the channel minima and maxima
+and compare each foreground with the nearest possible luminance.
+Apply the same rule to Office 2010 extensions. A plain text label
+does not acquire a numeric color scale. This conservative bound can
+flag a readable cell when one viewer draws a short bar away from
+the digits. Use contrasting colors or remove the bar and resubmit
+the confirmed original. Charge visited positions and rich
 run comparisons against the worksheet cell budget. Do not expand
 absent rows.
 

@@ -452,8 +452,11 @@ dates in the EG-06 recheck. Test chart sheets in place of data,
 conditional graphics, low contrast and date codes on text. Check
 format sections, inherited styles, tints and rich text over conditional
 fills. Verify that counts, times and selection identifiers survive the
-display format through approval, release and policy upgrades. Retain
-old inputs, decisions and receipts. Exercise v1 and mixed description
+display format through approval, release and policy upgrades. Include
+color ramps, alternate theme parts, hidden calendar components and
+decimals that lose precision on conversion. Compare the expected
+display of the synthetic examples with rendered output. Retain old
+inputs, decisions and receipts. Exercise v1 and mixed description
 scope, placeholders, corrected signal declarations and the separate
 statements in one corrected cell. Recheck changed interpreter versions
 before both partial uploads and approval. Exercise label-only ownership,

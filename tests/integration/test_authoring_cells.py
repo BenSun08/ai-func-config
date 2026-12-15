@@ -1,5 +1,6 @@
 """The released knowledge must agree with the visible native authoring table."""
 
+from copy import deepcopy
 from shutil import copytree
 
 import pytest
@@ -57,11 +58,21 @@ def test_unused_decoration_does_not_reject_the_active_table(tmp_path, address):
     result.validated_snapshot()
 
 
-def _date(bundle, text):
-    with _native_sheet(bundle, "Rules") as (sheet, ns, _):
+def _date(bundle, text, *, text_format=False):
+    with _native_sheet(bundle, "Rules") as (sheet, ns, parts):
         field = _cell(sheet, "E2")
         field.set("t", "d")
         field.find(ns + "v").text = text
+        if not text_format:
+            # Keep the original @ style for the text fields. ISO dates need a calendar display.
+            styles = etree.fromstring(parts["xl/styles.xml"])
+            xfs = styles.find(ns + "cellXfs")
+            style = deepcopy(xfs[int(field.get("s"))])
+            style.set("numFmtId", "14")
+            field.set("s", str(len(xfs)))
+            xfs.append(style)
+            xfs.set("count", str(len(xfs)))
+            parts["xl/styles.xml"] = etree.tostring(styles)
 
 
 @pytest.mark.parametrize("suffix", ["NOT-CONFIRMED", "T", "  invalid", "ſ"])
@@ -95,13 +106,17 @@ def test_exactly_one_grid_per_worksheet_for_both_imports(tmp_path):
         result.validated_snapshot()
 
 
-@pytest.mark.parametrize("change", ["review", "rule", "date", "valid"])
+@pytest.mark.parametrize("change", ["review", "rule", "date", "serial", "valid"])
 def test_native_authority_rechecked_on_web_release(tmp_path, site, change):
     bundle = copytree(ANCHORS, tmp_path / "knowledge")
     if change in {"review", "rule"}:
         _merge(bundle, "Rules", "N2:O2" if change == "review" else "F2:G2")
     else:
-        _date(bundle, "2025-01-01" + ("INVALID" if change == "date" else ""))
+        _date(
+            bundle,
+            "2025-01-01" + ("INVALID" if change == "date" else ""),
+            text_format=change == "serial",
+        )
     draft = site.request(
         "POST", "/knowledge/imports", 201, key="draft", files=knowledge_files(tmp_path)
     )

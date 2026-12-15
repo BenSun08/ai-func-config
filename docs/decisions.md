@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## Earlier gate audit · Visible and representable workbook inputs — 2026-12-16
+
+Keep the scalar reader ID `xlsx-values-v2` and change the package
+policy to `xlsx-package-v7`. Run the same extra checks before both
+order and authoring imports. Earlier approval receipts stay readable
+and unchanged. A pending worker must restart on matching versions.
+
+The saved spreadsheet can hide digits through color interpolation,
+select a different theme, display a date serial or round two unequal
+numbers to a single scalar. Checking only the decoded type and
+visible endpoints missed all four cases. Verify the package parts,
+bound the intermediate colors, check the actual temporal components
+and require the decimal value to survive conversion. This is a
+conservative test with bounded work. It can flag visible decoration
+or unusual local formats. Ask the author to simplify formatting
+without editing evidence on their behalf. Use a headless office
+renderer only for synthetic verification outside the application.
+
 ## Earlier gate audit · Unassigned Mica rows and corrections — 2026-12-16
 
 An explicit Function ID and a controlled label can both identify an

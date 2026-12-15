@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Independently review EG-01 F01–04 and fix EG-06 W19–22 before the joint gate. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Recheck EG-01 F01–04 and EG-06 W19–22 independently. Joint gate pending. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -1340,6 +1340,201 @@ lint, format on 271 files and the diff check passed.
 Next obtain an independent review of the complete EG-01 range,
 recheck the workbook repairs and run the joint gate. The registered
 comparison is still pending.
+
+### EG-06 W19–22 · Reconcile rendered fields and native values
+
+2026-12-16. The [independent review](reviews/findings.md#eg-06--display-and-scalar-agreement-on-dd8cc81)
+returned CHANGES_REQUESTED on `8935b72..dd8cc81`. The new examples
+could pass through intake and approval or knowledge release. Work
+started in two separate archives of the exact reviewed commit.
+One author addressed the calendar and time controls. I handled
+graphics, theme resolution and decimal fidelity. I inspected the
+seven-file date change, resolved overlapping style and workbook
+checks and kept both groups of controls.
+
+For these local diagnostics `repo` is the main checkout. Each
+`work` directory below is a private, disposable test directory.
+The PostgreSQL tests used isolated schemas on the loopback instance.
+
+```sh
+cd "$work/eg06-w19-dev"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_graphic_visibility.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_xlsx_parts.py -k theme
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_xlsx_parts.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_precision.py
+cd "$work/eg06-w20-dev"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_date_visibility.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_format.py \
+  tests/integration/test_visible_values.py tests/integration/test_native_formulas.py \
+  tests/integration/test_number_display.py tests/integration/test_authoring_cells.py \
+  -k 'not native_authority_rechecked_on_web_release'
+```
+
+- W19 started with 16 failures and nine passes. All 25 passed with
+  four openpyxl warnings about unsupported conditional extensions.
+  The reader checks original XML including the last target range.
+- W21 had nine failures and one pass, with 33 deselected. All 43
+  package cases passed after reconciling theme identity.
+- W22 had eleven failures and 14 passes. All 25 passed including
+  conflicting authoring values which agree after rounding.
+- W20 started with 39 failures and 36 passes. The isolated author
+  rendered five formula-free synthetic workbooks, 222 rows, with
+  `soffice --headless --convert-to pdf` and inspected PDF text and
+  PNGs from `pdftoppm -r 125 -singlefile -png`. Calendar and text
+  placeholders in one section displayed 45846. A separate text
+  section retained the date. ISO date-times lost nonzero milliseconds
+  where the serial control preserved them. These observations changed
+  the General ISO and mixed-section expectations. The final date
+  controls passed 113, excluding two graphics examples. The five-file
+  regression passed 325 with five HTTP cases deselected and 14
+  openpyxl warnings. This is bounded static verification. Other
+  office versions, fonts, locales and column widths remain unmeasured.
+
+The first combined interface check had four failures, seven passes and
+59 deselections. Fix the version and the reviewer actions. It then
+passed 16 with 80 deselections. Reading the small-screen result showed
+one generic 152-character instruction for eight different defects.
+Separate their actions. All eight now take 30–46 characters. I inspected
+the wide and narrow browser captures. The second focused run passed
+14 with 82 deselections. The earlier reviewer's 28 examples then passed
+on the combined branch preview.
+
+```sh
+cd $work/eg06-w7-combined
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_UI_EVIDENCE_DIR="$work/w7-ui"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_knowledge_diagnostics.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_native_precision.py \
+  tests/integration/test_authoring_cells.py -k 'authority_rechecked or partial_date or scale or rounded_excel or run_version_separates or ink or bar or light or precision] or theme]'
+cd $work/eg06-v7-with-f
+export PYTHONPATH="$PWD/src:$PWD"
+p=$repo/.venv/bin/python
+$p -B $work/w7-brief.py
+cd $work/eg06-v7-with-f
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_UI_EVIDENCE_DIR="$work/w7-ui-new"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_knowledge_diagnostics.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_native_precision.py \
+  tests/integration/test_authoring_cells.py -k 'partial_date or scale or rounded_excel or review_target_and_original_evidence'
+cd $work/eg06-v7-with-f
+export PYTHONPATH="$PWD/src:$PWD:$work/w7-recheck-probes"
+p=$repo/.venv/bin/python
+$p -B -m pytest -p no:cacheprovider -p tests.conftest -q --tb=short -s $work/w7-recheck-probes/test_display_review.py $work/w7-recheck-probes/test_numeric_review.py $work/w7-recheck-probes/test_precision_release.py $work/w7-recheck-probes/test_theme_review.py
+```
+
+The real upgrade probes covered the previous six readers. The first
+loop passed all four v6 cases then stopped because a temporary display
+helper was absent on the v5 import path. With that path added, all 25
+older upgrades passed. Approved decisions and command receipts remained
+available. Draft and pending work could not silently adopt a different
+reader. Clean replacements completed. Invalid themes failed intake.
+
+```sh
+cd $work/eg06-v7-with-f
+export PYTHONPATH="$PWD/src:$PWD:$work/eg06-w7-red:$work/eg06-w-red-b"
+p=$repo/.venv/bin/python
+for i in 6 5 4 3 2 1; do
+ echo "v$i to v7"
+ $p -u -B $work/v$i-v7.py || exit 1
+done
+cd $work/eg06-v7-with-f
+export PYTHONPATH="$PWD/src:$PWD:$work/eg06-w7-red:$work/eg06-w-red-b:$work/w7-display-controls"
+p=$repo/.venv/bin/python
+for i in 5 4 3 2 1; do
+ echo "v$i to v7"
+ $p -u -B $work/v$i-v7.py || exit 1
+done
+cd $work/eg06-v7-with-f
+export PYTHONPATH="$PWD/src:$PWD"
+p=$repo/.venv/bin/python
+$p -Bu $work/v6-v7-knowledge.py
+```
+
+A separate knowledge upgrade ran all ten combinations of four defects
+plus a clean control, each as a draft and published snapshot. Original
+command keys returned the original receipts. Re-reading or publishing
+a questionable original under a new key returned 409
+`KNOWLEDGE_CONTENT_CONFLICT`. New imports blocked publication and
+identified the compromised field or invalid package. Both clean
+controls remained releasable.
+
+I compared the 15 changed implementation and regression files against
+the preview. On the linked prerequisite tree based on `3c92b41` I used
+these commands with offline dependencies.
+
+```sh
+set -e
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/integration/test_native_precision.py \
+  tests/integration/test_date_visibility.py \
+  tests/integration/test_graphic_visibility.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_chart_roles.py \
+  tests/integration/test_native_order_policy.py \
+  tests/browser/test_knowledge_diagnostics.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_authoring_cells.py \
+  tests/integration/test_number_display.py -q --tb=short
+PYTHONPATH="$PWD/src:$PWD:$work/eg06-w-red-b" uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest $work/eg06-w-red-b/test_read_live.py $work/eg06-w-red-b/test_chart_role.py $work/eg06-w-red-b/test_date_display.py $work/eg06-w-red-b/test_visual_controls.py $work/eg06-w-red-b/test_count_receipts.py -q -s --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts && uv run --offline --frozen busconfig knowledge compile --input tests/fixtures/anchors/knowledge --output $work/eg06-reference-v7 --publish && (cd $work/eg06-reference-v7 && shasum -a 256 -c snapshot.sha256) && for f in snapshot.json snapshot.sha256 issues.json; do cmp $work/eg06-reference-v7/$f docs/examples/mica-knowledge/$f || exit 1; done
+uv run --offline --frozen pytest tests/integration/test_native_order_markers.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_format.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_rules.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_demo.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_entity_linking.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_order_policy.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_reader_upgrade.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_worker_versions.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/browser/test_native_profiles_ui.py \
+  tests/browser/test_knowledge_diagnostics.py -q --tb=short
+```
+
+Lint, formatting on 274 files and whitespace checks passed. The
+focused run passed 452 cases with eight warnings. The related
+regression passed 649 with 13 warnings. The service and browser
+regression passed 76 with two warnings. The artifact check and
+fresh compilation ran separately after the old probe below. The
+snapshot digest verified and all three published example files
+matched byte for byte.
+
+The older disposable controls passed 30 and failed one. The old
+`bar-visible` probe expected publication whenever the bar allowed
+the value to be drawn. In the actual synthetic G6 cell the saved
+foreground was 185B78, the base fill EFF6F5 and the bar 459621.
+The ratios were 6.83 against the fill and **2.01 against the bar**.
+I preserved that failure and rendered a copy with a limited print
+range. Calc drew a short bar at the left and a readable zero on
+the right. The new 3:1 rule checks all possible paints and can
+block this particular rendering. It does not predict bar geometry.
+Two permanent release checks distinguish the original from a black
+foreground with ratio 5.64. Only the latter published. The resulting
+27 graphics tests passed with four openpyxl extension warnings.
+
+```sh
+cd "$work/bar-check"
+PYTHONPATH="$input_tree/src:$input_tree:$work/eg06-w-red-b" "$repo/.venv/bin/python" -B check.py
+soffice "-env:UserInstallation=file://$PWD/office" --headless --convert-to pdf --outdir "$PWD" "$PWD"/zero.xlsx
+pdftoppm -r 125 -singlefile -W 1030 -H 520 -png zero.pdf zero
+pdftoppm -f 2 -l 3 -r 125 -W 1030 -H 490 -png zero.pdf review
+cd "$input_tree"
+uv run --offline --frozen pytest tests/integration/test_graphic_visibility.py -q --tb=short
+```
+
+Next obtain a fresh EG-06 review, reconcile EG-01 and verify the
+combined application before registering the experiment.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

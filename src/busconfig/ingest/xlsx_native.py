@@ -14,6 +14,7 @@ from openpyxl.worksheet.cell_range import CellRange
 from openpyxl.xml.constants import ARC_STYLE, SHARED_STRINGS, SHEET_MAIN_NS
 
 from busconfig.domain.contracts import ArchiveLimits
+from busconfig.domain.serialization import parse_representable_decimal
 from busconfig.ingest.file_guard import ArchiveGuardError
 from busconfig.ingest.xlsx_styles import (
     COLOR,
@@ -276,6 +277,21 @@ class NativeMarkers:
                 return _AMBIGUOUS
             if formula_cache and value.text is None:
                 return None  # Absent formula cache, including a typed Boolean.
+            if kind == "n" and value.text:
+                # Require the numeric decoder to preserve the source before it
+                # can agree with a different DOCX value or narrow a cache.
+                raw = value.text
+                if not raw.isascii() or "_" in raw:
+                    return "invalid numeric value"
+                try:
+                    if "." in raw or "e" in raw or "E" in raw:
+                        parse_representable_decimal(raw)
+                    else:
+                        # Integer cells do not pass through a binary float.
+                        if not isfinite(int(raw)):
+                            return "invalid numeric value"
+                except (ValueError, OverflowError):
+                    return "invalid numeric value or precision"
             # The scalar decoder converts every nonzero integer to true.
             if kind == "b" and value.text not in {"0", "1"}:
                 return "invalid Boolean value"
@@ -315,8 +331,9 @@ class SheetStyles:
         # The reader decodes dates from the cell's own index only. A
         # conditional or inherited date style can still change a plain count.
         kind = cell.get("t", "n")
-        native_date = kind == "n" and int(cell.get("s", 0)) in self.markers.workbook._date_formats
-        key = display_key(kind, cell.findtext(_NS + "v"), native_date=native_date)
+        key = display_key(
+            kind, cell.findtext(_NS + "v"), self.markers.workbook, int(cell.get("s", 0))
+        )
         self.cells[r, c] = index, key
         # An identical shared run can be visible on one background and
         # vanish on another. Compare its ink at the use site.
@@ -437,10 +454,7 @@ class OrderMarkers(NativeMarkers):
             raise ValueError(_AMBIGUOUS)
         raw = cell.findtext(_NS + "v")
         kind = cell.get("t", "n")
-        if raw and kind == "n":
-            if "_" in raw or not raw.isascii() or not isfinite(float(raw)):
-                raise ValueError("invalid numeric value")
-        elif raw and kind == "d":
+        if raw and kind == "d":
             from_ISO8601(raw)
         populated = formula is not None or inline is not None or bool(raw)
         return populated, marker

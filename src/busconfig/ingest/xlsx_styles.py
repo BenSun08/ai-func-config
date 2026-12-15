@@ -3,11 +3,14 @@
 import colorsys
 import re
 from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
+from math import isclose
 
 from lxml import etree
 from openpyxl.styles.numbers import BUILTIN_FORMATS
+from openpyxl.utils.datetime import from_excel, from_ISO8601, to_excel
 from openpyxl.xml.constants import SHEET_MAIN_NS
 
 _NS = f"{{{SHEET_MAIN_NS}}}"
@@ -96,10 +99,7 @@ class WorkbookColors:
 
 
 @lru_cache(maxsize=1024)
-def _luminance(color):
-    def linear(x):
-        return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
-
+def _channels(color):
     rgb, tint = color
     channels = tuple(x / 255 for x in bytes.fromhex(rgb))
     if tint:
@@ -107,18 +107,35 @@ def _luminance(color):
         h, lightness, s = colorsys.rgb_to_hls(*channels)
         lightness += tint * (lightness if tint < 0 else 1 - lightness)
         channels = colorsys.hls_to_rgb(h, lightness, s)
+    return channels
+
+
+def _brightness(channels):
+    def linear(x):
+        return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+
     r, g, b = map(linear, channels)
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
-def color_marker(inks, background):
-    if not background or background == _UNRESOLVED_COLOR:
+@lru_cache(maxsize=1024)
+def _paper_bounds(colors):
+    # Enclose every intermediate RGB color, without evaluating thresholds.
+    # Checking only the stops misses ink hidden in the middle of a ramp.
+    channels = list(zip(*map(_channels, colors), strict=True))
+    return _brightness(map(min, channels)), _brightness(map(max, channels))
+
+
+def color_marker(inks, background, graphic=()):
+    if not background or _UNRESOLVED_COLOR in (background, *graphic):
         return COLOR
+    low, high = _paper_bounds((background, *graphic))
     for ink in inks:
-        if ink == _UNRESOLVED_COLOR or ink == background:
+        if ink == _UNRESOLVED_COLOR:
             return COLOR
         if ink:
-            a, b = _luminance(ink), _luminance(background)
+            a = _brightness(_channels(ink))
+            b = min(max(a, low), high)
             if (max(a, b) + 0.05) / (min(a, b) + 0.05) < 3:
                 return COLOR
     return None
@@ -131,7 +148,7 @@ class Display:
     marker: str | None = None
     ink: tuple[str, float] | None = None
     places: int | None = None
-    date_only: bool = False
+    temporal: tuple[str, int] | None = None  # value kind and smallest displayed unit in ms
 
 
 _PLAIN = Display()
@@ -164,6 +181,7 @@ class ConditionalStyle:
     ink: tuple[str, float] | None = None
     background: tuple[str, float] | None = None
     sections: tuple[Display, ...] | None = None
+    graphic: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,8 +209,41 @@ class _StyleRef:
 
 # Quoted, escaped and fill characters cannot separate sections or stand for text.
 _TOKEN = re.compile(r'"[^"]*"|\\.|_.|\*.|\[[^]]*\]|.', re.S)
-_DATE = re.compile(r"(?:[ymdhs /:,.-]|\[(?:h{1,2}|m{1,2}|s{1,2})\]|am/pm|a/p)+(?:0+)?@?")
+_MIXED_DATE = re.compile(r"(?:[ymdhs /:,.-]|\[(?:h{1,2}|m{1,2}|s{1,2})\]|am/pm|a/p)+0*@")
 _DECIMAL = re.compile(r"[0#]+(?:,[0#]{3})*(?:\.[0#]+)?")
+
+# A weekday cannot stand in for the day number, nor a month initial for
+# the month. Restrict minutes to the clock part, separate from months.
+_SEP = r'(?:[ ./-]|\\[ ./-]|"[ ./-]")'
+_MONTH = rf"{_SEP}m{{1,4}}{_SEP}"
+_CALENDAR = (
+    r"(?:dddd?,? )?(?:"
+    rf"(?:yyyy|yy){_MONTH}dd?"
+    rf"|dd?{_MONTH}(?:yyyy|yy)"
+    rf"|m{{1,4}}{_SEP}dd?,?{_SEP}(?:yyyy|yy)"
+    r"|(?:yyyy|yy)mmdd|(?:mmdd|ddmm)(?:yyyy|yy)"
+    r'|(?:yyyy|yy)(?:年|"年")mm?(?:月|"月")dd?(?:日|"日")'
+    r")(?: dddd?)?"
+)
+_FRACTION = r"(?:\.0{1,3})?"
+_SECONDS = rf"(?::ss?{_FRACTION})?"
+_CLOCK = rf"hh?:mm?{_SECONDS}(?: ?(?:am/pm|a/p))?"
+_ELAPSED = rf"(?:\[hh?\](?::mm?{_SECONDS})?|\[mm?\]{_SECONDS}|\[ss?\]{_FRACTION})"
+_TEMPORAL = re.compile(
+    rf"(?P<calendar>{_CALENDAR})(?: (?P<clock>{_CLOCK}))?"
+    rf"|(?P<time>{_CLOCK})|(?P<elapsed>{_ELAPSED})"
+)
+
+
+def _temporal_format(match):
+    if match["calendar"] and not match["clock"]:
+        return "calendar", 86_400_000
+    kind = "calendar" if match["calendar"] else "time" if match["time"] else "elapsed"
+    clock = match["clock"] or match["time"] or match["elapsed"]
+    if "s" in clock:
+        places = clock.partition(".")[2].count("0")
+        return kind, 10 ** (3 - places)
+    return kind, 60_000 if "m" in clock else 3_600_000
 
 
 def _number_section(body, ink, *, explicit_negative=False, zero=False):
@@ -204,10 +255,12 @@ def _number_section(body, ink, *, explicit_negative=False, zero=False):
         body = body[1:]
     if body == "general":
         return Display(ink=ink)
-    if _DATE.fullmatch(body) and re.search("[ymdhs]", body):
-        # A date section alone renders a serial as a calendar value. A
-        # copied mixed section also accepts numbers, but modifies text.
-        return Display(ink=ink, date_only="@" not in body)
+    if match := _TEMPORAL.fullmatch(body):
+        return Display(ink=ink, temporal=_temporal_format(match))
+    if _MIXED_DATE.fullmatch(body) and re.search("[ymdhs]", body):
+        # In one mixed section the serial itself is displayed. A plain
+        # number can survive, but a native date needs a calendar display.
+        return Display(ink=ink)
     if body in {"# ?/?", "# ??/??"}:
         # Standard fractions preserve integers, but can approximate decimals.
         return Display(ink=ink, places=0)
@@ -255,7 +308,7 @@ def _format_marker(code):
         body, ink, _ = parts[-1]
         if body in {"@", "general"}:
             literal = Display(ink=ink)
-        elif _DATE.fullmatch(body) and "@" in body:
+        elif _MIXED_DATE.fullmatch(body):
             literal = Display(TEXT_FORMAT)
         else:
             literal = _UNSUPPORTED
@@ -278,20 +331,70 @@ def _format_marker(code):
 _BUILTINS = {index: _format_marker(code) for index, code in BUILTIN_FORMATS.items()}
 
 
-def display_key(kind, raw, *, native_date):
+@dataclass(frozen=True, slots=True)
+class _TemporalValue:
+    kind: str
+    milliseconds: int
+    also_text: bool = False
+
+
+_INVALID_DATE = _TemporalValue("invalid", 0)
+
+
+def _temporal_key(kind, raw, workbook, index):
+    """Use the same epoch, time and elapsed-time decoding as the scalar reader."""
+    try:
+        if kind == "d":
+            value = from_ISO8601(raw)
+            serial = to_excel(value, workbook.epoch)
+            # Calc drops fractional seconds on ISO timestamps even with
+            # a millisecond display. The original scalar stays in the draft.
+            if isinstance(value, datetime) and value.microsecond:
+                return 0, 0, _INVALID_DATE
+        else:
+            serial = float(raw)
+            value = from_excel(
+                serial, workbook.epoch, timedelta=index in workbook._timedelta_formats
+            )
+            # The reader rounds to milliseconds. Only tolerate the decimal
+            # round-trip of a stored floating-point day, not hidden precision.
+            if not isclose(serial, to_excel(value, workbook.epoch), rel_tol=1e-15):
+                return 0, 0, _INVALID_DATE
+    except (ValueError, OverflowError):
+        return 0, 0, _INVALID_DATE
+    if serial < 0:
+        return 1, 0, _INVALID_DATE
+    # An ISO clock or duration without a date can render as literal text.
+    also_text = kind == "d" and not isinstance(value, date)
+    if isinstance(value, timedelta):
+        temporal = _TemporalValue("elapsed", value // timedelta(milliseconds=1), also_text)
+    else:
+        kind = "calendar" if isinstance(value, date) else "time"
+        clock = value.time() if isinstance(value, datetime) else value
+        ms = 0
+        if isinstance(clock, time):
+            ms = ((clock.hour * 60 + clock.minute) * 60 + clock.second) * 1000
+            ms += clock.microsecond // 1000
+        temporal = _TemporalValue(kind, ms, also_text)
+    return (0 if serial else 2), 0, temporal
+
+
+def display_key(kind, raw, workbook, index):
     """Classify the native number once, before the scalar reader can round it."""
     if kind in {"s", "inlineStr", "str"}:
-        return 3, 0, False
+        return 3, 0, None
+    if raw and (kind == "d" or kind == "n" and index in workbook._date_formats):
+        return _temporal_key(kind, raw, workbook, index)
     if kind not in {"n", "b"} or not raw:
-        return 0, 0, kind == "d"
+        return 0, 0, None
     try:
         value = Decimal(raw)
     except InvalidOperation:
-        return 0, 0, False  # Invalid scalar payloads have a separate diagnostic.
+        return 0, 0, None  # Invalid scalar payloads have a separate diagnostic.
     if not value.is_finite():
-        return 0, 0, False
+        return 0, 0, None
     if not value:
-        return 2, 0, native_date
+        return 2, 0, None
     sign, digits, exponent = value.as_tuple()
     # Ignore only insignificant trailing zeroes. Decimal.normalize() can
     # round the stored digits to the ambient decimal context precision.
@@ -299,25 +402,63 @@ def display_key(kind, raw, *, native_date):
         if digit or exponent >= 0:
             break
         exponent += 1
-    return sign, max(0, -exponent), native_date
+    return sign, max(0, -exponent), None
 
 
 def display_marker(style, key, runs, change=ConditionalStyle()):
-    section, places, native_date = key
-    display = (change.sections or style.sections)[section]
+    section, places, temporal = key
+    sections = change.sections or style.sections
+    display = sections[section]
+    literal = sections[3] if temporal and temporal.also_text else _PLAIN
     if display.marker:
         return display.marker
-    if display.date_only and not native_date:
-        return FORMAT
-    if display.places is not None and (native_date or display.places < places):
+    if literal.marker:
+        return literal.marker
+    if display.temporal:
+        kind, unit = display.temporal
+        if not temporal or temporal.kind != kind or temporal.milliseconds % unit:
+            return FORMAT
+    elif temporal:
+        if not temporal.also_text or display.places is not None:
+            return FORMAT
+    elif display.places is not None and display.places < places:
         return FORMAT
     paper = change.background or style.background
-    return color_marker((change.ink or style.ink, display.ink, *runs), paper)
+    # Color scales and data bars cover numbers, including serial dates.
+    graphic = change.graphic if section != 3 else ()
+    inks = (change.ink or style.ink, display.ink, literal.ink, *runs)
+    return color_marker(inks, paper, graphic)
 
 
 def struck(node):
     # Repeated strike declarations must not collapse to the last decoded flag.
     return any(mark.get("val") not in _FALSE for mark in node.iter(_NS + "strike", _X14 + "strike"))
+
+
+def _graphic_colors(node, colors):
+    """Keep a bounded set of possible paints for a single saved graphic."""
+    paints = []
+    for graphic in node.iter(
+        _NS + "dataBar", _X14 + "dataBar", _NS + "colorScale", _X14 + "colorScale"
+    ):
+        if paints:
+            return (_UNRESOLVED_COLOR,)
+        if graphic.tag == _X14 + "dataBar":
+            names = (_X14 + "fillColor", _X14 + "negativeFillColor")
+            minimum, maximum = 1, 2
+        elif graphic.tag == _NS + "dataBar":
+            names = (_NS + "color",)
+            minimum = maximum = 1
+        else:
+            names = (_NS + "color", _X14 + "color")
+            minimum, maximum = 2, 3
+        for child in graphic.iterchildren(*names):
+            if len(paints) == maximum:
+                return (_UNRESOLVED_COLOR,)
+            paints.append(colors.color(child))
+        if len(paints) < minimum:
+            return (_UNRESOLVED_COLOR,)
+    return tuple(paints)
 
 
 def differential_marker(node, colors):
@@ -340,8 +481,9 @@ def differential_marker(node, colors):
         ink = colors.color(style.find(f"{_NS}font/{_NS}color"))
         fill = style.find(_NS + "fill")
         paper = colors.background(fill, differential=True) if fill is not None else None
-    if ink or paper or sections is not None:
-        return ConditionalStyle(ink, paper, sections)
+    paints = _graphic_colors(node, colors)
+    if ink or paper or sections is not None or paints:
+        return ConditionalStyle(ink, paper, sections, paints)
     return None
 
 

@@ -20,7 +20,7 @@ from tests.integration.test_xlsx_parser import source_for
 
 
 def test_run_version_separates_order_marker_policy_from_legacy_value_identity():
-    assert jobs.execution_version().endswith("/xlsx-package-v6/xlsx-values-v2")
+    assert jobs.execution_version().endswith("/xlsx-package-v7/xlsx-values-v2")
 
 
 def test_error_typed_revision_cannot_pin_an_order_even_if_the_text_matches(tmp_path, release):
@@ -47,7 +47,15 @@ def altered_form(bundle, tmp_path, defect):
     path = tmp_path / "sample.xlsx"
     with _edit(path, bundle / "orders" / folder / f"{role}.xlsx", number) as (root, parts):
         cell = _cell(root, "B2" if role != "logic" else "B4")
-        if defect == "duplicate":
+        if defect == "theme":
+            from tests.integration.test_xlsx_parts import _move_theme
+
+            _move_theme(parts, keep_original=True)
+        elif defect == "precision":
+            from tests.integration.test_native_formulas import _write_cell
+
+            _write_cell(root, "B4", "0.10000000000000001")
+        elif defect == "duplicate":
             cell.addnext(deepcopy(cell))
             cell.find(f"{NS}is/{NS}t").text = "Unresolved control"
         elif defect == "missing-sheet":
@@ -131,7 +139,8 @@ def _deny_unreadable_source(site, info):
 
 
 @pytest.mark.parametrize(
-    "defect", ["submission", "history", "duplicate", "missing-sheet", "no-master"]
+    "defect",
+    ["submission", "history", "duplicate", "missing-sheet", "no-master", "theme", "precision"],
 )
 def test_unreadable_selection_or_ambiguous_value_cannot_advance_the_generation(
     site, native_bundle, release, tmp_path, defect
@@ -204,7 +213,7 @@ def test_obscured_source_is_retained_only_as_a_blocked_draft(
     assert site.get("/decisions/" + done["result_revision_id"])["can_approve"]
 
 
-@pytest.mark.parametrize("code", ["0,", '0"1"', "#,##0.000"])
+@pytest.mark.parametrize("code", ["0,", '0"1"', "#,##0.000", "ink", "bar", "light"])
 def test_format_number_cannot_replace_the_displayed_count_at_signature(tmp_path, site, code):
     from tests.integration.test_export_api import approve_request
     from tests.integration.test_link_policy_intake import _post
@@ -224,12 +233,17 @@ def test_format_number_cannot_replace_the_displayed_count_at_signature(tmp_path,
 
     def style(sheet):
         assert sheet["F4"].value == 2
-        sheet["F4"].number_format = code
+        if code in {"ink", "bar", "light"}:
+            from tests.integration.test_graphic_visibility import graphic
+
+            sheet.conditional_formatting.add("F4", graphic(code))
+        else:
+            sheet["F4"].number_format = code
 
     docs = [scoped_trial(tmp_path)[0], workbook(tmp_path, "switches", row, edit=style)]
     receipt = _post(site, docs, "upload", 0)
     assert _post(site, docs, "upload", 0) == receipt
-    visible = code == "#,##0.000"
+    visible = code in {"#,##0.000", "light"}
     assert site.get("/orders/TRIAL/imports/IN-1")["complete"] is visible
     run = site.post(
         "/orders/TRIAL/runs",

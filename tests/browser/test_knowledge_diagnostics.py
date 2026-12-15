@@ -20,7 +20,7 @@ ANCHORS = Path(__file__).resolve().parents[1] / "fixtures/anchors"
 def revised(kind):
     files = dict(data for _, data in knowledge_files(ANCHORS))
     manifest = json.loads(files["knowledge-inputs.json"])
-    source = manifest["attributes" if kind in {"value", "format_count"} else "experience"]
+    source = manifest["attributes" if kind in {"value", "format_count", "scale"} else "experience"]
     name = source["original_path"]
     with closing(load_workbook(BytesIO(files[name]))) as book:
         if kind == "value":
@@ -31,6 +31,18 @@ def revised(kind):
             cell = book["ConfigAttributes"]["G6"]
             assert cell.value == 0 and type(cell.value) is int
             cell.number_format = '0"1"'
+        elif kind == "scale":
+            from tests.integration.test_graphic_visibility import graphic
+
+            sheet = book["ConfigAttributes"]
+            assert sheet["G6"].value == 0
+            sheet.conditional_formatting.add("G6", graphic("ink"))
+        elif kind == "partial_date":
+            from datetime import date
+
+            cell = book["Rules"]["E2"]
+            cell.value = date(2025, 7, 8)
+            cell.number_format = "hh:mm"
         elif kind == "tint":
             cell = book["Rules"]["O2"]
             cell.font = Font(color="000000")
@@ -94,6 +106,8 @@ def cannot_release(site, draft, code="KNOWLEDGE_PUBLICATION_BLOCKED"):
         ("hidden", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!2:2", "隐藏"),
         ("format", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "显示格式"),
         ("format_count", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "ConfigAttributes!G6", "舍入"),
+        ("scale", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "ConfigAttributes!G6", "色阶"),
+        ("partial_date", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!E2", "年月日"),
         ("tint", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
         ("format_ink", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
         ("same", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
@@ -117,6 +131,9 @@ def test_review_target_and_original_evidence(site, tab, kind, code, public_code,
     assert issue["evidence_ids"] and action in issue["message"]
     if kind == "header-error":
         assert "重复坐标" in issue["message"] and "冲突值" in issue["message"]
+    if kind in {"scale", "partial_date", "format_count", "tint", "hidden", "merge"}:
+        assert len(issue["message"]) <= 76
+        assert "表头" not in issue["message"]
     assert "PRIVATE-SYNTHETIC" not in str(draft) and str(site.runner.store.root) not in str(draft)
     login(tab, site)
     path = site.url + "/app/knowledge/" + draft["import_id"]

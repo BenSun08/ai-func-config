@@ -326,6 +326,24 @@ the service behavior and added W18 using a separate rendered sample.
 See the [integrated display checks](../progress.md#eg-06-w1518--formats-rich-text-and-tints).
 These reproductions and their controls use synthetic workbooks only.
 
+### EG-06 · Display and scalar agreement on dd8cc81
+
+The independent reviewer checked `8935b72..dd8cc81`, including the
+related knowledge paths. All 127 existing controls passed. Fourteen
+of 28 new controls failed. A second author confirmed mixed-date
+rendering in independent office documents. The original clean
+reference files were unchanged. Verdict CHANGES_REQUESTED.
+
+| ID | Trigger and impact | Correction and regression |
+| --- | --- | --- |
+| W19 P1 | `ingest/xlsx_styles.py:323–345` allowed a black color scale to obscure a switch count of 2 and a delay of 0. Both approval and knowledge publication succeeded. | Check all saved scale or bar colors against the effective text, including intermediate colors and extension rules. See `test_graphic_visibility.py` and the signature controls in `test_native_order_policy.py`. |
+| W20 P1 | `ingest/xlsx_styles.py:194–210,305–315` accepted a rule date of 2025-07-08 displayed as 00:00. The service published the rule. | Check the calendar and every required time component at each effective style. Compare rendered mixed sections with separate text sections and retain both original types. See `test_date_visibility.py` and `test_authoring_cells.py`. |
+| W21 P1 | `ingest/xlsx_parts.py:30–35,118–147` omitted the theme from the inventory. The renderer used a different accent from `ingest/xlsx_styles.py:49–58`. The invisible connection and approval state still allowed signing and publication. | Bind relationship, part declaration, root and reader together. Check competing and absent themes, ordinary literal colors and later generations in `test_xlsx_parts.py` and `test_native_order_policy.py`. |
+| W22 P1 | `ingest/xlsx_native.py:438–442`, `ingest/xlsx_parser.py:299–305` and `knowledge/authoring.py:197–205` treated 0.10000000000000001 in the sheet as agreement with 0.1 in the body and published it. A clear 0.2 mismatch failed as expected. | Require exact decimal readback before accepting the native number. Exercise both discrepancy directions, caches, exponent notation, large integers and actual publication in `test_native_precision.py` and `test_knowledge_compiler.py`. |
+
+See the [author's checks](../progress.md#eg-06-w1922--reconcile-rendered-fields-and-native-values).
+A fresh review must cover the cumulative feature and the retained records.
+
 ### EG-05 · Local commands
 
 P3 FIXED_AND_VERIFIED locally after `dcc92d9`. Reproduced the three
