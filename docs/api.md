@@ -475,8 +475,8 @@ HTTP 202 means queued. An unfinished job returns 409 on download.
 A successful download checks the private file digest. The order
 history lists the latest requests. Its `current` flag also requires
 the requested validation report to remain the latest for the decision.
-T13 implements the durable request
-and read boundary. The T14 renderer and reload verifier remain planned.
+The [five-sheet renderer](export-columns.md) is available for local
+projection. Queue consumption and publication remain planned for T14.2.
 
 ### Review interface contract
 

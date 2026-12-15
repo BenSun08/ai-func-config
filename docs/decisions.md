@@ -1,5 +1,27 @@
 # Implementation decisions
 
+## T14 · Explain a single persisted decision offline — 2026-12-15
+
+A decision and its validation hashes do not contain the entire catalog
+or establish a signature. Resolve both against the configured repository,
+including its native evidence, audit event and immutable release. Compare
+the normalized selection rows to the payload before rendering. Use
+explicit kind and scope so an eligible draft never acquires a signature
+implicitly. Only a matching approval supplies the approval event.
+
+Preserve one row per catalog alternative. Put verbose definitions,
+assertions, human reviews and literal continuations in Match Evidence.
+A full native ID accompanies each short key. This costs additional rows
+but preserves lookup after filtering or sorting. Cell type is explicit.
+Excel can truncate long inputs at assignment and interpret a text value
+as a formula or error if only a number format is set.
+
+Coverage is conservative. A connected result records PASS without a
+separate applicability flag. Match the corresponding whole-order trace
+by configuration, requirement, evidence, scope and verifier. If one
+of two contributions is missing the report shows partial coverage.
+Never infer full coverage from the presence of two selected owners.
+
 ## T13 review · Keep active inputs across a knowledge change — 2026-12-15
 
 An order's initial label is useful across generations. Its initial

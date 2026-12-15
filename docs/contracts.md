@@ -975,3 +975,23 @@ Export currency also depends on the exact latest report. Function views
 include `excluded_checks`, `correctable_facts` and
 `fact_corrections_blocked`. The same source identity and condition
 policy governs the correction form and the review command.
+
+## Workbook projection
+
+`busconfig.export.workbook.render_workbook(decision, report, destination,
+*, repo=None, kind="DRAFT", scope="CURRENT") -> ExportManifest` resolves
+the exact records in the configured PostgreSQL database or the supplied
+`PostgresRepository`. The caller supplies a local Path. Export is a read
+of the revision. It never changes the order, review state or signature.
+A matching persisted report, selection rows and linked evidence are
+required. `APPROVED` additionally requires that report's signature.
+`HISTORICAL` is explicit. CURRENT cannot silently follow a new pointer
+or validation. The receipt identifies the destination by its file name,
+exact SHA-256 with prefix, decision revision ID, both business hashes
+and label. See the [column dictionary](export-columns.md).
+
+Labels, physical Boolean selections, every catalog revision and each
+source reference have separate fields. Workbook-local keys are lookup
+aids. A text status determines the disposition. An issue with an
+unresolved evidence reference blocks file creation. No workbook field
+can add a selection slot.

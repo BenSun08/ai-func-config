@@ -21,8 +21,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | VERIFIED | 288816f integrated. S08 cold lint correction verified, local integration pending. |
-| M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
+| M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
+| M3 | T14 export after T11–T13 | IN_PROGRESS | T14.1 projected five sheets. Next T14.2 reload, atomic publication and worker. |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
@@ -2141,6 +2141,60 @@ Inspected the test-only import change against the isolated fix.
 `pytest tests/unit/test_local_access.py -q` passed (1), both Ruff
 checks, format, diff check and `bash -n scripts/verify.sh` passed.
 Next integrate the verification correction, recheck main and start T14.
+
+### T13 · Final local checks and T14 handoff
+
+Fast-forwarded the verification-only correction to `48211ad`.
+On the integrated tree, `pytest tests/unit/test_local_access.py -q`
+passed (1), `ruff check .`, `ruff check --no-cache .`, formatting,
+shell syntax and `git diff --check` passed. From now on include
+uncached lint at each gate. The previous product check on `288816f`
+covers the unchanged application.
+
+Created `codex/t14-workbook-export` from that commit. Design §§13.4,
+14 and 17 require one catalog row per configuration, exact version
+and source links, and separate approval and report status. Verify
+reopened selections against persisted rows before any publication.
+
+1. T14.1 project the linked order, knowledge, selection, checks, open
+   issues, coverage and review into five sheets. Exercise conflicts,
+   unresolved owners, historical evidence and connected coverage.
+2. T14.2 reject a changed workbook or stale publication and process
+   queued requests with crash recovery. Test E32 and failures at the
+   file, lease and transaction boundaries.
+3. T14.3 exercise approval and replacement through the application,
+   inspect saved examples in a viewer and verify E33. Run the
+   cumulative review and the cross-feature M3 gate before integration.
+
+### T14.1 · Pinned five-sheet export
+
+On `codex/t14-workbook-export` from `48211ad`, the first ten real
+database cases failed on the missing export package. The initial
+workbooks then passed nine of ten. M40 exposed an incorrect UNKNOWN
+on verified connected traces. Added the inverse control removing one
+participant's trace from the pinned validation. Both failed, then
+passed after matching the joint rows in the independent report.
+Added an unparsed Chinese tail and planned, historical, false, zero
+and missing value checks. The [column dictionary](export-columns.md)
+covers all 89 fields.
+
+```bash
+pytest tests/integration/test_workbook_export.py -q --tb=short  # 13 passed in 46.65s
+pytest tests/integration/test_export_api.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/integration/test_revision_repository.py tests/unit/test_selection_contracts.py tests/unit/test_order_validation.py tests/unit/test_candidate_validation.py -q --tb=short  # 208 passed in 175.36s
+ruff check --no-cache .
+ruff format --check src synthetic evals tests scripts
+git diff --check
+```
+
+Projected 25 captured synthetic decisions with no unresolved references.
+Reopened the native cases with openpyxl. Previewed the five tables
+with the spreadsheet renderer and opened the draft in LibreOffice
+Calc. Required functions now come first. The complete sample contains
+13 revision rows, three hard failures, one selection and nine scoped
+exclusions. E19 kept ten actionable findings. No application job
+publishes this initial writer. T14.2 must verify the saved package,
+protect the destination and attach the file under the order lock.
+The final reproducible pair and viewer inspection belong to T14.3.
 
 ## Historical record through T07 implementation
 
