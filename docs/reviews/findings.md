@@ -1204,3 +1204,13 @@ and 74 manifest entries. The T14 reviewer tested unsigned controls.
 Neither reviewer claimed to restart the database or run a complete suite.
 The integrator's full regression, two-build upgrade, installed processes
 and independent downloads are recorded in [progress](../progress.md).
+
+### T14 · M3 verification after approval
+
+The [two approvals](#t14-and-m3--acceptance-of-ec9092b) cover
+the source at `ec9092b`. Both complete archive regressions have since
+finished. The final candidate passed 1315 unit/integration, 67 browser
+and 93 acceptance tests, followed by artifact reproduction. The delta
+at `af21a36` contains only progress and review evidence. No open
+blocking finding remains for T14 or M3. The plan and this gate receipt
+do not change the tested application.

@@ -22,7 +22,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
-| M3 | T14 export after T11–T13 | IN_REVIEW | ec9092b approved by both independent reviewers. Await full clean-archive regression and local integration. |
+| M3 | T14 export after T11–T13 | VERIFIED | ec9092b, 1475 checks and artifacts passed. Both reviews approved. Integrate locally and retest. |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
@@ -2805,6 +2805,45 @@ code installed.
 Next collect full gate results in the isolated source archives. Only a
 passing final application gate allows local integration. The validation
 and test authoring drafts remain separate. No held-out run has occurred.
+
+### 2026-12-15 · M3 verification before local integration
+
+T11–T14 cover persistence and migration, immutable review and approval,
+the durable workflow, API and UI, and the five-sheet exports. See
+[dual approval](reviews/findings.md#t14-and-m3--acceptance-of-ec9092b),
+the [workflow](review-demo.md) and the [column and inspection notes](export-columns.md).
+The [draft](../tests/fixtures/exports/draft.xlsx), [approved example](../tests/fixtures/exports/approved.xlsx)
+and [reload results](../tests/fixtures/exports/reload.json) use synthetic data.
+
+Ran these commands in separate clean source archives with the locked
+environment, isolated PostgreSQL 16 schemas and local Chromium.
+
+```sh
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest tests/unit tests/integration -q --tb=short && uv run --offline --frozen pytest tests/browser -q --tb=short && uv run --offline --frozen pytest tests/acceptance -q --tb=short && uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+| Git source | Unit and integration | Browser | Acceptance | Artifacts |
+|---|---|---|---|---|
+| 802126a, preceding repair | 1314 in 2777.39 s | 67 in 693.64 s | 93 in 75.96 s | PASS |
+| ec9092b, reviewed candidate | 1315 in 2330.45 s | 67 in 558.52 s | 93 in 54.14 s | PASS |
+
+Both sequences exited zero. No skipped or expected-failure cases.
+The artifact checks reproduced the M1 draft and pairs and replayed
+the three M2 captures offline. These times include overlapping test
+processes. The independently installed application and cross-version
+exercises are documented above. The only changes through `af21a36`
+since `ec9092b` are in this ledger and the review record.
+`git diff --check 48211ad..HEAD` passed.
+
+M3 used approximately 12.1 elapsed hours of focused work including
+overlapping checks, about 9.6 h from the first implementation candidates
+through review, repairs and regression. Human effort is UNKNOWN.
+Estimate 10–18 focused hours for M4. Uncertainties include the frozen
+comparison, container toolchain, restore checks and rework. The existing
+model comparison provides no adoption evidence. Shared deployment is
+outside this goal. Next fast-forward T14 locally, repeat the migration,
+export and browser checks, then start T15.1.
 
 ## Historical record through T07 implementation
 
