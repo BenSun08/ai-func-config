@@ -2356,6 +2356,42 @@ lookup, reran the first command. All 13 passed in 51.77 s.
 Next address branch reasons, clause ownership, filenames and repeated
 long notes, then regenerate both examples.
 
+### T14-R01, R05, R07 and P1 · Explain branches and residuals
+
+Before repair, all six new checks failed in 39.31 s on a copy with
+the pinned proof fix. One additional unknown-owner control failed in
+8.12 s. The repaired seven passed in 33.41 s. The subsequent 42
+workbook and queue checks passed in 335.28 s.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_workbook_explanations.py tests/unit/test_export_text.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_workbook_export.py tests/integration/test_workbook_proof.py tests/integration/test_export_api.py tests/integration/test_export_worker.py -q --tb=short
+uv run --offline --frozen python -m scripts.export_examples <new-directory>
+uv run --offline --frozen pytest tests/acceptance/test_workbook_examples.py tests/unit/test_export_text.py -q --tb=short  # 2 passed in 1.68 s
+uv run --offline --frozen pytest tests/integration/test_workbook_export.py tests/integration/test_workbook_proof.py tests/integration/test_workbook_explanations.py tests/integration/test_export_api.py tests/integration/test_export_worker.py tests/browser/test_export_flow.py -q --tb=short  # 50 passed in 326.61 s
+```
+
+The known F-TAG residual at logic!B4 [77,116) has two issue links.
+An unowned fitment has links without an invented owner. M41 keeps the
+DC.1 + SEND.1 rejection distinct from the chosen combination. For a
+60,000-character repeated line-break note in five review_reason cells,
+`physical` produced 3,334 continuation rows instead of 16,670. At 25
+copies the new row count stayed 3,334. This is a matrix measurement,
+not a maximum-size spreadsheet performance guarantee.
+
+Generated both downloads with a real worker. After filenames were
+added the signed summary spilled three rows onto a tenth page.
+Reduced only manifest padding. Regenerated in a separate archive,
+checked all seven cases again (43.86 s), compared the writer and
+test source files, and copied the verified examples. Checked the
+result and issue views, coverage, comparisons, manifest and a printed
+page with the independent renderer and Calc. PDF text checks confirmed
+the two upload names, correct banner and footer on all 18 pages.
+Direct XML acceptance verifies the file hashes, six names per file,
+source cells, signatures, labels and reopened selections.
+Next resolve the separate workflow ordering regression and reader
+upgrade, then re-review the accumulated M3 repairs.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

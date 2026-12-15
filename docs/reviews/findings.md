@@ -955,3 +955,14 @@ file. Missing validation cannot confer full support or verified coverage.
 Results now link every recorded validation row, with the validated methods
 and requirement-specific links, including the joint trace. See
 `test_workbook_proof.py` for 13 passing counterexamples and controls.
+
+### T14-R01, R05, R07 and P1 · FIXED_AND_VERIFIED
+
+Each rejected combination is explicit and linked to its participants,
+including alternatives that did win in another branch. Empty choices
+remain visible. Display-only unknowns stay out of critical differences.
+Issue keys follow a residual clause even when ownership is unknown.
+Document names retain Unicode without exposing directories. Identical
+continuations within a sheet and field share one copy. The workbook
+regression and the refreshed downloads passed, including independent
+XML and visual inspection. See the T14 progress entry for measurements.

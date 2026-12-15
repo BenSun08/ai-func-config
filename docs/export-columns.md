@@ -25,7 +25,7 @@ functions awaiting a demand decision, then exclusions. Filter by
 | `config_revision_id`, `configuration_id`, `revision`, `function_heading` | Stable revision, configuration identity, version and original function library heading. The heading supplies the grouping. |
 | `demand_state`, `demand_basis`, `demand_keys` | Required, not required or undetermined. Follow the policy, dependency or original assertion to learn why. |
 | `selected`, `selection_state`, `candidate_status`, `symbol` | Boolean selection and authoritative text. ● selected, × unselected, ? no choice for an unresolved function. Never count the symbols. A function has at most one selected row. |
-| `decision_summary`, `resolution`, `critical_differences`, `evidence_grade` | Decision basis, function conclusion, failed or unknown comparisons and quality of support. Compare all siblings in Match Evidence. |
+| `decision_summary`, `resolution`, `critical_differences`, `evidence_grade` | Decision basis, function conclusion, failed or unknown required conditions and quality of support. Compare all siblings in Match Evidence. |
 | `missing_conflicts`, `issue_keys`, `issue_ids` | Blocking findings linked to the function, compact and full references. Always inspect Open Issues for order-wide questions. |
 | `review_state`, `reviewer`, `review_reason` | Active human inputs on this function. The signature, if present, is separate in Run Manifest. |
 | `document_id`, `source_locator`, `evidence_keys` | Configuration heading in the pinned library, definition and comparison references. |
@@ -42,6 +42,12 @@ describe a supported exclusion from demand as well as a supported choice.
 `REVIEW_REQUIRED` keeps interpretation or alternatives open.
 `INSUFFICIENT_OR_CONFLICTING` flags a failed comparison, insufficient
 evidence or a conflict. No grade is a probability or approval.
+
+Display-only unknowns remain visible in Match Evidence. A selected row
+links the independently recorded checks, including connection and
+event-trace checks, alongside its candidate evidence. The absence of
+a required report row prevents complete support, even if the recorded
+eligibility flag is true.
 
 ## Match Evidence
 
@@ -68,6 +74,14 @@ with its original request hash. `INPUT_SELECTION` keeps every submitted
 or prior choice, including duplicate submissions. Neither historical
 nor planned values become current selections.
 
+For a rejected search branch, look up `REJECTED_BRANCH` using the
+participating rows' `evidence_keys`. The branch key identifies that
+occurrence in the recorded search. Read `candidate_value` for the exact
+JSON choices, `target` for affected functions and `reason` for rejection
+codes. A choice can be valid in a different combination. A branch with
+no choices uses an empty array and links from the affected family.
+These rows explain search history and do not add a current issue.
+
 ## Open Issues
 
 `issue_key` links to one full `issue_id` from the decision, validation,
@@ -87,7 +101,9 @@ and `covered_revisions` (independently supported contributions).
 `coverage_state` is VERIFIED, PARTIAL or UNKNOWN. A selected participant
 alone is insufficient. A rule can create a demand with no separate
 behavioral coverage claim. Its coverage remains UNKNOWN. Inspect
-`method`, `source_locator`, `evidence_keys` and `issue_keys`.
+`method`, `source_locator`, `evidence_keys` and `issue_keys`. A residual
+clause links its exact issues even when no function can be attributed.
+A known owner also links those issues from its configuration rows.
 
 ## Run Manifest
 
@@ -97,8 +113,10 @@ order snapshot, knowledge pin, content hashes, rule context, report,
 approval and counts. Times use UTC. The model profile, where recorded,
 is a digest over the model, execution settings, service, prompt and schema.
 A review operation without its own queued workflow has no run record.
-No model score enters the decision. Each Document section includes ID,
+No model score enters the decision. Each Document section includes
+`original_filename` (the source name without local directories), ID,
 byte digest, business revision, parser version and layout profile.
+Match files by ID and hash. Two files can have the same name.
 
 ## Literal text and continuations
 
@@ -106,7 +124,8 @@ All strings are written as text, even formula prefixes, error lookalikes
 and leading zeros. For a value ending in `… [T-0001]`, filter Match
 Evidence by `entry_kind=TEXT` and the given `record_id`. Concatenate
 `excerpt` in ascending numeric `part` order with no separator, checking
-the count against `parts`. The short preview is outside that sequence.
+the count against `parts`. Identical text in one field of the same
+sheet shares a continuation. The short preview is outside that sequence.
 Then, if the value begins with `~J~`, remove those three characters and
 decode the remaining JSON string once. This reversible representation
 preserves empty strings, XML controls, Excel escapes and literal markers.
@@ -161,7 +180,9 @@ Coverage and the entire Run Manifest. Headers repeat. A footer
 directs readers to the full electronic evidence, including source
 records and continuations. In LibreOfficeDev Calc 26.8 alpha on
 the local test host, both summaries produced nine pages. Each
-retained the label and notice. Pagination and glyphs depend on
+retained the label and notice. Both Chinese upload names appeared
+in print. The compact Run Manifest retains full values and wrapping.
+Pagination and glyphs depend on
 the viewer and fonts. The check used the Calc PDF output and an
 independent spreadsheet renderer. Excel desktop was not tested.
 

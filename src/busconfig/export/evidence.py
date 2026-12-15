@@ -67,6 +67,8 @@ class Evidence:
         self.assertions = {a.assertion_id: a for a in self.order.assertions}
         self.assessed = {}
         self.excluded = {}
+        self.rejected = defaultdict(dict)
+        self.rejected_without_choice = defaultdict(list)
         self._comparisons()
         self._order_rows()
         self._library_rows()
@@ -174,6 +176,26 @@ class Evidence:
                 verification_scope=item.verification_scope,
                 detail=literal(item.counterexample) if item.counterexample is not None else None,
                 **operands(item.operands),
+            )
+        for n, branch in enumerate(self.plan.rejected_branches, 1):
+            key = order_id("REJECTED-BRANCH", n, branch)
+            members = [choice.config_revision_id for choice in branch.choices]
+            for choice in branch.choices:
+                if self.owners.get(choice.config_revision_id) != choice.function_id:
+                    raise Conflict("UNKNOWN_EVIDENCE")
+                self.rejected[choice.config_revision_id][key] = branch
+            if not members:
+                for fid in branch.affected_functions:
+                    self.rejected_without_choice[fid].append(key)
+            self.add(
+                "REJECTED_BRANCH",
+                key,
+                members,
+                scope="REJECTED_COMBINATION",
+                target=lines(branch.affected_functions),
+                candidate_value=literal(branch.choices),
+                outcome="REJECTED",
+                reason=lines(branch.reasons),
             )
         for edge in self.plan.dependency_edges:
             self.add(

@@ -94,6 +94,9 @@ def digest(data):
 
 
 def check_native_evidence(tables):
+    files = [r["value"] for r in tables["Run Manifest"] if r["key"] == "original_filename"]
+    assert len(files) == 6 and {"合成记录 · trim.xlsx", "合成记录 · logic.xlsx"} <= set(files)
+    assert all("/" not in name and "\\" not in name for name in files)
     issues = {r["issue_key"]: r["issue_id"] for r in tables["Open Issues"]}
     assert len(issues) == len(tables["Open Issues"])
     entries = [r for r in tables["Match Evidence"] if r["evidence_key"]]

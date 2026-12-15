@@ -1008,6 +1008,14 @@ can earn COMPLETE_SUPPORTED only with all its required independent
 checks. Coverage cannot credit a participant missing one of those
 checks. A partial connected proof preserves the other participants.
 
+The evidence index preserves rejected combinations separately from open
+issues. A rejection is specific to the choices in the recorded branch.
+Residual issues follow the clause ID and its recorded owner. Each input
+and knowledge document has an `original_filename` manifest value with no
+local directories. Identical text in the same field on a sheet can use
+one continuation ID. These additions belong to the initial workbook-v1
+format before local integration.
+
 ### Reload, publish and replay
 
 The writer accepts an existing local parent directory. A successful

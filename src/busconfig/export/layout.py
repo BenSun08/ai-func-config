@@ -131,7 +131,8 @@ def _body(ws, sheet, rows):
             center = key in ("selected", "symbol", "part", "parts", "link_count", "applicable")
             _cell(ws, n, col, value, bg, color, bold, 14 if key == "symbol" else 10, center)
             depth = max(depth, wrapped(value, width))
-        ws.row_dimensions[n].height = min(400, 18 * depth + 12)
+        padding = 8 if sheet == MANIFEST else 12
+        ws.row_dimensions[n].height = min(400, 18 * depth + padding)
 
 
 def _print_area(sheet, rows):

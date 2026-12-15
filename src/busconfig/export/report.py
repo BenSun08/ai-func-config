@@ -3,6 +3,7 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import PureWindowsPath
 
 from busconfig.domain.serialization import canonical_hash
 from busconfig.export.evidence import Evidence, lines, literal, location
@@ -66,6 +67,14 @@ def _summary(status, checks, winner, questions, human, complete):
     )
 
 
+def _rejection(branch):
+    # The conflict belongs to this specific combination. A member may
+    # still be a valid winner with a different partner.
+    choices = " + ".join(c.config_revision_id for c in branch.choices)
+    affected = ", ".join(branch.affected_functions)
+    return " · ".join(filter(None, ("组合被拒", choices, affected, ", ".join(branch.reasons))))
+
+
 class Projection:
     def __init__(self, snapshot: Snapshot):
         self.snapshot = snapshot
@@ -85,6 +94,12 @@ class Projection:
         self.issue_keys = defaultdict(list)
         self.issues_for = defaultdict(list)
         self.mapping = defaultdict(set)
+        self.issue_refs = defaultdict(list)
+        for residual in self.order.residual_demands:
+            if residual.function_id in self.states:
+                self.mapping[residual.clause_id].add(residual.function_id)
+                if residual.requirement_id:
+                    self.mapping[residual.requirement_id].add(residual.function_id)
         for instance in self.order.instances:
             self.mapping[instance.instance_id].add(instance.function_id)
         for row in self.ev.rows:
@@ -128,6 +143,8 @@ class Projection:
         ):
             key = f"I-{n:03d}"
             target = item.resolution_target
+            for source in {target, *item.evidence_ids}:
+                self.issue_refs[source].append(key)
             owners = set(self.mapping[target])
             if target in self.states:
                 owners.add(target)
@@ -211,7 +228,7 @@ class Projection:
             differences = lines(
                 (c.operands.target if c.operands else c.reason or c.comparator) + " · " + c.outcome
                 for c in checked
-                if c.outcome in ("FAIL", "UNKNOWN")
+                if c.decision_role == "REQUIRED_CONDITION" and c.outcome in ("FAIL", "UNKNOWN")
             )
             grade = "REVIEW_REQUIRED"
             if status in ("FAILED_CHECK", "INCONCLUSIVE") or assessment.resolution in (
@@ -240,6 +257,15 @@ class Projection:
             reason = _summary(
                 status, checked, winner, assessment.unresolved_questions, choice, complete
             )
+            rejected = self.ev.rejected[cid]
+            if rejected and not selected:
+                detail = _rejection(next(iter(rejected.values())))
+                more = (
+                    f"另有 {len(rejected) - 1} 条组合记录，见比对证据"
+                    if len(rejected) > 1
+                    else None
+                )
+                reason = lines((reason, detail, more))
             demand, refs = self._demand(fid)
             yield dict(
                 function_id=fid,
@@ -259,7 +285,13 @@ class Projection:
                 demand_basis=demand,
                 demand_keys=self.ev.references(refs),
                 evidence_keys=self.ev.references(
-                    [cid, *(c.check_id for c in local_checks), *(c.check_id for c in validated)]
+                    [
+                        cid,
+                        *(c.check_id for c in local_checks),
+                        *(c.check_id for c in validated),
+                        *rejected,
+                        *self.ev.rejected_without_choice[fid],
+                    ]
                 ),
                 source_locator=location(
                     self.ev.blocks[definition.configuration_heading_id].locator
@@ -358,6 +390,7 @@ class Projection:
                 function_id=residual.function_id,
                 coverage_state="UNKNOWN",
                 extraction_status=residual.code,
+                issue_keys=lines(self.issue_refs[clause.clause_id]),
                 scope=clause.statement_scope,
                 evidence_keys=self.ev.references(
                     [clause.clause_id, span.block_id, *clause.assertion_ids]
@@ -462,6 +495,9 @@ class Projection:
             1,
         ):
             section = f"Document {number:02d}"
+            yield record(
+                section, "original_filename", PureWindowsPath(doc.original_path).name, doc.role
+            )
             for field in (
                 "document_id",
                 "byte_hash",

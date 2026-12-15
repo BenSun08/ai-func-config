@@ -53,7 +53,7 @@ def physical(report: Report):
     """Materialize one complete cell matrix before styles or publication."""
     tails = []
     matrices = []
-    number = 0
+    pointers = {}
     for sheet, rows in zip(SHEETS, report.tables, strict=True):
         body = []
         for record in rows:
@@ -63,10 +63,13 @@ def physical(report: Report):
             for name, _, width in sheet.fields:
                 value = record.get(name)
                 if isinstance(value, str):
+                    origin = (sheet.title, name, value)
+                    if origin in pointers:
+                        values.append(pointers[origin])
+                        continue
                     value = encode(str(value))
                     if wrapped(value, width) > 15:
-                        number += 1
-                        key = f"T-{number:04d}"
+                        key = f"T-{len(pointers) + 1:04d}"
                         parts = list(chunks(value))
                         for part, excerpt in enumerate(parts, 1):
                             tails.append(
@@ -81,6 +84,7 @@ def physical(report: Report):
                                 )
                             )
                         value = value[: int(width * 1.3)].split("\n")[0] + "… [" + key + "]"
+                        pointers[origin] = value
                 values.append(value)
             body.append(tuple(values))
         matrices.append(body)
