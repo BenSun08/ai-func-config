@@ -1,13 +1,21 @@
 {% extends 'base.html' %}
 {% from 'macros.html' import mark,raw %}
 {% set active=job.status in ('QUEUED','RUNNING') %}
+{% set historical = job.input_generation != order.input_generation or (job.result_revision_id and job.result_revision_id != order.current_revision_id) %}
 {% block badge %}{{ mark(job.status) }}{% endblock %}
 {% block content %}
+{% if historical %}
+  <p class="note"><b>历史运行</b>　此处仅显示当时的处理情况。
+    <a href="/app/orders/{{ order.order_id|part }}">当前订单</a>使用第 {{ order.input_generation }} 版资料。</p>
+{% endif %}
 <div class="columns">
 <div>
 <section class="panel" {% if active %}data-watch="/runs/{{ job.run_id|part }}" data-state="{{ job.status }}" data-stage="{{ job.stage }}" data-count="{{ job.attempts|length }}"{% endif %}>
   <div class="section-title"><h2>阶段与尝试</h2><code>{{ job.run_id|short }}</code></div>
-  {% if active %}<p>正在自动刷新。任务长时间排队时，请检查本机工作进程。</p>{% endif %}
+  {% if active %}
+    <p><span id="watch-note" aria-live="polite">正在自动刷新。任务长时间排队时，请检查本机工作进程。</span>
+      <a href="/app/runs/{{ job.run_id|part }}">手动刷新</a></p>
+  {% endif %}
   {% for stage in ('INGEST','ASSESS','PLAN','VALIDATE') %}
     <article class="step">
       <span>{{ loop.index }}</span>
@@ -45,7 +53,7 @@
     <dt>搜索受限</dt><dd>{{ job.search_limits }}</dd><dt>过期响应</dt><dd>{{ job.stale_responses }}</dd>
   </dl>
   {% if job.result_revision_id %}
-    <a class="button" href="/app/decisions/{{ job.result_revision_id|part }}">查看审核结果 {{ icon("arrow") }}</a>
+    <a class="button" href="/app/decisions/{{ job.result_revision_id|part }}">{{ '查看历史审核结果' if historical else '查看审核结果' }} {{ icon("arrow") }}</a>
   {% elif active and editor %}
     <form method="post" data-operation="cancel" data-run="{{ job.run_id }}">
       <button class="secondary danger">取消运行</button>

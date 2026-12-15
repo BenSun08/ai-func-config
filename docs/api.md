@@ -305,7 +305,9 @@ definitions, excluded configurations and checks. Use the single
 function owner in the URL for edits. A check includes `check_hash`
 and `manual_available`. The search hash and gap eligibility relate
 only to the recorded complete family. An absent packet gives no
-authority to choose an alternative.
+authority to choose an alternative. Even without a packet, the read
+projects relevant original evidence for that function. Review facts,
+choices, manual checks, gaps and demands have the same owner filter.
 
 For example, after generating review-tag send the following JSON to
 `POST /orders/TRIAL/functions/F-TAG/selection/preview`, substituting
@@ -414,3 +416,26 @@ Editing the form invalidates that recovery action. Navigating away
 loses the in-memory key. Check the order history before issuing a
 fresh command. Status notifications are transient. The verified
 order and approval records are authoritative.
+
+### Session and evidence recovery
+
+An active run displays its own input generation. When a different
+decision or newer inputs supersede the result, the page identifies
+the historical run and links to the current order. A failed read of
+active progress leaves the last known status visible. The browser
+retries transient failures with delays up to ten seconds. A rejected
+session pauses polling and offers a manual refresh.
+
+If a write loses its session, sign in with the same identity in a
+new tab. Return to the original tab and choose **恢复当前表单**.
+This only renews the session proof. Review the preserved inputs
+and submit explicitly. The old version checks still apply. The
+operation is unavailable after switching to another role. For an
+uncertain result, transient busy or timeout replies preserve the
+original confirmed command and its key.
+
+For `ONE_OF` enter one enum value or a JSON array of permitted strings.
+A range is a two-number JSON array in the indicated unit. In ordered
+sequences `[0,2.0,5,0]` differs from `[0,2,5,0]`. The browser checks
+the shape and sends the original numeric tokens. Only the service
+decides whether the answer is admissible.

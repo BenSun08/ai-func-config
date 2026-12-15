@@ -10,7 +10,7 @@
         <label>需更正的字段<select aria-label="需更正的字段" name="fact" required>
           <option value="">请选择字段</option>
           {% for f,spec in corrections %}
-            <option value="{{ f.fact_id }}" data-type="{{ spec.value_type }}" data-unit="{{ spec.unit or '' }}" data-domain="{{ (spec.domain or [])|join(' / ') }}">{{ f.property }} · {{ f.value|show(f.value_state) }}{% if duplicates[f.property]>1 %} · {{ f.subject_id|short }}{% endif %}</option>
+            <option value="{{ f.fact_id }}" data-type="{{ spec.value_type }}" data-operator="{{ spec.comparison_operator }}" data-unit="{{ spec.unit or '' }}" data-domain="{{ (spec.domain or [])|join(' / ') }}">{{ f.property }} · {{ f.value|show(f.value_state) }}{% if duplicates[f.property]>1 %} · {{ f.subject_id|short }}{% endif %}</option>
           {% endfor %}
         </select></label>
         <label>更正值<input name="value" required aria-describedby="type-note" autocomplete="off"></label>

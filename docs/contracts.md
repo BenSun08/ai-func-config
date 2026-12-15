@@ -919,3 +919,11 @@ carry only IDs, input generation and reason. Manual verification
 requires the exact check digest, and gap confirmation the recorded
 search digest. All requests are independently authorized and checked
 at the HTTP and command boundaries. See [browser replay](review-demo.md).
+
+A function detail without an assessment uses the same evidence
+projection as an assessed function. Review entries in the view are
+restricted to the requested function. The underlying proof is unchanged.
+Browser fact answers preserve JSON numeric types and integer precision
+on the wire, including array items. They use the comparison operator
+for ranges and sets of permitted values. See [session and evidence
+recovery](api.md#session-and-evidence-recovery).

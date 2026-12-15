@@ -3,9 +3,11 @@
 from fastapi import APIRouter, Request
 
 from busconfig.api.boundary import FunctionSegment, PublicId
+from busconfig.domain.contracts import Function
 from busconfig.domain.serialization import canonical_hash
 from busconfig.persistence.artifacts import load_artifacts
 from busconfig.persistence.records import Missing
+from busconfig.retrieval.evidence import build_order_evidence
 from busconfig.review.clarifications import can_confirm_gap
 from busconfig.validation.candidate import may_verify
 
@@ -73,7 +75,21 @@ def function_detail(a, function_id):
         raise Missing("UNKNOWN_FUNCTION")
     proof = a.evidence
     packet = proof.preparation.packets.get(function_id)
-    context = packet.context if packet else proof.order
+    context = (
+        packet.context
+        if packet
+        else build_order_evidence(proof.order, Function(function_id=function_id), a.knowledge)
+    )
+    review = proof.order.context.review
+    if review:
+        review = review.model_copy(
+            update={
+                group: tuple(
+                    item for item in getattr(review, group) if item.function_id == function_id
+                )
+                for group in ("demands", "facts", "choices", "manual", "gaps")
+            }
+        )
     instances = [x for x in context.instances if x.function_id == function_id]
     search = packet.candidates.search if packet else None
     search_hash = canonical_hash(search) if search else None
@@ -121,7 +137,7 @@ def function_detail(a, function_id):
         facts=context.facts,
         differences=_checks(packet),
         packet=packet,
-        review=proof.order.context.review,
+        review=review,
         demand_evidence=[d for d in proof.order.demand_evidence if d.function_id == function_id],
     )
 

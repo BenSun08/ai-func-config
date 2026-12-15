@@ -598,4 +598,42 @@ The first group is exercised by
 Focused results are recorded in the [ledger](../progress.md).
 
 **R01–10 · FIXED_AND_VERIFIED** in the local worker and HTTP correction.
-The independent re-review is pending.
+The independent reviewer **APPROVED** R01–10 on `d0d2337`.
+From a fresh archive, 47 consistency, evidence and function-route
+checks, 24 affected persistence, workflow and HTTP cases, the 23
+original probes with corrected expectations and seven additional
+probes passed. These 101 checks included real CLI subprocesses for
+both terminal failure paths (exit 3), equivalent uploads after
+approval, opaque IDs with Unicode and reserved characters, corrupted
+historical parent data and pending clarification recovery. A probe
+initially assumed that renaming F-TAG would keep its fixture-specific
+association. The reviewer separated path reachability from valid
+configuration selection and verified each on its own inputs.
+The documented interval between file verification and database
+commit remains. The UI changes and cumulative gate have separate
+reviews.
+
+## T13 · Independent UI inspection of b13835a
+
+Range `213afbf..b13835a`. The reviewer ran 13 passing browser,
+presentation and demo cases from an archive, then additional Chrome
+interactions over loopback HTTP and a real disposable PostgreSQL schema.
+The initial verdict was **CHANGES_REQUESTED**. Four controls passed and
+nine additional assertions failed, including separate UI and API
+results for the same decimal sequence. All eight findings below were
+confirmed on that original implementation. Locations refer to
+`src/busconfig`. Tests for the behavior are in
+`tests/browser/test_recovery.py` and `tests/browser/test_typed_answers.py`.
+
+| Finding | Reproduction and impact | Correction and verification |
+| --- | --- | --- |
+| T13-U01 P2, `ui/assets/app.js:212–229`, `ui/templates/run.html:8–10` | A single dropped poll stopped refresh permanently. Chrome still showed a cancellable queued run after completion. | Time out slow reads, retry transient failures with capped backoff, show the last read status and a manual link. Interrupt one read, drain the worker and reach the actual result. Separately expire a session, verify a visible pause and resume after login. |
+| T13-U02 P2, `ui/assets/app.js:7,44–52,97–99` | A new login left the previous form with an invalid CSRF value. Reload discarded the change reason and choice. | Explicitly recover the session only for the original local identity. Verify preserved input, key, expected decision and new preview. A different identity cannot resume and restoring a session never submits the form. |
+| T13-U03 P2, `ui/templates/base.html:45–48`, `run.html:40–48` | After upload, the previous run displayed the current generation above the older result. | Use the run generation and label historical runs and links. Exercise a new upload and a choice replacement at the same generation. |
+| T13-U04 P1, `api/views.py:75–77,119–122` | The excluded F-LEVEL on review-tag displayed all 23 order blocks, 18 facts and an F-TAG requirement. | Reuse the scoped evidence projection when no comparison was prepared. Verify the correct trim cells and signed denial, no unrelated requirement, and an undetermined function with no evidence. No candidates or additional authority are created. |
+| T13-U05 P2, `ui/assets/app.js:126–131,164–170,188–201` | A committed selection lost its response. One busy retry removed the recovery action and a fresh preview was stale. | Keep the original command and key after transient errors. After a lost reply and 503 the third submission recovers the sole committed choice or approval. |
+| T13-U06 P1, `ui/assets/inputs.js:87–99`, `app.js:101` | Chrome changed 2.0 into 2 in a sequence and produced an approved LEVEL-A.1. Direct API submission blocked approval. A large integer also lost a unit. | Preserve validated JSON tokens. Check the transmitted bytes as typed values, stored answers, eligibility and an actual approval attempt for floating-point, large-integer and matching integer sequences. |
+| T13-U07 P2, `ui/templates/answers.html:10–17`, `ui/assets/inputs.js:72–99` | ONE_OF allowed a list over HTTP. Chrome sent a string and lost the ability to record both permissible modes. | Pass the comparison operator. Verify both scalar and array answers on review-counter. A separate browser serializer test covers a synthetic numeric interval with its unit and nested values. Mica has no native interval field. |
+| T13-U08 P2, `ui/assets/app.js:14–52,164–178` | Two tabs tried to approve the same decision. The second still displayed approval readiness and a submit button after server rejection. | Show the recorded approval, disable the now-invalid action, preserve the unsent reason, and provide a link to the current order. Verify exactly one approval event. |
+
+**U01–08 · FIXED_AND_VERIFIED** locally. Independent re-review is pending.

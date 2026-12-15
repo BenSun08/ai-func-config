@@ -99,6 +99,21 @@ Use **退出** to end the session. Stop both foreground processes
 with Ctrl-C. Keep the database and store together for the next run.
 See [database setup](database.md) for stopping the local database.
 
+## Check recovery and historical views
+
+- Open a completed run, then change the decision in a second tab.
+  Reload the run. **历史运行** identifies its older result even if
+  the two decisions share an input generation. Use **当前订单** for
+  the live view. An excluded function shows its own source rows.
+- Enter a reason and lose the login session before preview. Sign in
+  again with the same identity in a separate tab. Return and use
+  **恢复当前表单**. Confirm the retained input before resubmitting.
+  The server still checks the original generation and decision.
+- If a confirmed choice or approval loses its reply, leave the form
+  unchanged and use **重试已确认的操作**. A busy response allows a
+  later retry. After an intervening approval, read the order history
+  to inspect the recorded decision and approver.
+
 ## Automated replay
 
 With the [local browser prerequisite](environment.md#local-review-application-environment)

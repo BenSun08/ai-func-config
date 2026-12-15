@@ -1,5 +1,27 @@
 # Implementation decisions
 
+## T13 review · Recover forms without changing evidence — 2026-12-15
+
+Each provisioned local role maps to one server identity. Keep unsent
+input in the current tab. After sign-in elsewhere, fetch a new session
+proof only for that same identity and wait for an explicit retry. A
+changed identity or stale revision cannot inherit a submission. If a
+future deployment adds several users per role, compare the principal
+ID instead. Avoid persistent browser storage of the evidence or tokens.
+
+A confirmed write with an uncertain reply retains its request and key
+through transient retries. Polling a run uses capped backoff and shows
+the run's own generation. An approval race ends the obsolete action.
+Always scope displayed claim and review evidence by function, even if
+no candidate packet was prepared.
+
+Browser numbers cannot represent every server integer and converting
+a parsed number back to JSON can erase a decimal point. Validate a
+single JSON value for input guidance, then carry its original tokens
+inside the request. Keep server-side type and engineering checks
+authoritative. A sequence containing 2.0 can have a different
+eligibility outcome from one containing 2.
+
 ## T13 review · Protect completed work on replay — 2026-12-15
 
 Distinguish the caller's command from limits assigned by the server.

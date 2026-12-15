@@ -1,10 +1,10 @@
-import { InvalidInput, escapePart, submission, identifyFiles, factHelp, root } from "./inputs.js";
+import { InvalidInput, escapePart, jsonBody, submission, identifyFiles, factHelp, root } from "./inputs.js";
 
 const $ = selector => document.querySelector(selector);
 const page = document.body.dataset;
 const message = $(".notice");
 const alert = $(".feedback");
-const csrf = $('meta[name="csrf"]')?.content;
+let csrf = $('meta[name="csrf"]')?.content;
 const keys = new WeakMap();
 let pending = false;
 let confirmation;
@@ -12,8 +12,12 @@ let retry;
 const retryButton = $("#retry-confirmed");
 
 const explanations = {
-  UNAUTHORIZED: csrf ? "登录已失效。请重新登录后读取最新版本。" : "令牌无效，请检查后重试。",
-  INVALID_CSRF: "登录会话已变更。请重新读取此页面。",
+  UNAUTHORIZED: csrf ? "登录已失效。请在新标签页登录，返回此页恢复当前表单。" : "令牌无效，请检查后重试。",
+  INVALID_CSRF: "登录会话已变更。请核对身份，再恢复当前表单。",
+  IDENTITY_CHANGED: "登录身份已变更。请在新标签页切回原身份后恢复，尚未提交任何变更。",
+  SESSION_UNAVAILABLE: "暂时无法读取登录状态。请检查连接后再恢复表单。",
+  ALREADY_APPROVED: "此版本已获批准。已保留原理由，请读取最新版本查看审批记录。",
+  REQUEST_TIMEOUT: "请求超时，请确认连接后重试。",
   INVALID_DOCUMENT: "文件检查未通过。请检查文件类型、角色、版本、表头和清单。",
   INVALID_REQUEST: "提交内容无效，请核对编号、字段类型与必填项。",
   REQUEST_TOO_LARGE: "文件或请求过大，请检查文件大小。",
@@ -47,9 +51,22 @@ function report(error) {
   message.hidden = true;
   const text = error instanceof RequestError || error instanceof InvalidInput
     ? error.message : "连接中断，暂时无法确认结果。请保持原输入重试或核对处理记录。";
-  $(".feedback span").textContent = text;
+  $(".feedback span").textContent = watch && error.code === "UNAUTHORIZED"
+    ? "登录已失效。请在新标签页登录，返回此页手动刷新。" : text;
   if ($("#latest")) $("#latest").hidden = !error.stale;
-  $("#reauth").hidden = !csrf || !["UNAUTHORIZED", "INVALID_CSRF"].includes(error.code);
+  const needLogin = csrf && ["UNAUTHORIZED", "INVALID_CSRF", "IDENTITY_CHANGED", "SESSION_UNAVAILABLE"].includes(error.code);
+  $("#reauth").hidden = !needLogin;
+  recoverButton.hidden = !needLogin || !!watch;
+  if (error.code === "ALREADY_APPROVED") {
+    $("#latest").hidden = false;
+    const mark = $(".page-head .REVIEW_READY");
+    if (mark) {
+      mark.textContent = "已有审批记录";
+      mark.className = "status";
+    }
+    const approval = $('form[data-operation="approve"]');
+    if (approval) approval.dataset.closed = "true";
+  }
   alert.hidden = false;
   alert.focus();
 }
@@ -58,6 +75,30 @@ function status(text) {
   message.textContent = text;
   message.hidden = !text;
 }
+
+const recoverButton = $("#resume-session");
+recoverButton.addEventListener("click", async () => {
+  if (pending) return;
+  recoverButton.disabled = true;
+  try {
+    const response = await fetch("/session", {
+      credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(12000),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.csrf) throw new RequestError("UNAUTHORIZED");
+    // Each role has exactly one provisioned identity in this local version.
+    if (data.role !== page.role) throw new RequestError("IDENTITY_CHANGED");
+    csrf = data.csrf;
+    $('meta[name="csrf"]').content = csrf;
+    alert.hidden = true;
+    status("会话已恢复，表单已保留。请核对后重新提交或重试原操作。");
+    message.focus();
+  } catch (error) {
+    report(error instanceof RequestError ? error : new RequestError("SESSION_UNAVAILABLE"));
+  } finally {
+    recoverButton.disabled = false;
+  }
+});
 
 function navigate(path, notice) {
   if (notice) {
@@ -100,7 +141,7 @@ async function submit(path, payload, method = "POST", key) {
   const headers = new Headers();
   if (csrf) headers.set("X-CSRF-Token", csrf);
   if (path !== "/session") headers.set("Idempotency-Key", key);
-  const body = payload instanceof FormData ? payload : JSON.stringify(payload);
+  const body = payload instanceof FormData ? payload : jsonBody(payload);
   if (typeof body === "string") headers.set("Content-Type", "application/json");
   const response = await fetch(path, {method, headers, body, credentials: "same-origin", redirect: "error"});
   const data = await response.json();
@@ -126,20 +167,18 @@ function impact(result, reason) {
 }
 
 async function process(form, command, transaction) {
-  if (pending) return;
+  if (pending || form.dataset.closed) return;
   pending = true;
   alert.hidden = true;
-  retryButton.hidden = true;
-  retry = undefined;
   const action = form.dataset.operation;
   const modal = $("dialog[open]");
   const disabled = Array.from(document.querySelectorAll("button:enabled"));
   const wasFocused = document.activeElement;
   let leaving = false;
   try {
-    const [path, data, method = "POST"] = transaction || submission(form, command);
+    const [path, data, method = "POST", confirmedKey] = transaction || submission(form, command);
     const previous = keys.get(form);
-    const key = previous && previous.command === command ? previous.key : crypto.randomUUID();
+    const key = confirmedKey || (previous?.command === command && previous?.key) || crypto.randomUUID();
     keys.set(form, {command, key});
     disabled.forEach(control => control.disabled = true);
     // Keep a pending form intact for a retry. Never keep a token in markup or storage.
@@ -153,7 +192,7 @@ async function process(form, command, transaction) {
         $("#approval-reason").textContent = data.reason;
       }
       status("");
-      confirmation = {form, command, data: [path, data, method]};
+      confirmation = {form, command, data: [path, data, method, key]};
       const dialog = $(action === "choose" ? "#preview" : "#approval");
       dialog.showModal();
       return;
@@ -165,17 +204,22 @@ async function process(form, command, transaction) {
     leaving = true;
   } catch (error) {
     if (modal?.open) modal.close();
-    if (transaction && (!(error instanceof RequestError) ||
-        ["SERVICE_ERROR", "STORAGE_UNAVAILABLE"].includes(error.code))) {
-      retry = {form, command, transaction};
-      retryButton.hidden = false;
+    // A transport failure leaves the committed outcome unknown. A subsequent busy
+    // or expired session response must not lose the request or its original key.
+    if (transaction) {
+      const temporary = !(error instanceof RequestError) ||
+        ["SERVICE_ERROR", "STORAGE_UNAVAILABLE", "BUSY", "REQUEST_TIMEOUT"].includes(error.code);
+      const session = ["UNAUTHORIZED", "INVALID_CSRF"].includes(error.code);
+      if (temporary) retry = {form, command, transaction};
+      else if (!session && retry?.transaction === transaction) retry = undefined;
+      retryButton.hidden = !retry;
     }
     report(error);
   } finally {
     if (!leaving) {
       form.inert = false;
       form.removeAttribute("aria-busy");
-      disabled.forEach(control => control.disabled = false);
+      disabled.forEach(control => control.disabled = !!control.form?.dataset.closed);
       pending = false;
       if ($("dialog[open]")) {
         $("dialog[open] [data-confirm]").focus();
@@ -211,22 +255,42 @@ for (const dialog of document.querySelectorAll("dialog")) {
 $('input[name="workbooks"]')?.addEventListener("change", event => identifyFiles(event.target.files));
 $('select[name="fact"]')?.addEventListener("change", event => factHelp(event.target));
 
-async function refresh(watch) {
+async function refresh(watch, failures = 0) {
   const {watch: url, count, stage, state} = watch.dataset;
+  const note = $("#watch-note");
+  let delay = 1600;
   try {
-    const response = await fetch(url, {credentials: "same-origin", cache: "no-store"});
+    const response = await fetch(url, {
+      credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(12000),
+    });
     const data = await response.json();
-    if (!response.ok) throw new RequestError(data.code || "SERVICE_ERROR");
+    if (!response.ok) {
+      if (response.status >= 500 || [408, 429].includes(response.status)) {
+        throw new Error("temporary");
+      }
+      note.textContent = "自动刷新已暂停。请核对登录和运行记录后手动刷新。";
+      const cancel = $('form[data-operation="cancel"] button');
+      if (cancel) cancel.disabled = true;
+      report(new RequestError(data.code || "SERVICE_ERROR"));
+      return;
+    }
     if (!pending && (data.status !== state || data.stage !== stage || data.attempts.length !== Number(count))) {
       location.reload();
       return;
     }
-  } catch (error) {
-    report(error);
-    return;
+    failures = 0;
+    note.textContent = note.dataset.online;
+  } catch {
+    delay = Math.min(10000, 1600 * 2 ** failures);
+    failures = Math.min(failures + 1, 4);
+    note.textContent = "暂时无法更新运行状态，将自动重试。当前显示的是上次读取的结果。";
   }
-  setTimeout(() => refresh(watch), 1600);
+  setTimeout(() => refresh(watch, failures), delay);
 }
 const watch = $("[data-watch]");
-if (watch) setTimeout(() => refresh(watch), 1000);
+if (watch) {
+  const note = $("#watch-note");
+  note.dataset.online = note.textContent;
+  setTimeout(() => refresh(watch), 1000);
+}
 window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });

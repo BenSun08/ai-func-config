@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | CHANGES_REQUESTED | R01–10 locally verified. Address U01–08 in UI and typed evidence, then independent re-review and cumulative gate. |
+| M3 | T13 application after T10–T12 | IN_REVIEW | R01–10 and U01–08 fixed locally. Re-review the repairs, cumulative feature and full candidate gate before local integration. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1286,6 +1286,106 @@ is still required. The parallel inspection of the original UI
 requested changes for U01–08. Next incorporate the reproduced UI
 and typed answer repairs from an isolated local copy, review the
 cumulative feature, then run the full gate before integration.
+
+### T13 · Restart outside the source environment
+
+The native review example under `runtime/persistent-m3/ui` is the only
+input. An isolated Python 3.12.1 environment under a temporary directory
+received the wheel and runtime dependencies only. Resolving the exported
+requirements offline with `uv pip install --require-hashes` needed
+uncached registry metadata. Synchronizing directly from the frozen lock
+worked without fetching anything.
+
+```bash
+out=/private/tmp/bcfg.aE8HD1/wheel-recovered
+uv build --offline --wheel --out-dir "$out"
+UV_PROJECT_ENVIRONMENT="$out/local" uv sync --offline --frozen --no-dev --no-install-project
+uv pip install --python "$out/local/bin/python" --offline --no-deps "$out"/*.whl
+uv pip check --offline --python "$out/local/bin/python"
+PYTHONPATH="$PWD" uv run --offline --frozen python -B "$out/client.py"
+```
+
+The installed runtime loaded 14 templates and six migrations. All 33
+installed packages were compatible. The temporary client used
+`tests.postgres.isolated_schema(apply=False)` and `tests.http_cases`
+as an external driver. Each server or worker ran the installed
+interpreter with `-I` outside the checkout. A temporary bootstrap injected
+the guarded schema into `Database.from_env`. It verified that the runtime
+could not import `tests`, `synthetic` or `evals`. Files under `$out` are
+local probes. See [the walkthrough](review-demo.md) for durable inputs
+and commands.
+
+The migrated schema started empty. Four successive Uvicorn processes
+used the same private store. After release review, upload and enqueue,
+the first worker process finished INGEST. The next API rejected the
+old cookie, returned the original run on replay and showed one attempt.
+A fresh worker process drained ASSESS, PLAN and VALIDATE. Run
+`RUN-64f92616d078495b9e3736a2faf65605` reached WAITING_REVIEW, each
+stage on attempt 1. A third API previewed and applied `F-TAG = INK.2`,
+approved the child and accepted a pinned export request. The fourth
+replayed all three operations with the same keys. Two revisions, the
+same approval, one export ID and a 409 on premature download were
+confirmed. This check covers queue admission. T14 owns file publication.
+
+### T13 · Scoped function evidence, form recovery and numeric fidelity
+
+The UI review on `213afbf..b13835a` requested changes. The worker
+and HTTP repairs are in `d0d2337`. The independent [findings](reviews/findings.md)
+and the browser regressions cover U01–08. Work is on
+`codex/t13-durable-review-app` with only synthetic files. A separate
+temporary archive of `b13835a` used the current worker and API changes
+to allow isolated UI development while the earlier checks ran.
+
+With the repository interpreter, `-B -m pytest -p no:cacheprovider -q --tb=short`
+and the temporary sources first on the import path, the first recovery
+probes failed. I corrected a Playwright event waiter and a field label.
+The following subsets reproduced a wrong decimal approval, rounded
+integer, missing enum array support, unavailable approval retry and
+a stale approval action. One integer control passed. The corrected
+browser files then passed 16 tests in 167.43 s. An extra range and
+nested-number test passed separately. The Mica profile has no interval
+property, so this last test uses the shipped serializer and the Python
+validator with a synthetic field definition.
+
+```text
+tests/browser/test_recovery.py
+tests/browser/test_typed_answers.py tests/browser/test_recovery.py -k 'sequence_numbers or one_of or (lost_reply_followed and approve)'
+tests/browser/test_recovery.py -k competing_approvals
+tests/browser/test_typed_answers.py tests/browser/test_recovery.py
+tests/browser/test_typed_answers.py -k range_and_nested
+```
+
+The final working tree adds explicit status feedback and records
+[screen evidence](examples/ui/README.md). The following checks used
+the dedicated test database, per-test schemas, local HTTP and fresh
+Chrome contexts. The optional `BUSCONFIG_UI_EVIDENCE_DIR` pointed
+to a temporary private directory.
+
+```bash
+uv run --offline --frozen pytest tests/browser/test_typed_answers.py tests/browser/test_recovery.py -q --tb=short  # 17 passed
+```
+
+The 17 focused checks ran in 180.48 s, followed by the full feature
+and affected suites.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_workflow_api.py tests/integration/test_worker_advice.py tests/integration/test_auth.py tests/integration/test_http_boundary.py tests/unit/test_local_access.py tests/integration/test_http_api.py tests/integration/test_review_http.py tests/integration/test_export_api.py tests/integration/test_review_demo.py tests/unit/test_ui_values.py tests/integration/test_workflow_consistency.py tests/integration/test_workflow_evidence.py tests/unit/test_function_routes.py tests/browser -q --tb=short -s  # 142 passed
+uv run --offline --frozen pytest tests/integration/test_review_reads.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/unit/test_candidate_validation.py tests/unit/test_retrieval.py -q --tb=short  # 151 passed
+uv run --offline --frozen ruff check . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+node --check src/busconfig/ui/assets/app.js && node --check src/busconfig/ui/assets/inputs.js && uv run --offline --frozen python -c 'from busconfig.ui.routes import _TEMPLATES as t;print(len([t.get_template(x) for x in t.list_templates()]),"templates")'
+```
+
+The feature and affected suites ran in 685.91 and 143.94 s.
+The typed values reached the stored review and blocked or allowed
+actual approvals as expected. Busy retries recovered one committed
+change or approval. A new session preserved inputs and renewed CSRF
+for the same local identity only. The old decision and generation
+remained mandatory. Checks also exercised the scoped evidence and
+two forms of historical run. No skips. Ruff, format, patch, both
+JavaScript checks and all 14 template loads passed. U01–08 are
+FIXED_AND_VERIFIED locally. Next verify the exact UI correction with
+the original reviewer and independently review the full T13 range.
+Local integration and full regression are pending.
 
 ## Historical record through T07 implementation
 

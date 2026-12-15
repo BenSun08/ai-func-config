@@ -70,7 +70,7 @@ function documents(fields) {
 }
 
 export function factHelp(field) {
-  const {type, unit, domain} = field.selectedOptions[0].dataset;
+  const {type, unit, domain, operator} = field.selectedOptions[0].dataset;
   const hint = document.querySelector("#type-note");
   if (!type) {
     hint.textContent = "请选择字段以查看类型与允许值。";
@@ -80,23 +80,49 @@ export function factHelp(field) {
     BOOLEAN: "仅填 true 或 false", INTEGER: "整数", DECIMAL: "十进制数",
     STRING_ID: "原样填写文本", ENUM: "填写枚举值",
   };
-  hint.textContent = [format[type] || "填写 JSON 数组", unit && "单位 " + unit, domain]
+  const kind = operator === "ONE_OF" ? "单个枚举值或多个允许值的 JSON 数组"
+    : operator === "RANGE_WITHIN" ? "填写下限和上限组成的 JSON 数组"
+    : format[type] || "填写 JSON 数组";
+  hint.textContent = [kind, unit && "单位 " + unit, domain]
     .filter(Boolean).join(" · ");
 }
 
+// JSON.parse is used for shape checks only. Preserve numeric tokens, including
+// 2.0 and integers above 2^53, across the browser's IEEE-754 representation.
+class FactLiteral {
+  constructor(text) {
+    this.text = text;
+  }
+}
+
+export function jsonBody(payload) {
+  if (!(payload?.value instanceof FactLiteral)) return JSON.stringify(payload);
+  const {value, ...fields} = payload;
+  // The only inserted text is one complete parsed JSON value.
+  return JSON.stringify(fields).slice(0, -1) + ',"value":' + value.text + "}";
+}
+
 function typedFact(input, meta) {
-  if (!input.trim()) throw new InvalidInput("请填写实测值，空白不代表否或零。");
-  if (["STRING_ID", "ENUM"].includes(meta.type)) return input;
+  const text = input.trim();
+  if (!text) throw new InvalidInput("请填写实测值，空白不代表否或零。");
+  const many = meta.type === "ENUM" && meta.operator === "ONE_OF";
+  if (meta.type === "STRING_ID" || (meta.type === "ENUM" && !(many && text.startsWith("[")))) return input;
   const fail = () => { throw new InvalidInput("更正值与字段类型不一致，请按提示填写。"); };
   let value;
-  try { value = JSON.parse(input); } catch { return fail(); }
+  try { value = JSON.parse(text); } catch { return fail(); }
   if (meta.type === "BOOLEAN") return typeof value === "boolean" ? value : fail();
   if (["INTEGER", "DECIMAL"].includes(meta.type)) {
-    if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)) ||
-        (meta.type === "INTEGER" && !Number.isInteger(value))) return fail();
-    return meta.unit ? {value, unit: meta.unit} : value;
+    const range = meta.operator === "RANGE_WITHIN";
+    if (range) {
+      if (!Array.isArray(value) || value.length !== 2 || !value.every(Number.isFinite)) return fail();
+    } else if (!Number.isFinite(value)) return fail();
+    if (meta.type === "INTEGER" && /[.eE]/.test(text)) return fail();
+    return new FactLiteral(meta.unit
+      ? '{"value":' + text + ',"unit":' + JSON.stringify(meta.unit) + "}" : text);
   }
-  return Array.isArray(value) ? value : fail();
+  if (!Array.isArray(value)) return fail();
+  if (many && (!value.length || !value.every(item => typeof item === "string"))) return fail();
+  return new FactLiteral(text);
 }
 
 export function clarify(form, fields) {
