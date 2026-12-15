@@ -894,3 +894,45 @@ could stop before running tests. Moved the setup helper import beside
 the other local package, rechecked the single test, both cached
 and uncached lint, formatting and script syntax. Use uncached Ruff
 in `scripts/verify.sh`. No change to setup or application behavior.
+
+## T14 and M3 · Independent review of 147cc23
+
+Both reviews requested changes. T14 covered `48211ad..147cc23`,
+including all three export commits. M3 covered `ee40219..147cc23`
+across persistence, review, workflow, application and export. Both
+used isolated archives, independent probes, marked disposable
+PostgreSQL schemas, real loopback HTTP and Chrome. Reviewer regressions
+were 56 export cases plus four recovery/API cases, and 68 integration
+cases respectively. The additional probes below found gaps even
+though those existing suites passed. Positions refer to that candidate.
+
+| ID and priority | Location and independent observation | Required verification or disposition |
+| --- | --- | --- |
+| M3-I01 P2, also T14-R08 P3 | `workflow/worker.py:21–34,60–68`, `workflow/runner.py:156–187`. An expired first INGEST logged RUNNING and drain returned zero after another attempt recovered. A later claimant's status could be attributed to this process. | Read the committed record for the exact attempt. Exercise expiry, recovery, late failure, cancellation and a concurrent next step in both one-shot and drain usage. |
+| M3-I02 P2 | `api/intake.py:129–137`, `orders/native.py:119–125,276–283`, migration 002. A simulated older reader changed its registered identity but kept the same ID. The same bytes then failed import with IDENTITY_CONFLICT even for a second order. | Exercise same-order, new-order and idempotent upload after upgrade. Preserve prior receipts and history. |
+| M3-I03 P2 | `ui/templates/history.html:7–18`, `ui/assets/app.js:286–305`. Chrome cancelled downloads after correct server 409/503 but the page retained a positive label without guidance. | Test failures, session expiry, wrong response content and recovery of the same receipt and name. |
+| T14-R01 P2 | `export/report.py:40–58,209–258`. M41 omitted the rejected DC.1 + SEND.1 dependency conflict. A display-only unknown appeared critical. | Trace the rejected combination separately from current issues and distinguish required comparisons. |
+| T14-R02 P2 | `export/evidence.py:75–101,157–181`. Additional reports could cite a ghost requirement or instance, or use a check as its own evidence. | Bind each report check to a known owner and proof. Test cycles, wrong owner and failed direct and queued writes. |
+| T14-R03 P2 | `export/report.py:209–225,273–306`. A new eligible report with no checks retained COMPLETE_SUPPORTED even with UNKNOWN coverage. | Derive support from present required checks. Remove all, one local or a participant connection check. |
+| T14-R04 P1 | `export/evidence.py:133–160`, `export/report.py:305`. With the same check ID an attached report replaced true by 1. Ordinary equality retained the old Boolean value and labeled it as validation. | Require type-sensitive identity for repeated IDs. Keep prior output on disagreement. Test nested values and counterexamples. |
+| T14-R05 P2 | `export/report.py:89–108,349–364`. review-manual retained the unparsed clause, but both related issues lost the known F-TAG owner. No coverage issue keys. | Relate residual, issue and function in both directions, including a clause with unknown owner. |
+| T14-R06 P2 | `export/report.py:40–47,204–258`. M40 selected rows pointed to four of nine whole-order checks per participant and omitted the event trace method. | Check both selected owners, connections and shared coverage. |
+| T14-R07 P2 | `export/report.py:452–470`. The source ID survived upload but the Chinese file label was absent in every sheet. | Preserve the base name in the manifest and exclude local directories. |
+
+R02–04 used independently attached draft reports in PostgreSQL. The
+reviewers found no bypass of the independent approval replay and no
+late worker publication. Additional observations were the cost of
+repeated continuations (T14-P1), a possible stale eligibility hint
+after a component-only validator change (M3-I04) and growing evidence
+reads with history length (M3-I05). The last three are P3 risks or
+suggestions. Dispositions and verification follow below.
+
+### M3-I01 and T14-R08 · FIXED_AND_VERIFIED
+
+The worker now resolves the exact immutable attempt in the audit
+stream. It reports an uncommitted late return as EXPIRED even if another
+worker has since claimed a stage or finished successfully. A successful
+intermediate step reports QUEUED. Explicit cancellation remains a normal
+terminal event. Six new PostgreSQL cases covered both worker modes and
+a forced race. Five exposed incorrect logs or exit status on 147cc23.
+The repaired six and the wider 63-case regression passed.

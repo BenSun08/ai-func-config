@@ -22,7 +22,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
-| M3 | T14 export after T11–T13 | IN_REVIEW | T14.1–3 implemented. Independent feature and M3 reviews, then integration. |
+| M3 | T14 export after T11–T13 | CHANGES_REQUESTED | Review 147cc23 identified export and integration gaps. See the M3 review ledger below. |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
@@ -2265,6 +2265,53 @@ and continuation excerpts with the first two of 139 numbered parts.
 See [inspection limits](export-columns.md#screen-and-print-inspection).
 Next review the cumulative T14 change and integrated T11–T14 behavior
 against the M3 gate.
+
+### M3 review ledger · Candidate 147cc23
+
+Two independent reviewers examined fixed archives, one for
+`48211ad..147cc23` and one for `ee40219..147cc23`. Local merge
+is on hold while findings are reproduced and verified. The original
+milestone run uses an isolated `git archive` of that candidate so that
+repair work cannot change its code mid-run.
+
+- M3-I01 · Report each worker attempt's own state across lease loss,
+  cancellation and a later claim. First repair below.
+- M3-I02 · Reproduce an upgrade retaining the same native bytes.
+  Check the immutable document registry, old generation status,
+  fresh input and cross-order replay.
+- T14-R01–05 · Check rejected combinations, unknown and cyclic
+  evidence, incomplete proof, type-sensitive report identity and
+  issue links from residual clauses. Keep the open findings distinct
+  from a verified approval or an authorization to merge.
+
+As an additional installation check, `uv build --offline --wheel`,
+`uv sync --offline --frozen --no-install-project --no-dev` in a separate
+environment, `uv pip install --offline --no-deps`, `uv pip check` and
+`busconfig doctor` succeeded. Verified imports from site-packages,
+all six migrations, 14 templates, four UI assets, three prompts, 11
+export files and no gold or tests in the wheel. The external demo
+renderer initially lacked its template directory. Added `templates/`
+and `config/layouts/mica-function-library-v1.json` to the separate
+synthetic input harness. No source or gold directory was present.
+`python -B -m scripts.export_examples out` then regenerated both copies
+through the installed application and passed the same XML checks.
+
+### M3-I01 and T14-R08 · Worker lease and attempt reporting
+
+On the T14 branch after 147cc23, forced expiry before a successful or
+failed return, a new claim, cancellation and advancement to ASSESS.
+The focused run had five failures and one passing cancellation control
+in 34.54 s. The worker now reports the state transition of its own
+attempt. Exit 3 survives successful drain recovery. No stale output
+became current.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_workflow_consistency.py -q --tb=short -k worker_reports_own_attempt  # 6 passed in 45.39 s
+uv run --offline --frozen pytest tests/integration/test_workflow_consistency.py tests/integration/test_workflow_api.py tests/integration/test_worker_versions.py tests/integration/test_worker_advice.py tests/integration/test_export_worker.py -q --tb=short  # 63 passed in 605.02 s
+```
+
+Next verify the download recovery and the pinned workbook proof
+repairs independently, then the reader upgrade path and M3 review.
 
 ## Historical record through T07 implementation
 

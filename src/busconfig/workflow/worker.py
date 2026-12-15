@@ -14,8 +14,24 @@ from busconfig.persistence.records import Conflict
 from busconfig.persistence.repository import PostgresRepository
 from busconfig.settings import load_settings
 from busconfig.workflow.files import BlobStore
-from busconfig.workflow.records import ClaimFailure
+from busconfig.workflow.records import STAGES, ClaimFailure
 from busconfig.workflow.runner import Runner
+
+
+def _attempt_result(attempt, run):
+    """Another worker may already have processed later stages."""
+    if isinstance(attempt, ClaimFailure):
+        return run.status, run.error_code
+    record = next((a for a in run.attempts if a.attempt_id == attempt.attempt_id), None)
+    if record is None:
+        raise Conflict("ATTEMPT_NOT_FOUND")
+    if record.outcome in ("RUNNING", "EXPIRED"):
+        # execute returned without committing. The next claimant records
+        # EXPIRED in storage. A cancellation has its own terminal outcome.
+        return "EXPIRED", "STALE_ATTEMPT"
+    if record.outcome == "SUCCEEDED":
+        return (run.status if attempt.stage == STAGES[-1] else "QUEUED"), None
+    return record.outcome, record.error_code
 
 
 def _order_step(runner):
@@ -24,13 +40,13 @@ def _order_step(runner):
         return None
     if not isinstance(attempt, ClaimFailure):
         runner.execute(attempt)
-    status = runner.status(attempt.run_id)
+    status, error_code = _attempt_result(attempt, runner.status(attempt.run_id))
     return dict(
         run_id=attempt.run_id,
         stage=attempt.stage,
         attempt=None if isinstance(attempt, ClaimFailure) else attempt.number,
-        status=status.status,
-        error_code=status.error_code,
+        status=status,
+        error_code=error_code,
     )
 
 

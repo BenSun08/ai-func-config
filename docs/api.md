@@ -102,6 +102,11 @@ attempt number, status and a short error code. A one-shot or draining
 worker exits 3 after observing a failed stage or an operational
 failure, 2 for invalid settings and 0 for normal completion including
 an empty queue. A successful unresolved draft is normal completion.
+A step reports its own committed transition. QUEUED means this attempt
+advanced to a later stage. Another worker may have started that stage
+by the time the log appears. An expired attempt reports EXPIRED with
+`STALE_ATTEMPT` and exit code 3 even if the drain later recovers the run.
+An explicit cancellation reports CANCELLED and does not count as a failure.
 
 ### Reproduce restart and cancellation
 

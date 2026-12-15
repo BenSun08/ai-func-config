@@ -234,3 +234,71 @@ def test_rebind_does_not_displace_pending_clarification(site, release, review_bu
     retry = site.post(path, "repair", cmd)
     assert retry["input_generation"] == 2
     assert not site.get("/decisions/" + retry["decision_revision_id"])["approval_eligible"]
+
+
+@pytest.mark.parametrize(
+    "mode,interruption",
+    [
+        ("once", "expire"),
+        ("drain", "expire"),
+        ("once", "reclaim"),
+        ("once", "cancel"),
+        ("once", "failure"),
+        ("once", "advance"),
+    ],
+)
+def test_worker_reports_own_attempt(
+    site, release, review_bundle, db, monkeypatch, capsys, mode, interruption
+):
+    data = prepare(site, release, review_bundle)
+    identity = site.post("/orders/TRIAL/runs", "own", data, 202)["run_id"]
+    monkeypatch.setattr(Database, "from_env", classmethod(lambda cls: db))
+    monkeypatch.setenv("BUSCONFIG_DATA_DIR", str(site.runner.store.root))
+    monkeypatch.setenv("BUSCONFIG_MODEL_MODE", "disabled")
+    process = Runner.process
+    finish = Runner.finish
+
+    def intercept(self, attempt):
+        output = process(self, attempt)
+        if attempt.stage == "INGEST" and attempt.number == 1:
+            if interruption == "cancel":
+                site.runner.cancel(identity, "editor", "cancel")
+            elif interruption != "advance":
+                expire(db, attempt)
+                if interruption == "reclaim":
+                    assert site.runner.run_once()
+                elif interruption == "failure":
+                    raise OSError("failure after expiry")
+        return output
+
+    def advance(self, attempt, output):
+        result = finish(self, attempt, output)
+        if attempt.stage == "INGEST" and interruption == "advance":
+            assert site.runner.claim().stage == "ASSESS"
+        return result
+
+    monkeypatch.setattr(Runner, "process", intercept)
+    monkeypatch.setattr(Runner, "finish", advance)
+    code = worker.run_worker(**{mode: True})
+    log = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert log[0]["stage"] == "INGEST" and log[0]["attempt"] == 1
+    run = site.runner.status(identity)
+    if interruption == "cancel":
+        assert code == 0 and log[0]["status"] == run.status == "CANCELLED"
+        assert log[0]["error_code"] is None
+        return
+    if interruption == "advance":
+        assert run.status == "RUNNING" and run.stage == "ASSESS"
+        assert code == 0 and log[0]["status"] == "QUEUED"
+        return
+    assert run.stale_responses == 1
+    assert code == 3, log
+    assert log[0]["status"] == "EXPIRED" and log[0]["error_code"] == "STALE_ATTEMPT"
+    assert not run.attempts[0].output_hash
+    if mode == "drain":
+        assert run.status == "WAITING_REVIEW" and log[-1] == {"status": "IDLE"}
+        assert log[1]["attempt"] == 2 and log[1]["status"] == "QUEUED"
+    elif interruption == "reclaim":
+        assert run.status == "QUEUED" and run.attempts[1].outcome == "SUCCEEDED"
+    else:
+        assert run.status == "RUNNING" and run.result_revision_id is None
