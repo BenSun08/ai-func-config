@@ -114,6 +114,13 @@ together. A service restarting after a lost response should
    the root before any new action. Neither a pending validation job nor
    a replayed draft constitutes an approval.
 
+Review replay uses a read-only, repeatable-read snapshot. For each
+replacement or clear, PostgreSQL recomputes the evidence digest and the
+reader checks the parent review state against the actions so far.
+A repository can reuse up to 128 validated digest pairs. Missing proof,
+a bad digest or a broken action sequence blocks replay. Restarting the
+service discards these hints without changing the review history.
+
 Run the full database checks after following the setup above.
 
 ```bash

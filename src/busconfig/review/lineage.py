@@ -44,16 +44,16 @@ def _answer_kind(request):
     return ManualVerificationCommand
 
 
-def _apply(repo, request, active, knowledge_id):
+def _apply(repo, request, active, knowledge_id, parent_reviews):
     parent = repo.revision(request.expected_revision_id)
-    source = repo.evidence(parent.decision_revision_id)
     if (
-        canonical_json(source.order.context.review) != canonical_json(active)
-        or parent.payload.input_generation != request.expected_generation
+        parent.payload.input_generation != request.expected_generation
         or parent.payload.knowledge_snapshot_id != knowledge_id
     ):
         raise Conflict("UNVERIFIED_REVIEW")
     if request.action in {"REPLACE", "CLEAR"}:
+        if parent_reviews[parent.decision_revision_id] != canonical_hash(active):
+            raise Conflict("UNVERIFIED_REVIEW")
         cmd = _decode(
             request,
             ReplaceSelectionCommand if request.action == "REPLACE" else ClearSelectionCommand,
@@ -70,6 +70,9 @@ def _apply(repo, request, active, knowledge_id):
         state = active or ReviewState()
         retained = tuple(c for c in state.choices if c.function_id != cmd.function_id)
         return state.model_copy(update={"choices": (*retained, choice)})
+    source = repo.evidence(parent.decision_revision_id)
+    if canonical_json(source.order.context.review) != canonical_json(active):
+        raise Conflict("UNVERIFIED_REVIEW")
     knowledge = repo.knowledge(parent.payload.knowledge_snapshot_id)
     if request.action == "CLARIFY":
         order, _ = apply_answer(recorded_answer(request), source, knowledge)
@@ -110,6 +113,14 @@ def _reconstruct(repo, events, revision):
         segment.append(event)
     if not segment:
         raise Conflict("UNVERIFIED_REVIEW")
+    # Choices need the verified parent review state and the recorded
+    # selection. Clarifications and gaps still require the full proof.
+    parents = {
+        e.request.expected_revision_id for e in segment if e.request.action in {"REPLACE", "CLEAR"}
+    }
+    if None in parents:
+        raise Conflict("UNVERIFIED_REVIEW")
+    parent_reviews = repo.parent_review_hashes(parents)
     active = None
     last = None
     pending = None
@@ -118,7 +129,9 @@ def _reconstruct(repo, events, revision):
         if last and last != request.expected_revision_id:
             raise Conflict("UNVERIFIED_REVIEW")
         if request.action in {"REPLACE", "CLEAR", "CONFIRM", "CLARIFY"}:
-            active = _apply(repo, request, active, revision.payload.knowledge_snapshot_id)
+            active = _apply(
+                repo, request, active, revision.payload.knowledge_snapshot_id, parent_reviews
+            )
             if request.action == "CLARIFY":
                 pending = request.model_copy(
                     update={"action": "REVIEW", "expected_generation": event.generation}

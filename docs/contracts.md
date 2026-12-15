@@ -826,8 +826,11 @@ returns the original approval without granting current status again.
 
 `Repository.history()` opens one PostgreSQL repeatable-read,
 read-only transaction. Its reader provides `revision`, `events`,
-`snapshot`, `knowledge` and `evidence` for the lifetime of the
-context. Review replay consumes these together. The subsequent write
+`snapshot`, `knowledge`, `evidence` and `parent_review_hashes` for the
+lifetime of the context. Review replay consumes these together. The
+hash lookup checks all requested evidence records and their current
+bytes before a choice can reuse a previously validated digest. A cold
+lookup validates the complete parent record. The subsequent write
 transaction still locks the order and checks the expected pointers.
 
 ## T13.1 · Durable execution

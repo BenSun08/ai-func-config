@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## M3 review · Rechecking choice history — 2026-12-15
+
+A sequence of replacements used to reload and parse each full parent
+evidence document for every subsequent save. A service with a long
+history spent progressively more time moving and decoding the same bytes.
+
+Keep the latest 128 validated evidence digests and the digest of each
+corresponding review state per repository. Use this hint for replacement
+and clear actions only. Each replay checks every parent digest against
+its current stored bytes, loads the recorded decision and replays the
+events in a read-only repeatable-read transaction. Any miss, eviction or
+restart simply requires full decoding again. Clarifications and gaps
+continue to require the complete evidence. This leaves the audit chain
+intact. It saves transfer and decoding, while the database still hashes
+the history on each verification and the application still reads the
+events. A cache of eligibility or previous authorization would skip
+checks that depend on the current action sequence.
+
 ## M3 review · Native reader identity and re-import — 2026-12-15
 
 A digest names the workbook bytes. The reader and layout determine

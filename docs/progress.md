@@ -2504,6 +2504,32 @@ both messages for the limit, zero selections and no approval. The
 queued download matched the pinned digest. Next finish M3-I05 and
 request independent verification of the cumulative candidate.
 
+### M3-I05 · Recheck immutable parents without repeated decoding
+
+The regression on 86131a8 failed after eight alternating F-TAG choices
+(20.64 s). The same test passed in 20.11 s with the bounded repository
+digest cache. The criterion is the count of full evidence loads. See
+[the decision](decisions.md) for the remaining database work.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_review_reads.py -q --tb=short -k choice_history -s
+uv run --offline --frozen pytest tests/integration/test_review_reads.py -q --tb=short  # 4 passed in 49.88 s
+uv run --offline --frozen pytest tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_preconditions.py tests/integration/test_review_approval.py tests/integration/test_review_http.py tests/integration/test_workflow_consistency.py tests/integration/test_export_worker.py -q --tb=short  # 105 passed in 948.51 s
+uv run --offline --frozen pytest tests/integration/test_review_reads.py -q --tb=short  # 4 passed in 50.64 s
+uv run --offline --frozen pytest tests/browser/test_review_flow.py tests/browser/test_review_eligibility.py tests/browser/test_knowledge_history.py tests/browser/test_export_flow.py -q --tb=short  # 13 passed in 199.05 s
+uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+The focused and 105-case regression suites ran in an isolated copy.
+Matched the three implementation files and the regression byte for byte
+before repeating the focused check and Chrome on the combined checkout.
+The prior M1 and M2 artifacts reproduced. An import scan of 109 modules
+confirmed no evaluation imports in runtime code and no model or planner
+imports in the domain and validation packages. The scan of 293 local
+file links and 147 internal section links found no broken target.
+Next request T14 and M3 integration reviews at the same SHA and rerun
+the M3 gate before any merge.
+
 ## Historical record through T07 implementation
 
 ## T07.1–T07.3 — Evidence retrieval and candidate enumeration

@@ -1,7 +1,7 @@
 """Bounded read sessions. Writers serialize only on the affected order."""
 
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
 from psycopg import IsolationLevel
@@ -12,7 +12,7 @@ from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
 from busconfig.persistence import approvals, catalog
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.evidence import RevisionEvidence
-from busconfig.persistence.history import History
+from busconfig.persistence.history import History, ReviewDigests
 from busconfig.persistence.migrate import Database
 from busconfig.persistence.records import Conflict, Event, Mutation, OrderState
 
@@ -50,6 +50,9 @@ class Repository(Protocol):
 @dataclass(frozen=True)
 class PostgresRepository:
     db: Database
+    _reviews: ReviewDigests = field(
+        default_factory=ReviewDigests, init=False, repr=False, compare=False
+    )
 
     def install(self, release):
         return catalog.install(self.db, release)
@@ -59,7 +62,7 @@ class PostgresRepository:
         with self.db.connect() as connection:
             connection.read_only = True
             connection.isolation_level = IsolationLevel.REPEATABLE_READ
-            yield History(connection)
+            yield History(connection, self._reviews)
 
     def knowledge(self, snapshot_id):
         with self.history() as history:

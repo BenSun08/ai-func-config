@@ -1032,3 +1032,17 @@ cases in `test_export_limits.py` include four controls that still reject
 changed code, scope, evidence or target and preserve the original file.
 An additional native HTTP run confirmed both exports retain the empty
 selection and the two explanations without approval.
+
+### M3-I05 · P3 · FIXED_AND_VERIFIED
+
+At 147cc23, `review/lineage.py` decoded the complete immutable evidence
+for every prior choice each time a reviewer saved. With eight saves
+there were 36 full parent reads, then eight more on a standalone replay.
+A repository now retains bounded proof and review digest pairs.
+`persistence/history.py` checks the bytes in PostgreSQL each time,
+including when a validated review digest is already available. The
+same eight saves require eight full reads. A warm replay needs no more
+full reads, a cold repository needs eight. Missing proof, differing
+bytes, a missing action and a mismatched final proof all failed closed.
+Recurring event reads, decision checks and database hashing still scale
+with history length. This measurement counts full proof loads only.
