@@ -78,7 +78,9 @@ def _stage(root, bundle, name, knowledge):
     return runtime_hash(root / "busconfig")
 
 
-def capture(bundle, name, policy, *, limit, trace=None, knowledge=None, audit=True):
+def capture(bundle, name, policy, *, limit, trace=None, knowledge=None, audit=True, advice=False):
+    if advice and (policy != "function" or audit or knowledge is not None):
+        raise ValueError("Limit the separate model comparison to the original function path")
     if not re.fullmatch("[a-zA-Z0-9-]{1,32}", name) or policy not in {
         "row",
         "function",
@@ -110,7 +112,7 @@ def capture(bundle, name, policy, *, limit, trace=None, knowledge=None, audit=Tr
             "TMPDIR": str(root),
             "PATH": os.defpath,
             "TZ": "UTC",
-            "BUSCONFIG_MODEL_MODE": "disabled",
+            "BUSCONFIG_MODEL_MODE": "http" if advice else "disabled",
         }
         start = perf_counter_ns()
         reply = subprocess.run(
@@ -123,7 +125,7 @@ def capture(bundle, name, policy, *, limit, trace=None, knowledge=None, audit=Tr
                 name,
                 policy,
                 str(limit),
-                "audit" if audit else "run",
+                "advice" if advice else "audit" if audit else "run",
             ],
             cwd=root,
             env=env,

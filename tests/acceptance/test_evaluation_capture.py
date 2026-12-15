@@ -77,3 +77,30 @@ def test_unexpected_input_is_not_passed_to_worker(bundle, tmp_path):
         capture(bundle, "../knowledge", "function", limit=20)
     with pytest.raises(ValueError):
         capture(bundle, "M32-r1", "fixed", limit=20, trace=b"{}")
+
+
+def test_separate_advice_arm_has_no_effect_without_an_applicable_packet(bundle):
+    from evals.runners.advisory import verify_pair
+
+    name = "M33-r1"
+    baseline = capture(bundle, name, "function", limit=1, audit=False)
+    assisted = capture(bundle, name, "function", limit=1, audit=False, advice=True)
+    pair = verify_pair(baseline, assisted)
+    assert pair["status"] == "NO_COMPARISON"
+    assert pair["usage"]["calls"] == 0
+    assert not pair["changed"]
+    assert pair["packet"] is None
+    with pytest.raises(ValueError):
+        verify_pair(baseline, dict(assisted, decision_hash="sha256:" + "0" * 64))
+    assisted["advice"]["usage"]["calls"] = 1
+    with pytest.raises(ValueError):
+        verify_pair(baseline, assisted)
+    with pytest.raises(ValueError):
+        capture(bundle, name, "hybrid", limit=1, advice=True)
+
+
+def test_disabled_and_live_profiles_are_disjoint():
+    from evals.runners.advisory import validate_usage
+
+    with pytest.raises(ValueError):
+        validate_usage(dict(mode="fake", calls=1), None)

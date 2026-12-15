@@ -72,6 +72,8 @@ def _source_rows(order, preparation):
             text=canonical_hash(base),
             length=len(base),
             spans=len(clauses),
+            clause_ids=canonical_hash([c.clause_id for c in clauses]),
+            clause_hash=canonical_hash(clauses),
             last=canonical_hash(clauses[-1].raw_text),
         )
     joins = sorted(
@@ -110,6 +112,21 @@ def _source_rows(order, preparation):
     return dict(
         evidence=evidence,
         coverage=coverage,
+        query_rows=sorted(
+            {
+                index.row_ids[c.clause_id]
+                for c in order.clauses
+                if (
+                    c.statement_scope == "CURRENT_ORDER"
+                    and c.raw_text.strip()
+                    and c.disposition != "IRRELEVANT"
+                )
+                or (
+                    c.statement_scope is None
+                    and any(d.clause_id == c.clause_id for d in order.residual_demands)
+                )
+            }
+        ),
         joins=joins,
         lineages=origin,
         fact_inputs=facts,
@@ -160,6 +177,8 @@ def _decisions(plan, report, preparation, trace):
                         method=c.effective_method,
                         role=c.decision_role,
                         result=c.outcome,
+                        applicable=c.applicable,
+                        proven_failure=c.proven_failure,
                         field=c.operands.target if c.operands else c.reason,
                         proof=canonical_hash(c),
                     )
@@ -254,7 +273,41 @@ def _marginal(order, knowledge, plan, report):
     return result
 
 
-def run(name, policy, limit, audit):
+def _optional_comparison(packet):
+    # Match the bounded single-comparison worker setting. The ModelClient
+    # records attempted, rejected and sent requests separately.
+    from busconfig.models.client import ModelClient, ModelFailure
+    from busconfig.models.compare import compare_with_model
+    from busconfig.models.endpoint import SERVED
+    from busconfig.settings import Settings
+    from busconfig.workflow.advice import bounded, pin
+
+    settings = bounded(
+        Settings(model_mode="http", model_name=SERVED, model_base_url="http://127.0.0.1:18193/v1")
+    )
+    client = ModelClient(settings)
+    status = "NO_COMPARISON"
+    comparison = None
+    start = perf_counter_ns()
+    if packet:
+        try:
+            comparison = compare_with_model(packet, client)
+            status = "VALID_PROPOSAL"
+        except ModelFailure as exc:
+            status = exc.code
+    return dict(
+        profile=pin(settings),
+        status=status,
+        proposal=canonical_hash(comparison) if comparison else None,
+        suggestion=[comparison.candidate_config_revision_id, comparison.recommendation]
+        if comparison
+        else None,
+        elapsed_ns=perf_counter_ns() - start,
+        usage=client.report(),
+    )
+
+
+def run(name, policy, limit, action):
     start = perf_counter_ns()
     assets = Path("inputs")
     folder = assets / "orders" / name
@@ -315,6 +368,12 @@ def run(name, policy, limit, audit):
         files={f.name: sha256(f.read_bytes()).hexdigest() for f in folder.iterdir()},
         pool=prep.candidate_pool,
         missing=missing,
+        knowledge_files={f.name: sha256(f.read_bytes()).hexdigest() for f in library.iterdir()},
+        families={
+            k: sorted(p.candidates.search.searched_revision_ids) for k, p in prep.packets.items()
+        },
+        preparation_complete=prep.completeness.complete,
+        search_complete=plan.search.complete,
         observed=observed,
         targets={i.issue_id: [i.code, i.resolution_target] for i in report.issues},
         components=dict(
@@ -334,6 +393,9 @@ def run(name, policy, limit, audit):
             elapsed_ns=done - before,
             row_queries=len(trace.queries),
             zero_hits=sum(not q.hits for q in trace.queries),
+            truncated_queries=sum(not q.search.complete for q in trace.queries),
+            unique_hits=len(trace.raw_revision_ids),
+            unique_expanded=len(trace.expanded_revision_ids),
             candidate_checks=len(checks),
             unique_definitions=len(observed["checked"]),
             nodes=plan.search.nodes_visited,
@@ -351,7 +413,15 @@ def run(name, policy, limit, audit):
             human_corrections=None,
         ),
     )
-    if policy == "function" and audit:
+    packet = next(
+        (p for _, p in sorted(prep.packets.items()) if p.assessments and p.context.requirements),
+        None,
+    )
+    result["advisory_packet"] = canonical_hash(packet) if packet else None
+    if policy == "function" and action == "advice":
+        result["advice"] = _optional_comparison(packet)
+        draft.check_binding()
+    if policy == "function" and action == "audit":
         result.update(
             normalization=_normalization(folder, knowledge, order),
             order_check=_marginal(order, knowledge, plan, report),
@@ -361,4 +431,4 @@ def run(name, policy, limit, audit):
 
 if __name__ == "__main__":
     case, arm, k, action = sys.argv[1:]
-    sys.stdout.buffer.write(canonical_json(run(case, arm, int(k), action == "audit")))
+    sys.stdout.buffer.write(canonical_json(run(case, arm, int(k), action)))

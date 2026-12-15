@@ -1,5 +1,24 @@
 # Implementation decisions
 
+## T15.2 · Compare discovery separately from decision quality — 2026-12-15
+
+Use the [paired protocol](evaluation-protocol.md) and independent
+native readback. Row hits can reveal the correct family while omitting
+the only acceptable revision. A second comparison freezes those hits
+including duplicates and empty queries. Rescoring stays in the evaluator.
+A checked replay can expose a failed reset or incomplete pool without
+creating an approvable revision. Record a match against the whole choice
+map separately from full-order correctness, which also requires demand,
+scope, reasons, completeness and readiness.
+
+Disable the model during acquisition. Compare the optional single-packet
+worker profile separately on development and validation only. A wall-clock
+measurement of that client cannot stand in for human effort. Missing
+human measurements prevent adoption of a different discovery default.
+Keep the release policy separate from the blind case runner and preserve
+all original captures. Subsequent requests verify sealed measurements.
+No test pair is available for tuning.
+
 ## T15.1 · Freeze the unit appropriate to each question — 2026-12-15
 
 A database race, an export overwrite and a Boolean counterexample cannot

@@ -1,0 +1,197 @@
+"""Replay one optional local comparison per order after deterministic acquisition."""
+
+import argparse
+import gzip
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from busconfig.models.client import ModelClient
+from busconfig.models.compare import COMPARE
+from busconfig.models.endpoint import SERVED
+from busconfig.settings import Settings
+from busconfig.workflow.advice import bounded, pin
+from evals.runners.acquire import capture
+from evals.runners.comparison import checksum, equal, key, require
+from evals.runners.freeze import materialize
+from evals.runners.model_results import _sequence
+from evals.runners.references import read_json
+from evals.runners.study import REPORTS, _pretty, _write, archive_pin, git_head, software, verify
+
+SPLITS = ("development", "validation")
+SETTINGS = bounded(
+    Settings(model_mode="http", model_name=SERVED, model_base_url="http://127.0.0.1:18193/v1")
+)
+CLOCKS = {"process_ns", "input_ns", "elapsed_ns"}
+
+
+def validate_usage(usage, packet, *, elapsed_ns=0, identities=None):
+    require(usage.get("mode") == "http", "Expected the loopback profile")
+    expected = ModelClient(SETTINGS).report()
+    events = usage["attempts"]
+    require(len(events) <= int(packet is not None), "Unexpected model attempt")
+    row = dict(
+        telemetry=usage,
+        mode="http",
+        stage="compare",
+        baseline_ms=0,
+        wall_ms=elapsed_ns / 1e6,
+        validity="INVALID",
+    )
+    _sequence(row, SETTINGS, set() if identities is None else identities)
+    for event in events:
+        require(type(event["sent"]) is bool and event["elapsed_ms"] >= 0, "Invalid attempt")
+        for k, value in dict(
+            contract=COMPARE.name,
+            prompt_hash=key(COMPARE.prompt),
+            schema_hash=key(COMPARE.output.model_json_schema()),
+            packet_hash=packet,
+            model_revision=expected["model_revision"],
+            reserved_output=SETTINGS.model_output_reserve,
+            trigger="INITIAL",
+        ).items():
+            equal(event[k], value, "Changed model or evidence")
+        expected.update(
+            attempts=events, elapsed_ms=event["elapsed_ms"], blocked=int(not event["sent"])
+        )
+        if event["sent"]:
+            tokens = event["local_input"]
+            reserved = tokens + event["reserved_output"]
+            expected.update(
+                calls=1,
+                peak_input=tokens,
+                peak_request=reserved,
+                input_tokens=tokens,
+                charged_tokens=reserved,
+                provider_input=event["provider_input"],
+                provider_output=event["provider_output"],
+            )
+    equal(usage, expected, "Model telemetry mismatch")
+
+
+def business(record):
+    return {
+        **{k: v for k, v in record.items() if k not in {"advice", "usage"}},
+        "usage": {k: v for k, v in record["usage"].items() if k not in CLOCKS},
+    }
+
+
+def verify_pair(baseline, assisted, identities=None):
+    require("advice" not in baseline and baseline["policy"] == "function", "Not a baseline")
+    equal(business(baseline), business(assisted), "Advice changed deterministic output")
+    packet = baseline["advisory_packet"]
+    model = assisted["advice"]
+    equal(model["profile"], pin(SETTINGS), "Profile drift")
+    require(type(model["elapsed_ns"]) is int and model["elapsed_ns"] >= 0, "Advice timing")
+    validate_usage(model["usage"], packet, elapsed_ns=model["elapsed_ns"], identities=identities)
+    attempts = model["usage"]["attempts"]
+    status = model["status"]
+    if attempts:
+        equal(status, attempts[0]["status"], "Model result disagrees with transport")
+    elif packet is None:
+        equal(status, "NO_COMPARISON", "No applicable packet")
+    else:
+        require(status in {"INCOMPLETE_COMPARISON", "UNVERIFIED_COMPARISON"}, "Dropped attempt")
+    if status == "VALID_PROPOSAL":
+        require(
+            checksum(model["proposal"])
+            and model["suggestion"][0] in baseline["observed"]["checked"]
+            and model["suggestion"][1] in {"SUPPORT", "REJECT", "REVIEW"},
+            "Unsupported proposal",
+        )
+    else:
+        require(model["proposal"] is None and model["suggestion"] is None, "Unverified advice")
+    return dict(
+        packet=packet,
+        changed=False,
+        business=key(business(baseline)),
+        baseline_ns=baseline["usage"]["process_ns"],
+        assisted_ns=assisted["usage"]["process_ns"],
+        **model,
+    )
+
+
+def _total(pairs):
+    uses = [p["usage"] for p in pairs.values()]
+    sent = [a for u in uses for a in u["attempts"] if a["sent"]]
+    confirmed = [a for a in sent if a["provider_input"] and a["provider_output"]]
+    return dict(
+        orders=len(pairs),
+        calls=len(sent),
+        confirmed=len(confirmed),
+        valid=sum(p["status"] == "VALID_PROPOSAL" for p in pairs.values()),
+        changed=sum(p["changed"] for p in pairs.values()),
+        no_packet=sum(p["status"] == "NO_COMPARISON" for p in pairs.values()),
+        blocked=sum(u["blocked"] for u in uses),
+        input_tokens=sum(u["input_tokens"] for u in uses),
+        provider_in_observed=sum(a["provider_input"] or 0 for a in sent),
+        provider_out_observed=sum(a["provider_output"] or 0 for a in sent),
+        unknown_usage=sum(
+            a["provider_input"] is None or a["provider_output"] is None for a in sent
+        ),
+        splits=sum(u["splits"] for u in uses),
+        peak_request=max((u["peak_request"] for u in uses), default=0),
+        model_ns=sum(p["elapsed_ns"] for p in pairs.values()),
+        service_cost=0,
+    )
+
+
+def _baseline(split, name):
+    with gzip.open(REPORTS / split / (name + ".json.gz"), "rb") as raw:
+        return read_json(raw.read())["function"]
+
+
+def audit(document, pins, *, revision):
+    equal(document["software"], revision, "Wrong model capture build")
+    equal(document["inputs"], pins, "Mismatched deterministic comparisons")
+    seen = set()
+    results = {}
+    for split in SPLITS:
+        measured = document["observations"][split]
+        rows = read_json((REPORTS / split / "manifest.json").read_bytes())["orders"]
+        require(set(measured) == set(rows), "Incomplete model run")
+        pairs = {name: verify_pair(_baseline(split, name), measured[name], seen) for name in rows}
+        totals = _total(pairs)
+        require(totals["confirmed"] > 0, "No measured inference on " + split)
+        results[split] = dict(totals=totals, pairs=pairs)
+    return results
+
+
+def run(out):
+    pins = {split: archive_pin(split) for split in SPLITS}
+    revision = software(git_head())
+    for split in SPLITS:
+        previous = REPORTS / split
+        verify(previous, split, expected_digest=pins[split])
+        source = read_json((previous / "manifest.json").read_bytes())["software"]
+        equal(
+            {k: v for k, v in source.items() if k != "commit"},
+            {k: v for k, v in revision.items() if k != "commit"},
+            "Source drift",
+        )
+    out.mkdir(exist_ok=False, parents=True)
+    data = dict(software=revision, inputs=pins, observations={})
+    for split in SPLITS:
+        results = data["observations"][split] = {}
+        with TemporaryDirectory() as temp:
+            native = Path(temp) / "native"
+            materialize(split, native)
+            orders = read_json((REPORTS / split / "manifest.json").read_bytes())["orders"]
+            for name, case in orders.items():
+                print(split, name, flush=True)
+                try:
+                    results[name] = capture(
+                        native, name, "function", limit=case["pins"]["k"], audit=False, advice=True
+                    )
+                except Exception as ex:
+                    results[name] = dict(error=type(ex).__name__)
+    _write(out / "observations.json.gz", gzip.compress(_pretty(data), mtime=0))
+    summary = audit(data, pins, revision=revision)
+    _write(out / "summary.json", _pretty(summary))
+    for split, report in summary.items():
+        print(split, report["totals"])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", required=True, type=Path)
+    run(parser.parse_args().output)

@@ -517,9 +517,17 @@ def run_smoke(bundle, knowledge, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--split", choices=("dev", "development"), default="dev")
-    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument(
+        "--split", choices=("dev", "development", "study-dev", "validation"), default="dev"
+    )
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.split in {"study-dev", "validation"}:
+        from evals.runners.study import run_paired
+
+        return run_paired("development" if args.split == "study-dev" else args.split, args.output)
+    if args.output is None:
+        parser.error("--output is required for the M1 smoke run")
     with TemporaryDirectory() as temp:
         directory = Path(temp) / "native"
         render_demo(directory)

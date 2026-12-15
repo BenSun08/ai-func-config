@@ -249,4 +249,111 @@ removes the receiver obligation. Each has a separately hashed input and
 snapshot. Report any loss against the original paper, including required
 rules. Neither control is an operational policy.
 
-T15.2 paired commands and T15.3 first execution are PLANNED.
+### Paired M4 protocol · version 0.1
+
+The versioned record in `evals/reports/v0.1/protocol.json` pins the
+implementation and these criteria. The split hashes predate the study.
+Each release command uses a clean committed tree and writes to a new
+directory. A fresh acquisition and a check of historical output are
+different operations. For a historical validation rerun use the recorded
+source commit and an empty output path. Previously seen cases remain seen.
+
+```sh
+uv run python -m evals.runners.ablate_retrieval --split study-dev
+uv run python -m evals.runners.ablate_retrieval --split validation
+uv run python -m evals.runners.ablate_retrieval --split validation --output runtime/validation-reuse
+```
+
+The first two commands use the reviewed reports in `evals/reports/v0.1`.
+When an archive already exists, the command verifies the native readback,
+file inventory, byte pins, pair bindings and recomputed metrics. The third
+command intentionally repeats the paired validation run. The original
+M1 `--split dev` and `--split development` commands keep their smoke scope.
+A failed worker gets an error entry, including all dependent experiments
+that could not run. An incomplete ledger has no passing summary and the
+command exits nonzero.
+
+1. For every order run independent row, function and hybrid discovery.
+   All use the same native sources, compiled snapshot, preparation limit of
+   500, 10,000-node and 30-second planner limits and no model. Use the
+   application cutoff of 20 except on the development shelf-dial and
+   paired-beacons families, which keep the M1 stress cutoffs of 1 and 2.
+   Preserve all rows including zero hits. Query limits, pre-expansion hits,
+   expansion and checked families are different observations. A function
+   query produces no raw row hits. Its raw recall is zero by construction.
+   A derived receiver can enter after expansion and before checks.
+2. Serialize the row trace once per order. Both replays independently
+   decode those exact bytes. The diagnostic evaluator uses signed
+   observations (+1 for typed match, −1 for typed mismatch and zero for
+   unknown or inapplicable comparisons) once per revision, lineage and
+   sign. Opposite signs cancel. Choose only the single highest positive
+   total per owner. Apply no subsequent correction. Report hypothetical
+   proposals outside the checked families, failed conditions, absent
+   receiver, excluded functions, unverified checks, wrong choices and
+   missed abstentions. The checked replay cannot fill an omitted family
+   member or dependency. Keep its blocking reasons even if the selected
+   IDs happen to match. Count missing choices and incorrect alternatives
+   separately. The map comparison never grants review eligibility.
+3. Only after those experiments, reproduce the function control. Compare
+   interpretation of the same parse receipts with and without the Mica
+   language profile. Measure normalized assertions, requirements, clause
+   inventory and unresolved clauses before linking. Compare a unique,
+   complete, preference-optimal plan without blocking planner issues with
+   the independently validated report on the same plan. Repeat after
+   removing coverage where available. Separately acquire the two disabled
+   knowledge variants described above, each against the unaltered order.
+   Score each against the original standard. Deliberately suppressed checks
+   and knowledge are controls and have no vote on policy adoption.
+4. The separate loopback experiment pairs every development and validation
+   function run with a new process using the same first applicable packet.
+   Check exact business identity outside the latency fields. Use the
+   application worker's one-revision comparison profile, the pinned
+   local Qwen model, tokenizer, template, schema and generation settings
+   in the [endpoint guide](model-endpoint.md). Reserve 512 tokens in 8192,
+   allow one call and 30 seconds per order, no retry, repair, follow-up,
+   cache or paid service. Preserve non-applicability, unsent packets,
+   provider counts when known, local charges, failures and proposal status.
+   Require actual usage evidence in each population. The measurement
+   addresses optional advice only. M2 separately covers extraction,
+   linking and full comparisons.
+
+### Frozen quality and resource limits
+
+Require all 127 mandatory nodes and their three phases, zero duplicate
+decision or export choices and zero approvals with a known critical
+conflict. The database and export gates include real attempted duplicate
+writes and readback. Apply the additional grading rules above. Incomplete
+searches, empty results and conservative failures remain in the denominator.
+Require useful completion where positive references exist.
+
+Each discovery arm is limited to 300 seconds of process time, 120 seconds
+in the deterministic pipeline, 1024 row queries, 500 distinct checked
+definitions and 10,000 search nodes per order. No exhausted planner budget
+or model usage is allowed. Cold process time includes Python startup,
+input and compilation, plus instrumentation. Pipeline time excludes them.
+OS file caching is uncontrolled. A truncated raw query is retained as
+such, independently of later family completion. Pipeline ceilings are
+local operational bounds, not production latency targets. Report totals
+and per-order counts including incomplete comparisons and service cost.
+CPU, electricity, hardware and staff costs are unknown.
+
+On validation only, apply the same test to checked row and hybrid discovery
+against function discovery. No new critical wrong acceptance or loss of a
+correct abstention is acceptable. Require a gain in complete orders or
+measured human review effort without regression in either, and all gates
+and limits above. Among qualifiers choose higher complete-order correctness,
+then lower measured effort, then lower comparable cost. Retain function on
+a tie with baseline or absent measurements. No human study is authorized
+or available here. Report human seconds and corrections as UNKNOWN.
+Selection-map edits, pipeline latency and automated browser timing do not
+supply this information.
+
+### Held-out execution
+
+After validation, pin the source, evidence and default in
+`evals/reports/v0.1/decision.json` and commit before running
+`uv run python -m evals.runners.run_suite --split test`. Only this policy
+is eligible for the first execution. No intervention, model experiment
+or retuning is allowed on that population. If output exists, verify
+the preserved result only. A new version must disclose reuse, including
+failed and partial attempts. No subsequent result restores unseen status.

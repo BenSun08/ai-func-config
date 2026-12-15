@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.1 reviewed. T15.2 isolated capture and control fixtures, paired development runs next. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.2 paired engine, provisional thresholds. Committed development run and independent preflight next. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -2998,6 +2998,49 @@ Next, replay identical row bytes with an independent diagnostic scorer.
 Compare the three end-to-end arms, run the four separate controls and
 check the manifests on development. Predeclare limits and commit the
 experiment before running validation. No policy or held-out run yet.
+
+### 2026-12-15 · T15.2 · paired evaluation engine before validation
+
+Baseline `de96ad2`. Extended the M1 entry point. Rebuild the split,
+stage one order per worker, run discovery for every order, replay
+the frozen row bytes, then run the controls. The evaluator recomputes
+typed scores without the production comparator. Check the exact order,
+source ledger and clause spans, versions, knowledge, settings, obligations,
+candidate family inventory, attempted and completed checks, reasons
+and original case population before aggregating. Compress the raw JSON,
+leave per-case and summary records readable. Persist acquisition errors
+with a failing gate. Keep archival verification separate from execution.
+
+A development-only Python harness using `materialize`, `capture` and
+`compare` on 14 orders measured 12/14 row and 13/14 function and hybrid
+complete outcomes. Fixed-row map matches were 8/14 score-only and 12/14
+checked. Six fixed searches were incomplete. M38 rejected the duplicate
+but did not complete. On `complete`, all four trim rows were truncated at
+one result outside the confirmed set. The row frontier stayed incomplete.
+No application changes or threshold adjustment. Replayed the temporary
+set through the report writer and readback for an engineering check.
+These provisional records are outside the release directory.
+
+The initial paired tests failed on missing imports. Altered bytes and
+a failed acquisition had no writer or verifier yet. After implementation
+58 release tests passed. Two more red probes showed a resealed trace
+could drop its final clause and a disabled capture could carry hidden
+advice. Bind every row to the order, its ordered clauses and block text,
+and reject model metadata in deterministic records. 60 passed in 25.09 s.
+Separate bounded advice and first-execution tests first failed for absent
+modules. No network calls in these controls. Final commands:
+
+- `pytest tests/acceptance/test_release_gates.py -q --tb=short tests/acceptance/test_evaluation_capture.py`
+  passed 69 in 48.61 s.
+- `pytest tests/acceptance/test_m1_pipeline.py tests/acceptance/test_anchor_integrity.py tests/acceptance/test_knowledge_ablations.py tests/unit/test_retrieval.py tests/unit/test_model_comparison.py tests/unit/test_model_contracts.py tests/unit/test_model_sources.py tests/integration/test_model_comparison_report.py tests/integration/test_model_adapter.py -q --tb=short`
+  passed 378 in 107.95 s.
+- Ruff, formatting, links and diff checks passed.
+
+Next run the committed development experiment and review this engine
+independently before freezing the source and limits for validation.
+Validation and held-out application execution remain untouched.
+The T15.3 entry point was included now to pin the same software and to
+exercise refusal of an early or repeated test attempt. No policy issued.
 
 ## Historical record through T07 implementation
 

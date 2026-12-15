@@ -603,3 +603,221 @@ def test_ready_evidence_requires_an_opaque_identifier(token):
     assert "unsupported readiness" in observe(ref, row)["failures"]
     row["required_checks"][0].update(evidence_ids=["native-1"], applicable=None)
     assert observe(ref, row)["correct"]
+
+
+@pytest.fixture(scope="module")
+def controlled(tmp_path_factory):
+    from evals.runners.freeze import materialize
+    from evals.runners.study import collect_case, inputs, software
+
+    work = tmp_path_factory.mktemp("paired")
+    folder = work / "native"
+    materialize("development", folder)
+    setup = inputs("development", folder, work, software("a" * 40))
+    return {name: (setup[name], collect_case(folder, setup[name])) for name in ("M36-r1", "M32-r1")}
+
+
+def test_ablation_manifest_pins_controlled_factors(controlled):
+    from evals.runners.comparison import compare
+    from evals.runners.references import scoring_references
+
+    pins, data = controlled["M36-r1"]
+    ref = scoring_references("development")["M36-r1"]
+    pair = compare(pins, data, ref)
+    score = pair["diagnostic"]["score"]
+    assert score["selections"] == {"F-BEACON": "GLINT.1"}
+    assert score["scores"]["GLINT.1"] == 2 and score["missed"] == ["F-BEACON"]
+    assert score["duplicate_owners"] == ["F-BEACON"]
+    assert "resets_on_clear" in score["hard_failures"]["GLINT.1"]
+    assert pair["diagnostic"]["checked"]["selections"] == {}
+    assert pair["diagnostic"]["checked"]["missed"] == []
+    assert pair["discovery"]["row"]["correct"]
+    for key, change in (
+        ("row", lambda x: x["budget"].update(timeout_seconds=5)),
+        ("function", lambda x: x["usage"].update(model_calls=3)),
+        ("hybrid", lambda x: x.update(policy="row")),
+        ("hybrid", lambda x: x["components"].pop("planner")),
+        ("fixed", lambda x: x["obligations"].pop("guards")),
+        ("fixed", lambda x: x["trace"]["queries"].pop()),
+        ("fixed", lambda x: x["pool"].append("WAX.1")),
+        ("fixed", lambda x: x["observed"].update(approval_eligible=True)),
+        ("row", lambda x: x["files"].clear()),
+        ("function", lambda x: x.update(runtime_sha256="0" * 64)),
+        ("row", lambda x: x["observed"]["coverage"]["logic/logic/B9"].update(length=0)),
+        ("row", lambda x: x["usage"].update(candidate_checks=0)),
+        ("hybrid", lambda x: x.update(knowledge_hash="sha256:" + "0" * 64)),
+    ):
+        corrupted = copy.deepcopy(data)
+        change(corrupted[key])
+        with pytest.raises(ValueError):
+            compare(pins, corrupted, ref)
+    for key in data:
+        with pytest.raises(ValueError):
+            compare(pins, {n: v for n, v in data.items() if n != key}, ref)
+
+
+def test_frozen_pairs_keep_missing_family_and_shortlist_cost(controlled):
+    from evals.runners.comparison import compare
+    from evals.runners.references import scoring_references
+
+    pins, data = controlled["M32-r1"]
+    report = compare(pins, data, scoring_references("development")["M32-r1"])
+    assert report["diagnostic"]["missing"] == ["LEVEL-A.1"]
+    assert not report["diagnostic"]["complete"]
+    assert report["discovery"]["row"]["metrics"]["candidate_before"] == [0, 1]
+    assert report["discovery"]["row"]["metrics"]["candidate_after"] == [1, 1]
+    assert report["discovery"]["row"]["correct"]
+    assert not report["diagnostic"]["checked"]["matches_plan"]
+    assert report["diagnostic"]["checked"]["selections"] == {}
+    assert report["diagnostic"]["score"]["raw_proposals"]["F-LEVEL"] >= 3
+
+
+def test_changed_score_cannot_be_rescued_by_consistent_hit_hashes(controlled):
+    from evals.runners.comparison import signed
+    from evals.runners.references import encode
+
+    _, data = controlled["M36-r1"]
+    trace = copy.deepcopy(data["row"]["trace"])
+    hit = next(h for q in trace["queries"] for h in q["hits"] if h["contributions"])
+    hit["contributions"][0]["sign"] = False
+    with pytest.raises(ValueError):
+        signed(encode(trace))
+
+
+def test_signed_deduplication_cancels_disagreement_without_choosing_a_tie(controlled):
+    from evals.runners.comparison import signed
+    from evals.runners.references import encode
+
+    _, data = controlled["M36-r1"]
+    trace = copy.deepcopy(data["row"]["trace"])
+    q = next(q for q in trace["queries"] if len(q["hits"]) == 2)
+    trace["queries"] = [q]
+    for hit in q["hits"]:
+        yes = {"reason": "TYPED_MATCH", "lineage_id": "sha256:" + "1" * 64, "sign": 1}
+        hit["contributions"] = [yes, yes]
+    trace["scores"] = {v: 1 for v in trace["scores"]}
+    tied = signed(encode(trace))
+    assert tied["selections"] == {}
+    assert tied["abstentions"] == {"F-BEACON": "TIE"}
+    for hit in q["hits"]:
+        hit["contributions"].append(dict(yes, reason="TYPED_MISMATCH", sign=-1))
+    trace["scores"] = {v: 0 for v in trace["scores"]}
+    cancelled = signed(encode(trace))
+    assert cancelled["selections"] == {}
+    assert cancelled["abstentions"] == {"F-BEACON": "NONPOSITIVE"}
+
+
+def test_failure_preserves_order_inventory_and_prevents_success(tmp_path):
+    from evals.runners.references import scoring_references
+    from evals.runners.study import execute
+
+    def broken(*args, **kwargs):
+        raise ValueError("deliberate offline failure")
+
+    out = tmp_path / "attempt"
+    assert not execute("development", out, "a" * 40, runner=broken)
+    ledger = read_json((out / "manifest.json").read_bytes())
+    assert ledger["gate"] is False
+    assert set(ledger["orders"]) == set(scoring_references("development"))
+    for case in ledger["orders"].values():
+        assert set(case["errors"]) == {
+            "row",
+            "function",
+            "hybrid",
+            "fixed",
+            "score",
+            "audit",
+            "attributes",
+            "rules",
+        }
+    with pytest.raises(FileExistsError):
+        execute("development", out, "a" * 40, runner=broken)
+
+
+def test_skip_a_pair_is_not_a_smaller_denominator():
+    from evals.runners.experiment_report import aggregate
+
+    with pytest.raises(ValueError):
+        aggregate("validation", {"one": {}}, expected=["one", "two"])
+
+
+def test_altered_raw_bytes_and_missing_paired_files_are_rejected(tmp_path):
+    from evals.runners.references import digest
+    from evals.runners.study import check_files
+
+    root = tmp_path / "results"
+    root.mkdir()
+    names = {"a.json": digest(b"{}"), "a.json.gz": digest(b"abc")}
+    (root / "manifest.json").write_text("{}")
+    (root / "a.json").write_text("{}")
+    with pytest.raises(ValueError):
+        check_files(root, names)
+    (root / "a.json.gz").write_bytes(b"abx")
+    with pytest.raises(ValueError):
+        check_files(root, names)
+    (root / "a.json.gz").write_bytes(b"abc")
+    check_files(root, names)
+    (root / "extra").write_text("x")
+    with pytest.raises(ValueError):
+        check_files(root, names)
+
+
+def test_resealed_trace_cannot_lose_a_trailing_clause(controlled):
+    from evals.runners.comparison import key, measure
+    from evals.runners.references import scoring_references
+
+    pins, data = controlled["M32-r1"]
+    record = copy.deepcopy(data["row"])
+    query = next(q for q in record["trace"]["queries"] if q["document"]["role"] == "logic")
+    assert len(query["clauses"]) >= 2
+    query["clauses"].pop()
+    record.update(trace_hash=key(record["trace"]), row_hit_hash=key(record["trace"]["queries"]))
+    with pytest.raises(ValueError, match="clause"):
+        measure(pins, record, "row", scoring_references("development")["M32-r1"])
+
+
+def test_nonzero_model_attempt_cannot_be_called_disabled(controlled):
+    from evals.runners.comparison import measure
+    from evals.runners.references import scoring_references
+
+    pins, data = controlled["M36-r1"]
+    record = copy.deepcopy(data["function"])
+    record["advice"] = {"calls": 1}
+    with pytest.raises(ValueError):
+        measure(pins, record, "function", scoring_references("development")["M36-r1"])
+
+
+def test_test_inventory_missing_a_policy_never_executes(tmp_path, monkeypatch):
+    from evals.runners import run_suite
+
+    called = []
+    monkeypatch.setattr(run_suite, "REPORTS", tmp_path)
+    monkeypatch.setattr(run_suite, "execute", lambda *a, **k: called.append(a))
+    with pytest.raises(ValueError, match="decision"):
+        run_suite.run()
+    assert called == []
+
+
+def test_existing_test_inventory_will_not_relaunch(tmp_path, monkeypatch):
+    from evals.runners import run_suite
+
+    (tmp_path / "test").mkdir()
+    (tmp_path / "decision.json").write_text("{}")
+    called = []
+    monkeypatch.setattr(run_suite, "REPORTS", tmp_path)
+    monkeypatch.setattr(run_suite, "execute", lambda *a, **k: called.append(a))
+    monkeypatch.setattr(run_suite, "archive_pin", lambda _: "0" * 64)
+    with pytest.raises((ValueError, FileNotFoundError)):
+        run_suite.run()
+    assert called == []
+
+
+def test_pinned_limits_and_equal_adoption_rules():
+    from evals.runners.study import protocol
+
+    p = protocol()
+    assert p["resources"]["model_calls"] == 0
+    assert p["quality"]["max_critical_acceptances"] == 0
+    assert p["cutoffs"] == dict(default=20, **{"shelf-dial": 1, "paired-beacons": 2})
+    assert not p["quality"]["human_timing_available"]
+    assert p["quality"]["missing_comparator"] == "retain function"
