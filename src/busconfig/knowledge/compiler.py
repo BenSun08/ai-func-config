@@ -137,27 +137,51 @@ class AuthoringReviewRequired(ValueError):
 
 def read_authoring_rows(authoring, name, columns, issues):
     """Read a normalized authoring sheet by exact headers and flag formula/error rows."""
+
+    def reject(code, location, message):
+        raise AuthoringReviewRequired(
+            [
+                ImportIssue(
+                    code=code,
+                    location=location,
+                    message=message,
+                    evidence_ids=(authoring.document_id,),
+                )
+            ]
+        )
+
     book = authoring.workbook
     if name not in book.sheetnames:
-        raise _Invalid("INVALID_SHEET", f"Missing {name}")
+        reject("INVALID_SHEET", name, f"Missing {name}")
     # Dimension hints can understate the actual rows after spreadsheet edits.
     book[name].reset_dimensions()
     rows = book[name].iter_rows()
     header = [c.value for c in next(rows, ())]
     if len(header) != len(columns) or set(header) != set(columns):
-        raise _Invalid("INVALID_HEADERS", f"{name} requires each named column exactly once")
+        reject("INVALID_HEADERS", f"{name}!1", f"{name} requires each named column exactly once")
     records = []
     for number, cells in enumerate(rows, 2):
         if all(c.value is None for c in cells):
             continue
         if len(cells) > len(header):
-            raise _Invalid("INVALID_HEADERS", f"Extra data outside {name} header at row {number}")
+            reject(
+                "INVALID_HEADERS",
+                f"{name}!{number}",
+                f"Extra data outside {name} header at row {number}",
+            )
         row = dict.fromkeys(header)
         row.update((h, c.value) for h, c in zip(header, cells))
         unsafe = any(c.data_type in {"f", "e"} for c in cells)
         records.append((number, row, unsafe))
     if not records:
-        issues.append(ImportIssue(code="EMPTY_SHEET", location=name, message="No authoring rows"))
+        issues.append(
+            ImportIssue(
+                code="EMPTY_SHEET",
+                location=name,
+                message="No authoring rows",
+                evidence_ids=(authoring.document_id,),
+            )
+        )
     active = {number for number, _, _ in records} | {1}
     problems = authoring.visibility(book[name], len(header), active)
     for location, reason in problems.values():
@@ -478,6 +502,8 @@ def import_attributes(workbook: SourceDocument, library: ParseResult) -> Attribu
                 lambda row, index: _assertion(row, index, by_code, units, library, bodies),
                 issues,
             )
+    except AuthoringReviewRequired as exc:
+        issues.extend(exc.issues)
     except (
         BadZipFile,
         InvalidFileException,

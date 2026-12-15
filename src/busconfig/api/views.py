@@ -4,6 +4,7 @@ from fastapi import APIRouter, Request
 
 from busconfig.api.boundary import FunctionSegment, PublicId
 from busconfig.domain.contracts import Function
+from busconfig.domain.diagnostics import public_issue_code
 from busconfig.domain.reviews import manual_report_mismatch
 from busconfig.domain.serialization import canonical_hash
 from busconfig.persistence.artifacts import load_artifacts
@@ -91,6 +92,7 @@ def _check_view(check, *, manual=False):
     return dict(
         **check.model_dump(mode="json"),
         check_hash=canonical_hash(check),
+        public_code=public_issue_code(check.reason) if check.reason else None,
         manual_available=manual,
     )
 

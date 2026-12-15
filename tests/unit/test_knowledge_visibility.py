@@ -301,3 +301,36 @@ def test_default_hidden_rows_block_authoring(bundle):
     with _edit(bundle, "ConfigAttributes") as sheet:
         sheet.sheet_format.zeroHeight = True
     _blocked(bundle, "ConfigAttributes", "", "hidden")
+
+
+@pytest.mark.parametrize(
+    "role, title, case, expected",
+    [
+        ("attributes", "ConfigAttributes", "headers", "ConfigAttributes!1"),
+        ("experience", "Rules", "headers", "Rules!1"),
+        ("attributes", "AttributeDefinitions", "absent", "AttributeDefinitions"),
+        ("experience", "Rules", "empty", "Rules"),
+    ],
+)
+def test_authoring_structure_has_a_native_target(bundle, role, title, case, expected):
+    from busconfig.api.knowledge_issues import review_issue
+
+    with _edit(bundle, title) as sheet:
+        if case == "headers":
+            sheet["A1"] = "not a header"
+        elif case == "absent":
+            sheet.parent.remove(sheet)
+        else:
+            sheet.delete_rows(2, sheet.max_row)
+    inputs = _inputs(bundle)
+    source = getattr(inputs, role)
+    result = compile_knowledge(inputs, directory=bundle)
+    with pytest.raises(ValueError, match="KNOWLEDGE_PUBLICATION_BLOCKED"):
+        result.validated_snapshot()
+    diagnostics = [review_issue(issue, inputs, set()) for issue in result.issues]
+    assert any(
+        row["resolution_target"] == expected
+        and row["document_id"] == source.document_id
+        and row["evidence_ids"] == (source.document_id,)
+        for row in diagnostics
+    )

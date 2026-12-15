@@ -10,6 +10,7 @@ from starlette.staticfiles import StaticFiles
 
 from busconfig.api import intake, knowledge, orders, runs, views
 from busconfig.api.boundary import FunctionSegment, Problem, PublicId, function_segment
+from busconfig.domain.diagnostics import public_issue_code
 from busconfig.persistence.artifacts import load_artifacts
 from busconfig.persistence.records import Conflict
 from busconfig.ui import presentation as p
@@ -24,6 +25,7 @@ _TEMPLATES = Environment(
 )
 _TEMPLATES.filters.update(
     name=p.label,
+    public_code=public_issue_code,
     guidance=p.guidance,
     short=p.short,
     show=p.display,

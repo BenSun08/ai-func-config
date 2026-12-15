@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–05 after T14, before T15 freeze | IN_PROGRESS | EG-02 implemented. Follow with EG-04, EG-03, EG-01, EG-05 and independent verification. |
+| M4 | EG-01–05 after T14, before T15 freeze | IN_PROGRESS | EG-02 e34a09e. EG-04 implemented. Next EG-03 then EG-01, EG-05 and independent verification. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -63,6 +63,42 @@ checks passed. The snapshot matched the original bytes and checksum.
 Ruff check, format check and `git diff --check` passed. No old receipt
 or released snapshot is rewritten. Next EG-04 user-facing diagnostics,
 including blocked imports and replay across a compiler change.
+
+### EG-04 · Corrective diagnostics
+
+Following `e34a09e`, preserve detailed reasons alongside stable public
+categories and expose safe, actionable targets on knowledge receipts.
+The release transaction still requires the original inputs and a fresh
+verification. Scope and contracts are in [diagnostics](contracts.md#diagnostic-categories-and-detailed-reasons)
+and [native knowledge](api.md#native-knowledge-and-order-data).
+
+```sh
+uv run --offline --frozen pytest tests/unit/test_model_contracts.py -k 'invalid_json_gets_one_schema_repair or source_instruction_has_no_tool_authority or hallucinated_evidence_id_rejected' -q --tb=short
+uv run --offline --frozen pytest tests/browser/test_knowledge_diagnostics.py tests/browser/test_other_review_paths.py::test_manual_requires_the_displayed_check_and_scope -q --tb=short
+uv run --offline --frozen pytest tests/browser/test_model_diagnostics.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_knowledge_visibility.py tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py tests/integration/test_knowledge_release.py tests/unit/test_model_contracts.py tests/unit/test_model_sources.py tests/unit/test_model_comparison.py tests/integration/test_model_adapter.py tests/integration/test_model_comparison_report.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_http_api.py tests/integration/test_review_http.py tests/integration/test_workbook_policy.py tests/browser/test_knowledge_diagnostics.py tests/browser/test_knowledge_history.py tests/browser/test_other_review_paths.py tests/browser/test_workbook_policy_ui.py tests/browser/test_receipt_guidance.py -q --tb=short
+```
+
+Nine focused model checks failed on the absent property, then passed.
+The first UI fixture addressed the mechanism cell. Correcting it to
+the actual Boolean at G3 exposed the missing field for E22 alongside
+hidden and malformed rule rows. Six focused Chromium checks passed
+against a local server and PostgreSQL, including a legacy receipt,
+changed publication policy and a manual check. Four additional native
+header and empty/missing table controls failed before correction and
+passed afterward. Desktop and 390 px captures showed the actual native
+target, source and corrective action with no publish button.
+
+A second pair of browser probes originally assumed E01 could be
+approved. E01 legitimately retains four questions. With the complete
+fit schedule both probes reproduced the absent run guidance. The final
+tests passed on both approval states using a substituted model transport
+and the real worker and server. There was no live inference in this
+unit. The broader commands passed 382 checks and 58 HTTP, browser
+and storage checks respectively. Removed one unused test import.
+Uncached Ruff, format and diff checks passed. Next EG-03 private
+attempt recovery including a separate live measurement.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

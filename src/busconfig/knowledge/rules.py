@@ -32,6 +32,7 @@ from busconfig.domain.serialization import (
 from busconfig.knowledge.authoring import authoring_book
 from busconfig.knowledge.compiler import (
     AuthoringReviewRequired,
+    ImportIssue,
     authoring_locator,
     read_authoring_rows,
 )
@@ -80,10 +81,8 @@ def compile_rules(
     with authoring_book(source) as book:
         issues = []
         rows, _ = read_authoring_rows(book, "Rules", COLUMNS, issues)
-        if any(i.code == "PARSE_INCOMPLETE" for i in issues):
-            raise AuthoringReviewRequired(issues)
         if issues:
-            raise ValueError(issues[0].message)
+            raise AuthoringReviewRequired(issues)
         compiled = []
         for index, row, unsafe in rows:
             try:
@@ -112,7 +111,13 @@ def compile_rules(
                 row["source_block_id"] = source_block_id(source, locator)
                 compiled.append(CompiledRule.model_validate_json(canonical_json(row)))
             except (TypeError, ValueError, RecursionError) as exc:
-                raise ValueError(f"Rules!{index}: {exc}") from exc
+                issue = ImportIssue(
+                    code="RULE_INVALID",
+                    location=f"Rules!{index}",
+                    message=f"Rules!{index}: {exc}",
+                    evidence_ids=(source.document_id,),
+                )
+                raise AuthoringReviewRequired([issue]) from exc
     return RuleSet(
         source=source,
         fact_paths=fact_paths,

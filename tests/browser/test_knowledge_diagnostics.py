@@ -1,0 +1,144 @@
+"""Read corrective knowledge diagnostics on the recorded receipt, including historical data."""
+
+import json
+from contextlib import closing
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+from openpyxl import load_workbook
+from playwright.sync_api import expect
+
+from busconfig.workflow.files import digest
+from tests.browser.pages import button, evidence, login
+from tests.http_cases import knowledge_files
+
+ANCHORS = Path(__file__).resolve().parents[1] / "fixtures/anchors"
+
+
+def revised(kind):
+    files = dict(data for _, data in knowledge_files(ANCHORS))
+    manifest = json.loads(files["knowledge-inputs.json"])
+    source = manifest["attributes" if kind == "value" else "experience"]
+    name = source["original_path"]
+    with closing(load_workbook(BytesIO(files[name]))) as book:
+        if kind == "value":
+            cell = book["ConfigAttributes"]["G3"]
+            assert cell.value is False
+            cell.value = True
+        elif kind == "hidden":
+            book["Rules"].row_dimensions[2].hidden = True
+        else:
+            book["Rules"]["G2"] = "<i>PRIVATE-SYNTHETIC</i>"
+        data = BytesIO()
+        book.save(data)
+    files[name] = data.getvalue()
+    source["byte_hash"] = digest(files[name])
+    files["knowledge-inputs.json"] = json.dumps(manifest).encode()
+    return [("files", part) for part in files.items()], source
+
+
+def record(site, parts):
+    return site.request("POST", "/knowledge/imports", 201, key="draft", files=parts)
+
+
+def cannot_release(site, draft, code="KNOWLEDGE_PUBLICATION_BLOCKED"):
+    path = "/knowledge/imports/" + draft["import_id"]
+    assert site.get(path)["issues"] == draft["issues"]
+    assert site.get(path + "/contents", 409)["code"] == code
+    command = dict(
+        import_id=draft["import_id"],
+        knowledge_snapshot_id=draft["snapshot_id"],
+        reason="Attempted publication of unresolved synthetic data",
+    )
+    assert site.post("/knowledge/releases", "blocked", command, 409)["code"] == code
+    assert not site.get("/knowledge/releases")["releases"]
+
+
+@pytest.mark.parametrize(
+    "kind,code,public_code,target,action",
+    [
+        (
+            "value",
+            "ATTRIBUTE_BODY_DISAGREEMENT",
+            "ATTRIBUTE_BODY_CONFLICT",
+            "ConfigAttributes!3",
+            "正文",
+        ),
+        ("hidden", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!2:2", "隐藏"),
+        ("bad-rule", "RULE_INVALID", "RULE_INVALID", "Rules!2", "规则"),
+    ],
+)
+def test_review_target_and_original_evidence(site, tab, kind, code, public_code, target, action):
+    parts, source = revised(kind)
+    draft = record(site, parts)
+    assert not draft["releasable"]
+    assert record(site, parts) == draft
+    cannot_release(site, draft)
+    issue = next(i for i in draft["issues"] if i["code"] == code)
+    assert issue["severity"] == "BLOCKING"
+    assert issue["public_code"] == public_code
+    assert issue["scope"] == "knowledge"
+    assert issue["resolution_target"] == target
+    assert issue["document_id"] == source["document_id"]
+    assert issue["evidence_ids"] and action in issue["message"]
+    assert "PRIVATE-SYNTHETIC" not in str(draft) and str(site.runner.store.root) not in str(draft)
+    login(tab, site)
+    path = site.url + "/app/knowledge/" + draft["import_id"]
+    assert tab.goto(path).status == 200
+    item = tab.locator("article.issue").filter(has_text=target).first
+    for part in (target, code, public_code, action, source["document_id"], "重新导入"):
+        expect(item).to_contain_text(part)
+    expect(item).to_be_visible()
+    expect(button(tab, "发布此版本")).to_have_count(0)
+    assert "PRIVATE-SYNTHETIC" not in tab.content()
+    assert str(site.runner.store.root) not in tab.content()
+    item.scroll_into_view_if_needed()
+    evidence(tab, "knowledge-" + kind)
+    tab.set_viewport_size({"width": 390, "height": 844})
+    assert tab.reload().status == 200
+    expect(item).to_contain_text(target)
+    assert tab.evaluate("document.body.scrollWidth <= innerWidth")
+    item.scroll_into_view_if_needed()
+    evidence(tab, "knowledge-mobile-" + kind)
+
+
+def test_historic_eligible_receipt_must_pass_current_visibility(site, tab, monkeypatch):
+    from busconfig.knowledge.authoring import AuthoringBook
+
+    parts, _ = revised("hidden")
+    with monkeypatch.context() as old:
+        old.setattr(AuthoringBook, "visibility", lambda *_: {})
+        original = record(site, parts)
+        assert original["releasable"] and not original["issues"]
+    assert record(site, parts) == original
+    cannot_release(site, original, "KNOWLEDGE_CONTENT_CONFLICT")
+    login(tab, site)
+    assert tab.goto(site.url + "/app/knowledge/" + original["import_id"]).status == 200
+    expect(tab.get_by_text("原始文件不符合当前校验规则", exact=False)).to_be_visible()
+    expect(button(tab, "发布此版本")).to_have_count(0)
+    revised_record = site.request("POST", "/knowledge/imports", 201, key="new", files=parts)
+    assert not revised_record["releasable"]
+    assert revised_record["snapshot_id"] != original["snapshot_id"]
+
+
+def test_legacy_blocker_keeps_its_original_terse_receipt(site, tab, monkeypatch):
+    from busconfig.api import knowledge
+
+    parts, _ = revised("value")
+    with monkeypatch.context() as old:
+        old.setattr(
+            knowledge,
+            "review_issue",
+            lambda issue, *_: dict(
+                code=issue.code, severity=issue.severity, evidence_ids=issue.evidence_ids
+            ),
+        )
+        original = record(site, parts)
+    assert original == record(site, parts)
+    cannot_release(site, original)
+    login(tab, site, "viewer")
+    assert tab.goto(site.url + "/app/knowledge/" + original["import_id"]).status == 200
+    expect(tab.get_by_text("旧版回执", exact=False)).to_be_visible()
+    expect(tab.get_by_text("ATTRIBUTE_BODY_DISAGREEMENT", exact=True)).to_be_visible()
+    expect(button(tab, "发布此版本")).to_have_count(0)

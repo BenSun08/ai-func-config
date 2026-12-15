@@ -14,9 +14,12 @@
       {% endif %}
       <p>{{ chk.get('reason') or chk.comparator }}
         {% if chk.manual_available %} · 可提交人工核验{% endif %}</p>
-      {% if chk.reason == 'UNBOUND_MANUAL_VERIFICATION' %}
+      {% if chk.public_code == 'UNSUPPORTED_BEHAVIOR_CHECK' %}
+        <p class="note">当前无法自动核验这项行为。请核对需求和证据范围，按可用的审核选项补充验证。
+          <code>{{ chk.public_code }}</code></p>
+      {% elif chk.get('reason') == 'UNBOUND_MANUAL_VERIFICATION' %}
         <p class="note">无法将以前的人工结论对应到当前检查。请核对原始记录并修正相关资料，再重新验证。</p>
-      {% elif chk.reason == 'STALE_MANUAL_FAILURE' %}
+      {% elif chk.get('reason') == 'STALE_MANUAL_FAILURE' %}
         <p class="note">此项曾经人工核验失败。校验器版本已变更，请核对失败原因和相关资料后重新验证。</p>
       {% endif %}
       {% if chk.counterexample is not none %}<p>反例　{{ chk.counterexample|show }}</p>{% endif %}

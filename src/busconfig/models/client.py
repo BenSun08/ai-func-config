@@ -12,6 +12,7 @@ from uuid import uuid4
 import httpx
 
 from busconfig.domain.contracts import DomainModel, ModelRequest, ModelResponse
+from busconfig.domain.diagnostics import public_issue_code
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.models import endpoint
 from busconfig.models.endpoint import Endpoint, ModelFailure, Reply
@@ -49,6 +50,10 @@ class Attempt:
     provider_output: int | None
     status: str
     elapsed_ms: float
+
+    @property
+    def public_code(self) -> str:
+        return public_issue_code(self.status)
 
 
 def _messages(contract: Contract, request: ModelRequest, repair: bool):

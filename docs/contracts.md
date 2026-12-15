@@ -156,6 +156,28 @@ message. The initial conservative policy is fixed: `METADATA_NOTE` is informatio
 every other code is blocking, including unknown codes. Callers cannot downgrade a
 blocking code. A future policy change must be explicit, versioned and tested.
 
+### Diagnostic categories and detailed reasons
+
+Use `busconfig.domain.diagnostics.public_issue_code` on an existing detail.
+The category identifies the user-facing problem in design §16.3. The
+original code identifies the exact check in historical data, model logs
+and evaluation. Unlisted codes pass through.
+
+| Stable category | Recorded detail | Action |
+| --- | --- | --- |
+| `ATTRIBUTE_BODY_CONFLICT` | `ATTRIBUTE_BODY_DISAGREEMENT` | Reconcile the indexed assertion with its effective DOCX evidence. |
+| `MODEL_SCHEMA_INVALID` | `INVALID_SCHEMA` | Discard the invalid reply. Check the original evidence after any bounded repair. |
+| `MODEL_EVIDENCE_INVALID` | `INVALID_EVIDENCE_ID` | Reject the unsupported citation. Review the referenced order and definition. |
+| `UNSUPPORTED_BEHAVIOR_CHECK` | `UNVERIFIED_BEHAVIOR` | Keep the check unresolved. Use the displayed manual path only if eligible. |
+
+`Issue`, `ModelFailure` and the model client's `Attempt` expose a
+read-only `public_code` property. Persisted issue bodies, response
+statuses, canonical check digests and the workflow summary retain the
+original spelling. Knowledge receipt projections and candidate check
+views add the category. The run page translates the recorded failure
+for the reviewer. No diagnostic category supplies evidence or changes
+approval eligibility.
+
 ## Immutable decision and independent report hashes
 
 `DecisionRevision` is an envelope with a revision ID, a `DecisionPayload`, and a

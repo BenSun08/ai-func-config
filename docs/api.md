@@ -222,6 +222,19 @@ archive bounds and file types before compiling. Each part is at most
 The result is a draft receipt with source records, eligible revisions,
 issue codes and `releasable`.
 
+New issue entries contain the original `code`, a
+[stable category](contracts.md#diagnostic-categories-and-detailed-reasons)
+in `public_code`, `severity`, `scope`, `evidence_ids`, a native
+`resolution_target`, a curated `message` and a `document_id` when
+one source can be identified. A null document ID can indicate a
+cross-document collision. A target such as `ConfigAttributes!3`
+identifies row 3. `Rules!G2` identifies one cell. The original uploaded
+basenames and source IDs stay in the receipt. The message contains no
+compiler exception text, raw cells or local working paths.
+Older receipts can carry just code, severity and evidence IDs.
+Reading one or replaying the exact POST never fills in missing fields.
+Review a corrected file with a refreshed manifest under a new key.
+
 `GET /knowledge/imports` lists recent drafts. Only the approved import
 carries the reviewer. Another upload with the same snapshot may show
 `released_import_id` linking the original receipt. Publishing it
@@ -348,6 +361,10 @@ object to `/runs/{run_id}/cancel` to stop an active run. Retrying
 a run request with its original key returns that run's current status.
 
 ## Decision and review routes
+
+Candidate check views keep their original `reason`. `public_code` is its
+stable category or null for a check without a reason. Submit the original
+`check_hash` for manual review. The presentation fields do not enter that hash.
 
 Function and configuration references are opaque domain identifiers.
 Use the original value in JSON, including a literal plus sign. In a

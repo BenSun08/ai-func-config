@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from busconfig.domain.diagnostics import public_issue_code
 from busconfig.domain.serialization import canonical_hash, reject_duplicate_json_keys
 from busconfig.settings import Settings
 
@@ -26,6 +27,10 @@ class ModelFailure(ValueError):
         self.code = code
         self.request_id = request_id
         super().__init__(code)
+
+    @property
+    def public_code(self) -> str:
+        return public_issue_code(self.code)
 
 
 @dataclass(frozen=True)

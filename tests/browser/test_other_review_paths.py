@@ -130,6 +130,9 @@ def test_manual_requires_the_displayed_check_and_scope(tab, site, release, revie
     login(tab, site)
     link(tab, "打开 TRIAL").click()
     link(tab, "审核 F-TAG").click()
+    assert expected["public_code"] == "UNSUPPORTED_BEHAVIOR_CHECK"
+    expect(tab.get_by_text("UNSUPPORTED_BEHAVIOR_CHECK", exact=True).first).to_be_visible()
+    expect(tab.get_by_text("当前无法自动核验这项行为", exact=False).first).to_be_visible()
     tab.get_by_text("提交人工核验", exact=True).click()
     tab.get_by_label("待核验检查").select_option(expected["check_id"])
     tab.get_by_label("实测范围").fill("单块站牌的按钮信号")

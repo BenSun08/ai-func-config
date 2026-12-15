@@ -51,6 +51,12 @@
     <div class="note">
       <b>{{ '模型不可用，已保留确定性结果' if job.model_error_code=='MODEL_UNAVAILABLE' and job.result_revision_id else '模型未提供有效建议' }}</b>
       <p>{{ job.model_error_code }} · {{ job.model_failures }} 次失败</p>
+      {% set category = job.model_error_code|public_code %}
+      {% if category == "MODEL_SCHEMA_INVALID" %}
+        <p>返回格式不符合要求，已忽略该建议。请按原始资料核对。<code>{{ category }}</code></p>
+      {% elif category == "MODEL_EVIDENCE_INVALID" %}
+        <p>证据编号与本次比较不符，已忽略该建议。请核对原文和配置版本。<code>{{ category }}</code></p>
+      {% endif %}
     </div>
   {% endif %}
   {{ raw("完整运行记录",job) }}

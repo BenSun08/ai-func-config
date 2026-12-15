@@ -956,6 +956,11 @@ Initial stable error codes include `PARSE_INCOMPLETE`, `UNPARSED_REQUIREMENT`, `
 
 Every issue includes scope, severity, evidence IDs, and a concrete resolution target. Users see plain-language explanations; codes remain available for troubleshooting and evaluation.
 
+Preserve the recorded detail for replay. Where a component uses a more
+specific reason, expose its [stable diagnostic category](contracts.md#diagnostic-categories-and-detailed-reasons).
+Use native locations and curated explanations on blocked imports. Keep
+historical receipts intact when the reader changes.
+
 ## 17. Output workbook and explanation design
 
 ### 17.1 Five-sheet workbook

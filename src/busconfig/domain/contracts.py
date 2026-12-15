@@ -14,6 +14,7 @@ from pydantic import (
     model_validator,
 )
 
+from busconfig.domain.diagnostics import public_issue_code
 from busconfig.domain.immutable import FrozenMap, immutable_sequences
 from busconfig.domain.serialization import (
     canonical_hash,
@@ -332,6 +333,10 @@ class Issue(DomainModel):
     evidence_ids: tuple[Identifier, ...]
     resolution_target: Nonblank
     message: Nonblank
+
+    @property
+    def public_code(self) -> str:
+        return public_issue_code(self.code)
 
     @model_validator(mode="after")
     def severity_policy(self) -> Self:
