@@ -24,6 +24,8 @@ const explanations = {
   INELIGIBLE_SELECTION: "配置尚未通过必要检查，请先补充证据。",
   SELECTION_CONFLICT: "变更不符合全单约束，请检查相关功能和规则。",
   REPLACEMENT_REQUIRED: "业务版本变更时，请一并更新全部资料。",
+  UNCHANGED_INPUT: "资料和关联知识库未变化，已保留当前审核记录。",
+  KNOWLEDGE_ALREADY_RELEASED: "相同内容已有发布记录，请返回知识库核对。",
   BUSY: "服务繁忙，请稍后重试。",
   STORAGE_UNAVAILABLE: "暂时无法读取本地存储，请恢复服务后重试。",
   QUEUE_FULL: "队列已满，请稍后重试。",
@@ -75,7 +77,7 @@ try {
 function finish(action, result) {
   const current = location.pathname;
   const target = "/app/decisions/" + escapePart(result.decision_revision_id);
-  const details = target + "/functions/" + escapePart(page.function);
+  const details = target + "/functions/" + escapePart(page.functionSegment);
   const sources = "/app/orders/" + escapePart(result.order_id) + "/sources";
   switch (action) {
     case "login": return navigate("/app");

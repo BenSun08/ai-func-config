@@ -1,5 +1,8 @@
 # Local PostgreSQL and the revision store
 
+The migration command returns 0 on success, 2 for invalid settings
+and 3 for a database, filesystem or migration-history failure.
+
 Use PostgreSQL 16 and Docker Compose v2. The development Compose file runs
 the database on host loopback. Its initialization script creates separate
 application and disposable test owners on **first boot of an empty volume**.

@@ -88,7 +88,7 @@ def enqueue(request: Request, order_id: PublicId):
             timeout_seconds=min(30.0, settings.search_timeout_seconds),
         ),
     )
-    return runner.enqueue(command).model_dump(mode="json")
+    return runner.enqueue(command, server_budgets=True).model_dump(mode="json")
 
 
 @router.get("/runs/{run_id}")

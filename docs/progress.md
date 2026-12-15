@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | CHANGES_REQUESTED | T13.3 browser checks passed. Review of 213afbf identified R01–10. Reproduce, repair and re-review the cumulative candidate. |
+| M3 | T13 application after T10–T12 | CHANGES_REQUESTED | R01–10 locally verified. Address U01–08 in UI and typed evidence, then independent re-review and cumulative gate. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1219,6 +1219,73 @@ of the worker and HTTP implementation. The first twelve probes against
 the fixed archive failed, including a sorting error when both concurrent
 requests returned 200. Correct that test and verify the fixes before
 the cumulative review and integration gate. T14 rendering remains open.
+
+### T13 · First independent review and recovery checks
+
+Worker and HTTP candidate `fac20a2..213afbf`, UI `b13835a`.
+The reviewer requested changes. See [R01–10](reviews/findings.md)
+for locations and scope. I confirmed concurrent cancel returned two
+successes, HTTP replay depended on deployment defaults, a repeated
+import inherited a reviewer, and worker termination appeared idle.
+I confirmed the same release or document set could displace a correction
+or its pending recovery. After correcting the concurrent probe to sort
+by status, 13/13 failed before repair. All now pass.
+
+The second 10 probes failed before repair. Two of them initially failed
+inside the test because the edited preparation hash was stale. I supplied
+complete alternate computations under the same lease, observed all four
+bad stage outputs accepted (`-k foreign_stage`) and now verify all four
+are refused. Additional failures covered gap confirmation, external IDs
+and damaged workbook bytes. Path codec tests initially failed import.
+A running browser process encountered a new template before its new
+filter was loaded. A fresh process passed the entire import flow.
+Two more real browser tests open a slash and Unicode function and commit
+an eligible `WAX+1` configuration through preview and confirmation.
+
+On reviewing §5.5 I also corrected the worker and migration command
+exit statuses. Six checks failed with 1 or 2 for operational failures.
+They now require 3 for operational failure, 2 for invalid settings,
+and sensitive connection details are excluded from both output streams.
+Focused commands and final individual outcomes follow.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_workflow_consistency.py -q --tb=short  # 13 passed
+uv run --offline --frozen pytest tests/integration/test_workflow_evidence.py -q --tb=short  # 10 passed
+uv run --offline --frozen pytest tests/unit/test_function_routes.py -q --tb=short  # 24 passed
+uv run --offline --frozen pytest tests/browser/test_review_flow.py -q --tb=short -k browser_from_empty  # 1 passed
+uv run --offline --frozen pytest tests/integration/test_revision_repository.py tests/integration/test_workflow_consistency.py -q --tb=short -k 'database_diagnostic or worker_reports_preclaim'  # 6 passed
+uv run --offline --frozen pytest tests/browser/test_review_flow.py -q --tb=short -k 'external_function or external_choice'  # 2 passed
+```
+
+An intermediate feature invocation passed 123 cases in 499.65 s.
+The subsequent regression command included a duplicate launcher
+inside the pytest arguments and exited 4 at argument parsing.
+That command provided no regression evidence. The following rerun
+uses the final worker statuses, both additional browser flows and
+one launcher per suite.
+
+### T13 · Corrected worker and HTTP gate
+
+The corrected final commands on the R01–10 changes after `b13835a`
+ran in order against disposable local schemas.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_workflow_api.py tests/integration/test_worker_advice.py tests/integration/test_auth.py tests/integration/test_http_boundary.py tests/unit/test_local_access.py tests/integration/test_http_api.py tests/integration/test_review_http.py tests/integration/test_export_api.py tests/integration/test_review_demo.py tests/unit/test_ui_values.py tests/integration/test_workflow_consistency.py tests/integration/test_workflow_evidence.py tests/unit/test_function_routes.py tests/browser -q --tb=short  # 125 passed
+uv run --offline --frozen pytest tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/integration/test_review_preconditions.py tests/integration/test_review_reads.py tests/integration/test_repository.py tests/integration/test_concurrency.py tests/integration/test_revision_repository.py tests/integration/test_persistent_identity.py tests/integration/test_input_bindings.py -q --tb=short  # 141 passed
+uv run --offline --frozen ruff check . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+node --check src/busconfig/ui/assets/app.js && node --check src/busconfig/ui/assets/inputs.js && uv run --offline --frozen python -c 'from busconfig.ui.routes import _TEMPLATES as t;print(len([t.get_template(x) for x in t.list_templates()]),"templates")'
+```
+
+The complete feature ran in 581.70 s. Persistence and review ran
+in 389.81 s. No skips. Checks include the preclaim failures, same
+key across two concurrent runs, immutable parents, original file
+recovery, real browser choices and the changed migration exit code.
+All syntax, template, Ruff and patch checks passed. R01–10 are
+FIXED_AND_VERIFIED locally. Re-review against the final candidate
+is still required. The parallel inspection of the original UI
+requested changes for U01–08. Next incorporate the reproduced UI
+and typed answer repairs from an isolated local copy, review the
+cumulative feature, then run the full gate before integration.
 
 ## Historical record through T07 implementation
 

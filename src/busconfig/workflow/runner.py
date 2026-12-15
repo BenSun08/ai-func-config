@@ -48,11 +48,17 @@ class Runner:
         self.settings = settings or Settings()
         self.model = advice.bounded(self.settings)
 
-    def enqueue(self, request):
-        return jobs.enqueue(self.repo.db, request, self.capacity, advice.pin(self.model))
+    def enqueue(self, request, *, server_budgets=False):
+        return jobs.enqueue(
+            self.repo.db,
+            request,
+            self.capacity,
+            advice.pin(self.model),
+            server_budgets=server_budgets,
+        )
 
-    def claim(self):
-        return jobs.claim(self.repo.db, self.lease_seconds)
+    def claim(self, *, include_failure=False):
+        return jobs.claim(self.repo.db, self.lease_seconds, include_failure=include_failure)
 
     def status(self, run_id):
         with self.repo.db.connect() as c:
@@ -101,6 +107,7 @@ class Runner:
             or output.input_hash != attempt.input_hash
         ):
             raise Conflict("CHECKPOINT_MISMATCH")
+        stages.check_output(self.repo, self.store, attempt, output)
         digest = self.store.put(canonical_json(output))
         if attempt.stage != "VALIDATE":
             with tx.transaction(self.repo.db) as c:

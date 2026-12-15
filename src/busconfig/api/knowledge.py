@@ -167,7 +167,9 @@ def imports_view(db):
     with db.connect() as c:
         rows = c.execute("""SELECT i.id AS import_id,i.actor,i.snapshot_id,i.created_at,
             (document(i.receipt)->>'releasable')::boolean AS releasable,
-            r.reviewer FROM knowledge_import i LEFT JOIN knowledge_release r USING(snapshot_id)
+            CASE WHEN i.id=r.import_id THEN r.reviewer END AS reviewer,
+            r.import_id AS released_import_id
+            FROM knowledge_import i LEFT JOIN knowledge_release r USING(snapshot_id)
             ORDER BY i.created_at DESC,i.id LIMIT 50""").fetchall()
     return {"imports": rows}
 
@@ -220,6 +222,10 @@ def release(request: Request):
         c.execute("SELECT pg_advisory_xact_lock(7362503,hashtext(current_schema()))")
         if prior := _receipt(c, key, fingerprint):
             return prior
+        if c.execute(
+            "SELECT 1 FROM knowledge_release WHERE snapshot_id=%s", (snapshot.snapshot_id,)
+        ).fetchone():
+            raise Conflict("KNOWLEDGE_ALREADY_RELEASED")
         catalog.install_on(c, snapshot)
         c.execute(
             """INSERT INTO knowledge_release

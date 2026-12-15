@@ -75,9 +75,10 @@ def test_pending_migration_is_atomic(monkeypatch):
             migrate(db)
 
 
-def test_database_diagnostic_is_private(monkeypatch, capsys):
+@pytest.mark.parametrize("command", [["db", "migrate"], ["worker", "--once"]])
+def test_database_diagnostic_is_private(monkeypatch, capsys, command):
     monkeypatch.delenv("BUSCONFIG_DATABASE_URL", raising=False)
-    assert main(["db", "migrate"]) != 0
+    assert main(command) == 2
 
     # Exercise only CLI error handling, without contacting any other local service.
     def unavailable(db):
@@ -88,11 +89,13 @@ def test_database_diagnostic_is_private(monkeypatch, capsys):
     monkeypatch.setattr(Database, "connect", unavailable)
     url = "postgresql://busconfig:private-test@127.0.0.1:5432/busconfig"
     monkeypatch.setenv("BUSCONFIG_DATABASE_URL", url)
-    assert main(["db", "migrate"]) != 0
+    assert main(command) == 3
     assert "private-test" not in repr(Database(url))
     captured = capsys.readouterr()
     assert "private-test" not in captured.out + captured.err
-    assert "BUSCONFIG_DATABASE_URL" in captured.err
+    assert (
+        "BUSCONFIG_DATABASE_URL" if command[0] == "db" else "WORKER_UNAVAILABLE"
+    ) in captured.err
     with pytest.raises(ValueError):
         Database(url, schema="public,pg_temp")
 

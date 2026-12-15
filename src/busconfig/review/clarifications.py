@@ -155,19 +155,21 @@ def apply_answer(cmd, proof, knowledge):
         raise Conflict("INVALID_CLARIFICATION") from None
 
 
-def gap_order(cmd, proof, knowledge):
-    order = proof.order
-    if (
-        not any(
-            a.function_id == cmd.function_id and a.demand_state == "REQUIRED"
+def can_confirm_gap(proof, function_id, knowledge, search_hash):
+    return (
+        proof.plan.search.complete
+        and function_id not in proof.plan.selections
+        and any(
+            a.function_id == function_id and a.demand_state == "REQUIRED"
             for a in proof.plan.assessments
         )
-        or cmd.function_id in proof.plan.selections
-        or not proof.plan.search.complete
-        or not gap_supported(
-            order, proof.preparation, cmd.function_id, knowledge, cmd.expected_search_hash
-        )
-    ):
+        and gap_supported(proof.order, proof.preparation, function_id, knowledge, search_hash)
+    )
+
+
+def gap_order(cmd, proof, knowledge):
+    order = proof.order
+    if not can_confirm_gap(proof, cmd.function_id, knowledge, cmd.expected_search_hash):
         raise Conflict("INVALID_GAP")
     item = GapConfirmation(
         **_record(cmd),

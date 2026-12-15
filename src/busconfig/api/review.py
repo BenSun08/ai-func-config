@@ -5,12 +5,20 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Request
 from pydantic import Field, TypeAdapter, model_validator
 
-from busconfig.api.boundary import PublicId, read
-from busconfig.domain.contracts import Digest, DomainModel, FactValue, Nonblank
+from busconfig.api.boundary import FunctionSegment, PublicId, read
+from busconfig.domain.contracts import (
+    ConfigRevisionId,
+    Digest,
+    DomainModel,
+    FactValue,
+    FunctionId,
+    Nonblank,
+)
 from busconfig.domain.serialization import reject_duplicate_json_keys
 from busconfig.persistence.artifacts import owner
 from busconfig.persistence.records import Conflict
 from busconfig.review import commands, service
+from busconfig.workflow.stages import check_originals
 
 router = APIRouter()
 Generation = Annotated[int, Field(ge=0, le=2**63 - 2)]
@@ -20,7 +28,7 @@ _SELECTION = "/orders/{order_id}/functions/{function_id}/selection"
 class Select(DomainModel):
     expected_decision_revision_id: PublicId
     expected_generation: Generation | None = None
-    config_revision_id: PublicId | None
+    config_revision_id: ConfigRevisionId | None
     reason: Nonblank
 
     @model_validator(mode="after")
@@ -45,14 +53,14 @@ class Fact(Answer):
 
 class Demand(Answer):
     kind: Literal["demand"]
-    function_id: PublicId
+    function_id: FunctionId
     required: bool
     basis: Nonblank
 
 
 class Manual(Answer):
     kind: Literal["manual"]
-    config_revision_id: PublicId
+    config_revision_id: ConfigRevisionId
     check_id: PublicId
     expected_check_hash: Digest
     tested_scope: Nonblank
@@ -62,7 +70,7 @@ class Manual(Answer):
 
 class Gap(Answer):
     kind: Literal["gap"]
-    function_id: PublicId
+    function_id: FunctionId
     expected_search_hash: Digest
 
 
@@ -130,13 +138,13 @@ def _selection(request, order_id, function_id):
 
 
 @router.post(_SELECTION + "/preview")
-def preview(request: Request, order_id: PublicId, function_id: PublicId):
+def preview(request: Request, order_id: PublicId, function_id: FunctionSegment):
     repo, cmd = _selection(request, order_id, function_id)
     return service.preview_selection(cmd, repo)
 
 
 @router.put(_SELECTION)
-def select(request: Request, order_id: PublicId, function_id: PublicId):
+def select(request: Request, order_id: PublicId, function_id: FunctionSegment):
     repo, cmd = _selection(request, order_id, function_id)
     submit = (
         service.clear_selection
@@ -170,6 +178,10 @@ def approve(request: Request, revision_id: PublicId):
     cmd = commands.ApproveDecisionCommand(
         **_identity(request, order), expected_decision_revision_id=revision_id, **data.model_dump()
     )
+    # A durable receipt remains replayable after a storage outage.
+    if not repo.prior(cmd.mutation()):
+        generation = repo.revision(revision_id).payload.input_generation
+        check_originals(request.app.state.runner.store, repo.snapshot(order, generation).documents)
     result = service.approve_decision(cmd, repo)
     return {
         **result.model_dump(mode="json"),

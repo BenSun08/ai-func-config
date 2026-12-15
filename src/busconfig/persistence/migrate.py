@@ -114,7 +114,7 @@ def migrate_command() -> int:
             "Check BUSCONFIG_DATABASE_URL, database availability and schema history.",
             file=sys.stderr,
         )
-        return 2
+        return 2 if isinstance(exc, ValueError) else 3
     for file in migrations():
         status = "applied" if file.name in applied else "current"
         print(f"{status} {file.name} sha256:{file.checksum}")

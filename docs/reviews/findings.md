@@ -564,3 +564,38 @@ after it for the same five actions. The reader closes on both success
 and rejection. A concurrent edit succeeds and stays outside the existing
 reader's snapshot. The CPU work to replay all earlier events still grows
 with history depth. This closes the earlier deferral.
+
+## T13 · Independent worker and HTTP review of 213afbf
+
+Range `fac20a2..213afbf`, before UI integration. The independent
+reviewer ran 65 passing cases on the archived worker, real HTTP,
+PostgreSQL and review reads, then 23 additional probes. Six controls
+passed and 17 negative assertions exposed the conditions below.
+Initial verdict **CHANGES_REQUESTED**. The first locations in the table
+are relative to `src/busconfig` in that candidate. R06, R08 and R10
+were recorded as risks with reproduced behavior. They are accepted
+for repair, with the limits below. No ordinary caller was shown to be
+able to supply a forged checkpoint. No corrupted file was shown to
+alter an already persisted decision.
+
+| Finding | Trigger and consequence | Remedy and regression |
+| --- | --- | --- |
+| T13-R01 P2 confirmed, `workflow/jobs.py:287–312` | Two runs of one order accepted a single cancel key. Concurrent HTTP replies were both 200. | Serialize cancellation at the order, preserve lock order and bind actor, run and key. Check one 200 and one 409, exact replay and independent orders. |
+| T13-R02 P2 confirmed, `api/runs.py:68–81`, `workflow/jobs.py:57–70` | An HTTP retry failed after server defaults changed. | Reuse the first budgets on HTTP retries. Check the pinned job, changed policy, stale generation and strict direct runner calls. |
+| T13-R03 P2 confirmed, `api/knowledge.py:164–167` | Two uploads of the same snapshot showed the reviewer on both imports after only one release. | Bind reviewer to the exact import. Link the approved import separately and reject a second release. Check both HTTP and browser history. |
+| T13-R04 P2 confirmed, `workflow/jobs.py:159–177`, `workflow/worker.py:23–28` | After three expired claims or a version change the database recorded failure but the worker returned zero and printed IDLE. | Report termination without creating a lease. Check status, error, exit code in both one-shot and drain modes and subsequent healthy work. |
+| T13-R05 P1 confirmed, `api/intake.py:137–179` | An editor rebound the same knowledge. A corrected False became True and eligible. An interrupted clarification could no longer resume. | Reject no-op rebinding after the replay lookup and expected state checks. Verify denial, unchanged generation, retained answer on rerun and successful resumption. |
+| T13-R06 P2 reproduced risk, `api/intake.py:69–106,137–179` | Full, partial and renamed uploads with identical effective sources opened a new generation, losing reviewed answers. | Compare the entire merged inventory ignoring filenames in the HTTP adapter. Test full, single and renamed retransmissions. Retain explicit version changes and repository path migration. |
+| T13-R07 P2 confirmed, `api/views.py:78–83`, `review/clarifications.py:158–171` | A complete family with global search exhaustion displayed a possible gap action that the service rejected. | Share the read and write predicate and require current state for the view. Check local completeness with a timed-out whole-order search and the positive full search flow. |
+| T13-R08 P2 reproduced risk, `workflow/runner.py:95–121`, `workflow/stages.py:95–128` | A misconfigured stage could attach a 10,000-node result to a zero-node job. | Compare actual policy, limits, inherited checkpoint data and input binding. Run alternate legitimate computations under the same envelope and verify no attachment, then the correct bounded result. |
+| T13-R09 P2 confirmed, `api/boundary.py:11–12`, `api/review.py:23,55,132–145`, `api/views.py:135–137` | Published `WAX+1` could not be selected and `F-TAG+1` could not be opened. | Use domain scalar IDs in the body and reversible function paths. Check native imports, releases, choice previews and writes, plus and slash routes, invalid segments, arrays and comma strings. |
+| T13-R10 P2 reproduced risk, `workflow/stages.py:44–68`, `api/review.py:164–173` | Truncating a workbook after ingestion or before first approval did not prevent a new successful outcome. | Re-read order files outside the locks at both publication boundaries. Test refusal, unchanged state, recovery with original bytes, then missing bytes on replay of the committed approval. |
+
+The first group is exercised by
+`tests/integration/test_workflow_consistency.py` and the second by
+`tests/integration/test_workflow_evidence.py`. Additional checks are in
+`tests/unit/test_function_routes.py` and `tests/browser/test_review_flow.py`.
+Focused results are recorded in the [ledger](../progress.md).
+
+**R01–10 · FIXED_AND_VERIFIED** in the local worker and HTTP correction.
+The independent re-review is pending.

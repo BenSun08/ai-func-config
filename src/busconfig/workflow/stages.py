@@ -81,6 +81,67 @@ def _previous(repo, store, attempt):
     return checkpoint
 
 
+def check_originals(store, documents):
+    """Verify raw bytes outside database locks before publishing a new result."""
+    for doc in documents:
+        store.read(doc.byte_hash, limit=ArchiveLimits().max_file_bytes)
+
+
+def check_output(repo, store, attempt, output):
+    """Check what the stage actually produced, not only its envelope."""
+    request = attempt.request
+    if output.stage == "INGEST":
+        snapshot = input_snapshot(request.order_id, request.expected_generation, output.order)
+        if canonical_hash(snapshot) != attempt.snapshot_hash or output.advice is not None:
+            raise Conflict("CHECKPOINT_MISMATCH")
+        # The order input deliberately excludes choice and gap decisions.
+        review = None
+        if parent := request.expected_decision_revision_id:
+            if repo.revision(parent).payload.input_generation == request.expected_generation:
+                review = repo.evidence(parent).order.context.review
+        if canonical_json(output.order.context.review) != canonical_json(review):
+            raise Conflict("CHECKPOINT_MISMATCH")
+        return
+    before = _previous(repo, store, attempt)
+    # Type equality alone can equate zero and false. Compare canonical bytes.
+    inherited = ["order"]
+    if output.stage in ("PLAN", "VALIDATE"):
+        inherited.extend(("discovery", "preparation", "advice"))
+    if output.stage == "VALIDATE":
+        inherited.append("plan")
+    if any(
+        canonical_json(getattr(output, k)) != canonical_json(getattr(before, k)) for k in inherited
+    ):
+        raise Conflict("CHECKPOINT_MISMATCH")
+    prep = output.preparation
+    trace = output.discovery
+    if (
+        trace.policy != request.policy
+        or prep.policy != request.policy
+        or trace.knowledge_snapshot_id != request.knowledge_snapshot_id
+        or trace.order_snapshot_id != output.order.order_snapshot_id
+        or trace.order_content_hash != canonical_hash(output.order)
+        or prep.order_content_hash != trace.order_content_hash
+        or prep.discovery_hash != canonical_hash(trace)
+        or prep.limit != request.preparation_limit
+        or (output.advice is not None) != (attempt.model_pin is not None)
+    ):
+        raise Conflict("CHECKPOINT_MISMATCH")
+    if plan := output.plan:
+        if (
+            plan.budget != request.budget
+            or plan.preparation_hash != prep.preparation_hash
+            or plan.discovery_policy != request.policy
+            or plan.preparation_limit != request.preparation_limit
+        ):
+            raise Conflict("CHECKPOINT_MISMATCH")
+    if output.stage == "VALIDATE":
+        if output.decision.decision_revision_id != order_id("REV", attempt.run_id):
+            raise Conflict("CHECKPOINT_MISMATCH")
+        check_originals(store, output.order.source_documents)
+        check_originals(store, (s.document for s in output.order.context.selection_sources))
+
+
 def process(repo, store, attempt):
     request = attempt.request
     knowledge = repo.knowledge(request.knowledge_snapshot_id)

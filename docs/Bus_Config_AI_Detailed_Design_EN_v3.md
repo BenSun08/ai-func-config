@@ -914,6 +914,13 @@ Selection request shape:
 
 `config_revision_id` may be null to clear the selection. Arrays are rejected. Schema validation must not coerce an array or comma-separated string into a scalar ID. The function is identified by the route; the server verifies ownership against the pinned knowledge snapshot. Strict validation reduces unintended coercion, but domain checks still need explicit implementation [R05].
 
+The [application contract](api.md) specifies reversible function paths,
+unchanged input rejection and exact release receipts. Resubmitting
+identical documents under a new key or rebinding identical knowledge
+must preserve answers, approval state and pending clarification recovery.
+New web approvals and final worker publication check the retained native
+order bytes. Reading an earlier receipt does not alter approval history.
+
 ### 16.3 Error vocabulary
 
 Initial stable error codes include `PARSE_INCOMPLETE`, `UNPARSED_REQUIREMENT`, `BASELINE_MISSING`, `AMBIGUOUS_JOIN`, `SOURCE_CONFLICT`, `ATTRIBUTE_BODY_CONFLICT`, `UNKNOWN_REQUIRED_FIELD`, `UNSUPPORTED_BEHAVIOR_CHECK`, `UNSUPPORTED_COMPOSITION`, `MULTIPLE_CONFIGS_FOR_FUNCTION`, `CONFIG_FUNCTION_MISMATCH`, `CONFIG_NOT_IN_SNAPSHOT`, `RULE_CARDINALITY_CONFLICT`, `SAME_FUNCTION_COMPOSITION_FORBIDDEN`, `DEPENDENCY_CONFLICT`, `RESOURCE_CONFLICT`, `UNCOVERED_REQUIREMENT`, `UNJUSTIFIED_SELECTION`, `PREPARATION_LIMIT_REACHED`, `SEARCH_LIMIT_REACHED`, `MODEL_TIMEOUT`, `MODEL_SCHEMA_INVALID`, `MODEL_EVIDENCE_INVALID`, `STALE_INPUT_GENERATION`, and `STALE_REVISION`.

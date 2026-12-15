@@ -840,6 +840,20 @@ and compares the active token and expiry again in the transaction.
 `execute` turns a computational failure into a typed outcome.
 `run_once` consumes at most one claim. `cancel` records actor and key.
 A returned attempt ID identifies history without exposing a claim token.
+`claim(include_failure=True)` may also return `ClaimFailure` for
+a terminal run transition without a new lease. Regular callers keep
+the attempt-or-none interface. Direct enqueue compares the whole
+`StartRun`. The HTTP adapter selects `server_budgets=True` to reuse
+the server-owned budgets on retry. Cancellation serializes on the
+order before locking the individual run. A successful cancellation
+binds that key to one run and actor within the order.
+
+`finish` compares the stage's inherited typed values to the pinned
+predecessor by canonical bytes. The order envelope, trace, preparation,
+budget and final revision identity must match admission. Native
+document digests are checked again before workflow publication and
+new web approvals. A committed receipt can be recovered without
+access to the source filesystem.
 
 The worker opens `PostgresRepository.publishing(...)` for the final
 decision, proof, report, pointer and audit entry. Failure of any later
@@ -883,6 +897,14 @@ Status and authenticated download use the export ID. See
 [the application guide](api.md) for the HTTP contracts.
 
 ### Application reads
+
+The HTTP and UI adapters use the same reversible function segment
+and domain configuration identifiers. See [path encoding](api.md#decision-and-review-routes).
+`can_confirm_gap` uses the domain predicate shared with gap confirmation
+and the read view also checks that the decision is current.
+The reviewer returned by the knowledge imports list belongs only
+to the exact published import. The separate `released_import_id`
+refers to the import that owns that snapshot's release receipt.
 
 The collection and detail projections expose both `working_revision_id`
 and `current_revision_id`. The former is the last working pointer

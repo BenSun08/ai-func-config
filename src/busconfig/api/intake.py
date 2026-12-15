@@ -106,6 +106,11 @@ def _documents(existing, command, parts):
     return by_role
 
 
+def _inventory(documents):
+    # Labels alone are not a change of evidence. Compare the entire merged set.
+    return {doc.role: doc.model_dump(exclude={"original_path"}) for doc in documents}
+
+
 def _response(snapshot, affected):
     return {
         "order_id": snapshot.order_id,
@@ -156,6 +161,8 @@ def _store(runner, order, actor, key, command, parts):
         existing = h.snapshot(order, generation)
         initial, pin, _ = current_source(h.connection, order, generation)
         if not parts:
+            if pin == command.knowledge_snapshot_id:
+                raise Conflict("UNCHANGED_INPUT")
             pin = command.knowledge_snapshot_id
         knowledge = h.knowledge(pin) if pin else _UNBOUND
         affected = tuple(
@@ -168,6 +175,8 @@ def _store(runner, order, actor, key, command, parts):
         documents = _documents(existing.documents, command, parts)
         if not documents:
             raise Conflict("DOCUMENTS_REQUIRED")
+        if parts and _inventory(existing.documents) == _inventory(documents.values()):
+            raise Conflict("UNCHANGED_INPUT")
         linked, receipts = inspect_documents(
             runner.store,
             tuple(documents.values()),

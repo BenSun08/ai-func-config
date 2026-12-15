@@ -54,10 +54,11 @@
   <form method="post" data-operation="start" data-snapshot="{{ order.knowledge_snapshot_id or '' }}">
     <button {% if not receipt or not order.knowledge_snapshot_id %}disabled{% endif %}>开始运行</button>
   </form>
-  {% if receipt and releases %}
+  {% set alternatives = releases|rejectattr('snapshot_id','equalto',order.knowledge_snapshot_id)|list %}
+  {% if receipt and alternatives %}
   <details class="receipt" {% if not order.knowledge_snapshot_id %}open{% endif %}><summary>更改知识库</summary>
     <form method="post" data-operation="rebind">
-      {{ pin(releases,order.knowledge_snapshot_id) }}{{ reason('关联原因') }}
+      {{ pin(alternatives) }}{{ reason('关联原因') }}
       <p>将重新解析资料、更新资料版本并停用当前审批。</p><button class="secondary">保存关联</button>
     </form>
   </details>

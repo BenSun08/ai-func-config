@@ -13,6 +13,12 @@ decision, released knowledge, search policy and budgets. An exact retry
 finds the original run even when the working pointer has changed.
 A different payload with the same order and key conflicts. The queue
 is bounded. Cancellation names a run and records its actor and key.
+A cancel key belongs to that operation on the order. Using it on a
+different run of the same order or changing actor returns HTTP 409.
+A different order can reuse the key. A retried HTTP run keeps the
+budgets used at first admission even after the operator adjusts the
+server defaults. Explicit policy, expected input or actor changes
+still conflict.
 
 | Checkpoint | Work outside the write transaction |
 | --- | --- |
@@ -26,7 +32,22 @@ work starts. A worker can claim a queued stage or recover an expired
 one. The system records expiry and allows up to three attempts per
 stage. A recovered attempt uses the same input digest and a new token.
 A late worker cannot attach an output or failure to that token.
-Concurrent workers skip locked jobs.
+Concurrent workers skip locked jobs. When recovery exhausts the
+attempt limit or finds a version mismatch, the worker reports the
+failed run and stage with a null attempt number. No new attempt was
+created. Both one-shot and drain modes return 3 after any such failure.
+Drain still processes other work.
+
+Before attaching a checkpoint the worker verifies that inherited
+content matches the previous successful output and that the actual
+retrieval policy and limits match admission. Before publishing the
+decision and before the first web approval, the application rereads
+every order source and verifies its content digest outside the
+database write lock. Damaged bytes block new publication or approval.
+A committed approval receipt remains replayable. The persisted decision
+and its evidence remain readable independently of the original files.
+These checks do not make filesystem writes and database transactions
+atomic. Preserve both when backing up.
 
 Each checkpoint is a content-addressed private file. A worker flushes
 a temporary file and renames it in the destination directory before
@@ -62,8 +83,9 @@ database clock. A worker restart can claim a previously running stage
 after that lease expires. A stopped process cannot renew its right to
 publish by resending the old response. A worker logs IDs, stage,
 attempt number, status and a short error code. A one-shot or draining
-worker exits 1 after observing a failed stage, 2 for startup or service
-failure, and 0 for normal completion including an empty queue.
+worker exits 3 after observing a failed stage or an operational
+failure, 2 for invalid settings and 0 for normal completion including
+an empty queue. A successful unresolved draft is normal completion.
 
 ### Reproduce restart and cancellation
 
@@ -176,7 +198,10 @@ archive bounds and file types before compiling. Each part is at most
 The result is a draft receipt with source records, eligible revisions,
 issue codes and `releasable`.
 
-`GET /knowledge/imports` lists recent drafts.
+`GET /knowledge/imports` lists recent drafts. Only the approved import
+carries the reviewer. Another upload with the same snapshot may show
+`released_import_id` linking the original receipt. Publishing it
+under a new key returns HTTP 409 `KNOWLEDGE_ALREADY_RELEASED`.
 `GET /knowledge/imports/{import_id}` reads a receipt.
 Append `/contents` to examine the verified native evidence, attributes,
 rules, template definitions and compiled configurations of a releasable
@@ -208,7 +233,14 @@ revision IDs and scope. Other roles carry forward by default. Set
 `replace_all` to true to discard unmentioned roles when replacing
 the full inventory. A new generation invalidates currency of any
 earlier working decision. Existing reports and approvals remain
-historical. Upload and context changes start a new review lineage.
+historical. A real change starts a new review lineage. Repeating a
+recorded request with the original key and body returns the receipt.
+Rebinding the same knowledge or using a new key to upload an equivalent
+inventory returns HTTP 409 `UNCHANGED_INPUT`. A label-only change
+counts as equivalent. Comparison covers the final set of roles,
+document IDs, byte digests, business revisions, parser versions and
+layout profiles, including retained documents. This preserves earlier
+corrections and allows an interrupted clarification to resume.
 
 `GET /orders/{order_id}/imports/{import_id}` returns the immutable
 mapping preview, native completeness by role, issues and selection
@@ -244,6 +276,20 @@ object to `/runs/{run_id}/cancel` to stop an active run. Retrying
 a run request with its original key returns that run's current status.
 
 ## Decision and review routes
+
+Function and configuration references are opaque domain identifiers.
+Use the original value in JSON, including a literal plus sign. In a
+function path segment, percent-encode the identifier as UTF-8. For
+the special segments `.`, `..`, any ID beginning with `~` or any ID
+containing slash, backslash, percent, question mark or hash, use
+`~` followed by the unpadded URL-safe Base64 of the UTF-8 identifier.
+The browser constructs the same canonical path. This encoding applies
+only to routes. Order names, login sessions and service-generated
+request identifiers retain their narrower syntax.
+
+`can_confirm_gap` requires a current decision, required unselected
+function, complete whole-order search and a supported, fully examined
+family. The server checks the search digest again on submission.
 
 `GET /decisions/{revision_id}` returns assessments, a scalar selection
 map, typed facts, open issues and impact,

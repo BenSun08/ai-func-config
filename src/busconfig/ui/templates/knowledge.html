@@ -16,7 +16,7 @@
   {% for item in imports %}
   <a class="row-link" href="/app/knowledge/{{ item.import_id|part }}">
     <div><code>{{ item.snapshot_id|short }}</code><p>{{ item.created_at|stamp }} · {{ item.actor|name }}</p></div>
-    <div class="line">{{ '已发布' if item.reviewer else '可核对' if item.releasable else '待修正' }} {{ icon('arrow') }}</div>
+    <div class="line">{{ '已发布' if item.reviewer else '同内容已发布' if item.released_import_id else '可核对' if item.releasable else '待修正' }} {{ icon('arrow') }}</div>
   </a>
   {% else %}<p class="empty">尚无导入记录</p>{% endfor %}
 </section>

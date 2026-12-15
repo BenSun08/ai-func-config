@@ -1,15 +1,39 @@
 """Strict HTTP inputs and safe, stable response codes."""
 
 import re
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from typing import Annotated
 
-from pydantic import StringConstraints
+from pydantic import BeforeValidator, StringConstraints
 from starlette.responses import JSONResponse
 
+from busconfig.domain.contracts import FunctionId
 from busconfig.persistence.records import Conflict, Missing
 
 SAFE = r"^[\p{L}\p{N}_][\p{L}\p{N}:.\-_]{0,159}$"
 PublicId = Annotated[str, StringConstraints(strict=True, pattern=SAFE)]
+
+
+def function_segment(value: str) -> str:
+    """Escape only identifiers which cannot be routed as one literal path segment."""
+    if value.startswith("~") or value in {".", ".."} or any(ch in value for ch in "/\\%?#"):
+        return "~" + urlsafe_b64encode(value.encode()).decode().rstrip("=")
+    return value
+
+
+def _function_id(segment):
+    if not isinstance(segment, str):
+        raise ValueError("Invalid function segment")
+    value = segment
+    if segment.startswith("~"):
+        raw = segment[1:]
+        value = urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode("utf-8")
+    if "\0" in value or function_segment(value) != segment:
+        raise ValueError("Invalid function segment")
+    return value
+
+
+FunctionSegment = Annotated[FunctionId, BeforeValidator(_function_id)]
 
 
 class Problem(Exception):

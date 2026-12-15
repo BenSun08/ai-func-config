@@ -2,11 +2,11 @@
 
 from fastapi import APIRouter, Request
 
-from busconfig.api.boundary import PublicId
-from busconfig.domain.reviews import gap_supported
+from busconfig.api.boundary import FunctionSegment, PublicId
 from busconfig.domain.serialization import canonical_hash
 from busconfig.persistence.artifacts import load_artifacts
 from busconfig.persistence.records import Missing
+from busconfig.review.clarifications import can_confirm_gap
 from busconfig.validation.candidate import may_verify
 
 router = APIRouter()
@@ -78,8 +78,7 @@ def function_detail(a, function_id):
     search = packet.candidates.search if packet else None
     search_hash = canonical_hash(search) if search else None
     can_confirm = bool(
-        search_hash
-        and gap_supported(proof.order, proof.preparation, function_id, a.knowledge, search_hash)
+        a.current and search_hash and can_confirm_gap(proof, function_id, a.knowledge, search_hash)
     )
     definitions = {
         c.config_revision_id: c
@@ -133,5 +132,5 @@ def decision(request: Request, revision_id: PublicId):
 
 
 @router.get("/decisions/{revision_id}/functions/{function_id}")
-def function(request: Request, revision_id: PublicId, function_id: PublicId):
+def function(request: Request, revision_id: PublicId, function_id: FunctionSegment):
     return function_detail(load_artifacts(request.app.state.runner.repo, revision_id), function_id)

@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% from 'macros.html' import document,raw,reason %}
-{% block badge %}<b class="status {{ 'PASS' if published else 'UNKNOWN' }}">{{ '已发布' if published else '待核对' if contents else '发布受阻' }}</b>{% endblock %}
+{% set duplicate = published and published.import_id != draft.import_id %}
+{% block badge %}<b class="status {{ 'PASS' if published else 'UNKNOWN' }}">{{ '同内容已发布' if duplicate else '已发布' if published else '待核对' if contents else '发布受阻' }}</b>{% endblock %}
 {% block content %}
 <section class="panel">
   <h2>导入清单</h2>
@@ -26,7 +27,10 @@
   {% else %}<p>请先在原文件中修正问题，再导入新版本。</p>{% endif %}
 </section>
 <section class="panel">
-  {% if published %}<h2>已发布</h2><p>{{ published.reviewer|name }} · {{ published.reason }}</p>
+  {% if duplicate %}
+    <p>这次导入未单独获批。相同内容已有发布记录。</p>
+    <a href="/app/knowledge/{{ published.import_id|part }}">查看获批的导入记录</a>
+  {% elif published %}<h2>已发布</h2><p>{{ published.reviewer|name }} · {{ published.reason }}</p>
   {% elif contents and reviewer %}
     <form data-operation="release" method="post" data-import="{{ draft.import_id }}" data-snapshot="{{ draft.snapshot_id }}">
       {{ reason('发布依据') }}

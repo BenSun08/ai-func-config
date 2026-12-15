@@ -11,6 +11,7 @@ from busconfig.workflow.records import (
     VERSION,
     Attempt,
     AttemptStatus,
+    ClaimFailure,
     RunStatus,
     StartRun,
 )
@@ -54,17 +55,27 @@ def status(connection, run_id):
     return RunStatus(**data, attempts=tuple(AttemptStatus(**item) for item in attempts))
 
 
-def enqueue(db, request, capacity, model_pin):
+def enqueue(db, request, capacity, model_pin, *, server_budgets=False):
     request = StartRun.model_validate(request)
     run_id = "RUN-" + uuid4().hex
     command = mutation(run_id, request)
     with tx.transaction(db) as connection:
         order = tx.state(connection, request.order_id, lock=True)
         prior = connection.execute(
-            "SELECT id,request_hash FROM workflow_run WHERE order_id=%s AND idempotency_key=%s",
+            """SELECT id,request,request_hash FROM workflow_run
+               WHERE order_id=%s AND idempotency_key=%s""",
             (request.order_id, request.key),
         ).fetchone()
         if prior:
+            if server_budgets:
+                # HTTP callers never supplied these fields. Preserve the first admission.
+                original = StartRun.model_validate_json(prior["request"])
+                request = request.model_copy(
+                    update={
+                        "preparation_limit": original.preparation_limit,
+                        "budget": original.budget,
+                    }
+                )
             if prior["request_hash"] != canonical_hash(request):
                 raise Conflict("IDEMPOTENCY_CONFLICT")
             return status(connection, prior["id"])
@@ -156,7 +167,7 @@ def _end_attempt(c, token, outcome, *, output=None, code=None):
         raise Conflict("STALE_ATTEMPT")
 
 
-def claim(db, seconds):
+def claim(db, seconds, *, include_failure=False):
     while True:
         with tx.transaction(db) as c:
             row = c.execute("""SELECT * FROM workflow_run
@@ -174,6 +185,8 @@ def claim(db, seconds):
                     "FAILED",
                     "VERSION_MISMATCH" if row["version"] != VERSION else "ATTEMPT_LIMIT",
                 )
+                if include_failure:
+                    return ClaimFailure(row["id"], row["stage"])
                 continue
             token = uuid4()
             deadline = c.execute(
@@ -286,6 +299,17 @@ def finish(c, attempt, digest, *, result=None, code=None, model_error=None):
 
 def cancel(db, run_id, actor, key):
     with tx.transaction(db) as c:
+        # The owner is immutable. Lock the order before the run, as in publication.
+        order = tx.require(c.execute("SELECT order_id FROM workflow_run WHERE id=%s", (run_id,)))[
+            "order_id"
+        ]
+        tx.state(c, order, lock=True)
+        if c.execute(
+            """SELECT 1 FROM workflow_cancel x JOIN workflow_run r ON r.id=x.run_id
+               WHERE r.order_id=%s AND x.idempotency_key=%s AND (x.run_id<>%s OR x.actor<>%s)""",
+            (order, key, run_id, actor),
+        ).fetchone():
+            raise Conflict("IDEMPOTENCY_CONFLICT")
         row = tx.require(
             c.execute(
                 "SELECT status,lease_token FROM workflow_run WHERE id=%s FOR UPDATE", (run_id,)

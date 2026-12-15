@@ -150,7 +150,7 @@ export function submission(form, command) {
       if (command !== "clear" && (!id || id === form.dataset.selected)) {
         throw new InvalidInput("请改选另一项，或使用清空选择。");
       }
-      return [root + "/functions/" + escapePart(order.function) + "/selection",
+      return [root + "/functions/" + escapePart(order.functionSegment) + "/selection",
         {...base, config_revision_id: id, reason}, "PUT"];
     }
     case "manual": case "fact": case "gap": case "demand":

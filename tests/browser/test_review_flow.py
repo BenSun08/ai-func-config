@@ -156,6 +156,14 @@ def test_browser_from_empty_through_release_upload_clarification_and_export(
     expect(page.get_by_text("知识库已发布", exact=True)).to_be_visible()
     assert site.runner.repo.knowledge(release.snapshot_id) == release
     evidence(page, "knowledge")
+    reviewed = page.url
+    link(page, "知识库").click()
+    page.get_by_label("知识库文件", exact=True).set_input_files(files)
+    button(page, "检查并导入").click()
+    expect(page.get_by_text("同内容已发布", exact=True)).to_be_visible()
+    expect(button(page, "发布此版本")).to_have_count(0)
+    link(page, "查看获批的导入记录").click()
+    expect(page).to_have_url(reviewed)
     link(page, "订单工作台").click()
     page.get_by_text("新建订单", exact=True).first.click()
     page.get_by_label("订单编号", exact=True).fill("FLOW-01")
@@ -171,6 +179,7 @@ def test_browser_from_empty_through_release_upload_clarification_and_export(
     page.get_by_label("业务版本", exact=True).fill("Mica-review-missing-R1")
     button(page, "导入并检查").click()
     expect(page.get_by_text("资料解析完整", exact=True)).to_be_visible()
+    expect(page.get_by_text("更改知识库", exact=True)).to_have_count(0)
     evidence(page, "mapping")
     button(page, "开始运行").click()
     expect(page.get_by_text("排队中", exact=True).first).to_be_visible()
@@ -233,3 +242,30 @@ def test_keyboard_long_content_and_denied_states(tab, site, review_bundle, relea
     expect(field).to_be_visible()
     page.goto(site.url + "/app/decisions/" + first["decision_revision_id"])
     expect(field).to_be_visible()
+
+
+def test_open_external_function_without_path_aliases(tab, site, review_bundle, tmp_path):
+    from tests.integration.test_workflow_evidence import revised_case
+
+    function = "F-TAG/分支"
+    rid = revised_case(site, review_bundle, tmp_path, "F-TAG", function, "review-counter")
+    login(tab, site)
+    link(tab, "打开 TRIAL").click()
+    link(tab, "审核 " + function).click()
+    expect(tab.locator("body")).to_have_attribute("data-function", function)
+    assert "/app/decisions/" + rid + "/functions/~" in tab.url
+    tab.reload()
+    expect(tab.locator("body")).to_have_attribute("data-function", function)
+
+
+def test_select_external_choice_through_browser(tab, site, review_bundle, tmp_path):
+    from tests.integration.test_workflow_evidence import revised_case
+
+    rid = revised_case(site, review_bundle, tmp_path, "WAX.1", "WAX+1", "review-tag")
+    login(tab, site)
+    link(tab, "打开 TRIAL").click()
+    link(tab, "审核 F-TAG").click()
+    choose(tab, "WAX+1", "已核对外部配置编号")
+    save(tab, "WAX+1")
+    child = site.get("/orders/TRIAL")["current_revision_id"]
+    assert child != rid and site.get("/decisions/" + child)["selections"] == {"F-TAG": "WAX+1"}

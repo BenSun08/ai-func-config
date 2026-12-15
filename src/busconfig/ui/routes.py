@@ -9,7 +9,7 @@ from starlette.responses import HTMLResponse, RedirectResponse
 from starlette.staticfiles import StaticFiles
 
 from busconfig.api import intake, knowledge, orders, runs, views
-from busconfig.api.boundary import Problem, PublicId
+from busconfig.api.boundary import FunctionSegment, Problem, PublicId, function_segment
 from busconfig.persistence.artifacts import load_artifacts
 from busconfig.ui import presentation as p
 
@@ -28,6 +28,7 @@ _TEMPLATES.filters.update(
     show=p.display,
     stamp=p.local_time,
     pretty=p.raw_json,
+    segment=function_segment,
     part=lambda value: quote(value, safe=""),
 )
 router = APIRouter(prefix="/app")
@@ -90,7 +91,7 @@ def inspect(request: Request, identity: PublicId):
     validated = knowledge.reviewed_bytes(runner, draft) if draft["releasable"] else None
     with runner.repo.db.connect() as c:
         published = c.execute(
-            "SELECT reviewer,reason FROM knowledge_release WHERE snapshot_id=%s",
+            "SELECT import_id,reviewer,reason FROM knowledge_release WHERE snapshot_id=%s",
             (draft["snapshot_id"],),
         ).fetchone()
     return _page(
@@ -170,7 +171,7 @@ def decision_page(request: Request, rid: PublicId):
 
 
 @router.get("/decisions/{rid}/functions/{fid}")
-def function_page(request: Request, rid: PublicId, fid: PublicId):
+def function_page(request: Request, rid: PublicId, fid: FunctionSegment):
     artifacts, decision, order = _data(request, rid)
     detail = views.function_detail(artifacts, fid)
     return _page(

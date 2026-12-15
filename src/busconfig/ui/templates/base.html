@@ -15,7 +15,7 @@
   {% if order %}data-order="{{ order.order_id }}" data-generation="{{ d.input_generation if d else order.input_generation }}"
   data-revision="{{ d.decision_revision_id if d else order.working_revision_id or '' }}"{% endif %}
   {% if d %}data-payload="{{ d.payload_hash }}" data-validation="{{ d.validation_hash }}"{% endif %}
-  {% if nav=='function' %}data-function="{{ detail.function_id }}"{% endif %}>
+  {% if nav=='function' %}data-function="{{ detail.function_id }}" data-function-segment="{{ detail.function_id|segment }}"{% endif %}>
 <a class="skip" href="#main">跳到主要内容</a>
 {% if user %}
 <aside class="rail" aria-label="工作区">

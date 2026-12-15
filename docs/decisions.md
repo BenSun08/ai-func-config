@@ -1,5 +1,29 @@
 # Implementation decisions
 
+## T13 review · Protect completed work on replay — 2026-12-15
+
+Distinguish the caller's command from limits assigned by the server.
+An exact HTTP retry returns the original job. An editor repeating an
+unchanged knowledge pin or an equivalent upload under a fresh key
+cannot discard a review. Inventory identity includes the whole
+merged set and reader metadata. A display name alone carries no
+engineering change. Deliberate replacements and new knowledge still
+begin a new generation. Lower-level archival path migration remains
+available to repository code.
+
+Choose a conservative integrity check at the two publication boundaries
+in the local application. Independently re-read and hash the pinned
+originals before attaching the final run and on first web approval.
+Keep existing receipts retrievable and historical decisions readable
+during a storage incident. This protects against loss since ingest.
+Concurrent disk damage after the check still requires integrity
+inspection and recovery. The domain replay API remains independent
+of any particular disk layout.
+
+Route external function IDs through a reversible segment encoder.
+Keep service-generated IDs and idempotency keys constrained. Do not
+rewrite identifiers in stored evidence or scalar choices.
+
 ## T13.3 · Review the displayed revision — 2026-12-15
 
 Render escaped HTML from the local read services. Use native forms,

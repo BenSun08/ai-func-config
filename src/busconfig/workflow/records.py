@@ -51,6 +51,14 @@ class Cancel(VersionedModel):
 
 
 @dataclass(frozen=True)
+class ClaimFailure:
+    """A worker terminated this run before creating a new attempt."""
+
+    run_id: str
+    stage: str
+
+
+@dataclass(frozen=True)
 class Attempt:
     run_id: str
     stage: str
