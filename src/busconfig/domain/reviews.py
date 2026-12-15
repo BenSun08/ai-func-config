@@ -2,8 +2,16 @@
 
 from collections.abc import Mapping
 
-from busconfig.domain.contracts import DemandEvidence, ReviewState, ValidationReport, ValueState
+from busconfig.domain.contracts import (
+    CandidateCheck,
+    DemandEvidence,
+    ManualVerification,
+    ReviewState,
+    ValidationReport,
+    ValueState,
+)
 from busconfig.domain.order_sources import order_id
+from busconfig.domain.serialization import canonical_hash
 
 # Only a native, unfilled scalar slot can gain a projected property by review.
 # Identity, signatures and exclusions have their own evidence policies.
@@ -16,29 +24,48 @@ MISSING_MICA = {
 }
 
 
+def _verified_pass(check: CandidateCheck, record: ManualVerification) -> bool:
+    if (
+        record.conclusion != "PASS"
+        or check.outcome != "PASS"
+        or check.applicable is not True
+        or check.reason != "SCOPED_MANUAL_VERIFICATION"
+        or check.verification_scope != record.tested_scope
+        or record.request_hash not in check.evidence_ids
+    ):
+        return False
+    # Undo only the v1 verification projection. The recorded pre-review digest
+    # binds the original subject, comparator, typed operands and native sources.
+    original = check.model_copy(
+        update={
+            "outcome": "UNKNOWN",
+            "applicable": None,
+            "verification_scope": None,
+            "reason": "UNVERIFIED_BEHAVIOR",
+            "evidence_ids": tuple(ref for ref in check.evidence_ids if ref != record.request_hash),
+        }
+    )
+    return canonical_hash(original) == record.expected_check_hash
+
+
 def manual_report_mismatch(
     review: ReviewState | None, selections: Mapping[str, str], report: ValidationReport
 ) -> bool:
-    """A passing report must account for every active answer on its selections."""
-    if not report.approval_eligible or not review or not review.manual:
+    """A passing report must match every manual result to one selected subject."""
+    if not report.approval_eligible:
         return False
     supported = {
         (c.config_revision_id, c.check_id): c
         for c in report.checks
         if c.method == "MANUAL_REVIEW" and c.outcome == "PASS"
     }
-    for item in review.manual:
+    for item in review.manual if review else ():
         if selections.get(item.function_id) != item.config_revision_id:
             continue
-        check = supported.get((item.config_revision_id, item.check_id))
-        if (
-            item.conclusion != "PASS"
-            or not check
-            or item.tested_scope != check.verification_scope
-            or item.request_hash not in check.evidence_ids
-        ):
+        check = supported.pop((item.config_revision_id, item.check_id), None)
+        if check is None or not _verified_pass(check, item):
             return True
-    return False
+    return bool(supported)
 
 
 def apply_fact_answers(order, facts, issues):

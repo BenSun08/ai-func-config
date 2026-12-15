@@ -221,3 +221,18 @@ def test_signed_legacy_file_is_marked_historical_and_still_downloadable(
     download = article.get_by_role("link", name="下载 批准版")
     expect(download).to_have_attribute("href", url + "?download=true")
     expect(download).to_have_attribute("data-receipt", original["file_hash"])
+
+
+def test_changed_manual_requirement_disables_approval_and_export(site, review_bundle, release, tab):
+    from tests.integration.test_manual_report import changed_check, manual_pass
+
+    report, check = manual_pass(site, review_bundle, release)
+    site.runner.repo.attach_report(
+        "TRIAL", changed_check(report, check, requirement_ids=("REQ-OTHER",))
+    )
+    login(tab, site)
+    tab.goto(site.url + "/app/decisions/" + report.decision_revision_id)
+    expect(tab.get_by_text("最新报告未能核对全部人工结论", exact=False)).to_be_visible()
+    expect(button(tab, "批准此版本")).to_be_disabled()
+    expect(tab.locator('form[data-operation="export"]')).to_have_count(0)
+    expect(link(tab, "重新生成决策")).to_be_visible()

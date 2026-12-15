@@ -940,6 +940,14 @@ An older validator's recorded verdict remains visible. A known validator
 version change blocks a fresh approval until a new decision is generated.
 Previously signed approvals remain bound to their exact reports.
 
+For manual verification, a passing check must match the reviewer's
+recorded scope and the digest of the complete unanswered comparison.
+Check the displayed and signed reports separately. If the latest report
+loses that binding, show a draft and withhold approval and printing of
+that report. A valid earlier approval can still be reprinted against
+its own report. Preserve conflicting legacy records for investigation
+without treating them as a current signature.
+
 ### 16.3 Error vocabulary
 
 Initial stable error codes include `PARSE_INCOMPLETE`, `UNPARSED_REQUIREMENT`, `BASELINE_MISSING`, `AMBIGUOUS_JOIN`, `SOURCE_CONFLICT`, `ATTRIBUTE_BODY_CONFLICT`, `UNKNOWN_REQUIRED_FIELD`, `UNSUPPORTED_BEHAVIOR_CHECK`, `UNSUPPORTED_COMPOSITION`, `MULTIPLE_CONFIGS_FOR_FUNCTION`, `CONFIG_FUNCTION_MISMATCH`, `CONFIG_NOT_IN_SNAPSHOT`, `RULE_CARDINALITY_CONFLICT`, `SAME_FUNCTION_COMPOSITION_FORBIDDEN`, `DEPENDENCY_CONFLICT`, `RESOURCE_CONFLICT`, `UNCOVERED_REQUIREMENT`, `UNJUSTIFIED_SELECTION`, `PREPARATION_LIMIT_REACHED`, `SEARCH_LIMIT_REACHED`, `MODEL_TIMEOUT`, `MODEL_SCHEMA_INVALID`, `MODEL_EVIDENCE_INVALID`, `STALE_INPUT_GENERATION`, and `STALE_REVISION`.
@@ -967,6 +975,13 @@ Use stable IDs even when display numbering matches the familiar function library
 The photographs do not establish a complete approved symbol legend. Proposed default: `●` means selected, `×` means not selected, and `?` means unresolved. The authoritative columns are textual `selection_state` and `candidate_status`; symbols are optional presentation. A legend explains that an unresolved function has no selected alternative.
 
 Every sheet identifies `DRAFT — UNRESOLVED` or `APPROVED`, with the decision revision. A draft may be exported for review even with zero choices on required functions. Approved export uses only the approved selection snapshot, never a newer draft.
+
+The workbook records scope at creation. The application separately
+computes current status when listing or opening an export. An approved
+file requires an effective signature for its pinned decision and report
+to remain current. After that signature becomes historical, retain
+the original file, receipt and label and identify it as historical in
+the application.
 
 ### 17.3 Explanation contract
 

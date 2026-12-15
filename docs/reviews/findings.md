@@ -1129,3 +1129,14 @@ The approval service rejected the report on replay. Rendering failed its
 proof check. There was no incorrect signature or workbook in this probe.
 Recheck the exact manual subject on read, including the typed operands,
 and keep legitimate earlier print controls separate.
+
+R12 repair validates the original comparison digest, keeping every
+untouched typed field and source ID, and rejects extra or unmatched
+manual passes. The read-only decision projection and the preflight,
+approval read and workbook proof share that check. Regressions in
+`test_manual_report.py` and `test_review_eligibility.py` cover
+changed references and subjects, applicability, reason, scope,
+typed operands and counterexample, an extra PASS, three attached
+reports, a disabled approval form and the link to re-evaluate.
+Separate signed and displayed reports still preserve valid reprints.
+R11 and R12 await independent review on the same final tree.

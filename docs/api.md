@@ -386,7 +386,11 @@ Refresh the order and generate another decision before submitting again.
 
 The separate `manual_mismatch` flag identifies a passing report that
 cannot account for all active manual evidence on selected revisions.
-This can occur on old records after a version rollback. The UI shows the
+For each manual PASS the API checks the digest of the original comparison,
+including its instance, requirement, operands, references and comparator.
+It also checks the reviewer request, applicability, result and tested scope.
+A supplement that changes the subject but retains the check ID fails this
+test, as can an old record after a version rollback. The UI shows the
 mismatch, withholds approval and omits reprint controls for that report.
 The separate `signed_manual_mismatch` is computed against the original
 approved report, so a defective later attachment does not hide the

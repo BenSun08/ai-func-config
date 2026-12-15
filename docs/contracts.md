@@ -813,6 +813,16 @@ result even if its free-text scope differs. Retain the original in the
 source revision and events. Separate instances and requirements keep
 separate checks on the same single-choice configuration.
 
+For an eligible report, each manual PASS and each active answer on a
+selected configuration must correspond one to one. Verify the recorded
+request, outcome, applicability, reason and tested scope. To check the
+original digest, remove just that request hash and restore the unanswered
+behavior check (UNKNOWN, null applicability and scope, original reason
+`UNVERIFIED_BEHAVIOR`). All other fields come from the displayed row
+unchanged. The same digest check applies to the signed report independently
+of any supplementary report. Neither read reruns the planner or rewrites a
+receipt.
+
 ### Transactional approval
 
 `approve_decision(ApproveDecisionCommand, repo) -> Approval` requires

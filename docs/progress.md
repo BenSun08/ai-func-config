@@ -22,7 +22,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
-| M3 | T14 export after T11–T13 | IN_REVIEW | R11 / I08 repaired. R12 reproduced. Both require cumulative review and M3 verification. |
+| M3 | T14 export after T11–T13 | IN_REVIEW | R11 / I08 at 305225f and R12 repaired. Repeat both cumulative reviews and the application gate before local integration. |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
@@ -2680,6 +2680,32 @@ scope at creation, download rights, original bytes or draft pinning.
 
 Next repair R12, then repeat cross-build file reads, both independent
 reviews and the M3 gate on the combined committed candidate.
+
+### 2026-12-15 · T14-R12 · binding manual comparisons on read
+
+File currency was repaired in `305225f`. For R12 the review projection
+now checks the exact original comparison digest, the result, scope
+and request reference and accounts for every manual PASS once. The
+validation evidence stays immutable. A mismatched comparison gives
+a visible draft with a link to rerun the order. The signed report
+is checked independently of later supplements. No planner, inference
+or full validation was added to the display path.
+
+- `uv run --offline --frozen pytest tests/integration/test_manual_report.py -q --tb=short` first failed on
+  `instance_id`. `uv run --offline --frozen pytest tests/browser/test_review_eligibility.py -k changed_manual_requirement -q --tb=short` failed because
+  Chromium did not show the mismatch after a changed requirement.
+- `uv run --offline --frozen pytest tests/integration/test_manual_report.py tests/browser/test_review_eligibility.py -k 'manual_pass_requires or changed_manual_requirement or incomplete_supplement' -q --tb=short` passed three targeted
+  tests in 46.41 seconds. Changed instances, requirements and comparators
+  retained a nominal passing report but disabled approval, returned
+  HTTP 409 on submission and failed rendering without publishing a file.
+  The original legitimate approval reprinted successfully.
+- `uv run --offline --frozen pytest tests/unit/test_candidate_validation.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/integration/test_workbook_proof.py tests/integration/test_manual_versions.py tests/browser/test_review_eligibility.py -q --tb=short` passed 135 cases in 441.58 seconds.
+- Checked 299 internal file targets, 148 section links and imports across
+  109 runtime modules. Ruff, formatting, `git diff --check` and
+  `uv run --offline --frozen python -m scripts.check_artifacts` passed.
+
+Next run both reviews, all M3 layers and the cross-build upgrade on this
+committed tree before integrating. T15.1 remains pending the application gate.
 
 ## Historical record through T07 implementation
 
