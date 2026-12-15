@@ -6,7 +6,7 @@ from busconfig.api.boundary import FunctionSegment, PublicId
 from busconfig.domain.contracts import Function
 from busconfig.domain.serialization import canonical_hash
 from busconfig.persistence.artifacts import load_artifacts
-from busconfig.persistence.records import Missing
+from busconfig.persistence.records import Conflict, Missing
 from busconfig.retrieval.evidence import build_order_evidence
 from busconfig.review.clarifications import (
     can_confirm_gap,
@@ -15,20 +15,38 @@ from busconfig.review.clarifications import (
 )
 from busconfig.validation import order as validator
 from busconfig.validation.candidate import may_verify
+from busconfig.workflow.stages import check_originals
 
 router = APIRouter()
 
 
-def decision_summary(a):
+def _source_problem(store, documents):
+    try:
+        check_originals(store, documents)
+    except Conflict as exc:
+        if str(exc) not in {"ARTIFACT_MISMATCH", "WORKBOOK_POLICY_CHANGED"}:
+            raise
+        return str(exc)
+    except OSError:
+        return "STORAGE_UNAVAILABLE"
+    return None
+
+
+def decision_summary(a, store):
     data = a.decision.payload
     outdated = a.report.validator_version != validator.VERSION
+    source_problem = None
     state = "DRAFT"
     if not a.current:
         state = "SUPERSEDED"
     elif a.current_approval and a.approved:
         state = "APPROVED"
     elif a.report.approval_eligible and not a.approval and not outdated:
-        state = "REVIEW_READY"
+        # Preflight only a potential new signature, after releasing the DB snapshot.
+        # Submission must still repeat the check for an already open page.
+        source_problem = _source_problem(store, a.source.documents)
+        if not source_problem:
+            state = "REVIEW_READY"
     issues = {item.issue_id: item for item in (*data.issues, *a.report.issues)}
     linked = a.evidence.order
     return dict(
@@ -42,6 +60,7 @@ def decision_summary(a):
         approval_superseded=bool(a.current and a.approval and not a.current_approval),
         approval_eligible=a.report.approval_eligible,
         validation_outdated=outdated,
+        source_problem=source_problem,
         current=a.current,
         can_approve=state == "REVIEW_READY" and not a.approval,
         actor=a.event.request.actor,
@@ -171,7 +190,8 @@ def function_detail(a, function_id):
 
 @router.get("/decisions/{revision_id}")
 def decision(request: Request, revision_id: PublicId):
-    return decision_summary(load_artifacts(request.app.state.runner.repo, revision_id))
+    runner = request.app.state.runner
+    return decision_summary(load_artifacts(runner.repo, revision_id), runner.store)
 
 
 @router.get("/decisions/{revision_id}/functions/{function_id}")

@@ -38,6 +38,9 @@ from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
 
 _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
+# A stricter intake rule changes which bytes may proceed even when the
+# extracted values for accepted documents do not change.
+PACKAGE_VERSION = "xlsx-package-v1"
 
 
 class _UniqueProfileLoader(yaml.SafeLoader):
@@ -59,17 +62,28 @@ def load_layout_profile(path: Path) -> LayoutProfile:
     )
 
 
+def _read_package(reader: ExcelReader, limits: ArchiveLimits) -> None:
+    reader.read_manifest()
+    # A filename does not determine the native part type. The reader also opens
+    # templates and macro workbooks, and raises IOError for other OOXML packages.
+    package = reader.package
+    declared = {p.ContentType for p in (*package.Override, *package.Default)}
+    if XLSX not in declared or declared.intersection({XLSM, XLTM, XLTX}):
+        raise ArchiveGuardError("INVALID_XLSX", limits)
+
+
+def check_stored_workbook(data: bytes, limits: ArchiveLimits) -> None:
+    """Recheck the type of digest-verified, previously archive-guarded order bytes."""
+    reader = ExcelReader(BytesIO(data), read_only=True, keep_links=False)
+    with reader.archive:
+        _read_package(reader, limits)
+
+
 def check_worksheet_work(data: bytes, limits: ArchiveLimits, *, dense_rows=False) -> None:
     """Bound native decoding and sparse-grid work before loading any worksheet."""
     reader = ExcelReader(BytesIO(data), read_only=True, keep_links=False)
     with reader.archive as archive:
-        reader.read_manifest()
-        # A filename does not determine the native part type. The reader also opens
-        # templates and macro workbooks, and raises IOError for other OOXML packages.
-        package = reader.package
-        declared = {p.ContentType for p in (*package.Override, *package.Default)}
-        if XLSX not in declared or declared.intersection({XLSM, XLTM, XLTX}):
-            raise ArchiveGuardError("INVALID_XLSX", limits)
+        _read_package(reader, limits)
         reader.read_workbook()
         work = 0
         for _, relation in reader.parser.find_sheets():

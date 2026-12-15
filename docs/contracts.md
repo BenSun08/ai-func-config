@@ -851,9 +851,16 @@ binds that key to one run and actor within the order.
 `finish` compares the stage's inherited typed values to the pinned
 predecessor by canonical bytes. The order envelope, trace, preparation,
 budget and final revision identity must match admission. Native
-document digests are checked again before workflow publication and
-new web approvals. A committed receipt can be recovered without
-access to the source filesystem.
+document digests and the accepted workbook package type are checked
+again before workflow publication and new web approvals. The worker
+execution version binds both `PACKAGE_VERSION` and `PARSER_VERSION`.
+Change the former when accepted native workbook types change. An
+unfinished run without these pins must be submitted anew.
+
+`decision_summary(artifacts, store)` preserves the recorded eligibility
+and reports `source_problem` for an otherwise approvable current draft.
+The server rechecks at submission. A committed receipt can be recovered
+without access to the source filesystem.
 
 The worker opens `PostgresRepository.publishing(...)` for the final
 decision, proof, report, pointer and audit entry. Failure of any later

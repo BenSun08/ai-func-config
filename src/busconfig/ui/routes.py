@@ -95,11 +95,14 @@ def inspect(request: Request, identity: PublicId):
         try:
             validated = knowledge.reviewed_bytes(runner, draft)
         except Conflict as exc:
-            if str(exc) not in {"ARTIFACT_MISMATCH", "KNOWLEDGE_CONTENT_CONFLICT"}:
+            if str(exc) == "KNOWLEDGE_CONTENT_CONFLICT":
+                warning = "原始文件不符合当前校验规则，请核对版本并重新导入"
+            elif str(exc) == "ARTIFACT_MISMATCH":
+                warning = "原始文件校验失败，请联系管理员核对并恢复原件"
+            else:
                 raise
-            warning = "原始文件校验失败"
         except OSError:
-            warning = "原始文件暂时无法读取"
+            warning = "原始文件暂时无法读取，请联系管理员核对存储"
     with runner.repo.db.connect() as c:
         published = c.execute(
             "SELECT import_id,reviewer,reason FROM knowledge_release WHERE snapshot_id=%s",
@@ -162,7 +165,7 @@ def run(request: Request, run_id: PublicId):
 def _data(request, rid):
     repo = request.app.state.runner.repo
     artifacts = load_artifacts(repo, rid)
-    decision = views.decision_summary(artifacts)
+    decision = views.decision_summary(artifacts, request.app.state.runner.store)
     # The navigation may link to a newer order. All review actions bind the pinned decision.
     order = runs.order_view(repo, decision["order_id"])
     return artifacts, decision, order

@@ -10,7 +10,7 @@ from zipfile import ZipFile
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
-from busconfig.api.boundary import PublicId, read
+from busconfig.api.boundary import Problem, PublicId, read
 from busconfig.api.uploads import MAX_FILE, decode, preflight
 from busconfig.domain.contracts import ArchiveLimits, Digest, DomainModel, Nonblank
 from busconfig.domain.serialization import canonical_hash, canonical_json
@@ -178,9 +178,16 @@ def reviewed_bytes(runner, recorded):
     if not recorded["releasable"]:
         raise Conflict("KNOWLEDGE_PUBLICATION_BLOCKED")
     files = {k: runner.store.read(v, limit=MAX_FILE) for k, v in recorded["inventory"].items()}
-    with preflight():
-        compiled, _ = _compile(runner.store.root, files)
-    snapshot = compiled.validated_snapshot()
+    try:
+        with preflight():
+            compiled, _ = _compile(runner.store.root, files)
+            snapshot = compiled.validated_snapshot()
+    except Problem as exc:
+        # A previous import remains a valid receipt even if today's rules
+        # reject these same bytes for a new publication.
+        if exc.code != "INVALID_DOCUMENT":
+            raise
+        raise Conflict("KNOWLEDGE_CONTENT_CONFLICT") from None
     if snapshot.snapshot_id != recorded["snapshot_id"]:
         raise Conflict("KNOWLEDGE_CONTENT_CONFLICT")
     return snapshot

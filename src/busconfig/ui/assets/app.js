@@ -16,6 +16,7 @@ const explanations = {
   INVALID_CSRF: "登录会话已变更。请核对身份，再恢复当前表单。",
   IDENTITY_CHANGED: "登录身份已变更，未恢复表单。请切回原身份后重试。先前操作的结果请查阅版本记录。",
   SESSION_UNAVAILABLE: "暂时无法读取登录状态。请检查连接后再恢复表单。",
+  WORKBOOK_POLICY_CHANGED: "原工作簿不符合当前文件类型要求，无法批准。请更换为标准 .xlsx 文件后重新运行。",
   REPORT_REPLAY_MISMATCH: "原校验报告与本次复核不一致。请读取最新版本，重新生成决策后再审批。",
   ALREADY_APPROVED: "此版本已获批准。已保留原理由，请读取最新版本查看审批记录。",
   REQUEST_TIMEOUT: "请求超时，请确认连接后重试。",
@@ -33,6 +34,7 @@ const explanations = {
   KNOWLEDGE_ALREADY_RELEASED: "相同内容已有发布记录，请返回知识库核对。",
   BUSY: "服务繁忙，请稍后重试。",
   STORAGE_UNAVAILABLE: "暂时无法读取本地存储，请恢复服务后重试。",
+  ARTIFACT_MISMATCH: "文件完整性校验失败，请联系管理员恢复原件后重试。",
   QUEUE_FULL: "队列已满，请稍后重试。",
   ORDER_EXISTS: "订单编号已存在，请打开已有订单或使用新编号。",
 };
@@ -73,8 +75,15 @@ function report(error) {
   const needLogin = csrf && ["UNAUTHORIZED", "INVALID_CSRF", "IDENTITY_CHANGED", "SESSION_UNAVAILABLE"].includes(error.code);
   $("#reauth").hidden = !needLogin || (!!watch && error.code === "INVALID_CSRF");
   recoverButton.hidden = !needLogin || !!watch;
-  if (["ALREADY_APPROVED", "REPORT_REPLAY_MISMATCH"].includes(error.code)) {
-    if ($("#latest")) $("#latest").hidden = false;
+  if (["ALREADY_APPROVED", "REPORT_REPLAY_MISMATCH", "WORKBOOK_POLICY_CHANGED"].includes(error.code)) {
+    const latest = $("#latest");
+    if (latest) {
+      latest.hidden = false;
+      if (error.code === "WORKBOOK_POLICY_CHANGED") {
+        latest.href = "/app" + root + "/sources";
+        latest.textContent = "核对工作簿";
+      }
+    }
     const mark = $(".page-head .REVIEW_READY");
     if (mark) {
       mark.textContent = error.code === "ALREADY_APPROVED" ? "已有审批记录" : "需重新校验";

@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## T13 review · Pin workbook policy across restarts — 2026-12-15
+
+The parser value version alone did not describe accepted OOXML
+packages. An older checkpoint could resume past the point where a
+new import would fail. Include both reader versions in the execution
+contract and require a fresh run for outstanding work without them.
+This applies even to ordinary sheets. For a new signature, check the
+type on the bounded, digest-verified native bytes before the user
+confirms and again at submission. The advisory read costs one pass over
+the originals only for a current, otherwise approvable draft. It takes
+place outside database locks.
+
+Keep historical approvals, knowledge receipts and release replays
+readable across changes to reader policy. Recompilation under a new
+policy can fail even when the stored bytes have the right digest.
+Return a conflict on a new operation, keep the recorded reviewer and
+reason, and show the need for a corrected import.
+
 ## T13 review · Read a receipt independently of a new operation — 2026-12-15
 
 Keep the recorded report verdict, receipt and approval available to

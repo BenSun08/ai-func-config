@@ -40,19 +40,26 @@ Drain still processes other work.
 
 The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
-comparator and four validator versions. The worker checks version
+comparator, four validator versions, workbook package policy and
+value parser (`xlsx-package-v1/xlsx-values-v2`). The worker checks
 compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
 `VERSION_MISMATCH`, check the input generation and working decision
-before starting a new run with a fresh key.
+before starting a new run with a fresh key. In particular, the
+package policy applies even when an older worker already finished
+INGEST. Stop all older workers and API processes before restarting
+the service. A fresh run of a formerly accepted template fails with
+`INVALID_DOCUMENT`. Replace it with a standard workbook under the
+same role and run the new generation.
 
 Before attaching a checkpoint the worker verifies that inherited
 content matches the previous successful output and that the actual
 retrieval policy and limits match admission. Before publishing the
 decision and before the first web approval, the application rereads
-every order source and verifies its content digest outside the
-database write lock. Damaged bytes block new publication or approval.
+every order source and verifies its content digest and native
+workbook type outside the database write lock. Damaged bytes or a
+retired workbook type block new publication or approval.
 A committed approval receipt remains replayable. The persisted decision
 and its evidence remain readable independently of the original files.
 These checks do not make filesystem writes and database transactions
@@ -226,7 +233,12 @@ installed directly by a local operator, without a web reviewer.
 The web receipt remains readable if a source object fails its digest
 check or cannot be read. The page shows a warning and withholds the
 definitions and publish action. Reading `/contents` or attempting a new
-release still requires valid originals.
+release still requires valid originals. A receipt records the
+original `releasable` value. If the same objects no longer compile,
+fail current checks or yield a different snapshot, these two actions
+return HTTP 409 `KNOWLEDGE_CONTENT_CONFLICT`. Import the corrected
+files separately. An exact replay of a committed release still
+returns its original result.
 
 `POST /orders/{order_id}/documents` takes multipart form data. Supply
 one `metadata` JSON field plus .xlsx workbooks named by role. The
@@ -328,6 +340,21 @@ An approved revision retains its bound approval across a version change.
 Approval always rechecks the evidence. If the replay differs, HTTP 409
 `REPORT_REPLAY_MISMATCH` closes the approval form even in an older tab.
 Refresh the order and generate another decision before submitting again.
+
+For an otherwise approvable draft the read also checks native sources.
+A non-null `source_problem` keeps the decision in DRAFT, with
+`can_approve=false`. A null value means no problem detected or no new
+approval to check. An old tab can also receive any of these responses
+when submitting for the first time.
+
+| Code | HTTP on submission | Recovery |
+| --- | --- | --- |
+| WORKBOOK_POLICY_CHANGED | 409 | Replace the unsupported workbook and run the new generation. |
+| ARTIFACT_MISMATCH | 409 | Restore the exact recorded bytes from verified backup. |
+| STORAGE_UNAVAILABLE | 503 | Recover the private store and retry. |
+
+The read remains available with the original verdict and provenance.
+A historical decision or committed approval needs no preflight.
 
 `GET /decisions/{revision_id}/functions/{function_id}` returns the
 pinned packet when prepared, instances, excerpts, typed facts,

@@ -1,6 +1,7 @@
 """Coordinate pure computation and committed PostgreSQL stage transitions."""
 
 from busconfig.domain.serialization import canonical_json
+from busconfig.ingest.file_guard import ArchiveGuardError
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.evidence import RevisionEvidence
 from busconfig.persistence.records import Conflict, Missing
@@ -13,6 +14,8 @@ _ERRORS = frozenset(
         "MISSING_INPUT",
         "STORAGE_ERROR",
         "PROCESSING_ERROR",
+        "INVALID_DOCUMENT",
+        "WORKBOOK_POLICY_CHANGED",
         "WORKER_ERROR",
         "INPUT_MISMATCH",
         "EVIDENCE_MISMATCH",
@@ -169,6 +172,8 @@ class Runner:
             code = "MISSING_INPUT"
         except OSError:
             code = "STORAGE_ERROR"
+        except ArchiveGuardError:
+            code = "INVALID_DOCUMENT"
         except (ValueError, OverflowError, RecursionError, TypeError):
             code = "PROCESSING_ERROR"
         except Exception:

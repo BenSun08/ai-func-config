@@ -188,9 +188,17 @@ def test_first_approval_needs_intact_native_sources_but_receipt_replays(
         reason="Verified the original during review",
     )
     url = "/decisions/" + info["decision_revision_id"] + "/approvals"
+    path = url.removesuffix("/approvals")
+    damaged = site.get(path)
+    assert not damaged["can_approve"] and damaged["source_problem"] == "ARTIFACT_MISMATCH"
     assert site.post(url, "verify", cmd, 409)["code"] == "ARTIFACT_MISMATCH"
     assert site.get("/orders/TRIAL")["current_approval"] is None
+    source.unlink()
+    unavailable = site.get(path)
+    assert unavailable["approval_eligible"] and unavailable["state"] == "DRAFT"
+    assert unavailable["source_problem"] == "STORAGE_UNAVAILABLE"
     source.write_bytes(saved)
+    assert site.get(path)["can_approve"]
     prior = site.post(url, "verify", cmd)
     source.unlink()
     assert site.post(url, "verify", cmd) == prior

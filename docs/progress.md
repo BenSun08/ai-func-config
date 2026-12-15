@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | IN_REVIEW | C01–07, U01–11, S01 independently verified. F01–04 and U12–14 repaired. Verify the complete candidate before local integration. |
+| M3 | T13 application after T10–T12 | IN_REVIEW | F01–04, U12–14 independently verified. F05–06 and S02 repaired. Recheck the candidate before integration. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -1695,6 +1695,147 @@ of 280 files in `src`, `tests`, `scripts`, `synthetic` and `evals`
 agreed between the verified copy and the candidate. The preceding full
 suite on `707b96b` passed all 1,307 tests in 1,801.47 seconds plus lint, format, diff and artifact replay. Next verify the repaired feature
 independently and run the full suite before local integration.
+
+### T13 · Preserve workbook policy and receipts across upgrade
+
+Independent rechecks of `cbedaa5` closed F01–04 and U12–14. See the
+[upgrade review](reviews/findings.md#t13--review-of-cbedaa5) for
+F05–06 and S02. Continued from a `git archive cbedaa5` copy with the
+project venv, real isolated PostgreSQL schemas, HTTP and Chrome. The
+unchanged checkout ran the full suite in parallel.
+
+```bash
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/src:$PWD:$PWD/tests/unit"
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_workbook_policy.py tests/browser/test_workbook_policy_ui.py -s  # 5 product failures and 1 fixture failure, then 7 passed
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_workbook_policy_ui.py -s  # 2 failures after separating order and knowledge setup, before repair
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_workbook_policy_ui.py::test_policy_visible_before_approval tests/integration/test_workflow_evidence.py::test_first_approval_needs_intact_native_sources_but_receipt_replays -s  # 2 failures before preflight
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_workbook_policy.py tests/browser/test_workbook_policy_ui.py tests/integration/test_workflow_evidence.py::test_first_approval_needs_intact_native_sources_but_receipt_replays -s  # 9 passed after preflight
+```
+
+The first UI fixture reused two versions of one synthetic definition
+in a single schema. Separating the cases reproduced the real problems.
+Both an old queue entry and a post-ingestion checkpoint survived a
+package policy change. A retired template could be approved and an
+old knowledge receipt page returned 422. Later, an otherwise eligible
+draft could show an enabled approval with an unsupported or damaged
+source. Recheck the native types, pin execution and preserve signed
+receipts. The final focused group took 67.18 seconds.
+
+Ran two actual version-pair checks using temporary audit drivers.
+Each used separate processes and two disposable schemas. The old
+process imported a released Mica library, signed a template order,
+left two other decisions ready for review, queued three runs including
+one after INGEST and recorded a separate knowledge release with an
+attribute template. The upgrade process used the same database and
+objects. No parser patch was active in these checks.
+
+```bash
+git archive 707b96b | tar -x -C "$work/old"
+PYTHONPATH="$PWD" uv run --offline --frozen python -B "$work/verify.py" "$firstRepair"
+PYTHONPATH="$PWD" uv run --offline --frozen python -B "$work/verify_h.py" "$preflightRepair"
+```
+
+Both versions of the repair blocked the retired template and preserved
+the signed replay. All three unfinished runs failed with
+`VERSION_MISMATCH`. A new key worked on the ordinary file. A retired
+template failed with `INVALID_DOCUMENT`. Replacement and first
+approval succeeded on generation 2. The former decision was still
+readable. The new knowledge check returned a conflict for a fresh
+release and retained the signed receipt and reason. The second run
+also verified the eligibility and source problem before submission.
+The committed tests reproduce these conditions through a scoped
+simulation of the former reader and version marker.
+
+### T13 · Two installed versions and pending export bindings
+
+Built the previous `707b96b` tree and the repaired tree in separate
+directories. Each used a fresh runtime environment. Two builds of the
+repaired wheel compared equal. SHA-256 was
+`cb5c37bb852ab0739d09898c2fed53f2224aa61ff371cf9936927ef9098f340d`.
+Each installation passed its 33-package check. Compared each
+wheel's 124 application files with its source and loaded 14 templates.
+The installed processes ran with `python -I` outside the checkout and
+had no evaluator, tests or fixture package on their import path.
+
+```bash
+# Per archive, out is the temporary installation directory for that version.
+uv build --offline --wheel --out-dir "$out/a"
+# Repeat the new build and compare.
+uv build --offline --wheel --out-dir "$out/b"
+cmp "$out/a/"*.whl "$out/b/"*.whl
+UV_PROJECT_ENVIRONMENT="$out/runtime" uv sync --offline --frozen --no-dev --no-install-project
+uv pip install --offline --python "$out/runtime/bin/python" --no-deps "$out/a/"*.whl
+uv pip check --offline --python "$out/runtime/bin/python"
+# Temporary HTTP driver and independent long-text submission check.
+PYTHONPATH="$PWD" uv run --offline --frozen python -B /private/tmp/bcfg.aE8HD1/t13i-mixed-install/run.py
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short /private/tmp/bcfg.aE8HD1/preflight-check/test_delivery.py -s
+```
+
+Only the schema selection changed in the installed runtime. Each API
+used the temporary database and the same content store. Three old API
+processes and two old CLI workers (`--drain`, `--once`) created the
+signed and unsigned orders and unfinished jobs. Three new API processes
+and two new `--drain` invocations repeated the order upgrade checks.
+Both drains correctly returned 3 for the rejected jobs, first for
+version mismatches, then for a retired template alongside valid work.
+The corrected order was approved on generation 2. Signed replay and
+the earlier decision remained available.
+
+The separate HTTP check passed in 33.67 seconds, comparing all 35,745
+characters of a selection reason and 14,018 of an approval reason in
+the audit log. Replacing INK.2 with WAX.1 left distinct historical
+approved and current draft requests. A repeated signature returned
+the original receipt. A fresh request for the old approval as current
+failed. The pending download returned 409 as required at this boundary.
+T14 must also verify the bytes and complete long text after export.
+
+### T13 · Upgrade regression and role-specific guidance
+
+The first archive ran the feature and affected regression groups in
+sequence (184 passed in 1,147.38s and 472 passed in 552.24s). Repeated the same groups after the source preflight.
+
+```bash
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_workflow_api.py tests/integration/test_worker_advice.py tests/integration/test_auth.py tests/integration/test_http_boundary.py tests/unit/test_local_access.py tests/integration/test_http_api.py tests/integration/test_review_http.py tests/integration/test_export_api.py tests/integration/test_review_demo.py tests/unit/test_ui_values.py tests/integration/test_workflow_consistency.py tests/integration/test_workflow_evidence.py tests/unit/test_function_routes.py tests/integration/test_worker_versions.py tests/integration/test_resume_clarification.py tests/integration/test_workbook_policy.py tests/browser -s  # 185 passed in 1,219.09s
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/unit/test_review_values.py tests/integration/test_review_preconditions.py tests/integration/test_review_reads.py tests/integration/test_repository.py tests/integration/test_concurrency.py tests/integration/test_revision_repository.py tests/integration/test_persistent_identity.py tests/integration/test_input_bindings.py tests/unit/test_retrieval.py tests/unit/test_candidate_validation.py tests/integration/test_xlsx_parser.py tests/integration/test_knowledge_release.py tests/integration/test_native_demo.py tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py -s  # 472 passed in 424.63s
+```
+
+A separate Chrome exercise checked three access levels at 320, 414
+and 1440 CSS pixels, a damaged original in an open tab, a missing
+original, restoration, first approval and reopening the signed result
+without the file. The first pass found one viewer instruction for an
+action available only to editors and reviewers. Three other checks
+passed. Kept the mapping link and gave the viewer a contact instruction.
+The final diff against the preflight copy changed only the decision
+template and its corresponding browser test. Checked the rendered
+guidance and disabled buttons at narrow and desktop widths.
+
+```bash
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short "$checks/test_preflight.py" -s  # 4 passed in 53.25s
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_workbook_policy_ui.py tests/browser/test_review_eligibility.py tests/browser/test_knowledge_history.py tests/browser/test_review_flow.py -s  # 14 passed in 238.90s
+"$py" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_workbook_policy.py tests/integration/test_workflow_evidence.py tests/integration/test_review_http.py -s  # 32 passed in 287.24s
+```
+
+On the pending working tree the exact plan commands also passed.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_workflow_api.py tests/integration/test_auth.py -q  # 31 passed
+uv run --offline --frozen pytest tests/browser/test_review_flow.py -q  # 6 passed
+uv run --offline --frozen ruff check .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+uv run --offline --frozen python -m scripts.check_artifacts
+git diff --check
+```
+
+The two pytest groups took 107.34 and 99.17 seconds respectively.
+The artifact check reproduced the native example, paired smoke and
+all three offline controls for the recorded real-model results.
+All 138 internal heading links and 266 links to files resolved.
+The import boundary check covered 97 runtime modules. The final copy
+and the candidate matched by SHA-256 across all 282
+files in the code and test directories. The earlier `cbedaa5` full
+suite passed 1,320 checks in 1,949.14 seconds with artifact replay.
+Next verify the new commit independently and run
+the complete candidate before integrating the feature.
 
 ## Historical record through T07 implementation
 

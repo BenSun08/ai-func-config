@@ -7,6 +7,8 @@ from busconfig.domain.contracts import ArchiveLimits
 from busconfig.domain.decisions import decision_from_plan
 from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
+from busconfig.ingest.file_guard import ArchiveGuardError
+from busconfig.ingest.xlsx_parser import check_stored_workbook
 from busconfig.orders.native import inspect_order_sources
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict
@@ -83,8 +85,13 @@ def _previous(repo, store, attempt):
 
 def check_originals(store, documents):
     """Verify raw bytes outside database locks before publishing a new result."""
+    limits = ArchiveLimits()
     for doc in documents:
-        store.read(doc.byte_hash, limit=ArchiveLimits().max_file_bytes)
+        data = store.read(doc.byte_hash, limit=limits.max_file_bytes)
+        try:
+            check_stored_workbook(data, limits)
+        except ArchiveGuardError:
+            raise Conflict("WORKBOOK_POLICY_CHANGED") from None
 
 
 def _check_discovery(trace):

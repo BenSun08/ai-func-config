@@ -114,6 +114,14 @@ See [database setup](database.md) for stopping the local database.
   selection conflict.
   For incomplete mapping, follow **核对资料**, expand **更新订单工作簿**,
   replace the affected role and check the new mapping before running.
+- After an upgrade, a run marked `VERSION_MISMATCH` needs a fresh
+  submission. If **核对工作簿** appears, replace the affected file
+  under **更新订单工作簿** with a standard Excel workbook, then run
+  the new generation. Renaming a template is insufficient. Check a
+  previous approval in **版本与导出**. In the knowledge library a
+  prior receipt still shows its reviewer and reason when the old
+  source no longer passes. Check the warning and import corrected
+  files separately.
 - If another validation supersedes an approved report, use
   **重新生成决策** to produce a new decision before seeking approval.
   Prior approvals and their pinned exports remain historical. If the

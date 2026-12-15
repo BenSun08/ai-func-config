@@ -701,3 +701,26 @@ findings were independently reproduced by the maintainer.
 See `test_http_api.py`, `test_auth.py`, `test_review_eligibility.py`,
 `test_recovery.py`, `test_knowledge_history.py` and `test_receipt_issues.py`.
 Independent re-review and the complete revised gate follow separately.
+
+## T13 · Review of cbedaa5
+
+Read-only reviewers inspected the cumulative feature from `fac20a2`.
+The UI reviewer approved the U12–14 repair after 16 repository checks
+and 20 further probes, including all 20 order receipts in one sweep.
+These covered both cancellation response orders, saved answers with
+incomplete input, historical views and the corrected generation 3
+selection. The cumulative reviewer verified F01–04 with two groups
+of 14 and 8 checks and seven additional probes. Two further problems
+were reproduced on an upgrade between two real code archives. The
+cumulative recommendation remained **CHANGES_REQUESTED**.
+
+| Finding and location on cbedaa5 | Trigger, evidence and effect | Repair and regression |
+| --- | --- | --- |
+| T13-F05 P2, `ingest/xlsx_parser.py:62–75`, `workflow/jobs.py:22–38`, `workflow/stages.py:84–87`, `api/review.py:215–219` | An earlier worker accepted a template named .xlsx. With the same execution version a later worker resumed after INGEST and first approval succeeded. New intake rejected it and a fresh run failed. | Pin package policy and value parser. Block old unfinished jobs on both sides of INGEST. Verify originals at publication and first approval. Exercise old and new keys, ordinary and retired sources, replacement, and signed replay. |
+| T13-F06 P2, `api/knowledge.py:177–186`, `ui/routes.py:90–102` | A prior knowledge release used a template for attributes. New rules made both contents and the receipt page return 422. The audit API and replay retained the reason. | Return a conflict for changed content checks and keep the recorded receipt, reviewer and warning visible. Test released and unapproved imports. |
+| T13-S02 P2, self-check after F05, `api/views.py:22–46`, `ui/templates/decision.html:55–60` | Fresh reads still allowed approval although the POST rejected damaged or retired originals. Two failing checks observed `can_approve=true`. | Preflight the same bounded native objects for an otherwise approvable draft. Exercise a fresh read, an already open tab, a missing object, restoration and a signed receipt. Give a viewer read-only access to the mapping and direct them to an editor or reviewer for changes. |
+
+**F05, F06 and S02 · FIXED_AND_VERIFIED** in targeted tests against
+real PostgreSQL and Chrome. See `test_workbook_policy.py`,
+`test_workbook_policy_ui.py` and `test_workflow_evidence.py`.
+The independent recheck of the new candidate is recorded separately.

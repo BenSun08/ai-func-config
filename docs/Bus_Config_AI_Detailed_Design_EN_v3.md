@@ -919,8 +919,13 @@ The [application contract](api.md) specifies reversible function paths,
 unchanged input rejection and exact release receipts. Resubmitting
 identical documents under a new key or rebinding identical knowledge
 must preserve answers, approval state and pending clarification recovery.
-New web approvals and final worker publication check the retained native
-order bytes. Reading an earlier receipt does not alter approval history.
+New web approvals and final worker publication verify the retained
+order bytes and native workbook type. Unfinished runs require the same
+package and value reader versions, including after ingestion. The
+decision view reports an original that is unavailable, damaged or no
+longer accepted before offering approval. Prior approvals and knowledge
+receipts remain available even when a new operation on the same originals
+would fail.
 An accepted material answer can outlive a browser tab. The order read
 identifies pending evidence. Resume it without accepting replacement
 values. The [recovery contract](api.md#decision-and-review-routes) also
