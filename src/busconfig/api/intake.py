@@ -17,6 +17,7 @@ from busconfig.domain.contracts import (
     Nonblank,
     SourceDocument,
 )
+from busconfig.domain.order_sources import outdated_links
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.xlsx_parser import PARSER_VERSION
 from busconfig.orders import native
@@ -239,8 +240,6 @@ def _store(runner, order, actor, key, command, parts):
     with preflight():
         if not documents:
             raise Conflict("DOCUMENTS_REQUIRED")
-        if parts and _inventory(existing.documents) == _inventory(documents.values()):
-            raise Conflict("UNCHANGED_INPUT")
         linked, receipts = inspect_documents(
             runner.store,
             tuple(documents.values()),
@@ -249,6 +248,23 @@ def _store(runner, order, actor, key, command, parts):
             incoming=incoming,
             rebind=not parts,
         )
+        full_upload = {p.role for p in parts} == set(documents)
+        if parts and not full_upload and "link_policy" not in existing.context:
+            if any(d.layout_profile == f"mica-{d.role}-v2" for d in existing.documents):
+                raise Conflict("WORKBOOK_READER_CHANGED")
+            # A v1 workbook may also have used the retired reset comparison.
+            # Keep ordinary v1 orders eligible for a first v2 role replacement.
+            if linked.context.link_policy and (parent := root.working_revision_id):
+                revision = runner.repo.revision(parent)
+                if revision.payload.input_generation == generation and outdated_links(
+                    runner.repo.evidence(parent).order
+                ):
+                    raise Conflict("WORKBOOK_READER_CHANGED")
+        if parts and _inventory(existing.documents) == _inventory(documents.values()):
+            # An explicit complete re-import can upgrade the policy for the
+            # same bytes. Never erase reviews via relabeling or a partial retry.
+            if not full_upload or existing.context.get("link_policy") == linked.context.link_policy:
+                raise Conflict("UNCHANGED_INPUT")
         snapshot = input_snapshot(order, generation + 1, linked)
     for data in incoming.values():
         runner.store.put(data)

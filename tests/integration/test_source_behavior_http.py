@@ -91,3 +91,27 @@ def test_order_validation_is_independent_of_two_manual_passes(
         saved = site.get("/orders/TRIAL")["current_approval"]
         assert saved["decision_revision_id"] == final["decision_revision_id"]
         assert all(signed[key] == value for key, value in saved.items())
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_equivalent_reset_reaches_independent_review(version, site, release, tmp_path):
+    text = (
+        BASE
+        + "\nWHEN POWER = TRUE THEN SET LAMP = TRUE RESET WHEN BUTTON = FALSE"
+        + "\n当 POWER = 真 则 设置 LAMP = 真 复位 当 非(BUTTON = 真)"
+    )
+    docs = scoped_trial(tmp_path, description=text)
+    if version == "v1":
+        docs[1] = workbook(
+            tmp_path,
+            "logic",
+            {"Item": "Shelf light", "Control description": text, "Reset on CLEAR": None},
+            version="v1",
+        )
+    preview, _, initial = run_sources(site, release, docs, SIGNALS)
+    assert not any(i["code"] == "SOURCE_CONFLICT" for i in preview["issues"])
+    assert not initial["can_approve"]
+    final = manual_pair(site, initial)
+    assert final["can_approve"]
+    signed = approve_request(site, final)
+    assert signed["validation_hash"] == final["validation_hash"]

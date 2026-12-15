@@ -100,6 +100,11 @@ def replay_issue(order):
         extended=extended,
     )
     if extended:
+        if order.context.link_policy:
+            try:
+                mica_v2.check_review(order)
+            except mica_v2.InvalidReviewedFact:
+                bad.update(r.request_hash for r in order.context.review.facts)
         # Linking rechecks derived issues from the retained source issues. Check
         # the v2 source issues themselves against their cells before trusting them.
         retained = {i.issue_id: i for i in order.issues}

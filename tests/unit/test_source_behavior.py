@@ -194,3 +194,90 @@ def test_large_domain_evidence_cannot_expand_every_pair_or_silence_a_contradicti
     order = link(interpret(doc, signal_ids=SIGNALS, behavior_domain=domain))
     [blocker] = run(order)
     assert blocker.code == "UNVERIFIED_BEHAVIOR" and len(blocker.evidence_ids) <= 6
+
+
+@pytest.mark.parametrize("condition", [A, DOUBLE])
+@pytest.mark.parametrize(
+    ("reset", "expected"),
+    [
+        ("NOT(B = TRUE)", None),
+        ("B = 0", "UNVERIFIED_BEHAVIOR"),
+        ("B = TRUE", "UNVERIFIED_BEHAVIOR"),
+    ],
+)
+def test_reset_verdict_is_independent_of_trigger_spelling(tmp_path, condition, reset, expected):
+    order = native(
+        tmp_path,
+        statement(A, "L = TRUE RESET WHEN B = FALSE"),
+        statement(condition, "L = TRUE RESET WHEN " + reset),
+    )
+    assert [i.code for i in run(order)] == ([expected] if expected else [])
+
+
+@pytest.mark.parametrize("ref_kind", ["block", "assertion", "control"])
+def test_disputed_evidence_cannot_restrict_simultaneous_actions(tmp_path, ref_kind):
+    primary = "SET mechanism = momentary"
+    text = statement() + "\n" + statement("B = TRUE", "L = FALSE")
+    rows = [description(text), description(primary)]
+    if ref_kind != "control":
+        rows.append(description("SET mechanism = latching"))
+    doc = source(tmp_path, "D", rows)
+    original = link(interpret(doc, signal_ids=SIGNALS))
+    [block] = [b.block_id for b in doc.source_blocks if b.raw_text == primary]
+    [claim] = [
+        a.assertion_id
+        for a in original.assertions
+        if a.property == "mechanism" and block in a.source_block_ids
+    ]
+    ref = claim if ref_kind == "assertion" else block
+    domain = InputDomain(
+        values=VALUES, valid_when=Predicate(operator="NOT", operands=(AB,)), evidence_ids=(ref,)
+    )
+    order = link(interpret(doc, signal_ids=SIGNALS, behavior_domain=domain))
+    assert [i.code for i in findings(original)] == ["UNVERIFIED_BEHAVIOR"]
+    if ref_kind == "control":
+        assert not list(findings(order))
+        return
+    assert any(i.code == "SOURCE_CONFLICT" and ref in i.evidence_ids for i in order.issues)
+    [result] = findings(order)
+    assert result.code == "UNVERIFIED_BEHAVIOR" and ref not in result.evidence_ids
+
+
+@pytest.mark.parametrize("replacement", ["momentary", "latching"])
+def test_only_corroborated_original_claims_can_supply_a_domain(tmp_path, replacement):
+    from busconfig.domain.contracts import ReviewedFact, ReviewState
+
+    text = statement() + "\n" + statement("B = TRUE", "L = FALSE")
+    doc = source(tmp_path, "M", [description(text), description("SET mechanism = momentary")])
+    order = link(interpret(doc, signal_ids=SIGNALS))
+    [fact] = [f for f in order.facts if f.property == "mechanism"]
+    answer = ReviewedFact(
+        request_hash="sha256:" + "a" * 64,
+        source_revision_id="R1",
+        reviewer="desk",
+        reason="Recheck the input",
+        basis="Synthetic receipt",
+        source_fact_id=fact.fact_id,
+        fact_id=fact.fact_id,
+        subject_id=fact.subject_id,
+        function_id="F-LAMP",
+        property="mechanism",
+        assertion_ids=fact.assertion_ids,
+        value=replacement,
+    )
+    domain = InputDomain(
+        values=VALUES,
+        valid_when=Predicate(operator="NOT", operands=(AB,)),
+        evidence_ids=fact.assertion_ids,
+    )
+    updated = link(
+        interpret(
+            doc, signal_ids=SIGNALS, behavior_domain=domain, review=ReviewState(facts=(answer,))
+        )
+    )
+    if replacement == "momentary":
+        assert not list(findings(updated))
+    else:
+        [result] = findings(updated)
+        assert result.code == "UNVERIFIED_BEHAVIOR"
+        assert not set(result.evidence_ids).intersection(fact.assertion_ids)

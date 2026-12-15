@@ -19,6 +19,7 @@ from busconfig.domain.order_sources import (
     LABEL_FIELDS,
     NATIVE_FIELDS,
     NATIVE_ID,
+    SIGNAL_PROPERTIES,
     is_explicit_function_id,
     is_function_id,
     issue,
@@ -270,7 +271,7 @@ def _signal_context(order, current, canonical):
     }
     if not assignments:
         return
-    signals = {"network", "frame_format", "signal", "decoding", "communication_id"}
+    signals = SIGNAL_PROPERTIES
     groups = defaultdict(list)
     for a in current:
         if a.property in signals or a.property == "connection_mode":

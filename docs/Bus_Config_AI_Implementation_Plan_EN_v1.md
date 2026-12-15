@@ -442,9 +442,13 @@ visibility during knowledge compilation and give reviewers corrective
 diagnostics (EG-02 and EG-04, T05/T13). Preserve private model attempt
 records on restart (EG-03, T10/T13). Replay the corrected local commands
 (EG-05). Apply the native ambiguity and visibility checks to order
-sources and recheck the version policy (EG-06). Retain old inputs,
-decisions and receipts, run the affected
-regressions and obtain independent review before local integration.
+sources and recheck the version policy (EG-06). Cover current switch
+exclusions, compiled binding lists, reviewed signal and sequence
+domains, equivalent resets and disputed constraint evidence in EG-01.
+Include workbook part identity, merged authoring fields and native
+dates in the EG-06 recheck. Retain old inputs, decisions and receipts,
+run the affected regressions and obtain independent review before local
+integration.
 
 ### T03. Spreadsheet ingestion with provenance
 

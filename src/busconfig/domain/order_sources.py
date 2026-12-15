@@ -32,6 +32,24 @@ NATIVE_FIELDS = frozenset(
     }
 )
 LABEL_FIELDS = ("Item", "Device", "Component")
+LINK_POLICY = "order-link-v2"
+SIGNAL_PROPERTIES = frozenset({"network", "frame_format", "signal", "decoding", "communication_id"})
+
+
+def link_policy(order):
+    """Only change receipts whose interpretation uses the new engineering rules."""
+    if sum(r.behavior is not None and r.behavior.reset is not None for r in order.requirements) > 1:
+        return LINK_POLICY
+    if order.context and order.context.language_profile == "mica-v1":
+        if any(d.layout_profile == f"mica-{d.role}-v2" for d in order.source_documents):
+            return LINK_POLICY
+        if any(a.property in {"connection_mode", "communication_id"} for a in order.assertions):
+            return LINK_POLICY
+    return None
+
+
+def outdated_links(order):
+    return order.context is not None and order.context.link_policy != link_policy(order)
 
 
 def order_id(prefix, *parts):

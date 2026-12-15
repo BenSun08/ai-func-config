@@ -1,5 +1,44 @@
 # Implementation decisions
 
+## Earlier gate audit · Versioned order links and reviewed fields — 2026-12-15
+
+An accepted connection on a switch and a signed negative fitment
+can describe the same device. Use the resolved instance once. Give
+both the exclusion check and a human demand answer the current
+connection evidence, including mode and the associated CAN claims.
+A positive answer still has to meet the remaining engineering checks.
+
+Retain the original linked ledger and the public document identity.
+`order-link-v2` identifies contexts using the extended Mica fields,
+an explicit Mica connection mode or communication ID, or multiple
+explicit resets. Recompute historical records with their original
+rules when reading them. Refuse to generate a new signature from a
+retired interpretation. An explicit fresh upload of the full set
+can establish a new generation even if every byte is unchanged.
+Silently replaying different conclusions inside the original
+generation would break its provenance. Changing the workbook value
+reader for this purpose would also retire unrelated M1 inputs.
+
+Check proposed values against the knowledge type and the order
+profile. Review cannot supply groups of native endpoints or message IDs.
+For signals, check the final values on the linked device, including
+the width of its own frame. Reapply the same restrictions when
+rebuilding a reviewed order. Keep old review and approval receipts.
+
+The Mica endpoint group has one supported schema. Project it only
+for the corresponding current native evidence and reviewed binding
+list definition. Guessing fields from whichever candidate is present
+could hide a missing pin or revision. A generic list without an
+explicit field contract remains unresolved. This interpretation
+does not change the knowledge snapshot format.
+
+A syntactic comparison of reset trees treated two equivalent
+expressions differently depending on trigger spelling. Leave the
+comparison of explicit resets to the bounded independent checker
+for new orders. `source-actions-v2` also excludes disputed sources
+and superseded values from domain restrictions. It retains a review
+question when the available evidence cannot establish overlap.
+
 ## Earlier gate audit · Native workbook policy v3 — 2026-12-15
 
 Two different representations need separate treatment. If a source can

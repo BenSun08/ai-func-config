@@ -52,13 +52,18 @@ triggers block approval with `SOURCE_CONFLICT`. Complementary triggers
 remain separate. Possible overlap without a supporting domain, or an
 unresolved difference in explicit resets, yields `UNVERIFIED_BEHAVIOR`.
 Clarify the source and revalidate the order. Separate manual passes for
-the two clauses leave this check in force.
+the two clauses leave this check in force. The same reset comparison
+applies to identical and equivalent triggers. For example,
+`BUTTON = FALSE` and `NOT(BUTTON = TRUE)` are equivalent on Boolean
+inputs. Numeric zero does not establish the same fact.
 
 The check has a budget of 256 pairs per order. Each comparison admits
 128 predicate nodes, depth 12, up to 12 Boolean signals and 4,096 rows.
 A supplied domain may declare at most 64 signals, 4,096 values total and
 128 evidence references. Where references are supplied they must belong
-to parsed current observations for that device. Unsupported comparisons
+to parsed current observations for that device. A conflict, a rejected
+value or an observation that disagrees with its reviewed correction
+cannot justify excluding a combination of inputs. Unsupported comparisons
 and budget exhaustion require review. See [the validation contract](contracts.md).
 
 ## Entity and demand scope
@@ -247,6 +252,9 @@ connector, pin and optional hardware revision to the product in
 direction, role and logic. A group compares as whole binding records.
 Reordering whole endpoints preserves the binding set and the original
 text. Swapping pins between controllers changes the result.
+The released Mica `BINDING_LIST` comparison needs all four fields
+on each endpoint, including the hardware revision. Missing details
+remain visible but the grouped comparison stays `UNKNOWN`.
 
 Use registered Mica statements or the controlled grammar for each
 description. Give complete conditional actions on separate lines.
@@ -281,6 +289,14 @@ A description cannot replace a dedicated signal cell. CAN claims
 must refer to a switch on the same linked device. A CAN claim
 and a hardwired declaration on that device require clarification
 even when they appear on separate sheets.
+
+These field limits also apply to reviewed corrections. Check the
+effective signal fields on the same device and use the original
+message identifier. A switch with current CAN or hardwired evidence
+cannot be signed away as absent. A signed negative for that device
+yields `UNDETERMINED` with `SOURCE_CONFLICT`. Investigate the switch
+row and the fitment record together. Planned use and old connections
+cannot settle the question.
 
 ### Reproduce a review with Pebble
 

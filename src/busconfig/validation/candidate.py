@@ -16,6 +16,7 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
+from busconfig.orders import mica_v2
 from busconfig.orders.replay import NativeEvidence
 from busconfig.validation.behavior import verify_behavior
 from busconfig.validation.composition import check_local_allocation
@@ -225,6 +226,14 @@ def _field(observations, subject, revision, spec, missing_definition):
         or not set(own.evidence_ids) <= revision.definition_ids
     ):
         reason = "CANDIDATE_UNVERIFIED"
+    elif (
+        spec.target == "bindings"
+        and spec.value_type == "BINDING_LIST"
+        and spec.binding_fields == mica_v2.BINDING_FIELDS
+        and any(d.layout_profile == "mica-pins-v2" for d in observations.native.documents.values())
+        and not (mica_v2.valid_bindings(value) and mica_v2.valid_bindings(own.value))
+    ):
+        reason = "MEMBERS_UNRESOLVED"
     else:
         matched, reason = _compare(spec, pair)
         if matched is not None:

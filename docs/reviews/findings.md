@@ -162,9 +162,30 @@ whole-order source check passed the four live HTTP cases. The old
 unsigned v1 and v2 drafts each refused a first signature. Both
 existing signed receipts remained readable and replayable. All four
 fresh runs reported the contradiction, superseding any prior current
-approval. Full independent recheck pending. Two hardware revisions of
+approval. The cumulative recheck follows below. Two hardware revisions of
 one endpoint were raised as a risk only. The supplied revision is part
 of the binding identity. No precedence between revisions is inferred.
+
+### EG-01 · Effective evidence on 760642d
+
+Independent review of `a8ca331..760642d` confirmed R1–R6
+FIXED_AND_VERIFIED for their original cases. 397 parser, linker,
+candidate, planner and validator checks and 14 HTTP or browser checks
+passed. Of 25 additional probes, 13 passed and 12 exposed the five
+issues below. The reviewer separately confirmed 2,400 predicate
+comparisons, a live narrow screen and historical receipts across
+two versions. Verdict CHANGES_REQUESTED.
+
+| ID | Confirmed cause and impact | Correction and regression |
+| --- | --- | --- |
+| C01 P1 | `domain/order_demands.py:332–348` recognized only the v1 connection fields. A reviewed alias joined the negative fitment to a live switch, yet CAN, hardwired, a mode in prose and a negative human answer each permitted a real signature. | Use current mode and signal evidence for exclusion and human answers on the resolved device. Require conflict or HTTP 409 and keep evidence on a positive answer. |
+| C02 P2 | `retrieval/evidence.py:249–268` and `validation/candidate.py:47–57` lost the supported binding fields after real compilation. Matching and swapped endpoints both returned UNKNOWN. The earlier in-memory test supplied its own field declaration. | Project the four endpoint fields only for the native Mica group and the corresponding released definition. Test release reload, order invariance, swaps, missing details, other functions and the generic set control. |
+| C03 P1 | `review/clarifications.py:80–107` checked the general type. `domain/order_linking.py:259–297` checked only original signal claims. With matching synthetic knowledge an invalid state of 1000 or a CAN mode without a switch became a signed decision. | Validate proposed and reconstructed values on the linked device. Preserve the original frame ID and endpoint group. Check mode, fields, frame width and sequence including typed bounds. Refuse invalid input without advancing the generation. |
+| C04 P2 | `domain/order_demands.py:25–63` classified two equivalent reset expressions as conflicting when the triggers were identical. An equivalent rewrite of one trigger changed the result. Both Mica versions lost the manual checks. | Use one independent bounded reset comparison for all new ledgers. Test both trigger spellings, bilingual resets, typed differences and actual approval after two separate verifications. |
+| C05 P2 | `validation/source_behavior.py:30–51` accepted a disputed block or assertion as the only basis to exclude simultaneous inputs. The original field conflict still blocked approval. | Remove contested and contradicted evidence from domain support. Check clean, corrected, historical, planned and unrelated observations. |
+
+All five problems reproduced locally. The [repair record](../progress.md#eg-01-c0105--order-policies-and-effective-evidence)
+tracks verification and disposition.
 
 ### EG-06 · Visibility, worksheet inventory and native formulas
 

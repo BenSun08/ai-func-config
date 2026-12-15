@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 
 from busconfig.domain.contracts import ArchiveLimits, OrderContext
 from busconfig.domain.decisions import decision_from_plan
-from busconfig.domain.order_sources import order_id
+from busconfig.domain.order_sources import order_id, outdated_links
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.file_guard import ArchiveGuardError
 from busconfig.ingest.xlsx_parser import check_stored_workbook
@@ -68,6 +68,8 @@ def inspect_documents(
             review=review,
             display_names=names,
         )
+    if prior and not incoming and linked.context.link_policy != prior.link_policy:
+        raise Conflict("WORKBOOK_READER_CHANGED")
     if rebind:
         # A release-only change must first reproduce the existing source ledger,
         # including the reviewed alias registry and any accepted corrections.
@@ -94,6 +96,8 @@ def _ingest(repo, store, attempt, knowledge):
         revision = repo.revision(parent)
         if revision.payload.input_generation == generation:
             proof = repo.evidence(parent)
+            if outdated_links(proof.order):
+                raise Conflict("WORKBOOK_READER_CHANGED")
             proof.check(item, revision, knowledge)
             verified_review_hash(repo, request.order_id, revision, proof)
             review = proof.order.context.review

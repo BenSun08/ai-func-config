@@ -120,7 +120,9 @@ partial-order and mismatched-domain probes return UNKNOWN. Reproduce with
 Before comparing, replay each supported native operand and registered clause
 from its current-order span. Check the native row identity, assertion,
 template interpretation and resolved instance. A domain restriction cannot
-use a historical or conflicting block as support. Joint and per-device
+use a historical or conflicting block as support. A reviewed correction
+also removes contrary source values from the evidence available to
+restrict simultaneous actions. Joint and per-device
 results preserve the input evidence. An explicit binding outside the typed
 binding-list grammar remains a question. Model statements alone cannot
 satisfy a required check, earn preference credit or eliminate an alternative.

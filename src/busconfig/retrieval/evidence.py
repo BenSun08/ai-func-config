@@ -21,6 +21,7 @@ from busconfig.domain.contracts import (
 from busconfig.domain.order_sources import LABEL_FIELDS, order_id
 from busconfig.domain.serialization import canonical_hash
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
+from busconfig.orders import mica_v2
 from busconfig.orders.replay import replay_issue
 from busconfig.retrieval.material import LibrarySources
 
@@ -246,7 +247,7 @@ def _required_fields(function_id, knowledge):
     )
 
 
-def _conditions(family, knowledge):
+def _conditions(family, knowledge, *, mica_endpoints):
     definitions = {}
     if isinstance(knowledge, CompiledKnowledgeSnapshot) and knowledge.contents.attributes:
         definitions = {d.attribute_code: d for d in knowledge.contents.attributes.definitions}
@@ -265,6 +266,11 @@ def _conditions(family, knowledge):
                         decision_role=d.decision_role,
                         unit=d.unit,
                         domain=d.domain,
+                        binding_fields=mica_v2.BINDING_FIELDS
+                        if mica_endpoints
+                        and key == "configuration/bindings"
+                        and d.value_type == "BINDING_LIST"
+                        else (),
                     )
                 )
         for spec in declared:
@@ -346,7 +352,14 @@ def _build_order_evidence(
         sources = LibrarySources(knowledge)
         family = tuple(c for c in knowledge.config_revisions if c.function_id == function_id)
         family_hash = family_digest(family, (s for c in family if (s := sources.source(c))))
-    conditions = _conditions(family, knowledge)
+    # Only the current native group declares the Mica endpoint schema. Never
+    # infer required fields from the keys present on a candidate or order.
+    mica_endpoints = order.context.language_profile == "mica-v1" and any(
+        item.clause.template_id == "mica.endpoints.2"
+        and item.clause.statement_scope == "CURRENT_ORDER"
+        for item in excerpts
+    )
+    conditions = _conditions(family, knowledge, mica_endpoints=mica_endpoints)
     review = order.context.review
     context = OrderEvidenceContext(
         reviewed_facts=tuple(r for r in review.facts if r.function_id == function_id)

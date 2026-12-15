@@ -2,9 +2,10 @@
 
 import re
 from collections import defaultdict
+from collections.abc import Mapping
 
 from busconfig.domain.contracts import ValueState
-from busconfig.domain.order_sources import LABEL_FIELDS, NATIVE_ID, issue
+from busconfig.domain.order_sources import LABEL_FIELDS, NATIVE_ID, SIGNAL_PROPERTIES, issue
 from busconfig.orders.templates import Match
 
 _IDENTITY = ("Component ID", "Function ID", "Location")
@@ -62,6 +63,8 @@ _ENDPOINT = re.compile(
     rf"(?:@(?P<hardware_revision>{NATIVE_ID}))?"
 )
 
+BINDING_FIELDS = tuple(_ENDPOINT.groupindex)
+
 
 def _fact(code, **values):
     return Match(f"mica.{code}.2", "FACT", fields=tuple(values.items()))
@@ -73,6 +76,16 @@ def _known_token(value):
 
 def _identity(value):
     return _known_token(value) and re.fullmatch(NATIVE_ID, value) is not None
+
+
+def valid_bindings(items):
+    """Grouped comparisons require the full endpoint, including hardware revision."""
+    return isinstance(items, tuple) and all(
+        isinstance(item, Mapping)
+        and set(item) == set(BINDING_FIELDS)
+        and all(_identity(value) for value in item.values())
+        for item in items
+    )
 
 
 def _blank(field):
@@ -168,7 +181,14 @@ def valid_assignment(match):
     """Apply the same field domains to a controlled property in an extended order."""
     if not match or match.template_id not in {"property-v1", "property-json-v1"}:
         return True
-    key, value = match.key, match.value
+    return valid_property(match.key, match.value)
+
+
+NATIVE_ONLY = frozenset({"bindings", "communication_id"})
+
+
+def valid_property(key, value):
+    """The same profile applies to description claims and human corrections."""
     if key == "positions":
         return type(value) is int and 1 <= value <= 999
     if key == "sequence":
@@ -179,7 +199,7 @@ def valid_assignment(match):
         )
     if key == "connection_mode":
         return type(value) is str and value in {"HARDWIRED", "CAN"}
-    if key in {"bindings", "communication_id"}:
+    if key in NATIVE_ONLY:
         # An endpoint set or message identity must come from its native field.
         return False
     if key in _ENDPOINT.groupindex:
@@ -187,6 +207,52 @@ def valid_assignment(match):
     if header := _ASSIGNMENT_HEADERS.get(key):
         return type(value) is str and parse_field(header, value, "s") is not None
     return True
+
+
+class InvalidReviewedFact(ValueError):
+    """A correction is not supported by the retained native engineering data."""
+
+
+def extended_order(order):
+    return order.context.language_profile == "mica-v1" and any(
+        d.layout_profile in HEADERS for d in order.source_documents
+    )
+
+
+def check_review(order):
+    """Validate the resolved facts on each affected device without joining signals."""
+    state = order.context.review
+    if not state or not state.facts or not extended_order(order):
+        return
+    affected = set()
+    for edit in state.facts:
+        if not valid_property(edit.property, edit.value):
+            raise InvalidReviewedFact("Invalid reviewed engineering value")
+        if edit.property == "connection_mode" or edit.property in SIGNAL_PROPERTIES:
+            affected.add(edit.subject_id)
+    if not affected:
+        return
+    signals = defaultdict(dict)
+    for fact in order.facts:
+        if fact.subject_id in affected and (
+            fact.property == "connection_mode" or fact.property in SIGNAL_PROPERTIES
+        ):
+            signals[fact.subject_id][fact.property] = fact.value
+    for subject in affected:
+        values = signals[subject]
+        if values == {"connection_mode": "HARDWIRED"}:
+            continue
+        # A message ID is native-only. A reviewed mode cannot create a bus,
+        # supply an absent switch row or import another switch's fields.
+        frame = values.get("communication_id")
+        if (
+            values.get("connection_mode") != "CAN"
+            or not all(values.get(k) for k in SIGNAL_PROPERTIES)
+            or type(frame) is not str
+            or not re.fullmatch(r"0x[0-9A-F]{1,8}", frame)
+            or int(frame, 16) > (0x7FF if values.get("frame_format") == "STANDARD" else 0x1FFFFFFF)
+        ):
+            raise InvalidReviewedFact("Incomplete or inconsistent reviewed signal")
 
 
 def row_issues(snapshot, profiles, blocks, primary, clauses, derived):

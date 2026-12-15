@@ -7,7 +7,7 @@ from busconfig.domain.condition_overlap import compare_conditions
 from busconfig.domain.order_sources import issue
 from busconfig.domain.serialization import canonical_json
 
-VERSION = "source-actions-v1"
+VERSION = "source-actions-v2"
 _MAX_PAIRS = 256
 _MAX_DOMAIN_REFS = 128
 
@@ -36,9 +36,29 @@ def _domain_owners(order, canonical, domain):
     wanted = set(domain.evidence_ids)
     supported = defaultdict(set)
     current = {b.block_id for b in order.source_blocks if b.effective_status == "CURRENT"}
+    disputed = {
+        ref
+        for problem in order.issues
+        if problem.severity == "BLOCKING"
+        for ref in problem.evidence_ids
+    }
+    # A contrary assertion invalidates its block as a whole-domain citation,
+    # including when another statement in that cell remains usable as a fact.
+    assertions = {a.assertion_id: a for a in order.assertions}
+    for fact in order.facts:
+        if fact.review_state == "CONFIRMED":
+            disputed.update(
+                ref
+                for ref in fact.assertion_ids
+                if canonical_json(assertions[ref].value) != canonical_json(fact.value)
+            )
     for clause in order.clauses:
         block = clause.source_span.block_id
-        if clause.statement_scope != "CURRENT_ORDER" or clause.disposition != "PARSED":
+        if (
+            clause.statement_scope != "CURRENT_ORDER"
+            or clause.disposition != "PARSED"
+            or not disputed.isdisjoint((block, clause.clause_id, *clause.assertion_ids))
+        ):
             current.discard(block)
     for clause in order.clauses:
         block = clause.source_span.block_id

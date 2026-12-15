@@ -41,6 +41,7 @@ Drain still processes other work.
 The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, five validator versions including the source-action check,
+link policy (`order-link-v2`),
 workbook package policy and value parser (`xlsx-package-v3/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
@@ -333,13 +334,19 @@ document IDs, byte digests, business revisions, parser versions and
 layout profiles, including retained documents. This preserves earlier
 corrections and allows an interrupted clarification to resume.
 
-A changed workbook reader or layout requires a new import key and all
+A changed workbook reader, link policy or layout requires a new import key and all
 affected workbooks, even if the bytes are unchanged. Upload the complete
 set for the new generation, including any submission or historical
 parent. Mixing retired roles into the set returns HTTP 409
 `WORKBOOK_READER_CHANGED`. A run on the old inputs records the same
 error. Historical mappings and signed receipts remain readable.
 Rerun the order and review the new interpretation before approving.
+For a retired link policy, an old unsigned draft shows
+`source_problem=WORKBOOK_READER_CHANGED`. A stale signature request
+on an eligible report returns `REPORT_REPLAY_MISMATCH`. An ineligible
+report still returns `APPROVAL_BLOCKED`. Re-uploading all original
+roles for an upgrade is the exception to the equivalent inventory
+rule. Replaying the original upload key still returns the old receipt.
 
 `GET /orders/{order_id}/imports/{import_id}` returns the immutable
 mapping preview, native completeness by role, issues and selection
@@ -493,7 +500,13 @@ choices, manual checks, gaps and demands have the same owner filter.
 checks. These are read-only. `correctable_facts` maps fact IDs to
 condition targets for current fields only. `fact_corrections_blocked`
 signals mapping, linking or source integrity issues. Actual values,
-identity and freshness are checked again on submission.
+identity and freshness are checked again on submission. An extended
+order requires original cells for endpoint groups and message
+identifiers. These two targets are absent from the correction list.
+An invalid field, incomplete CAN definition or out-of-range corrected
+frame returns HTTP 409 `INVALID_FACT` without advancing the generation.
+A negative applicability answer with a current connection returns
+HTTP 409 `DEMAND_CONFLICT`.
 
 For example, after generating review-tag send the following JSON to
 `POST /orders/TRIAL/functions/F-TAG/selection/preview`, substituting

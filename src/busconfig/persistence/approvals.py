@@ -1,6 +1,7 @@
 """Bind approval to fresh verification and serialize the pointer with uploads."""
 
 from busconfig.domain.contracts import Approval, ReviewState, ValidationReport
+from busconfig.domain.order_sources import outdated_links
 from busconfig.domain.reviews import manual_report_mismatch
 from busconfig.domain.serialization import canonical_json
 from busconfig.persistence import transactions as tx
@@ -86,7 +87,9 @@ def _preflight(repo, cmd):
         raise Conflict("EVIDENCE_REQUIRED") from None
     knowledge = repo.knowledge(revision.payload.knowledge_snapshot_id)
     proof.check(repo.snapshot(cmd.order_id, cmd.expected_generation), revision, knowledge)
-    if manual_report_mismatch(proof.order.context.review, revision.payload.selections, report):
+    if outdated_links(proof.order) or manual_report_mismatch(
+        proof.order.context.review, revision.payload.selections, report
+    ):
         raise Conflict("REPORT_REPLAY_MISMATCH")
     authorized = verified_review_hash(repo, cmd.order_id, revision, proof)
     actual = validate_order(

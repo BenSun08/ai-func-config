@@ -481,8 +481,14 @@ decision tables, the reviewed registry and the fixed rule date 2026-01-01.
 Check those inputs again on replay. An unmapped positive fitment is a residual
 demand even when no instance could be identified. A signed exclusion with a
 current connection on the same reviewed device needs clarification. The
-profile does not certify that a current connection is spare wiring. Hidden
-columns and values under a hidden scope heading cannot authorize decisions.
+profile does not certify that a current connection is spare wiring.
+This includes a linked hardwired or CAN mode. A human negative answer
+cannot override it. Apply the native field and signal constraints to
+the effective reviewed values as well as to controlled descriptions.
+A correction to a frame format must still admit the original message
+ID. An endpoint group or message ID must come from the original cells.
+Hidden columns and values under a hidden scope heading cannot
+authorize decisions.
 
 ### 9.5 Clarifications have engineering targets
 

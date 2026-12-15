@@ -994,6 +994,14 @@ The [native field rules](source-language-templates.md#extended-mica-workbooks)
 define which cells supply current facts and which require clarification.
 Restore replays source blockers as well as clause and assertion identities.
 
+The optional `OrderContext.link_policy` field is absent on earlier
+receipts. A newly linked order uses `order-link-v2` for extended
+Mica layouts, Mica connection mode or message ID assertions, or
+more than one explicit behavior reset. The immutable input snapshot
+binds this value. Direct validation returns a blocking
+`SOURCE_REPLAY_MISMATCH` on a retired link ledger. The historical
+decision and its bound report still describe the original reading.
+
 A change of interpreter requires a fresh upload before a run or a new
 web signature. The worker and API use `WORKBOOK_READER_CHANGED`.
 A new request cannot silently reinterpret retained documents. Replaying
@@ -1111,14 +1119,19 @@ Decision views expose `approval_superseded` and `validation_outdated`.
 The latter compares the recorded validation version with the running
 whole-order validator. `report_version(order)` binds the order, typed
 candidate, finite behavior and connected trace implementations. For two
-or more typed source actions it also binds `source-actions-v1`. Supply
+or more typed source actions it also binds `source-actions-v2`. For
+a versioned link ledger append `order-link-v2` after any action
+component. The required policy follows from the native layouts,
+explicit connection fields and reset count, including when a retired
+receipt omitted that policy. Supply
 the actual linked order for checkpoint, approval and display checks.
 The no-argument form identifies the base component set.
 `whole-order-v1` denotes the original tuple. Other tuples include a
 canonical digest. A mismatch disables new approval. The recorded
 verdict and existing approval remain unchanged. The worker always
 pins the source-action checker at admission, before it knows the
-number of requirements.
+number of requirements. It pins the link policy at admission as well.
+
 `DELETE /session` requires a cookie session. A valid Bearer header,
 including a mixed request, gets HTTP 403 `COOKIE_SESSION_REQUIRED`.
 

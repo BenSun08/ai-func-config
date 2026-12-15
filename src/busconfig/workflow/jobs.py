@@ -2,6 +2,7 @@
 
 from uuid import uuid4
 
+from busconfig.domain.order_sources import LINK_POLICY
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest import xlsx_parser
 from busconfig.persistence import transactions as tx
@@ -36,6 +37,7 @@ def execution_version():
             composition.VERSION,
             order.VERSION,
             source_behavior.VERSION,
+            LINK_POLICY,
             xlsx_parser.PACKAGE_VERSION,
             xlsx_parser.PARSER_VERSION,
         )

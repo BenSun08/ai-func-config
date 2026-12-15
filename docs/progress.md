@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-06 under review at dcc92d9. EG-05 command rehearsal passed. Resolve EG-01 C01–05 and recheck integration before freezing. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 command rehearsal passed. EG-01 C01–05 ready for review. Resolve EG-06 W7–10 and repeat the joint gate before freezing. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
-| M3 | T14 export after T11–T13 | VERIFIED | ec9092b, 1475 checks and artifacts passed. Both reviews approved. Integrate locally and retest. |
+| M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
@@ -745,6 +745,60 @@ set. New permanent tests in `test_connection_reviews.py` first failed
 disputed domain evidence findings. Repair the source and clarification
 paths, including prior reads. Recheck all five on the integrated tree
 before approval. No release split has been opened.
+
+### EG-01 C01–05 · Order policies and effective evidence
+
+**FIXED_AND_VERIFIED locally.** Repaired the [five findings](reviews/findings.md#eg-01--effective-evidence-on-760642d)
+on top of `3aa5826`. See the [policy decision](decisions.md#earlier-gate-audit--versioned-order-links-and-reviewed-fields--2026-12-15).
+Added tests before each repair. Four HTTP exclusions failed. Two initial
+correction fixtures lacked a directory, then both invalid requests
+actually returned 200 after fixing setup. Thirteen field and signal
+rebuild checks failed alongside three controls. Five of nine reset and
+domain checks failed. The unsigned upgrade initially omitted the reason
+for requiring a new upload. For C02 the isolated author saw three
+failures in seven tests and later reproduced a placeholder regression.
+Reviewed the separate patch, integrated the native field code by hand
+alongside C03 and repeated the binding tests here.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_connection_reviews.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_source_behavior_http.py -k "equivalent_reset" -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_condition_overlap.py tests/unit/test_source_behavior.py tests/integration/test_native_assignments.py tests/integration/test_native_intent.py tests/integration/test_native_profiles.py tests/unit/test_behavior.py tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py tests/unit/test_candidate_validation.py tests/unit/test_order_validation.py tests/unit/test_planner.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_published_bindings.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_candidate_validation.py tests/unit/test_behavior.py tests/unit/test_composition.py tests/unit/test_retrieval.py tests/unit/test_preparation.py tests/unit/test_order_validation.py tests/unit/test_knowledge_compiler.py tests/integration/test_knowledge_release.py tests/integration/test_native_profiles.py tests/integration/test_native_assignments.py tests/integration/test_native_intent.py tests/integration/test_native_demo.py tests/unit/test_planner.py tests/unit/test_entity_linking.py tests/unit/test_order_interpretation.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_connection_reviews.py tests/integration/test_source_behavior_http.py tests/integration/test_native_profiles_http.py tests/integration/test_worker_versions.py tests/integration/test_reader_upgrade.py tests/integration/test_review_approval.py tests/integration/test_review_evidence.py tests/integration/test_review_preconditions.py tests/integration/test_review_service.py tests/integration/test_review_http.py tests/integration/test_review_reads.py tests/integration/test_resume_clarification.py tests/integration/test_workflow_api.py tests/browser/test_native_profiles_ui.py tests/browser/test_workbook_policy_ui.py -q --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+The first two checks passed 26 and 2. The third passed 406. The
+binding and related suites passed 11 and 543. The final combined
+HTTP, database, worker and Chromium regression passed 170 in
+1,198.64 s, including the two later identical-upload tests. These
+suites overlap. M1 output and all three M2 model captures replayed.
+Two separate tests also confirmed that corrected evidence cannot
+establish a disputed restriction.
+
+Replayed the original independent probes and the upgrades against
+an isolated source tree. Its source and test changes match this
+candidate byte for byte. The following are local investigation
+commands using temporary scripts, separate from the permanent suite.
+
+```sh
+(cd "$work/order-policy-a" && PYTHONPATH="$PWD/src:$PWD" "$repo"/.venv/bin/python -B -m pytest -p no:cacheprovider tests/test_review_extra.py::test_exclusions tests/test_review_release.py::test_reviewed_value tests/test_review_release.py::test_published_group tests/test_review_behavior.py tests/test_review_scope.py -q -s --tb=short)
+bash runtime/m4-local/native-upgrade/run.sh verify new "$work/order-policy-a"
+python3 runtime/m4-local/native-upgrade/audit_records.py probe.i3idjx4z
+```
+
+All 19 probes passed. Eight upgrades from `3aa5826` passed in
+545.79 s. Checked 14 original order records and six immutable
+signatures independently of the running application. The six old
+eligible drafts could no longer get a first signature, and the
+two original reset drafts stayed intact. An explicit full upload
+created the new generation. Both equivalent-reset cases then
+accepted the two manual checks and a fresh signature. Next obtain
+a full independent EG-01 review. Resolve EG-06 workbook part,
+worksheet, date and display findings before the cumulative review.
+No validation or test business run occurred.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

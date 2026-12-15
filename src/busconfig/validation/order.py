@@ -14,7 +14,7 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.decisions import decision_from_plan
 from busconfig.domain.invariants import SelectionInvariantError, validate_selection_rows
-from busconfig.domain.order_sources import issue, order_id
+from busconfig.domain.order_sources import issue, link_policy, order_id
 from busconfig.domain.serialization import canonical_hash
 from busconfig.retrieval.preparation import allocated_context, replay_preparation
 from busconfig.validation import behavior, candidate, composition, source_behavior
@@ -32,6 +32,8 @@ def report_version(order: LinkedOrder | None = None) -> str:
     components = (candidate.VERSION, behavior.VERSION, composition.VERSION)
     if source_behavior.applies(order):
         components += (source_behavior.VERSION,)
+    if order is not None and (policy := link_policy(order)):
+        components += (policy,)
     if components == _V1_COMPONENTS:
         return VERSION
     return f"{VERSION}/{canonical_hash(components)}"

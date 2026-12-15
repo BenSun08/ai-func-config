@@ -5,6 +5,7 @@ from fastapi import APIRouter, Request
 from busconfig.api.boundary import FunctionSegment, PublicId
 from busconfig.domain.contracts import Function
 from busconfig.domain.diagnostics import public_issue_code
+from busconfig.domain.order_sources import outdated_links
 from busconfig.domain.reviews import manual_report_mismatch
 from busconfig.domain.serialization import canonical_hash
 from busconfig.persistence.artifacts import load_artifacts
@@ -50,6 +51,8 @@ def decision_summary(a, store):
         state = "SUPERSEDED"
     elif a.current_approval and a.approved:
         state = "APPROVED"
+    elif outdated_links(a.evidence.order):
+        source_problem = "WORKBOOK_READER_CHANGED"
     elif a.report.approval_eligible and not a.approval and not outdated and not manual_mismatch:
         # Preflight only a potential new signature, after releasing the DB snapshot.
         # Submission must still repeat the check for an already open page.

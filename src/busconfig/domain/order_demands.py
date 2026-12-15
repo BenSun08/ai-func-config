@@ -9,7 +9,7 @@ from busconfig.domain.contracts import (
     ResidualDemand,
     ValueState,
 )
-from busconfig.domain.order_sources import issue
+from busconfig.domain.order_sources import SIGNAL_PROPERTIES, issue
 from busconfig.domain.serialization import canonical_json
 
 
@@ -45,7 +45,13 @@ def _behavior_conflicts(order, canonical, issues):
     for (subject, _, output), records in actions.items():
         values = {canonical_json(b.value) for _, b in records}
         delays = {b.delay_ms for _, b in records if b.delay_ms is not None}
-        resets = {_predicate_key(b.reset) for _, b in records if b.reset is not None}
+        # Preserve historical ledgers. For new orders the independent finite
+        # comparison checks explicit resets for all trigger spellings together.
+        resets = (
+            set()
+            if order.context.link_policy
+            else {_predicate_key(b.reset) for _, b in records if b.reset is not None}
+        )
         polarities = {b.polarity for _, b in records if b.polarity is not None}
         if max(len(values), len(delays), len(resets), len(polarities)) > 1:
             issues.append(
@@ -333,11 +339,14 @@ def build_demands(
     if order.context.language_profile == "mica-v1":
         # The Mica profile has no independent declaration of spare wiring.
         # Keep active connections visible against signed exclusions.
+        properties = {"Current connection", "binding"}
+        if order.context.link_policy:
+            properties.update({"connection_mode", *SIGNAL_PROPERTIES})
         for fact in facts:
             owner = functions.get(fact.subject_id)
             if (
                 owner
-                and fact.property in {"Current connection", "binding"}
+                and fact.property in properties
                 and fact.value_state in {ValueState.KNOWN, ValueState.CONFLICT}
             ):
                 connections[owner].update(fact.assertion_ids)

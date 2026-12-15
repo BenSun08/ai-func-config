@@ -12,7 +12,7 @@ from busconfig.domain.contracts import (
     Issue,
     RuleEvaluation,
 )
-from busconfig.domain.order_sources import issue, order_id
+from busconfig.domain.order_sources import issue, order_id, outdated_links
 from busconfig.knowledge.rule_contracts import FactSet
 from busconfig.knowledge.rules import evaluate_rules
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
@@ -76,6 +76,16 @@ class RuleContext:
         if index.replay_issue:
             self.issues.append(index.replay_issue)
         self.issues.extend(scope_issues(order))
+        if outdated_links(order):
+            self.issues.append(
+                issue(
+                    "SOURCE_REPLAY_MISMATCH",
+                    order.order_snapshot_id,
+                    "order-sources",
+                    [s.document_id for s in order.source_documents],
+                    "Re-import all original sources under the current linking policy.",
+                )
+            )
         if not self.rule_set:
             if knowledge.rule_revision_ids:
                 self.issues.append(

@@ -103,6 +103,15 @@ review outside this import profile.
 | ORDERED_SEQUENCE | JSON array. Order and repetitions are significant. | SEQUENCE_EQUALS |
 | SET, BINDING_LIST | JSON array of distinct members. Bindings are objects preserving their named associations. | SET_EQUALS, SET_CONTAINS |
 
+For `configuration/bindings` declared as `BINDING_LIST`, the current
+Mica pins group specifies the comparison fields. Supply each endpoint
+as one object with non-placeholder string values for `controller`,
+`connector`, `pin` and `hardware_revision`. Use whole objects in
+`SET_EQUALS` and `SET_CONTAINS`. Missing or extra fields in this
+profile yield an unresolved check. A generic binding list without a
+field contract remains unresolved. Declaring a generic `SET` does not
+supply an endpoint schema.
+
 Definition roles are `REQUIRED_CONDITION`, `PREFERENCE` and `DISPLAY_ONLY`.
 The v1 applicability token is `always` and the missing policy is `UNKNOWN`.
 Predicates, behavior references and source text do not execute. Formulas and
