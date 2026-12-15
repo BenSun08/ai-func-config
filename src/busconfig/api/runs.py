@@ -75,7 +75,7 @@ def order_view(repo, order_id):
             else None,
             "documents": snapshot.documents,
             "runs": runs,
-            "exports": exports.history(c, order_id),
+            "exports": exports.history(c, root, active),
         }
 
 

@@ -1097,3 +1097,35 @@ stale requests, approval receipts and reopened workbooks. Unit coverage
 separates four scopes on two devices. Two browser cases verify disabled
 approval and the surviving valid historical export. Independent
 reconsideration of the combined repairs remains a gate.
+
+### T14 · Recheck after R10 and I07
+
+Independent export review on `48211ad..b4eeece` requested changes. The
+reviewer compared all 73 changed files to the fixed tree, ran 15 selected
+tests and exercised the worker and browser independently. R01–R09, the
+continuation performance finding, R10 and I07 passed reconsideration.
+The original linkage proof survived three component upgrades, while
+ten changed comparators still blocked printing. A separate integration
+review alerted us to the historical file problem before its session was
+interrupted. That session issued no approval.
+
+**T14-R11 / M3-I08 · P2 · confirmed.** In `persistence/exports.py`
+(lines 26–33, 158–165, 198–210), a job could match the latest report
+even after a legacy approval ceased to be effective. The reviewer and
+integrator separately seeded actual approved files with `5211f00` and
+read them from `b4eeece`. The signed file was downloadable as intended,
+but its two API projections still indicated current status. The
+decision on the same history page showed a historical approval. The
+changed read predicate requires the matching effective approval for
+APPROVED only. The listing reuses the existing snapshot once. Scope
+checks on new requests are unchanged. Regression cases cover the normal
+signature, conflicting signature, history label and original download.
+
+**T14-R12 · P3 · confirmed.** In `domain/reviews.py` (lines 19–41)
+and `api/views.py` (lines 43–57), a later report could change an
+instance, requirement or comparator while retaining the manual check ID,
+request hash and scope. Chromium still offered approval and draft export.
+The approval service rejected the report on replay. Rendering failed its
+proof check. There was no incorrect signature or workbook in this probe.
+Recheck the exact manual subject on read, including the typed operands,
+and keep legitimate earlier print controls separate.

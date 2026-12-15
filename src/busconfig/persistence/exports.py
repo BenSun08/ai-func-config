@@ -144,6 +144,25 @@ def has_receipt(repo, manifest, scope):
         return row is not None
 
 
+def _current(c, root, job, current_approval, *, reports=None):
+    """A signed copy also needs a live approval for this exact revision and report."""
+    if job["kind"] == "APPROVED":
+        return (
+            current_approval is not None
+            and job["decision_revision_id"] == current_approval.decision_revision_id
+            and job["validation_hash"] == current_approval.validation_hash
+            and job["input_generation"] == root.input_generation
+        )
+    return _active(
+        c,
+        root,
+        job["decision_revision_id"],
+        job["input_generation"],
+        job["validation_hash"],
+        reports=reports,
+    )
+
+
 def status(c, identity):
     result = tx.require(
         c.execute(
@@ -156,13 +175,8 @@ def status(c, identity):
         )
     )
     root = tx.state(c, result["order_id"])
-    result["current"] = _active(
-        c,
-        root,
-        result["decision_revision_id"],
-        result["input_generation"],
-        result["validation_hash"],
-    )
+    active = approvals.current(c, root.order_id) if result["kind"] == "APPROVED" else None
+    result["current"] = _current(c, root, result, active)
     if result["manifest"] is not None:
         try:
             manifest = ExportManifest.model_validate_json(result["manifest"])
@@ -187,25 +201,16 @@ def status(c, identity):
     return result
 
 
-def history(c, order_id):
+def history(c, root, current_approval):
     rows = c.execute(
         """SELECT q.id AS export_id,q.decision_revision_id,q.kind,q.scope,q.created_at,
        q.validation_hash,q.input_generation,e.status,e.file_hash,e.error_code,e.attempt
        FROM export_request q JOIN export_job e USING(id)
        WHERE q.order_id=%s ORDER BY q.created_at DESC LIMIT 100""",
-        (order_id,),
+        (root.order_id,),
     ).fetchall()
-    # All rows share this read snapshot. Only one revision can be current.
-    if rows:
-        root = tx.state(c, order_id)
-        reports = {}
-        for item in rows:
-            item["current"] = _active(
-                c,
-                root,
-                item["decision_revision_id"],
-                item["input_generation"],
-                item["validation_hash"],
-                reports=reports,
-            )
+    # The order view supplies the root and signature from the same read snapshot.
+    reports = {}
+    for item in rows:
+        item["current"] = _current(c, root, item, current_approval, reports=reports)
     return rows

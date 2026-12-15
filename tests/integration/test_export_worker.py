@@ -38,7 +38,9 @@ def test_worker_download_receipt_and_idempotency(site, release, review_bundle, d
     assert "READY" in log
     item = site.get(endpoint, role="viewer")
     assert item["status"] == "READY" and item["attempt"] == 1
-    assert site.get("/orders/TRIAL")["exports"][0]["file_hash"] == item["file_hash"]
+    (listed,) = site.get("/orders/TRIAL")["exports"]
+    assert listed["file_hash"] == item["file_hash"]
+    assert item["current"] and listed["current"]
     assert item["manifest_hash"] == canonical_hash(item["manifest"])
     assert item["manifest"]["validation_hash"] == sign["validation_hash"]
     assert item["manifest"]["payload_hash"] == sign["payload_hash"]

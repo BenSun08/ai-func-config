@@ -506,8 +506,13 @@ Use `GET /exports/{export_id}` for the pinned job and
 `GET /exports/{export_id}?download=true` for an authenticated download.
 HTTP 202 means queued. An unfinished job returns 409 on download.
 A successful download checks the private file digest. The order
-history lists the latest requests. Its `current` flag also requires
-the requested validation report to remain the latest for the decision.
+history lists the latest requests. Both reads compute `current` against
+the working revision, input generation and latest report. An APPROVED
+file also needs the effective approval for that revision and report.
+An original `scope=CURRENT` file can therefore have `current=false`
+today. This remains true even if only the validity of a legacy manual
+signature changed. History marks the file as historical and retains
+its creation scope, hash, receipt and original download.
 
 Run `busconfig worker` to process both queues. The worker uses the
 older ready queue first and takes one stage or one export per step.

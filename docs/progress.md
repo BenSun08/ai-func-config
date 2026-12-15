@@ -22,7 +22,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
-| M3 | T14 export after T11–T13 | IN_REVIEW | R10 at 6ef0493 and I07 repaired. Repeat both cumulative reviews and M3 gates before local integration. |
+| M3 | T14 export after T11–T13 | IN_REVIEW | R11 / I08 repaired. R12 reproduced. Both require cumulative review and M3 verification. |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
@@ -2647,6 +2647,39 @@ function and three issues. Checked the five sheet labels and selected
 rows and verified the signed hashes and receipt. Recheck packaging and
 all layers on the committed candidate. Independent T14 and M3 approvals
 and local integration are still pending.
+
+### 2026-12-15 · T14-R11 / M3-I08 · historical file currency
+
+Independent export review of `48211ad..b4eeece` requested R11 and R12.
+The corresponding integration review ended without a decision after
+flagging I08. The two file findings refer to the same behavior.
+The full M3 archive at `5211f00` finished with 1,301 unit + integration,
+63 browser and 93 acceptance cases, followed by the artifact check.
+The later archive at `b4eeece` is still running separately. Neither
+establishes acceptance of the final repairs.
+
+Used `git archive 5211f00`, `uv build --offline --wheel` on `b4eeece`
+and two isolated synthetic requests across old and new processes.
+The original files and both hashes survived, the valid historical
+approval reprinted, and the conflicting new signature returned 409.
+An additional check for job currency failed on both projections, which
+still indicated current even though there was no effective approval.
+
+Both reads now check the effective signature for approved files.
+History reuses the same approval across the list. No change to file
+scope at creation, download rights, original bytes or draft pinning.
+
+- `uv run --offline --frozen pytest tests/integration/test_manual_versions.py tests/browser/test_review_eligibility.py -k signed_legacy -q --tb=short` failed on both the API flag and the absent
+  historical indicator in Chromium before repair.
+- `uv run --offline --frozen pytest tests/integration/test_manual_versions.py tests/browser/test_review_eligibility.py tests/integration/test_export_worker.py -k 'signed_legacy or worker_download_receipt' -q --tb=short` passed all three cases including a normal
+  current approved export.
+- `uv run --offline --frozen pytest tests/integration/test_export_api.py tests/integration/test_export_versions.py tests/integration/test_export_worker.py tests/browser/test_export_flow.py -q --tb=short` passed 19 checks in 268.01 seconds.
+- Ruff, formatting and whitespace checks passed. A separate R12 regression
+  (`uv run --offline --frozen pytest tests/integration/test_manual_report.py -q --tb=short`) already fails as expected on an altered
+  instance. Its new file is reserved for the next commit.
+
+Next repair R12, then repeat cross-build file reads, both independent
+reviews and the M3 gate on the combined committed candidate.
 
 ## Historical record through T07 implementation
 

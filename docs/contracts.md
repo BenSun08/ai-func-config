@@ -929,7 +929,11 @@ write always checks the current order state in its own transaction.
 `ExportRequest` identifies one decision's generation, payload, report,
 label and scope. The route supplies the decision ID and the server
 supplies actor and key. `exports.enqueue` owns one order transaction.
-Status and authenticated download use the export ID. See
+Status and authenticated download use the export ID. The order history
+and single-export read distinguish creation scope from current validity.
+An approved copy is current only for the exact effective approval in the
+same read snapshot. A historical receipt never grants authority to sign
+or generate a new copy. See
 [the application guide](api.md) for the HTTP contracts.
 
 ### Application reads

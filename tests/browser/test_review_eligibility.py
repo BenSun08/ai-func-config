@@ -205,3 +205,19 @@ def test_incomplete_supplement_cannot_hide_the_original_signed_manual_export(
         == approval["validation_hash"]
         != view["validation_hash"]
     )
+
+
+def test_signed_legacy_file_is_marked_historical_and_still_downloadable(
+    site, review_bundle, release, monkeypatch, tab
+):
+    from tests.integration.test_manual_versions import signed_legacy_export
+
+    _, _, url, original = signed_legacy_export(site, review_bundle, release, monkeypatch)
+    login(tab, site)
+    tab.goto(site.url + "/app/orders/TRIAL/history")
+    expect(tab.get_by_text("历史批准", exact=True)).to_be_visible()
+    article = tab.locator("article").filter(has_text="批准版")
+    expect(article).to_contain_text("历史版本")
+    download = article.get_by_role("link", name="下载 批准版")
+    expect(download).to_have_attribute("href", url + "?download=true")
+    expect(download).to_have_attribute("data-receipt", original["file_hash"])

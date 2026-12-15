@@ -137,6 +137,10 @@ decision or a superseding report it returns no current approval. The
 original record and the exact report by hash remain available for audit.
 If approval wins a race with upload it becomes historical immediately at
 upload commit. If upload wins, approval of that old decision fails.
+A legacy signature with conflicting manual evidence also becomes
+historical. Check the current approval and the export's `current` flag
+before using a file. A successful download alone establishes neither.
+The historical download preserves its original contents and hash.
 
 Exercise the transitions against the isolated database from
 [the PostgreSQL guide](database.md).

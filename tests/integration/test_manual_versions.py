@@ -233,13 +233,17 @@ def test_unbound_legacy_answers_cannot_authorize_a_new_signature_or_reprint(
     assert _submit(site, retry, "PASS", status=409)["code"] == "INVALID_VERIFICATION"
 
 
-def test_signed_legacy_conflict_is_historical_only(site, review_bundle, release, monkeypatch):
+def signed_legacy_export(site, review_bundle, release, monkeypatch):
+    from busconfig.export import proof
+    from busconfig.export.worker import ExportWorker
     from busconfig.persistence import approvals
+    from tests.integration.test_export_worker import job_for
 
     with monkeypatch.context() as old:
         # The previous service accepted the internally consistent but incomplete
         # report. Preserve that exact receipt across application restarts.
         old.setattr(approvals, "manual_report_mismatch", lambda *_: False)
+        old.setattr(proof, "manual_report_mismatch", lambda *_: False)
         rid = legacy_decision(site, review_bundle, release, old)
         path = "/decisions/" + rid
         old.setattr(
@@ -249,7 +253,22 @@ def test_signed_legacy_conflict_is_historical_only(site, review_bundle, release,
         )
         previous = site.get(path)
         signed = approve_request(site, previous)
+        url = job_for(site, previous, kind="APPROVED", key="preupgrade-export")
+        assert ExportWorker(site.runner.repo, site.runner.store).run_once().status == "READY"
+        original = site.get(url)
+        assert original["current"] and site.get("/orders/TRIAL")["exports"][0]["current"]
     _restart(site)
+    return previous, signed, url, original
+
+
+def test_signed_legacy_conflict_is_historical_only(site, review_bundle, release, monkeypatch):
+    from hashlib import sha256
+
+    previous, signed, url, original = signed_legacy_export(
+        site, review_bundle, release, monkeypatch
+    )
+    rid = previous["decision_revision_id"]
+    path = "/decisions/" + rid
     current = site.get(path)
     assert current["manual_mismatch"] and current["signed_manual_mismatch"]
     assert not current["can_approve"]
@@ -257,6 +276,14 @@ def test_signed_legacy_conflict_is_historical_only(site, review_bundle, release,
     assert approve_request(site, previous) == signed
     assert not site.get("/orders/TRIAL")["current_approval"]
     assert current["state"] == "DRAFT" and current["approval_superseded"]
+    (listed,) = site.get("/orders/TRIAL")["exports"]
+    assert not listed["current"] and listed["scope"] == "CURRENT"
+    assert site.get(url) == {**original, "current": False}
+    raw = site.client.get(url + "?download=true", headers=site.headers(role="viewer"))
+    assert raw.status_code == 200
+    assert (
+        original["file_hash"] == listed["file_hash"] == "sha256:" + sha256(raw.content).hexdigest()
+    )
     assert (
         site.post(
             path + "/exports", "conflicting-signed", export_request(current, "APPROVED"), 409
