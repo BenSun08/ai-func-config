@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 approved at 8385381 and EG-03 at a8ca331. EG-01 R2–5 verified locally. Repair EG-01 R1/R6 and EG-06 findings before EG-05, full rechecks and integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-01 R2–5 verified at 4d4a666 and R1 verified locally. Repair R6 and EG-06 review findings before EG-05, full rechecks and local integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -487,6 +487,32 @@ Ruff, format and whitespace checks passed. See the independent
 [findings](reviews/findings.md#eg-01--extended-native-profiles).
 Next handle R1 and R6. The first EG-06 review produced new reproductions
 before interruption. Repeat its probes and obtain a fresh full verdict.
+
+### EG-01 R1 · Description operands and device-scoped signals
+
+At `4d4a666` new tests reproduced approval with matching invalid
+operands and a hardwired switch plus CAN facts. Initial scalar tests
+used structured JSON where the grammar only accepts arrays and
+objects. Replacing them with real scalar clauses yielded 33 failures
+in 39 tests. The fix checks typed assignments in extraction and replay
+and checks CAN context after identity resolution. Keep the v1-only
+interpretation and frozen evidence unchanged.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_native_assignments.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_profiles.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_demo.py tests/integration/test_xlsx_parser.py tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py tests/unit/test_candidate_validation.py tests/unit/test_retrieval.py tests/unit/test_preparation.py tests/unit/test_order_validation.py tests/integration/test_reader_upgrade.py::test_layout_version_is_part_of_native_source_identity tests/integration/test_reader_upgrade.py::test_native_file_identity_tracks_reader_even_if_bytes_are_identical tests/unit/test_ui_values.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_intent.py -q --tb=short
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+```
+
+All 39 passed, as did 71 profile and 301 affected checks. Added two
+controls for a linked legacy assignment and a blank native decoding
+with an otherwise matching description. The rerun passed all 41 and
+18 identity checks. Ruff, format and whitespace passed. R6's separate
+real HTTP reproduction is in progress. Next test equivalent and
+possibly overlapping conditions independently of individual manual
+verifications, then obtain full independent review.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

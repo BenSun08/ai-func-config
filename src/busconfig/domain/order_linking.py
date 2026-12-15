@@ -256,6 +256,47 @@ def _link_rows(order, observations, disputed):
     return canonical, links, issues
 
 
+def _signal_context(order, current, canonical):
+    """Check description claims after entity links, keeping each signal on its own switch."""
+    if order.context.language_profile != "mica-v1" or not any(
+        d.layout_profile == f"mica-{d.role}-v2" for d in order.source_documents
+    ):
+        return
+    assignments = {
+        ref
+        for c in order.clauses
+        if c.template_id in {"property-v1", "property-json-v1"}
+        for ref in c.assertion_ids
+    }
+    if not assignments:
+        return
+    signals = {"network", "frame_format", "signal", "decoding", "communication_id"}
+    groups = defaultdict(list)
+    for a in current:
+        if a.property in signals or a.property == "connection_mode":
+            groups[canonical.get(a.subject_id, a.subject_id)].append(a)
+    for subject, claims in sorted(groups.items()):
+        if not any(a.assertion_id in assignments for a in claims):
+            continue
+        modes = [a for a in claims if a.property == "connection_mode"]
+        if not any(a.property in signals for a in claims) and not any(
+            a.value == "CAN" for a in modes
+        ):
+            continue
+        if any(a.value == "HARDWIRED" for a in modes):
+            code = "SOURCE_CONFLICT"
+            question = "Resolve the CAN and hardwired descriptions of this component."
+        elif not any(a.assertion_id not in assignments and a.value == "CAN" for a in modes):
+            code = "SIGNAL_DEFINITION_MISSING"
+            question = "Supply the switch's own CAN identifier and signal definition."
+        else:
+            # Row checks require every dedicated signal cell. Disagreement
+            # with a valid native field is handled by fact resolution.
+            continue
+        refs = [ref for a in claims for ref in (a.assertion_id, *a.source_block_ids)]
+        yield issue(code, order.order_snapshot_id, subject, refs, question)
+
+
 def _resolve_facts(order, current, canonical):
     groups = defaultdict(list)
     for claim in current:
@@ -337,6 +378,7 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
     facts, fact_issues = _resolve_facts(order, fact_claims, canonical)
     facts, fact_issues = apply_fact_answers(order, facts, fact_issues)
     issues.extend((*link_issues, *fact_issues))
+    issues.extend(_signal_context(order, current, canonical))
     functions = defaultdict(set)
     for obs in observations.values():
         if obs.function_id and obs.subject not in disputed:

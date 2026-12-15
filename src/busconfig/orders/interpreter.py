@@ -43,7 +43,7 @@ def native_requirement(snapshot, clause_id, subject, refs, match):
     )
 
 
-def _ledger(result, context, signals, *, primary=None):
+def _ledger(result, context, signals, *, primary=None, extended=False):
     if primary is None:
         primary = {a.source_block_ids[0]: a for a in result.assertions}
     documents = (
@@ -122,6 +122,8 @@ def _ledger(result, context, signals, *, primary=None):
                 template_id = "native-field-v1"
             elif native and type(native.value) is str:
                 match = parse_clause(raw, signals)
+            if extended and not mica_v2.valid_assignment(match):
+                match = None
             if match:
                 disposition, kind, basis = "PARSED", match.kind, "Registered controlled clause"
                 template_id = match.template_id
@@ -213,8 +215,11 @@ def interpret_order(parsed: list[ParseResult], context: OrderContext) -> OrderIn
                 "Supply the native documents for this order revision.",
             )
         )
+    extended = context.language_profile == "mica-v1" and any(
+        d.layout_profile in mica_v2.HEADERS for d in documents
+    )
     for result in results:
-        ledger, derived, extracted, blockers = _ledger(result, context, signals)
+        ledger, derived, extracted, blockers = _ledger(result, context, signals, extended=extended)
         clauses.extend(ledger)
         assertions.extend(derived)
         requirements.extend(extracted)

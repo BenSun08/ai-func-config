@@ -240,17 +240,14 @@ CAN_FACTS = {
 }
 
 
-def check_fields(document, values, *, roles=None):
+def example_knowledge(values, *, roles=None):
     """Create an independent fictional family, with one reviewed operand per key."""
     from busconfig.domain.contracts import (
         AttributeSpec,
         AttributeValue,
         ConfigRevision,
-        Function,
         KnowledgeSnapshot,
     )
-    from busconfig.retrieval.evidence import build_order_evidence
-    from busconfig.validation.candidate import check_candidate
 
     specs = {
         "positions": {"value_type": "INTEGER", "unit": "1"},
@@ -282,7 +279,7 @@ def check_fields(document, values, *, roles=None):
             for k, v in values.items()
         },
     )
-    knowledge = KnowledgeSnapshot(
+    return KnowledgeSnapshot(
         snapshot_id="DEMO",
         function_ids=("F-LEVEL",),
         config_revisions=(candidate,),
@@ -290,6 +287,15 @@ def check_fields(document, values, *, roles=None):
         rule_revision_ids=(),
         composition_template_revision_ids=(),
     )
+
+
+def check_fields(document, values, *, roles=None):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.evidence import build_order_evidence
+    from busconfig.validation.candidate import check_candidate
+
+    knowledge = example_knowledge(values, roles=roles)
+    [candidate] = knowledge.config_revisions
     order = read(knowledge, document)
     evidence = build_order_evidence(order, Function(function_id="F-LEVEL"), knowledge)
     return check_candidate(evidence, candidate)

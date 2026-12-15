@@ -154,8 +154,9 @@ Locations below refer to that candidate. All six are confirmed.
 | R5 P2 | `orders/mica_v2.py:124–137`, `domain/order_linking.py:259–270` marked the same endpoint group in reverse order as conflicting. | Canonicalize whole endpoints, keep raw order and test a pin transposition plus an ordered state change. |
 | R6 P1 | `domain/order_demands.py:25–63`, `validation/candidate.py:277–320,361–374` permitted two manual passes to sign opposing outputs under equivalent triggers expressed with double negation. Also reproduced on v1. | Compare conditions in device and output scope independently of manual checks. Test the real signature, complementary controls, input limits and old receipts. |
 
-R2–R5 passed local reproduction and correction tests. Full independent
-recheck pending. R1 and R6 remain open. Two hardware revisions of
+R2–R5 passed local reproduction and correction tests at `4d4a666`.
+R1 passed the same-operand, mixed layout and linked controls.
+Full independent recheck pending. R6 remains open. Two hardware revisions of
 one endpoint were raised as a risk only. The supplied revision is part
 of the binding identity. No precedence between revisions is inferred.
 

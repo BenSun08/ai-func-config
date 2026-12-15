@@ -156,6 +156,39 @@ def parse_field(header, raw, data_type):
     return None
 
 
+_ASSIGNMENT_HEADERS = {
+    **{key: header for header, key in _TEXT_FIELDS.items()},
+    "direction": "Direction",
+    "mechanism": "Mechanism",
+    "frame_format": "Frame format",
+}
+
+
+def valid_assignment(match):
+    """Apply the same field domains to a controlled property in an extended order."""
+    if not match or match.template_id not in {"property-v1", "property-json-v1"}:
+        return True
+    key, value = match.key, match.value
+    if key == "positions":
+        return type(value) is int and 1 <= value <= 999
+    if key == "sequence":
+        return (
+            isinstance(value, (list, tuple))
+            and 2 <= len(value) <= 16
+            and all(type(v) is int and 0 <= v <= 999 for v in value)
+        )
+    if key == "connection_mode":
+        return type(value) is str and value in {"HARDWIRED", "CAN"}
+    if key in {"bindings", "communication_id"}:
+        # An endpoint set or message identity must come from its native field.
+        return False
+    if key in _ENDPOINT.groupindex:
+        return _identity(value)
+    if header := _ASSIGNMENT_HEADERS.get(key):
+        return type(value) is str and parse_field(header, value, "s") is not None
+    return True
+
+
 def row_issues(snapshot, profiles, blocks, primary, clauses, derived):
     """Check row-dependent evidence without inventing inherited or decoded facts."""
     rows = defaultdict(dict)

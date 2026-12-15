@@ -252,6 +252,17 @@ values for **Rocker switch ID**.
 | `CAN` alone, or a valid ID with incomplete fields | `SIGNAL_DEFINITION_MISSING`. No inferred signal or decoding. |
 | Other or blank | Unknown mode, a typed missing value and `CONNECTION_MODE_UNKNOWN`. |
 
+If any sheet uses an extended layout, the field domains also apply
+to controlled `SET` and `设置` statements in the order, including
+descriptions on legacy sheets. For example, `SET positions = 2`
+and `SET sequence = JSON [0,2,4,6,0]` can corroborate the same
+native switch. Zero positions and a state of 1000 require review.
+Use the native fields for endpoint groups and message identifiers.
+A description cannot replace a dedicated signal cell. CAN claims
+must refer to a switch on the same linked device. A CAN claim
+and a hardwired declaration on that device require clarification
+even when they appear on separate sheets.
+
 ### Reproduce a review with Pebble
 
 From the repository root, use the frozen development environment.

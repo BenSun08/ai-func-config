@@ -89,10 +89,17 @@ def replay_issue(order):
             assertion.value_state == ValueState.NOT_APPLICABLE
         ) != bool(expected):
             bad.add(key)
-    clauses, derived, requirements, blockers = _ledger(
-        order, order.context, frozenset(order.context.signal_ids), primary=primary
+    extended = order.context.language_profile == "mica-v1" and any(
+        doc.layout_profile in mica_v2.HEADERS for doc in documents.values()
     )
-    if any(doc.layout_profile in mica_v2.HEADERS for doc in documents.values()):
+    clauses, derived, requirements, blockers = _ledger(
+        order,
+        order.context,
+        frozenset(order.context.signal_ids),
+        primary=primary,
+        extended=extended,
+    )
+    if extended:
         # Linking rechecks derived issues from the retained source issues. Check
         # the v2 source issues themselves against their cells before trusting them.
         retained = {i.issue_id: i for i in order.issues}
@@ -123,6 +130,7 @@ class NativeEvidence:
         self.assertions = {a.assertion_id: a for a in context.assertions}
         self.blocks = {b.block_id: b for b in context.source_blocks}
         self.documents = {d.document_id: d for d in context.source_documents}
+        self.extended = any(d.layout_profile in mica_v2.HEADERS for d in context.source_documents)
         self.reviewed = {
             r.fact_id: r for r in context.reviewed_facts if r.function_id == context.function_id
         }
@@ -171,7 +179,10 @@ class NativeEvidence:
                 c.raw_text,
                 b.formatting.get("data_type"),
             )
-        return parse_clause(c.raw_text, self.signals)
+        parsed = parse_clause(c.raw_text, self.signals)
+        if self.extended and not mica_v2.valid_assignment(parsed):
+            return None
+        return parsed
 
     def _located(self, c, b):
         if (
@@ -205,7 +216,7 @@ class NativeEvidence:
                 canonical_json(a) == canonical_json(x) for x in expected
             )
         if c.template_id in {"property-v1", "property-json-v1"}:
-            parsed = parse_clause(c.raw_text, self.signals)
+            parsed = self._parse(c, b)
             return (
                 parsed
                 and parsed.kind == "FACT"
