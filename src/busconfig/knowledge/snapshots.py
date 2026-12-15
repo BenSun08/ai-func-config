@@ -427,10 +427,7 @@ def compile_knowledge(
         except AuthoringReviewRequired as exc:
             issues.extend(_issue(i.code, i.location, i.message, i.evidence_ids) for i in exc.issues)
         except errors as exc:
-            code = "RULE_INVALID"
-            if "RULE_CARDINALITY_CONFLICT" in str(exc):
-                code = "RULE_CARDINALITY_CONFLICT"
-            failed(code, inputs.experience.original_path, exc)
+            failed("RULE_INVALID", inputs.experience.original_path, exc)
         try:
             source = inputs.compositions
             if source.layout_profile != "composition-templates-v1":

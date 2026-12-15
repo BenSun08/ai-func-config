@@ -142,3 +142,51 @@ def test_legacy_blocker_keeps_its_original_terse_receipt(site, tab, monkeypatch)
     expect(tab.get_by_text("旧版回执", exact=False)).to_be_visible()
     expect(tab.get_by_text("ATTRIBUTE_BODY_DISAGREEMENT", exact=True)).to_be_visible()
     expect(button(tab, "发布此版本")).to_have_count(0)
+
+
+@pytest.mark.parametrize("kind", ["conflict-text", "duplicate", "owner", "source-name"])
+def test_semantic_diagnostics_use_the_actual_source(site, tab, kind):
+    files = dict(data for _, data in knowledge_files(ANCHORS))
+    manifest = json.loads(files["knowledge-inputs.json"])
+    if kind == "source-name":
+        source = manifest["compositions"]
+        new_name = "Rules!composition.yaml"
+        files[new_name] = files.pop(source["original_path"])
+        source["original_path"] = new_name
+        source["layout_profile"] = "wrong-layout"
+        targets = {new_name}
+    else:
+        source = manifest["experience"]
+        name = source["original_path"]
+        with closing(load_workbook(BytesIO(files[name]))) as book:
+            rules = book["Rules"]
+            if kind == "duplicate":
+                rules.append([cell.value for cell in rules[2]])
+                targets = {"Rules!2", "Rules!9"}
+            elif kind == "owner":
+                rules["I3"] = '{"function_id":"F-CALL","config_revision_id":"PULSE.1"}'
+                targets = {"Rules!3"}
+            else:
+                rules["H2"] = '{"op":"eq","path":"RULE_CARDINALITY_CONFLICT","value":true}'
+                targets = {"Rules!2"}
+            data = BytesIO()
+            book.save(data)
+        files[name] = data.getvalue()
+        source["byte_hash"] = digest(files[name])
+    files["knowledge-inputs.json"] = json.dumps(manifest).encode()
+    draft = record(site, [("files", part) for part in files.items()])
+    cannot_release(site, draft)
+    login(tab, site, "viewer")
+    assert tab.goto(site.url + "/app/knowledge/" + draft["import_id"]).status == 200
+    issues = tab.locator("article.issue")
+    expect(issues).to_have_count(len(targets))
+    for target in targets:
+        item = issues.filter(has_text=target)
+        expect(item).to_contain_text(source["document_id"])
+        expect(item).to_contain_text(
+            "COMPOSITION_INVALID" if kind == "source-name" else "RULE_INVALID"
+        )
+        if kind != "source-name":
+            expect(item).not_to_contain_text("未提供")
+        expect(item).not_to_contain_text("RULE_CARDINALITY_CONFLICT")
+    expect(button(tab, "发布此版本")).to_have_count(0)

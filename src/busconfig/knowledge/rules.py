@@ -5,7 +5,7 @@ import operator
 from collections import defaultdict
 from datetime import date, datetime, time
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from busconfig.domain.contracts import (
     AppliedEffect,
@@ -44,6 +44,7 @@ from busconfig.knowledge.rule_contracts import (
     Membership,
     Negation,
     RuleSet,
+    RuleViolation,
     matches_type,
 )
 
@@ -118,13 +119,32 @@ def compile_rules(
                     evidence_ids=(source.document_id,),
                 )
                 raise AuthoringReviewRequired([issue]) from exc
-    return RuleSet(
-        source=source,
-        fact_paths=fact_paths,
-        config_owners=config_owners,
-        function_ids=function_ids,
-        rules=tuple(compiled),
-    )
+    try:
+        return RuleSet(
+            source=source,
+            fact_paths=fact_paths,
+            config_owners=config_owners,
+            function_ids=function_ids,
+            rules=tuple(compiled),
+        )
+    except ValidationError as exc:
+        # Pydantic retains the original application exception in the error context.
+        # Only native locators from our own validated rule rows may cross this boundary.
+        for error in exc.errors(include_input=False, include_url=False):
+            problem = error.get("ctx", {}).get("error")
+            if isinstance(problem, RuleViolation):
+                raise AuthoringReviewRequired(
+                    [
+                        ImportIssue(
+                            code=problem.code,
+                            location=f"{loc.sheet}!{loc.cells[0][1:]}",
+                            message=str(problem),
+                            evidence_ids=(source.document_id,),
+                        )
+                        for loc in problem.locators
+                    ]
+                ) from exc
+        raise
 
 
 def _issue(code, scope, target, evidence, message):

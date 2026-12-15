@@ -38,14 +38,15 @@ def _document(issue, inputs, library_issues):
         "LIBRARY_UNRESOLVED",
     }:
         return inputs.attributes
+    # A legal basename can start with 'Rules!' or look like another sheet.
+    for doc in (inputs.library, inputs.attributes, inputs.experience, inputs.compositions):
+        if target == doc.original_path:
+            return doc
     table = target.partition("!")[0]
     if table in {"ConfigAttributes", "AttributeDefinitions"}:
         return inputs.attributes
     if table == "Rules":
         return inputs.experience
-    for doc in (inputs.library, inputs.attributes, inputs.experience, inputs.compositions):
-        if target == doc.original_path:
-            return doc
     if target == inputs.attributes.document_id:
         return inputs.attributes
     return None

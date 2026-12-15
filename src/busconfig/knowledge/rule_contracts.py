@@ -159,6 +159,15 @@ def _opposing_actions(first, second, owners):
     )
 
 
+class RuleViolation(ValueError):
+    """A reviewed set failed on known native rows. Never infer codes from user text."""
+
+    def __init__(self, reason: str, *rules: CompiledRule, code: str = "RULE_INVALID"):
+        self.code = code
+        self.locators = tuple(r.locator for r in rules)
+        super().__init__(f"{code}: {reason}")
+
+
 class RuleSet(VersionedModel):
     source: SourceDocument
     fact_paths: FrozenMap[Identifier, PathType]
@@ -171,12 +180,17 @@ class RuleSet(VersionedModel):
     @field_validator("rules")
     @classmethod
     def distinct_revisions(cls, value):
-        return unique_sorted(value, "rule_revision_id")
+        seen = {}
+        for row in value:
+            if first := seen.get(row.rule_revision_id):
+                raise RuleViolation("DUPLICATE_ID: repeated rule revision", first, row)
+            seen[row.rule_revision_id] = row
+        return tuple(sorted(value, key=lambda row: row.rule_revision_id))
 
     @model_validator(mode="after")
     def reviewed_set(self) -> Self:
         by_revision = {r.rule_revision_id: r for r in self.rules}
-        identities = set()
+        identities = {}
         windows = {}
         functions = set(self.config_owners.values())
         if self.function_ids is not None:
@@ -188,33 +202,38 @@ class RuleSet(VersionedModel):
         for r in self.rules:
             identity = (r.rule_id, r.revision)
             if identity in identities:
-                raise ValueError("Duplicate rule identity and version")
-            identities.add(identity)
-            windows.setdefault((r.rule_id, r.scope), []).append(
-                (r.effective_from, r.effective_through or date.max)
-            )
+                raise RuleViolation("Duplicate rule identity and version", identities[identity], r)
+            identities[identity] = r
+            windows.setdefault((r.rule_id, r.scope), []).append(r)
             if r.source_block_id != source_block_id(self.source, r.locator):
-                raise ValueError("Rule source does not match its pinned row")
+                raise RuleViolation("Rule source does not match its pinned row", r)
             if r.condition is not None:
-                validate_predicate(r.condition, self.fact_paths)
+                try:
+                    validate_predicate(r.condition, self.fact_paths)
+                except ValueError as exc:
+                    raise RuleViolation(str(exc), r) from exc
             act = r.action
             refs = []
             if isinstance(act, CandidateAction):
                 refs.append(act)
             elif isinstance(act, Dependency):
                 if act.parent.function_id == act.function_id:
-                    raise ValueError("RULE_CARDINALITY_CONFLICT: dependency needs another function")
+                    raise RuleViolation(
+                        "dependency needs another function", r, code="RULE_CARDINALITY_CONFLICT"
+                    )
                 refs.append(act.parent)
                 if any(self.config_owners.get(c) != act.function_id for c in act.allowed_configs):
-                    raise ValueError("Unknown dependency alternative or wrong owner")
+                    raise RuleViolation("Unknown dependency alternative or wrong owner", r)
             elif isinstance(act, Exclusion):
                 if act.left.function_id == act.right.function_id:
-                    raise ValueError("RULE_CARDINALITY_CONFLICT: exclusion needs two functions")
+                    raise RuleViolation(
+                        "exclusion needs two functions", r, code="RULE_CARDINALITY_CONFLICT"
+                    )
                 refs.extend((act.left, act.right))
             if not effect_functions(act) <= functions or any(
                 self.config_owners.get(ref.config_revision_id) != ref.function_id for ref in refs
             ):
-                raise ValueError("Unknown rule target or wrong configuration owner")
+                raise RuleViolation("Unknown rule target or wrong configuration owner", r)
             for target in r.exceptions:
                 other = by_revision.get(target)
                 if (
@@ -227,13 +246,18 @@ class RuleSet(VersionedModel):
                     or other.priority_category != "HARD"
                     or not _opposing_actions(act, other.action, self.config_owners)
                 ):
-                    raise ValueError(
-                        "Exception needs a named, overlapping hard rule; chains are unsupported"
+                    involved = (r, other) if other and other is not r else (r,)
+                    raise RuleViolation(
+                        "Exception needs a named, overlapping hard rule; chains are unsupported",
+                        *involved,
                     )
         for ranges in windows.values():
-            ordered = sorted(ranges)
-            if any(start <= end for (_, end), (start, _) in zip(ordered, ordered[1:])):
-                raise ValueError("Revisions of one rule overlap within the same scope")
+            ordered = sorted(ranges, key=lambda row: row.effective_from)
+            for prior, following in zip(ordered, ordered[1:]):
+                if following.effective_from <= (prior.effective_through or date.max):
+                    raise RuleViolation(
+                        "Revisions of one rule overlap within the same scope", prior, following
+                    )
         return self
 
 

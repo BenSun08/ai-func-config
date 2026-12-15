@@ -46,8 +46,20 @@ Check both the header and the populated rows. Hidden sheets, rows or
 columns, zero dimensions and strikethrough need review. This includes
 grouped columns, inherited styles, marked parts of a rich-text value
 and conditional formats that could strike out an authoring cell.
-The compiler does not run conditional expressions or infer the author's
-intention. Bold and color alone do not mean deletion.
+Check the default column width too. At a zero default, every required
+column needs an explicit positive width. The compiler inspects standard
+and Office 2010 (x14) conditional formats. It does not run conditional
+expressions or infer the author's intention. Bold and color alone do
+not mean deletion.
+
+Keep rows in ascending order. Each cell must belong to its row and have
+one unambiguous value representation. Invalid shared-string or style
+references, repeated rows or cells and conflicting cell values require
+correction in the source. For conditional formats, a target can be a
+range. The draft retains unaffected attribute rows and reports one
+target per affected row, sharing a diagnostic for identical targets.
+Resolve each reported issue and recompile to expose any other marks on
+the same rows.
 
 For `PARSE_INCOMPLETE`, use the document ID and target, such as
 `Rules!G2` or `ConfigAttributes!2:2`. Reconcile the original with the

@@ -24,6 +24,26 @@ Locations below refer to that tree under `src/busconfig`.
 | EG-04 P2 | `api/knowledge.py:105–121` and `ui/templates/knowledge_detail.html:13` lost scope, explanation and target. Four public diagnostic categories used different internal spellings. | Preserve detail and publish a consistent classification with safe corrective guidance. Test E22, model rejection and blocked imports. |
 | EG-05 P3 | Plan §5.5 and T10 reused nonempty outputs. Several authoring and setup notes described superseded stages. | Exercise fresh destinations and document current dependencies and historical evidence. |
 
+### EG-02 and EG-04 · Native sources and blocked imports
+
+Independent review of `452cc2a..e0e0792` requested changes. Published
+and legacy controls held. The reviewer ran 185 checks plus eight
+browser checks, then found 20 failures among 34 additional unit and
+CLI probes and seven failures among eight additional HTTP probes.
+Three blocked inputs could still be published. Locations refer to
+the candidate. Each row below is confirmed P2.
+
+| ID | Trigger and impact | Correction and check |
+| --- | --- | --- |
+| V1 | `knowledge/authoring.py:117–129` missed default zero column width with all but Rules G overridden. | Check coverage of declared columns. Exercise the remaining hidden column and a complete explicit override. |
+| V2 | `knowledge/authoring.py:93–106` dropped Office x14 conditional strike and invalid differential style references. | Read native ranges and styles without evaluating expressions. Check standard, x14 and unrelated ranges. |
+| V3 | `knowledge/rules.py:113–127`, `rule_contracts.py:169–233` and `snapshots.py:427–433` lost rule rows on duplicate IDs, invalid owners, paths, types and cardinality conflicts. User text could impersonate the cardinality code. An out-of-range string index also lost its cell. | Carry typed codes and locators from validation, and check string indexes before decoding. Check all implicated targets and spoofed prose via compiler and UI. |
+| V4 | `api/knowledge_issues.py:41–48` treated a legitimate `Rules!composition.yaml` as the rule workbook. | Match exact basenames before interpreting sheet names and test the stored document ID. |
+| V5 | `knowledge/authoring.py:93–106` and `compiler.py:437` lost all five draft rows on a strike at G3 and hid other diagnostics. | Intersect marked ranges with active rows. Exercise multiple ranges, overlaps, hidden rows, header, unused cells and preserved unaffected assertions. |
+| V6 | `knowledge/authoring.py:138–159` and `compiler.py:155–175` dropped duplicate rows including REJECTED, repeated cells or G7 under row 2. | Read native coordinates before scalar selection. Exercise implicit, duplicate and inconsistent coordinates. Additional maintainer tests found four silent acceptances of repeated or mixed value payloads, now covered at the same boundary. |
+
+Repaired after `ff3d726`. Independent recheck pending.
+
 ## T07 · Retrieval
 
 Independent read-only review of `e9c0a3d..7e6fbbc` on 2026-12-15. The candidate

@@ -50,6 +50,15 @@ require the original sources. A previously compiled digest alone cannot
 certify source visibility. Recheck the pinned openpyxl reader's style,
 shared string and sheet interfaces on dependency upgrades.
 
+Use the pinned read-only parser's scalar decoder after checking native
+row and cell coordinates. The higher-level iterator can skip a duplicate
+row and discard extension formats. Bound the scan by the existing
+worksheet limits. For conditional formats, walk the sorted affected
+ranges against populated row numbers, without expanding a full column.
+A conflict can affect two rules. Carry the responsible row locators and
+curated code through the typed validation error. Never classify a
+failure by looking for a code in text that can include a cell value.
+
 ## EG-03 · Keep request evidence in the committed assessment
 
 A development comparison report cannot explain an application run.

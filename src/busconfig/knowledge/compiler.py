@@ -153,38 +153,8 @@ def read_authoring_rows(authoring, name, columns, issues):
     book = authoring.workbook
     if name not in book.sheetnames:
         reject("INVALID_SHEET", name, f"Missing {name}")
-    # Dimension hints can understate the actual rows after spreadsheet edits.
-    book[name].reset_dimensions()
-    rows = book[name].iter_rows()
-    header = [c.value for c in next(rows, ())]
-    if len(header) != len(columns) or set(header) != set(columns):
-        reject("INVALID_HEADERS", f"{name}!1", f"{name} requires each named column exactly once")
-    records = []
-    for number, cells in enumerate(rows, 2):
-        if all(c.value is None for c in cells):
-            continue
-        if len(cells) > len(header):
-            reject(
-                "INVALID_HEADERS",
-                f"{name}!{number}",
-                f"Extra data outside {name} header at row {number}",
-            )
-        row = dict.fromkeys(header)
-        row.update((h, c.value) for h, c in zip(header, cells))
-        unsafe = any(c.data_type in {"f", "e"} for c in cells)
-        records.append((number, row, unsafe))
-    if not records:
-        issues.append(
-            ImportIssue(
-                code="EMPTY_SHEET",
-                location=name,
-                message="No authoring rows",
-                evidence_ids=(authoring.document_id,),
-            )
-        )
-    active = {number for number, _, _ in records} | {1}
-    problems = authoring.visibility(book[name], len(header), active)
-    for location, reason in problems.values():
+    rows, problems = authoring.read_sheet(book[name], len(columns))
+    for location, reason in dict.fromkeys(problems.values()):
         issues.append(
             ImportIssue(
                 code="PARSE_INCOMPLETE",
@@ -193,6 +163,31 @@ def read_authoring_rows(authoring, name, columns, issues):
                     f"{location}: {reason}. Review the original and resubmit confirmed values "
                     "without hidden or struck formatting."
                 ),
+                evidence_ids=(authoring.document_id,),
+            )
+        )
+    if 1 in problems:
+        return [], set(problems)
+    first = rows[0][1] if rows and rows[0][0] == 1 else {}
+    header = [first.get(index) for index in range(1, len(columns) + 1)]
+    if len(first) != len(columns) or set(header) != set(columns):
+        reject("INVALID_HEADERS", f"{name}!1", f"{name} requires each named column exactly once")
+    records = []
+    for number, cells, unsafe in rows[1:]:
+        if max(cells) > len(header):
+            reject(
+                "INVALID_HEADERS",
+                f"{name}!{number}",
+                f"Extra data outside {name} header at row {number}",
+            )
+        row = {field: cells.get(i) for i, field in enumerate(header, 1)}
+        records.append((number, row, unsafe))
+    if not records:
+        issues.append(
+            ImportIssue(
+                code="EMPTY_SHEET",
+                location=name,
+                message="No authoring rows",
                 evidence_ids=(authoring.document_id,),
             )
         )

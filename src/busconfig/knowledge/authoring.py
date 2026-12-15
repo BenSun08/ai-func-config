@@ -1,5 +1,6 @@
 """Read native visibility alongside the guarded, read-only authoring value stream."""
 
+import re
 from bisect import bisect_left
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -9,17 +10,21 @@ from lxml import etree
 from openpyxl import Workbook
 from openpyxl.reader.excel import ExcelReader
 from openpyxl.utils import coordinate_to_tuple, get_column_letter, range_boundaries
+from openpyxl.worksheet._reader import WorkSheetParser
 from openpyxl.xml.constants import ARC_STYLE, SHARED_STRINGS, SHEET_MAIN_NS
 
 from busconfig.domain.contracts import ArchiveLimits, SourceDocument
-from busconfig.ingest.file_guard import read_guarded_archive
+from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
 from busconfig.ingest.xlsx_parser import check_worksheet_work
 
 _NS = f"{{{SHEET_MAIN_NS}}}"
+_X14 = "{http://schemas.microsoft.com/office/spreadsheetml/2009/9/main}"
+_XM = "{http://schemas.microsoft.com/office/excel/2006/main}"
+_CONDITIONS = (_NS + "conditionalFormatting", _X14 + "conditionalFormatting")
 
 
 def _elements(stream, *names):
-    tags = tuple(_NS + name for name in names)
+    tags = tuple(name if name.startswith("{") else _NS + name for name in names)
     for _, item in etree.iterparse(stream, tag=tags, resolve_entities=False, no_network=True):
         yield item
         item.clear()
@@ -29,6 +34,14 @@ def _elements(stream, *names):
 
 def _enabled(value):
     return value not in {"0", "false", "False"}
+
+
+def _index(value, count):
+    try:
+        index = int(value)
+    except (ValueError, TypeError):
+        return None
+    return index if 0 <= index < count else None
 
 
 def _struck(text):
@@ -80,92 +93,188 @@ class AuthoringBook:
     document_id: str
     style_markers: tuple[str | None, ...]
     struck_strings: set[int]
-    struck_conditions: set[int]
+    limits: ArchiveLimits
 
     def _style(self, value):
         if value is None:
             return None
-        index = int(value)
-        if not 0 <= index < len(self.style_markers):
+        index = _index(value, len(self.style_markers))
+        if index is None:
             return "invalid style reference"
         return self.style_markers[index]
 
-    def _conditional_range(self, item, width, ordered_rows):
-        # Never evaluate the predicate or expand a possibly full-column range.
-        if not any(
-            int(rule.get("dxfId", -1)) in self.struck_conditions or _struck(rule)
-            for rule in item.iterchildren(_NS + "cfRule")
-        ):
-            return None
-        for address in item.get("sqref", "").split():
-            left, top, _, bottom = range_boundaries(address)
-            if left is not None and left > width:
-                continue
-            index = bisect_left(ordered_rows, top or 1)
-            if index < len(ordered_rows) and ordered_rows[index] <= (bottom or 1048576):
-                return address
+    def _conditional_marker(self, item):
+        # Inspect native standard and Office 2010 rules without evaluating any predicate.
+        styles = self.workbook._differential_styles.styles
+        for rule in item.iterchildren(_NS + "cfRule", _X14 + "cfRule"):
+            if _struck(rule):
+                return "conditional strikethrough"
+            if "dxfId" in rule.attrib:
+                index = _index(rule.get("dxfId"), len(styles))
+                if index is None:
+                    return "invalid conditional style reference"
+                font = styles[index].font
+                if font and font.strike:
+                    return "conditional strikethrough"
         return None
 
-    def visibility(self, sheet, width, rows):
-        """One native resolution target per affected row. Row 1 blocks the whole table."""
+    def _conditional_ranges(self, item, width, regions, problems):
+        marker = self._conditional_marker(item)
+        if not marker:
+            return
+        refs = item.get("sqref") if item.tag == _CONDITIONS[0] else item.findtext(_XM + "sqref")
+        if not refs or not refs.strip():
+            problems[1] = ("", "invalid conditional range")
+            return
+        for match in re.finditer(r"\S+", refs):
+            address = match.group()
+            try:
+                left, top, right, bottom = range_boundaries(address)
+                if left is None and top is None:
+                    raise ValueError
+                if left is None:
+                    left, right = 1, 16384
+                if top is None:
+                    top, bottom = 1, 1048576
+                if not (1 <= left <= right <= 16384 and 1 <= top <= bottom <= 1048576):
+                    raise ValueError
+            except ValueError:
+                problems[1] = ("", "invalid conditional range")
+                return
+            if left <= width:
+                if len(regions) >= self.limits.max_worksheet_cells:
+                    raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", self.limits)
+                regions.append((top, bottom, address, marker))
+
+    def read_sheet(self, sheet, width):
+        """Check native coordinates and visibility before accepting decoded values."""
         if sheet.sheet_state != "visible":
-            return {1: (sheet.title, "hidden worksheet")}
+            return [], {1: (sheet.title, "hidden worksheet")}
+        rows, regions = [], []
         problems = {}
+        seen = set()
+        zero_width = False
+        explicit_widths = set()
         number = 0
-        ordered_rows = sorted(rows)
         with sheet._get_source() as stream:
-            for item in _elements(stream, "sheetFormatPr", "col", "row", "conditionalFormatting"):
+            # Use the same scalar decoder as read_only. Its row iterator silently
+            # drops repeated coordinates, and its extension reader discards x14.
+            parser = WorkSheetParser(
+                stream,
+                sheet._shared_strings,
+                epoch=self.workbook.epoch,
+                date_formats=self.workbook._date_formats,
+                timedelta_formats=self.workbook._timedelta_formats,
+            )
+            for item in _elements(stream, "sheetFormatPr", "col", "row", *_CONDITIONS):
                 if item.tag == _NS + "sheetFormatPr":
+                    zero_width = float(item.get("defaultColWidth", 1)) == 0
                     if (
                         _enabled(item.get("zeroHeight", "0"))
                         or float(item.get("defaultRowHeight", 1)) == 0
                     ):
-                        return {1: (sheet.title, "hidden rows by default")}
+                        problems[1] = ("", "hidden rows by default")
                 elif item.tag == _NS + "col":
                     start, end = int(item.get("min")), int(item.get("max"))
                     if start > width:
                         continue
                     address = f"{get_column_letter(start)}:{get_column_letter(end)}"
                     if _enabled(item.get("hidden", "0")) or float(item.get("width", 1)) == 0:
-                        return {1: (f"{sheet.title}!{address}", "hidden column")}
-                    if marker := self._style(item.get("style")):
-                        return {1: (f"{sheet.title}!{address}", f"column {marker}")}
-                elif item.tag == _NS + "conditionalFormatting":
-                    address = self._conditional_range(item, width, ordered_rows)
-                    if address is not None:
-                        return {1: (f"{sheet.title}!{address}", "conditional strikethrough")}
+                        problems[1] = (address, "hidden column")
+                    elif marker := self._style(item.get("style")):
+                        problems[1] = (address, f"column {marker}")
+                    if "width" in item.attrib:
+                        explicit_widths.update(range(start, min(width, end) + 1))
+                elif item.tag in _CONDITIONS:
+                    self._conditional_ranges(item, width, regions, problems)
                 else:
-                    number = int(item.get("r", number + 1))
-                    if number in rows:
-                        problem = self._row(item, number, width)
-                        if problem:
-                            address, reason = problem
-                            problems[number] = (f"{sheet.title}!{address}", reason)
-        return problems
+                    previous = number
+                    number = int(item.get("r", previous + 1))
+                    if number in seen:
+                        problems[number] = (f"{number}:{number}", "duplicate row")
+                    elif number <= previous:
+                        problems[number] = (f"{number}:{number}", "invalid row order")
+                    seen.add(number)
+                    values, unsafe, marker = self._row(item, number, parser, problems)
+                    if number == 1 or unsafe or any(v is not None for v in values.values()):
+                        rows.append((number, values, unsafe))
+                        if marker:
+                            problems.setdefault(number, marker)
+        if zero_width:
+            for index in range(1, width + 1):
+                if index not in explicit_widths:
+                    column = get_column_letter(index)
+                    problems[1] = (f"{column}:{column}", "hidden column by default")
+                    break
+        return rows, self.visibility(sheet, rows, regions, problems)
 
-    def _row(self, row, number, width):
+    @staticmethod
+    def visibility(sheet, rows, regions, problems):
+        """Assign a native target to each affected row. Row 1 blocks the whole table."""
+        # Visit each active row at most once, even for overlapping full columns.
+        ordered = sorted({number for number, _, _ in rows} | {1})
+        offset = 0
+        for top, bottom, address, reason in sorted(regions):
+            offset = bisect_left(ordered, top, lo=offset)
+            while offset < len(ordered) and ordered[offset] <= bottom:
+                problems.setdefault(ordered[offset], (address, reason))
+                offset += 1
+        return {
+            n: (f"{sheet.title}!{address}" if address else sheet.title, reason)
+            for n, (address, reason) in problems.items()
+        }
+
+    def _row(self, row, number, parser, problems):
+        marker = None
         if _enabled(row.get("hidden", "0")) or float(row.get("ht", 1)) == 0:
-            return f"{number}:{number}", "hidden row"
-        if marker := self._style(row.get("s")):
-            return f"{number}:{number}", f"row {marker}"
+            marker = (f"{number}:{number}", "hidden row")
+        elif style := self._style(row.get("s")):
+            marker = (f"{number}:{number}", f"row {style}")
         column = 0
+        values = {}
+        unsafe = False
         for cell in row.iterchildren(_NS + "c"):
             ref = cell.get("r")
-            column = coordinate_to_tuple(ref)[1] if ref else column + 1
-            if column > width:
+            actual, column = coordinate_to_tuple(ref) if ref else (number, column + 1)
+            address = f"{get_column_letter(column)}{actual}"
+            if actual != number:
+                problem = (address, f"cell outside row {number}")
+                problems.setdefault(number, problem)
+                problems.setdefault(actual, problem)
                 continue
-            address = f"{get_column_letter(column)}{number}"
-            if marker := self._style(cell.get("s", 0)):
-                return address, f"cell {marker}"
+            if column in values:
+                problems.setdefault(number, (address, "duplicate cell"))
+                continue
+            values[column] = None
+            if style := self._style(cell.get("s", 0)):
+                marker = (address, f"cell {style}")
+            payloads = cell.iterchildren(_NS + "v", _NS + "is")
+            first = next(payloads, None)
+            if next(payloads, None) is not None or (
+                first is not None and (first.tag == _NS + "is") != (cell.get("t") == "inlineStr")
+            ):
+                problems.setdefault(number, (address, "ambiguous cell value"))
+                continue
             if cell.get("t") == "s":
-                index = cell.findtext(_NS + "v")
-                if index and int(index) < 0:
-                    return address, "invalid shared string reference"
-                if index and int(index) in self.struck_strings:
-                    return address, "rich text strikethrough"
+                index = _index(cell.findtext(_NS + "v"), len(parser.shared_strings))
+                if index is None:
+                    problems.setdefault(number, (address, "invalid shared string reference"))
+                    continue
+                if index in self.struck_strings:
+                    marker = (address, "rich text strikethrough")
             elif _struck(cell):
-                return address, "rich text strikethrough"
-        return None
+                marker = (address, "rich text strikethrough")
+            if cell.find(_NS + "f") is not None:
+                unsafe = True
+                continue
+            try:
+                scalar = parser.parse_cell(cell)
+            except (TypeError, ValueError, OverflowError):
+                problems.setdefault(number, (address, "invalid cell value or style"))
+                continue
+            unsafe |= scalar["data_type"] in {"f", "e"}
+            values[column] = scalar["value"]
+        return values, unsafe, marker
 
 
 @contextmanager
@@ -182,9 +291,5 @@ def authoring_book(source: SourceDocument):
             source.document_id,
             _style_markers(reader),
             _struck_strings(reader),
-            {
-                i
-                for i, style in enumerate(reader.wb._differential_styles.styles)
-                if style.font and style.font.strike
-            },
+            limits,
         )

@@ -353,3 +353,102 @@ def test_rule_contradiction_agrees_with_order_evaluation(
     )
     result = evaluate_rules(facts, rules, {"F-CALL": "SEND.1"})
     assert any(i.code == "DEPENDENCY_CONFLICT" for i in result.issues) == bool(conflict_day)
+
+
+@pytest.mark.parametrize(
+    "defect, expected_rows",
+    [
+        ("revision-id", [2, 9]),
+        ("revision", [2, 9]),
+        ("overlap", [2, 9]),
+        ("owner", [3]),
+        ("type", [2]),
+        ("unregistered", [2]),
+        ("code-as-input", [2]),
+        ("self-dependency", [4]),
+        ("same-function-exclusion", [5]),
+        ("alternative", [4]),
+        ("exception", [4]),
+    ],
+)
+def test_rule_set_failures_preserve_native_rows_and_cannot_choose_their_code(
+    bundle, defect, expected_rows
+):
+    from busconfig.api.knowledge_issues import review_issue
+
+    manifest = bundle / "knowledge-inputs.json"
+    description = read(manifest)
+    doc = description["experience"]
+    path = bundle / doc["original_path"]
+    book = load_workbook(path)
+    rules = book["Rules"]
+    if defect in ("revision-id", "revision", "overlap"):
+        rules.append([cell.value for cell in rules[2]])
+        if defect != "revision-id":
+            rules["C9"] = "ASSIST.2"
+        if defect == "overlap":
+            rules["B9"] = "2"
+    elif defect == "owner":
+        rules["I3"] = json.dumps({"function_id": "F-CALL", "config_revision_id": "PULSE.1"})
+    elif defect == "type":
+        rules["H2"] = json.dumps({"op": "eq", "path": "options.assist", "value": "False"})
+    elif defect in ("unregistered", "code-as-input"):
+        keyword = "RULE_CARDINALITY_CONFLICT" if defect == "code-as-input" else "options.typo"
+        rules["H2"] = json.dumps({"op": "eq", "path": keyword, "value": True})
+    elif defect == "same-function-exclusion":
+        rules["I5"] = json.dumps(
+            {
+                "left": {"function_id": "F-LAMP", "config_revision_id": "PULSE.1"},
+                "right": {"function_id": "F-LAMP", "config_revision_id": "DC.1"},
+            }
+        )
+    elif defect == "exception":
+        rules["K4"] = '["Missing.1"]'
+    else:
+        action = json.loads(rules["I4"].value)
+        if defect == "self-dependency":
+            action["function_id"] = "F-CALL"
+        action["allowed_configs"] = ["SEND.1"]
+        rules["I4"] = json.dumps(action)
+    book.save(path)
+    book.close()
+    doc["byte_hash"] = digest(path)
+    save(manifest, description)
+    inputs = snapshots.KnowledgeInputs.model_validate_json(manifest.read_bytes())
+    compiled = snapshots.compile_knowledge(inputs, directory=bundle)
+    assert compiled.draft_snapshot.contents.rules is None
+    with pytest.raises(ValueError, match="KNOWLEDGE_PUBLICATION_BLOCKED"):
+        compiled.validated_snapshot()
+    diagnostics = [review_issue(i, inputs, set()) for i in compiled.issues]
+    code = (
+        "RULE_CARDINALITY_CONFLICT"
+        if defect in ("self-dependency", "same-function-exclusion")
+        else "RULE_INVALID"
+    )
+    assert {i["code"] for i in diagnostics} == {code}
+    assert {i["resolution_target"] for i in diagnostics} == {f"Rules!{n}" for n in expected_rows}
+    for item in diagnostics:
+        assert item["document_id"] == doc["document_id"]
+        assert item["evidence_ids"] == (doc["document_id"],)
+        assert item["severity"] == "BLOCKING" and item["public_code"] == code
+    if defect == "code-as-input":
+        assert keyword not in str(diagnostics)
+
+
+@pytest.mark.parametrize("role", ["compositions", "library"])
+def test_bad_profile_cites_the_real_document_even_when_filename_looks_like_a_sheet(bundle, role):
+    from busconfig.api.knowledge_issues import review_issue
+
+    manifest = bundle / "knowledge-inputs.json"
+    description = read(manifest)
+    doc = description[role]
+    name = doc["original_path"]
+    doc["original_path"] = "Rules!" + name
+    doc["layout_profile"] = "unregistered"
+    (bundle / name).rename(bundle / doc["original_path"])
+    save(manifest, description)
+    inputs = snapshots.KnowledgeInputs.model_validate_json(manifest.read_bytes())
+    compilation = snapshots.compile_knowledge(inputs, directory=bundle)
+    issue = review_issue(compilation.issues[0], inputs, set())
+    assert issue["resolution_target"] == doc["original_path"]
+    assert issue["document_id"] == doc["document_id"]

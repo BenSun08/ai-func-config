@@ -334,3 +334,186 @@ def test_authoring_structure_has_a_native_target(bundle, role, title, case, expe
         and row["evidence_ids"] == (source.document_id,)
         for row in diagnostics
     )
+
+
+@contextmanager
+def _native_sheet(bundle, title):
+    # The pinned examples use sheet2 for both Rules and ConfigAttributes.
+    # Round-tripping through openpyxl would discard x14 and duplicate coordinates.
+    from zipfile import ZipFile
+
+    from lxml import etree
+    from openpyxl.xml.constants import SHEET_MAIN_NS
+
+    path = bundle / getattr(_inputs(bundle), _role(title)).original_path
+    with ZipFile(path) as src:
+        parts = {name: src.read(name) for name in src.namelist()}
+    part = "xl/worksheets/sheet2.xml"
+    sheet = etree.fromstring(parts[part])
+    yield sheet, f"{{{SHEET_MAIN_NS}}}"
+    parts[part] = etree.tostring(sheet)
+    with ZipFile(path, "w") as dest:
+        for name, data in parts.items():
+            dest.writestr(name, data)
+    _pin(bundle, title)
+
+
+@pytest.mark.parametrize("override", ["absent", "unspecified", "explicit", "group"])
+def test_zero_default_width_applies_only_to_unoverridden_authoring_columns(bundle, override):
+    with _native_sheet(bundle, "Rules") as (sheet, ns):
+        sheet.find(ns + "sheetFormatPr").set("defaultColWidth", "0")
+        column = sheet.find(f".//{ns}col[@min='7']")
+        if override == "unspecified":
+            del column.attrib["width"]
+        elif override in {"absent", "group"}:
+            column.getparent().remove(column)
+            if override == "group":
+                sheet.find(f".//{ns}col[@min='6']").set("max", "7")
+    if override in {"explicit", "group"}:
+        compile_knowledge(_inputs(bundle), directory=bundle).validated_snapshot()
+    else:
+        _blocked(bundle, "Rules", "G:G", "hidden")
+
+
+@pytest.mark.parametrize("kind", ["x14", "x14-false", "unknown-dxf", "negative-dxf"])
+@pytest.mark.parametrize("address", ["G2", "Y2", "G111"])
+def test_native_conditional_formats_check_only_applicable_ranges(bundle, kind, address):
+    from lxml import etree
+
+    with _native_sheet(bundle, "Rules") as (sheet, ns):
+        if kind.startswith("x14"):
+            x14 = "{http://schemas.microsoft.com/office/spreadsheetml/2009/9/main}"
+            xm = "{http://schemas.microsoft.com/office/excel/2006/main}"
+            ext = etree.SubElement(
+                etree.SubElement(sheet, ns + "extLst"),
+                ns + "ext",
+                uri="{78C0D931-6437-407D-A8EE-F0AAD7539E65}",
+            )
+            formats = etree.SubElement(ext, x14 + "conditionalFormattings")
+            region = etree.SubElement(formats, x14 + "conditionalFormatting")
+            rule = etree.SubElement(
+                region,
+                x14 + "cfRule",
+                type="expression",
+                priority="1",
+                id="{CC364D30-7895-44D7-8F2A-C5F09BF8A431}",
+            )
+            etree.SubElement(rule, xm + "f").text = "1=0"
+            font = etree.SubElement(etree.SubElement(rule, x14 + "dxf"), ns + "font")
+            strike = etree.SubElement(font, ns + "strike")
+            if kind == "x14-false":
+                strike.set("val", "false")
+                etree.SubElement(font, ns + "b")
+            etree.SubElement(region, xm + "sqref").text = f"Z9 {address}"
+        else:
+            region = etree.SubElement(sheet, ns + "conditionalFormatting", sqref=address)
+            rule = etree.SubElement(
+                region,
+                ns + "cfRule",
+                type="expression",
+                priority="1",
+                dxfId="999" if kind == "unknown-dxf" else "-1",
+            )
+            etree.SubElement(rule, ns + "formula").text = "1=0"
+    if address == "G2" and kind != "x14-false":
+        _blocked(bundle, "Rules", address, "strike" if kind == "x14" else "invalid")
+    else:
+        compile_knowledge(_inputs(bundle), directory=bundle).validated_snapshot()
+
+
+@pytest.mark.parametrize(
+    "address, expected_targets, remaining",
+    [
+        ("G3", {"G3", "4:4"}, {2, 5, 6}),
+        ("G3 G5", {"G3", "G5", "4:4"}, {2, 6}),
+        ("N6", {"N6", "4:4"}, {2, 3, 5}),
+        ("G1", {"G1", "4:4"}, set()),
+        ("G5:G1048576", {"G5:G1048576", "4:4"}, {2, 3}),
+        ("G3:G5 H5:H1048576", {"G3:G5", "H5:H1048576", "4:4"}, {2}),
+    ],
+)
+def test_conditional_review_retains_other_draft_rows(bundle, address, expected_targets, remaining):
+    from openpyxl.formatting.rule import FormulaRule
+
+    with _edit(bundle, "ConfigAttributes") as sheet:
+        sheet.row_dimensions[4].hidden = True
+        sheet.conditional_formatting.add(
+            address, FormulaRule(formula=["1=0"], font=Font(strike=True))
+        )
+    draft = _blocked(bundle, "ConfigAttributes", address.split()[0], "strike")
+    targets = [i.resolution_target for i in draft.issues if i.code == "PARSE_INCOMPLETE"]
+    assert sorted(targets) == sorted(f"ConfigAttributes!{a}" for a in expected_targets)
+    assert {fact.sheet_locator.cells[0] for fact in draft.attributes.assertions} == {
+        f"A{row}" for row in remaining
+    }
+
+
+@pytest.mark.parametrize(
+    "case, expected, reason",
+    [
+        ("row", "2:2", "duplicate"),
+        ("cell", "G2", "duplicate"),
+        ("value", "G2", "ambiguous"),
+        ("mixed", "G2", "ambiguous"),
+        ("cross-row", "G7", "row"),
+        ("bad-string", "G2", "invalid"),
+        ("bad-header-string", "G1", "invalid"),
+    ],
+)
+@pytest.mark.parametrize("title", ["Rules", "ConfigAttributes"])
+def test_native_coordinates_are_validated_before_reading_values(
+    bundle, title, case, expected, reason
+):
+    from copy import deepcopy
+
+    with _native_sheet(bundle, title) as (sheet, ns):
+        row = sheet.find(f".//{ns}row[@r='2']")
+        cell = row.find(f"{ns}c[@r='G2']")
+        if case == "row":
+            row.addnext(deepcopy(row))
+        elif case == "cell":
+            cell.addnext(deepcopy(cell))
+            cell.find(ns + "v").text = "discarded"
+        elif case in {"value", "mixed"}:
+            from lxml import etree
+
+            extra = etree.SubElement(cell, ns + ("v" if case == "value" else "is"))
+            if case == "mixed":
+                extra = etree.SubElement(extra, ns + "t")
+            extra.text = "REJECTED"
+        elif case == "cross-row":
+            cell.set("r", "G7")
+        else:
+            if case == "bad-header-string":
+                cell = sheet.find(f".//{ns}c[@r='G1']")
+            cell.set("t", "s")
+            cell.find(ns + "v").text = "999999"
+    draft = _blocked(bundle, title, expected, reason)
+    if title == "ConfigAttributes":
+        expected_cells = set() if case == "bad-header-string" else {"A3", "A4", "A5", "A6"}
+        assert {
+            fact.sheet_locator.cells[0] for fact in draft.attributes.assertions
+        } == expected_cells
+
+
+def test_implicit_coordinates_and_unpopulated_hidden_rows_remain_supported(bundle):
+    from lxml import etree
+
+    with _native_sheet(bundle, "Rules") as (sheet, ns):
+        row = sheet.find(f".//{ns}row[@r='2']")
+        del row.attrib["r"]
+        del row.find(f"{ns}c[@r='G2']").attrib["r"]
+        etree.SubElement(row.getparent(), ns + "row", r="88", hidden="1")
+    snapshot = compile_knowledge(_inputs(bundle), directory=bundle).validated_snapshot()
+    assert len(snapshot.contents.rules.rules) == 7
+
+
+@pytest.mark.parametrize("address", ["G0", "G4:G2", "invalid", ""])
+def test_unresolved_conditional_targets_report_the_sheet_without_echoing_input(bundle, address):
+    from lxml import etree
+
+    with _native_sheet(bundle, "Rules") as (sheet, ns):
+        region = etree.SubElement(sheet, ns + "conditionalFormatting", sqref=address)
+        rule = etree.SubElement(region, ns + "cfRule", type="expression", priority="1", dxfId="99")
+        etree.SubElement(rule, ns + "formula").text = "1=0"
+    _blocked(bundle, "Rules", "", "invalid conditional range")

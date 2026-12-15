@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–05 after T14, before T15 freeze | CHANGES_REQUESTED | EG-03 implemented. EG-02/04 V1–06 open. Repair and review before integration. EG-01, EG-05 pending. |
+| M4 | EG-01–05 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 V1–06 recheck pending. EG-03 R1–02 open. Next correct client deadlines and usage, then EG-01, EG-05. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -143,6 +143,41 @@ The independent review of EG-02 and EG-04 at `e0e0792` requested
 changes V1–V6. Next fix structured rule errors and unambiguous document
 identity, integrate native marker repairs, then recheck published-history
 compatibility and the original negative probes.
+
+### EG-02 and EG-04 · Corrective recheck V1–V6
+
+See [findings](reviews/findings.md#eg-02-and-eg-04--native-sources-and-blocked-imports).
+Applied the rule and filename corrections here. Reviewed and transferred
+the isolated native marker changes in three files. Extended the tests
+for ambiguous native values. The first command had 13 failures before
+the rule fix. It then passed, as did four real browser checks and 163
+affected checks. On this branch 25 of 76 visibility tests initially
+failed, then all passed with 253 combined checks. Four additional
+ambiguous cell cases failed before repair. At the final candidate
+14 coordinate, 80 visibility and 257 affected checks passed. Recompiled
+snapshot and issue bytes matched the recorded Mica example.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_knowledge_release.py -k "rule_set_failures or bad_profile_cites" -q --tb=short
+uv run --offline --frozen pytest tests/browser/test_knowledge_diagnostics.py -k semantic_diagnostics -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_rules.py tests/unit/test_knowledge_compiler.py tests/integration/test_knowledge_release.py tests/unit/test_knowledge_visibility.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_knowledge_visibility.py -k native_coordinates -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_knowledge_visibility.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_rules.py tests/unit/test_knowledge_compiler.py tests/integration/test_knowledge_release.py tests/unit/test_knowledge_visibility.py tests/integration/test_xlsx_parser.py -q --tb=short
+uv run --offline --frozen busconfig knowledge compile --input tests/fixtures/anchors/knowledge --output "$work"/egv4-reference --publish && (cd "$work"/egv4-reference && shasum -a 256 -c snapshot.sha256) && cmp "$work"/egv4-reference/snapshot.json docs/examples/mica-knowledge/snapshot.json && cmp "$work"/egv4-reference/issues.json docs/examples/mica-knowledge/issues.json
+PYTHONPATH=$PWD/src:$PWD uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest "$work"/egv-probes/test_visibility_review_probes.py "$work"/egv-probes/test_visibility_review_http.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_workbook_policy.py tests/browser/test_knowledge_diagnostics.py tests/browser/test_knowledge_history.py tests/browser/test_workbook_policy_ui.py -q --tb=short
+```
+
+For the maintainer replay, `$work/egv-probes` held the reviewer's two
+temporary tests with the sibling import adjusted. The first invocation
+with `-p tests.browser.conftest` passed 34 checks but had eight setup
+errors looking for a bundled browser. Using the project's browser
+conftest next to those tests selected installed Chrome. All 42 probes
+and 19 PostgreSQL/browser checks passed, repeated after the additional
+cell fix. Uncached Ruff, format and diff checks passed. Independent
+recheck pending. EG-03 review at `ff3d726` requested R1 and R2.
+Next correct pre-dispatch timeouts and bound response decoding.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 
