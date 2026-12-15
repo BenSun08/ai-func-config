@@ -13,13 +13,12 @@ import yaml
 from lxml import etree
 from openpyxl import load_workbook
 from openpyxl.cell.rich_text import CellRichText
-from openpyxl.packaging.relationship import get_dependents, get_rels_path
 from openpyxl.reader.excel import ExcelReader
 from openpyxl.utils import coordinate_to_tuple, get_column_letter
 from openpyxl.utils.datetime import ISO_DURATION, ISO_REGEX
 from openpyxl.worksheet.cell_range import CellRange
 from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
-from openpyxl.xml.constants import REL_NS, SHEET_MAIN_NS, XLSM, XLSX, XLTM, XLTX
+from openpyxl.xml.constants import SHEET_MAIN_NS
 
 from busconfig.domain.contracts import (
     ArchiveLimits,
@@ -40,12 +39,13 @@ from busconfig.domain.serialization import canonical_hash
 from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
 from busconfig.ingest.xlsx_formulas import FormulaCells
 from busconfig.ingest.xlsx_native import OrderMarkers
+from busconfig.ingest.xlsx_parts import worksheet_parts
 
 _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # A stricter intake rule changes which bytes may proceed even when the
 # extracted values for accepted documents do not change.
-PACKAGE_VERSION = "xlsx-package-v3"
+PACKAGE_VERSION = "xlsx-package-v4"
 
 
 class _UniqueProfileLoader(yaml.SafeLoader):
@@ -67,17 +67,6 @@ def load_layout_profile(path: Path) -> LayoutProfile:
     )
 
 
-def _read_package(reader: ExcelReader, limits: ArchiveLimits) -> None:
-    reader.read_manifest()
-    # A filename does not determine the native part type. The reader also opens
-    # templates and macro workbooks, and raises IOError for other OOXML packages.
-    package = reader.package
-    declared = {p.ContentType for p in (*package.Override, *package.Default)}
-    main_count = sum(p.ContentType == XLSX for p in (*package.Override, *package.Default))
-    if main_count != 1 or declared.intersection({XLSM, XLTM, XLTX}):
-        raise ArchiveGuardError("INVALID_XLSX", limits)
-
-
 @contextmanager
 def _decode_errors(limits, member=None):
     try:
@@ -86,6 +75,7 @@ def _decode_errors(limits, member=None):
         raise
     except (
         BadZipFile,
+        AttributeError,
         OSError,
         KeyError,
         ValueError,
@@ -131,53 +121,6 @@ def check_worksheet_work(
         _preflight(data, limits, dense_rows=dense_rows, order=order)
 
 
-def _worksheet_parts(reader, limits, order):
-    workbook = reader.parser.workbook_part_name
-    # The decoder keeps only one list when the workbook declares several.
-    document = etree.fromstring(
-        reader.archive.read(workbook),
-        parser=etree.XMLParser(resolve_entities=False, no_network=True),
-    )
-    tables = document.findall(f"{{{SHEET_MAIN_NS}}}sheets")
-    if len(tables) != 1 or len(tables[0].findall(f"{{{SHEET_MAIN_NS}}}sheet")) != len(
-        reader.parser.sheets
-    ):
-        raise ArchiveGuardError("INVALID_XLSX", limits, workbook)
-    if not order:
-        for sheet, relation in reader.parser.find_sheets():
-            if "chartsheet" not in relation.Type and relation.target in reader.valid_files:
-                yield sheet, relation.target
-        return
-
-    # find_sheets skips missing IDs, read_worksheets skips missing parts, and a
-    # relationship dictionary hides duplicate IDs. Check the native list first.
-    rels = get_dependents(reader.archive, get_rels_path(workbook))
-    by_id = rels.to_dict()
-    if not reader.parser.sheets or len(rels) != len(by_id):
-        raise ArchiveGuardError("INVALID_XLSX", limits, workbook)
-    names, numbers, targets = set(), set(), set()
-    for sheet in reader.parser.sheets:
-        relation = by_id.get(sheet.id)
-        if (
-            not sheet.id
-            or not sheet.name
-            or sheet.name.lower() in names
-            or sheet.sheetId in numbers
-            or relation is None
-            or relation.TargetMode == "External"
-            or relation.Type not in {f"{REL_NS}/worksheet", f"{REL_NS}/chartsheet"}
-        ):
-            raise ArchiveGuardError("INVALID_XLSX", limits, workbook)
-        target = relation.target
-        if target in targets or target not in reader.valid_files:
-            raise ArchiveGuardError("INVALID_XLSX", limits, target)
-        names.add(sheet.name.lower())
-        numbers.add(sheet.sheetId)
-        targets.add(target)
-        if relation.Type == f"{REL_NS}/worksheet":
-            yield sheet, target
-
-
 def _complete_date(raw):
     # openpyxl accepts a prefix and an optional separator even with no time.
     if not raw.isascii():
@@ -191,16 +134,15 @@ def _preflight(data, limits, *, dense_rows, order):
     owners = {}
     reader = ExcelReader(BytesIO(data), read_only=True, keep_links=False)
     with reader.archive as archive:
-        _read_package(reader, limits)
-        reader.read_workbook()
         work = 0
-        for sheet, target in _worksheet_parts(reader, limits, order):
+        for sheet, target in worksheet_parts(reader, limits):
             formulas = FormulaCells()
             rows = set()
             columns = set()
             link_bounds = None
             sheet_ns = f"{{{SHEET_MAIN_NS}}}"
             row_index = column_index = last_row = 0
+            grid_seen = False
             with _decode_errors(limits, target), archive.open(target) as stream:
                 elements = etree.iterparse(
                     stream, events=("start", "end"), resolve_entities=False, no_network=True
@@ -208,9 +150,17 @@ def _preflight(data, limits, *, dense_rows, order):
                 for event, item in elements:
                     tag = item.tag
                     if event == "start":
-                        if order and item.getparent() is None and tag != sheet_ns + "worksheet":
+                        if item.getparent() is None and tag != sheet_ns + "worksheet":
                             raise ArchiveGuardError("INVALID_XLSX", limits, target)
+                        if tag == sheet_ns + "sheetData":
+                            # The scalar reader can concatenate rows from two independent
+                            # grids. A source coordinate must belong to exactly one grid.
+                            if grid_seen or item.getparent().getparent() is not None:
+                                raise ArchiveGuardError("INVALID_XLSX", limits, target)
+                            grid_seen = True
                         if tag == sheet_ns + "row":
+                            if item.getparent().tag != sheet_ns + "sheetData":
+                                raise ArchiveGuardError("INVALID_XLSX", limits, target)
                             row_index = int(item.get("r", row_index + 1))
                             if order and not 1 <= row_index <= 1048576:
                                 raise ArchiveGuardError("INVALID_XLSX", limits, target)
@@ -266,6 +216,8 @@ def _preflight(data, limits, *, dense_rows, order):
                     item.clear()
                     while item.getprevious() is not None:
                         del item.getparent()[0]
+                if not grid_seen:
+                    raise ArchiveGuardError("INVALID_XLSX", limits, target)
                 if order:
                     owners[sheet.name] = formulas.finish()
             if dense_rows:

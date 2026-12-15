@@ -1,5 +1,25 @@
 # Implementation decisions
 
+## Earlier gate audit · Workbook parts and authority — 2026-12-15
+
+The same synthetic cell appeared as `DIAL-B` in a spreadsheet viewer
+and as `DIAL-A` in the previous importer. An OOXML relationship and the
+library's hard-coded style path selected different tables. A competing
+shared string declaration produced the same result. Bind both import
+paths to one inventory that agrees with the reader. The package policy
+advances to v4, so pending work cannot straddle that change. Retain the
+typed value version, old previews and approval receipts. Compatible
+documents keep the same values and source identities.
+
+A merge in a normalized rule or attribute row can remove a review mark
+from view. Mark the affected rows using the original range and keep the
+other rows available for inspection. Order profiles have separate rules
+for meaningful merged headings. A date prefix does not substantiate an
+effective date. Check the entire native form. Apply the display checks
+to custom formats that may hide or change a token. This is a bounded
+authoring profile. It does not attempt to reproduce every spreadsheet
+renderer or evaluate conditional expressions.
+
 ## Earlier gate audit · Versioned order links and reviewed fields — 2026-12-15
 
 An accepted connection on a switch and a signed negative fitment

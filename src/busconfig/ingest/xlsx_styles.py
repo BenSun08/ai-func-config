@@ -53,7 +53,14 @@ def _obscures(code):
             date = True
         elif token in {'"', "[", "]", "\\", "_", "*"}:
             return True
-        elif not token.startswith(("[", "_")) and token.strip():
+        elif re.fullmatch(r"\[\s*(?:white|color\s*\d+)\s*\]", token, re.I):
+            # White can erase a value on a normal sheet. Color indexes
+            # depend on a workbook palette that this profile does not resolve.
+            return True
+        elif re.fullmatch(r"\[(?:black|blue|cyan|green|magenta|red|yellow)\]", token, re.I):
+            continue
+        elif not token.startswith("_") and token.strip():
+            # A currency tag can add a visible prefix or suffix to text.
             literal = True
     # With one or two sections zero uses the first. Otherwise it uses
     # the third. A conditional format can divert it to any numeric section.

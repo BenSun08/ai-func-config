@@ -8,6 +8,7 @@ from io import BytesIO
 from openpyxl.reader.excel import ExcelReader
 from openpyxl.utils import coordinate_to_tuple, get_column_letter
 from openpyxl.worksheet._reader import WorkSheetParser
+from openpyxl.worksheet.cell_range import CellRange
 
 from busconfig.domain.contracts import ArchiveLimits, SourceDocument
 from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
@@ -21,7 +22,7 @@ from busconfig.ingest.xlsx_native import (
     _hidden_zero,
     _sheet_items,
 )
-from busconfig.ingest.xlsx_parser import check_worksheet_work
+from busconfig.ingest.xlsx_parser import _complete_date, check_worksheet_work
 
 
 @dataclass
@@ -61,7 +62,7 @@ class AuthoringBook(NativeMarkers):
                 timedelta_formats=self.workbook._timedelta_formats,
             )
             for item, hide_zeros in _sheet_items(
-                stream, "sheetFormatPr", "col", "row", *_CONDITIONS
+                stream, "sheetFormatPr", "col", "row", "mergeCell", *_CONDITIONS
             ):
                 if item.tag == _NS + "sheetFormatPr":
                     default_width = _dimension(item.get("defaultColWidth", 1))
@@ -85,6 +86,19 @@ class AuthoringBook(NativeMarkers):
                         problems[1] = (address, f"column {marker}")
                     if size and "width" in item.attrib:
                         explicit_widths.update(range(start, min(width, end) + 1))
+                elif item.tag == _NS + "mergeCell":
+                    # A read-only value stream can expose subordinate values
+                    # discarded by the editable reader. Mark every active row
+                    # intersecting a merge without expanding the rectangle.
+                    address = item.get("ref")
+                    if not address:
+                        problems.setdefault(1, ("", "invalid merge"))
+                        continue
+                    region = CellRange(address)
+                    if region.min_col <= width and region.bounds[:2] != region.bounds[2:]:
+                        if len(regions) >= self.limits.max_worksheet_cells:
+                            raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", self.limits)
+                        regions.append((region.min_row, region.max_row, address, "merged cells"))
                 elif item.tag in _CONDITIONS:
                     self._conditional_ranges(item, width, regions, problems)
                 else:
@@ -162,6 +176,10 @@ class AuthoringBook(NativeMarkers):
             if cell.find(_NS + "f") is not None:
                 unsafe_address = unsafe_address or address
                 continue
+            if cell.get("t") == "d" and (raw := cell.findtext(_NS + "v")):
+                if not _complete_date(raw):
+                    problems.setdefault(number, (address, "invalid native date"))
+                    continue
             try:
                 scalar = parser.parse_cell(cell)
             except (TypeError, ValueError, OverflowError):

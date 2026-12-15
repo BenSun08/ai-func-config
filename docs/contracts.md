@@ -130,10 +130,17 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v3` runs before editable
-worksheet decoding. Require a single workbook and worksheet list.
-For orders, verify each declared sheet, its unique relationship and
-target. Reject duplicate cells, mismatched rows, merges that lose
+The native package check `xlsx-package-v4` runs before worksheet
+decoding. Both importers require the file's content types, relationships
+and the reader's choices to identify the same workbook, sheets,
+styles and shared strings. A relocated string table can qualify if
+all three agree. The supported reader expects styles at its fixed path.
+Each worksheet has one grid and each sheet has its own name, numeric
+ID and target. The authoring tables reject merged headers and merges
+that intersect populated rows in the input columns. Each native date
+must parse in full, including in rule approval data.
+
+For orders, reject duplicate cells, mismatched rows, merges that lose
 values, altered shared or inline text and partially decoded dates.
 Validate each formula anchor and its owned cells. Shared groups need
 a single master and the declared followers. Array and table outputs
@@ -146,7 +153,9 @@ sizes, and the original style references. Possible strikes, obscured
 number or text formats, and numeric zeros suppressed by a sheet view
 require review. A custom number format must supply value placeholders.
 A numeric section for zero containing only optional positions can
-appear blank. Examine all conditional target lists on the bounded grid
+appear blank. Flag white and indexed color directives in custom
+formats, and text sections that change the token with a currency label.
+Examine all conditional target lists on the bounded grid
 without evaluating expressions. Authoring workbooks also use these
 style and zero-visibility checks.
 

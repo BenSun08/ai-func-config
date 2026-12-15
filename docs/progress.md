@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 command rehearsal passed. EG-01 C01–05 ready for review. Resolve EG-06 W7–10 and repeat the joint gate before freezing. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 local rehearsal passed. EG-06 W1–10 ready for independent review. Resolve EG-01 D findings on 7259c16 and repeat the joint gate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -799,6 +799,70 @@ accepted the two manual checks and a fresh signature. Next obtain
 a full independent EG-01 review. Resolve EG-06 workbook part,
 worksheet, date and display findings before the cumulative review.
 No validation or test business run occurred.
+
+### EG-06 W7–10 · Workbook identity and authoring
+
+**FIXED_AND_VERIFIED locally.** Base `dcc92d9`, integrated after
+`7259c16`. [Findings and fixes](reviews/findings.md#eg-06--workbook-identity-authoring-and-display-on-dcc92d9)
+cover the consistency of a source cell across the package, the
+reader and the authoring display. A separate implementation supplied
+the part checks. Reviewed its three files and merged the preflight
+with the grid and worksheet changes here. The original 23 part cases
+had 22 failures. On the final set of 33, 30 failed on the baseline.
+The merge, date and grid cases first failed 11 of 13, and the format
+checks failed five of eight. The isolated corrections passed all
+three groups. Rendered Calc output showed the changed identifier,
+the white text disappearing and the red control remaining visible.
+
+In an isolated copy of the combined sources 71 focused tests passed.
+Then 645 related tests passed with 13 expected openpyxl extension
+warnings. Repeated the focused tests in the working checkout. Also
+ran the following local commands, using the temporary review scripts
+only for the extra probes and cross-version checks.
+
+```sh
+(cd "$work/w-full" && PYTHONPATH="$PWD/src:$PWD" "$repo"/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_formulas.py tests/integration/test_native_format.py tests/integration/test_native_order_markers.py tests/unit/test_knowledge_visibility.py tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py tests/integration/test_knowledge_release.py tests/integration/test_xlsx_parser.py tests/integration/test_native_profiles.py tests/integration/test_native_demo.py tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py)
+uv run --offline --frozen pytest tests/integration/test_xlsx_parts.py tests/integration/test_authoring_cells.py tests/integration/test_native_order_policy.py -q --tb=short
+PYTHONPATH="$PWD/src:$PWD:$work/eg06-w7-red" uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest $work/eg06-w7-red/{adjudicate,knowledge_checks,format_checks}.py -q -s --tb=short
+PYTHONPATH="$PWD/src:$PWD" uv run --offline --frozen python -B -m pytest -p no:cacheprovider -p tests.conftest $work/egr6-probes/test_eg06_review.py -q -s --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_order_policy.py tests/integration/test_workbook_policy.py tests/integration/test_reader_upgrade.py tests/integration/test_native_profiles_http.py tests/integration/test_worker_versions.py tests/browser/test_workbook_policy_ui.py tests/browser/test_native_profiles_ui.py tests/browser/test_knowledge_diagnostics.py -q --tb=short
+(cd "$work/w-full" && export PYTHONPATH="$PWD/src:$PWD:$work/eg06-w7-red"
+for v in 3 2 1; do echo "v$v → v4"; "$repo"/.venv/bin/python -B "$work/v$v-v4.py" || exit 1; done)
+uv run --offline --frozen python -m scripts.check_artifacts && uv run --offline --frozen busconfig knowledge compile --input tests/fixtures/anchors/knowledge --output $work/eg06-reference-v4 --publish && (cd $work/eg06-reference-v4 && shasum -a 256 -c snapshot.sha256) && for f in snapshot.json snapshot.sha256 issues.json; do cmp $work/eg06-reference-v4/$f docs/examples/mica-knowledge/$f || exit 1; done
+```
+
+The 71 focused, 17 new probes, 26 prior probes and 55 database,
+migration and browser checks passed. The 13-case first probe had
+12 failures on the old version. All five inconsistent orders now
+return 422 at generation zero. Seven invalid releases return 409
+without publication and the clean date returns 201. In four format
+trials the two former invalid signatures now return 409, as does the
+literal control. The red control still signs. The original behavior
+and findings were reproduced with synthetic data.
+
+In 15 upgrades from `8935b72`, `d483d3e` and `dcc92d9` the original
+previews and committed approvals replayed. Unsigned changed reports
+could not be signed. Queued and partly processed runs failed with
+`VERSION_MISMATCH`. New runs on the retained sources returned the
+expected document or visibility issue. Corrected uploads and clean
+controls reached approval eligibility. M1/M2 replay succeeded. The
+published example snapshot, issues and digest were byte-identical.
+
+```sh
+uv run --offline --frozen pytest tests/browser/test_knowledge_diagnostics.py tests/integration/test_authoring_cells.py -k "merge or web_release" -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_xlsx_parser.py -k 'value_report_replay or pinned_structure' -q --tb=short
+uv run --offline --frozen pytest tests/browser/test_knowledge_diagnostics.py tests/integration/test_authoring_cells.py tests/integration/test_xlsx_parser.py -q --tb=short
+```
+
+Added guidance for the original merged range and native date.
+Two missing diagnostics reproduced, then 11 checks passed. The four
+sample replays passed after correcting a test-only JSON/tuple mismatch.
+Kept the T03 reports as recorded. `bb5c650` added the optional
+`Indicator fitted` controller to E4–E6 of the switches sample.
+Every other field still matches the original after path relocation.
+All 92 tests passed together, including the mobile diagnostic.
+Next verify W1–10 independently and resolve EG-01's fresh review
+findings. The evaluation protocol remains unregistered.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

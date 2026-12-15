@@ -42,7 +42,7 @@ The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, five validator versions including the source-action check,
 link policy (`order-link-v2`),
-workbook package policy and value parser (`xlsx-package-v3/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v4/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -54,8 +54,11 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v3 checks the original worksheet grid, declared sheets,
-formula ownership and possible changes to the displayed value.
+Package v4 checks that the workbook, sheets, styles and shared strings
+used by the reader agree with the file's declarations and relationships.
+Each worksheet has one grid. A disagreement returns 422 on order intake
+and leaves the generation unchanged. The policy also checks formula
+ownership and possible changes to the displayed value.
 Missing worksheet targets, duplicate cell values or coordinates,
 ambiguous formula groups and obscured selection sheets fail intake.
 An ordinary sheet with hidden, obscured or potentially struck fields can produce

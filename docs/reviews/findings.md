@@ -210,6 +210,25 @@ HTTP controls, parser and knowledge checks, UI diagnostics and
 upgrades from both former policies are in the [verification record](../progress.md#eg-06-w16--integrated-regression-on-760642d-plus-the-candidate).
 Independent cumulative review pending.
 
+### EG-06 · Workbook identity, authoring and display on dcc92d9
+
+The independent follow-up repeated 115 focused tests and the original
+26 probes, including real uploads. It ended before an approval.
+The part and authoring observations led to the reproductions below.
+The integrating author repeated the web cases and checked the rendered
+synthetic samples. These are correctness checks on the local reader.
+
+| ID | Confirmed on dcc92d9 | Correction and evidence |
+| --- | --- | --- |
+| W7 P1 | `ingest/xlsx_parser.py:70–90,134–177` let the workbook relationship select a different sheet, style or shared string table than the reader. An order showing DIAL-B could sign as DIAL-A. A mistaken chart role also returned 500. | Reconcile native parts for orders and knowledge before interpretation. Preserve normal charts and consistent string relocation. `test_xlsx_parts.py` and live 422/409 checks. |
+| W8 P1 | `knowledge/authoring.py:63–101` read subordinate values beneath merges, including a rule action or review mark hidden in the authoring view. Publication returned 201. | Flag the original merged range and every active row it covers. Preserve unaffected rows. Test both attribute tables, rules, an unused decoration, publication and the mobile view. |
+| W9 P1 | `knowledge/authoring.py:162–174` accepted trailing text on an effective date. `ingest/xlsx_parser.py:197–230` concatenated rows from different grids. The authoring path also lost repeated sheet names. | Require a complete date, a unique sheet inventory and one data grid. Check the date target, clean dates, duplicate row groups and a real database release attempt. |
+| W10 P1 | `ingest/xlsx_styles.py:48–57` skipped bracket directives capable of changing or hiding a text token. Both the currency prefix and the white display led to persisted signatures. | Flag uncertain color and text decorations. Preserve the raw source in unresolved orders. Recheck review marks and order identifiers, including ordinary red text. |
+
+W7–10 **FIXED_AND_VERIFIED** by the integrating author. See the
+[reader and upgrade checks](../progress.md#eg-06-w710--workbook-identity-and-authoring).
+A fresh independent review covers the full EG-06 range before integration.
+
 ### EG-05 · Local commands
 
 P3 FIXED_AND_VERIFIED locally after `dcc92d9`. Reproduced the three

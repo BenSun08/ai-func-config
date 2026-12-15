@@ -30,6 +30,8 @@ def revised(kind):
             cell = book["Rules"]["O1"]
             assert cell.value == "review_state"
             cell.data_type = "e"
+        elif kind == "merge":
+            book["Rules"].merge_cells("N2:O2")
         elif kind == "format":
             book["Rules"]["O2"].number_format = '0;0;0;"DRAFT"'
         elif kind == "hidden":
@@ -73,6 +75,7 @@ def cannot_release(site, draft, code="KNOWLEDGE_PUBLICATION_BLOCKED"):
         ),
         ("hidden", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!2:2", "隐藏"),
         ("format", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "显示格式"),
+        ("merge", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!N2:O2", "合并单元格"),
         ("header-error", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O1", "表头"),
         ("bad-rule", "RULE_INVALID", "RULE_INVALID", "Rules!2", "规则"),
     ],

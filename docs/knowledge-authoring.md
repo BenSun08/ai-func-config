@@ -51,7 +51,19 @@ column needs an explicit positive width. Supply finite, positive row
 heights and column widths for visible records. The compiler inspects standard
 and Office 2010 (x14) conditional formats. It does not run conditional
 expressions or infer the author's intention. Bold and color alone do
-not mean deletion.
+not mean deletion. A custom number format with a white or indexed
+color directive may hide the value. Use plain text for identifiers.
+Do not add labels or currency symbols through the display format.
+
+Keep the header and all active input rows unmerged. For example, a
+merge of `Rules!N2:O2` can hide the review state from the person
+reviewing the workbook. Unmerge the range, confirm the two values
+individually and save a new revision. Merges outside the active
+table do not supply evidence. Check the whole effective date in
+`Rules!E2`, including any trailing text. Keep notes in a separate
+field. If the workbook, style or text tables disagree with their
+declared locations, use the template to re-enter the confirmed records
+and recheck the result against the original.
 
 Use literal header text. A formula or spreadsheet error in a header
 is invalid even if cached text matches. Keep rows in ascending order.

@@ -9,6 +9,7 @@ from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
 
 from busconfig.domain.contracts import ArchiveLimits, ParseResult, SourceDocument, ValueState
 from busconfig.domain.invariants import SourceIdentityError
+from busconfig.domain.serialization import canonical_json
 from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
 from busconfig.ingest.xlsx_parser import PARSER_VERSION, load_layout_profile, parse_xlsx
 
@@ -362,6 +363,25 @@ def test_pinned_structure_version_replays_its_original_report(case):
     source = report.document.model_copy(update={"original_path": str(SAMPLES / case / "pins.xlsx")})
     profile = load_layout_profile(ROOT / "config/layouts/mica-pins-v1.yaml")
     assert parse_xlsx(source, profile) == report.model_copy(update={"document": source})
+
+
+@pytest.mark.parametrize("role", ["pins", "switches"])
+def test_value_report_replay_retains_original_values_and_adds_control_header(role):
+    folder = SAMPLES / "value-rules"
+    prior = ParseResult.model_validate_json((folder / f"{role}.normalized.json").read_bytes())
+    expected = prior.model_dump(mode="json")
+    expected["document"]["original_path"] = str(folder / f"{role}.xlsx")
+    # The original T03 report predates the explicit header added in bb5c650.
+    if role == "switches":
+        controlled = {"E4", "E5", "E6"}
+        for block in expected["source_blocks"]:
+            if block["locator"]["cells"][0] in controlled:
+                assert "blank_inapplicable_if_false" not in block["formatting"]
+                block["formatting"]["blank_inapplicable_if_false"] = "Indicator fitted"
+                controlled.remove(block["locator"]["cells"][0])
+        assert not controlled
+    # JSON equality keeps native false distinct from integer zero.
+    assert canonical_json(parse_value_sample(role)) == canonical_json(expected)
 
 
 def test_unknown_header_blocks_completeness(tmp_path):

@@ -60,8 +60,8 @@ def review_issue(issue: Issue, inputs: KnowledgeInputs, library_issues: set[str]
         message = "无法确认原文内容。请核对功能库中对应位置的结构、修订和完整性。"
     elif issue.code == "PARSE_INCOMPLETE":
         message = (
-            "请核对表头、公式和错误值，检查重复坐标、冲突值、隐藏行列、行高列宽、"
-            "删除线和显示格式。对照原件核实文字和零值是否完整可见，再重新导入。"
+            "请核对表头、公式、日期和错误值。检查重复坐标、冲突值、合并单元格、隐藏行列、"
+            "行高列宽、删除线和显示格式。对照原件核实文字和零值是否完整可见，再重新导入。"
         )
     return dict(
         code=issue.code,
