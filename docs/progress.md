@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Review EG-01 H01–04 independently. Correct EG-06 W27–28 and recheck before the joint gate. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Review EG-06 W27–28 independently. Correct EG-01 I01–04 before the joint gate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -1922,6 +1922,124 @@ H01–04 FIXED_AND_VERIFIED locally. Independent review pending.
 
 Next re-review the full EG-01 changes and complete EG-06 W27–28
 before the joint prerequisite gate.
+
+### EG-06 W27–28 · Native tables and link colors
+
+2026-12-16. The [independent review](reviews/findings.md#eg-06--native-table-and-link-visibility-on-757c75e)
+of `8935b72..757c75e` confirmed two ways to approve or release
+unreadable cells. The reviewer reported 286 passes, including reruns
+with a disposable database and Chrome, and a 120 by 16 synthetic
+sheet. Four table and two hyperlink probes failed the intended
+visibility checks. The corresponding controls passed. I checked the
+rendered examples and the native cell values.
+
+A separate author worked in a disposable archive on W27. I reviewed
+the table reader, its integration at both entry points and the tests,
+then combined these changes with W28, affected range diagnostics and
+the service and browser checks. The joint changes preserve both table
+parts and link references for each sheet. A five-case Calc control
+distinguished a named style from a default and stripe flags alone.
+The table or hyperlink now has a specific remedy on the knowledge
+page, checked on wide and mobile screenshots. The controls used
+synthetic workbooks, a private office profile and isolated test schemas.
+
+```sh
+cd "$work/eg06-table-author"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider --basetemp="$PWD/temp-check" -q --tb=short tests/integration/test_native_tables.py
+$p -B -m pytest -p no:cacheprovider --basetemp="$PWD/temp-check" -q --tb=short tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_strings.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/integration/test_authoring_cells.py -k 'not test_native_authority_rechecked_on_web_release'
+cd $work/w9-display
+soffice -env:UserInstallation=file://$PWD/office --headless --convert-to pdf --outdir . workbook.xlsx && pdftoppm -singlefile -r 92 -scale-to 910 -png workbook.pdf table-view && ls -lh table-view.png
+cd "$work/eg06-w28-dev"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_link_colors.py -k 'not signature and not publish'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_tables.py \
+  tests/integration/test_native_link_colors.py \
+  tests/browser/test_knowledge_diagnostics.py -k 'table_fill_can or styled_table'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_tables.py \
+  tests/integration/test_native_link_colors.py -k 'not signature and not publish'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_link_colors.py -k 'link_ink_follows or visited_ink'
+cd $work/eg06-w28-dev && export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_UI_EVIDENCE_DIR="$work/w9-ui"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_link_colors.py \
+  tests/browser/test_knowledge_diagnostics.py -k 'signature_requires_a_legible or publish_checks_the_review or hyperlink_ink or styled_table'
+cd $work/eg06-w28-dev && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v8-v9.py
+cd $work/eg06-w28-dev && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v8-v9-knowledge.py
+```
+
+The author reported 20 failing cases and two controls before repair,
+then 53 passes plus 372 regression passes with five deselected,
+one expected failure and 14 warnings. My initial link checks had
+11 failures and six passes, then 17 passes. Before combining the
+fixes, four of seven table checks failed. After combining them
+70 reader tests and four link-state checks passed. One service
+fixture reused a filename before upload. Uploading the first version
+before editing it fixed that control. All 12 service and UI checks
+then passed. Seven order and eight knowledge upgrade runs on the
+same database across v8 and v9 retained old receipts, caught stale
+work and distinguished clean, linked and styled replacements.
+
+In the linked application checkout with the marked database and
+browser configured, I ran these checks. Each compile used a new
+local directory.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/integration/test_native_link_colors.py \
+  tests/integration/test_native_tables.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_conditional_fill.py \
+  tests/integration/test_native_precision.py \
+  tests/integration/test_date_visibility.py \
+  tests/integration/test_graphic_visibility.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_chart_roles.py \
+  tests/integration/test_native_order_policy.py \
+  tests/browser/test_knowledge_diagnostics.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_authoring_cells.py \
+  tests/integration/test_number_display.py -q --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts && uv run --offline --frozen busconfig knowledge compile --input tests/fixtures/anchors/knowledge --output $work/eg06-reference-v9 --publish && (cd $work/eg06-reference-v9 && shasum -a 256 -c snapshot.sha256) && for f in snapshot.json snapshot.sha256 issues.json; do cmp $work/eg06-reference-v9/$f docs/examples/mica-knowledge/$f || exit 1; done
+uv run --offline --frozen pytest tests/integration/test_native_order_markers.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_format.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_rules.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_demo.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_entity_linking.py \
+  tests/integration/test_native_intent.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_workbook_policy.py \
+  tests/integration/test_reader_upgrade.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_worker_versions.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/browser/test_native_profiles_ui.py -q --tb=short
+```
+
+The first focused run had 631 passes and one old version expectation.
+I reproduced it alone, transferred the missing version assertion,
+repeated the case and reran the whole group. All 632 passed in 622.06
+seconds with eight extension warnings. The regressions passed 667
+cases in 219.99 seconds with 13 warnings and 31 service and browser
+cases in 170.12 seconds. The native draft, paired cases, signed scores
+and three model captures reproduced. The new snapshot, digest and
+issues matched the example byte for byte. Lint and format checks
+passed on 283 files. W27 and W28 are FIXED_AND_VERIFIED locally.
+
+Next obtain independent cumulative review and resolve the separate
+applicability and correction findings before the joint gate.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

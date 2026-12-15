@@ -40,12 +40,13 @@ from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
 from busconfig.ingest.xlsx_formulas import FormulaCells
 from busconfig.ingest.xlsx_native import OrderMarkers
 from busconfig.ingest.xlsx_parts import worksheet_parts
+from busconfig.ingest.xlsx_tables import TABLE_REVIEW
 
 _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # A stricter intake rule changes which bytes may proceed even when the
 # extracted values for accepted documents do not change.
-PACKAGE_VERSION = "xlsx-package-v8"
+PACKAGE_VERSION = "xlsx-package-v9"
 
 
 class _UniqueProfileLoader(yaml.SafeLoader):
@@ -531,6 +532,8 @@ def _assert_row(source, sheet_name, row, observations, profile):
 
 
 def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, owners):
+    for address in markers.table_regions:
+        extracted.unsupported_region(f"{sheet.title}!{address}", TABLE_REVIEW)
     # iter_rows() materializes the bounding rectangle, including distant, unauthored cells.
     # Index the native cells once before requesting blank cells in profiled rows.
     rows = defaultdict(set)

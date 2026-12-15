@@ -130,10 +130,10 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v8` runs before worksheet
+The native package check `xlsx-package-v9` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
-styles, theme and shared strings. A relocated string table can qualify
+styles, theme, shared strings and Excel tables. A relocated string table can qualify
 if all three agree. The supported reader expects styles and theme
 at their fixed paths. A file with literal colors may omit the theme.
 A competing or relocated theme cannot authorize an import.
@@ -163,6 +163,30 @@ text. A link cannot create a missing title. Keep an ordinary linked
 blank missing. Reject overlapping link targets, links that would
 collide at a merged anchor and targets that exceed the 32,767 character
 cell limit. Keep link metadata inert.
+
+For a linked position, include both saved theme link colors and the
+navy ink observed in the offline viewer. Compare each to the base
+background and to conditional alternatives. Unresolved link colors
+need review. Check a single link on a merged cell at its anchor and
+a range link at the original addressed cells the reader uses. Keep
+the target inert even when it is an external URL.
+
+An Excel table is a separate part. Bind it to one worksheet through a
+single internal relationship. Verify the declared identities, ranges,
+headers and column counts. Reject missing or competing references and
+overlaps. Charge metadata to the worksheet limit before projecting
+ranges onto the bounded grid. A named style can change ink and paper
+even with no cell style. Treat the full table as uncertain. Without
+a named style, check separate differential formats, named cell styles
+and extensions on their affected bands or columns. A workbook default
+for new tables and stripe switches alone do not select a style.
+
+The original header and data coordinates remain available on ordinary
+order drafts, including a blank under a mapped field. Identify the
+affected region too. A knowledge row with several visibility issues may
+show its first remedy only. Correct it and check the new import.
+A strict selection read or an approval requires readable evidence.
+These checks do not apply a viewer's table theme or execute a rule.
 
 An OOXML escape of the form `_xHHHH_` with four hexadecimal digits
 can introduce different text in the reader and on the worksheet.

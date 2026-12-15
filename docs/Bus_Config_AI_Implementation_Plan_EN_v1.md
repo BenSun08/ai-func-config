@@ -459,7 +459,10 @@ display of the synthetic examples with rendered output. Retain old
 inputs, decisions and receipts.
 Check ambiguous escapes and hyperlink-only titles at intake. Exercise
 both saved conditional colors on counts, zero delays and rich text.
-Verify the original location and remedy in the review UI. Exercise v1 and mixed description
+Verify the original location and remedy in the review UI.
+Check active table styles, ordinary and visited link colors, and
+unaffected ranges through import, review, signature and knowledge
+release. Replay v8 receipts and require a new check before signing. Exercise v1 and mixed description
 scope, placeholders, corrected signal declarations and the separate
 statements in one corrected cell. Recheck changed interpreter versions
 before both partial uploads and approval. Exercise label-only ownership,

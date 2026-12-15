@@ -57,7 +57,11 @@ def _workbook_guidance(issue):
     # Read only the fixed diagnostic that follows the exact target. Neither
     # raw cell content nor exception messages belong in the response.
     reason = issue.message.removeprefix(f"{issue.resolution_target}: ").partition(". ")[0]
-    if reason.endswith("font color may obscure the value"):
+    if reason == "table style requires review":
+        action = "请移除表格样式或转换为普通区域，逐项核对表头和原始值。"
+    elif reason.startswith("hyperlink "):
+        action = "请移除超链接或调整链接和已访问链接的字体颜色，确保文字与底色有足够对比度。"
+    elif reason.endswith("font color may obscure the value"):
         action = "请调整字体颜色与底色的对比度，并检查色阶、数据条和条件格式。"
     elif reason.endswith(
         ("number format may obscure the value", "date format may change the text")

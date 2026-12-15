@@ -62,12 +62,24 @@ class WorkbookColors:
         elif "indexed" in node.attrib:
             index = int(node.get("indexed"))
             rgb = self.indexed[index] if 0 <= index < len(self.indexed) else None
+        return self._rgb(rgb, node.get("tint", 0))
+
+    @staticmethod
+    def _rgb(rgb, tint=0):
         if rgb and re.fullmatch(r"(?:[0-9a-f]{2})?[0-9a-f]{6}", rgb, re.I):
             # Excel cell colors have no alpha channel. Writers use both 00 and FF.
-            tint = float(node.get("tint", 0))
+            tint = float(tint)
             if -1 <= tint <= 1:
                 return rgb[-6:].upper(), tint
         return _UNRESOLVED_COLOR
+
+    def link_inks(self):
+        # A viewer can substitute either of the saved link inks for a cell
+        # font. Also check the dark blue seen on the local Calc rendition.
+        return (
+            ("000080", 0.0),
+            *(self._rgb(self.theme.get(slot)) for slot in ("10", "11")),
+        )
 
     def background(self, fill, *, differential=False):
         if fill is None:

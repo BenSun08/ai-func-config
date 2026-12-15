@@ -1,5 +1,21 @@
 # Implementation decisions
 
+## Earlier gate audit · Excel tables and link colors — 2026-12-16
+
+Bind the v9 workbook check to intake, work in progress and new
+signatures. A dark Excel table can supply the background behind a
+number or a header that otherwise looks readable. Stop using affected
+fields until the table's display is resolved. Named styles block
+the table conservatively even if a particular viewer renders it
+legibly. Keep the original part, range and scalar. A table without
+an applied style can still have local overrides.
+
+A link can also supply the ink. Test the saved ordinary and visited
+colors plus the offline viewer's navy against the actual backgrounds.
+This catches the observed ambiguity without opening a link or assuming
+all spreadsheet applications render alike. Unaffected originals retain
+their scalar identities. Preserve prior receipts on upgrade.
+
 ## Earlier gate audit · Terminal evidence and actionable corrections — 2026-12-16
 
 Version `order-link-v6` binds current terminal details, explicit

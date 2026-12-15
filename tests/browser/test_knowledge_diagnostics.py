@@ -43,6 +43,14 @@ def revised(kind):
             sheet = book["ConfigAttributes"]
             assert sheet["G6"].value == 0
             sheet.sheet_view.showZeros = False
+        elif kind == "styled_table":
+            from tests.integration.test_native_tables import _table
+
+            _table(book["Rules"], "A1:P2", header=True)
+        elif kind == "hyperlink_ink":
+            from tests.integration.test_native_link_colors import _mark
+
+            _mark(book["Rules"], "O2", "internal")
         elif kind == "escape":
             book["Rules"]["P2"] = "_x0020_"
         elif kind == "partial_date":
@@ -118,6 +126,8 @@ def cannot_release(site, draft, code="KNOWLEDGE_PUBLICATION_BLOCKED"):
         ("format_count", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "ConfigAttributes!G6", "舍入"),
         ("scale", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "ConfigAttributes!G6", "色阶"),
         ("partial_date", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!E2", "年月日"),
+        ("styled_table", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!A1:P2", "表格样式"),
+        ("hyperlink_ink", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "已访问链接"),
         ("tint", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
         ("format_ink", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
         ("same", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
@@ -150,6 +160,7 @@ def test_review_target_and_original_evidence(site, tab, kind, code, public_code,
         "merge",
         "zero",
         "escape",
+        "hyperlink_ink",
     }:
         assert len(issue["message"]) <= 76
         assert "表头" not in issue["message"]

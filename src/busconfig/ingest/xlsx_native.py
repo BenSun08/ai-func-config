@@ -24,12 +24,14 @@ from busconfig.ingest.xlsx_styles import (
     CellStyle,
     ConditionalStyle,
     WorkbookColors,
+    color_marker,
     differential_marker,
     display_key,
     display_marker,
     struck,
     style_markers,
 )
+from busconfig.ingest.xlsx_tables import TABLE_REVIEW, TABLE_TAGS, SheetTables, workbook_tables
 
 _NS = f"{{{SHEET_MAIN_NS}}}"
 _X14 = "{http://schemas.microsoft.com/office/spreadsheetml/2009/9/main}"
@@ -51,10 +53,11 @@ def _elements(stream, *names):
             del item.getparent()[0]
 
 
-def _sheet_items(stream, *names):
+def _sheet_items(stream, tables, *names):
     """Take every declared view into account before consuming its rows."""
     hide_zeros = seen_row = False
-    for item in _elements(stream, "sheetView", *names):
+    items = _elements(stream, "sheetView", *TABLE_TAGS, *names)
+    for item in tables.checked_items(items):
         if item.tag == _NS + "sheetView":
             if seen_row:
                 raise ValueError("worksheet view after data")
@@ -197,13 +200,15 @@ class NativeMarkers:
     shared_markers: dict[int, str]
     shared_colors: dict[int, frozenset]
     limits: ArchiveLimits
+    tables: dict[str, SheetTables]
 
     @classmethod
     def from_reader(cls, reader, limits, **kwargs):
         colors = WorkbookColors(reader.wb)
         cells, differential = _style_markers(reader, colors)
         shared, inks = _shared_markers(reader, colors)
-        return cls(reader.wb, colors, cells, differential, shared, inks, limits, **kwargs)
+        tables = workbook_tables(reader, limits)
+        return cls(reader.wb, colors, cells, differential, shared, inks, limits, tables, **kwargs)
 
     def _style(self, value):
         if value is None:
@@ -368,6 +373,20 @@ class SheetStyles:
         if self.budget < 0:
             raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", self.markers.limits)
 
+    def linked(self, positions):
+        """Keep targets inert. Check both the original and conditional backgrounds."""
+        inks = self.markers.colors.link_inks()
+        for position in positions:
+            if position not in self.cells:
+                continue
+            self._charge(len(inks))
+            index, _ = self.cells[position]
+            style = self.markers.style_markers[index]
+            if color_marker(inks, style.background):
+                yield position, f"hyperlink {COLOR}"
+            # Conditional rules can replace the background at this location.
+            self.rich[position] = (*self.rich.get(position, ()), *inks)
+
     def obscured(self):
         if not self.ranges:
             return
@@ -402,6 +421,29 @@ class OrderSheet:
     hidden_columns: set[int] = field(default_factory=set)
     marked: dict[tuple[int, int], str] = field(default_factory=dict)
     literal_a1: str | None = None
+    table_regions: tuple[str, ...] = ()
+
+    def mark_tables(self, tables, rows, columns, styles):
+        if not tables.regions:
+            return
+        # The source grid includes a missing value under a mapped header.
+        # Clip both dimensions before visiting any cells, including blanks.
+        rows, columns = sorted(rows), sorted(columns)
+        affected = []
+        for area, address in tables.regions:
+            top, end = bisect_left(rows, area.min_row), bisect_right(rows, area.max_row)
+            left, stop = bisect_left(columns, area.min_col), bisect_right(columns, area.max_col)
+            if top == end or left == stop:
+                continue
+            styles._charge((end - top) * (stop - left))
+            affected.append(address)
+            reason = f"{TABLE_REVIEW} at {address}"
+            selected = columns[left:stop]
+            for row in rows[top:end]:
+                for col in selected:
+                    previous = self.marked.get((row, col))
+                    self.marked[row, col] = f"{previous}, {reason}" if previous else reason
+        self.table_regions = tuple(affected)
 
     def _conditions(self, regions, rows, columns, marker):
         # Sweep the union on the sparse source grid already bounded by preflight.
@@ -472,6 +514,7 @@ def _check_links(sheet, links, merged, literal_a1):
             if anchor in seen or (anchor == (1, 1) and not literal_a1):
                 raise ValueError("ambiguous hyperlink value")
             seen.add(anchor)
+    return seen
 
 
 def _literal_text(cell, shared):
@@ -565,17 +608,25 @@ class OrderMarkers(NativeMarkers):
     def inspect(self, sheet, *, require_visible):
         result = OrderSheet()
         styles = SheetStyles(self)
+        tables = self.tables[sheet.title]
         occupied, overrides, merged = set(), set(), {}
         links = []
         explicit_widths, marked_columns, marked_rows = set(), {}, {}
         default_rows = default_columns = False
         defaults_seen = False
         regions = {}
-        range_count = 0
+        range_count = len(tables.regions)
         previous = 0
         with sheet._get_source() as stream:
             for item, hide_zeros in _sheet_items(
-                stream, "sheetFormatPr", "col", "row", "mergeCell", "hyperlinks", *_CONDITIONS
+                stream,
+                tables,
+                "sheetFormatPr",
+                "col",
+                "row",
+                "mergeCell",
+                "hyperlinks",
+                *_CONDITIONS,
             ):
                 if item.tag == _NS + "sheetFormatPr":
                     if defaults_seen:
@@ -639,7 +690,9 @@ class OrderMarkers(NativeMarkers):
                             styles.ranges.append((left, top, right, bottom, address, marker))
                         else:
                             regions.setdefault(marker, []).append((left, top, right, bottom))
-        _check_links(sheet, links, merged, result.literal_a1)
+        linked = _check_links(sheet, links, merged, result.literal_a1)
+        for position, reason in styles.linked(linked):
+            result.marked.setdefault(position, reason)
         for position, _, reason in styles.obscured():
             result.marked[position] = f"conditional {reason}"
         rows = {r for r, _ in occupied}
@@ -659,6 +712,7 @@ class OrderMarkers(NativeMarkers):
                             result.marked[(row, col)] = f"inherited {marker}"
         for marker, areas in regions.items():
             result._conditions(areas, rows, columns, marker)
+        result.mark_tables(tables, rows, columns, styles)
         if require_visible and (
             sheet.sheet_state != "visible"
             or result.hidden_rows & rows

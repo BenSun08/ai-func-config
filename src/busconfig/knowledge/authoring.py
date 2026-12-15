@@ -23,8 +23,9 @@ from busconfig.ingest.xlsx_native import (
     _hidden_zero,
     _sheet_items,
 )
-from busconfig.ingest.xlsx_parser import _complete_date, check_worksheet_work
+from busconfig.ingest.xlsx_parser import _complete_date, _decode_errors, check_worksheet_work
 from busconfig.ingest.xlsx_styles import ConditionalStyle
+from busconfig.ingest.xlsx_tables import TABLE_REVIEW
 
 
 @dataclass
@@ -52,14 +53,20 @@ class AuthoringBook(NativeMarkers):
         """Check native coordinates and visibility before accepting decoded values."""
         if sheet.sheet_state != "visible":
             return [], {1: (sheet.title, "hidden worksheet")}
-        rows, regions = [], []
+        rows, links = [], set()
+        tables = self.tables[sheet.title]
+        regions = [
+            (area.min_row, area.max_row, address, TABLE_REVIEW)
+            for area, address in tables.regions
+            if area.min_col <= width
+        ]
         styles = SheetStyles(self)
         problems = {}
         seen = set()
         zero_width = False
         explicit_widths = set()
         number = 0
-        with sheet._get_source() as stream:
+        with _decode_errors(self.limits, sheet._worksheet_path), sheet._get_source() as stream:
             # Use the same scalar decoder as read_only. Its row iterator silently
             # drops repeated coordinates, and its extension reader discards x14.
             parser = WorkSheetParser(
@@ -70,7 +77,14 @@ class AuthoringBook(NativeMarkers):
                 timedelta_formats=self.workbook._timedelta_formats,
             )
             for item, hide_zeros in _sheet_items(
-                stream, "sheetFormatPr", "col", "row", "mergeCell", *_CONDITIONS
+                stream,
+                tables,
+                "sheetFormatPr",
+                "col",
+                "row",
+                "mergeCell",
+                "hyperlink",
+                *_CONDITIONS,
             ):
                 if item.tag == _NS + "sheetFormatPr":
                     default_width = _dimension(item.get("defaultColWidth", 1))
@@ -108,6 +122,14 @@ class AuthoringBook(NativeMarkers):
                         if len(regions) + len(styles.ranges) >= self.limits.max_worksheet_cells:
                             raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", self.limits)
                         regions.append((region.min_row, region.max_row, address, "merged cells"))
+                elif item.tag == _NS + "hyperlink":
+                    # The archive preflight has charged every position. Never
+                    # inspect a link target to determine the content of a cell.
+                    address = item.get("ref")
+                    if not address:
+                        problems.setdefault(1, ("", "invalid hyperlink range"))
+                    else:
+                        links.update(CellRange(address).cells)
                 elif item.tag in _CONDITIONS:
                     self._conditional_ranges(item, width, regions, problems, styles)
                 else:
@@ -125,6 +147,8 @@ class AuthoringBook(NativeMarkers):
                         rows.append((number, values, unsafe))
                         if marker:
                             problems.setdefault(number, marker)
+        for (r, c), reason in styles.linked(links):
+            problems.setdefault(r, (f"{get_column_letter(c)}{r}", reason))
         for (r, _), address, reason in styles.obscured():
             problems.setdefault(r, (address, f"conditional {reason}"))
         if zero_width:
@@ -217,5 +241,7 @@ def authoring_book(source: SourceDocument):
     check_worksheet_work(data, limits, dense_rows=True)
     reader = ExcelReader(BytesIO(data), read_only=True, data_only=False, keep_links=False)
     with reader.archive:
-        reader.read()
-        yield AuthoringBook.from_reader(reader, limits, document_id=source.document_id)
+        with _decode_errors(limits):
+            reader.read()
+            book = AuthoringBook.from_reader(reader, limits, document_id=source.document_id)
+        yield book

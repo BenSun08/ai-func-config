@@ -293,6 +293,20 @@ release with the reviewed application. Locations refer to `src/busconfig`.
 See [the workbook verification record](../progress.md#eg-06-w2326--verify-original-text-and-conditional-colors).
 Require a fresh full reader review before integration.
 
+### EG-06 · Native table and link visibility on 757c75e
+
+The independent `8935b72..757c75e` review requested two changes.
+Both reached real signing or knowledge publication on the reviewed
+version. The reviewer used synthetic workbooks and a local viewer.
+
+| ID | Observed condition and impact | Correction and regression |
+| --- | --- | --- |
+| W27 P1 | `ingest/xlsx_native.py:336–364,577–579` and `knowledge/authoring.py:72–74` missed a dark table behind F3 and F4 on switches, and G1 and G6 in ConfigAttributes. A conditional count and a zero delay disappeared from view. | Bind and validate native table parts and mark affected regions. Keep cell locations and raw values, reject a strict read, and show a remedy at the exact knowledge table. Check unstyled and unrelated ranges in `test_native_tables.py`. |
+| W28 P1 | `ingest/xlsx_native.py:450–474,620–644` and `ingest/xlsx_styles.py:37–46,443–447` treated white text on navy as legible. A hyperlink replaced its color, hiding roof in logic D4 and CONFIRMED in Rules O2. | Check theme ink for both link states and the observed navy, including conditional overlays, redirected anchors and ranges. Exercise the service and preserved originals in `test_native_link_colors.py`. |
+
+See [the author checks](../progress.md#eg-06-w2728--native-tables-and-link-colors).
+Review the full change again before integration.
+
 ### EG-06 · Visibility, worksheet inventory and native formulas
 
 Independent inspection of `8935b72..02c58ab` found new defects before
