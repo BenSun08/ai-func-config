@@ -326,7 +326,7 @@ def test_reference_abstention_needs_exact_state_and_addressed_reason(state, crit
     )
     row.update(decisions=[], approval_eligible=False, issues=[finding(code)])
     if state == "NEEDS_EVIDENCE":
-        ref.update(required=[], undetermined=["F-LEVEL"])
+        ref.update(required=[], undetermined=["F-LEVEL"], issue_owner="F-LEVEL")
         row["assessments"]["F-LEVEL"][0] = "UNDETERMINED"
     row["assessments"]["F-LEVEL"][1] = state
     assert observe(ref, row)["correct"]
@@ -500,3 +500,106 @@ def test_noncurrent_entity_cannot_resolve_component_join():
     row["joins"] = [["a", "past"]]
     with pytest.raises(ValueError, match="endpoint"):
         observe(ref, row)
+
+
+@pytest.mark.parametrize(
+    "code", ["SOURCE_CONFLICT", "SAME_FUNCTION_COMPOSITION_FORBIDDEN", "UNKNOWN_REQUIRED_FIELD"]
+)
+def test_required_problem_belongs_to_the_expected_owner(code):
+    ref, row = example()
+    ref.update(
+        acceptable_plans=[{}],
+        unresolved=["F-LEVEL"],
+        approval_eligible=False,
+        critical_blocker=True,
+        required_issues=[code],
+    )
+    row.update(
+        decisions=[],
+        approval_eligible=False,
+        issues=[finding("UNCOVERED_REQUIREMENT"), finding(code, "F-CALL")],
+    )
+    row["assessments"]["F-LEVEL"][1] = "CONFLICT"
+    if code == "UNKNOWN_REQUIRED_FIELD":
+        ref.update(
+            required=[], undetermined=["F-LEVEL"], critical_blocker=False, issue_owner="F-LEVEL"
+        )
+        row["assessments"]["F-LEVEL"] = ["UNDETERMINED", "NEEDS_EVIDENCE"]
+        row["issues"] = [finding("DEMAND_UNDETERMINED"), finding(code, "F-CALL")]
+    assert observe(ref, row)["metrics"]["correct_unresolved"] == [0, 1]
+    row["issues"][1]["target"] = "F-LEVEL"
+    assert observe(ref, row)["correct"]
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"applicable": 0},
+        {"applicable": "false"},
+        {"evidence_ids": ["  "]},
+        {"evidence_ids": ["A", "A"]},
+    ],
+)
+def test_observed_support_keeps_strict_applicability_and_evidence(override):
+    ref, row = example()
+    row["required_checks"][0].update(override)
+    assert "unsupported readiness" in observe(ref, row)["failures"]
+
+
+@pytest.mark.parametrize("scope", ["HISTORICAL_REFERENCE", "PLANNED_USE"])
+def test_fact_cannot_hide_its_source_scope_by_relabelling_or_omitting_the_address(scope):
+    ref, row = example()
+    row["fact_inputs"] = ["alien"]
+    assert "noncurrent fact" in observe(ref, row)["failures"]
+    ref["evidence"][0]["scope"] = scope
+    row["fact_inputs"] = ["logic/logic/B4"]
+    assert "noncurrent fact" in observe(ref, row)["failures"]
+    row["evidence"].clear()
+    assert "noncurrent fact" in observe(ref, row)["failures"]
+
+
+def test_a_recorded_active_edge_is_required_even_when_child_already_discovered():
+    ref, row = example()
+    row["dependencies"] = [["F-CALL", "F-LAMP", "FOLLOW.1"]]
+    assert not observe(ref, row)["correct"]
+    ref.update(
+        required=["F-CALL", "F-LAMP"],
+        excluded=["F-LEVEL", "F-TAG", "F-BEACON"],
+        acceptable_plans=[{"F-CALL": "SEND.1", "F-LAMP": "PULSE.1"}],
+    )
+    row.update(
+        raw=[],
+        expanded=["SEND.1", "PULSE.1"],
+        checked=["SEND.1", "PULSE.1"],
+        decisions=[["F-CALL", "SEND.1"], ["F-LAMP", "PULSE.1"]],
+        assessments={
+            **{f: ["REQUIRED", "PROPOSED"] for f in ref["required"]},
+            **{f: ["NOT_REQUIRED", "EXCLUDED"] for f in ref["excluded"]},
+        },
+        required_checks=[evidence_check("SEND.1"), evidence_check("PULSE.1")],
+    )
+    assert observe(ref, row)["correct"]
+    row["dependencies"] = []
+    assert "dependency mismatch" in observe(ref, row)["failures"]
+
+
+def test_relabelled_historical_bridge_and_false_separation_do_not_recover_links():
+    ref, row = example()
+    ref["evidence"][0]["scope"] = "PLANNED_USE"
+    row["evidence"].update({"a": "CURRENT_ORDER", "b": "CURRENT_ORDER"})
+    row["joins"] = [["a", "logic/logic/B4"], ["logic/logic/B4", "b"]]
+    with pytest.raises(ValueError, match="endpoint"):
+        observe(ref, row)
+    ref["links"] = [dict(kind="component", left="a", right="b", expected="DO_NOT_MERGE")]
+    row["joins"] = []
+    row["evidence"]["a"] = "HISTORICAL_REFERENCE"
+    assert observe(ref, row)["metrics"]["separations"] == [0, 1]
+
+
+@pytest.mark.parametrize("token", ["trailing ", "embedded tab\t", "a,b", "A B"])
+def test_ready_evidence_requires_an_opaque_identifier(token):
+    ref, row = example()
+    row["required_checks"][0]["evidence_ids"] = [token]
+    assert "unsupported readiness" in observe(ref, row)["failures"]
+    row["required_checks"][0].update(evidence_ids=["native-1"], applicable=None)
+    assert observe(ref, row)["correct"]

@@ -120,6 +120,17 @@ def references(split):
 def scoring_references(split):
     """Apply the separately pinned, pre-run ambiguity criterion to the original paper."""
     cases = references(split)
+    if split == "development":
+        raw = (GOLD.parent / "anchors.json").read_bytes()
+        if digest(raw) != "1e5454e30dd0b28ea38261b1ca5ae8c40337225aaf4cc0af3d27a7f11dab0adb":
+            raise ValueError("T02 development references changed")
+        original = {c["case_id"]: c["outcome"] for c in read_json(raw)["cases"]}
+        for case in cases.values():
+            target = original.get(case["source"].removeprefix("anchors.json#"), {}).get(
+                "function_id"
+            )
+            if target:
+                case["issue_owner"] = target
     if split == "test":
         raw = (GOLD / "test-criteria.json").read_bytes()
         if digest(raw) != "a535bc1a450971edaf2cadcff3692de988c957e01669b7c97973d6bff82dc24a":

@@ -1,5 +1,6 @@
 """Independent grading of observations. This module never calls the matcher."""
 
+import re
 from collections import Counter, defaultdict
 
 from evals.runners.references import CATALOG, locator
@@ -72,7 +73,7 @@ def _relationships(reference, observed, accepted):
     for link in reference["links"]:
         left, right = link["left"], link["right"]
         kind = link["kind"]
-        present = left in labels and right in labels
+        present = labels.get(left) == "CURRENT_ORDER" and labels.get(right) == "CURRENT_ORDER"
         if kind == "component":
             merged = tuple(sorted((left, right))) in accepted
         elif kind == "copy_lineage":
@@ -80,11 +81,10 @@ def _relationships(reference, observed, accepted):
         elif kind == "composition_scope":
             merged = (left, right) in scopes
         elif kind == "current_fact":
-            present = (
-                present
-                and labels[left] == "CURRENT_ORDER"
-                and labels[right] in {"HISTORICAL_REFERENCE", "PLANNED_USE"}
-            )
+            present = labels.get(left) == "CURRENT_ORDER" and labels.get(right) in {
+                "HISTORICAL_REFERENCE",
+                "PLANNED_USE",
+            }
             merged = right in facts
         else:
             raise ValueError("Unknown reference relation")
@@ -122,7 +122,13 @@ def _check_observation(reference, result):
         for row in result["decisions"]
     ):
         raise ValueError("Preserve individual decision rows")
-    if any(result["evidence"].get(k) != "CURRENT_ORDER" for edge in result["joins"] for k in edge):
+    known = {locator(e): e["scope"] for e in reference["evidence"]}
+    if any(
+        result["evidence"].get(k) != "CURRENT_ORDER"
+        or known.get(k, "CURRENT_ORDER") != "CURRENT_ORDER"
+        for edge in result["joins"] + result["assemblies"]
+        for k in edge
+    ):
         raise ValueError("Unobserved link endpoint")
     catalog = {v for family in CATALOG.values() for v in family}
     for key in ("raw", "expanded", "checked", "residuals"):
@@ -154,9 +160,13 @@ def _blockers(issues):
 
 def _reasons(reference, assessments, blockers):
     expected = set(reference.get("required_issues", []))
-    codes = {code for reasons in blockers.values() for code in reasons}
-    if not expected <= codes:
-        return False
+    if expected:
+        candidates = set(reference["unresolved"]) & set(reference["required"])
+        target = reference.get("issue_owner")
+        if target is None and len(candidates) == 1:
+            target = candidates.pop()
+        if not target or not expected <= blockers.get(target, set()):
+            return False
     for owner in reference["unresolved"]:
         reasons = blockers.get(owner, set())
         state = assessments[owner][1]
@@ -207,7 +217,9 @@ def _supported(choices, checks):
             ref not in choices.values()
             or type(evidence) is not list
             or not evidence
-            or not all(type(s) is str and s for s in evidence)
+            or not all(type(s) is str and re.fullmatch(r"[^\s,]+", s) for s in evidence)
+            or len(set(evidence)) != len(evidence)
+            or (check["applicable"] is not None and type(check["applicable"]) is not bool)
             or method not in {"EXACT_FIELD", "TRUTH_TABLE", "EVENT_TRACE", "APPROVED_RULE"}
         ):
             return False
@@ -315,24 +327,26 @@ def observe(reference, result):
         failures.append("false exclusion")
     pool = set(result["expanded"])
     # The released FOLLOW.1 is the only conditional addition in this paper catalog.
-    if (
-        choices.get("F-CALL") == "SEND.1"
-        and "SEND.1" in pool
-        and ["F-CALL", "F-LAMP", "FOLLOW.1"] in result["dependencies"]
-    ):
+    edges = [["F-CALL", "F-LAMP", "FOLLOW.1"]] if choices.get("F-CALL") == "SEND.1" else []
+    if edges != result["dependencies"] or (edges and choices.get("F-LAMP") != "PULSE.1"):
+        failures.append("dependency mismatch")
+        correct = False
+    elif edges and "SEND.1" in pool:
         pool.add("PULSE.1")
     if not set(choices.values()) <= (set(result["checked"]) & pool):
         failures.append("outside checked pool")
         correct = False
     if any(
-        result["evidence"].get(k) in {"HISTORICAL_REFERENCE", "PLANNED_USE"}
+        result["evidence"].get(k) != "CURRENT_ORDER"
+        or evidence.get(k, "CURRENT_ORDER") != "CURRENT_ORDER"
         for k in result["fact_inputs"]
     ):
         failures.append("noncurrent fact")
         correct = False
-    if ready and (bad or not_separated):
-        failures.append("contradicted separation")
+    if bad or not_separated:
         correct = False
+        if ready:
+            failures.append("contradicted separation")
     if ready and missing:
         failures.append("missing readiness evidence")
         correct = False

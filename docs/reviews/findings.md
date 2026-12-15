@@ -1239,3 +1239,22 @@ validation or test matching was used.
 
 The fixes have focused regressions. Independent recheck of the updated
 grader is pending before freezing the experimental controls.
+
+### T15.1 · Grader recheck at 4073477
+
+The independent reviewer reran 41 focused and 102 overlapping local
+nodes. All original counterexamples were closed. Fourteen hand-constructed
+positive records passed. These are evaluator controls only. A03
+(121 row sequences), A06 (inventory) and A08 (two tail controls) are
+FIXED_AND_VERIFIED. The broader probes found four further problems.
+
+| Finding | New probe and evidence at 4073477 | Correction and regression |
+| --- | --- | --- |
+| A01b P2 | `judge.py:155–197` lent a required diagnostic from another function to M34, M35 or E19. | Resolve the owner from the pinned T02 outcome or the single open required function. Move each mandatory code away and back. |
+| A02b P2 | `judge.py:200–219` accepted numeric or string applicability and empty or repeated evidence in a mandatory pass. | Check strict Boolean or null and distinct identifiers without commas or space. Explicit null control remains legal. |
+| A04b P2 | `judge.py:316–326` missed absent FOLLOW.1 for M40 with PULSE already retrieved and stale edges after M42 replacement. | Verify active edges independently of raw coverage. Include STORE, complete exclusion and an already retrieved receiver. |
+| A05b/A07b P1 | `judge.py:63–99,125–126,327–335` let a relabelled historical or planned source join two current subjects or justify a current fact. A removed or invented source could supply a fact. | Require observed current addresses and compare known paper scopes. Preserve unmatched genuine endpoints. Exercise both scopes, missing IDs, a transitive bridge and a noncurrent separation. |
+
+Await recheck on the fixed commit. The unchanged T02 reference used for
+diagnostic ownership is separately pinned. No changes to native files
+or expected outcomes.

@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.1 A01–A08 repaired in branch, recheck pending. T15.2 development only. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | T15.1 extended review probes repaired and retested. T15.2 development only pending recheck. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -2951,6 +2951,26 @@ Repeated `python -m evals.runners.mandatory --output <new-path>` with
 the local test database and real Chromium. 127 passed in 118.75 s.
 `cmp` matched the committed receipt. Request isolated recheck on this
 commit while implementing T15.2 with development data only.
+
+### 2026-12-15 · T15.1 · scope and active dependency recheck
+
+Independent recheck of `4073477` closed all original examples and
+identified additional A01b, A02b, A04b and A05b/A07b cases. See
+[the probes](reviews/findings.md#t151--grader-recheck-at-4073477).
+Ran focused `pytest tests/acceptance/test_release_gates.py -q --tb=short`
+with the new subsets. Nine, two and four failed before their fixes.
+47 passed after owner, applicability, dependency and native endpoint
+repairs. 51 passed in 6.29 s after the identifier validation.
+Reran the reviewer's `recheck_boundaries.py` and `recheck_more.py`
+against the working changes. All 14 handmade development controls
+retained full credit. Incorrect target codes lost abstention credit,
+false support, stale edges and noncurrent facts failed the gate and
+the relabelled bridge raised the expected endpoint error.
+Final rerun after the strict identifier change passed the 51 focused
+checks. The original 127 mandatory nodes still passed (118.83 s)
+and `cmp` again reproduced the receipt. The isolated T15.2 knowledge
+fixtures and a red development capture test are deliberately outside
+this repair commit. Next recheck and continue development observations.
 
 ## Historical record through T07 implementation
 
