@@ -21,7 +21,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
-| M3 | T13 application after T10–T12 | VERIFIED | All 52 findings addressed. Cumulative and UI approvals. Local integration pending. |
+| M3 | T13 application after T10–T12 | VERIFIED | 288816f integrated. S08 cold lint correction verified, local integration pending. |
 | M3 | T14 export after T11–T13 | TODO | T14.1 five sheets |
 | M4 | T15 evaluation after application and T02 | TODO | T15.1 independent frozen cases |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
@@ -2115,6 +2115,32 @@ and documentation. No remote CI was invoked.
 Local main is still `fac20a2`. Next integrate locally, run the
 application migration twice, then repeat the workflow, authorization,
 review and export-request checks on main before beginning T14.
+
+### T13 · Integration at 288816f and clean checkout correction
+
+Fast-forwarded `codex/t13-durable-review-app` from `fac20a2` to
+`288816f` on local main. Ran the following on the integrated tree.
+
+```bash
+uv run --offline --frozen busconfig db migrate
+uv run --offline --frozen busconfig db migrate
+uv run --offline --frozen pytest tests/integration/test_workflow_api.py tests/integration/test_auth.py tests/integration/test_export_api.py tests/integration/test_legacy_context.py tests/browser/test_review_flow.py tests/browser/test_receipt_recovery.py tests/browser/test_receipt_guidance.py -q --tb=short
+```
+
+The isolated application database applied 004, 005 and 006. The immediate
+repeat reported 001–006 current. The combined tests passed (63
+in 321.98s). The independently verified T13 scope ends at a pinned
+export request and authorized access to ready files.
+
+S08 surfaced during integration. `ruff check .` returned I001 on the
+owner-only setup test. Reproduced in a fresh Git archive using
+`ruff check --no-cache tests/unit/test_local_access.py`. Moved one
+import into its local group on `codex/fix-t13-clean-lint`. Added
+`--no-cache` to the verification script to protect clean checkouts.
+Inspected the test-only import change against the isolated fix.
+`pytest tests/unit/test_local_access.py -q` passed (1), both Ruff
+checks, format, diff check and `bash -n scripts/verify.sh` passed.
+Next integrate the verification correction, recheck main and start T14.
 
 ## Historical record through T07 implementation
 

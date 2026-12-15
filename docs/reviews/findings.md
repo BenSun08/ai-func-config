@@ -883,3 +883,14 @@ in T13.1. No blocking finding remains in this scope. Local integration
 is approved for workflow and review, including the export request,
 status and download boundary. File creation, publication and workbook
 acceptance remain T14 work.
+
+## T13 · S08 · Clean checkout verification
+
+**P3 confirmed · FIXED_AND_VERIFIED.** On main at `288816f` and a
+separate Git archive, `ruff check --no-cache .` raised I001 at
+`tests/unit/test_local_access.py:3`. Local import classification
+differed from the earlier cached feature check. A fresh verification
+could stop before running tests. Moved the setup helper import beside
+the other local package, rechecked the single test, both cached
+and uncached lint, formatting and script syntax. Use uncached Ruff
+in `scripts/verify.sh`. No change to setup or application behavior.

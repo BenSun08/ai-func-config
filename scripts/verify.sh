@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 export BUSCONFIG_MODEL_MODE=disabled
 run_locked() { uv run --frozen "$@"; }
 printf '%s\n' 'Checking lint and formatting'
-run_locked ruff check .
+run_locked ruff check --no-cache .
 run_locked ruff format --check src synthetic evals tests scripts
 printf '%s\n' 'Running unit tests'
 run_locked pytest tests/unit -q

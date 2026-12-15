@@ -3,9 +3,9 @@
 import stat
 
 import pytest
-from scripts.local_access import create
 
 from busconfig.api.auth import Accounts
+from scripts.local_access import create
 
 
 def test_owner_only_credential_setup(tmp_path, monkeypatch, capsys):
