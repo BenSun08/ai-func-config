@@ -34,8 +34,13 @@ NATIVE_FIELDS = frozenset(
     }
 )
 LABEL_FIELDS = ("Item", "Device", "Component")
-LINK_POLICY = "order-link-v5"
-V4_OR_LATER = frozenset({"order-link-v4", LINK_POLICY})
+LINK_POLICY = "order-link-v6"
+V6_OR_LATER = frozenset({LINK_POLICY})
+V5_OR_LATER = V6_OR_LATER | {"order-link-v5"}
+V4_OR_LATER = V5_OR_LATER | {"order-link-v4"}
+TERMINAL_PROPERTIES = frozenset(
+    {"controller", "connector", "pin", "hardware_revision", "port_role", "direction", "bindings"}
+)
 SIGNAL_PROPERTIES = frozenset({"network", "frame_format", "signal", "decoding", "communication_id"})
 
 
@@ -157,20 +162,48 @@ def _unassigned_observations(order, registry):
     return bool(pending)
 
 
+def _competing_scalars(order):
+    """Identify old Mica rows with two answers to the same native field."""
+    from busconfig.domain.reviews import MISSING_MICA
+
+    seen = {}
+    for a in order.assertions:
+        if (
+            a.statement_scope == "CURRENT_ORDER"
+            and a.property in MISSING_MICA
+            and a.value_state == "KNOWN"
+        ):
+            digest = canonical_hash(a.value)
+            if seen.setdefault(a.property, digest) != digest:
+                return True
+    return False
+
+
 def link_policy(order, registry=None):
     """Only change receipts whose interpretation uses the new engineering rules."""
-    if sum(r.behavior is not None and r.behavior.reset is not None for r in order.requirements) > 1:
+    actions = [r.behavior for r in order.requirements if r.behavior]
+    if (
+        len({a.output for a in actions}) < len(actions)
+        or sum(a.reset is not None for a in actions) > 1
+    ):
         return LINK_POLICY
     if order.context and order.context.language_profile == "mica-v1":
         if any(d.layout_profile == f"mica-{d.role}-v2" for d in order.source_documents):
             return LINK_POLICY
         if (
             _scoped_descriptions(order)
+            or _competing_scalars(order)
             or _placeholder_claim(order)
             or _unassigned_observations(order, registry)
             or any(c.function_id for c in order.clauses if c.kind == "DEMAND")
             or any(
-                a.property == "connection_mode" or a.property in SIGNAL_PROPERTIES
+                a.property == "connection_mode"
+                or a.property in SIGNAL_PROPERTIES
+                or a.property in TERMINAL_PROPERTIES
+                or (
+                    a.property == "call_interface"
+                    and (a.raw_text or "").startswith(("SET ", "设置 "))
+                )
                 for a in order.assertions
             )
         ):

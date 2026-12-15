@@ -1,5 +1,24 @@
 # Implementation decisions
 
+## Earlier gate audit · Terminal evidence and actionable corrections — 2026-12-16
+
+Version `order-link-v6` binds current terminal details, explicit
+interface statements and structured bindings to the same exclusion
+check as a pin connection. A review cannot make the current wiring
+disappear. Signed negatives and human exclusions need this check.
+
+For a disputed scalar, group the same device's original statements
+at their typed property only if their values and cell references
+match its projections. A blank mechanism or connection can join the
+same question with no vote. Preserve the original assertions for
+replay. The answer still needs the missing slot as evidence.
+
+For conflicting actions on one output, first establish a reachable
+trigger. A shared spelling alone cannot prove one. Use the bounded
+condition comparison and leave cited domains to the whole-order
+validator, which has the complete source ledger. Preserve earlier
+answers and signatures with their original version.
+
 ## Earlier gate audit · Original text and conditional colors — 2026-12-16
 
 Use `xlsx-package-v8` at intake and before new approvals. A viewer

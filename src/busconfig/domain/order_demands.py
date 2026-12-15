@@ -3,6 +3,7 @@
 from collections import defaultdict
 from dataclasses import dataclass
 
+from busconfig.domain.condition_overlap import MAX_SOURCE_PAIRS, compare_conditions
 from busconfig.domain.contracts import (
     DemandEvidence,
     FunctionAssessment,
@@ -11,9 +12,11 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.order_sources import (
     LABEL_FIELDS,
-    LINK_POLICY,
     SIGNAL_PROPERTIES,
+    TERMINAL_PROPERTIES,
     V4_OR_LATER,
+    V5_OR_LATER,
+    V6_OR_LATER,
     issue,
 )
 from busconfig.domain.serialization import canonical_json
@@ -48,6 +51,7 @@ def _behavior_conflicts(order, canonical, issues):
             actions[subject, _predicate_key(behavior.condition), behavior.output].append(
                 (clause, behavior)
             )
+    remaining = MAX_SOURCE_PAIRS
     for (subject, _, output), records in actions.items():
         values = {canonical_json(b.value) for _, b in records}
         delays = {b.delay_ms for _, b in records if b.delay_ms is not None}
@@ -60,6 +64,17 @@ def _behavior_conflicts(order, canonical, issues):
         )
         polarities = {b.polarity for _, b in records if b.polarity is not None}
         if max(len(values), len(delays), len(resets), len(polarities)) > 1:
+            if order.context.link_policy in V6_OR_LATER:
+                # A common predicate can have an empty truth set. Cited domains
+                # need the complete linked ledger to verify their ownership.
+                # Leave these and inconclusive cases to the whole-order check.
+                domain = order.context.behavior_domain
+                if not remaining or (domain and domain.evidence_ids):
+                    continue
+                remaining -= 1
+                trigger = records[0][1].condition
+                if compare_conditions(trigger, trigger, domain) != "EQUIVALENT":
+                    continue
             issues.append(
                 issue(
                     "SOURCE_CONFLICT",
@@ -265,7 +280,7 @@ def build_demands(
             row = observations.get(clause.subject_id)
             if (
                 order.context.language_profile == "mica-v1"
-                and order.context.link_policy == LINK_POLICY
+                and order.context.link_policy in V5_OR_LATER
                 and clause.function_id
                 and row
                 and row.profile == "mica-logic-v1"
@@ -383,6 +398,8 @@ def build_demands(
         properties = {"Current connection", "binding"}
         if order.context.link_policy:
             properties.update({"connection_mode", *SIGNAL_PROPERTIES})
+        if order.context.link_policy in V6_OR_LATER:
+            properties.update({"call_interface", *TERMINAL_PROPERTIES})
         for fact in facts:
             owner = functions.get(fact.subject_id)
             if (

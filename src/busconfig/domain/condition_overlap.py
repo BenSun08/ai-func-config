@@ -8,6 +8,7 @@ from typing import Literal
 
 from busconfig.domain.contracts import InputDomain, Predicate
 
+MAX_SOURCE_PAIRS = 256
 _MAX_ROWS = 4096
 _MAX_NODES = 128
 

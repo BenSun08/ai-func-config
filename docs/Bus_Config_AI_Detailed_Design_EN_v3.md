@@ -509,6 +509,10 @@ Apply current signal evidence to exclusions even without a message ID.
 An explicit demand must agree with the reviewed owner of its source
 row. Independent facts on the same device can be corrected separately.
 A missing scalar is settled only by an answer for its own source.
+Include structured terminal and interface facts when checking an
+exclusion. Let a single answer cover a scalar dispute and its exact
+typed projection on the same device. Keep all original cells and
+distinguish an unreachable trigger from a demonstrable disagreement.
 An endpoint group or message ID must come from the original cells.
 Hidden columns and values under a hidden scope heading cannot
 authorize decisions.

@@ -41,7 +41,7 @@ Drain still processes other work.
 The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
-link policy (`order-link-v5`), cited input domain policy (`domain-evidence-v2`),
+link policy (`order-link-v6`), cited input domain policy (`domain-evidence-v2`),
 workbook package policy and value parser (`xlsx-package-v8/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
@@ -382,9 +382,10 @@ The check for an implicitly retained role uses the previous input
 generation even before its first run, while a clarification is pending
 or after its working decision has become historical. A v1 source can
 require a new link policy because of a current connection, an explicit
-demand, a signal property or repeated resets. Sending only a replacement for that source still mixes the
-other retired files into the new generation. Resubmit the required
-files together. An explicit `replace_all=true` supplies an entire new
+demand, a signal or terminal property, competing native fields,
+repeated outputs or repeated resets. Sending only a replacement for
+that source still mixes the other retired files into the new
+generation. Resubmit the required files together. An explicit `replace_all=true` supplies an entire new
 inventory and discards omitted roles. An ordinary v1 generation can
 still add a role or introduce a supported extended layout.
 

@@ -21,6 +21,7 @@ from busconfig.domain.order_sources import (
     NATIVE_ID,
     SIGNAL_PROPERTIES,
     V4_OR_LATER,
+    V6_OR_LATER,
     is_explicit_function_id,
     is_function_id,
     issue,
@@ -308,10 +309,55 @@ def _signal_context(order, current, canonical, facts):
         yield issue(code, order.order_snapshot_id, subject, refs, question)
 
 
+def _coalesce_scalars(groups):
+    """Keep one review target when native cells have exact typed projections."""
+    from busconfig.domain.reviews import MISSING_MICA
+
+    scalar = {
+        **MISSING_MICA,
+        "Network ID": "network",
+        "Signal ID": "signal",
+        "Frame format": "frame_format",
+    }
+    for (subject, header), raw in list(groups.items()):
+        key = scalar.get(header)
+        if not key or not (typed := groups.get((subject, key))):
+            continue
+        values = {canonical_json(a.value) for a in raw if a.value_state == ValueState.KNOWN}
+        if len(values) < 2 and not (
+            header in {"Current connection", "Mechanism"}
+            and any(a.value_state == ValueState.MISSING for a in raw)
+        ):
+            continue
+        # The original assertions and cell spans stay in the immutable ledger.
+        # A different interpretation (e.g. a call interface) keeps its own vote.
+        projections = {(a.source_block_ids, canonical_json(a.value)) for a in typed}
+        blanks = []
+        for cell in raw:
+            if cell.value_state == ValueState.MISSING and header in MISSING_MICA:
+                blanks.append(cell)
+            elif (
+                cell.value_state != ValueState.KNOWN
+                or (
+                    cell.source_block_ids,
+                    canonical_json(cell.value),
+                )
+                not in projections
+            ):
+                break
+        else:
+            # A missing slot contributes evidence but no value. In particular
+            # a description cannot close the cell's original issue by itself.
+            typed.extend(blanks)
+            del groups[subject, header]
+
+
 def _resolve_facts(order, current, canonical):
     groups = defaultdict(list)
     for claim in current:
         groups[canonical.get(claim.subject_id, claim.subject_id), claim.property].append(claim)
+    if order.context.link_policy in V6_OR_LATER and order.context.language_profile == "mica-v1":
+        _coalesce_scalars(groups)
     facts, issues = [], []
     for (subject, prop), claims in sorted(groups.items()):
         known = {

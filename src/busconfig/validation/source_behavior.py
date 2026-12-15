@@ -4,12 +4,11 @@ from collections import defaultdict
 from itertools import combinations
 
 from busconfig.domain import behavior_evidence
-from busconfig.domain.condition_overlap import compare_conditions
+from busconfig.domain.condition_overlap import MAX_SOURCE_PAIRS, compare_conditions
 from busconfig.domain.order_sources import issue
 from busconfig.domain.serialization import canonical_json
 
 VERSION = "source-actions-v2"
-_MAX_PAIRS = 256
 
 
 def applies(order):
@@ -83,7 +82,7 @@ def findings(order):
         if blocker.code == "SOURCE_CONFLICT" and blocker.severity == "BLOCKING":
             for ref in blocker.evidence_ids:
                 existing[ref].add(blocker.issue_id)
-    remaining = _MAX_PAIRS
+    remaining = MAX_SOURCE_PAIRS
     for (subject, output), records in sorted(groups.items()):
         valid = owners is None or subject in owners
         for (a, left), (b, right) in combinations(records, 2):

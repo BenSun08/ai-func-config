@@ -1188,7 +1188,8 @@ class ChangeImpact(VersionedModel):
 
 class OrderContext(VersionedModel):
     link_policy: (
-        Literal["order-link-v2", "order-link-v3", "order-link-v4", "order-link-v5"] | None
+        Literal["order-link-v2", "order-link-v3", "order-link-v4", "order-link-v5", "order-link-v6"]
+        | None
     ) = Field(default=None, exclude_if=lambda v: v is None)
     review: ReviewState | None = Field(default=None, exclude_if=lambda v: v is None)
     rule_scope: Identifier | None = Field(default=None, exclude_if=lambda v: v is None)

@@ -115,3 +115,22 @@ def test_equivalent_reset_reaches_independent_review(version, site, release, tmp
     assert final["can_approve"]
     signed = approve_request(site, final)
     assert signed["validation_hash"] == final["validation_hash"]
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_identical_unreachable_actions_keep_individual_review(site, release, tmp_path, version):
+    never = "ALL(POWER = TRUE, POWER = FALSE)"
+    text = BASE + f"\nWHEN {never} THEN SET LAMP = TRUE\nWHEN {never} THEN SET LAMP = FALSE"
+    docs = scoped_trial(tmp_path, description=text)
+    if version == "v1":
+        docs[1] = workbook(
+            tmp_path,
+            "logic",
+            {"Item": "Shelf light", "Control description": text, "Reset on CLEAR": None},
+            version="v1",
+        )
+    _, _, initial = run_sources(site, release, docs, SIGNALS)
+    assert not any(i["code"] == "SOURCE_CONFLICT" for i in initial["report"]["issues"])
+    deny_signature(site, initial)
+    checked = manual_pair(site, initial)
+    assert approve_request(site, checked)["validation_hash"] == checked["validation_hash"]

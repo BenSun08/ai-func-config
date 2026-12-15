@@ -57,7 +57,9 @@ applies to identical and equivalent triggers. For example,
 `BUTTON = FALSE` and `NOT(BUTTON = TRUE)` are equivalent on Boolean
 inputs. Numeric zero does not establish the same fact. Two explicit
 reset predicates that are false on every supported input are equivalent.
-Two actions that never trigger together remain independent.
+Two actions that never trigger together remain independent. This
+includes identical triggers that are false throughout their supported
+domain. An unsupported predicate still needs verification.
 
 The check has a budget of 256 pairs per order. Each comparison admits
 128 predicate nodes, depth 12, up to 12 Boolean signals and 4,096 rows.
@@ -319,7 +321,7 @@ message identifier. A confirmed mode supersedes only the declarations
 covered by the answer. For example, confirming `EXTENDED` for an
 original `0x800` can resolve that row's frame width conflict. The
 original ID, frame cell and prior decision remain available. The
-same correction cannot remove a different row's conflict. On v5
+same correction cannot remove a different row's conflict. Since v5
 the reviewer can correct a native frame and a disputed network,
 signal, decoding or mode in either order. The original width issue
 stays open until corrected. All open disputes still block approval. A switch
@@ -335,7 +337,11 @@ Item on the same row. For example, `Route tag` identifies F-TAG.
 Adding `FUNCTION F-LEVEL REQUIRED` on that row conflicts with this
 identity. A separate shelf-light row cannot reconcile them. Current
 signal details in a description can also contradict an exclusion,
-even when they do not form a complete signal.
+even when they do not form a complete signal. The same applies to
+terminal properties and structured `bindings`. On the Route tag row,
+`SET connector = J7` contradicts an exclusion without having to name
+a particular pin. Preserve the reference for the reviewer. It does
+not prove that any particular Route tag configuration fits.
 
 ### Reproduce a review with Pebble
 

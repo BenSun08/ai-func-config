@@ -7,10 +7,10 @@ from collections.abc import Mapping
 from busconfig.domain.contracts import ValueState
 from busconfig.domain.order_sources import (
     LABEL_FIELDS,
-    LINK_POLICY,
     NATIVE_ID,
     SIGNAL_PROPERTIES,
     V4_OR_LATER,
+    V5_OR_LATER,
     issue,
     order_id,
     placeholder,
@@ -310,7 +310,7 @@ def effective_source_issues(context, assertions, issues):
         or not context.review
     ):
         return issues
-    if context.link_policy == LINK_POLICY:
+    if context.link_policy in V5_OR_LATER:
         settled = set(_answered_gaps(context, assertions))
         issues = tuple(i for i in issues if i.issue_id not in settled)
     formats = {
@@ -356,7 +356,7 @@ def _open_width_claims(order, native, conflicts):
 def _disputed_signal_fields(order):
     """Keep independent disagreements open while a different field is reviewed."""
     pending = defaultdict(set)
-    if order.context.link_policy != LINK_POLICY:
+    if order.context.link_policy not in V5_OR_LATER:
         return pending
     conflicts = [
         i for i in order.issues if i.code == "SOURCE_CONFLICT" and i.severity == "BLOCKING"

@@ -306,3 +306,38 @@ def test_two_empty_reset_sets_agree_without_inventing_a_shared_trigger(tmp_path,
         statement("NOT(ANY(B = TRUE, B = FALSE))", "L = FALSE"),
     )
     assert not run(mutually_inactive)
+
+
+@pytest.mark.parametrize(
+    ("trigger", "domain"),
+    [
+        ("ALL(B = TRUE, B = FALSE)", None),
+        (A, InputDomain(values={"A": (False,)})),
+        (BOTH, InputDomain(values=VALUES, valid_when=Predicate(operator="NOT", operands=(AB,)))),
+    ],
+)
+@pytest.mark.parametrize(
+    ("left", "right"),
+    [
+        ("TRUE", "FALSE"),
+        ("TRUE AFTER 10 ms", "TRUE AFTER 0 ms"),
+        ("TRUE POLARITY ACTIVE_LOW", "TRUE POLARITY ACTIVE_HIGH"),
+    ],
+)
+def test_inactive_trigger_does_not_create_a_link_conflict(tmp_path, trigger, domain, left, right):
+    order = native(
+        tmp_path, statement(trigger, "L = " + left), statement(trigger, "L = " + right), domain
+    )
+    assert len([r for r in order.requirements if r.behavior]) == 2
+    assert not run(order)
+    assert not any(i.code == "SOURCE_CONFLICT" for i in order.issues)
+
+
+@pytest.mark.parametrize("supported", [False, True])
+def test_unreachable_trigger_only_uses_a_supported_domain(tmp_path, supported):
+    line = statement(A) + "\n" + statement(A, "L = FALSE")
+    doc = source(tmp_path, "L", [description(line)])
+    ref = next(b.block_id for b in doc.source_blocks if b.raw_text == line)
+    domain = InputDomain(values={"A": (False,)}, evidence_ids=(ref if supported else "elsewhere",))
+    order = link(interpret(doc, signal_ids=SIGNALS, behavior_domain=domain))
+    assert [i.code for i in run(order)] == ([] if supported else ["UNVERIFIED_BEHAVIOR"])

@@ -62,7 +62,7 @@ For a frame correction, retain the original message ID. Check every
 native switch row covered by the fact. A correction that admits the
 ID resolves that row's width conflict. Reducing the width below the
 ID returns `INVALID_FACT` without advancing the generation. Missing
-signal fields and unrelated conflicts remain open. With v5 links,
+signal fields and unrelated conflicts remain open. From v5 onward,
 make corrections one at a time. When the native fields are present,
 correct the frame or another disputed property first. An original
 width problem can stay open during another edit. An answer that
@@ -75,6 +75,14 @@ without signal data. Neither operation supplies a missing CAN message ID
 or a dedicated signal field. Only the original cell and assertions
 covered by the answer are eligible. Earlier input records and problem
 lists are immutable.
+
+On v6, two conflicting cells can share an answer if each typed
+value matches its original cell. For example, resolve two different
+Network ID values once on
+`network`. Both cell references remain in the fact. If the mechanism
+or current connection is blank but a description supplies a value, the
+missing cell remains open until an explicit answer covers it.
+A value with a different interpretation keeps its own evidence.
 
 A current exclusion can contradict a positive answer even when it
 has insufficient coverage to exclude the function unaided. For Mica,

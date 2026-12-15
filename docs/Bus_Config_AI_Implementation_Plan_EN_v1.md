@@ -469,6 +469,9 @@ a retained human answer as the sole reason for upgrading a ledger.
 Cross-check native owners with explicit demands and partial signal
 details with negative fitment. Resolve independent signal conflicts in
 successive revisions and verify missing-field corrections by cell.
+Exercise negative fitment with terminal groups and partial endpoints,
+one answer for exact duplicate evidence, a blank scalar with supporting
+prose, and repeated unreachable triggers on upgrade from v5.
 Reproduce catalog assignment after an unbound upload. Run the affected
 regressions and obtain independent review before local integration.
 

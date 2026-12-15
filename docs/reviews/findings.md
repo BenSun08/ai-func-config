@@ -262,6 +262,21 @@ database records. Verdict CHANGES_REQUESTED.
 See [the verification record](../progress.md#eg-01-g0105--scoped-claims-and-corrections).
 Require a new cumulative review before integration.
 
+### EG-01 · Terminal evidence and scalar answers on 8605f25
+
+Independent review of `a8ca331..8605f25` verified G01–05 and
+requested four changes. Locations refer to the reviewed tree.
+
+| ID | Trigger, location and impact | Correction and regression |
+| --- | --- | --- |
+| H01 P1 | `domain/order_demands.py:379–398` and `order_sources.py:160–178` omitted structured v1 bindings and partial terminal properties. Signed and manual exclusions of a connected F-TAG reached an approved workbook. | Include current endpoint facts in the applicability check on v6. Exercise both negative paths through the service in `test_scoped_claims.py`. |
+| H02 P2 | `domain/order_linking.py:311–350` raised two conflicts for BLUE and SAND on the same CAN device. One had no usable answer. | Share a correction when every known native cell has an exact projection. Check network, signal, frame, decoding, mechanism and connection in `test_native_scalar_review.py`. |
+| H03 P2 | `review/clarifications.py:44–57` and `orders/mica_v2.py:278–315` kept a blank mechanism or connection open even after the user confirmed the value found in prose. | Keep the blank assertion in the answer's scope and require confirmation. Test the before and after decisions, replay and approval. |
+| H04 P2 | `domain/order_demands.py:41–74` treated identical unreachable triggers as overlapping when actions disagreed. Equivalent spelling gave a different result. | Check that a common trigger can fire and defer cited domains to validation. Test both spellings, reachable predicates and the service response in `test_source_behavior.py` and `test_source_behavior_http.py`. |
+
+See [the verification record](../progress.md#eg-01-h0104--terminal-evidence-and-scalar-answers).
+Repeat cumulative feature review before integration.
+
 ### EG-06 · Literal titles and conditional backgrounds on 7bc2090
 
 The independent `8935b72..7bc2090` review requested changes.

@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Review EG-06 W23–26 independently. Correct EG-01 H01–04 and recheck before the joint gate. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Review EG-01 H01–04 independently. Correct EG-06 W27–28 and recheck before the joint gate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -1827,6 +1827,101 @@ Independent acceptance pending.
 
 Next obtain cumulative independent review and clear all outstanding
 findings before the joint prerequisite gate.
+
+### EG-01 H01–04 · Terminal evidence and scalar answers
+
+2026-12-16. The [independent review](reviews/findings.md#eg-01--terminal-evidence-and-scalar-answers-on-8605f25)
+of `a8ca331..8605f25` requested changes after 141 focused and three
+browser passes. The reviewer confirmed G01–05 and obtained approved
+synthetic exports with current terminal evidence against an exclusion.
+The same review found two unanswerable disputes and an incorrect
+overlap result. Keep all four as regression cases.
+
+I reproduced the failures in a private archive of `8605f25`. The
+commands below used the root interpreter, loopback PostgreSQL and
+a separate schema for each service case.
+
+```sh
+cd "$work/eg01-h-dev"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/unit/test_source_behavior.py tests/integration/test_scoped_claims.py -k "inactive_trigger or endpoint_detail or exclusion_of_a_wired" --show-capture=no
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_scoped_claims.py tests/integration/test_source_behavior_http.py -k "wired_device or unreachable" --show-capture=no
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_scalar_review.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_scoped_claims.py tests/integration/test_source_behavior_http.py tests/integration/test_native_scalar_review.py -k "wired_device or unreachable or actionable_correction" --show-capture=no
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_scalar_review.py tests/integration/test_scoped_claims.py -k 'three_native_rows or old_signature or (actionable_correction and connection)'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_preconditions.py::test_review_cannot_override_current_direction
+```
+
+The first two probes failed 17 and six times before repair. The
+initial eight scalar cases had seven failures. After the changes
+all 17 scope probes and all 25 combined scope and scalar probes
+passed. The HTTP checks passed nine cases and the extensions passed
+five. The corrected review direction suite passed all four cases.
+
+`order-link-v6` now checks endpoint groups and explicit interfaces.
+Only exact projections of the same cells can share a scalar answer.
+A blank still needs a review even if the description offers a value.
+The predicate comparison needs a reachable input before finding a
+direct conflict. Keep earlier versions for historical replay.
+
+Seven real upgrade probes used `757c75e` in a separate process
+and the candidate worktree in the parent. The private test driver
+ran the service on the same isolated schema before and after the
+change. It covered unversioned v1 groups, v5 extended sheets and
+a v1 call interface. Verify old inputs, drafts and signatures, block
+partial replacement and sign-off, accept a full replacement once,
+and require review under v6. All seven passed.
+
+```sh
+cd "$inputs_worktree"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -Bu "$work/eg01-h-cross.py"
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/integration/test_native_scalar_review.py \
+  tests/integration/test_scoped_claims.py \
+  tests/unit/test_source_behavior.py \
+  tests/integration/test_source_behavior_http.py \
+  tests/unit/test_condition_overlap.py \
+  tests/integration/test_description_scope.py \
+  tests/integration/test_binding_placeholders.py \
+  tests/integration/test_missing_fields_review.py \
+  tests/integration/test_signal_edits.py \
+  tests/integration/test_frame_review.py \
+  tests/integration/test_connection_reviews.py \
+  tests/integration/test_effective_signal_review.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_entity_linking.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_behavior.py \
+  tests/unit/test_review_values.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_published_bindings.py \
+  tests/integration/test_input_bindings.py \
+  tests/integration/test_review_evidence.py \
+  tests/integration/test_review_preconditions.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_retired_review.py \
+  tests/integration/test_legacy_context.py \
+  tests/browser/test_native_profiles_ui.py \
+  tests/browser/test_position_review.py -q --tb=short
+```
+
+The focused suite passed all 278 cases in 1291.15 seconds. The
+initial related run passed 310 and failed one old expectation in
+`test_review_preconditions.py`. The Shelf light row declared
+F-TAG absent. Under G02 that is a conflict for both functions.
+Test both yes and no for each owner, the unchanged ledger after
+rejection, and the same-direction success on a matching row.
+The full related rerun passed all 312 cases in 758.22 seconds,
+including real service and browser cases. Lint, formatting of 280
+files, byte comparison and the whitespace check all passed.
+H01–04 FIXED_AND_VERIFIED locally. Independent review pending.
+
+Next re-review the full EG-01 changes and complete EG-06 W27–28
+before the joint prerequisite gate.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 
