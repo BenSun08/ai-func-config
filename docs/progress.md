@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR12-01 checked locally. Obtain independent approval, reconcile the application policies and recheck the integrated release before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR13-01 checked locally. Obtain independent approval, reconcile the application policies and recheck the integrated release before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -4261,6 +4261,77 @@ IR12-01 is FIXED_AND_VERIFIED locally.
 Repeat independent review and check the combined source policies
 before registration. No validation or held-out experiment or model
 call was used for this repair.
+
+### T15.2 · Verify where a blocker originated
+
+2026-12-16. [IR13-01](reviews/findings.md#t152--unproven-inherited-blockers-at-3bdeaa4)
+concerned the first measurement of a development capture. The
+independent reviewer held the other seven arms fixed. On M41-r1
+the faulty hybrid plan could supply a resource issue, a verification
+timeout before verification, or a selection timeout with unrelated
+evidence. The first two earned 1/1 and the last scored 0/1 with
+a resource failure. All three were invalid measurements.
+
+I added a faulty tie, an unknown device question without a packet
+and a conflict originating in preparation. The first four planner
+mutations were accepted. The unknown device case raised a missing
+key error. Preparation accepted the extra issue. Reproduction
+in the isolated copy used these commands.
+
+```sh
+cd "$work/t15-ir13"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_validation_disposition.py -k planner_cannot_supply
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_validation_disposition.py -k preparation_cannot
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_validation_disposition.py
+cd $work/t15-ir13 && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/ir12-prefixes.py check
+cd $work/t15-ir13 && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/ir13-origin.py
+```
+
+The first two runs failed 5 and 1 cases in 40.65 and 39.99 s.
+The corrections recover stage additions independently, including
+candidate IDs on a tie, device IDs and all references for failed
+families. The tests also verify that the failed order retains eight
+captures and 17 events with no score or successful summary.
+All 17 passed in 239.79 s. The first private probe rechecked
+all 37 saved development timeout records. The second read the
+reviewer's original records in place. The genuine rule failure
+`43f1b6872cbeb0` returned its identical score. The three faulty
+captures `cad72193ffa3d5`, `acdea894d52699` and `23e301a5bf205b`
+were rejected. These are SHA-256 prefixes of the compressed bytes.
+
+I compared the three files against the tested copy. On the linked
+T15 branch I ran the following.
+
+```sh
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_validation_disposition.py
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_search_evidence.py \
+  tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_experiment_size.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_knowledge_ablations.py \
+  tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_decision_inventory.py && uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+On the linked branch 17 focused cases passed in 222.08 s and
+470 affected cases passed in 847.60 s. Ruff passed and all 274
+files were formatted. The artifact checker reproduced the native
+draft, paired runs and offline controls and verified the three
+recorded model captures. IR13-01 is FIXED_AND_VERIFIED locally.
+
+Repeat independent review on the corrected commit. No held-out
+orders, model calls or validation runs were used in this repair.
 
 ## Historical record through T07 implementation
 

@@ -1214,6 +1214,15 @@ assertions and `RULE-FACT` IDs, plus every proven failing check on
 that owner and its evidence. An explicit exclusion conflicting with
 a demand uses the order snapshot, the order issue ID and that owner
 as evidence. Reject a substitution even if the code and target agree.
+Require exact new issues at preparation, selection and validation.
+Derive preparation stops from unresolved retrieval or a fixed pool.
+During selection check empty families against all failed and unknown
+checks and requirement IDs, outstanding device applicability against
+the instance IDs, and ties against all checked revisions of each
+disputed function. Only an exhausted planner can add a selection
+timeout, once and without evidence IDs. Independent verification may
+add only its own timeout on an otherwise clean report. Require a
+canonical message as well as the ID, scope, target, severity and proof.
 
 Measured input, application, process and interpretation intervals are
 positive integer nanoseconds. The input, application and both sequential

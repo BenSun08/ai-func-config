@@ -136,6 +136,12 @@ order.monotonic = lambda: next(ticks)
     assert not measure(pins, receipt, "audit", ref)["correct"]
     [limit] = receipt["source"]["report"]["issues"]
     assert limit["code"] == "SEARCH_LIMIT_REACHED" and limit["resolution_target"] == "verification"
+    from evals.runners.disposition import verify_validation_issues
+
+    with monkeypatch.context() as bad:
+        bad.setitem(limit, "message", "Unverified stop")
+        with pytest.raises(ValueError, match="validation issue"):
+            verify_validation_issues(receipt["source"])
     gap = receipt["order_check"]["removed_report"]
     assert [i["code"] for i in gap["issues"]] == ["COVERAGE_REPLAY_MISMATCH"]
     ordinary = acquire.capture(folder, "complete", "function", limit=pins["k"], audit=False)
@@ -208,3 +214,128 @@ planner.monotonic = lambda: next(ticks)
         plan["issues"].remove(a)
         with pytest.raises(ValueError, match="search limit|observed node"):
             verify_disposition(receipt)
+
+
+@pytest.fixture(scope="module")
+def order_before_false_blocker(tmp_path_factory):
+    from evals.runners import study
+
+    work = tmp_path_factory.mktemp("plan-origin")
+    folder = work / "native"
+    materialize("development", folder)
+    name = "M41-r1"
+    build = software("d" * 40)
+    pin = inputs("development", folder, work, build)[name]
+    refs = {name: scoring_references("development")[name]}
+    records = {}
+    for phase in study._phases("development", "function"):
+        for arm in phase:
+            records[arm] = study._execute_arm(folder, pin, arm, records, acquire.capture)
+    assert study._record(pin, records, refs[name], "function")["discovery"]["hybrid"]["correct"]
+    return folder, build, pin, refs, records
+
+
+@pytest.mark.parametrize("case", ["verification", "selection", "resource", "ambiguity", "unknown"])
+def test_planner_cannot_supply_spurious_inherited_blockers(
+    tmp_path, monkeypatch, order_before_false_blocker, case
+):
+    from evals.runners import study
+    from evals.runners.references import read_json
+
+    folder, build, pin, refs, records = order_before_false_blocker
+    name = pin["case_id"]
+    ref = refs[name]
+    # The faulty worker generates its own decision revision, validation
+    # report and projection. Test the first measurement of those bytes.
+    fault = """
+from busconfig.selection import planner
+"""
+    if case == "selection":
+        fault += """
+ticks=iter([0.0] + [0.01]*5 + [30.01])
+planner.monotonic=lambda: next(ticks)
+issue=planner.issue
+def extra_reference(code,scope,target,refs,message):
+    if code=="SEARCH_LIMIT_REACHED":
+        refs=("F-TAG",)
+    return issue(code,scope,target,refs,message)
+planner.issue=extra_reference
+"""
+    else:
+        code, target, message = {
+            "verification": (
+                "SEARCH_LIMIT_REACHED",
+                "verification",
+                "Independent verification exceeded its time budget.",
+            ),
+            "resource": ("RESOURCE_CONFLICT", "F-LAMP", "Resource conflict."),
+            "ambiguity": (
+                "AMBIGUOUS_CHOICE",
+                "F-TAG",
+                "Which globally feasible alternative should be used for F-TAG?",
+            ),
+            "unknown": (
+                "UNKNOWN_REQUIRED_FIELD",
+                "F-TAG",
+                "Confirm applicability of F-TAG for this order.",
+            ),
+        }[case]
+        fault += f"""
+inventory=planner._inventory
+def spurious(search,choices,state,issues,complete):
+    yield from inventory(search,choices,state,issues,complete)
+    issues.append(planner.issue({code!r}, search.problem.scope, {target!r}, (), {message!r}))
+planner._inventory=spurious
+"""
+    _inject(tmp_path, monkeypatch, fault)
+    record = acquire.capture(folder, name, "hybrid", limit=pin["k"], audit=False)
+    plan, report = (record["source"][k] for k in ("plan", "report"))
+    if case == "selection":
+        assert record["usage"]["nodes"] == 3 and record["usage"]["search_exhausted"]
+        limits = [i for i in report["issues"] if i["code"] == "SEARCH_LIMIT_REACHED"]
+        assert sorted(i["evidence_ids"] for i in limits) == [[], ["F-TAG"]]
+    else:
+        assert record["usage"]["nodes"] == 4 and not record["usage"]["search_exhausted"]
+        assert any(i["code"] == code and i["resolution_target"] == target for i in plan["issues"])
+        assert plan["selections"] == {"F-LAMP": "DC.1", "F-CALL": "STORE.1"}
+    with pytest.raises(ValueError):
+        measure(pin, record, "hybrid", ref)
+    # Check that a rejected first measurement leaves all original records,
+    # a measurement error and no score or successful summary.
+    monkeypatch.setattr(study, "inputs", lambda *a: {name: pin})
+    monkeypatch.setattr(study, "scoring_references", lambda split: refs)
+    attempts = dict(records, hybrid=record)
+    monkeypatch.setattr(study, "_execute_arm", lambda folder, pins, arm, *a: attempts[arm])
+    out = tmp_path / "result"
+    assert not study.execute("development", out, build["commit"])
+    assert study._observation(out / f"{name}.json.gz") == attempts
+    assert len((out / "attempt.jsonl").read_text().splitlines()) == 17
+    manifest = read_json((out / "manifest.json").read_bytes())
+    assert not manifest["gate"]
+    assert set(manifest["orders"][name]["errors"]) == {"measurement"}
+    assert not any((out / f).exists() for f in (f"{name}.json", "summary.json", "summary.md"))
+
+
+def test_preparation_cannot_originate_a_search_failure(order_before_false_blocker):
+    from copy import deepcopy
+
+    from evals.runners.disposition import verify_disposition
+    from evals.runners.records import _identifier
+
+    *_, records = order_before_false_blocker
+    receipt = deepcopy(records["hybrid"])
+    s = receipt["source"]
+    snapshot = s["order"]["order_snapshot_id"]
+    issue = dict(
+        issue_id=_identifier("RESOURCE_CONFLICT", snapshot, "F-LAMP", []),
+        code="RESOURCE_CONFLICT",
+        scope=snapshot,
+        evidence_ids=[],
+        message="No available resource.",
+        resolution_target="F-LAMP",
+        severity="BLOCKING",
+    )
+    for stage in ("preparation", "plan", "report"):
+        s[stage]["issues"].append(issue)
+    with pytest.raises(ValueError, match="retrieval"):
+        verify_disposition(receipt)

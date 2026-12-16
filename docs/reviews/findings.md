@@ -1576,3 +1576,17 @@ confirmed a P2 defect and the review requested changes.
 
 See [the local checks](../progress.md#t152--preserve-rule-conflicts-on-timeout).
 Repeat independent review on the corrected evaluator.
+
+### T15.2 · Unproven inherited blockers at 3bdeaa4
+
+The independent cumulative review of `862dde0..3bdeaa4`
+recovered all eleven references for IR12-01. Five publication
+and search cases plus sixteen short checks passed. A new
+development counterexample led to CHANGES_REQUESTED.
+
+| ID | Reproduction and consequence | Correction and regression |
+| --- | --- | --- |
+| IR13-01 P2 | `disposition.py:251–258` trusted all inherited IDs. `search_evidence.py:220–240` checked selected families only. On M41-r1 the planner could inject a verification timeout or an unrelated resource conflict. Verification never ran, yet hybrid received 1/1. On expiry a nonempty selection reference and a second canonical timeout were accepted together. | Compare complete new findings at each stage. Check timeouts against their originating phase and all other additions against the independently recovered search and inputs. Reject the first invalid measurement while retaining the eight captures and 17 events. |
+
+See [local evidence](../progress.md#t152--verify-where-a-blocker-originated).
+Repeat independent review on the corrected branch.

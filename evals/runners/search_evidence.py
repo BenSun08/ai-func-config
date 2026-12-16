@@ -7,7 +7,7 @@ are no resource claims, manual selections or rule exceptions in this study.
 
 from itertools import product
 
-from evals.runners.disposition import family_reasons
+from evals.runners.disposition import blocker, family_reasons, family_refs
 from evals.runners.records import _identifier, equal, key, require
 from evals.runners.references import CATALOG, encode
 
@@ -216,24 +216,69 @@ def reconcile_prefixes(source, checks, roots, families):
         {f: r for f, r in selection.items() if f in active},
         "Different consensus of feasible leaves",
     )
-    codes = {
-        "UNCOVERED_REQUIREMENT",
-        "SAME_FUNCTION_COMPOSITION_FORBIDDEN",
-        "DEPENDENCY_CONFLICT",
-        "UNKNOWN_REQUIRED_FIELD",
-    }
-    expected = set() if winners else findings
     for layer in (plan, source["report"]):
         equal(
             sorted([i for i in layer["issues"] if i["code"] == "DEPENDENCY_CONFLICT"], key=encode),
             [] if winners else sorted(conflicts.values(), key=encode),
             "Unsubstantiated dependency conflict",
         )
-        actual = {
-            (i["code"], i["resolution_target"])
-            for i in layer["issues"]
-            if i["code"] in codes
-            and i["resolution_target"] in families
-            and (i["code"] != "UNKNOWN_REQUIRED_FIELD" or i["resolution_target"] in active)
-        }
-        equal(sorted(actual), sorted(expected), "Unaccounted family disposition")
+    # A report inherits the planner's findings. Check their complete origin
+    # here before they can be treated as evidence by validation.
+    snapshot = source["order"]["order_snapshot_id"]
+    expected = []
+    if not winners:
+        for code, owner in findings:
+            if code == "DEPENDENCY_CONFLICT":
+                continue
+            message = {
+                "UNCOVERED_REQUIREMENT": (
+                    f"No independently verified alternative covers all requirements for {owner}."
+                ),
+                "SAME_FUNCTION_COMPOSITION_FORBIDDEN": (
+                    "Alternatives cover different hard conditions. "
+                    "Require one complete alternative."
+                ),
+                "UNKNOWN_REQUIRED_FIELD": (
+                    "Resolve the missing or unverifiable conditions for this function."
+                ),
+            }[code]
+            expected.append(blocker(snapshot, code, owner, family_refs(prep, owner), message))
+    ambiguous = {f for path in winners for f, r in path if (f, r) not in shared}
+    for root in source["order"]["root_demands"]:
+        owner = root["function_id"]
+        if owner in plan["selections"]:
+            continue
+        if search["complete"] and owner in ambiguous:
+            expected.append(
+                blocker(
+                    snapshot,
+                    "AMBIGUOUS_CHOICE",
+                    owner,
+                    set(CATALOG[owner]) & checks.keys(),
+                    f"Which globally feasible alternative should be used for {owner}?",
+                )
+            )
+        elif root["demand_state"] == "UNDETERMINED" and owner not in active:
+            packet = prep["packets"].get(owner)
+            if packet and packet["context"]["instances"]:
+                expected.append(
+                    blocker(
+                        snapshot,
+                        "UNKNOWN_REQUIRED_FIELD",
+                        owner,
+                        [d["instance_id"] for d in packet["context"]["instances"]],
+                        f"Confirm applicability of {owner} for this order.",
+                    )
+                )
+    inherited = {i["issue_id"] for i in prep["issues"]}
+    # Dependency proofs above and the selection timeout in verify_disposition
+    # have already been compared in full, including the absence of extras.
+    actual = [
+        i
+        for i in plan["issues"]
+        if i["issue_id"] not in inherited
+        and i["code"] not in {"DEPENDENCY_CONFLICT", "SEARCH_LIMIT_REACHED"}
+    ]
+    equal(
+        sorted(actual, key=encode), sorted(expected, key=encode), "Unaccounted family disposition"
+    )

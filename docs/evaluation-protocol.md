@@ -586,6 +586,12 @@ and the report. Require the original scope, identity, message and
 proof. With a feasible witness retain the rejection history and
 omit those branch failures from the final blockers. In either case
 keep a measured timeout in the denominator and fail the resource gate.
+Do not credit a refusal merely because the same issue ID survived
+into validation. Recover every addition at the phase that could
+produce it. A claimed verification timeout in the plan, a resource
+conflict in this study, an unsupported tie or an extra selection
+timeout invalidates measurement. Keep the raw attempt and the error,
+without issuing a score or a successful summary.
 
 The optional advice arm uses a separate `attempt.jsonl`. It registers
 the deterministic input digests, software fingerprint and ordered names

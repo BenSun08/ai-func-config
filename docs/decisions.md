@@ -43,6 +43,16 @@ and the complete evidence for an empty domain. A conflict with a
 root exclusion has its own order identity. Neither issue survives
 as a branch failure when a feasible witness has been found.
 
+## T15.2 · Verify the origin of each blocker — 2026-12-16
+
+A correctly hashed issue can have the wrong author. In particular
+the validator cannot challenge a proposal blocked by its planner.
+Derive each stage's additions independently and compare every field,
+including the message. For this registered study the only ambiguous
+choices are differences across equally preferred feasible leaves.
+There are no manual selections or resource claims. Revisit these
+conditions before registering a different catalog.
+
 ## T15.2 · Column identity and durable grades — 2026-12-16
 
 Two columns can have identical scope text and different locations.

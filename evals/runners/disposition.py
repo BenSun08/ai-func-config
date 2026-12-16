@@ -14,11 +14,23 @@ _STOP = _TABLE | {
 
 
 _RETRIEVAL = {
-    "MISSING_ASSESSMENT_CONTEXT",
-    "PREPARATION_LIMIT_REACHED",
-    "INCOMPLETE_CANDIDATE_POOL",
-    "REPLAY_ONLY",
+    "MISSING_ASSESSMENT_CONTEXT": "Restore the missing family, rule or search context.",
+    "INCOMPLETE_CANDIDATE_POOL": "The raw hits omit family members or potential dependencies.",
+    "REPLAY_ONLY": "A diagnostic row-pool replay cannot authorize a business decision.",
 }
+
+
+def blocker(snapshot, code, target, evidence, message):
+    refs = sorted(set(evidence))
+    return dict(
+        issue_id=_identifier(code, snapshot, target, refs),
+        code=code,
+        scope=snapshot,
+        evidence_ids=refs,
+        message=message,
+        resolution_target=target,
+        severity="BLOCKING",
+    )
 
 
 def _retrieval_rejections(receipt):
@@ -39,7 +51,14 @@ def _retrieval_rejections(receipt):
     if receipt["missing"]:
         rejected.append(("INCOMPLETE_CANDIDATE_POOL", "pool", sorted(receipt["missing"])))
     # The registered preparation budget covers the entire frozen library.
-    return sorted(rejected)
+    snapshot = receipt["source"]["order"]["order_snapshot_id"]
+    return _indexed(
+        [
+            blocker(snapshot, code, target, refs, _RETRIEVAL[code])
+            for code, target, refs in rejected
+        ],
+        "issue_id",
+    )
 
 
 def _source_rejections(order):
@@ -60,14 +79,14 @@ def _source_rejections(order):
     return sorted(rejected)
 
 
-def _family_refs(preparation, issue):
-    packet = preparation["packets"][issue["resolution_target"]]
+def family_refs(preparation, owner):
+    packet = preparation["packets"][owner]
     checked = preparation["assessments"][key(packet["context"])]
     refs = {r["requirement_id"] for r in packet["context"]["requirements"] + packet["obligations"]}
     refs.update(
         c["check_id"] for a in checked for c in a["checks"] if c["outcome"] in {"FAIL", "UNKNOWN"}
     )
-    equal(issue["evidence_ids"], sorted(refs), "Unbound failed family evidence")
+    return sorted(refs)
 
 
 def family_reasons(preparation, owner, checks):
@@ -155,11 +174,6 @@ def verify_disposition(receipt):
             if layer is report and ref == timeout and search["budget_exhausted"]:
                 # The validator emits its own finding under the same selection ID.
                 # All other fields must match, including the empty evidence list.
-                equal(
-                    old["message"],
-                    "The search limit was reached. Preference optimality is unproven.",
-                    "Unexpected selection timeout",
-                )
                 expected = dict(old, message="Exhausted selection budget.")
             equal(issues.get(ref), expected, "Source blocker lost or changed")
         for ref, i in issues.items():
@@ -194,35 +208,27 @@ def verify_disposition(receipt):
             raw,
             "Unaccounted original decision rows",
         )
-        equal(
-            sorted(
-                (i["code"], i["resolution_target"], i["evidence_ids"])
-                for i in layer["issues"]
-                if i["code"] in _RETRIEVAL
-            ),
-            [] if layer is order else retrieval,
-            "Unsubstantiated retrieval disposition",
-        )
+        if layer is prep:
+            equal(
+                {ref: i for ref, i in issues.items() if ref not in prior},
+                retrieval,
+                "Unsubstantiated retrieval disposition",
+            )
+        if layer is plan:
+            limit = blocker(
+                snapshot,
+                "SEARCH_LIMIT_REACHED",
+                "selection",
+                [],
+                "The search limit was reached. Preference optimality is unproven.",
+            )
+            equal(
+                [i for i in layer["issues"] if i["code"] == "SEARCH_LIMIT_REACHED"],
+                [limit] if search["budget_exhausted"] else [],
+                "Unexpected selection timeout or missing search limit",
+            )
         prior = issues
     _applicability(plan, report)
-    demands = {a["function_id"]: a["demand_state"] for a in plan["assessments"]}
-    for i in report["issues"]:
-        owner = i["resolution_target"]
-        if i["code"] == "SAME_FUNCTION_COMPOSITION_FORBIDDEN" or (
-            i["code"] == "UNCOVERED_REQUIREMENT" and owner in demands
-        ):
-            require(owner in prep["packets"], "Unassessed failed family")
-            _family_refs(prep, i)
-        elif i["code"] == "UNKNOWN_REQUIRED_FIELD" and owner in demands:
-            if demands[owner] == "UNDETERMINED":
-                context = prep["packets"][owner]["context"]
-                equal(
-                    i["evidence_ids"],
-                    sorted(d["instance_id"] for d in context["instances"]),
-                    "Missing device applicability evidence",
-                )
-            else:
-                _family_refs(prep, i)
     codes = {i["code"] for i in prep["issues"]}
     blocked = bool(_STOP & codes)
     equal(
@@ -268,26 +274,42 @@ def verify_validation_issues(source):
         "EXCLUDED_FUNCTION_SELECTED",
         "UNJUSTIFIED_SELECTION",
     }
-    expected = set()
+    expected = {}
 
-    def add(code, target, refs=()):
-        expected.add(_identifier(code, order["order_snapshot_id"], target, sorted(set(refs))))
+    def add(code, target, refs, message):
+        issue = blocker(order["order_snapshot_id"], code, target, refs, message)
+        expected[issue["issue_id"]] = issue
 
-    # _applicability has already established these questions and their exact sources.
-    expected.update(
-        i["issue_id"]
-        for i in report["issues"]
-        if i["code"] in {"DEMAND_UNDETERMINED", "MISSING_REQUIRED_SELECTION"}
-    )
+    for a in plan["assessments"]:
+        owner = a["function_id"]
+        if a["demand_state"] == "UNDETERMINED":
+            add("DEMAND_UNDETERMINED", owner, [owner], f"Resolve applicability of {owner}.")
+        elif a["demand_state"] == "REQUIRED" and owner not in plan["selections"]:
+            add(
+                "MISSING_REQUIRED_SELECTION",
+                owner,
+                [owner],
+                "A mandatory function has no selection.",
+            )
     for residual in order.get("residual_demands", []):
         ref = residual["clause_id"]
-        add("RESIDUAL_DEMAND", ref, [ref])
+        add("RESIDUAL_DEMAND", ref, [ref], "Resolve the original source clause.")
     covered = {c["requirement_id"] for c in plan["coverage_claims"]}
     for req in order["requirements"]:
         if req["requirement_id"] not in covered:
-            add("UNCOVERED_REQUIREMENT", req["requirement_id"], req["source_assertion_ids"])
+            add(
+                "UNCOVERED_REQUIREMENT",
+                req["requirement_id"],
+                req["source_assertion_ids"],
+                "At least one original requirement is unsupported.",
+            )
     if not prep["completeness"]["complete"]:
-        add("INCOMPLETE_PREPARATION", "preparation", prep["pending_function_ids"])
+        add(
+            "INCOMPLETE_PREPARATION",
+            "preparation",
+            prep["pending_function_ids"],
+            "Preparation does not replay in full against the pinned inputs.",
+        )
     search = plan["search"]
     chosen = plan["selections"]
     if not (
@@ -295,9 +317,12 @@ def verify_validation_issues(source):
         and plan["best_plan_count"] == 1
         and search["nodes_visited"] > len(chosen)
     ):
-        add("INCOMPLETE_SELECTION", "selection")
-    if search["budget_exhausted"]:
-        add("SEARCH_LIMIT_REACHED", "selection")
+        add(
+            "INCOMPLETE_SELECTION",
+            "selection",
+            [],
+            "The proposal lacks a uniquely justified complete selection.",
+        )
 
     # With a missing participant the trace stops before interface checks.
     # Use the request, excluding additional interface evidence from allocation.
@@ -316,7 +341,12 @@ def verify_validation_issues(source):
             revision = catalog[chosen[owner]]
             evidence.update(revision["source_block_ids"])
             evidence.update(revision.get("parent_block_ids", []))
-        add("UNSUPPORTED_COMPOSITION", ref, evidence)
+        add(
+            "UNSUPPORTED_COMPOSITION",
+            ref,
+            evidence,
+            "The connected selection does not establish the complete required behavior.",
+        )
 
     if (
         not inherited
@@ -325,10 +355,19 @@ def verify_validation_issues(source):
     ):
         # The independent search may time out when challenging an otherwise
         # clean proposal. Keep that genuine failure for the judge to score.
-        add("SEARCH_LIMIT_REACHED", "verification")
-    actual = {i["issue_id"] for i in report["issues"]}
+        message = report["issues"][0]["message"]
+        require(
+            message
+            in (
+                "Automatic choice could not be independently confirmed within budget.",
+                "Independent verification exceeded its time budget.",
+            ),
+            "Unexpected verification timeout validation issue",
+        )
+        add("SEARCH_LIMIT_REACHED", "verification", [], message)
+    actual = {i["issue_id"]: i for i in report["issues"] if i["issue_id"] not in inherited}
     require(
         not incompatible.intersection(i["code"] for i in report["issues"]),
         "Contradictory validation issue",
     )
-    equal(sorted(actual), sorted(inherited | expected), "Unexpected or missing validation issue")
+    equal(actual, expected, "Unexpected or missing validation issue")

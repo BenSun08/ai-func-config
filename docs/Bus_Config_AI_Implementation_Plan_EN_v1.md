@@ -776,6 +776,9 @@ leaves the affected order in both summaries and fails the resource gate.
 Recheck the boundary between the first rejected revision and a later
 feasible witness. Preserve rule evidence in the first case and reject
 a substituted order issue or an unsupported conflict in either case.
+Exercise spurious inherited failures and misdirected timeouts on
+a first acquisition. Verify that invalid measurement preserves
+all observations without issuing a score.
 Test the first archive build with internally
 consistent summaries of contradictory records. Interrupt deterministic
 and optional advice runs independently. Retain completed observations
