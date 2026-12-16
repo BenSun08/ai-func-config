@@ -1,5 +1,24 @@
 # Implementation decisions
 
+## Earlier gate audit · Formula ownership and stored readings — 2026-12-16
+
+EG-06 W56. A scalar reader can see an empty Boolean in a cell
+with no expression even when the worksheet assigns the cell to
+a formula. Pass the existing checked ownership map to the native
+order reader. Keep ownership local to the worksheet and coordinate.
+Package v21 admits a previously rejected order into blocked review.
+The scalar parser remains at v2. No formula is evaluated.
+In W58 the shared-string check takes precedence even for an
+owned cell. An empty index cannot identify text in the table.
+
+W57. The identity registry reports collisions. It cannot report
+an omitted claim or a new ID. For any cache type repair, compare
+the affected native assertions in both directions before considering
+display differences. This also covers mixed changes. Compare
+canonical bytes to retain value types and source lists. Exclude
+only projected assertions on the historical order. New receipts
+contain the parser's original assertions.
+
 ## Earlier gate audit · Index only cited rule facts — 2026-12-16
 
 EG-01 RK04. A report-wide ID has no type. Using it directly to

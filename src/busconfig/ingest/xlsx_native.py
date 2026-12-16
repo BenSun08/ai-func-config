@@ -338,8 +338,10 @@ class NativeMarkers:
                 return _text_marker(value)
             if kind == "inlineStr" or len(value):
                 return _AMBIGUOUS
-            if formula_cache and value.text is None:
-                return None  # Absent formula cache, including a typed Boolean.
+            # A shared-string cell still needs a valid index. An empty
+            # Boolean formula result, on the other hand, supplies no value.
+            if formula_cache and value.text is None and kind != "s":
+                return None
             if kind == "str" and _ESCAPE.search(value.text or ""):
                 return _ESCAPED
             if kind == "n" and value.text:
@@ -677,6 +679,7 @@ def _literal_text(cell, shared):
 
 @dataclass
 class OrderMarkers(NativeMarkers):
+    formula_owners: dict[str, dict[tuple[int, int], str]]
     _positions: int = field(default=0, init=False)
 
     def _review_style(self, style):
@@ -685,14 +688,15 @@ class OrderMarkers(NativeMarkers):
             raise ValueError(marker)
         return marker
 
-    def _cell(self, cell, string_count):
+    def _cell(self, cell, string_count, *, formula_output):
         formulas = cell.iterchildren(_NS + "f")
         formula = next(formulas, None)
         if formula is not None and (
             len(formula) or next(formulas, None) is not None or cell.get("t") == "inlineStr"
         ):
             raise ValueError("ambiguous formula")
-        marker = self._value_marker(cell, string_count, formula_cache=formula is not None)
+        # A validated array or data-table follower can have a cache without <f>.
+        marker = self._value_marker(cell, string_count, formula_cache=formula_output)
         if marker and marker not in {_STRUCK, COLOR}:
             raise ValueError(marker)
         # Rich and scalar inline decoders can disagree about literal source text.
@@ -740,7 +744,11 @@ class OrderMarkers(NativeMarkers):
             position = (number, column)
             if require_visible and cell.get("t") == "e":
                 raise ValueError("spreadsheet error in stored workbook")
-            populated, marker, missing_cache = self._cell(cell, len(sheet._shared_strings))
+            populated, marker, missing_cache = self._cell(
+                cell,
+                len(sheet._shared_strings),
+                formula_output=position in self.formula_owners[sheet.title],
+            )
             # Array and data-table outputs need not have their own formula node.
             if missing_cache or not populated:
                 result.uncached_links[position] = cell.get("t", "n")

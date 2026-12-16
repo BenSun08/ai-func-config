@@ -6,6 +6,7 @@ from threading import Lock
 
 import psycopg
 
+from busconfig.domain.order_sources import projected_assertion_ids
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.persistence import catalog
 from busconfig.persistence import transactions as tx
@@ -88,7 +89,17 @@ def _receipt_conflicts(connection, receipt):
     return conflicts
 
 
-def _changed_evidence(prior, receipt, conflicts):
+def _cache_claims(assertions, restored, *, projected=frozenset()):
+    # Bind the complete native inventory, including references that no longer
+    # have a colliding ID. A later text projection is not part of the receipt.
+    return sorted(
+        canonical_json(a)
+        for a in assertions
+        if a.assertion_id not in projected and not restored.isdisjoint(a.source_block_ids)
+    )
+
+
+def _changed_evidence(prior, receipt, conflicts, *, projected=frozenset()):
     source = receipt.document.document_id
     old = {b.block_id: b for b in prior.source_blocks if b.document_id == source}
     blocks = {b.block_id: b for b in receipt.source_blocks}
@@ -97,7 +108,12 @@ def _changed_evidence(prior, receipt, conflicts):
         return False
     # A cache type correction does not authorize any change to an assertion.
     display = {ref for ref in changed if _display_change(old[ref], blocks[ref])}
-    if any(not _restored_cache_type(old[ref], blocks[ref]) for ref in changed - display):
+    restored = changed - display
+    if any(not _restored_cache_type(old[ref], blocks[ref]) for ref in restored):
+        return False
+    if restored and _cache_claims(prior.assertions, restored, projected=projected) != _cache_claims(
+        receipt.assertions, restored
+    ):
         return False
 
     # A blank controlled by a false cell can gain or lose that secondary
@@ -227,7 +243,9 @@ class History:
         prior = self.evidence(row["decision_revision_id"]).order
         if not any(
             d.model_dump(exclude={"original_path"}) == stable for d in prior.source_documents
-        ) or not _changed_evidence(prior, receipt, conflicts):
+        ) or not _changed_evidence(
+            prior, receipt, conflicts, projected=projected_assertion_ids(prior)
+        ):
             raise Conflict("IDENTITY_CONFLICT")
         return True
 

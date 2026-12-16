@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | RK01–04 ready for review. W52–55 rechecked. Resolve W56–58 before joint review. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | Original triggers verified. Resolve M0-02R3–5 and M0-TEST-01 before integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Recheck W56–58 and resolve RK05–06 before joint review. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | Original triggers verified. Resolve M0-02R3–6 and M0-TEST-01 before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -6620,6 +6620,205 @@ complete deployment and restore drill still belongs to T16.
 Next, have an independent reviewer verify RK01–04. Resolve the
 new W56–58 and M0-02R3–5 findings and test isolation before
 joint review or registration.
+
+### EG-06 W56–58 · Formula outputs and stored claims
+
+2026-12-16. Follow-up to the
+[review at cf36c81](reviews/findings.md#eg-06--formula-outputs-at-cf36c81).
+I archived 35f31c7 and reran the reviewer's reproducer, then
+added the native and service regressions. As in earlier checks,
+`$work` is the private evidence directory and the database
+fixture isolates each synthetic service trial on loopback.
+
+```sh
+set -eo pipefail
+cd $work/eg06-boolean-followers
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short reviewer.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py -k 'owned_empty_boolean or boolean_with_no_owner or boolean_cache_reaches or run_version_separates' tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short reviewer.py test_mixed_claim.py -s
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_visibility_upgrade.py::test_linked_missing_formula_type_upgrade_cannot_change_the_assertion
+```
+
+W56. Four of 16 private samples failed in 7.64 s. In the new
+regression six failed and six passed in 12.03 s. An owned
+empty Boolean follower produced HTTP 422. I passed the sheet's
+verified formula ownership map through to the native marker
+check and advanced the order package version to v21. All 12
+then passed in 18.32 s. A missing cache still blocks approval.
+
+W57. The diagnostic group passed 17 in 19.60 s but the trace
+printed three successful changes to a saved reading. The
+probe reported those results without requiring a refusal.
+Omitting the assertion, replacing its ID or adding a secondary
+B4 reference during a B4 display change let a corrupted D4
+claim through. The new regression failed in 18.24 s with a
+missing Conflict. I bound the entire original assertion set for
+those restored blocks, including types and source lists.
+I repeated the last two commands in reverse order. One passed
+in 38.72 s and 17 in 20.36 s. All six mutations produced
+IDENTITY_CONFLICT. The unmodified assertion still allowed the
+intended mixed repair.
+
+W58. I compared seven XML cell types, five payloads, four
+ownership modes and the presence or absence of a link. Separate
+generation gave different file hashes in all 280 pairs, with
+eight different interpretations. Four were the intended Boolean
+repairs. Four missing shared-string indices were also accepted.
+The next check used the original v20 bytes for both readers.
+
+```sh
+set -eo pipefail
+D=$work/eg06-boolean-followers
+p=$repo/.venv/bin/python
+export PYTHONDONTWRITEBYTECODE=1 BUSCONFIG_MODEL_MODE=disabled
+for x in 20 21;do
+if test "$x" = 20;then cd $work/eg01-rk4-verified;else cd "$D";fi
+export PYTHONPATH="$PWD/src:$PWD:$D"
+"$p" -BPu "$D/notes21/typed.py" "$D/notes21/v$x"
+done
+set -eo pipefail
+cd $work/eg06-output-ownership
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py -k 'missing_shared_string_index or owned_empty_boolean or boolean_with_no_owner'
+"$p" -B -m ruff check --no-cache src/busconfig/ingest/xlsx_native.py src/busconfig/ingest/xlsx_parser.py \
+  tests/integration/test_link_groups.py \
+  tests/integration/test_native_order_policy.py src/busconfig/persistence/history.py \
+  tests/integration/test_visibility_upgrade.py
+"$p" -B -m ruff format --check --no-cache src/busconfig/ingest/xlsx_native.py src/busconfig/ingest/xlsx_parser.py \
+  tests/integration/test_link_groups.py \
+  tests/integration/test_native_order_policy.py src/busconfig/persistence/history.py \
+  tests/integration/test_visibility_upgrade.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py -k 'missing_shared_string_index or owned_empty_boolean or boolean_with_no_owner' || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short test_empty_follower.py test_v19_inventory.py test_mixed_claim.py -s
+"$p" -PBu ../eg06-boolean-followers/notes21/replay.py ../eg06-boolean-followers/notes21/shared21
+```
+
+Four failures and 14 passes in 8.09 s preceded the final
+index check. All 18 passed in 5.87 s afterwards. All 33
+independent and diagnostic cases passed in 25.07 s with all six
+refusals, including the omitted claim. Ruff and formatting passed
+for all six changed files. The second comparison confirmed 276
+unchanged readings and exactly four missing Boolean results.
+Every shared-string index check retained its earlier behavior.
+
+In a fresh archive with RK04 and these six files, I repeated
+the migration trial. The v19 writer in `eg06-v20-proof/old`
+is the earlier 8c67060 application and writes workbook v4. Two
+Python processes shared a private store and an isolated PostgreSQL
+schema. The trial used the HTTP application and worker.
+
+```sh
+set -eo pipefail
+cd $work/eg06-output-ownership
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+"$p" -PBu ../eg06-v20-proof/run21.py ../eg06-v20-proof/lifecycle-21-final
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_normal_style.py || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_tables.py \
+  tests/integration/test_native_precision.py \
+  tests/integration/test_native_format.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_native_profiles_http.py || exit $?
+"$p" -B -m scripts.check_artifacts
+printf "%s\n" "v21 native regression complete"
+```
+
+All four orders advanced to generation two while retaining
+generation one. The signed v4 download still matched
+`sha256:b0a69c550eb3f307a3e55bf18c02328497e594aac073f0fa20ee146a651d1ab4`.
+Both first signatures failed with WORKBOOK_POLICY_CHANGED.
+The repaired orders validated. The replacement approval selected
+only LEVEL-A.1. CACHE preserved all three missing types and
+remained in review.
+
+Before W58, the same upgrade and two regression groups in
+`eg06-boolean-followers` used `lifecycle-21` and the earlier
+reader without RK04. That run had 606 passes in 189.55 s with 1 warning, then 265 passes in 1453.21 s with 14 warnings.
+The final v21 copy had 614 passes in 218.85 s with 1 warning, then 265 passes in 1519.54 s with 14 warnings.
+Both artifact replays passed. The openpyxl diagnostics came from
+synthetic extension cases. I inspected the warnings separately.
+
+I checked the earlier writer by comparing 427 tracked non-doc
+entries, including directory links, with the Git objects at
+8c67060. I compared the 430 entries in both the final test copy
+and the feature worktree with 53861b2. The only differences were
+the same six application or test files in each. In the linked
+worktree I executed the following commands.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_indexed_colors.py::test_extended_title_rechecked_before_first_signature tests/integration/test_indexed_colors.py::test_title_grid_can_extend_beyond_data_columns tests/integration/test_native_grid.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_condition_citations.py \
+  tests/browser/test_workbook_policy_ui.py::test_old_knowledge_shows_review_and_recovery tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'W56 through W58 integrated checks completed'
+```
+
+All 127 and 125 checks passed in 416.37 and 360.00 s.
+The draft, paired study controls, signed scores and all three
+offline model captures replayed. No new model calls.
+
+I ran the same two-copy offline wheel build and E01 check
+as [for RK04](#eg-01-rk04--inventory-of-condition-operands),
+with input directory `release-preflight-37`, output directory
+`eg-v21-outputs-wheel` and this inspection on a fresh installation.
+
+```sh
+cd $work/v21-linux-outputs
+mkdir macos && cd macos
+tar -xzf ../checked.tgz
+$work/eg-v21-outputs-wheel/env/bin/python -IB inspect21.py w43-new ai_func_config-0.1.0-py3-none-any.whl
+```
+
+Both wheels had SHA-256
+`a0f8319e5cff2c831c3e5c3a80af15fed7d65f09609dfdf884c2c80cef079f32`.
+I packaged the same wheel and all 280 source files with their
+expected results, older controls and installation fingerprints.
+I checked SHA-256
+`10258147d4ea0a53d64413949dbc9d1cdc0f19df17b5f214e828fe8e065845b3`
+for the 311-file inspection archive outside and inside the
+private Linux VM's container. As for RK04, the container used
+a local immutable image with pulls disabled, no network, no added
+capabilities, read-only root and UID 10001. The offline install
+matched 151 files including 14 templates and six migrations.
+On both systems I checked all 280 native results and 560 stored
+readbacks. They matched, including the four corrections, the
+mandatory indices and the older visibility and number controls.
+The E01 run without an inventory failed with exit 2 and produced
+no draft. With the inventory, the same five knowledge files and
+eight draft files appeared on both systems. These wheels precede
+the RK05 and RK06 changes. T16 must use the final source.
+
+Next, independently recheck W56–58. Complete M0-02R3–6 and
+RK05–06 before joint review. Do not register the study yet.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

@@ -215,3 +215,94 @@ def test_a_link_does_not_change_the_declared_type_of_an_absent_cache(tmp_path, l
     else:
         _stored(path)
     assert path.read_bytes() == raw
+
+
+def _boolean_follower(tmp_path, mode, linked, raw, *, owned=True):
+    docs = scoped_trial(tmp_path)
+    path = Path(docs[1].original_path)
+    with _edit(path, path) as (sheet, _):
+        ref = "C4:D4" if owned else "C4"
+        expression = "1-1" if mode == "array" else None
+        _write_cell(sheet, "C4", "0", expression=expression, t=mode, ref=ref)
+        _write_cell(sheet, "D4", raw, kind="b")
+        if linked:
+            _link(sheet, "D4", "logic!A4")
+    docs[1] = _repin(docs[1])
+    return docs
+
+
+@pytest.mark.parametrize("mode", ["array", "dataTable"])
+@pytest.mark.parametrize("linked", [False, True])
+def test_owned_empty_boolean_cache_keeps_the_anchor_and_missing_value(tmp_path, mode, linked):
+    _, doc = _boolean_follower(tmp_path, mode, linked, "")
+    path = Path(doc.original_path)
+    before = path.read_bytes()
+    result = _preview(doc)
+    for strict in (False, True):
+        _stored(path, require_visible=strict)
+    assert not result.completeness.complete
+    [block] = [b for b in result.source_blocks if b.locator.cells == ("D4",)]
+    assert block.effective_status == "UNRESOLVED"
+    assert block.formatting["formula_cell"] == "C4"
+    assert block.formatting["cached_data_type"] == "b"
+    assert block.formatting["cached_value"] is None
+    assert block.formatting.get("hyperlink") == ("logic!A4" if linked else None)
+    assert any(
+        i.code == "FORMULA_CACHE_MISSING"
+        and i.severity == "BLOCKING"
+        and i.evidence_ids == (block.block_id,)
+        for i in result.issues
+    )
+    assertion = assertions_by_cell(result)["D4"]
+    assert assertion.value_state == ValueState.MISSING and assertion.value is None
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("mode", ["array", "dataTable"])
+@pytest.mark.parametrize("raw", ["", "2", " "])
+def test_boolean_with_no_owner_or_invalid_cache_remains_invalid(tmp_path, mode, raw):
+    _, doc = _boolean_follower(tmp_path, mode, True, raw, owned=bool(raw))
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        _preview(doc)
+    for strict in (False, True):
+        with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+            _stored(Path(doc.original_path), require_visible=strict)
+
+
+def test_boolean_cache_reaches_review_but_cannot_support_approval(site, release, tmp_path):
+    from tests.http_cases import create
+    from tests.integration.test_native_profiles_http import deny_signature
+    from tests.integration.test_visibility_upgrade import _run, _upload
+
+    site.runner.repo.install(release)
+    create(site, release.snapshot_id)
+    docs = _boolean_follower(tmp_path, "array", True, "")
+    _upload(site, docs, "empty-cache")
+    preview = site.get("/orders/TRIAL/imports/IN-1")
+    assert not preview["complete"]
+    decision = _run(site, release, 1)
+    evidence = site.runner.repo.evidence(decision["decision_revision_id"])
+    [block] = [
+        b
+        for b in evidence.order.source_blocks
+        if b.locator.sheet == "logic" and b.locator.cells == ("D4",)
+    ]
+    assert block.formatting["formula_cell"] == "C4"
+    assert block.formatting["cached_data_type"] == "b"
+    assert block.formatting["cached_value"] is None
+    deny_signature(site, decision)
+
+
+@pytest.mark.parametrize("mode", ["array", "dataTable"])
+@pytest.mark.parametrize("linked", [False, True])
+@pytest.mark.parametrize("raw", [None, ""])
+def test_a_missing_shared_string_index_is_not_a_boolean_cache(tmp_path, mode, linked, raw):
+    _, doc = _boolean_follower(tmp_path, mode, linked, raw)
+    path = Path(doc.original_path)
+    with _edit(path, path) as (sheet, _):
+        _cell(sheet, "D4").set("t", "s")
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        _preview(_repin(doc))
+    for strict in (True, False):
+        with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+            _stored(path, require_visible=strict)

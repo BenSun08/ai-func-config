@@ -281,7 +281,10 @@ of any text the viewer supplies for a link. Require a single
 unambiguous inventory of merge and link ranges per worksheet.
 Check effective link positions in both value views. A missing
 formula result retains its declared cache type, including on a
-linked follower. A type correction cannot authorize a value.
+linked follower. For an array or data table, verify that the
+anchor covers the coordinate before treating an empty result
+element as a missing cache. A type correction cannot authorize
+a value or a new assertion.
 
 ### 6.2 Pin-definition source
 

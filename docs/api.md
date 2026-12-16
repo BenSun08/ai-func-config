@@ -43,7 +43,7 @@ row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
 the canonical SHA-256 of the reviewed Mica registry,
-workbook package policy and value parser (`xlsx-package-v20/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v21/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -55,7 +55,7 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v20 checks that the workbook, sheets, styles, theme, tables and shared strings
+Package v21 checks that the workbook, sheets, styles, theme, tables and shared strings
 used by the reader agree with the file's declarations and relationships.
 Each worksheet has one grid. A disagreement returns 422 on order intake
 and leaves the generation unchanged. The same applies when a title
@@ -66,7 +66,12 @@ identified cell and import a corrected copy. For escaped text, verify
 that the displayed value matches the stored literal. The policy checks formula
 ownership and possible changes to the displayed value. A number
 that cannot survive scalar conversion blocks intake, including
-a cached number. A supported ordinary order can retain a value
+a cached number. In an array or data table the formula anchor may
+be in another cell. A Boolean output with an empty cached result
+can now enter the order preview. It still requires review and
+blocks signing. Do not substitute false or the text of a link.
+
+A supported ordinary order can retain a value
 obscured by a color scale, data bar or partial date format in a
 blocked draft. For a linked field, check the ordinary and visited
 link colors against the background. For a styled Excel table, remove

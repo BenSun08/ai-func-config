@@ -532,6 +532,16 @@ Reimport unchanged linked formula cells, preserving cache types,
 missing values and prior readings. Reject an altered claim. For
 a default that also obscures the merged title, verify the whole
 row stays unresolved. Isolate the data-cell effect separately.
+
+For W56–58 test both representations of an empty Boolean cache
+on array and data-table followers, with and without links. A
+valid upload with a missing cache must reach review with its formula anchor and
+remain ineligible for signature. An unowned empty Boolean or
+invalid value still fails intake. At the history boundary check
+that a different display change cannot mask a replaced, added
+or missing claim on a cache corrected for type alone. Check that
+a missing shared-string index still blocks the file.
+
 Check the fixed-pool prerequisite separately (EG-01 Q01, T09/T15).
 Replay a pending negative opposed by a required participant under
 both native profiles. Require zero visits and retain the control

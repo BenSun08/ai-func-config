@@ -140,7 +140,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v20` runs before worksheet
+The native package check `xlsx-package-v21` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -422,7 +422,13 @@ Formula results stay `MISSING` pending review. The source block retains its
 native text, the formula anchor cell, the cached value exposed by the reader
 and its XLSX type. `FORMULA_CACHE_MISSING` and `FORMULA_CACHE_UNVERIFIED`
 are blocking issues with the affected block ID. Range-formula outputs also
-identify their anchor. Sources pinned to `xlsx-structure-v1` still produce
+identify their anchor. The validated worksheet owner map, rather
+than the presence of a local expression, determines which cells
+are formula outputs. An empty `<v/>` in a Boolean output has
+the same meaning as an absent cache. This exception never applies
+to an ordinary Boolean cell or a nonempty invalid Boolean value.
+A shared-string cell still requires a valid index into its table.
+Sources pinned to `xlsx-structure-v1` still produce
 the T03.1 structural report.
 
 An interpretation, linked order or evidence context accepts facts and requirements

@@ -5,6 +5,55 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## EG-06 · Formula outputs at cf36c81
+
+**CHANGES_REQUESTED**. The independent reviewer examined
+3567cbc through cf36c81 and used 9ae0dd3 as the earlier writer.
+The first attempt at using 3567cbc as that writer failed the v4
+version check because it already produced v5. The reviewer
+retained the check, then exercised 9ae0dd3 and cf36c81 against
+a single PostgreSQL schema and file store with real HTTP.
+The old signed receipt and v4 download survived replacement.
+Both pending first signatures failed, malformed replacements
+returned 422 and all three repaired orders selected only
+LEVEL-A.1. The fourth order preserved the three cache types and
+the original evidence. All 90 native and style cases and 16
+earlier controls passed. W52–55 were verified for their original
+triggers including the W55 positive and negative controls.
+
+- **W56 · EG06-V20-01 · P2 confirmed**. At
+  `ingest/xlsx_native.py:341–362,688–707,743–746`, C4 owned
+  an array or data table extending to D4. The native reader
+  treated a Boolean with an empty value element in D4 as an
+  invalid literal. Removing that element preserved the missing
+  value and blocked signing. The same four cases failed on v19
+  and v20, with and without a link. With the element present,
+  HTTP returned 422 and left generation zero. On v19 another
+  four failures involved the already corrected type loss.
+  Respect the checked owner and retain the controls for invalid
+  and unowned Boolean data.
+- **W57 · EG06-V20-02 · P3 confirmed internally**. At
+  `persistence/history.py:91–123`, reassigning a missing cache
+  claim to known false normally failed. When B4 also had a
+  display change, adding its ID to the D4 assertion allowed the
+  alteration through `History.changed_reading`. Replacing its
+  ID or omitting the assertion also passed with no display
+  change. The reviewer used validated parse results and the
+  real database. Web intake reconstructs the result from raw
+  bytes. No external acceptance or erroneous signature was
+  demonstrated. Check all claims tied to the restored type.
+
+**W58 · P2 confirmed in self-review of the W56 candidate**.
+At `ingest/xlsx_native.py:341–366`, extending the empty-cache
+exception to every owned position also accepted four missing
+shared-string indices in a 280-case comparison. No invented
+value or approval was observed. Require the index even when an
+array or data table owns the cell. Compare identical source
+bytes before and after the policy change.
+
+That independent review did not run the whole suite, a browser, model or
+held-out evaluation. See the [repair evidence](../progress.md#eg-06-w5658--formula-outputs-and-stored-claims).
+
 ## EG-01 · Inventory of condition operands
 
 **RK04 · P2 confirmed in self-review** of the RK01–03 candidate.

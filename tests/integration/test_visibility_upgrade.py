@@ -383,6 +383,25 @@ def test_linked_missing_formula_type_upgrade_cannot_change_the_assertion(
             with pytest.raises(Conflict, match="IDENTITY_CONFLICT"):
                 history.changed_reading(logic.model_copy(update={"source_blocks": blocks}))
 
+    # A concurrent display correction to B4 must not authorize a changed
+    # cache claim at D4, even as a new ID or with B4 as a secondary source.
+    with _reading(monkeypatch, "B4"):
+        _, receipts = inspect_order_sources(docs, release)
+    [mixed] = [r for r in receipts if r.document.role == "logic"]
+    [other] = [b for b in mixed.source_blocks if b.locator.cells == ("B4",)]
+    assert missing(mixed.source_blocks, "b") == fresh
+    assert claim in mixed.assertions
+    injected = changed.model_copy(update={"source_block_ids": (fresh.block_id, other.block_id)})
+    replacement = changed.model_copy(update={"assertion_id": "ASSERT-" + "0" * 64})
+    with repo.history() as history:
+        for reading in (logic, mixed):
+            assert history.changed_reading(reading)
+            remainder = tuple(a for a in reading.assertions if a != claim)
+            for substituted in ((injected,), (replacement,), (), (claim, replacement)):
+                altered = reading.model_copy(update={"assertions": remainder + substituted})
+                with pytest.raises(Conflict, match="IDENTITY_CONFLICT"):
+                    history.changed_reading(altered)
+
     assert _upload(site, docs, "old") == receipt
     assert _upload(site, docs, "implicit", 1, rid, status=409)["code"] == "UNCHANGED_INPUT"
     assert _upload(site, docs, "refresh", 1, rid, full=True)["input_generation"] == 2

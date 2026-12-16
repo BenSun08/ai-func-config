@@ -45,7 +45,7 @@ from busconfig.ingest.xlsx_tables import TABLE_REVIEW
 _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # Version admission and evidence checks independently of the scalar reader.
-PACKAGE_VERSION = "xlsx-package-v20"
+PACKAGE_VERSION = "xlsx-package-v21"
 
 _NS = f"{{{SHEET_MAIN_NS}}}"
 _RANGE_GROUPS = {_NS + "mergeCells": _NS + "mergeCell", _NS + "hyperlinks": _NS + "hyperlink"}
@@ -98,7 +98,7 @@ def _order_sheets(data, limits, *, dense_rows=False, require_visible=False):
         reader = ExcelReader(BytesIO(data), read_only=True, keep_links=False)
         with reader.archive:
             reader.read()
-            markers = OrderMarkers.from_reader(reader, limits)
+            markers = OrderMarkers.from_reader(reader, limits, formula_owners=owners)
             sheets = {}
             for sheet in reader.wb.worksheets:
                 if sheet.title in sheets:

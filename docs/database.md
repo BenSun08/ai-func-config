@@ -169,7 +169,12 @@ formula coordinate and an explicitly null cache with type `n`.
 Require the exact same block except for a restored type of `b`,
 `str`, `d`, `e` or, on a follower, `inlineStr`. A link can have
 an empty target. This correction alone permits no change in any
-assertion. A conflict on another assertion, differing
+assertion. Compare the full set of original claims citing a
+type-corrected block, including their canonical contents and
+identities. A second display correction elsewhere cannot permit
+a different reference, insertion, replacement or omission here.
+Exclude later text projections from this native comparison.
+A conflict on another assertion, differing
 original text or missing historical proof fails with HTTP 409
 `IDENTITY_CONFLICT`. The importer reparses the affected role with
 its [alternate document ID](contracts.md#native-workbook-identities).
