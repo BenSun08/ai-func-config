@@ -43,7 +43,7 @@ row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
 the canonical SHA-256 of the reviewed Mica registry,
-workbook package policy and value parser (`xlsx-package-v17/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v18/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -55,7 +55,7 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v17 checks that the workbook, sheets, styles, theme, tables and shared strings
+Package v18 checks that the workbook, sheets, styles, theme, tables and shared strings
 used by the reader agree with the file's declarations and relationships.
 Each worksheet has one grid. A disagreement returns 422 on order intake
 and leaves the generation unchanged. The same applies when a title
@@ -127,6 +127,15 @@ address. For a scope band, inspect both the original caption and
 the affected column of the merge. Keep a missing field blank when
 correcting its style. A decoration beside the title can remain if
 it is empty and outside all links and merges.
+
+Data columns can start to the right of A1. For example, a style in
+an unused A4 can remain when the fields start in B. If the scope
+in B2 extends to K2, check the whole caption even when the last
+field is H. An extra merged position does not create a new field.
+A link in an otherwise empty row can create missing fields under
+all the headers. Check the cited cell and its row and column
+styles. Keep the link inert. Correct the source and replace the
+order explicitly when a previous interpretation is already saved.
 
 Before attaching a checkpoint the worker verifies that inherited
 content matches the previous successful output and that the actual

@@ -494,6 +494,12 @@ dimensions, inherited and conditional styles, and named tables.
 Compare Normal, zero and explicit styles on blanks. Distinguish
 an old, unsigned draft from an already signed decision. Reopen
 the affected drafts and the corrected approval.
+For EG-06 W45–48 shift the fields right without moving A1. Check
+affected and unrelated colors. Extend one scope merge beyond the
+headers and preserve the other group's interpretation. Verify the
+exact follower and header when a column is also hidden. Cover links
+on otherwise empty v1 and v2 rows, the work limit, real worker
+completion, refusal of first signatures and earlier signed copies.
 Check the fixed-pool prerequisite separately (EG-01 Q01, T09/T15).
 Replay a pending negative opposed by a required participant under
 both native profiles. Require zero visits and retain the control

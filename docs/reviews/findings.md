@@ -185,6 +185,54 @@ CHANGES_REQUESTED.
 See [the correction and real browser checks](../progress.md#eg-01-n01--locate-validation-evidence).
 Repeat independent review on the combined changes.
 
+### EG-06 · Three worksheet boundaries at e245d59
+
+**CHANGES_REQUESTED** on `8935b72..e245d59`. The reviewer confirmed
+W42–44 **FIXED_AND_VERIFIED**. All 44 title cases passed. Both
+readers blocked all 18 default or conditional conflicts. The table
+matrix allowed two unaffected positions and blocked six. The
+reviewer checked actual first signatures under v15 and v16 inputs,
+signature and upload replay, partial and full replacement, correction,
+six reopened v2 files, seven sparse boundaries and six invalid table
+types. Another 48 selected checks passed. Earlier W1–41 reproductions
+did not reopen. The wider independent probe failed 12 cases and
+passed four controls. The following are confirmed.
+
+**W45 · EG06-V17-01 · P2.** In `ingest/xlsx_native.py:805–843`,
+A1 contributed a column to every row. After a shift to B2:H4,
+a white conditional font in A4 or a default strike confined to A2:A4
+gave a complete preview in `xlsx_parser.py:544–555`. The worker then
+failed VALIDATE with WORKBOOK_POLICY_CHANGED and no decision. A
+plain offset order could be signed. Use only the actual body columns
+and check real B4, both title widths and harmless decoration.
+
+**W46 · EG06-V17-02 · P2.** The same grid omitted K2 in a scope
+merge A2:K2 with fields A:G. The preview and stored check missed
+hidden, dark, conditional and table markers. With the conditional
+font, a real approval succeeded even though B4 and D4 both used
+that range. See also `xlsx_parser.py:354–394`. Check real merged
+members on their own row. Keep their locations and test unrelated
+scope groups, approval after an upgrade and correction.
+
+**W47 · EG06-V17-03 · P2.** The editable reader restores missing
+values on linked cells and counts those rows in
+`xlsx_parser.py:443–464,544–555`. The marker grid used only
+populated cells. An internal link alone at trim C8 with conditional
+white ink produced a complete v1 import, a CURRENT block with
+MISSING value and a successful signature. An explicit dark fill
+blocked preview but passed stored inspection. Independent domain
+issues blocked the v2 logic D5 example. Check the actual linked
+grid without treating the link as content. Test both versions and
+bound the additional work before projection.
+
+**W48 · P3.** In `xlsx_parser.py:374–393` hidden columns could
+mask a second marker on a mapped scope follower. With a hidden B
+and inherited dark paper the reviewer could find B3 and B4 but
+not B2. Report both causes, keeping the anchor and the real header.
+
+No incorrect choice was demonstrated. See the [implementation and
+verification](../progress.md#eg-06-w4548--native-worksheet-boundaries).
+
 ### EG-06 · Title extent at 8daaf89
 
 **CHANGES_REQUESTED** on `8935b72..8daaf89`. The independent reviewer

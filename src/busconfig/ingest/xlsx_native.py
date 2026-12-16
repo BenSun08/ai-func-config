@@ -534,6 +534,31 @@ class OrderSheet:
     literal_a1: str | None = None
     title_cells: set[int] = field(default_factory=set)
     table_regions: tuple[str, ...] = ()
+    scope_extensions: dict[int, int] = field(default_factory=dict)
+
+    def source_grids(self, title, occupied, linked, merged):
+        """Separate row-local merges from columns that define order fields."""
+        # A link on an otherwise empty row creates real missing fields in
+        # the editable reader. Its target must never become a field value.
+        positions = occupied | linked
+        if not (self.literal_a1 and self.literal_a1.endswith(f"  ·  {title}")):
+            return [({r for r, _ in positions}, {c for _, c in positions})]
+
+        self.title_cells.update(c for r, c in positions if r == 1)
+        self.title_cells.update(c for r, c in merged if r == 1)
+        rows = {r for r, _ in positions if r != 1}
+        columns = {c for r, c in positions if r != 1}
+        grids = [({1}, self.title_cells), (rows, columns)]
+        if rows:
+            # The first source row after the title is the scope band.
+            # A merged caption can span positions without field headers.
+            band = min(rows)
+            for (r, c), anchor in merged.items():
+                if r == band and anchor[0] == band and c not in columns and anchor in positions:
+                    self.scope_extensions[c] = anchor[1]
+            if self.scope_extensions:
+                grids.append(({band}, set(self.scope_extensions)))
+        return grids
 
     def mark_tables(self, tables, rows, columns, styles):
         if not tables.regions:
@@ -642,7 +667,10 @@ def _literal_text(cell, shared):
     return None
 
 
+@dataclass
 class OrderMarkers(NativeMarkers):
+    _positions: int = field(default=0, init=False)
+
     def _review_style(self, style):
         marker = self._style(style)
         if marker and marker not in {STRIKE, FORMAT, COLOR}:
@@ -803,17 +831,14 @@ class OrderMarkers(NativeMarkers):
                         else:
                             regions.setdefault(marker, []).append((left, top, right, bottom))
         linked = _check_links(sheet, links, merged, result.literal_a1)
-        rows = {r for r, _ in occupied}
-        columns = {c for _, c in occupied}
-        # The title may span columns with no data cells. Inspect those
-        # positions on row one only. The worksheet budget charges the
-        # merge and link areas, not a wider rectangle on every row.
-        grids = [(rows, columns)]
-        if result.literal_a1 and result.literal_a1.endswith(f"  ·  {sheet.title}"):
-            for positions in (occupied, linked, merged):
-                result.title_cells.update(c for r, c in positions if r == 1)
-            grids = [(rows - {1}, columns), ({1}, result.title_cells)]
-        review_columns = columns | result.title_cells
+        grids = result.source_grids(sheet.title, occupied, linked, merged)
+        # Independently bound the actual cross product across worksheets.
+        # A narrow link range can create many rows under wide headers.
+        self._positions += sum(len(rs) * len(cs) for rs, cs in grids)
+        if self._positions > self.limits.max_worksheet_cells:
+            raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", self.limits, sheet.title)
+        rows = set().union(*(rs for rs, _ in grids))
+        review_columns = set().union(*(cs for _, cs in grids))
         if default_columns:
             result.hidden_columns.update(review_columns - explicit_widths)
         if default_rows:
@@ -835,12 +860,7 @@ class OrderMarkers(NativeMarkers):
             sheet.sheet_state != "visible"
             or result.hidden_rows & rows
             or result.hidden_columns & review_columns
-            or any(
-                c in result.title_cells
-                if r == 1 and result.title_cells
-                else r in rows and c in columns
-                for r, c in result.marked
-            )
+            or any(r in rs and c in cs for r, c in result.marked for rs, cs in grids)
         ):
             raise ValueError("workbook visibility requires review")
         return result

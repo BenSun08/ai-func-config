@@ -130,7 +130,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v17` runs before worksheet
+The native package check `xlsx-package-v18` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -179,6 +179,24 @@ explicit style and possible conditional ink and paper. A missing
 payload has no number section, graphic scale or link text to
 paint. Keep the actual affected scope coordinate in the draft
 along with the original merge anchor and field header.
+
+In the native order layout, derive the table rows and columns from
+the original values and effective link positions below the title.
+A1 does not make column A part of a table starting in B. A link can
+put an otherwise empty row inside the table. Keep its target as
+metadata and treat its mapped fields as missing when their cells
+are empty. Apply style, dimension, condition and named table
+checks to this same grid at intake and at approval.
+
+The first populated or linked row below the title carries the
+scopes. Check the additional members of a merged scope there,
+including positions outside the data columns. If one of these
+extra members is obscured, report its exact location and withhold
+the affected group's scope. Keep unrelated groups and do not add
+fields. In addition to archive preflight, limit the total number
+of projected positions across worksheets to `max_worksheet_cells`
+before visiting the expanded grid. Count the title and additional
+scope positions on their own rows only.
 
 For linked content, include both saved theme link colors and the
 navy ink observed in the offline viewer. Compare each to the base

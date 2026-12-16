@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Local repairs through W44, P02 and UI01. Repair W45–48 and complete focused and joint reviews before integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Local repairs through W48, P02 and UI01. Recheck the reader and repair P03 before joint review. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -5089,6 +5089,256 @@ independent W42–44 review approved the original fixes and
 requested changes to three adjacent worksheet cases. Next,
 complete those checks, a separate location repair, review of
 P02 and UI01 and the combined pre-integration review.
+
+### EG-06 W45–48 · Native worksheet boundaries
+
+2026-12-16. The [review at e245d59](reviews/findings.md#eg-06--three-worksheet-boundaries-at-e245d59)
+accepted the title repair but found three adjacent cases and a
+location gap. I ran copies of its independent examples in an
+isolated archive of that commit with the tested P02 and UI01 files.
+All service checks used the project loopback database with fresh
+schemas and synthetic Mica workbooks.
+
+```sh
+set -eo pipefail
+cd $work/eg06-source-extents
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -B -u local/adjacent.py local/before
+$p -B -m pytest -p no:cacheprovider -q --tb=short \
+  tests/integration/test_native_grid.py -k "not validation_and_approval"
+$p -B -m pytest -p no:cacheprovider -q --tb=short \
+  tests/integration/test_native_grid.py -k validation_and_approval
+```
+
+On v17 a shift to B2:H4 exposed a complete preview followed by
+strict denial for a conditional, a Normal strike and a dark fill
+outside the fields. A named table on unused A4 blocked both reads.
+A conditional on real B4 correctly blocked both. All four K2
+variants on A2:K2 passed both readers. The D5 link-only row
+produced seven additional blocks. The strict reader missed all
+three problems there. The new tests had 15 failures and nine
+passes in 9.22 s. The HTTP test failed in 14.98 s with no decision.
+
+I separated title membership, the actual table grid and the extra
+scope positions. Link-only rows participate without changing their
+missing values. Count the projected grid across worksheets before
+expanding it. The package version advances to v18.
+
+```sh
+$p -B -m pytest -p no:cacheprovider -q --tb=short \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity
+$p -Bu local/adjacent.py local/after
+```
+
+All 26 passed in 27.68 s. The extended scope kept seven blocks.
+Each of the four affected K2 cases now identifies that member.
+Only B4 blocked the shifted table. All three marked link cases
+gave incomplete previews and failed the strict read.
+
+I repeated the broader checks on these W45–47 files before
+the additional W48 location change below. The clean copy excluded
+the private review scripts.
+
+```sh
+set -eo pipefail
+cd $work/eg06-grid-check
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+$p -B -c 'import busconfig, tests, pathlib; d=pathlib.Path.cwd();assert pathlib.Path(busconfig.__file__).is_relative_to(d/"src") and pathlib.Path(tests.__file__).is_relative_to(d)'
+$p -B -m ruff check --no-cache .
+$p -B -m ruff format --no-cache --check src synthetic evals tests scripts
+nice -n 5 $p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_grid.py \
+  tests/integration/test_native_formulas.py || exit $?
+nice -n 5 $p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_xlsx_parser.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_conditional_ink.py \
+  tests/integration/test_conditional_fill.py \
+  tests/integration/test_named_styles.py \
+  tests/integration/test_xf_visibility.py \
+  tests/integration/test_graphic_visibility.py \
+  tests/integration/test_date_visibility.py \
+  tests/unit/test_knowledge_visibility.py || exit $?
+nice -n 5 $p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_indexed_colors.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_normal_style.py \
+  tests/integration/test_native_tables.py \
+  tests/integration/test_native_link_colors.py || exit $?
+nice -n 5 $p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_review_source_context.py \
+  tests/browser/test_workbook_policy_ui.py || exit $?
+$p -B -m scripts.check_artifacts || exit $?
+printf '%s\n' 'Grid W45 through W47 isolated checks completed'
+```
+
+The 80 grid and formula checks passed in 34.08 s. The next 874
+passed with seven warnings in 427.02 s.
+For the wider visibility tests 296 passed in 672.35 s with 2 warnings.
+For the service and UI cases 60 passed in 671.02 s.
+Both offline artifact checks passed.
+
+I added real approval controls for an internal link at trim C8
+and a two-caption test. I also checked an obscured scope follower
+in a hidden column.
+
+```sh
+cd "$work/eg06-source-extents/local/version17"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short \
+  tests/integration/test_native_grid.py -k "signed_trim or only_its_group"
+cd "$work/eg06-grid-locations"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short \
+  tests/integration/test_native_grid.py -k hidden_marked_follower
+```
+
+Two tests failed and the plain link control passed against v17 in
+39.91 s. The separate locator test failed in 8.66 s on W45–47.
+Report B2 before the hidden-column check while keeping the B3
+header, A2 caption and B4 block. The first 56 checks had 55 passes
+in 71.28 s. The trim test used the ordinary domain denial helper.
+The approval handler checks the original file first. I used the
+existing source denial helper to require HTTP 409 with
+WORKBOOK_POLICY_CHANGED, false eligibility and no signature.
+A copied review test initially imported the parent checkout's
+test configuration. I set the checkout and configuration paths
+explicitly before rerunning the probes.
+
+```sh
+set -eo pipefail
+cd $work/eg06-grid-locations
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short -c "$PWD"/pyproject.toml --rootdir="$PWD" --basetemp=../grid-contract/review-run ../grid-contract/test_extent_contract.py
+cd $work/eg06-grid-locations
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_grid.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved tests/integration/test_normal_style.py::test_style_on_blank_title_band_and_mapped_cells || exit $?
+set -eo pipefail
+cd $work/eg06-grid-locations
+export PYTHONPATH="$PWD/src:$PWD"
+p=$repo/.venv/bin/python
+"$p" -Bu ../grid-contract/extended.py ../grid-contract/sparse-v18
+```
+
+The reviewer's separate 16 cases all passed in 7.70 s, followed by
+56 passes in 56.25 s. The marked C8 remained blank with its original
+link and was UNRESOLVED. Its plain control retained MISSING and could
+be signed. Only fields under the obscured scope lost their mapping.
+
+After the location change, I ran the parser regression again.
+The first run omitted the disposable database environment. It
+had 486 passes, one warning and nine setup errors in 95.56 s.
+I reran the entire group against the marked test database.
+
+```sh
+set -eo pipefail
+cd $work/eg06-grid-locations
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_xlsx_parser.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_normal_style.py \
+  tests/integration/test_native_formulas.py || exit $?
+"$p" -B -m ruff check --no-cache .
+"$p" -B -m ruff format --check --no-cache src tests synthetic evals scripts
+```
+
+All 495 passed in 176.36 s, with one openpyxl warning for the
+extension fixture. Lint and format checks passed on 306 files.
+
+I exercised the earlier seven ZZ title budgets, six malformed tables
+and 48 additional combinations of column offset, blank gap, title
+and scope ranges, original or inherited ink and paper, explicit
+overrides, conditional rules, hidden positions and table styles.
+Each of the 48 retained seven data blocks and the original digest. With
+the scope extended through ZZ, the measured preflight limits were
+751 positions or 1,453 with both merges. Both passed at the limit
+and failed one below. A linked row intersecting 20 body rows and
+21 fields needed 421 positions including the title. Both stored
+modes enforced 421 on one sheet and 842 on two.
+
+I exercised two additional upgrade pairs for each case using
+different processes with the same private store and PostgreSQL
+schema. For K2 I used the W45–47 copy. For C8 I used the final
+locator fix. Each input came from the v17 copy with the v3 writer.
+
+```sh
+set -eo pipefail
+cd $work/eg06-source-extents
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu local/scope_stages.py ../scope-extent-output 2>&1 | tee ../scope-extent.log
+set -eo pipefail
+cd $work/eg06-source-extents
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu local/check.py ../scope-extent-output ../scope-extent.log
+set -eo pipefail
+cd $work/eg06-grid-locations
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/linked-trim-stages/probe.py ../trim-extent-output 2>&1 | tee ../trim-extent.log
+set -eo pipefail
+cd $work/eg06-grid-locations
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/linked-trim-stages/check.py ../trim-extent-output ../trim-extent.log
+```
+
+Both first signatures returned 409 WORKBOOK_POLICY_CHANGED without
+creating approvals. Both old signatures and uploads replayed.
+Partial replacement returned 409 in the signed flows. Complete replacement gave the
+changed reading a new document ID with the original byte hash.
+The two K2 drafts had no selection and 38 issues each. The two
+C8 drafts retained LEVEL-A.1 and 11 issues each. All four were ineligible
+for approval. In both signed flows generation three could approve only
+LEVEL-A.1 after correction. Ten independently opened exports
+matched the file digests, scopes, generations, original hashes,
+execution versions, knowledge pins, report identities and five
+worksheet layouts. The current and historical approved copies
+retained the signed hashes.
+
+I repeated the two offline builds and the isolated installation
+used for UI01 in `$work/eg06-scope-v18-wheel`. Both wheels gave
+`29033a772bac76151a5651b8b884123147ca30fbde47030eeaee7bb70ca9bd28`.
+The 150 installed application files matched the source. All 14
+templates compiled and six migrations loaded. The installed reader
+refused the four earlier obscured originals and accepted all four
+corrections. The 33 distributions passed the dependency check.
+Doctor and the offline CLI passed. The eight E01 files matched the
+recorded draft exactly. This was a local check, with no publication.
+
+I ran the following after comparing the four changed application
+and test files with the linked checkout.
+
+```sh
+set -eo pipefail
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_native_grid.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved tests/integration/test_normal_style.py::test_style_on_blank_title_band_and_mapped_cells tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_indexed_colors.py::test_extended_title_rechecked_before_first_signature tests/integration/test_indexed_colors.py::test_title_grid_can_extend_beyond_data_columns tests/integration/test_visibility_upgrade.py::test_same_bytes_reimport_preserves_old_reading_and_runs_new_one tests/integration/test_row_issue_evidence.py::test_signed_exclusion_and_rule_trigger_have_original_rows tests/integration/test_rejected_dependency.py \
+  tests/browser/test_rejected_dependency_ui.py \
+  tests/browser/test_recovery.py::test_no_packet_keeps_an_independent_evidence_scope tests/browser/test_row_issue_evidence_ui.py::test_uncovered_requirement_keeps_the_order_link_outside_its_function tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'W45 through W48 current application checks completed'
+```
+
+Lint and formatting passed on 306 files. In the first group
+57 passed in 49.04 s. In the next, 43 passed in 339.93 s.
+M1 and M2 artifacts passed. No case was skipped. Next, request
+independent review of the three grid cases and location fix,
+resolve EG-01 P03, then complete the joint review and verify
+integration before T15.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

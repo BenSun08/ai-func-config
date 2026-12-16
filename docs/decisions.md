@@ -1,5 +1,27 @@
 # Implementation decisions
 
+## Earlier gate audit · Native worksheet boundaries — 2026-12-16
+
+The title and the header groups can extend in either direction
+relative to the data. Projecting their union onto all rows can make
+a harmless decoration prevent approval. Using only columns with
+payloads can hide a real part of a caption or an entire linked row.
+For native Mica titles, check the title, table and additional scope
+positions separately. Keep the original merge and exact marked
+positions. A field without a valid scope remains unresolved.
+
+A link can identify a location after its automatic display text
+has been removed. Count those locations in the table and check
+the actual product of row and column counts before expanding it.
+The existing preflight also bounds input metadata and link areas.
+One limit cannot substitute for the other.
+
+Advance the package check to v18 without changing the scalar
+reader. Require a fresh worker execution on a version mismatch.
+A previous signature remains bound to its own immutable evidence.
+Do not sign an older draft through a now obscured source. Preserve
+the prior reading on explicit replacement.
+
 ## Earlier gate audit · Independent child demand — 2026-12-16
 
 EG-01 P02. Search can reject an extra constraint on a child that the

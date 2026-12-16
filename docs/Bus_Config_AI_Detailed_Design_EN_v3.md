@@ -267,7 +267,12 @@ values and all affected scope positions. Include the part of a
 merged title beyond the last data column. Keep those extra
 positions on the title row. An obscured scope follower must be
 locatable separately from the merged caption and field header.
-Preserve an absent value through formatting checks.
+Preserve an absent value through formatting checks. Derive data
+columns independently of the title. Apply the same principle to a
+scope caption that extends beyond the headers. Inspect its merged
+members on that row only. A problem there affects the fields under
+that caption. Include a row created by an inert link and bound the
+number of resulting field positions across the workbook.
 
 ### 6.2 Pin-definition source
 

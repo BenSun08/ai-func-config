@@ -46,7 +46,7 @@ _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # A stricter intake rule changes which bytes may proceed even when the
 # extracted values for accepted documents do not change.
-PACKAGE_VERSION = "xlsx-package-v17"
+PACKAGE_VERSION = "xlsx-package-v18"
 
 
 class _UniqueProfileLoader(yaml.SafeLoader):
@@ -357,6 +357,18 @@ def _map_headers(
         if region.min_row == region.max_row == band_row
         for col in range(region.min_col, region.max_col + 1)
     }
+    # These positions share a real caption, but have no business field
+    # of their own. Identify the obscured member and block only its group.
+    obscured = set()
+    for col, anchor in sorted(markers.scope_extensions.items()):
+        reason = (
+            "hidden scope column" if col in hidden_columns else markers.marked.get((band_row, col))
+        )
+        if reason:
+            extracted.unsupported_region(
+                f"{sheet.title}!{get_column_letter(col)}{band_row}", reason
+            )
+            obscured.add(anchor)
     contexts = {}
     pairs = {}
     for col in columns:
@@ -371,6 +383,15 @@ def _map_headers(
             "scope_range": str(merge) if merge else None,
             "statement_scope": None,
         }
+        # Record a marked follower even when the column is also hidden.
+        # Its own cell, the header and the caption have distinct locations.
+        follower_reason = None
+        if col != scope.column:
+            follower_reason = markers.marked.get((band_row, col))
+            if follower_reason:
+                extracted.unsupported_region(
+                    f"{sheet.title}!{get_column_letter(col)}{band_row}", follower_reason
+                )
         if col in hidden_columns or scope.column in hidden_columns:
             if col in hidden_columns:
                 contexts[col]["column_hidden"] = True
@@ -384,12 +405,7 @@ def _map_headers(
             continue
         if header.coordinate in formula_cells or scope.coordinate in formula_cells:
             continue
-        # The visible band text belongs to its anchor. A different
-        # follower can independently make this header unreadable.
-        if col != scope.column and (band_row, col) in markers.marked:
-            extracted.unsupported_region(
-                f"{sheet.title}!{get_column_letter(col)}{band_row}", markers.marked[band_row, col]
-            )
+        if follower_reason or scope.column in obscured:
             continue
         if scope.data_type == header.data_type == "s" and not (
             _requires_format_review(scope, markers) or _requires_format_review(header, markers)

@@ -267,6 +267,12 @@ column. Adjacent identical scopes can share a horizontal merge.
 Row 3 contains the headers. Give each header exactly once in the
 right scope. The columns can move. Rows start at 4.
 
+An extended merge is part of the scope caption, including positions
+past the last header. Make the full range visible. An internal link
+in an otherwise empty row gives that row missing fields. It does
+not supply an answer. Use actual source cells for the business
+values and remove unintended trailing links.
+
 All three sheets include `Component ID`, `Function ID` and `Location`
 under `CURRENT_ORDER`. Use exact identifiers made of ASCII letters,
 digits, hyphens and underscores. Repeating `UNKNOWN` cannot link a
