@@ -130,7 +130,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v12` runs before worksheet
+The native package check `xlsx-package-v13` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -231,24 +231,36 @@ A color must select a single source. Repeated font colors, repeated
 fill foregrounds or backgrounds, incompatible color channels and
 ambiguous referenced theme slots cannot establish readable contrast.
 Inspect rich text and conditional styles at their original addresses.
-For a static solid use the foreground. For no pattern use the default
-white paper. Check uniqueness even for unused static colors, without
+For a static solid use the foreground. For no pattern check the default
+white paper and any exposed named background. Check uniqueness even for unused static colors, without
 applying them or requiring the host to resolve an unused system color.
 An affected ordinary input remains blocked for review. A strict
 source, selection table or new knowledge release cannot proceed on
 that evidence.
 
-A style can have two readings. Check its saved font, fill and
-number format indexes (zero for a missing index) as one set.
-Also check the complete set after inheriting missing or disabled
-fields from the base style. Do not mix colors across readings.
-At the cell, check each set with its numeric or text content,
-rich runs, link colors and conditional formatting. Count repeated
-run comparisons against the same bounded budget. An explicit
-cell style including zero overrides a row or column default.
+Check complete readings at each address. Keep the saved indexes
+(zero for a missing field) and a reading with absent or disabled
+fields inherited from the base. If a `cellStyle` names that base,
+also check saved fields over the named style. An omitted field
+can come from that base and a fill with no pattern can expose
+its background. If no name binds the base, disabled and absent
+fields can revert to index zero. Compare each complete reading
+with the cell value, rich runs, links and conditional formatting.
+Charge repeated run comparisons to the same worksheet budget.
 Require unique number format fields on a style reference, a
 custom definition and an applicable conditional format.
-Apply these checks to both order and authoring inputs.
+
+An explicit cell style including zero overrides a default on
+either kind of workbook. A row with an active `customFormat` and
+`s` supplies that default. Without the active flag use the column
+if present. Otherwise check index zero and any saved row index.
+If the flag is set but `s` is absent, check zero and any column
+default. An unknown flag requires both possible readings. Reject
+inconsistent overlapping column defaults and a column style
+appearing after row data. An unused row or column color or number
+format alone cannot invalidate a knowledge field with its own style.
+Hidden dimensions, strikes on authoring dimensions and invalid
+references keep their independent checks.
 
 A required worksheet is an ordinary data sheet. A chart sheet cannot
 stand in for that table, even if the name matches. Data bars and icon

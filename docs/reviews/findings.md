@@ -355,6 +355,22 @@ reviews used K03 for different cases, identified below by review.
 See [the replay checks](../progress.md#eg-01-k01k03-r--original-claims-and-upgrades).
 Repeat independent review after the corrections.
 
+### EG-06 · Row defaults and named styles at 9e9297b
+
+The independent review of `8935b72..9e9297b` checked 121 focused
+and 72 adjacent cases, two Chromium cases and five lifecycle cases.
+It requested changes after 27 additional HTTP probes. All workbooks
+were synthetic and the rendered bytes matched the uploaded originals.
+
+| Confirmed ID | Evidence and impact | Required correction and verification |
+| --- | --- | --- |
+| EG06-V12-01 P1 | `xlsx_native.py:350–366,674–677,728–735` chose the wrong paper for a partly specified or inactive row. Three hidden logic locations received signatures. One downloaded approved workbook contained LEVEL-A.1. Three hidden review states were released and two hidden C2 selections were accepted. | Resolve the row flag and index separately. Check the actual defaults under the overlays. Exercise incomplete rows, overrides, old approvals and replacement. |
+| EG06-V12-02 P2 | `knowledge/authoring.py:97–109,179–187` stopped at unused defaults. Two sheets displayed the full Rules row or column but release returned 409. | Defer contrast and number display checks until resolving the actual field. Test explicit zero and absent overrides. Keep independent checks on hidden or invalid dimensions. |
+| EG06-V12-03 P1 | `xlsx_styles.py:119–145,263–284,663–692` and `xlsx_native.py:188–197` missed how a named base, its omitted fields and a clear fill can interact. Four hidden D4 cells received signatures. An ordinary named style hid a location, a count of two and a rule confirmation. Both signatures and the release succeeded. | Resolve the base binding and transparent fill per reading. Check saved and inherited indexes, the two selection sources, numeric zero and two, the rendered matrix and explicit white overrides. |
+
+See [the repair evidence](../progress.md#eg-06-w34--row-defaults-and-named-styles).
+Repeat the independent review on the combined changes.
+
 ### EG-06 · Style inheritance at 234bf45
 
 The independent review of `8935b72..234bf45` passed the earlier

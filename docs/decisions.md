@@ -1,5 +1,15 @@
 # Implementation decisions
 
+## Earlier gate audit · Verify the actual default and named background — 2026-12-16
+
+An absent row index can select style zero. A saved row index can
+also be inactive. Resolve the applicable defaults once for both input
+paths. On named styles, clearing a fill can expose a dark background
+even with a saved black font. Check the additional complete reading.
+A solid white override on the same source stays readable. Compare
+whole readings to avoid inventing combinations. Preserve old receipts
+and move the package policy to v13 without changing scalar identity.
+
 ## Earlier gate audit · Recheck review authority and locate unanswered rows — 2026-12-16
 
 A new alias owner or reviewer can change an order interpretation

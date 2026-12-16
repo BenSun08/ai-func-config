@@ -259,6 +259,37 @@ class _StyleRef:
     inherit_font: bool
     inherit_fill: bool
     inherit_format: bool
+    has_font: bool
+    has_format: bool
+    has_fill: bool
+
+    def readings(self, parent, named, transparent):
+        """Return whole readings. Never combine unrelated alternatives."""
+        direct = self.font, self.fill, self.number_format
+        if parent is None:
+            return (direct,)
+        inherited = (
+            parent.font if self.inherit_font else self.font,
+            parent.fill if self.inherit_fill else self.fill,
+            parent.number_format if self.inherit_format else self.number_format,
+        )
+        if named:
+            # A named style can show the saved indexes despite apply*=0.
+            # Missing indexes and a transparent fill can expose the base.
+            rendered = (
+                self.font if self.has_font else parent.font,
+                self.fill if self.has_fill and self.fill not in transparent else parent.fill,
+                self.number_format if self.has_format else parent.number_format,
+            )
+        else:
+            # A cellStyleXf without a cellStyle binding can instead fall
+            # back to the default for disabled or unspecified fields.
+            rendered = (
+                0 if self.inherit_font else self.font,
+                0 if self.inherit_fill else self.fill,
+                0 if self.inherit_format else self.number_format,
+            )
+        return dict.fromkeys((inherited, direct, rendered))
 
     @classmethod
     def from_xf(cls, xf):
@@ -281,6 +312,9 @@ class _StyleRef:
             inherit_font=inherits("fontId", "applyFont"),
             inherit_fill=inherits("fillId", "applyFill"),
             inherit_format=inherits("numFmtId", "applyNumberFormat"),
+            has_font="fontId" in xf.attrib,
+            has_format="numFmtId" in xf.attrib,
+            has_fill="fillId" in xf.attrib,
         )
 
 
@@ -605,6 +639,8 @@ def style_markers(tables, count, colors):
     formats = {}
     fonts = []
     fills = []
+    transparent = set()
+    named = set()
     bases = []
     cells = []
     differential = []
@@ -628,7 +664,16 @@ def style_markers(tables, count, colors):
                 ink = colors.saved_color(font, "color") or _BLACK
                 fonts.append((struck(font), ink))
         elif table.tag == _NS + "fills":
-            fills.extend(colors.papers(fill)[0] for fill in _entries(table, "fill"))
+            for fill in _entries(table, "fill"):
+                pattern = fill.find(_NS + "patternFill")
+                if pattern is not None and pattern.get("patternType", "none") == "none":
+                    transparent.add(len(fills))
+                fills.append(colors.papers(fill)[0])
+        elif table.tag == _NS + "cellStyles":
+            for style in _entries(table, "cellStyle"):
+                if style.find("{*}xfId") is not None:
+                    raise ValueError("ambiguous named style reference")
+                named.add(int(style.get("xfId")))
         elif table.tag == _NS + "dxfs":
             for dxf in _entries(table, "dxf"):
                 differential.append(differential_marker(dxf, colors))
@@ -662,32 +707,15 @@ def style_markers(tables, count, colors):
     inherited = [marker(base) for base in bases]
     markers = []
     for cell in cells:
-        font, fill, base = cell.font, cell.fill, cell.base
-        fmt = cell.number_format
-        parent = None
-        if inherited or base:
-            if not 0 <= base < len(inherited):
-                parent = "invalid base style reference"
-            else:
-                parent = inherited[base]
-                if cell.inherit_font:
-                    font = bases[base].font
-                if cell.inherit_fill:
-                    fill = bases[base].fill
-                if cell.inherit_format:
-                    fmt = bases[base].number_format
-        reason = marker(cell) or parent
+        base = cell.base
+        invalid = (bases or base) and not 0 <= base < len(bases)
+        if invalid:
+            reason = "invalid base style reference"
+        else:
+            reason = marker(cell) or (inherited[base] if bases else None)
         if reason:
             markers.append((CellStyle(reason),))
             continue
-        # Readers can use the cell's own indexes (zero when omitted) even
-        # with apply*=0. Keep complete alternatives. Mixing the ink from
-        # one with the paper from the other invents invisible combinations.
-        effective = resolve(font, fill, fmt)
-        alternatives = (effective,)
-        if (font, fill, fmt) != (cell.font, cell.fill, cell.number_format):
-            direct = resolve(cell.font, cell.fill, cell.number_format)
-            if direct != effective:
-                alternatives += (direct,)
-        markers.append(alternatives)
+        indexes = cell.readings(bases[base] if bases else None, base in named, transparent)
+        markers.append(tuple(dict.fromkeys(resolve(*entry) for entry in indexes)))
     return tuple(markers), tuple(differential)

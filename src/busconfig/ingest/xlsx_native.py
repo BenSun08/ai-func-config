@@ -66,6 +66,8 @@ def _sheet_items(stream, tables, *names):
                 raise ValueError("worksheet view after data")
             hide_zeros |= item.get("showZeros", "1") not in {"1", "true", "True"}
             continue
+        if seen_row and item.tag == _NS + "col" and "style" in item.attrib:
+            raise ValueError("column style after data")
         seen_row |= item.tag == _NS + "row"
         yield item, hide_zeros
 
@@ -192,7 +194,16 @@ def _style_markers(reader, colors):
     with reader.archive.open(ARC_STYLE) as stream:
         # The scalar reader matches table names independently of namespace.
         # Nested extension metadata must not overwrite or truncate a root table.
-        names = ("fonts", "fills", "numFmts", "cellStyleXfs", "cellXfs", "dxfs", "colors")
+        names = (
+            "fonts",
+            "fills",
+            "numFmts",
+            "cellStyleXfs",
+            "cellStyles",
+            "cellXfs",
+            "dxfs",
+            "colors",
+        )
         tables = _elements(stream, *("{*}" + n for n in names), top_level=True)
         return style_markers(tables, count, colors)
 
@@ -341,29 +352,61 @@ class SheetStyles:
         self.rich = {}
         self.budget = markers.limits.max_worksheet_cells
         self.columns = {}
+        self.rows = {}
         self.ranges = []
 
-    def column(self, positions, style):
-        if style is not None:
-            self.columns.update(dict.fromkeys(positions, style))
-
-    def cell(self, r, c, row, cell):
-        # A row can save a default style index along with its height. Without
-        # customFormat that index must not suppress a column's actual format.
-        inherited = self.columns.get(c, row.get("s", 0))
-        if _enabled(row.get("customFormat", "0")):
-            inherited = row.get("s", inherited)
-        ref = cell.get("s", inherited)
+    def _readings(self, ref):
         index = _index(ref, len(self.markers.style_markers))
-        if index is None:
-            return None  # An invalid reference has its own blocking marker.
+        # The importer reports invalid references even on overridden dimensions.
+        return () if index is None else self.markers.style_markers[index]
+
+    def column(self, positions, style):
+        readings = self._readings(style) if style is not None else None
+        for c in positions:
+            if self.columns.setdefault(c, readings) != readings:
+                raise ValueError("ambiguous column style")
+
+    def row(self, number, row):
+        ref = row.get("s")
+        flag = row.get("customFormat")
+        if ref is not None or flag is not None:
+            self.rows[number] = (self._readings(ref) if ref is not None else None, flag)
+
+    def defaults(self, r, c):
+        """Resolve the same defaults for values and unpopulated scope cells."""
+        row, flag = self.rows.get(r, (None, None))
+        column = self.columns.get(c)
+        zero = self.markers.style_markers[0]
+        if flag in {"1", "true"}:
+            if row is not None:
+                return row
+            # Calc applies zero to an enabled row with no s. Another
+            # reader can fall through to the column, as the old reader did.
+            first, other = zero, column
+        elif flag in {None, "0", "false"}:
+            if column is not None:
+                return column
+            # A disabled or absent flag leaves zero in effect. Keep a
+            # saved row index as a second reading when no column applies.
+            first, other = zero, row
+        else:
+            # An unrecognized flag cannot establish either precedence.
+            first, other = row or zero, column or zero
+        return first + other if other and other != first else first
+
+    def cell(self, r, c, cell):
+        # Presence, including s="0", is an explicit override.
+        ref = cell.get("s")
+        readings = self.defaults(r, c) if ref is None else self._readings(ref)
+        if not readings:
+            return None
         # The reader decodes dates from the cell's own index only. A
         # conditional or inherited date style can still change a plain count.
         kind = cell.get("t", "n")
         key = display_key(
             kind, cell.findtext(_NS + "v"), self.markers.workbook, int(cell.get("s", 0))
         )
-        self.cells[r, c] = index, key
+        self.cells[r, c] = readings, key
         # An identical shared run can be visible on one background and
         # vanish on another. Compare its ink at the use site.
         inks = ()
@@ -374,10 +417,9 @@ class SheetStyles:
             inks = self.markers.colors.run_colors(inline)
         if inks:
             self.rich[r, c] = inks
-        return self._display(index, key, inks)
+        return self._display(readings, key, inks)
 
-    def _display(self, index, key, runs, change=ConditionalStyle()):
-        alternatives = self.markers.style_markers[index]
+    def _display(self, alternatives, key, runs, change=ConditionalStyle()):
         self._charge(len(runs) * len(alternatives))
         for style in alternatives:
             if reason := display_marker(style, key, runs, change):
@@ -395,8 +437,7 @@ class SheetStyles:
         for position in positions:
             if position not in self.cells:
                 continue
-            index, _ = self.cells[position]
-            alternatives = self.markers.style_markers[index]
+            alternatives, _ = self.cells[position]
             self._charge(len(inks) * len(alternatives))
             if any(color_marker(inks, style.background) for style in alternatives):
                 yield position, f"hyperlink {COLOR}"
@@ -418,12 +459,12 @@ class SheetStyles:
                 offset += 1
                 if not left <= position[1] <= right:
                     continue
-                index, key = self.cells[position]
+                alternatives, key = self.cells[position]
                 runs = self.rich.get(position, ())
                 # No rule evaluation or inference about stacking order.
                 if observed.setdefault(position, change) != change:
                     yield position, address, COLOR
-                elif reason := self._display(index, key, runs, change):
+                elif reason := self._display(alternatives, key, runs, change):
                     yield position, address, reason
 
 
@@ -611,7 +652,7 @@ class OrderMarkers(NativeMarkers):
                 result.literal_a1 = _literal_text(cell, sheet._shared_strings)
             if populated:
                 occupied.add(position)
-                marker = marker or styles.cell(number, column, row, cell)
+                marker = marker or styles.cell(number, column, cell)
             style = cell.get("s", 0)
             marker = self._review_style(style) or marker or _hidden_zero(cell, hide_zeros)
             # An explicit reference to style zero also overrides the row.
@@ -626,8 +667,7 @@ class OrderMarkers(NativeMarkers):
         tables = self.tables[sheet.title]
         occupied, overrides, merged = set(), set(), {}
         links = []
-        explicit_widths, marked_columns, marked_rows = set(), {}, {}
-        custom_rows = set()
+        explicit_widths, marked_columns, marked_rows = set(), set(), set()
         default_rows = default_columns = False
         defaults_seen = False
         regions = {}
@@ -659,8 +699,8 @@ class OrderMarkers(NativeMarkers):
                     elif "width" in item.attrib:
                         explicit_widths.update(indexes)
                     styles.column(indexes, item.get("style"))
-                    if marker := self._review_style(item.get("style")):
-                        marked_columns.update(dict.fromkeys(indexes, marker))
+                    if self._review_style(item.get("style")):
+                        marked_columns.update(indexes)
                 elif item.tag == _NS + "row":
                     if merged:
                         raise ValueError("row after merged ranges")
@@ -671,10 +711,9 @@ class OrderMarkers(NativeMarkers):
                     if not previous < number <= 1048576:
                         raise ValueError("duplicate or misplaced row")
                     previous = number
-                    if marker := self._review_style(item.get("s")):
-                        marked_rows[number] = marker
-                    if "s" in item.attrib and _enabled(item.get("customFormat", "0")):
-                        custom_rows.add(number)
+                    styles.row(number, item)
+                    if self._review_style(item.get("s")):
+                        marked_rows.add(number)
                     self._row(
                         item,
                         number,
@@ -721,18 +760,15 @@ class OrderMarkers(NativeMarkers):
             result.hidden_rows.update(rows)
         # An explicit cell style overrides an inherited row/column style on orders.
         if marked_rows or marked_columns:
-            affected_columns = columns & marked_columns.keys()
+            affected_columns = columns & marked_columns
             for row in rows:
                 for col in columns if row in marked_rows else affected_columns:
-                    if (row, col) not in overrides:
-                        if row in custom_rows:
-                            marker = marked_rows.get(row)
-                        elif col in styles.columns:
-                            marker = marked_columns.get(col)
-                        else:
-                            marker = marked_rows.get(row)
-                        if marker:
-                            result.marked[(row, col)] = f"inherited {marker}"
+                    if (row, col) in overrides:
+                        continue
+                    for style in styles.defaults(row, col):
+                        if style.marker:
+                            result.marked[(row, col)] = f"inherited {style.marker}"
+                            break
         for marker, areas in regions.items():
             result._conditions(areas, rows, columns, marker)
         result.mark_tables(tables, rows, columns, styles)

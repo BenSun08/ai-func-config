@@ -470,8 +470,11 @@ controls with an unused static background. Compare saved and inherited
 style indexes with missing fields and disabled application flags.
 Exercise numeric display, rich text, hyperlinks, conditional colors
 and row or column defaults. Keep a readable pair of contrasting
-styles and an explicit cell override as controls. Replay v8 through
-v11 package receipts and require a new check before signing.
+styles and an explicit cell override as controls. Check partly specified rows, transparent fills,
+parent styles with and without a name, and explicit overrides
+of unreadable defaults on knowledge sheets. Compare the original
+bytes with an independent rendering. Replay v8 through
+v12 package receipts and require a new check before signing.
 Exercise v1 and mixed description
 scope, placeholders, corrected signal declarations and the separate
 statements in one corrected cell. Recheck changed interpreter versions

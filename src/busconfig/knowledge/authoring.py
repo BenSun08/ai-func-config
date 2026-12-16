@@ -24,13 +24,19 @@ from busconfig.ingest.xlsx_native import (
     _sheet_items,
 )
 from busconfig.ingest.xlsx_parser import _complete_date, _decode_errors, check_worksheet_work
-from busconfig.ingest.xlsx_styles import ConditionalStyle
+from busconfig.ingest.xlsx_styles import COLOR, FORMAT, ConditionalStyle
 from busconfig.ingest.xlsx_tables import TABLE_REVIEW
 
 
 @dataclass
 class AuthoringBook(NativeMarkers):
     document_id: str
+
+    def _dimension_marker(self, ref):
+        # Hidden dimensions, strikes and invalid references still block.
+        # Contrast and number formats need a field that uses the default.
+        marker = self._style(ref)
+        return None if marker in {COLOR, FORMAT} else marker
 
     def _conditional_ranges(self, item, width, regions, problems, styles):
         try:
@@ -105,7 +111,7 @@ class AuthoringBook(NativeMarkers):
                         problems[1] = (address, "invalid column width")
                     elif _enabled(item.get("hidden", "0")) or size == 0:
                         problems[1] = (address, "hidden column")
-                    elif marker := self._style(item.get("style")):
+                    elif marker := self._dimension_marker(item.get("style")):
                         problems[1] = (address, f"column {marker}")
                     if size and "width" in item.attrib:
                         explicit_widths.update(range(start, min(width, end) + 1))
@@ -177,13 +183,14 @@ class AuthoringBook(NativeMarkers):
         }
 
     def _row(self, row, number, parser, problems, hide_zeros, styles):
+        styles.row(number, row)
         marker = None
         height = _dimension(row.get("ht", 1))
         if height is None:
             marker = (f"{number}:{number}", "invalid row height")
         elif _enabled(row.get("hidden", "0")) or height == 0:
             marker = (f"{number}:{number}", "hidden row")
-        elif style := self._style(row.get("s")):
+        elif style := self._dimension_marker(row.get("s")):
             marker = (f"{number}:{number}", f"row {style}")
         column = 0
         values = {}
@@ -226,7 +233,7 @@ class AuthoringBook(NativeMarkers):
             if scalar["data_type"] in {"f", "e"}:
                 unsafe_address = unsafe_address or address
             values[column] = scalar["value"]
-            if scalar["value"] is not None and (reason := styles.cell(number, column, row, cell)):
+            if scalar["value"] is not None and (reason := styles.cell(number, column, cell)):
                 marker = (address, reason)
         if number == 1 and unsafe_address:
             problems.setdefault(1, (unsafe_address, "formula or error in header"))

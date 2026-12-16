@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W31 and L01–02 checked locally. Obtain cumulative and joint approval and verify the exact candidate before local integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W34 checked locally. Resolve M01–02, obtain cumulative and joint approval and verify the exact candidate before local integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -3150,6 +3150,202 @@ FIXED_AND_VERIFIED locally.
 
 Next run independent feature and joint reviews and complete the
 regression on the combined application candidate.
+
+### EG-06 W34 · Row defaults and named styles
+
+2026-12-16. The [review of v12](reviews/findings.md#eg-06--row-defaults-and-named-styles-at-9e9297b)
+identified three defects. The reviewer reopened the approved download
+with SHA-256 prefix `0a2046415e39` for the hidden location in
+`b2e5e8f18634`. Separately, resetting a fill with the ordinary
+openpyxl API hid the location (`47dfa45b8405`), two switch
+positions (`b6d81b3b7ac2`) and a rule confirmation (`bcf6f43de57a`).
+All three affected inputs could advance. I inspected the rendered
+D4 and O2 cells and compared the reviewer's original workbook bytes.
+All data were synthetic.
+
+#### Resolve defaults before inspecting overlays
+
+The isolated W32 author ran the following on a copy of `9e9297b`.
+The first two commands were run before and after the fix. The next two add
+boundary checks and the adjacent tests without service calls.
+
+```sh
+cd "$work/eg06-w32"
+set -o pipefail
+PYTHONPATH="$PWD/src:$PWD" $repo/.venv/bin/python -B -m pytest -p no:cacheprovider \
+  --basetemp=checks/red -q --tb=short \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity -k 'not test_service_' 2>&1 | tee checks/red.log
+PYTHONPATH="$PWD/src:$PWD" $repo/.venv/bin/python -B -m pytest -p no:cacheprovider \
+  --basetemp=checks/green -q --tb=short \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity -k 'not test_service_' 2>&1 | tee checks/green.log
+PYTHONPATH="$PWD/src:$PWD" $repo/.venv/bin/python -B -m pytest -p no:cacheprovider \
+  --basetemp=checks/boundary -q --tb=short \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity -k 'not test_service_' 2>&1 | tee checks/boundary.log
+PYTHONPATH="$PWD/src:$PWD" $repo/.venv/bin/python -B -m pytest -p no:cacheprovider \
+  --basetemp=checks/affected -q --tb=short \
+  tests/integration/test_xf_visibility.py \
+  tests/integration/test_competing_colors.py \
+  tests/integration/test_conditional_ink.py \
+  tests/integration/test_conditional_fill.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_number_display.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_native_format.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_tables.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_date_visibility.py \
+  tests/integration/test_graphic_visibility.py \
+  tests/integration/test_native_precision.py \
+  tests/unit/test_knowledge_visibility.py -k 'not test_service_ and not test_original_paper_checked_at_ and not test_original_delay_must_be_readable_before_publication and not test_signature_requires_a_legible_source_location and not test_publish_checks_the_review_status_at_its_original_cell and not test_publication_checks_saved_ink_even_when_the_bar_shows_the_zero and not test_rounded_excel_agreement_does_not_authorize_a_release' 2>&1 | tee checks/affected.log
+PYTHONPATH="$PWD/src:$PWD" $repo/.venv/bin/python -B checks/verify_review.py
+```
+
+The initial 17 failures and 14 passes in 11.08 s became 31 passes
+in 17.83 s. The expanded selection passed 60, deselected nine in
+21.56 s. The adjacent checks passed 1,056 and deselected 33 in
+354.29 s with 23 openpyxl extension warnings. Twelve original
+workbooks were blocked and six readable originals accepted. I ran
+the service tests in a copy with the old implementation. Eight
+failed, one passed and 30 were deselected in 51.98 s.
+
+```sh
+cd "$work/eg06-v12-native" && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_dimension_styles.py -k test_service_
+cd $work/eg06-dim-trial && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v12-v13.py row-disabled row-missing column column-disabled row
+cd $work/eg06-dim-trial && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v12-v13-knowledge.py row-disabled row-missing column column-disabled row
+```
+
+Those last two scripts used disposable local schemas and separate
+old and new processes. The new process used the W32 dimension fix.
+All eleven order cases and ten knowledge cases passed. For each
+of the three hidden defaults, the old signature remained readable,
+a new signature on an old draft failed with `WORKBOOK_POLICY_CHANGED`
+and both unfinished runs failed with `VERSION_MISMATCH`. The fresh
+run on the same input required correction. A replacement and both
+clean controls succeeded. Prior knowledge receipts replayed. Only
+the readable sources permitted publication on a new key.
+
+#### Compare complete readings against the displayed source
+
+I used a second isolated copy for W33. The named style tests
+cover strings, zero and two, absent indexes, application flags,
+unbound base styles and transparent or solid fills. Here
+`pdfpython` is the local document runtime with pdfplumber and
+`candidate` is the linked application checkout. The private probes
+read only the retained synthetic material.
+
+```sh
+cd "$work/eg06-w33" && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_named_styles.py
+cd $work
+"$pdfpython" -B v12-paper.py
+cd $work/eg06-v12-native && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v12-paper-check.py 146
+cd $work/eg06-w33 && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v12-paper-check.py 0
+```
+
+The first selection had 21 failures and three passes in 10.75 s.
+Fourteen were a name collision in the test XML builder. After
+fixing the builder, 15 failed and nine passed in 16.57 s. After
+fixing the renderer interpretation all 24 passed in 15.99 s.
+The comparison used the reviewer's six Calc PDFs. For every
+`roof` label in a numbered row I checked its foreground against
+the covering rectangle or page. This checks exact disappearance,
+not the entire contrast policy.
+
+| Saved matrices | Cells | Hidden | Missed before | Missed after | Other cells held for review |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Unbound, with and without parent flags | 512 | 220 | 16 | 0 | 140 |
+| Named, with and without parent flags | 512 | 256 | 8 | 0 | 96 |
+| Extended unbound | 1,296 | 310 | 8 | 0 | 446 |
+| Extended named | 1,296 | 648 | 114 | 0 | 214 |
+
+The other 896 cells were legible in this rendering but ambiguous in
+another reading. These constructed stress cases give no population
+estimate. An explicit, contrasting solid override is a useful control.
+Desktop Excel was not tested.
+
+#### Combine and replay
+
+I reviewed the W32 diff, verified all five SHA-256 entries and
+combined both changes on `d6463f2`. Compared with W32, the shared
+native reader adds only the `cellStyles` table to the scan.
+I compared the three-way merge output and each remaining file
+against the originals. Ruff and formatting passed on the combined
+copy. I used the following checks with the same local test service.
+
+```sh
+cd "$work/eg06-v13" && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_dimension_styles.py \
+  tests/integration/test_named_styles.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_xf_visibility.py
+cd "$work/eg06-v13" && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/probe_v13.py -s
+cd $work/eg06-v13 && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v12-v13-xf.py xf-ink xf-paper xf-orphan-ink xf-orphan-paper xf-reset xf-missing xf-named xf-readable xf-white
+cd $work/eg06-v13 && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v12-v13-xf-knowledge.py xf-ink xf-paper xf-orphan-ink xf-orphan-paper xf-reset xf-missing xf-named xf-readable xf-white
+```
+
+The first command passed 177 cases in 670.38 s with two openpyxl
+extension warnings. The second passed 38 real HTTP cases in 343.62 s.
+All nine hidden locations and the unreadable switch count retained
+their original text as unresolved. Both signing and requesting an
+approved export returned 409. All six readable locations and the
+readable integer were signed. I reopened the five-sheet approved
+download (`f71a4a2aaf67`) and verified the selection against the
+signature. Nine hidden confirmations returned 409 on publication.
+The other eight, including two explicit overrides, returned 201.
+Both kinds of C2 choice, with either hidden style, returned 422
+without changing generation. The original workbook digests agreed.
+
+The upgrade checks passed all 19 order and 18 knowledge cases. Five
+concealment patterns and four readable controls preserved the same
+receipt, refusal and recheck distinctions as the dimension trial.
+
+I compared the seven files with the linked branch and repeated
+the matrix check, both new test files and adjacent regression tests.
+
+```sh
+cd "$candidate"
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+cd "$candidate" && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v12-paper-check.py 0
+unset PYTHONPATH
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_dimension_styles.py \
+  tests/integration/test_named_styles.py && uv run --offline --frozen pytest -q --tb=short tests/integration/test_conditional_ink.py \
+  tests/integration/test_conditional_fill.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_competing_colors.py \
+  tests/integration/test_number_display.py \
+  tests/unit/test_knowledge_visibility.py && uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+Ruff, formatting on 296 files and whitespace checks passed. The
+linked reader also missed zero of the 1,434 hidden cells in the
+matrix. All 92 new cases passed in 123.14 s. The 549 related cases
+passed in 381.16 s with six openpyxl extension warnings. The native
+XML check still reads the extension. The artifact check reproduced
+the native draft, paired controls and recorded model evidence.
+EG06-V12-01 through EG06-V12-03 are FIXED_AND_VERIFIED locally.
+Independent acceptance of the combined changes is still required.
+
+Next resolve M01 and M02 and repeat independent reviews before
+local integration. No evaluation split was acquired here.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 
