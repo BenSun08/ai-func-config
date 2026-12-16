@@ -503,7 +503,11 @@ For EG-01 P01 (T13/T14), limit search before a feasible alternative.
 Check actions against the actual current demands. Verify the original
 branch evidence on both review screens and in the workbook. Reopen
 old drafts and approvals, reject unfinished exports of the earlier
-format and verify fresh requests with a new key.
+format and verify fresh requests with a new key. EG-01 P02 also
+requires a child with its own positive demand. Check a rule cited
+by source block, a rule cited by ID, and a current demand with no
+rejected parent. Replay approved and draft receipts from both
+previous formats.
 Keep historical knowledge releases immutable. Explain the check
 needed before using an older release in a new order.
 Exercise v1 and mixed description
@@ -546,6 +550,9 @@ Follow a validation conflict from the decision and function pages.
 Test multiple actions in reverse citation order, bilingual rows with
 identical labels, an assertion alone, evidence without a source and
 a superseded decision. Verify keyboard focus on the original row.
+For uncovered demand open its own function and another without
+a packet. Keep the order link on both. Verify the other function's
+evidence, the order-level label, focus and the original cell.
 Repeat with a signed exclusion and a composition request that
 needs the excluded participant. Check the same exclusion against
 a hard rule, an active dependency and its inactive branch. Resolve

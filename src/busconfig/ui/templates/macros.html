@@ -6,7 +6,7 @@
 <span class="status {{ value }}">{{ value|name }}</span>
 {%- endmacro %}
 
-{% macro issues(items, source_links=none, page='', rejected=none) %}
+{% macro issues(items, source_links=none, page='', rejected=none, requirement_targets=none) %}
 {% for issue in items %}
 {% set origins=source_links.get(issue.issue_id, ()) if source_links else () %}
 <article class="issue"{% if origins %} id="issue-{{ issue.issue_id }}"{% endif %}>
@@ -16,14 +16,18 @@
   {% for target,blocks,clauses in origins %}
     <div class="line">
       <a href="{{ page }}#source-{{ target|part }}">查看原始行</a>
-      {% for block in blocks if block.locator.kind=='xlsx' %}
-        <small>{{ block.locator.sheet }} · {{ block.locator.cells|join(', ') }}
-          {% for clause in clauses if clause.source_span.block_id==block.block_id and clause.raw_text!=block.raw_text %}
-            {% set span=clause.source_span.text_span %}
-            第 {{ span.start+1 }}–{{ span.end }} 个字符
-          {% endfor %}
-        </small>
-      {% endfor %}
+      {% if requirement_targets is not none and issue.code=='UNCOVERED_REQUIREMENT' and issue.resolution_target not in requirement_targets %}
+        <small>全单需求，未列入本功能的需求清单。</small>
+      {% else %}
+        {% for block in blocks if block.locator.kind=='xlsx' %}
+          <small>{{ block.locator.sheet }} · {{ block.locator.cells|join(', ') }}
+            {% for clause in clauses if clause.source_span.block_id==block.block_id and clause.raw_text!=block.raw_text %}
+              {% set span=clause.source_span.text_span %}
+              第 {{ span.start+1 }}–{{ span.end }} 个字符
+            {% endfor %}
+          </small>
+        {% endfor %}
+      {% endif %}
     </div>
   {% endfor %}
   <details><summary>定位与证据</summary>

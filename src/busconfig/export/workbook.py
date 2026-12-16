@@ -10,7 +10,7 @@ from busconfig.export.integrity import package, reopen
 from busconfig.export.report import Projection
 from busconfig.export.snapshot import Snapshot, resolve
 from busconfig.export.text import physical
-from busconfig.persistence.exports import VERSION, has_receipt, object_name
+from busconfig.persistence.exports import READ_VERSIONS, has_receipt, object_name
 from busconfig.persistence.migrate import Database
 from busconfig.persistence.records import Conflict
 from busconfig.persistence.repository import PostgresRepository
@@ -97,7 +97,7 @@ def verify_workbook(
         raise Conflict("MANIFEST_MISMATCH")
     # The original receipt binds the bytes, but has no format field. Never
     # trust a version supplied by the file. Match an exact canonical package.
-    for version in (VERSION, "workbook-v1"):
+    for version in READ_VERSIONS:
         projection = Projection(snapshot, version=version).build()
         try:
             matrices = physical(projection)
@@ -105,7 +105,7 @@ def verify_workbook(
         except Conflict as exc:
             # Extra display context can put a new projection over its size
             # budget even when the original file was within the same limit.
-            if version == VERSION and str(exc) == "WORKBOOK_LIMIT":
+            if version != READ_VERSIONS[-1] and str(exc) == "WORKBOOK_LIMIT":
                 continue
             raise
         if data == expected:

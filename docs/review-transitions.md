@@ -110,6 +110,17 @@ current tag choice. Use 确认适用范围 for an unresolved claim if the
 source supports your answer. This does not authorize approval.
 Recheck any search limit and all remaining issues before signing.
 
+A lamp may already be required when a rejected tag adds a further
+driver constraint. 该功能仍为必需项 means the demand survives even
+though that particular constraint is inactive. Check the recorded
+rule and the choices before changing the lamp.
+
+Under 全单问题, an uncovered requirement marked 全单需求 is outside
+the open function's requirement list. Press Enter on 查看原始行 to
+inspect the original cell on the decision page. Return to the owning
+function for its local evidence. A missing assessment packet does
+not expand the current function's scope.
+
 On either review page, use 查看原始行 on a conflict to open a cited
 row in the decision. For example, two contradictory actions in a
 description can lead to one link with two character ranges. If

@@ -3,6 +3,7 @@
 from playwright.sync_api import expect
 
 from tests.browser.pages import button, evidence, link, login
+from tests.http_cases import start
 from tests.integration.test_native_profiles import LOGIC, REVISION, workbook
 from tests.integration.test_native_profiles_http import run_sources, scoped_trial
 from tests.integration.test_row_issue_evidence import baseline_sources
@@ -119,3 +120,37 @@ def test_validator_conflict_shows_each_action_on_decision_and_function(
         expect(row).to_contain_text("WHEN NOT(NOT(POWER = TRUE)) THEN SET LAMP = FALSE")
         assert tab.url.startswith(page + "#source-")
         assert tab.evaluate("document.body.scrollWidth <= innerWidth")
+
+
+def test_uncovered_requirement_keeps_the_order_link_outside_its_function(
+    site, tab, release, review_bundle
+):
+    view = start(site, release, review_bundle, "review-tag")
+    rid = view["decision_revision_id"]
+    path = "/decisions/" + rid
+    decision = site.get(path)
+    [problem] = [i for i in decision["issues"] if i["code"] == "UNCOVERED_REQUIREMENT"]
+    row = site.get(path + "/functions/F-TAG")
+    assert problem["resolution_target"] in {q["requirement_id"] for q in row["requirements"]}
+    other = site.get(path + "/functions/F-LEVEL")
+    assert not other["requirements"] and other["packet"] is None
+    login(tab, site, "viewer")
+    order = site.url + "/app" + path
+    card = tab.locator(f'[id="issue-{problem["issue_id"]}"]')
+    for fid in ("F-LEVEL", "F-TAG"):
+        tab.goto(order + "/functions/" + fid)
+        expect(card).to_contain_text("UNCOVERED_REQUIREMENT")
+        if fid == "F-LEVEL":
+            expect(card).to_contain_text("全单需求")
+            expect(card).not_to_contain_text("logic · B4")
+            expect(tab.locator(".evidence")).to_contain_text("trim · B6")
+        else:
+            expect(card).to_contain_text("logic · B4")
+            expect(tab.locator(".evidence")).to_contain_text("logic · B4")
+        link(card, "查看原始行").focus()
+        tab.keyboard.press("Enter")
+        row = tab.locator("article.residual").filter(has=tab.locator(":target"))
+        expect(row.locator(":target")).to_be_focused()
+        expect(row).to_contain_text("logic · B4")
+        assert tab.url.startswith(order + "#source-")
+        expect(card).to_contain_text("logic · B4")

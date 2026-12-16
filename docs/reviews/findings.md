@@ -224,6 +224,44 @@ where strict review passed. Apply the existing empty decoration
 exception to tables. Retain merged title, scope and data controls.
 See the [verification record](../progress.md#eg-06-w4244--title-and-blank-cells).
 
+### EG-01 · Function evidence scope at a23f44b
+
+**UI01 · P2 · Confirmed.** The browser regression in
+`tests/browser/test_recovery.py:177` exposed a presentation error.
+The shared issue card in `ui/templates/macros.html:16–26` listed
+the tag requirement's logic B4 address on the F-LEVEL page.
+Its API and excerpt showed only trim A6 through D6. A reviewer
+could attribute a demand to an unrelated function. Keep the
+order finding and keyboard link, qualify its scope, and check
+the decision and both functions. See the
+[verification record](../progress.md#eg-01-ui01--scope-of-an-uncovered-requirement).
+
+### EG-01 · Independently required lamp at 0d310e3
+
+**CHANGES_REQUESTED** on `8daaf89..0d310e3`. Q01 passed. The
+original P01 scenario, two rejected choices, a direct hard demand,
+a source conflict and the old queue passed. Five focused tests,
+four Chrome cases and ten additional checks passed, including
+draft and approved copies. Chrome required the local permission
+for an isolated profile. The reviewer corrected assumptions
+about missing interfaces and evidence separators before the run.
+Older writer modules ran against the same isolated schema.
+
+**P02 · P2 · Confirmed.** The independent reviewer reproduced four
+failures. In `review/branch_history.py:16–39` the reader skipped
+every target still required and looked up only literal rule IDs.
+`knowledge/rules.py:288–294,326–333` cites source blocks for an
+empty allowed domain. With F-LAMP independently required and a
+three-node limit, the only rejected choice paired PULSE.1 with
+INK.2. Both pages and all three workbook messages obscured this
+distinction. All eleven evidence links remained. A reverse driver
+case failed too. Without the independent demand the note omitted
+the parent. A 409 on INK.2 and successful WAX.1 replacement showed
+that approval checks still held. Join the saved rule source to the
+guard and rejected choice. Retain current conflicts and verify
+READY copies and incomplete jobs across versions. See the
+[verification record](../progress.md#eg-01-p02--independent-child-demand).
+
 ### EG-01 · Branch history at c931f41
 
 **CHANGES_REQUESTED** on `a23f44b..c931f41` for the adjacent P01
@@ -263,7 +301,11 @@ The observation check rejected the extra visit. Require the actual
 allocation result to be clear before exploring any pool. Test both
 source layouts and preserve search for omissions alone.
 The [ledger](../progress.md#eg-01-q01--fixed-pool-allocation)
-records the reproducer. Independent review is pending.
+records the reproducer. **FIXED_AND_VERIFIED** in the independent
+review at `0d310e3`. Three disputed inputs changed from one visit
+to none. An omitted candidate still allowed one visit. The full
+undisputed pool kept three visits and SEND.1 with PULSE.1.
+All fixed-pool results remained ineligible for approval.
 
 ### EG-01 · Further citation checks at a23f44b
 

@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Q01, P01 and W42–44 checked locally. Address P02, complete focused and joint review and check integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Local repairs through W44, P02 and UI01. Repair W45–48 and complete focused and joint reviews before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -4825,6 +4825,270 @@ Ruff and formatting passed for 305 files. The 61 selections passed in
 P01 review accepted Q01 and requested a further check of a
 required lamp under an inactive rule. Next, obtain W42–44 re-review,
 complete P02 and repeat the combined review before integration.
+
+### EG-01 P02 · Independent child demand
+
+2026-12-16. The independent [P01 review](reviews/findings.md#eg-01--independently-required-lamp-at-0d310e3)
+accepted Q01 and reproduced a labeling defect. I used an isolated
+archive of `0d310e3` with the corrected W42–44 files and the new
+tests. A three-node search retained an INK.2 constraint on the lamp
+after that choice was rejected. The order still required the lamp.
+A two-node control had no independent demand. Both failures cited
+the rule's source rather than its identifier.
+
+```sh
+cd "$work/eg01-p02-guard"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short \
+  tests/integration/test_rejected_dependency.py \
+  tests/browser/test_rejected_dependency_ui.py -k 'guard_source_explains or independent_lamp_stays'
+$p -B -m pytest -p no:cacheprovider -q --tb=short \
+  tests/browser/test_rejected_dependency_ui.py -k independent_lamp_stays
+```
+
+The two workbooks lacked either the parent or the entire explanation.
+The first browser test used a CSS ID with an unescaped colon. I
+corrected the selector and the test failed on the actual generic
+message in 27.74 s. The application fix resolves cited rule rows
+from the saved packets. It checks the inactive guard against the
+rejected choices and retains the current demand. The v3 writer
+and both pages share this lookup. Older files retain their original
+bytes and receipts.
+
+```sh
+$p -B -m ruff format --no-cache src/busconfig/review/branch_history.py \
+  src/busconfig/export/report.py \
+  src/busconfig/export/workbook.py \
+  src/busconfig/persistence/exports.py \
+  tests/integration/test_rejected_dependency.py \
+  tests/browser/test_rejected_dependency_ui.py
+$p -B -m ruff check --no-cache src/busconfig/review/branch_history.py \
+  src/busconfig/export/report.py \
+  src/busconfig/export/workbook.py \
+  src/busconfig/persistence/exports.py \
+  tests/integration/test_rejected_dependency.py \
+  tests/browser/test_rejected_dependency_ui.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short \
+  tests/integration/test_rejected_dependency.py \
+  tests/browser/test_rejected_dependency_ui.py
+```
+
+Nine passed in 177.69 s. One test checks an exact v2 size limit.
+The detailed card showed INK.2, the current positive demand, the
+original message and links to logic B4 and B5. A conflicting preview
+returned 409. A change to WAX.1 retained generation 1 and yielded
+an eligible pair with PULSE.1. The approvals still require a separate
+signature. I also ran copies of the independent probes against the
+new writer and adapted the queue checks to exercise two earlier
+writer versions. Those local tests used isolated schemas and
+switched the writer modules within the same process.
+
+```sh
+set -eo pipefail
+cd $work/eg01-guard-readback
+p=$repo/.venv/bin/python
+export PYTHONPATH="$PWD/src:$PWD" PYTHONDONTWRITEBYTECODE=1 BUSCONFIG_MODEL_MODE=disabled
+$p -B -c 'import busconfig, tests, pathlib; d=pathlib.Path.cwd();assert pathlib.Path(busconfig.__file__).is_relative_to(d/"src") and pathlib.Path(tests.__file__).is_relative_to(d)'
+$p -B -m pytest -p no:cacheprovider -q --tb=short -s tests/integration/eg01_other_required.py \
+  tests/browser/eg01_required_branch.py \
+  tests/integration/guard_versions.py || exit $?
+printf '%s\n' 'Previous reader controls complete'
+```
+
+All eight probes passed in 275.75 s, including the four P02
+counterexamples. The two original formats and v3 had 13 result
+rows per file. The negative control had 337 evidence rows and
+seven issues. The signed WAX.1 order had 354 evidence rows and
+no issue. Both older versions retained READY downloads and keys,
+including on historical readback. Queued and expired requests
+failed with VERSION_MISMATCH. New requests produced v3.
+Modified bytes failed even under a recalculated local manifest.
+
+I separately retained the three-node drafts and the replacement
+pair in local scratch. The display check used a private LibreOffice
+profile, a font cache for the system CJK fonts and copies whose
+sheets had no formulas, hyperlinks, external relationships or macros.
+
+```sh
+cd "$work/eg01-p02-print"
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/print_guard.py -s
+export FONTCONFIG_FILE=$PWD/zh/font.conf XDG_CACHE_HOME=$PWD/zh/cache
+soffice -env:UserInstallation=file://$PWD/zh/office --headless --convert-to pdf --outdir zh v3-DRAFT.xlsx v3-APPROVED.xlsx
+cd zh
+pdftoppm -f 7 -l 7 -singlefile -scale-to 1310 -png v3-DRAFT.pdf p7
+pdftoppm -f 1 -l 1 -singlefile -scale-to 1000 -png v3-APPROVED.pdf approved-one
+```
+
+The lifecycle check passed in 85.27 s. Both drafts had 13 results,
+343 evidence rows, seven open issues and no selections. All eleven
+references to the lamp constraint resolved. Download and verification
+succeeded before and after changing the parent. The signed result had
+13 rows, 345 evidence rows, two selections and no issue. The hashes
+were unchanged for both older downloads after replacement.
+
+| Local synthetic copy | SHA-256 |
+| --- | --- |
+| v2 draft | `d88d0f2a1ec1f1c8a50991c75306c1382149a91803547e8cf18657626ee95caf` |
+| v3 draft | `df56e8f849ccf636ff7adcb3ce6f368e1918b72d7b9bb976ae15fe734fd5a580` |
+| v3 approved | `22f6b8a427f38d82684fb2a027bb52899310e88f8360a797ac31dc75bba2a8b6` |
+
+I checked the labels and footer text with pypdf on all 12 draft
+and 11 approved pages. The draft issue page showed the Chinese
+note, original text, BLOCKING and eleven evidence keys. The approval
+page showed PULSE.1 and WAX.1. I inspected these two rendered pages
+and the browser issue card visually. Desktop Excel remains untested.
+
+I repeated the W42–44 wheel and E01 commands with this source in
+`$work/eg01-guard-wheel`. Two builds matched at
+`24e10cf3a6e8efc7e76817e37847e5d734be786b4e2f33f72ceaf5517c4c8aaa`.
+The offline installation passed dependency, distribution, doctor,
+template, migration and prior source checks with workbook-v3.
+All eight draft files still matched the recorded example.
+
+```sh
+set -eo pipefail
+cd $work/eg01-p02-guard
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+$p -B -c 'import busconfig, tests, pathlib; d=pathlib.Path.cwd();assert pathlib.Path(busconfig.__file__).is_relative_to(d/"src") and pathlib.Path(tests.__file__).is_relative_to(d)'
+$p -B -m ruff check --no-cache .
+$p -B -m ruff format --no-cache --check src synthetic evals tests scripts
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_negative_activation_ui.py \
+  tests/browser/test_review_source_context_ui.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/browser/test_other_review_paths.py \
+  tests/browser/test_export_flow.py \
+  tests/browser/test_review_flow.py \
+  tests/browser/test_review_eligibility.py || exit $?
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_reads.py \
+  tests/integration/test_row_issue_evidence.py \
+  tests/integration/test_export_api.py \
+  tests/integration/test_export_limits.py \
+  tests/integration/test_export_versions.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_workbook_explanations.py \
+  tests/integration/test_workbook_export.py \
+  tests/integration/test_workbook_integrity.py \
+  tests/integration/test_workbook_proof.py \
+  tests/acceptance/test_workbook_examples.py || exit $?
+$p -B -m scripts.check_artifacts || exit $?
+printf '%s\n' 'P02 related regression checks complete'
+```
+
+The 27 browser checks passed in 704.80 s. All 103 related database,
+workbook and acceptance checks passed in 1421.07 s. Both offline
+artifact checks passed.
+
+For additional upgrade coverage I used pairs of processes on four
+private schemas. Each pair used a v15 or v16 reader and then the
+v17 reader with the P02 writer. The processes shared the order
+store and retained state. The review service ran on loopback.
+
+```sh
+set -eo pipefail
+cd $work/eg-guard-and-visibility
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu local/compare_titles.py ../guard-visible-outputs 2>&1 | tee ../guard-visible.log
+set -eo pipefail
+cd $work/eg-guard-and-visibility
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu ../guard-visible-check.py ../guard-visible-outputs ../guard-visible.log
+```
+
+Both first signatures on obscured titles returned 409. Both
+completed signatures replayed. The current and historical files
+retained their selections, hashes and knowledge snapshots through
+replacement. The two corrected orders had generation three and
+LEVEL-A.1. I reopened all ten workbook-v3 copies independently,
+including four drafts with 24 issues each and no selections.
+
+### EG-01 UI01 · Scope of an uncovered requirement
+
+2026-12-16. A longer regression on a clean checkout of
+`a23f44b4d9e6617948c09d467cc85e973a35dd86` exposed this defect.
+
+```sh
+UV_OFFLINE=1 bash scripts/verify.sh
+```
+
+Lint and formatting passed on 302 files. All 927 unit and 2,489
+integration tests passed in 419.52 s and 7302.78 s, respectively
+(25 integration warnings). The browser suite had 102 passes and one
+failure in 1505.97 s. It stopped before acceptance and artifact
+checks. The no-packet test at `test_recovery.py:177` found the
+tag's logic B4 address on F-LEVEL. I reran that test unchanged
+with both W42–44 and P02 in an archive. I added an independent test
+for the same finding from both functions and the decision.
+
+```sh
+cd "$work/eg-scope-current"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_recovery.py::test_no_packet_keeps_an_independent_evidence_scope
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_row_issue_evidence_ui.py::test_uncovered_requirement_keeps_the_order_link_outside_its_function
+```
+
+The first command had one pass and the same failure in 78.39 s.
+The new test failed in 50.85 s. A local probe found the tag's
+address under 全单问题. The F-LEVEL API and excerpt held only trim
+A6 through D6. The probe then timed out on an article without an
+issue code. I scoped that probe to articles with codes. The view
+now identifies the unrelated uncovered demand as 全单需求 and keeps
+the link. Linked conflicts involving several functions still retain
+their addresses. I kept the regression assertions intact.
+
+```sh
+$p -B -m pytest -p no:cacheprovider -q --tb=short \
+  tests/browser/test_recovery.py::test_no_packet_keeps_an_independent_evidence_scope \
+  tests/browser/test_row_issue_evidence_ui.py::test_uncovered_requirement_keeps_the_order_link_outside_its_function
+$p -B -m pytest -p no:cacheprovider -q --tb=short -s tests/browser/scope_example.py
+```
+
+All three browser checks passed in 56.91 s. The separate probe
+passed in 26.54 s. I inspected both rendered issue cards. F-LEVEL
+had the order label and a single link. F-TAG retained the address
+in the card and the excerpt. Enter moved focus to the matching
+decision row from either page. Neither page overflowed horizontally.
+
+I compared all ten tested source and test files with the linked
+checkout and repeated the two wheel builds in `$work/eg01-scope-wheel`.
+Both gave SHA-256
+`edb147535f2b84b9391d55d1611fcd45ff243213b2472bf6a5a14b6cb85a11b4`.
+The installed package had 150 files matching source, 14 working
+templates including the updated macro, six migrations and 33 compatible
+distributions. Its offline E01 run matched all eight original files.
+I ran the following in the linked checkout with the project test
+database and local Chromium.
+
+```sh
+set -eo pipefail
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_visible_values.py::test_inherited_style_and_explicit_override tests/integration/test_indexed_colors.py::test_extended_title_rechecked_before_first_signature || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_rejected_dependency.py \
+  tests/browser/test_rejected_dependency_ui.py \
+  tests/integration/test_negative_activation.py::test_fixed_pool_requires_resolved_composition_before_search tests/integration/test_row_issue_evidence.py::test_signed_exclusion_and_rule_trigger_have_original_rows tests/integration/test_worker_versions.py::test_source_evidence_upgrade_does_not_resume_an_old_assessment tests/integration/test_visibility_upgrade.py::test_unrelated_identity_at_alternate_reading_preserves_approval || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'Combined reader, replay, approval and export checks completed'
+uv run --offline --frozen pytest tests/browser -q --tb=short || exit $?
+uv run --offline --frozen pytest tests/acceptance -q --tb=short || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'Combined workflow browser and acceptance checks completed'
+```
+
+Ruff and formatting passed on 305 files. The two original style
+and signature checks passed in 20.05 s and the next 16 passed
+in 256.96 s. Both earlier milestone artifacts reproduced.
+All 107 browser tests passed in 1496.04 s, including the
+original failure. All 93 acceptance tests passed in 96.50 s.
+M1 and M2 artifacts passed again. No case was skipped. The
+independent W42–44 review approved the original fixes and
+requested changes to three adjacent worksheet cases. Next,
+complete those checks, a separate location repair, review of
+P02 and UI01 and the combined pre-integration review.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

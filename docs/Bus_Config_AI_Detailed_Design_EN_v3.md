@@ -548,7 +548,11 @@ A missing scalar is settled only by an answer for its own source.
 Include structured terminal and interface facts when checking an
 exclusion. Let a single answer cover a scalar dispute and its exact
 typed projection on the same device. Keep all original cells and
-distinguish an unreachable trigger from a demonstrable disagreement.
+distinguish an unreachable trigger from a demonstrable disagreement. A
+function page may link to an uncovered requirement elsewhere in
+the order. Label that link as order evidence and show its cell
+address on the decision and the owning function. Preserve the
+local evidence scope even when there is no assessment packet.
 Keep a negative claim visible even when it cannot exclude a function.
 Check it again when a rule or composition requires that function.
 When an active rule contradicts a signed exclusion, retain the
@@ -1126,7 +1130,10 @@ branches. Identify a rejected choice when its dependency conflicts
 with the order only under that choice. Show this distinction on both
 review pages and in the draft. A retained failure does not turn a
 compatible answer into a demand for replacement documents. Current
-source and participant conflicts still require correction.
+source and participant conflicts still require correction. A lamp
+can remain mandatory for an independent reason while a constraint
+on its driver applies only to a rejected parent. In that case show
+both facts, retaining the source of the condition.
 
 ### 17.4 Export integrity checks
 

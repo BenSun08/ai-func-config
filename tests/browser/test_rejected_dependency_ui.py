@@ -5,7 +5,7 @@ from playwright.sync_api import expect
 from tests.browser.pages import button, link, login
 from tests.integration.test_native_profiles_http import run_sources
 from tests.integration.test_negative_activation import ABSENT, _relay
-from tests.integration.test_rejected_dependency import rejected_indicator
+from tests.integration.test_rejected_dependency import rejected_guard, rejected_indicator
 
 
 def test_rejected_guard_allows_consistent_demand_answer(site, tab, tmp_path, native_bundle):
@@ -35,6 +35,33 @@ def test_rejected_guard_allows_consistent_demand_answer(site, tab, tmp_path, nat
     assert current != rid and result["input_generation"] == 2
     assert result["review"]["demands"][0]["required"] is False
     assert not result["can_approve"]
+
+
+def test_independent_lamp_stays_required_when_a_guard_is_rejected(
+    site, tab, tmp_path, native_bundle
+):
+    rid, issue = rejected_guard(site, tmp_path, native_bundle, required=True)
+    login(tab, site)
+    tab.goto(site.url + "/app/decisions/" + rid)
+    for child in (False, True):
+        if child:
+            link(tab, "审核 F-LAMP").click()
+        card = tab.locator(f'[id="issue-{issue.issue_id}"]')
+        expect(card).to_be_visible()
+        text = card.locator(":scope > p").inner_text()
+        assert "已拒绝的搜索分支（INK.2）" in text and "该功能仍为必需" in text
+        card.locator("summary").click()
+        assert issue.message in card.inner_text()
+    expect(tab.locator('form[data-operation="demand"]')).to_have_count(0)
+    url = "/orders/TRIAL/functions/F-TAG/selection"
+    fields = dict(expected_decision_revision_id=rid, config_revision_id="INK.2", reason="核对灯型")
+    assert site.post(url + "/preview", "ink", fields, 409)["code"] == "SELECTION_CONFLICT"
+    assert site.get("/orders/TRIAL")["working_revision_id"] == rid
+    fields.update(config_revision_id="WAX.1")
+    updated = site.request("PUT", url, key="wax", json=fields)
+    result = site.get("/decisions/" + updated["decision_revision_id"])
+    assert result["can_approve"] and result["input_generation"] == 1
+    assert result["selections"] == {"F-LAMP": "PULSE.1", "F-TAG": "WAX.1"}
 
 
 def test_required_participant_still_needs_source_repair(site, tab, tmp_path, release):

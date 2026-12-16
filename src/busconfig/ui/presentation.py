@@ -213,6 +213,11 @@ def comparison(detail):
         manual=[chk for chk in detail["differences"] if chk["manual_available"]],
         docs=docs,
         sources=sorted(detail["evidence"], key=_evidence_key),
+        # Coverage failures can target either the owner or an original requirement.
+        requirement_targets={
+            detail["function_id"],
+            *(r.requirement_id for r in detail["requirements"]),
+        },
         demand_reviewed=bool(
             detail["review"]
             and any(x.function_id == detail["function_id"] for x in detail["review"].demands)

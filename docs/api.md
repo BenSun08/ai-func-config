@@ -601,6 +601,13 @@ conflict that cites more than one row appears on each relevant row
 with only that row's references. An issue with no ledger references
 does not acquire a row from its function ID or label.
 
+The function page also includes order-wide findings. When an
+`UNCOVERED_REQUIREMENT` targets neither this function nor a
+requirement in its list, the page identifies the link as 全单需求.
+Follow 查看原始行 for the original cell. This link does not add
+a block to the function's `evidence`. The decision page still
+shows all cited addresses.
+
 A required composition that reaches the excluded-participant check
 also cites the recorded exclusion. Follow each row to compare the
 composition request with the signed source and any explicit
@@ -792,8 +799,9 @@ HISTORICAL with the original report hash. Retrying an idempotency key
 returns the same instruction, including a terminal failure. After
 correcting a failure, submit a new key and check the version again.
 
-Current exports use `workbook-v2`. A queued or expired v1 request
-that the current worker claims fails with `VERSION_MISMATCH`.
+Current exports use `workbook-v3`. When the current worker claims
+a queued or expired v1 or v2 request, it fails the request with
+`VERSION_MISMATCH`.
 Keep the original receipt for any READY file. Its original key and
 download still refer to those bytes. To obtain the newer explanations,
 submit a separate request with a fresh key and the appropriate scope.

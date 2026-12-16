@@ -8,7 +8,7 @@ from pathlib import PureWindowsPath
 from busconfig.domain.serialization import canonical_hash
 from busconfig.export.evidence import Evidence, lines, literal, location
 from busconfig.export.snapshot import Snapshot
-from busconfig.persistence.exports import VERSION
+from busconfig.persistence.exports import READ_VERSIONS, VERSION
 from busconfig.persistence.records import Conflict
 from busconfig.review.branch_history import rejected_dependencies
 
@@ -78,7 +78,7 @@ def _rejection(branch):
 
 class Projection:
     def __init__(self, snapshot: Snapshot, *, version=VERSION):
-        if version not in ("workbook-v1", VERSION):
+        if version not in READ_VERSIONS:
             raise Conflict("VERSION_MISMATCH")
         self.version = version
         self.snapshot = snapshot
@@ -135,7 +135,11 @@ class Projection:
     def _issues(self):
         unique = {}
         messages = defaultdict(dict)
-        history = {} if self.version == "workbook-v1" else rejected_dependencies(self.data.evidence)
+        history = {}
+        if self.version != "workbook-v1":
+            history = rejected_dependencies(
+                self.data.evidence, ids_only=self.version == "workbook-v2"
+            )
         for origin, items in (
             ("DECISION", self.payload.issues),
             ("VALIDATION", self.data.report.issues),

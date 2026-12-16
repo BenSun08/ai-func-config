@@ -97,14 +97,20 @@ When the planner and validator describe the same finding differently,
 read the two lines marked `DECISION` and `VALIDATION`. A search limit
 counts once and leaves the draft unresolved.
 
-In `workbook-v2`, 已拒绝的搜索分支 introduces a retained dependency
-failure that does not apply to the current choice. The original
-message follows. A parent such as INK.2 appears only when supported
-by the recorded rule guard and rejected choices. Check the same
-note in `missing_conflicts`. Retain the issue ID, severity and links
-for audit. The additional text confers no approval authority.
-For an original `workbook-v1` copy, use Match Evidence to inspect
-the rejected branches. The supplied M3 examples use that version.
+In `workbook-v3`, 已拒绝的搜索分支 identifies a failure under a
+discarded choice. Its original message follows. For example, a
+lamp may be required independently. Only an ink tag would impose
+the extra DC driver restriction. The note can identify INK.2
+from the saved rule ID or source row together with the rejected
+choices. It says 该功能仍为必需项 when the demand remains. Check
+the same text in `missing_conflicts`. Use the issue ID, severity
+and links to review all evidence. Only an approval grants authority.
+
+For older copies inspect Match Evidence for rejected branches.
+`workbook-v2` could name parents from literal guard IDs and left
+the original message unchanged for a required child.
+`workbook-v1`, including the supplied M3 examples, had no
+additional note.
 
 ## Coverage
 

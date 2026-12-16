@@ -1,5 +1,28 @@
 # Implementation decisions
 
+## Earlier gate audit · Independent child demand — 2026-12-16
+
+EG-01 P02. Search can reject an extra constraint on a child that the
+order already requires. A final inventory alone cannot distinguish
+these two facts. The evaluation of an empty allowed domain cites
+the rule's source block. The signed exclusion check cites the
+rule ID too. Resolve both using the original packet and saved
+guard. Require the rejected parent and keep any current activation
+separate. This is a display decision. Re-running the planner at
+read time could wrongly substitute a later result.
+
+Since the added explanation changes canonical bytes, emit
+`workbook-v3`. Preserve exact v2 and v1 verification even when
+new text would exceed the size budget. Reject unfinished earlier
+jobs before new rendering. See [export requests](api.md#export-requests).
+
+EG-01 UI01. Keep every order finding and row link accessible from
+a function page. For uncovered demand only, compare the saved
+target with the function ID and its actual requirement IDs. In
+another function show an order-level label in place of an inline
+address. This preserves direct evidence for other conflicts that
+can span several participants. No API or decision payload changes.
+
 ## Earlier gate audit · The complete title range — 2026-12-16
 
 A merged title can extend past all occupied data columns. Build

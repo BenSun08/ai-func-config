@@ -1561,23 +1561,30 @@ attached report can relabel the evidence. An unknown verifier fails
 closed. A partial draft with no complete joint selection requires no
 successful joint trace.
 
-New jobs pin `workbook-v2`. It distinguishes dependency failures
-of rejected choices from the current assignment in Open Issues and
-Configuration Results. Preserve the decision, validation, severity,
-references and exact messages. Use only the recorded evidence. A
-failure seen without a feasible witness can belong to a rejected
-alternative if it is absent from source and preparation findings,
-the target is outside the final required inventory and active
-dependencies, and the history contains a rejected choice for that
-target and code. Use a cited guard to identify a rejected parent.
-The review screens use the same distinction for applicability edits.
+New jobs pin `workbook-v3`. In Open Issues, Configuration Results
+and both review pages, preserve the decision, validation, severity,
+references and original messages. When the search found no feasible
+witness, identify a dependency failure from a rejected branch only
+if its code and target occur in the rejection history. Keep source
+and preparation findings current.
 
-Original receipts bind the file digest without a separate format
-field. For verification only, also support exact reproduction of the
-original `workbook-v1` package. Check the old format even if a new
-explanation would exceed the current output limit. No untrusted
-version string chooses the reader. Unfinished old requests follow
-the [queue upgrade rule](api.md#export-requests).
+A target outside the final required inventory and active edges can
+have a historical conflict without an identified parent. Name the
+parent only when its rejected configuration matches a saved guard
+through the cited rule ID or the rule's recorded source block.
+Omit currently selected parents and active edges from this lookup.
+When the target is still required, distinguish a rejected parent's
+condition only with this positive evidence. Preserve the current
+demand and all controls for real conflicts.
+
+A receipt binds the file digest without a separate format field.
+For verification only, reproduce earlier copies at their original
+format. `workbook-v2` used only rule identifiers and left a
+required target's message unchanged. `workbook-v1` had no added
+branch explanation. Check each older format even if a newer
+projection exceeds the output limit. No file-provided version
+chooses the reader. Unfinished old requests follow the
+[queue upgrade rule](api.md#export-requests).
 
 The verifier compares the complete saved bytes to the locked writer's
 expected package. Only matching content is opened as a workbook.
