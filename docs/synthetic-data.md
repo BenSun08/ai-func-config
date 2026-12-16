@@ -45,8 +45,13 @@ rejects extra files, symlinks, digest or inventory mismatches, duplicate YAML
 keys, evaluator annotations and gold paths. When editing engineering inputs, review the source
 change before repinning its digest. The renderer iterates over the scoped inputs
 from a single verified read and gives each order its own copy of the catalog.
-The key and header checks include compact and mixed-case names
-such as `acceptablePlans`, `CorrectAnswer` and `ExpectedSelection`.
+Use only `CURRENT_ORDER`, `HISTORICAL_REFERENCE` or `PLANNED_USE`
+in a worksheet scope band. A policy description has its own text.
+Keep evaluator paths out of both property names and values.
+Keys, headers, knowledge and function titles are checked for
+reserved labels such as `acceptablePlans`, `CorrectAnswer` and
+`GroundTruthSelection`, including compact and mixed-case forms.
+Avoid explicit answer assignments in cells and headings.
 Engineering expectations such as `Expected input voltage` remain
 valid. Check prose and unusual names during author review.
 An automatic name check cannot tell whether a paragraph gives
@@ -81,7 +86,10 @@ keys in each row's cells. For example, the renderer rejects
 `b` even if there is no other `B`. Enter whole row numbers
 from 4 through 1,048,576, leaving space for a title, a scope
 band and the headers. Row numbers within a sheet must be unique.
-Every cell needs a declared column.
+Every cell needs a declared column. Column widths follow the text
+actually written. A sparse order can still have a wide merged
+title. The coordinates do not ask the renderer to populate the
+rectangle between a title and a distant source row.
 
 | Open | What to inspect |
 | --- | --- |

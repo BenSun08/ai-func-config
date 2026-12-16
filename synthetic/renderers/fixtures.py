@@ -18,7 +18,7 @@ from docx import Document
 from docx.shared import Pt
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.utils import column_index_from_string, get_column_letter
+from openpyxl.utils import column_index_from_string
 
 from synthetic.inputs import iter_order_inputs
 
@@ -38,6 +38,11 @@ def write_cell(sheet, row, column, value):
     if isinstance(cell.value, str):
         cell.data_type = "s"  # Source text beginning with '=' is still literal evidence.
     cell.alignment = Alignment(vertical="top", wrap_text=True)
+    # Iterating sheet.columns creates every intervening cell in sparse orders.
+    lines = str(cell.value).splitlines() if cell.value is not None else ()
+    width = max(map(len, lines), default=0) + 3
+    dimension = sheet.column_dimensions[cell.column_letter]
+    dimension.width = min(62, max(14, dimension.width, width))
     return cell
 
 
@@ -47,14 +52,6 @@ def header(cell):
 
 
 def fit_sheet(sheet):
-    for cells in sheet.columns:
-        width = max(
-            (len(line) for c in cells if c.value is not None for line in str(c.value).splitlines()),
-            default=0,
-        )
-        sheet.column_dimensions[get_column_letter(cells[0].column)].width = min(
-            62, max(14, width + 3)
-        )
     sheet.sheet_properties.pageSetUpPr.fitToPage = True
     sheet.page_setup.orientation = "landscape"
     sheet.page_setup.fitToWidth = 1
@@ -109,6 +106,11 @@ def order_table(order_id, name, columns, rows):
     write_cell(sheet, 1, 1, f"{order_id}  ·  {name}").font = Font(bold=True, size=14)
     sheet.row_dimensions[1].height = 24
     scope_row = header_row - 1
+    # The canonical Mica sheets serialize up to five blank rows after the
+    # title. Retain those row records without filling arbitrary source gaps.
+    if scope_row - 2 <= 5:
+        for spacer in range(2, scope_row):
+            sheet.row_dimensions[spacer].height = None
     for scope, group in groupby(range(1, last + 1), key=scopes.get):
         if scope is None:
             continue

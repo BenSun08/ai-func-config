@@ -1,5 +1,22 @@
 # Implementation decisions
 
+## Earlier gate audit · Input roles and sparse order sheets — 2026-12-16
+
+M0-02R1, R2. An input key can become a displayed property.
+Treat paths in keys and values alike. Validate worksheet scopes
+against the domain vocabulary before accepting an order. Reserve
+explicit answer labels in headings and explicit field assignments
+in prose. Names such as GOLDSTANDARD and Gold contact dial are
+legitimate engineering text. Review free text separately for
+implicit hints, including phrasing the automated checks cannot
+classify.
+
+M0-PERF-01. A width calculation should not create values or cell
+objects for the empty area between a title and a remote cell.
+Track maximum width when writing each column. Keep the bounded
+Mica title spacers and the existing merged title. The merge
+continues to need one cell per title column.
+
 ## Earlier gate audit · Merge and link collections — 2026-12-16
 
 EG-06 W52–54. Reading every range in the native pass and only

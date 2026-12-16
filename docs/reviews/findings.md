@@ -5,6 +5,54 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## M0 · Input isolation at 8c67060
+
+**CHANGES_REQUESTED** for T02 and M0. The independent reviewer
+confirmed the four original reproductions were fixed. The range
+was 40ef44c through ce81929 to 8c67060, with 556b6a9 as the
+earlier producer of contract data. The seven relevant files
+had not changed between 40ef44c and 9ae0dd3. In an isolated
+archive, 221 tests passed in 63.01 s, including 96 anchors.
+
+**APPROVED for M0-01, 03 and 04**. The earlier producer's 8,200
+finite floats round-tripped bit for bit, including signed zeros
+and subnormal values. The decision and assertion digest remained
+`sha256:b07397e434915a01f85d0dbac662606928c3dee4e2a97f9aa7f88619a450f17d`.
+The reviewer checked mixed nested values, a 512-bit integer,
+four contract examples from each version and fresh report
+binding. Twelve changes affecting just one member of a pair
+were rejected. Renaming a whole development family remained
+valid. AA, ZZ, AAA and XFD retained their scope and position.
+The CLI ran without the evaluator package. All 29 files matched
+the committed pack. Checks covered 74 order positions, 18 headers,
+the rejected M38 duplicate and M42 history.
+
+**M0-02R1 · P2 confirmed**. At `synthetic/inputs.py:88–101` and
+`synthetic/renderers/fixtures.py:137–150,241–246`, a catalog
+field key containing an evaluator path reached ConfigAttributes
+C7 alongside LEVEL-A.1 in D7. The loader checked paths in string
+values alone. Check keys too, with either path separator.
+
+**M0-02R2 · P2 confirmed**. At `synthetic/inputs.py:68–101` and
+`synthetic/renderers/fixtures.py:112–128,233–240`, 81 spellings
+of registered labels were refused but separate authored inputs
+admitted CorrectAnswer as an E01 scope, GroundTruthSelection as
+a header and a CorrectAnswer assignment in the first DOCX
+function heading. Validate the three scopes and dynamic headings.
+Check both loading and rendering before publishing any files.
+
+**M0-PERF-01 · P3 measured risk**. At
+`synthetic/renderers/fixtures.py:49–57,129`, fitting a sparse
+sheet through IV512 created 131,072 cells. Calculate widths from
+written cells. The reviewer did not try the maximum rectangle or
+observe a memory failure.
+
+These were synthetic mutations with newly pinned hashes. The
+existing pack did not contain the added labels. The reviewer
+did not exercise external CI, Office rendering, a model, a live
+database or any held-out business cases. See the
+[follow-up](../progress.md#m0-02r--native-headings-and-sparse-sheets).
+
 ## EG-06 · Linked native ranges at 9ae0dd3
 
 **CHANGES_REQUESTED** after an independent review of 8935b72

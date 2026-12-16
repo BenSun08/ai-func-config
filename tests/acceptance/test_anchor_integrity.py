@@ -16,7 +16,7 @@ from openpyxl.worksheet.formula import ArrayFormula
 
 from evals.types import build_anchor_suite
 from synthetic.inputs import load_order_input
-from synthetic.renderers.fixtures import render
+from synthetic.renderers.fixtures import order_table, render
 
 ROOT = Path(__file__).resolve().parents[2]
 GOLD = ROOT / "evals/gold/anchors.json"
@@ -250,6 +250,30 @@ def test_render_uses_native_columns_and_literal_text(input_dir, world, tmp_path)
     ]
 
 
+def test_sparse_order_widths_do_not_materialize_empty_cells(tmp_path):
+    fields = {
+        "A": {"header": "Connection", "scope": "CURRENT_ORDER"},
+        "IV": {"header": "Earlier connection", "scope": "HISTORICAL_REFERENCE"},
+    }
+    note = "Prior dial\n" + "B" * 27
+    rows = {"pin": {"row": 512, "cells": {"A": "DIAL-A", "IV": note}}}
+    book, _ = order_table("M-test", "pins", fields, rows)
+    # Openpyxl allocates the merged title, plus two scopes, headers and values.
+    assert len(book.active._cells) <= 256 + 6
+    assert len(book.active.row_dimensions) == 2
+    path = tmp_path / "sparse.xlsx"
+    book.save(path)
+    sheet = load_workbook(path).active
+    assert set(sheet.column_dimensions) == {"A", "IV"}
+    assert sheet.column_dimensions["IV"].width == 30
+    assert [sheet[f"IV{row}"].value for row in (510, 511, 512)] == [
+        "HISTORICAL_REFERENCE",
+        "Earlier connection",
+        note,
+    ]
+    assert sheet["A512"].value == "DIAL-A"
+
+
 def test_column_alias_cannot_replace_current_scope_or_value(input_dir, world, tmp_path):
     world["tables"]["pins"]["b"] = {
         "header": "Archive (prior order)",
@@ -422,9 +446,11 @@ def repin_world(input_dir, world):
     manifest = input_dir / "manifest.json"
     data = json.loads(manifest.read_bytes())
     data["sha256"] = hashlib.sha256(encoded).hexdigest()
+    data["knowledge_id"] = world["knowledge_id"]
     manifest.write_text(json.dumps(data))
 
 
+@pytest.mark.parametrize("consumer", ["load", "render"])
 @pytest.mark.parametrize(
     ("keys", "value", "error"),
     [
@@ -440,15 +466,68 @@ def repin_world(input_dir, world):
             "evals/gold/anchors.json",
             "evaluation path",
         ),
+        (
+            ("functions", "F-LEVEL", "revisions", "LEVEL-A.1", "evals/gold/anchors.json"),
+            "LEVEL-A.1",
+            "evaluation path",
+        ),
+        (
+            ("functions", "F-LEVEL", "revisions", "LEVEL-A.1", r"..\GoLd\anchors.json"),
+            "LEVEL-A.1",
+            "evaluation path",
+        ),
+        (
+            ("orders", "M31-r1", "rows", "L31", "cells", "B"),
+            r".\EvAlS\anchors.json",
+            "evaluation path",
+        ),
+        (("functions", "F-LEVEL", "name"), "CorrectAnswer: LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial — Ground truth: LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "ReferencePlan", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "AcceptablePlans: LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial — Answer: LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "ReferenceNotes = LEVEL-A.1", "evaluation field"),
+        (("knowledge_id",), "GroundTruthSelection", "evaluation field"),
+        (
+            ("orders", "M31-r1", "rows", "L31", "cells", "B"),
+            "CorrectAnswer: LEVEL-A.1",
+            "evaluation field",
+        ),
+        (
+            ("orders", "M31-r1", "rows", "L31", "cells", "B"),
+            "GroundTruthSelection = LEVEL-A.1",
+            "evaluation field",
+        ),
+        (("tables", "logic", "B", "header"), ["CorrectAnswer"], "header"),
     ],
 )
-def test_repinning_world_does_not_admit_answer_metadata(input_dir, world, keys, value, error):
+def test_repinning_world_does_not_admit_answer_metadata(
+    input_dir, world, keys, value, error, consumer, tmp_path
+):
     parent = world
     for key in keys[:-1]:
         parent = parent[key]
     parent[keys[-1]] = value
     repin_world(input_dir, world)
+    destination = tmp_path / "native"
     with pytest.raises(ValueError, match=error):
+        if consumer == "load":
+            load_order_input(input_dir, "M31-r1")
+        else:
+            render(destination, input_dir)
+    assert not destination.exists()
+
+
+@pytest.mark.parametrize("scope", ["CorrectAnswer", "UNDECLARED", "current_order", None])
+def test_only_statement_scopes_can_be_rendered(input_dir, world, tmp_path, scope):
+    world["tables"]["logic"]["D"] = {"scope": scope, "header": "Revision"}
+    world["orders"]["M31-r1"]["rows"]["L31"]["cells"]["D"] = "LEVEL-A.1"
+    repin_world(input_dir, world)
+    destination = tmp_path / "native"
+    with pytest.raises(ValueError, match="scope"):
+        render(destination, input_dir)
+    assert not destination.exists()
+    with pytest.raises(ValueError, match="scope"):
         load_order_input(input_dir, "M31-r1")
 
 
@@ -459,9 +538,29 @@ def test_repinning_world_does_not_admit_answer_metadata(input_dir, world, keys, 
 def test_engineering_expectation_in_a_source_header_is_preserved(input_dir, world, label):
     world["tables"]["pins"]["F"] = {"header": label, "scope": "PLANNED_USE"}
     world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["F"] = "3 V"
+    world["functions"]["F-LEVEL"]["name"] = label
+    note = f"{label}: 3 V"
+    world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["C"] = note
     repin_world(input_dir, world)
     result = load_order_input(input_dir, "M32-r1")
     assert result["tables"]["pins"]["F"] == world["tables"]["pins"]["F"]
+    assert result["functions"]["F-LEVEL"]["name"] == label
+    assert result["orders"]["M32-r1"]["rows"]["P32"]["cells"]["C"] == note
+
+
+def test_business_identifiers_and_prose_are_not_answer_labels(input_dir, world, tmp_path):
+    world["knowledge_id"] = "GOLDSTANDARD"
+    world["functions"]["F-LEVEL"]["name"] = "Gold contact dial"
+    note = "Press to answer: do not change the current setting. Expected input voltage: 3 V"
+    world["orders"]["M31-r1"]["rows"]["L31"]["cells"]["B"] = note
+    repin_world(input_dir, world)
+    assert load_order_input(input_dir, "M31-r1")["knowledge_id"] == "GOLDSTANDARD"
+    destination = tmp_path / "native"
+    render(destination, input_dir)
+    document = Document(destination / "knowledge/function-library.docx")
+    assert document.paragraphs[0].text.endswith("GOLDSTANDARD")
+    assert document.paragraphs[1].text == "F-LEVEL — Gold contact dial"
+    assert load_workbook(destination / "orders/E01/logic.xlsx").active["B4"].value == note
 
 
 def test_near_duplicates_share_split(cases):
@@ -727,6 +826,15 @@ def test_positive_score_cannot_pay_for_a_failed_condition(cases, world):
         "referenceanswer",
         "EXPECTEDISSUES",
         "CaseID",
+        "GroundTruthSelection",
+        "ExpectedResult",
+        "CorrectPlan",
+        "CorrectRevision",
+        "ReferenceSelection",
+        "Ground-truth configuration",
+        "TargetExpectedResolution",
+        "GoldStandard",
+        "CorrectOutcome",
     ],
 )
 def test_correct_answer_header_cannot_reach_native_inputs(input_dir, world, tmp_path, label):
@@ -759,6 +867,10 @@ def test_correct_answer_header_cannot_reach_native_inputs(input_dir, world, tmp_
         "CORRECTANSWERID",
         "CoRRecT aNsweR",
         "GOLDPATH",
+        "cOrReCt-rEvIsIoN",
+        "approved.reference_selection_id",
+        "EXPECTEDRESULT",
+        "Ground_truth_Plan",
     ],
 )
 def test_compact_evaluation_key_cannot_reach_catalog(input_dir, world, tmp_path, label):

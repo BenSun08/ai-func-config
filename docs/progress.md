@@ -16,7 +16,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W52–55 and RK01–03 repaired locally. Complete RK04 and the repair reviews. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | M0-01, 03 and 04 verified. Repair M0-02R1, R2 and the sparse sheet risk. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | Verify M0-02R1, R2 and sparse sheets independently before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -6322,6 +6322,90 @@ The linked branch passed 192 in 44.12 s with 12 warnings and
 passed. Keep integration and registration on hold until the
 independent review has cleared the approval defect. Next, review
 this commit and verify the M0 heading and sparse-sheet correction.
+
+### M0-02R · Native headings and sparse sheets
+
+2026-12-16. The [independent T01–02 review](reviews/findings.md#m0--input-isolation-at-8c67060)
+verified the original repairs. It also found two ways that an
+author could inadvertently include the reference outcome in
+a generated deliverable and measured excessive sparse allocation.
+
+In an isolated copy of 8c67060 a different agent checked paths in
+both mapping keys and values, validated worksheet statement scopes
+and covered the dynamic titles. It retained engineering prose.
+Fitting a worksheet now uses the written positions directly.
+In the development archive, the first red run had 29 failures,
+the second had 12, and an over-broad label check failed the
+GOLDSTANDARD business identifier control. The final targeted
+group had 82 passes. All 145 anchor tests, 45 integration cases,
+ten boundary checks and two supplemental tests passed. The last
+two included 600 combinations of answer labels and preservation
+of an existing destination. IV512 used 262 cells, down from
+131,072. XFD1048576 used 16,390. Both saved and reopened correctly.
+
+A test in the smaller input-only copy initially inherited the
+parent test configuration and could import the evaluator.
+With the original project configuration inside that copy and
+an explicit pytest configuration path, the import check passed.
+The CLI produced 29 files identical to the committed set both
+there and in the unabridged archive. The native manifest digest
+was `ef824c5a1beb265d9a33b6d9653957e2222f0230d9e2b732fd1c7d0749067aa7`.
+
+I checked the three implementation and test diffs and digests.
+Using the reviewer's original script with the same source YAML,
+I reproduced the four leaks and reopened each output on 8c67060.
+The repaired loader and renderer refused every affected bundle
+without creating a destination. All 81 original reserved names
+were still refused. The separate voltage control produced the
+same 29 files before and after. These checks cannot detect all
+implicit clues in prose. Keep author review.
+
+```sh
+set -eo pipefail
+cd $work/m0-isolation-proof
+mkdir scratch
+p=$repo/.venv/bin/python
+mkdir synthetic && cp -R $work/eg06-v20-proof/old/synthetic/worlds synthetic/worlds
+for version in $work/eg06-v20-proof/old $work/release-preflight-35;do
+export PYTHONPATH="$version/src:$version"
+if [[ "$version" = *old ]];then
+  "$p" -BPu individual.py
+else
+  "$p" -BPu check.py "$version"
+fi
+done
+```
+
+In the linked checkout I repeated the fixture and affected
+regression checks, including both historical artifact suites.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_identity_contracts.py \
+  tests/unit/test_settings.py \
+  tests/unit/test_selection_contracts.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_review_demo.py \
+  tests/integration/test_knowledge_release.py::test_render_then_compile_and_replay_in_fresh_directory tests/integration/test_native_profiles.py::test_rendered_profile_bundle_is_repeatable_and_can_be_loaded tests/integration/test_native_precision.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved || exit $?
+test ! -e $work/mr2-linked-anchors
+uv run --offline --frozen python -m synthetic.renderers.fixtures --suite anchors --output $work/mr2-linked-anchors
+diff -qr tests/fixtures/anchors $work/mr2-linked-anchors
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'M0-02R and sparse source recheck complete'
+```
+
+In the fix checkout, the anchor group passed 145 in 33.82 s.
+The other group passed 198 in 59.83 s. The fresh anchor
+tree was byte-identical. Both Ruff commands, the historical
+artifact checks and whitespace passed. The lexical checks cover
+reserved fields and explicit annotations. Author review still has
+to catch disguised or free-form information. Next, obtain the
+independent M0 recheck and complete RK04 before joint review.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

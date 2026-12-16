@@ -430,6 +430,12 @@ reserved camel-case names in a header and a catalog key. Rename
 a variant and move its family in the manifest at the same time.
 Attempt an alias of a historical column over a current one.
 Inspect a valid multi-letter column and compare the original pack.
+For M0-02R1 and R2, add an evaluator path as a property name,
+then try a reserved field in a table scope, header and function
+heading separately. Reject each in both loading and rendering.
+Keep ordinary engineering expectations, submissions and history.
+For M0-PERF-01 check a sparse sheet's allocated positions and
+compare all 29 delivered files byte for byte.
 
 **Verification:** `uv run pytest tests/acceptance/test_anchor_integrity.py -q` and the fixture command. Expected: independent outcomes exist, the application bundle contains no answers, and native renderings match the authored values. **Evidence:** anchor review notes and fixture manifest.
 
