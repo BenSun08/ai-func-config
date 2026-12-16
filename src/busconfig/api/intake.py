@@ -20,6 +20,7 @@ from busconfig.domain.contracts import (
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.xlsx_parser import PARSER_VERSION
 from busconfig.orders import native
+from busconfig.orders.mica import has_reading_id, reading_id
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict, Missing, Mutation
@@ -173,6 +174,29 @@ def _inventory(documents):
     return {doc.role: doc.model_dump(exclude={"original_path"}) for doc in documents}
 
 
+def _changed_readings(repo, receipts, incoming):
+    """Disambiguate the whole role, including all dependent row and assertion IDs."""
+    replacements = {}
+    with repo.history() as history:
+        for receipt in receipts:
+            doc = receipt.document
+            if doc.role in incoming and history.changed_reading(receipt):
+                alternate = reading_id(doc, receipt.source_blocks)
+                replacements[doc.role] = doc.model_copy(update={"document_id": alternate})
+    return replacements
+
+
+def _same_files(previous, current):
+    # A generated reading ID must not turn an implicit retry into consent
+    # to discard answers. Parser or layout changes are distinct upgrades.
+    def files(documents):
+        return {d.role: d.model_dump(exclude={"document_id", "original_path"}) for d in documents}
+
+    return files(previous) == files(current) and any(
+        has_reading_id(d) for d in (*previous, *current)
+    )
+
+
 def _response(snapshot, affected):
     return {
         "order_id": snapshot.order_id,
@@ -257,6 +281,15 @@ def _store(runner, order, actor, key, command, parts):
             inspect_documents(
                 runner.store, existing.documents, knowledge, snapshot=existing, rebind=True
             )
+        if parts and (updates := _changed_readings(runner.repo, receipts, command.revisions)):
+            documents.update(updates)
+            linked, receipts = inspect_documents(
+                runner.store,
+                tuple(documents.values()),
+                knowledge,
+                snapshot=existing,
+                incoming=incoming,
+            )
         if parts and _inventory(existing.documents) == _inventory(documents.values()):
             # An explicit complete re-import can upgrade the policy for the
             # same bytes. Never erase reviews via relabeling or a partial retry.
@@ -270,6 +303,12 @@ def _store(runner, order, actor, key, command, parts):
                 )
             ):
                 raise Conflict("UNCHANGED_INPUT")
+        elif (
+            parts
+            and _same_files(existing.documents, documents.values())
+            and not (full_upload and command.replace_all)
+        ):
+            raise Conflict("UNCHANGED_INPUT")
         snapshot = input_snapshot(order, generation + 1, linked)
     for data in incoming.values():
         runner.store.put(data)

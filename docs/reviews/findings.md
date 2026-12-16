@@ -388,6 +388,25 @@ reviews used K03 for different cases, identified below by review.
 See [the replay checks](../progress.md#eg-01-k01k03-r--original-claims-and-upgrades).
 Repeat independent review after the corrections.
 
+### EG-06 · Indexed colors and source identity at 1ba5322
+
+Independent review of `8935b72..1ba5322`, 2026-12-16.
+**CHANGES_REQUESTED**. The reviewer passed 135 selected cases,
+43 adjacent cases, five lifecycle cases, two browser cases and 12
+original-file replays. The 97 prior originals agreed byte for byte.
+A clean anchor compilation matched all three published example
+files. Local rendering also checked 1,308 positions and the
+previous Normal and conditional style fixes.
+
+| ID and status | Evidence at the reviewed commit | Required change and verification |
+| --- | --- | --- |
+| W38 · EG06-V14-01 · P1 confirmed | `ingest/xlsx_styles.py:64,82–93,631–643` discarded the high byte. The independent 726-position sample missed 120 same-color positions. Three hidden orders passed signing, two knowledge bundles could be published and two selection roles were admitted. A reopened approved export had no issues. | Check palette fallback as well as saved contrast, including overlays. Compare direct RGB, unused entries and readable cases. Reopen clean exports and deny new signatures for obscured evidence. |
+| W39 · EG06-V14-02 · P2 confirmed | `orders/mica.py:28–32`, `domain/invariants.py:54–64`, `persistence/history.py:56–92` and `ingest/xlsx_parser.py:647–652` reused an ID for a changed interpretation. In a shared schema, v13 to v14 replacement and a second order both failed at VALIDATE with `IDENTITY_CONFLICT`. A previously signed obscured file also failed to produce a blocked draft. | Prove the older interpretation before assigning a new document ID. Preserve all immutable registrations. Test both directions, the same bytes across orders, concurrent retries and unexplained conflicts. |
+| EG06-V14-N1 · P3 risk | `api/review.py:215–219` and `workflow/stages.py:269–279` rechecked order originals. An existing release with obscured Rules!O2 still bound to a new order. New publication and reading the import contents both returned 409. The reviewer confirmed the dependency in the export, without establishing a wrong choice. | Keep historical publication authority. Explain the operator check in both association forms and in the API guide. Recheck older releases before use. |
+
+Local repairs and reproducers are in the [progress log](../progress.md#eg-06-w3839--palette-and-document-identity).
+Repeat independent review before integration.
+
 ### EG-06 · Default format and the first cell style at 0ac772e
 
 Independent review of `8935b72..0ac772e`, 2026-12-16.

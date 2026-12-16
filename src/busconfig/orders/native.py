@@ -55,6 +55,10 @@ _HISTORY = ("Parent revision", "Function", "Historical selection")
 _SUBMITTED = ("Submission revision", "Function", "Submitted revision")
 
 
+class ReadingChanged(ValueError):
+    """A pinned alternate reading cannot be reproduced by the installed reader."""
+
+
 def current_reader(source):
     return (
         source.parser_version == PARSER_VERSION
@@ -196,6 +200,8 @@ def _parse(source, display_name=None):
             raise ValueError("Unexpected native title, revision or preamble")
     # parse_xlsx rechecks the content hash before it consumes any bytes.
     parsed = parse_xlsx(source, mica_layout(source.role, source.layout_profile))
+    if not valid_native_identity(source, parsed.source_blocks):
+        raise ReadingChanged("Workbook interpretation changed")
     return parsed.model_copy(update={"document": stable})
 
 

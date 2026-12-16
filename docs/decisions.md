@@ -1,5 +1,42 @@
 # Implementation decisions
 
+## Earlier gate audit · Indexed paint and reused order originals — 2026-12-16
+
+The local Calc rendering of a white indexed font on black depends
+on the high byte of its palette entry. An identical direct color
+does not show this threshold. For package v15, check the literal
+color and the applicable fallback for each referenced entry. Keep
+ordinary dark ink on a light sheet when both readings pass. Require
+review when a tint or graphic prevents a reliable comparison. Some
+viewers choose a contrasting color for rich runs on dark paper.
+The extra reviews are deliberate until there is evidence that every
+supported reading preserves the text.
+
+A package change need not change `xlsx-values-v2`. Reusing all
+existing evidence IDs can then give the same cell two meanings.
+The global registry correctly refused to attach a second decision
+but left a newly imported generation unusable. Merely updating the
+unreadable blocks would miss a return to legibility, a changed
+header and dependent assertions. Versioning every document at each
+package update would invalidate unrelated evidence.
+
+The web importer now checks recorded bindings against incoming
+native receipts. An incompatible, proven display reading gets a
+content-derived document ID and a fresh parse of the whole role.
+Compare the reading again on restore. Use the registry to reject
+unrelated collisions. An explicit same-inventory replacement still
+needs all roles. A label change cannot reset review. The original
+transactional registration rules remain authoritative. Concurrent
+new requests for the same reading derive the same IDs.
+
+Publication approves a compiled knowledge snapshot. A current
+compiler failure blocks a new publication, and does not revoke a
+prior one. Show the operator a reminder at both orders and changes
+of knowledge. The next operator must recheck older source files
+before choosing a release. We did not add automatic revocation,
+change the authority of prior approvals or claim compatibility
+with every spreadsheet viewer.
+
 ## Earlier gate audit · Check the built-in style at the point of use — 2026-12-16
 
 Calc can display a saved 2 as 21 under a built-in format. A condition

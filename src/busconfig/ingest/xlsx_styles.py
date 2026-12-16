@@ -57,6 +57,16 @@ def _theme_colors(theme):
     return colors
 
 
+@dataclass(frozen=True, slots=True)
+class _PaletteColor:
+    """A high-bit indexed entry can render as a default instead of its stored RGB."""
+
+    saved: tuple[str, float]
+
+
+_Paint = tuple[str, float] | _PaletteColor
+
+
 class WorkbookColors:
     """Compare saved cell colors, not arbitrary appearance or revision status."""
 
@@ -81,13 +91,20 @@ class WorkbookColors:
             rgb = self.theme.get(node.get("theme"))
         elif "indexed" in node.attrib:
             index = int(node.get("indexed"))
-            rgb = self.indexed[index] if 0 <= index < len(self.indexed) else None
+            rgb = self.indexed[index] if 0 <= index < min(64, len(self.indexed)) else None
+            # Calc can replace palette entries 80xxxxxx through FFxxxxxx
+            # with black ink or white paper. A direct RGB has no such cutoff.
+            if rgb and len(rgb) == 8 and rgb[0] in "89ABCDEFabcdef":
+                saved = self._rgb(rgb, node.get("tint", 0))
+                if saved == _UNRESOLVED_COLOR or saved[1]:
+                    return _UNRESOLVED_COLOR
+                return _PaletteColor(saved)
         return self._rgb(rgb, node.get("tint", 0))
 
     @staticmethod
     def _rgb(rgb, tint=0):
         if rgb and re.fullmatch(r"(?:[0-9a-f]{2})?[0-9a-f]{6}", rgb, re.I):
-            # Excel cell colors have no alpha channel. Writers use both 00 and FF.
+            # Direct cell colors can have either an 00 or an FF prefix.
             tint = float(tint)
             if -1 <= tint <= 1:
                 return rgb[-6:].upper(), tint
@@ -148,7 +165,9 @@ class WorkbookColors:
         # or a bare foreground without a pattern can also leave the original
         # paper in place. Resolve that alternative at the cell using the style.
         paints = [back if kind == "none" and back else primary]
-        if back is None and (kind != "solid" or front is None):
+        if any(isinstance(c, _PaletteColor) for c in (front, back)) or (
+            back is None and (kind != "solid" or front is None)
+        ):
             paints.append(None)
         paints.extend(color for color in (front, back) if color is not None)
         return tuple(dict.fromkeys(paints))
@@ -189,18 +208,30 @@ def _paper_bounds(colors):
     return _brightness(map(min, channels)), _brightness(map(max, channels))
 
 
+def _readings(color, fallback):
+    if isinstance(color, _PaletteColor):
+        return (color.saved, fallback)
+    return (color,)
+
+
 def color_marker(inks, background, graphic=()):
     if not background or _UNRESOLVED_COLOR in (background, *graphic):
         return COLOR
-    low, high = _paper_bounds((background, *graphic))
-    for ink in inks:
-        if ink == _UNRESOLVED_COLOR:
-            return COLOR
-        if ink:
-            a = _brightness(_channels(ink))
-            b = min(max(a, low), high)
-            if (max(a, b) + 0.05) / (min(a, b) + 0.05) < 3:
+    # A numeric bar or scale has no single foreground or paper fallback.
+    if any(isinstance(stop, _PaletteColor) for stop in graphic):
+        return COLOR
+    for paper in _readings(background, _WHITE):
+        low, high = _paper_bounds((paper, *graphic))
+        for ink in inks:
+            if ink == _UNRESOLVED_COLOR:
                 return COLOR
+            if not ink:
+                continue
+            for paint in _readings(ink, _BLACK):
+                a = _brightness(_channels(paint))
+                b = min(max(a, low), high)
+                if (max(a, b) + 0.05) / (min(a, b) + 0.05) < 3:
+                    return COLOR
     return None
 
 
@@ -232,8 +263,8 @@ _NAMED_INKS = {
 @dataclass(frozen=True, slots=True)
 class CellStyle:
     marker: str | None = None
-    background: tuple[str, float] | None = _WHITE
-    ink: tuple[str, float] | None = _BLACK
+    background: _Paint | None = _WHITE
+    ink: _Paint | None = _BLACK
     sections: tuple[Display, ...] = _DEFAULT_FORMAT
 
 
@@ -244,10 +275,10 @@ DEFAULT_STYLES = (CellStyle(),)
 class ConditionalStyle:
     """Any conditional override needs the original cell, including its rich text."""
 
-    ink: tuple[str, float] | None = None
-    backgrounds: tuple[tuple[str, float] | None, ...] = ()
+    ink: _Paint | None = None
+    backgrounds: tuple[_Paint | None, ...] = ()
     sections: tuple[Display, ...] | None = None
-    graphic: tuple[tuple[str, float], ...] = ()
+    graphic: tuple[_Paint, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

@@ -10,7 +10,12 @@ from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.file_guard import ArchiveGuardError
 from busconfig.ingest.xlsx_parser import check_stored_workbook
 from busconfig.orders.mica import native_order_id
-from busconfig.orders.native import current_reader, inspect_order_sources, link_order_receipts
+from busconfig.orders.native import (
+    ReadingChanged,
+    current_reader,
+    inspect_order_sources,
+    link_order_receipts,
+)
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict
 from busconfig.pipeline import Draft
@@ -106,14 +111,17 @@ def inspect_documents(
             path = Path(temp) / f"{i}.xlsx"
             path.write_bytes(data)
             native.append(source.model_copy(update={"original_path": str(path)}))
-        linked, receipts = inspect_order_sources(
-            native,
-            knowledge,
-            signal_ids=() if prior else tuple(snapshot.context.get("signal_ids", ())),
-            prior_context=prior,
-            review=review,
-            display_names=names,
-        )
+        try:
+            linked, receipts = inspect_order_sources(
+                native,
+                knowledge,
+                signal_ids=() if prior else tuple(snapshot.context.get("signal_ids", ())),
+                prior_context=prior,
+                review=review,
+                display_names=names,
+            )
+        except ReadingChanged:
+            raise Conflict("WORKBOOK_READER_CHANGED") from None
     if prior and not incoming and not rebind and linked.context.link_policy != prior.link_policy:
         raise Conflict("WORKBOOK_READER_CHANGED")
     if rebind:

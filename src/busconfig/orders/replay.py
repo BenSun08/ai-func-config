@@ -52,7 +52,11 @@ def replay_issue(order):
     documents = {d.document_id: d for d in order.source_documents}
     claims = {a.assertion_id: a for a in order.assertions}
     primary = {}
-    bad = {d.document_id for d in documents.values() if not valid_native_identity(d)}
+    bad = {
+        d.document_id
+        for d in documents.values()
+        if not valid_native_identity(d, order.source_blocks)
+    }
     for b in order.source_blocks:
         doc = documents[b.document_id]
         ref = order_id("ASSERT", doc.parser_version, doc.layout_profile, b.block_id)

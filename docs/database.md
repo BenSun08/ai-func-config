@@ -148,6 +148,29 @@ ID for the same original bytes. The registry still checks the new ID.
 A renamed file alone gives no new identity. This exceptional legacy
 path can require a scan of historical order snapshots.
 
+A display policy can also change a cell without changing the value
+parser. For each incoming order role, compare native block and
+assertion IDs with the global registry. Check in batches of up to
+1,024 of each kind. For a possible collision, the original SQL
+`bindings` function compares the canonical record fingerprints.
+On a mismatch, find a retained decision with that document, including
+its parser, hash, revision and layout. This exceptional path can
+scan snapshot metadata and read a full evidence record.
+
+An alternate reading requires the same native positions, text and
+physical source identity. Only visibility metadata, effective
+status and associated scope or controlling-field availability can
+change. A conflicting assertion must reference an affected block in
+one of the readings. A conflict on another assertion, differing
+original text or missing historical proof fails with HTTP 409
+`IDENTITY_CONFLICT`. The importer reparses the affected role with
+its [alternate document ID](contracts.md#native-workbook-identities).
+The existing transactional triggers still arbitrate every document
+and evidence registration. No historical rows are changed.
+Stop older API and worker processes together during an offline
+upgrade. A read-only preflight cannot reserve an identity against
+a competing version of the software.
+
 The projection triggers and registry are part of the writing transaction.
 When upgrading from 001, the migration replays all existing snapshots and
 evidence with the same checks. A collision aborts the whole migration.

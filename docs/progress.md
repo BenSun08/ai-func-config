@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | N01 checked locally. Complete independent and joint review, resolve remaining findings and verify the exact candidate. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W38–39 checked locally. Finish O01, repeat independent and joint review, then verify the exact candidate before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -3894,6 +3894,182 @@ checks passed.
 Next, repeat EG-01 and combined independent review and verify the
 exact candidate. Keep registration, validation and the reserved test
 separate from the application review.
+
+### EG-06 W38–39 · Palette and document identity
+
+2026-12-16. Follow-up to [the independent review of 1ba5322](reviews/findings.md#eg-06--indexed-colors-and-source-identity-at-1ba5322).
+I verified all 246 files against the retained review checksums
+after correcting the working directory of the first check. The
+manifest SHA-256 begins `0b7854c5e537`. The original approved
+counterexample begins `a7820095765e`. The PDF showed black on
+black for the problematic palette entry. The order still had
+`LEVEL-A.1` and zero issues.
+
+#### Palette and original-file checks
+
+The commands below use private synthetic test directories under
+`$work`, the repository as `$repo`, its locked Python as `$p`
+and an isolated, marked PostgreSQL test database. The temporary
+scripts are additional probes. The maintained regression files
+below run without these scripts. Each archive used
+`PYTHONPATH="$PWD/src:$PWD"` after changing directories.
+The model was disabled.
+
+```sh
+(cd "$work/reviews/eg06_v14_review" && shasum -a 256 -c local/sha256sums.txt)
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_indexed_colors.py \
+  tests/integration/test_native_order_policy.py -k 'indexed_colors or separates_order_marker_policy'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_indexed_colors.py -k tints_runs
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/probe_palette_receipts.py -s
+```
+
+On v14 the first version had 18 failures and 18 passes in
+26.53 s. The expanded version had 21 failures and 20 passes
+in 23.32 s. These included real HTTP 201 responses for hidden
+choices where 422 was required. On v15 all 41 passed in 21.32 s
+(35 deselected). Eight supplemental checks of tints, rich text,
+bars and scales passed in 3.83 s (40 deselected).
+
+I replayed the independent originals on the patched v14 archive.
+All 29 checks passed in 357.20 s. Eight of 17 order cases required
+review. The other nine passed with the expected scalar selection.
+I checked the hashes and reopened three approved workbooks.
+Three out of eight knowledge cases blocked publication. Four tests
+covered both external decision roles, each with two blocked
+attempts followed by an accepted control at generation one.
+
+```sh
+# Separate profiles and output directories for each matrix.
+$repo/.venv/bin/python -B make.py
+soffice -env:UserInstallation=file://$PWD/office --headless --convert-to pdf --outdir . *.xlsx
+$pdf_python -Bu measure.py
+# From the corresponding application archive
+$p -Bu "$work/v14-indexed/check.py" 0
+$p -Bu "$work/v15-indexed-runs/check.py" 0
+```
+
+Each matrix used 16 generated workbooks, four colors, 256 high
+bytes and 12 channels. The PDF check compared text color with
+the filled rectangle at each word. In the first 12,288 positions,
+v14 missed 768 of 3,584 same-color samples (256 each for indexed
+ink, fill and conditional ink). I replaced an initial diagnostic
+sentinel with the actual zero-miss assertion and reproduced that
+failure. V15 missed zero, including all pairs below 3:1. There
+were 1,536 additional reviews against this rendering, up from
+1,280. The second 12,288 positions included multi-run text, tinted
+ink and conditional fills. V15 missed none of the 2,688 same-color
+cases or other pairs below 3:1. It required 3,328 additional reviews.
+The high-bit rich colors could switch to white against dark paper.
+The fallback on a single viewer does not establish that all
+readings preserve every run. Desktop Excel was not tested.
+
+#### Upgrade checks
+
+```sh
+$p -B local/upgrade_shared.py local/red
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_visibility_upgrade.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_visibility_upgrade.py -x
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_visibility_upgrade.py -k 'cross_order or conflicting_registration'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_visibility_upgrade.py -k one_display_change
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_review_flow.py::test_browser_from_empty_through_release_upload_clarification_and_export tests/browser/test_receipt_recovery.py::test_import_before_web_receipts_has_a_recovery_path
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_indexed_colors.py \
+  tests/integration/test_native_order_policy.py -k 'visibility_upgrade or indexed_colors or separates_order_marker_policy'
+$p -Bu local/upgrade.py local/v13 13
+$p -Bu local/upgrade.py local/v14 14
+```
+
+I used separate interpreter processes for v13 (`0ac772e`)
+and v14 (`6a28fb2`) with one fresh PostgreSQL schema. The raw
+documents and names agreed. The real v14 API accepted a complete
+replacement of the earlier blocked reading. It failed at VALIDATE
+with `IDENTITY_CONFLICT`. A second order and the converse change
+from an approved reading failed at the same stage. The old signed
+receipt remained replayable.
+
+All four new same-byte regression cases failed at that stage
+in 121.78 s. All four passed after the first change (126.17 s).
+Three more checks passed in 56.53 s (four deselected), covering
+concurrent orders, a third reading, restoration of the original
+IDs and two unexplained registry conflicts. A separate probe
+combined a changed D4 marker and a modified A4 assertion. The
+first implementation missed that mismatch in the direct history
+check (one failed in 11.23 s, seven deselected). I restricted
+eligible assertions to those dependent on an affected block,
+preserved their text, and bounded the registry comparisons.
+
+Both association reminder tests failed on Chromium before the
+change (62.78 s). Both passed after it (45.26 s). They check the
+accessible description in order creation and the visible notice
+at reassignment. Existing releases still require operator review
+after an upgrade. Their historical authority remains intact.
+
+All 57 focused checks passed in 182.00 s (35 deselected).
+I repeated the two-process checks against the final identity code.
+From v13, the corrected display of `roof` passed and could be
+signed. From v13 and v14 the now obscured text entered
+`WAITING_REVIEW` and new signing returned `WORKBOOK_POLICY_CHANGED`.
+Second orders reproduced all three readings. Unaffected roles,
+old signed receipts and the original imports survived unchanged.
+The replays also checked that an identical new request does not
+remove a review.
+
+#### Linked branch regression
+
+On the intermediate `234bf45`, `UV_OFFLINE=1 bash scripts/verify.sh`
+completed with 927 unit, 2,155 integration, 98 browser and 93
+acceptance passes (385.04, 7,971.35, 1,315.47 and 112.00 seconds).
+There were 25 openpyxl conditional extension warnings. The artifact
+checks reproduced the signed examples and offline captures.
+I verified the log to the end and the clean worktree at that SHA.
+Later fixes require another full check.
+
+On `codex/fix-review-context-and-xf` over `6a28fb2`, I compared
+all 14 code, template and test files against the final isolated
+copy and ran the following with explicit failure propagation.
+
+```sh
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_indexed_colors.py \
+  tests/integration/test_native_order_policy.py \
+  tests/browser/test_review_flow.py::test_browser_from_empty_through_release_upload_clarification_and_export tests/browser/test_receipt_recovery.py::test_import_before_web_receipts_has_a_recovery_path || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_reader_upgrade.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_persistent_identity.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/browser/test_knowledge_history.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_knowledge_visibility.py \
+  tests/integration/test_native_format.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_competing_colors.py \
+  tests/integration/test_number_display.py \
+  tests/integration/test_graphic_visibility.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_normal_style.py \
+  tests/integration/test_conditional_ink.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'W38 and W39 linked checks completed'
+```
+
+All 14 tested files matched the scratch originals. Ruff passed,
+all 301 files were formatted and the three groups passed 94 tests
+in 718.30 s, 125 in 322.85 s and 831 in 372.70 s. The 25 warnings
+came from openpyxl reading conditional formatting extensions.
+These cases exercise the original XML before the library can
+discard that evidence. The M1 and M2 artifacts and whitespace
+checks passed.
+
+Next, complete the mixed ownership fix, repeat both feature reviews
+and the combined review and verify the exact candidate. Keep
+evaluation registration separate from the development rehearsals.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

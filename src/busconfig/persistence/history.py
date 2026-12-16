@@ -13,6 +13,94 @@ from busconfig.persistence.evidence import RevisionEvidence
 from busconfig.persistence.records import Conflict
 
 
+def _display_change(earlier, current):
+    """Permit changed text visibility or the loss of a visible header or preamble."""
+    if not {earlier.effective_status, current.effective_status} <= {"CURRENT", "UNRESOLVED"}:
+        return False
+
+    def stable(block):
+        data = block.model_dump(exclude={"effective_status"})
+        for key in (
+            "statement_scope",
+            "format_review",
+            "blank_inapplicable_if_false",
+            "row_hidden",
+            "column_hidden",
+            "scope_hidden",
+        ):
+            data["formatting"].pop(key, None)
+        return canonical_json(data)
+
+    # An obscured header can remove a scope. It cannot change one
+    # recorded scope or controlling field into a different one.
+    for key in ("statement_scope", "blank_inapplicable_if_false"):
+        before, after = earlier.formatting.get(key), current.formatting.get(key)
+        if before is not None and after is not None and before != after:
+            return False
+    return stable(earlier) == stable(current)
+
+
+def _receipt_conflicts(connection, receipt):
+    """Compare bounded groups with the same SQL function used at registration."""
+    width = 1024
+    blocks, claims = receipt.source_blocks, receipt.assertions
+    conflicts = set()
+    for start in range(0, max(len(blocks), len(claims)), width):
+        part = blocks[start : start + width]
+        assertions = claims[start : start + width]
+        identifiers = [b.block_id for b in part] + [a.assertion_id for a in assertions]
+        if not connection.execute(
+            """SELECT 1 FROM identity_binding
+                 WHERE namespace='source' AND identifier=ANY(%s) LIMIT 1""",
+            (identifiers,),
+        ).fetchone():
+            continue
+        data = canonical_json({"order": {"source_blocks": part, "assertions": assertions}})
+        rows = connection.execute(
+            """SELECT b.name FROM bindings('decision_evidence', %s) b
+                 JOIN identity_binding i ON (i.namespace, i.identifier)=(b.space,b.name)
+                WHERE b.digest<>i.fingerprint""",
+            (data,),
+        ).fetchall()
+        conflicts.update(row["name"] for row in rows)
+    return conflicts
+
+
+def _changed_evidence(prior, receipt, conflicts):
+    source = receipt.document.document_id
+    old = {b.block_id: b for b in prior.source_blocks if b.document_id == source}
+    blocks = {b.block_id: b for b in receipt.source_blocks}
+    changed = conflicts.intersection(old)
+    if (
+        not changed
+        or old.keys() != blocks.keys()
+        or any(not _display_change(old[ref], blocks[ref]) for ref in changed)
+    ):
+        return False
+
+    # A blank controlled by a false cell can gain or lose that secondary
+    # reference. A different row's conflicting assertion stays a conflict.
+    registered = {a.assertion_id: a for a in prior.assertions if a.source_block_ids[0] in old}
+    fresh = {a.assertion_id: a for a in receipt.assertions}
+    for ref in conflicts - changed:
+        if ref not in registered or ref not in fresh:
+            return False
+        before, after = registered[ref], fresh[ref]
+        variable = {"value", "value_state", "source_block_ids"}
+        if (
+            changed.isdisjoint((*before.source_block_ids, *after.source_block_ids))
+            or before.source_block_ids[0] != after.source_block_ids[0]
+            or before.model_dump(exclude=variable) != after.model_dump(exclude=variable)
+            or (
+                before.value is not None
+                and after.value is not None
+                and canonical_json(before.value) != canonical_json(after.value)
+            )
+        ):
+            return False
+    return True
+
+
 class ReviewDigests:
     """Retain only hashes of validated evidence and its review state."""
 
@@ -90,6 +178,31 @@ class History:
             if not found:
                 raise Conflict("IDENTITY_CONFLICT")
         return conflicts
+
+    def changed_reading(self, receipt):
+        """Use an alternate ID only for a proven change to the same native evidence."""
+        conflicts = _receipt_conflicts(self.connection, receipt)
+        if not conflicts:
+            return False
+        # Only a collision needs the historical record. A fingerprint by itself
+        # cannot establish that the changed field was a display observation.
+        source = receipt.document
+        stable = source.model_dump(exclude={"original_path"})
+        row = self.connection.execute(
+            """SELECT e.decision_revision_id FROM order_snapshot s
+                 JOIN decision_revision r USING (order_id,input_generation)
+                 JOIN decision_evidence e ON e.decision_revision_id = r.id
+                WHERE document(s.body)->'documents' @> %s::jsonb LIMIT 1""",
+            (canonical_json([stable]).decode(),),
+        ).fetchone()
+        if not row:
+            raise Conflict("IDENTITY_CONFLICT")
+        prior = self.evidence(row["decision_revision_id"]).order
+        if not any(
+            d.model_dump(exclude={"original_path"}) == stable for d in prior.source_documents
+        ) or not _changed_evidence(prior, receipt, conflicts):
+            raise Conflict("IDENTITY_CONFLICT")
+        return True
 
     def knowledge(self, snapshot_id):
         return catalog.read_snapshot(self.connection, snapshot_id)

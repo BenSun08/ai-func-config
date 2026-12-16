@@ -32,8 +32,25 @@ def native_document_id(role, revision, byte_hash, parser, layout, *, versioned=F
     return order_id("DOC", role, revision, byte_hash[7:], parser, layout)
 
 
-def valid_native_identity(document):
-    """Reserve the generated DOC namespace on extended layouts. Preserve opaque IDs."""
+def reading_id(document, blocks):
+    """Name a proven alternate reading independently of labels and generated IDs."""
+    source = document.model_dump(exclude={"document_id", "original_path"})
+    reading = [
+        block.model_dump(exclude={"block_id", "document_id"})
+        for block in blocks
+        if block.document_id == document.document_id
+    ]
+    return order_id("DOC-READ1", source, reading)
+
+
+def has_reading_id(document):
+    return bool(re.fullmatch(r"DOC-READ1-[a-f0-9]{64}", document.document_id))
+
+
+def valid_native_identity(document, blocks=None):
+    """Reconstruct reserved identities when their source evidence is available."""
+    if has_reading_id(document):
+        return blocks is None or document.document_id == reading_id(document, blocks)
     if document.layout_profile not in mica_v2.HEADERS or not re.fullmatch(
         r"DOC-[a-f0-9]{64}", document.document_id
     ):
@@ -95,7 +112,8 @@ def scope_issues(order):
         or len({ref for _, ref in targets}) != len(targets)
         or len({d.business_revision for d in docs}) != 1
         or any(
-            not supported_layout(d.role, d.layout_profile) or not valid_native_identity(d)
+            not supported_layout(d.role, d.layout_profile)
+            or not valid_native_identity(d, order.source_blocks)
             for d in docs
         )
         or any(

@@ -130,7 +130,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v14` runs before worksheet
+The native package check `xlsx-package-v15` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -283,6 +283,16 @@ differential format or remove the condition. Competing effects or an
 ambiguous default require review. Preserve
 separate handling of explicit differential styles and graphics.
 Check affected fields under the same worksheet work limit.
+
+A directly stored RGB color uses its color channels. For a referenced
+indexed entry (0–63) with high byte 80–FF hex, compare the saved
+RGB and the default rendering (black ink or white paper). Include
+the underlying paper for a conditional fill. A high-bit index with
+a nonzero tint or an active numeric color graphic requires review.
+Do not charge an unused entry against a cell. Rich text runs can
+also change ink according to the background. Keep the conservative
+ink check even if a viewer chooses legible white on dark paper.
+The separate rich text meaning check still applies to native orders.
 
 A required worksheet is an ordinary data sheet. A chart sheet cannot
 stand in for that table, even if the name matches. Data bars and icon
@@ -1159,6 +1169,8 @@ execution version binds both `PACKAGE_VERSION` and `PARSER_VERSION`.
 Change the former when the workbook admission rules change. An
 unfinished run without these pins must be submitted anew.
 
+### Native workbook identities
+
 `orders.native.native_document_id` includes the byte hash, business
 revision, role and reader/layout profile, preserving the existing v2
 Mica v1 identifiers described in [database identity](database.md#durable-identity-registration).
@@ -1169,6 +1181,17 @@ Extended source admission and replay reserve `DOC-` followed by
 64 lowercase hexadecimal digits for that derivation. Opaque external
 IDs remain supported. The caller must not reuse an opaque ID for
 different evidence.
+
+The web importer reserves `DOC-READ1-` plus 64 lowercase hexadecimal
+digits for a [proven display-policy change](database.md#durable-identity-registration).
+Hash the source metadata excluding the path and ID, and all native
+blocks in parser order excluding their generated block and document
+IDs. The resulting document ID also changes row, block, assertion
+and order identities. Recompute it on native read and independent
+evidence replay. Unaffected documents keep their original IDs.
+Directory imports have no shared registry. Reconcile an existing
+registration through the web importer.
+
 The [native field rules](source-language-templates.md#extended-mica-workbooks)
 define which cells supply current facts and which require clarification.
 Restore replays source blockers as well as clause and assertion identities.

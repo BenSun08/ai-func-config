@@ -38,7 +38,8 @@
 {% endmacro %}
 
 {% macro pin(releases,selected=none,optional=false) -%}
-<label>关联知识库<select aria-label="关联知识库" name="snapshot" {% if not optional %}required{% endif %}>
+<div>
+<label>关联知识库<select aria-label="关联知识库" {% if releases %}aria-describedby="snapshot-help"{% endif %} name="snapshot" {% if not optional %}required{% endif %}>
   {% if optional %}<option value="">稍后关联</option>{% endif %}
   {% for item in releases %}
     <option value="{{ item.snapshot_id }}" {% if item.snapshot_id == selected %}selected{% endif %}>
@@ -46,6 +47,8 @@
     </option>
   {% endfor %}
 </select></label>
+{% if releases %}<p id="snapshot-help" class="note">关联沿用发布时核准的内容。软件升级后，请复核旧版知识原件。若原件未通过当前检查，请改用重新核准的版本。</p>{% endif %}
+</div>
 {%- endmacro %}
 
 {% macro document(doc) %}

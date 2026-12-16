@@ -43,7 +43,7 @@ row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
 the canonical SHA-256 of the reviewed Mica registry,
-workbook package policy and value parser (`xlsx-package-v14/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v15/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -55,7 +55,7 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v14 checks that the workbook, sheets, styles, theme, tables and shared strings
+Package v15 checks that the workbook, sheets, styles, theme, tables and shared strings
 used by the reader agree with the file's declarations and relationships.
 Each worksheet has one grid. A disagreement returns 422 on order intake
 and leaves the generation unchanged. The same applies when a title
@@ -96,6 +96,12 @@ with no assigned format. A displayed count of 21 can come from a
 stored 2 with a literal suffix. Correct the format, verify the actual
 value and upload the complete set again. Do not edit the number
 to compensate for a display problem.
+
+Some spreadsheet readers replace indexed ink with black or a
+fill with white. Check the original palette, including its first
+byte. For blocked content, save explicit contrasting colors where
+possible. Include conditional formats and each rich text run.
+Check the rendering and the underlying values before re-import.
 A previously accepted import remains available for audit. A new
 signature or release requires a readable original. Check the saved colors
 or remove the uncertain formatting, then inspect the values before
@@ -327,6 +333,18 @@ versioning the change. A stale publication form closes on these conflicts.
 The entered reason remains visible. An exact replay of a committed release
 still returns its original result.
 
+**Using an earlier published snapshot**
+
+An order binds to the contents approved at publication. A new
+association does not recompile the original knowledge files or
+withdraw a prior release. After a software upgrade, check the
+source import and its `/contents` before selecting that snapshot.
+For an installed snapshot, recheck the original bundle with the
+current compiler. If the check fails or the originals are unavailable,
+use a separately verified release for new work. The order creation
+and change forms both display a reminder. This is an operator check.
+The service can still accept the ID of a previously published snapshot.
+
 `POST /orders/{order_id}/documents` takes multipart form data. Supply
 one `metadata` JSON field plus .xlsx workbooks named by role. The
 reader checks the OOXML workbook content type as well as the filename.
@@ -403,6 +421,16 @@ interpretation. Identical bytes are then allowed. The service
 rechecks the old names, snapshot identity, catalog and answers.
 If that ledger still matches, even an explicit replacement with
 just new filenames returns `UNCHANGED_INPUT`.
+
+When the same value parser reads a cell differently under a new
+display rule, use the same explicit full replacement procedure.
+A proven change to registered evidence can give the affected role
+a `DOC-READ1-` identifier. Only its interpretation changes. Use
+the new receipt for all row references. The original file hash,
+business revision and layout remain available. Repeating the new
+reading under a different request key returns `UNCHANGED_INPUT`.
+If a previously pinned alternate reading cannot be reproduced,
+a partial update can return `WORKBOOK_READER_CHANGED`.
 
 An old correction can be the only reason an interpretation is
 obsolete. For example, the original value was `DIAL-A` and the
