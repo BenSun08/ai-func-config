@@ -1,5 +1,16 @@
 # Implementation decisions
 
+## Earlier gate audit · Keep both readings of a workbook style — 2026-12-16
+
+Calc can use saved style indexes despite a disabled application
+flag. The saved and inherited color pairs may each be readable.
+Check each complete reading under the actual overlays. Combining
+parts across readings could reject both black on white and white
+on black. Advance the package policy to v12. Keep the existing
+value identity and immutable historical receipts. A fresh approval
+or release still requires the stored sources to pass the current
+policy.
+
 ## Earlier gate audit · Saved workbook colors — 2026-12-16
 
 Two color declarations can be individually valid while the native

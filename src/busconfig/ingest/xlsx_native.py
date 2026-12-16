@@ -19,6 +19,7 @@ from busconfig.domain.serialization import parse_representable_decimal
 from busconfig.ingest.file_guard import ArchiveGuardError
 from busconfig.ingest.xlsx_styles import (
     COLOR,
+    DEFAULT_STYLES,
     FORMAT,
     STRIKE,
     CellStyle,
@@ -187,7 +188,7 @@ def _shared_markers(reader, colors):
 def _style_markers(reader, colors):
     count = len(reader.wb._cell_styles)
     if ARC_STYLE not in reader.valid_files:
-        return (CellStyle(),) * count, ()
+        return (DEFAULT_STYLES,) * count, ()
     with reader.archive.open(ARC_STYLE) as stream:
         # The scalar reader matches table names independently of namespace.
         # Nested extension metadata must not overwrite or truncate a root table.
@@ -200,7 +201,7 @@ def _style_markers(reader, colors):
 class NativeMarkers:
     workbook: Workbook
     colors: WorkbookColors
-    style_markers: tuple[CellStyle, ...]
+    style_markers: tuple[tuple[CellStyle, ...], ...]
     differential_markers: tuple[str | ConditionalStyle | None, ...]
     shared_markers: dict[int, str]
     shared_colors: dict[int, frozenset]
@@ -221,7 +222,10 @@ class NativeMarkers:
         index = _index(value, len(self.style_markers))
         if index is None:
             return "invalid style reference"
-        return self.style_markers[index].marker
+        for style in self.style_markers[index]:
+            if style.marker:
+                return style.marker
+        return None
 
     def _conditional_marker(self, item):
         # Inspect native standard and Office 2010 rules without evaluating any predicate.
@@ -369,9 +373,16 @@ class SheetStyles:
         elif (inline := cell.find(_NS + "is")) is not None:
             inks = self.markers.colors.run_colors(inline)
         if inks:
-            self._charge(len(inks))
             self.rich[r, c] = inks
-        return display_marker(self.markers.style_markers[index], key, inks)
+        return self._display(index, key, inks)
+
+    def _display(self, index, key, runs, change=ConditionalStyle()):
+        alternatives = self.markers.style_markers[index]
+        self._charge(len(runs) * len(alternatives))
+        for style in alternatives:
+            if reason := display_marker(style, key, runs, change):
+                return reason
+        return None
 
     def _charge(self, count):
         self.budget -= count
@@ -384,10 +395,10 @@ class SheetStyles:
         for position in positions:
             if position not in self.cells:
                 continue
-            self._charge(len(inks))
             index, _ = self.cells[position]
-            style = self.markers.style_markers[index]
-            if color_marker(inks, style.background):
+            alternatives = self.markers.style_markers[index]
+            self._charge(len(inks) * len(alternatives))
+            if any(color_marker(inks, style.background) for style in alternatives):
                 yield position, f"hyperlink {COLOR}"
             # Conditional rules can replace the background at this location.
             self.rich[position] = (*self.rich.get(position, ()), *inks)
@@ -408,13 +419,11 @@ class SheetStyles:
                 if not left <= position[1] <= right:
                     continue
                 index, key = self.cells[position]
-                base = self.markers.style_markers[index]
                 runs = self.rich.get(position, ())
-                self._charge(len(runs))
                 # No rule evaluation or inference about stacking order.
                 if observed.setdefault(position, change) != change:
                     yield position, address, COLOR
-                elif reason := display_marker(base, key, runs, change):
+                elif reason := self._display(index, key, runs, change):
                     yield position, address, reason
 
 
@@ -605,7 +614,8 @@ class OrderMarkers(NativeMarkers):
                 marker = marker or styles.cell(number, column, row, cell)
             style = cell.get("s", 0)
             marker = self._review_style(style) or marker or _hidden_zero(cell, hide_zeros)
-            if "s" in cell.attrib and any(self.workbook._cell_styles[int(style)]):
+            # An explicit reference to style zero also overrides the row.
+            if "s" in cell.attrib:
                 overrides.add(position)
             if marker:
                 result.marked[position] = marker
@@ -617,6 +627,7 @@ class OrderMarkers(NativeMarkers):
         occupied, overrides, merged = set(), set(), {}
         links = []
         explicit_widths, marked_columns, marked_rows = set(), {}, {}
+        custom_rows = set()
         default_rows = default_columns = False
         defaults_seen = False
         regions = {}
@@ -662,6 +673,8 @@ class OrderMarkers(NativeMarkers):
                     previous = number
                     if marker := self._review_style(item.get("s")):
                         marked_rows[number] = marker
+                    if "s" in item.attrib and _enabled(item.get("customFormat", "0")):
+                        custom_rows.add(number)
                     self._row(
                         item,
                         number,
@@ -712,7 +725,12 @@ class OrderMarkers(NativeMarkers):
             for row in rows:
                 for col in columns if row in marked_rows else affected_columns:
                     if (row, col) not in overrides:
-                        marker = marked_rows.get(row) or marked_columns.get(col)
+                        if row in custom_rows:
+                            marker = marked_rows.get(row)
+                        elif col in styles.columns:
+                            marker = marked_columns.get(col)
+                        else:
+                            marker = marked_rows.get(row)
                         if marker:
                             result.marked[(row, col)] = f"inherited {marker}"
         for marker, areas in regions.items():

@@ -394,7 +394,9 @@ def test_service_refuses_release_of_an_obscured_status(tmp_path, site, mode):
     assert entry["released_import_id"] is None
 
 
-@pytest.mark.parametrize("mode", ["duplicate-font", "duplicate-fill", "clear"])
+@pytest.mark.parametrize(
+    "mode", ["duplicate-font", "duplicate-fill", "clear", "xf-font", "xf-fill", "xf-dark"]
+)
 def test_service_checks_the_original_location_before_signature(tmp_path, site, release, mode):
     from pathlib import Path
 
@@ -407,7 +409,12 @@ def test_service_checks_the_original_location_before_signature(tmp_path, site, r
     docs = scoped_trial(tmp_path)
     path = Path(docs[1].original_path)
     with _edit(path, path) as (sheet, parts):
-        _duplicate(sheet, parts, "D4", mode)
+        if mode.startswith("xf-"):
+            from tests.integration.test_xf_visibility import _saved_style
+
+            _saved_style(sheet, parts, "D4", mode.removeprefix("xf-"))
+        else:
+            _duplicate(sheet, parts, "D4", mode)
     site.runner.repo.install(release)
     create(site, release.snapshot_id)
     _post(site, docs, "source", generation=0)
@@ -430,7 +437,7 @@ def test_service_checks_the_original_location_before_signature(tmp_path, site, r
         b for b in order.source_blocks if b.locator.sheet == "logic" and b.locator.cells == ("D4",)
     ]
     assert location.raw_text == "roof"
-    if mode == "clear":
+    if mode in {"clear", "xf-dark"}:
         assert preview["complete"] and result["status"] == "SUCCEEDED"
         assert approve_request(site, info)["validation_hash"] == info["validation_hash"]
     else:

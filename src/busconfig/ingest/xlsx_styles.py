@@ -237,6 +237,9 @@ class CellStyle:
     sections: tuple[Display, ...] = _DEFAULT_FORMAT
 
 
+DEFAULT_STYLES = (CellStyle(),)
+
+
 @dataclass(frozen=True, slots=True)
 class ConditionalStyle:
     """Any conditional override needs the original cell, including its rich text."""
@@ -261,16 +264,23 @@ class _StyleRef:
     def from_xf(cls, xf):
         # These references are attributes. A same-named child can overwrite
         # an attribute during decoding and point at an unrelated style.
-        if next(xf.iterchildren("{*}fontId", "{*}fillId", "{*}xfId"), None) is not None:
+        refs = xf.iterchildren("{*}fontId", "{*}fillId", "{*}numFmtId", "{*}xfId")
+        if next(refs, None) is not None:
             raise ValueError("ambiguous workbook style references")
+
+        def inherits(index, flag):
+            # A missing application flag is normal for an explicit index.
+            # An empty or unrecognized flag cannot rule out inheritance.
+            return index not in xf.attrib or xf.get(flag) not in {None, "1", "true", "True"}
+
         return cls(
             font=int(xf.get("fontId", 0)),
             fill=int(xf.get("fillId", 0)),
             number_format=int(xf.get("numFmtId", 0)),
             base=int(xf.get("xfId", 0)),
-            inherit_font="fontId" not in xf.attrib or xf.get("applyFont") in _FALSE,
-            inherit_fill="fillId" not in xf.attrib or xf.get("applyFill") in _FALSE,
-            inherit_format="numFmtId" not in xf.attrib or xf.get("applyNumberFormat") in _FALSE,
+            inherit_font=inherits("fontId", "applyFont"),
+            inherit_fill=inherits("fillId", "applyFill"),
+            inherit_format=inherits("numFmtId", "applyNumberFormat"),
         )
 
 
@@ -531,6 +541,12 @@ def _graphic_colors(node, colors):
     return tuple(paints)
 
 
+def _competing_format_fields(fmt):
+    # Like the xf references, the format definition uses attributes. The
+    # scalar reader can replace either one from a same-named child.
+    return next(fmt.iterchildren("{*}numFmtId", "{*}formatCode"), None) is not None
+
+
 def differential_marker(node, colors):
     if struck(node):
         return STRIKE
@@ -541,7 +557,7 @@ def differential_marker(node, colors):
     sections = ink = None
     papers = ()
     for fmt in node.iter(_NS + "numFmt", _X14 + "numFmt"):
-        if sections is not None:
+        if sections is not None or _competing_format_fields(fmt):
             return FORMAT
         sections = _format_marker(fmt.get("formatCode"))
         if sections == _INVALID_FORMAT:
@@ -601,6 +617,8 @@ def style_markers(tables, count, colors):
             _check_palette(table)
         elif table.tag == _NS + "numFmts":
             for fmt in _entries(table, "numFmt"):
+                if _competing_format_fields(fmt):
+                    raise ValueError("ambiguous workbook number format")
                 index = int(fmt.get("numFmtId"))
                 formats[index] = (
                     _INVALID_FORMAT if index in formats else _format_marker(fmt.get("formatCode"))
@@ -627,9 +645,18 @@ def style_markers(tables, count, colors):
             return STRIKE
         return None
 
+    def resolve(font, fill, fmt):
+        background = fills[fill] if fills else _WHITE
+        ink = fonts[font][1]
+        sections = formats.get(fmt, _BUILTINS.get(fmt, _INVALID_FORMAT))
+        # Fully obscured styles also apply to unpopulated parts of a
+        # merged scope band. No cell payload exists to inspect there.
+        reason = FORMAT if sections == _INVALID_FORMAT else color_marker((ink,), background)
+        return CellStyle(reason, background, ink, sections)
+
     if not cells:
         # A workbook without a style table uses the reader's default style.
-        return (CellStyle(),) * count, tuple(differential)
+        return (DEFAULT_STYLES,) * count, tuple(differential)
     if len(cells) != count:
         raise ValueError("ambiguous workbook style references")
     inherited = [marker(base) for base in bases]
@@ -651,14 +678,16 @@ def style_markers(tables, count, colors):
                     fmt = bases[base].number_format
         reason = marker(cell) or parent
         if reason:
-            markers.append(CellStyle(reason))
-        else:
-            background = fills[fill] if fills else _WHITE
-            reason = color_marker((fonts[font][1],), background)
-            sections = formats.get(fmt, _BUILTINS.get(fmt, _INVALID_FORMAT))
-            # Fully obscured styles also apply to unpopulated parts of a
-            # merged scope band. No cell payload exists to inspect there.
-            if sections == _INVALID_FORMAT:
-                reason = FORMAT
-            markers.append(CellStyle(reason, background, fonts[font][1], sections))
+            markers.append((CellStyle(reason),))
+            continue
+        # Readers can use the cell's own indexes (zero when omitted) even
+        # with apply*=0. Keep complete alternatives. Mixing the ink from
+        # one with the paper from the other invents invisible combinations.
+        effective = resolve(font, fill, fmt)
+        alternatives = (effective,)
+        if (font, fill, fmt) != (cell.font, cell.fill, cell.number_format):
+            direct = resolve(cell.font, cell.fill, cell.number_format)
+            if direct != effective:
+                alternatives += (direct,)
+        markers.append(alternatives)
     return tuple(markers), tuple(differential)

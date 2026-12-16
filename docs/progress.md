@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | K01–K03-R and W30 checked locally. Obtain cumulative and joint approval and verify the exact candidate before local integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W31 checked locally. Correct L01–02. Obtain cumulative and joint approval and verify the exact candidate before local integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -2931,6 +2931,111 @@ migration, concurrent migration, transaction rollback, source and
 revision binding, approved and draft exports, historical downloads
 and retries. The original draft, paired scores and report were reproduced.
 All three model captures and the offline controls passed readback.
+
+### EG-06 W31 · Saved and inherited styles
+
+2026-12-16. [EG06-V11-01](reviews/findings.md#eg-06--style-inheritance-at-234bf45)
+confirmed three incorrect approvals and three incorrect releases.
+The reviewer also checked the earlier corrections with 28 focused
+cases, two Chromium cases and five lifecycle cases. The tests used
+synthetic inputs, local PostgreSQL and disposable schemas.
+
+I reviewed the isolated six-file change against `234bf45`. It keeps
+each complete reading with its own colors and number format.
+An explicit cell style of zero overrides the row. The parser
+also rejects a child that could overwrite a format field.
+The package is now v12. Value identity stays at v2.
+
+```sh
+cd "$work/eg06-w31"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_xf_visibility.py -k 'not test_service_'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_xf_visibility.py \
+  tests/integration/test_competing_colors.py \
+  tests/integration/test_native_order_policy.py -k 'test_service_rechecks_saved_style or xf-font or xf-fill or xf-dark or xf-suffix'
+```
+
+The author first observed 29 failures with eight passing controls
+and three service cases excluded. Four more failures confirmed
+row overrides and the version boundary. Three concerned competing
+fields in the number format table and conditional formats. The
+final focused run passed 50 cases with three service cases excluded.
+A separate run on the intermediate implementation passed 1,136
+adjacent cases with 31 deselected and 23 extension warnings. I ran
+the seven HTTP cases during the repair. They passed in 99.51 s,
+158 deselected. The linked branch rerun below includes the final
+format checks.
+
+I inspected the nine-row LibreOffice render from the author's
+synthetic workbook. Seven cells were obscured or changed, including
+2 displayed as 21, 0 as 01 and roof as roo. The readable color
+pair and the explicit zero control remained legible. The markers
+matched all nine. I also inspected the reviewer's render of the
+actual order D4. Only the positive control showed roof. For the
+following private probe I checked that all four rendered workbooks
+were byte-identical to those sent to the old service. I reused
+those inputs and the reviewer's stored knowledge files directly,
+without a round trip through a spreadsheet writer.
+
+```sh
+cd "$work/replay-w31-visual"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/probe_visual.py -s
+cd $work/eg06-w31 && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v11-v12-knowledge.py
+cd $work/eg06-w31 && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v11-v12.py
+```
+
+Eight passed in 96.35 s. D4 retained roof as unresolved on the
+three affected workbooks (SHA-256 prefixes `4f408f50`, `d5be230f`
+and `db948ffd`). Signing failed. The control `1e3a95e4` was signed.
+The two Rules!O2 inputs and the ConfigAttributes!G6 input failed
+release. The clear control was released in its test schema.
+
+The two private scripts started the real v11 code in a child
+process and reopened each schema and file store with v12.
+All 20 upgrade cases passed. Ten covered previously released
+and uncommitted knowledge imports. Identical requests returned
+their original receipts. A new release of obscured content was
+refused with `KNOWLEDGE_CONTENT_CONFLICT`. A new import flagged
+`PARSE_INCOMPLETE`. The readable pair remained releasable.
+Ten covered signed orders, unsigned decisions, queued jobs and
+a clean control. Previously signed decisions stayed approved.
+A new signature on unreadable evidence failed with
+`WORKBOOK_POLICY_CHANGED`. Queued and partly processed runs
+stopped with `VERSION_MISMATCH`. Fresh runs on affected inputs
+required a corrected upload. The clean control ran successfully.
+
+I compared all six files on the linked branch with the tested
+copy and ran the following under the local test database setup.
+
+```sh
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_xf_visibility.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_competing_colors.py
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_conditional_ink.py \
+  tests/integration/test_conditional_fill.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_number_display.py \
+  tests/unit/test_knowledge_visibility.py && uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+Ruff and formatting passed on 292 files. The 168 primary cases
+passed in 777.63 s, followed by 466 related cases in 368.12 s.
+There were six and two openpyxl extension warnings respectively.
+The native check reads the original XML. The artifact checker
+reproduced the native draft, paired results and offline model
+controls and checked the three previous model captures. W31 is
+FIXED_AND_VERIFIED locally.
+
+Complete the review corrections and repeat cumulative and joint
+independent review before integration.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

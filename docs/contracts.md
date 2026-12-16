@@ -130,7 +130,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v11` runs before worksheet
+The native package check `xlsx-package-v12` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -237,6 +237,17 @@ applying them or requiring the host to resolve an unused system color.
 An affected ordinary input remains blocked for review. A strict
 source, selection table or new knowledge release cannot proceed on
 that evidence.
+
+A style can have two readings. Check its saved font, fill and
+number format indexes (zero for a missing index) as one set.
+Also check the complete set after inheriting missing or disabled
+fields from the base style. Do not mix colors across readings.
+At the cell, check each set with its numeric or text content,
+rich runs, link colors and conditional formatting. Count repeated
+run comparisons against the same bounded budget. An explicit
+cell style including zero overrides a row or column default.
+Require unique number format fields on a style reference, a
+custom definition and an applicable conditional format.
 Apply these checks to both order and authoring inputs.
 
 A required worksheet is an ordinary data sheet. A chart sheet cannot

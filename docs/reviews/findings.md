@@ -340,6 +340,19 @@ reviews used K03 for different cases, identified below by review.
 See [the replay checks](../progress.md#eg-01-k01k03-r--original-claims-and-upgrades).
 Repeat independent review after the corrections.
 
+### EG-06 · Style inheritance at 234bf45
+
+The independent review of `8935b72..234bf45` passed the earlier
+color and browser controls but requested changes. Of 14 additional
+probes, several demonstrated an unsafe result on synthetic inputs.
+
+| Confirmed ID | Evidence and impact | Required correction and verification |
+| --- | --- | --- |
+| EG06-V11-01 (W31) P1 | `xlsx_styles.py:261–274,637–663` used only inherited indexes. `xlsx_native.py:346–374,381–418` could then inspect the wrong background. Three signed orders hid logic!D4. Two hidden rule statuses and a changed attribute number were releasable. Submissions and historical choices were also accepted. | Verify each entire reading, including implicit zero and explicit values with disabled flags. Check overlays, format identity and row or column defaults. Exercise real signing, release and old receipts with a readable control. |
+
+See [the local corrections and upgrade checks](../progress.md#eg-06-w31--saved-and-inherited-styles).
+Repeat independent review on the integrated fix.
+
 ### EG-06 · Conflicting saved colors at 7de6d37
 
 The independent joint review requested changes. It used real

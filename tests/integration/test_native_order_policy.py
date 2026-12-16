@@ -21,7 +21,7 @@ from tests.integration.test_xlsx_parser import source_for
 
 
 def test_run_version_separates_order_marker_policy_from_legacy_value_identity():
-    assert jobs.execution_version().endswith("/xlsx-package-v11/xlsx-values-v2")
+    assert jobs.execution_version().endswith("/xlsx-package-v12/xlsx-values-v2")
 
 
 def test_error_typed_revision_cannot_pin_an_order_even_if_the_text_matches(tmp_path, release):
@@ -264,7 +264,8 @@ def test_obscured_source_is_retained_only_as_a_blocked_draft(
 
 
 @pytest.mark.parametrize(
-    "code", ["0,", '0"1"', "#,##0.000", "ink", "bar", "light", "dark-fill", "pale-fill"]
+    "code",
+    ["0,", '0"1"', "#,##0.000", "ink", "bar", "light", "dark-fill", "pale-fill", "xf-suffix"],
 )
 def test_format_number_cannot_replace_the_displayed_count_at_signature(tmp_path, site, code):
     from tests.integration.test_export_api import approve_request
@@ -293,10 +294,16 @@ def test_format_number_cannot_replace_the_displayed_count_at_signature(tmp_path,
             from tests.integration.test_conditional_fill import _fill
 
             _fill(sheet, "F4", "FFFFFF", "EEEEEE" if code == "pale-fill" else "000000")
-        else:
+        elif code != "xf-suffix":
             sheet["F4"].number_format = code
 
     docs = [scoped_trial(tmp_path)[0], workbook(tmp_path, "switches", row, edit=style)]
+    if code == "xf-suffix":
+        from tests.integration.test_xf_visibility import _saved_style
+
+        path = Path(docs[1].original_path)
+        with _edit(path, path) as (sheet, parts):
+            _saved_style(sheet, parts, "F4", "suffix")
     receipt = _post(site, docs, "upload", 0)
     assert _post(site, docs, "upload", 0) == receipt
     visible = code in {"#,##0.000", "light", "pale-fill"}
