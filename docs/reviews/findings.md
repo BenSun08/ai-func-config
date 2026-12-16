@@ -5,6 +5,45 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## M0 · Structured assignments at d8eb549
+
+**CHANGES_REQUESTED**. The reviewer checked 8e74525 through
+d8eb549. The 61 earlier examples agreed at load and render.
+There were 46 rejections and 15 positive controls. The isolated
+subprocess used a changed copy of an order and could not import
+the evaluator. Adding even an empty evaluator module failed
+the isolation assertion before writing. Both the child and
+ordinary renderings matched the 29 files. The reviewer ran
+197 anchors in 110.37 s and 107 related tests in 32.38 s.
+Four long text cases retained their engineering content and
+refused a final assignment. Six invalid inputs preserved the
+existing pack.
+
+The following confirmed findings came from 21 new, re-pinned
+synthetic probes, with ten unwanted acceptances. There was no
+observed leak in the delivered inputs. No database, held-out
+measurements, live model or downstream approval was involved.
+
+**M0-02R7 (P2)**. In `synthetic/inputs.py:83–91,121–131` a
+field as a key could be forbidden yet accepted as the left side
+of an assignment with a subscript, qualification or annotation.
+The text of `input["answer"] = LEVEL-A.1`,
+`outcome.acceptable_plans[0].F-LEVEL = LEVEL-A.1` or
+`CorrectAnswer (M31-r1): LEVEL-A.1` survived both entry points
+and appeared in E01 logic!B4. Check the trailing field before
+each assignment and its individual components. Keep ordinary
+instructions and references in an earlier sentence.
+
+**M0-02R8 (P2)**. At `synthetic/inputs.py:49–69,85–118`, reserved
+whole names such as Expected and GoldStandard were considered
+only for the entire input. In their own line or path component
+they reached logic!D3 with the answer in D4, ConfigAttributes
+C7:D7 or the first DOCX function heading. Apply the same checks
+to each independent field and open the native results. Keep
+the uppercase identifier, units and normal expectations.
+
+See [the follow-up](../progress.md#m0-02r78--qualified-names-and-assignments).
+
 ## EG-06 · Range outputs and a linked separator at 8e74525
 
 **CHANGES_REQUESTED**. The independent review of 53861b2 to

@@ -89,6 +89,9 @@ _SINGLE_ASSIGNMENT = re.compile(_SINGLE + r"$", re.IGNORECASE)
 # A title line or a qualified key may itself be a single field. Keep
 # ordinary words in e.g. "Press to answer" and "Gold-plated contact".
 _SINGLE_FIELD = re.compile(_SINGLE + r"(?=[^\S\r\n]*(?:$|[^\w\s-]|[\n\r]))", re.IGNORECASE)
+_FIELD_PART = re.compile(r"[^\r\n./\\|—\[\]()]+")
+_ASSIGNMENT_PART = re.compile(r"(\[[^\[\]\r\n]*\]|\([^()\r\n]*\)|[.,;，；|—\r\n])")
+_PARENTHESIZED_WORD = re.compile(r"\([ \t]*[^\W\d_]+[ \t]*\)")
 _EVALUATOR_PATH = re.compile(
     r"(?<![\w.-])(?:evals|gold)[/\\]|[/\\](?:evals|gold)(?![\w.-])", re.IGNORECASE
 )
@@ -101,21 +104,79 @@ def _spellings(text: str) -> tuple[str, str]:
     return label.casefold(), words.casefold()
 
 
+def _reference_name(label: str, words: str, *, allow_expected: bool = False) -> bool:
+    # GoldStandard is a reserved name. GOLDSTANDARD is an opaque business ID.
+    if allow_expected and label == "expected":
+        return False
+    return label in _REFERENCE_FIELDS or words == "gold_standard"
+
+
 def _check_label(name: str, *, mapping_key: bool = False) -> None:
     label, words = _spellings(name)
     if (
-        label in _REFERENCE_FIELDS
+        _reference_name(label, words)
         or _SINGLE_FIELD.search(name)
         or _FIELD.search(label)
         or _FIELD.search(words)
+        or (mapping_key and name.casefold().startswith(("answer_", "gold_", "answer.", "gold.")))
     ):
         raise ValueError(f"evaluation field in input: {name}")
-    # Keep the existing GoldStandard heading and reserved key prefixes distinct
-    # from the opaque ID GOLDSTANDARD and ordinary titles like "Gold contact".
-    if words == "gold_standard" or (
-        mapping_key and name.casefold().startswith(("answer_", "gold_", "answer.", "gold."))
-    ):
-        raise ValueError(f"evaluation field in input: {name}")
+    # Apply the same exact-name checks to individual lines and path members.
+    # A single word in parentheses can be a unit, unlike an order ID (M31-r1).
+    for part in _FIELD_PART.finditer(name):
+        if part[0] != name and _reference_name(
+            *_spellings(part[0]), allow_expected=bool(_PARENTHESIZED_WORD.match(name, part.end()))
+        ):
+            raise ValueError(f"evaluation field in input: {name}")
+
+
+def _reserved_suffix(name: str, *, qualified: bool = False) -> bool:
+    name = name.rstrip().rstrip("'\"’”").rstrip()
+    label, words = _spellings(name)
+    return bool(
+        _SINGLE_ASSIGNMENT.search(name)
+        or _ASSIGNMENT.search(label)
+        or _ASSIGNMENT.search(words)
+        or _reference_name(label, words, allow_expected=not qualified)
+    )
+
+
+def _ends_sentence(parts: list[str]) -> bool:
+    # A spaced dot can follow a field (input[0]. value) or prose
+    # (Print input[0]. Voltage: ...). Look back over adjacent subscripts.
+    index = len(parts) - 1
+    while index >= 2 and not parts[index].strip() and parts[index - 1][0] in "[(":
+        index -= 2
+    return re.fullmatch(r"[\w-]*", parts[index].strip()) is None
+
+
+def _check_assignment(left: str) -> None:
+    if _reserved_suffix(left):
+        raise ValueError("evaluation field in input text")
+    # Walk just the trailing path, e.g. input["answer"][0].F-LEVEL or
+    # CorrectAnswer (M31-r1). A sentence or intervening prose ends the path.
+    parts = _ASSIGNMENT_PART.split(left)
+    tail = parts.pop()
+    qualified = False
+    word_suffix = False
+    while parts:
+        separator = parts.pop()
+        member = tail.strip().strip("'\"‘’“”").strip()
+        if separator == "." and re.fullmatch(r"[\w-]+", member):
+            if tail[:1].isspace():
+                # "Expected (V)" can also begin a new sentence after a short reply.
+                if _ends_sentence(parts) or (word_suffix and member.casefold() == "expected"):
+                    break
+            _check_label(member)
+        elif separator[0] in "[(" and not member:
+            _check_label(separator[1:-1])
+        else:
+            break
+        tail = parts.pop()
+        word_suffix = bool(_PARENTHESIZED_WORD.fullmatch(separator))
+        qualified |= not word_suffix
+    if tail != left and _reserved_suffix(tail, qualified=qualified):
+        raise ValueError("evaluation field in input text")
 
 
 def _check_text(text: str) -> None:
@@ -125,10 +186,9 @@ def _check_text(text: str) -> None:
     # keys. Scan disjoint fragments so a long list of assignments stays linear.
     start = 0
     for marker in re.finditer(r"[:：=]", text):
-        left = text[start : marker.start()].rstrip().rstrip("'\"’”").rstrip()
+        left = text[start : marker.start()]
         start = marker.end()
-        if _SINGLE_ASSIGNMENT.search(left) or any(_ASSIGNMENT.search(s) for s in _spellings(left)):
-            raise ValueError("evaluation field in input text")
+        _check_assignment(left)
 
 
 def _check_reference_fields(value):

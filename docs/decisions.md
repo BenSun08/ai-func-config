@@ -1,5 +1,18 @@
 # Implementation decisions
 
+## Earlier gate audit · Reserved name components — 2026-12-16
+
+M0-02R7 and R8. A heading and an assignment can name the same
+field in different ways. Check components of structured names
+and follow the adjacent path backward from each assignment.
+Start a fresh fragment after each assignment delimiter. This
+keeps long lists bounded and avoids treating quoted words in
+an earlier instruction as the next key. Reserve the mixed-case
+GoldStandard field and preserve the existing uppercase business
+identifier. Treat a single-word parenthesis after an engineering
+expectation as a possible unit. Authors still review semantics,
+unusual syntax and ambiguous punctuation.
+
 ## Earlier gate audit · Outputs and scope boundaries — 2026-12-16
 
 EG-06 W59–62. Use validated formula ownership in the native

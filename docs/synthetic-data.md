@@ -56,7 +56,17 @@ Adding spaces or quoting an assignment does not separate it
 from the input. A line in a title, a property such as
 `input.answer`, or a label such as `Acceptable plans (M31-r1)`
 still gives the evaluator a field. Remove that annotation from
-the source before generating the input pack.
+the source before generating the input pack. The same checks apply to
+individual lines and to quoted and indexed parts of a field.
+For example, keep `input["answer"] = LEVEL-A.1` out of a
+description. A heading with `GoldStandard` on a separate line
+also needs correction. A period followed by a space can end a
+sentence. Review ambiguous punctuation in the source.
+
+A single word in parentheses can be a unit. An ordinary
+`Expected (V): 3 V` can remain, as can an uppercase business
+identifier `GOLDSTANDARD`. A qualified field like
+`input[0].Expected` is reserved.
 
 Engineering expectations such as `Expected input voltage` and
 `Expected planetary ratio` remain valid, as do instructions like

@@ -530,6 +530,8 @@ def repin_world(input_dir, world):
         (("functions", "F-LEVEL", "name"), "Dial —\tAnswer: LEVEL-A.1", "evaluation field"),
         (("functions", "F-LEVEL", "name"), "Gold: LEVEL-A.1", "evaluation field"),
         (("functions", "F-LEVEL", "name"), "Dial — acceptablePlans", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial\nGoldStandard", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial\nExpected", "evaluation field"),
         (
             ("functions", "F-LEVEL", "revisions", "LEVEL-A.1", " evals/splits.json "),
             "LEVEL-A.1",
@@ -587,6 +589,20 @@ def test_repinning_world_does_not_admit_answer_metadata(
         ("Press to answer: release. Review cOrReCt\tAnSwEr：LEVEL-A.1", "evaluation field"),
         ("review: CorrectConfigRevisionID = LEVEL-A.1", "evaluation field"),
         ("expected_configuration_revision_id: LEVEL-A.1", "evaluation field"),
+        ("input[answer] = LEVEL-A.1", "evaluation field"),
+        ('input["answer"] = LEVEL-A.1', "evaluation field"),
+        ("[Answer]: LEVEL-A.1", "evaluation field"),
+        ("CorrectAnswer (M31-r1): LEVEL-A.1", "evaluation field"),
+        ("outcome.acceptable_plans[0].F-LEVEL = LEVEL-A.1", "evaluation field"),
+        ("Voltage: 3 V, input [ 'answer' ][0] . F-LEVEL = LEVEL-A.1", "evaluation field"),
+        ("Review: 'Correct answer' (M31-r1) [0]：LEVEL-A.1", "evaluation field"),
+        ("GoldStandard: LEVEL-A.1", "evaluation field"),
+        ("Voltage: 3 V, GoldStandard (M31-r1) = LEVEL-A.1", "evaluation field"),
+        ("Use DIAL-A. Expected[0] = LEVEL-A.1", "evaluation field"),
+        ("Expected (M31-r1) = LEVEL-A.1", "evaluation field"),
+        ("input.expected = LEVEL-A.1", "evaluation field"),
+        ("input. Expected = LEVEL-A.1", "evaluation field"),
+        ('input [ "Expected" ] . F-LEVEL = LEVEL-A.1', "evaluation field"),
     ],
 )
 def test_explicit_annotation_in_authored_text(input_dir, world, tmp_path, text, error):
@@ -630,6 +646,10 @@ def test_only_statement_scopes_can_be_rendered(input_dir, world, tmp_path, scope
         "Call.answer_time",
         "Gold-plated contact",
         "Expected: 3 V",
+        "Expected (V): 3 V",
+        "Revision\nGOLDSTANDARD",
+        "input.expected_voltage",
+        "Expected voltage (M31-r1)",
     ],
 )
 def test_engineering_expectation_in_a_source_header_is_preserved(input_dir, world, label):
@@ -651,7 +671,10 @@ def test_business_identifiers_and_prose_are_not_answer_labels(input_dir, world, 
     world["functions"]["F-LEVEL"]["name"] = "Gold contact dial"
     note = (
         "Press to answer: do not change the current setting. Expected input voltage: 3 V. "
-        "Expected: 3 V. LOAM/J3.6 and LOAM/evals-tap. Print the word CorrectAnswer on the dial."
+        "Expected: 3 V. LOAM/J3.6 and LOAM/evals-tap. Print the word CorrectAnswer on the dial. "
+        "Voltage: 3 V. Expected voltage (M31-r1): 3 V. Call.answer_time[0] = 1 s. "
+        'Print "input[answer]" on the dial. Voltage: 3 V. '
+        "Print input[answer]. Voltage: 3 V. Press to answer: now. Expected (V): 3 V."
     )
     world["orders"]["M31-r1"]["rows"]["L31"]["cells"]["B"] = note
     repin_world(input_dir, world)
@@ -945,6 +968,11 @@ def test_positive_score_cannot_pay_for_a_failed_condition(cases, world):
         "Answer (M31-r1)",
         "Review [scores]",
         "Order / outcome",
+        "Revision\nGoldStandard",
+        "Revision\nExpected",
+        "Revision [Expected]",
+        "Expected (M31-r1)",
+        "Revision.GoldStandard",
     ],
 )
 def test_correct_answer_header_cannot_reach_native_inputs(input_dir, world, tmp_path, label):
@@ -990,6 +1018,11 @@ def test_correct_answer_header_cannot_reach_native_inputs(input_dir, world, tmp_
         "inputs.FaIlEd-CoNdItIoNs.v1",
         "gold.json",
         "EXPECTEDCONFIGREVISIONID",
+        "input.GoldStandard",
+        "input.expected",
+        "Expected (M31-r1)",
+        'input["GoldStandard"][0]',
+        "input [ 'Expected' ] . F-LEVEL",
     ],
 )
 def test_compact_evaluation_key_cannot_reach_catalog(input_dir, world, tmp_path, label):

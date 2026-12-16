@@ -16,7 +16,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Recheck W59–62 and resolve RK07 before joint review. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R3–6 and M0-TEST-01 confirmed. Resolve M0-02R7–8 before integration. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | Review M0-02R7–8 independently before joint review. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -7456,6 +7456,109 @@ M0 files and the separate RK07 diagnostic change. It did
 not acquire validation or held-out observations.
 
 Next, independently review W59–62 and finish M0-02R7–8 and RK07.
+
+### M0-02R7–8 · Qualified names and assignments
+
+2026-12-16. The independent reviewer confirmed the
+[earlier fixes and two new gaps](reviews/findings.md#m0--structured-assignments-at-d8eb549).
+An isolated implementation worker used a private archive for
+the synthetic loader and its test. Its initial run had 21
+failures and 105 passes in 41.42 s. A final spaced-dot test
+still failed alongside 78 passes in 29.94 s before all 79
+passed in 25.64 s. I inspected the two files and independently
+repeated the tests against the original loader in a new copy
+of d8eb549 with RK05–06 and W59–61 applied.
+
+```sh
+set -eo pipefail
+cd $work/m0-native-qualifiers
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path;import synthetic.inputs;assert Path(synthetic.inputs.__file__).resolve().is_relative_to(Path.cwd())'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'explicit_annotation or (repinning_world and (GoldStandard or Expected)) or ((correct_answer_header or compact_evaluation_key) and (GoldStandard or Expected or Revision)) or engineering_expectation or business_identifiers'
+```
+
+28 examples missed the expected ValueError and 51 passed in
+39.66 s. I checked the test SHA-256
+`8d9f0a42870e97a64a4405111ebb1dca43cabfb5feab40b4c6e0b15583ec0c69`
+and then transferred the loader
+`a80e3b5f934836ed628f9c5618d3feec1bda4be43c0b0cf2a9d34c5f8e40397a`.
+I ran the following in the same private copy.
+
+```sh
+set -eo pipefail
+cd $work/m0-native-qualifiers
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+nice -n 12 "$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+nice -n 12 "$p" -B -m ruff check --no-cache synthetic/inputs.py \
+  tests/acceptance/test_anchor_integrity.py
+nice -n 12 "$p" -B -m ruff format --no-cache --check synthetic/inputs.py \
+  tests/acceptance/test_anchor_integrity.py
+nice -n 12 "$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'explicit_annotation or (repinning_world and (GoldStandard or Expected)) or ((correct_answer_header or compact_evaluation_key) and (GoldStandard or Expected or Revision)) or engineering_expectation or business_identifiers' || exit $?
+nice -n 12 "$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+nice -n 12 "$p" -BPu scratch/pairs.py
+nice -n 12 "$p" -BPu scratch/final.py
+nice -n 12 "$p" -BPu scratch/explicit.py
+nice -n 12 "$p" -BPu scratch/markers.py
+nice -n 12 "$p" -BPu scratch/marker_matrix.py
+test ! -e scratch/complete
+nice -n 12 "$p" -B -m synthetic.renderers.fixtures --suite anchors --output scratch/complete
+diff -qr tests/fixtures/anchors scratch/complete
+shasum -a 256 scratch/complete/manifest.json synthetic/inputs.py \
+  tests/acceptance/test_anchor_integrity.py
+printf '%s\n' 'M0-02R7 and R8 reproduction and original checks complete'
+"$p" -BPu scratch/matrix.py
+```
+
+The environment denied the optional lower scheduling priority
+and ran the commands at normal priority. Both Ruff checks passed.
+The narrow group passed 79 in 29.45 s and the full anchor file
+passed 229 in 91.18 s. I compared the output trees with
+`diff -qr`. Of the 21 newer samples, six remained rejected, ten
+changed to refusal and all five permitted samples retained
+identical files. The earlier 26, 17 and 18 probes matched their
+previous copies, including three, six and six allowed packs.
+All 29 original anchor files matched, with manifest digest
+`ef824c5a1beb265d9a33b6d9653957e2222f0230d9e2b732fd1c7d0749067aa7`.
+
+A separate matrix refused 144 keys, 144 headings and five sets
+of 132 assignments. It preserved 35 headings plus 12 and 17
+cell controls. One proposed positive heading was misclassified
+in that private probe. `input[0].Expected: 3 V` is a qualified
+reserved name. The rejection was correct. The unqualified
+engineering expectation remains usable. The longest measured
+32 KiB probe took 221.9 ms. These checks cover the reserved
+syntax. Ambiguous punctuation and meaning in free text still
+need human inspection.
+
+On 76f0e33 I transferred and compared the two files and ran
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_identity_contracts.py \
+  tests/unit/test_settings.py \
+  tests/unit/test_selection_contracts.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_review_demo.py \
+  tests/integration/test_knowledge_release.py::test_render_then_compile_and_replay_in_fresh_directory tests/integration/test_native_profiles.py::test_rendered_profile_bundle_is_repeatable_and_can_be_loaded tests/integration/test_native_precision.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved || exit $?
+test ! -e $work/mr5-linked-anchors
+uv run --offline --frozen python -m synthetic.renderers.fixtures --suite anchors --output $work/mr5-linked-anchors
+diff -qr tests/fixtures/anchors $work/mr5-linked-anchors
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'M0-02R7 and R8 integrated source recheck complete'
+```
+
+The anchor group passed 229 in 47.15 s and related tests passed
+198 in 49.21 s. Ruff, formatting and artifact replay passed. The
+branch render matched all 29 files. Next, obtain independent
+review of the M0 corrections, finish RK07 and review the whole
+branch before integrating.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

@@ -1207,7 +1207,12 @@ as well as the delivered files. Check mapping keys and values for
 evaluation paths, including ones embedded in text. Treat a
 qualified name or separate title line as a possible field. Check
 unambiguous assignments without inferring the intent of ordinary
-engineering language. Validate the worksheet scope band separately
+engineering language. A key or heading can contain multiple
+components. Apply the reserved-name checks to the individual
+lines, dotted names and indexed fields as well. For an explicit
+assignment, inspect the adjacent key, including its quoted
+subscripts and parenthesized qualifiers. Keep an engineering
+expectation with a unit. Validate the worksheet scope band separately
 from free-form policy descriptions. Review authored prose and
 dynamic titles for implied answers. Check the known related order
 pairs independently of their family names and partitions.
