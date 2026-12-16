@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W38–39 checked locally. Finish O01, repeat independent and joint review, then verify the exact candidate before integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | O01 and S01 checked locally. Repeat feature and combined review, then validate the exact candidate before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -4070,6 +4070,123 @@ checks passed.
 Next, complete the mixed ownership fix, repeat both feature reviews
 and the combined review and verify the exact candidate. Keep
 evaluation registration separate from the development rehearsals.
+
+### EG-01 O01 and S01 · Disputed retrieval and exclusion evidence
+
+2026-12-16. [Independent review of 6a28fb2](reviews/findings.md#eg-01--incomplete-identity-and-signed-exclusions-at-6a28fb2)
+verified N01 but identified a label conflict when a dedicated ID
+was incomplete. I reproduced the seven cases on an archive of
+that commit. The F-TAG example retained both conflicts but gave
+F-LEVEL four exact-owner matches. The hybrid policy dropped the
+query altogether. There was no packet for F-TAG. Approval failed.
+
+```sh
+cd $work/eg06-upgrade-test
+cp $work/reviews/eg01_n_review/eg01_mixed_identity.py .
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu eg01_mixed_identity.py
+```
+
+The isolated implementation worker reported nine failing tests
+(13.39 s), then nine passes (7.60 s), 78 related passes (38.17 s)
+and nine final passes (7.79 s). I checked both file digests and
+reviewed the changes to the evidence index and native tests.
+On a second archive I ran the seven-case probe, the reviewer's
+HTTP test and a signed negative activation test in Chrome.
+
+```sh
+cd "$work/eg01-o1"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -Bu eg01_mixed_identity.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/eg01_registry_and_mixed.py::test_mixed_valid_label_and_unknown_id -s tests/browser/eg01_independent_n.py::test_signed_negative_activation
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_row_issue_evidence.py -k excluded_composition
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_row_issue_evidence.py::test_excluded_composition_links_source_of_exclusion_and_request tests/browser/eg01_independent_n.py::test_signed_negative_activation -s
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_worker_versions.py -k disputed_ownership
+```
+
+Both independent probes passed in 41.66 s. Row and hybrid traces
+showed no exact-owner hit. All three strategies included the three
+F-TAG candidates and blocked approval. The composition issue still
+linked only to the request. A new regression failed on the missing
+negative clause in 12.04 s. After retaining the participant's
+recorded evidence both the test and the browser probe passed in
+39.97 s. A new worker regression then failed in 7.35 s. A v2 job
+could continue under the revised interpretation.
+
+I advanced the worker version, combined all six files with the
+v15 workbook changes in a third archive and reran the checks.
+
+```sh
+cd "$work/eg01-o2"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_disputed_owner.py \
+  tests/integration/test_row_issue_evidence.py::test_excluded_composition_links_source_of_exclusion_and_request tests/integration/test_worker_versions.py::test_disputed_ownership_upgrade_does_not_resume_a_previous_assessment
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/eg01_registry_and_mixed.py::test_mixed_valid_label_and_unknown_id -s tests/browser/eg01_independent_n.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/unit/test_retrieval.py \
+  tests/integration/test_scoped_claims.py \
+  tests/integration/test_extended_demands.py \
+  tests/integration/test_function_labels.py \
+  tests/integration/test_negative_activation.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_preparation.py \
+  tests/integration/test_worker_versions.py
+$p -Bu ../owner-upgrade.py ../owner-stream-1
+$p -Bu ../owner-upgrade2.py ../owner-stream-2
+cd "$work/eg-final-visual"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/probe_releases.py -s
+```
+
+Eleven focused tests passed in 25.99 s, four independent probes
+in 91.95 s and 218 related checks in 597.77 s. The upgrade exercise
+used two Python processes on the same isolated PostgreSQL schema
+for each case. Its first knowledge fixture reproduced the ownership
+case but lacked the composition. I inspected the failure reason,
+switched to the rendered demo release (`3af2c1ee1951…`) and
+required the exact excluded-participant reason. Both cases passed.
+The old drafts retained zero F-TAG candidates and one cited row
+respectively. Resuming a pending ASSESS stage failed with
+`VERSION_MISMATCH` without moving the original pointer. Fresh
+runs produced three candidates and three source rows respectively.
+Both remained in review and ineligible for approval.
+
+The Chrome check passed in 38.57 s. I inspected the knowledge
+notice and keyboard focus at 1280 and 390 pixels. At 390 pixels
+each of the four links on both pages led by Enter to the focused
+original row. The targets covered logic E4 and E5 and trim B7
+with the signed false value. No page errors or horizontal overflow
+were observed. The probes, screenshots, schemas and archives are
+local test materials. The permanent tests use synthetic inputs.
+
+#### Linked worktree verification
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_disputed_owner.py \
+  tests/integration/test_row_issue_evidence.py \
+  tests/integration/test_worker_versions.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_retrieval.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_preparation.py \
+  tests/integration/test_function_labels.py \
+  tests/integration/test_negative_activation.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/browser/test_negative_activation_ui.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'O01 and S01 linked checks completed'
+```
+
+The six tested files matched the scratch originals. Ruff passed
+and 302 files were formatted. The first group passed 27 checks
+in 110.58 s. The related group passed 135 checks in 256.45 s.
+The native draft, paired results, signed scores, all three model
+captures and deterministic controls verified. Whitespace passed.
+
+Next, obtain independent EG-01, EG-06 and cross-feature reviews
+of the combined commit, check the complete local verification
+run and disposition every finding before integrating.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

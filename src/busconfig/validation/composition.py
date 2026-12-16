@@ -61,6 +61,17 @@ def allocations(template, requirements):
     )
 
 
+class _ExcludedParticipant(_Unknown):
+    def __init__(self, order, excluded):
+        super().__init__("Excluded composition participant")
+        self.evidence = tuple(
+            ref
+            for item in order.demand_evidence
+            if item.function_id in excluded
+            for ref in item.evidence_ids
+        )
+
+
 def _validate_scope(template, order, knowledge, requirements, selected=None):
     if not any(
         canonical_json(t) == canonical_json(template) for t in released_templates(knowledge)
@@ -90,11 +101,13 @@ def _validate_scope(template, order, knowledge, requirements, selected=None):
         for i in order.issues
     ):
         raise _Unknown("Unresolved evidence in the composition scope")
-    if any(
-        a.demand_state == "NOT_REQUIRED" and a.function_id in template.participants
+    excluded = {
+        a.function_id
         for a in order.root_demands
-    ):
-        raise _Unknown("Excluded composition participant")
+        if a.demand_state == "NOT_REQUIRED" and a.function_id in template.participants
+    }
+    if excluded:
+        raise _ExcludedParticipant(order, excluded)
     if selected and any(
         (c.lifecycle or "").strip().casefold() == "withdrawn" for c in selected.values()
     ):
@@ -202,12 +215,13 @@ def applicable_compositions(order, knowledge):
                 )
                 by_owner[owner] = LocalAllocation(template, req, local)
         except _Unknown as exc:
+            excluded = exc.evidence if isinstance(exc, _ExcludedParticipant) else ()
             issues.append(
                 issue(
                     "UNSUPPORTED_COMPOSITION",
                     order.order_snapshot_id,
                     req.requirement_id,
-                    req.source_assertion_ids,
+                    (*req.source_assertion_ids, *excluded),
                     str(exc),
                 )
             )

@@ -1142,6 +1142,11 @@ plan, decision, independent validation or export.
 
 ### Queue and lease protocol
 
+`workflow-v3` separates the corrected mixed-row retrieval and
+composition evidence from work in flight at v2. A completed run
+retains its original evidence. A fresh run uses the current policy,
+including when the original imports have not changed.
+
 `Runner.enqueue(StartRun)` returns a `RunStatus` with an immutable
 run ID. `claim()` commits one active attempt with a private lease token
 before returning. `process` reads only the pinned inputs and the prior
@@ -1247,6 +1252,19 @@ Do not copy another owner's requirement into the packet. Correct the
 native source before answering applicability. No new demand follows
 from discovery.
 
+A native function label can contradict a current declaration even
+when a separate Function ID is missing or unknown. Keep both claims
+visible. Compare both catalog families without assigning the row to
+either family. Suppress exact-owner matches and keep an unresolved
+row query in hybrid discovery. A literal unknown marker does not
+supply a function ID. A label without a competing claim does not
+create a dispute.
+For v9 inputs, a function-level conflict can explicitly cite a label
+on an `IDENTITY_INCOMPLETE` row. Associate the dispute by the
+source block ID of that label. Scope it to that row, including when
+another row names the same function. A function outside the catalog
+remains outside it.
+
 In v9 a disagreement between the native owner fields alone has the
 same effect. Count all distinct owners before filtering by catalog
 membership and before assigning an instance. Retain both original
@@ -1265,6 +1283,11 @@ an active dependency, hard demand or required composition must
 return `DEPENDENCY_CONFLICT` with the negative and activating
 evidence. A missing mention has no such basis. A guarded rule
 that did not fire cannot impose a conflict.
+
+When a known composition instead encounters an already excluded
+participant, preserve `UNSUPPORTED_COMPOSITION`. Include the source
+of the request and the recorded demand evidence for the excluded
+participants. The issue does not activate another function.
 
 Earlier v2 through v8 link snapshots remain readable. The immutable
 input snapshot binds the version. Direct validation returns a blocking

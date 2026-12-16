@@ -1,5 +1,25 @@
 # Implementation decisions
 
+## Earlier gate audit · Independent label claims and exclusions — 2026-12-16
+
+The linker can leave the device unassigned because a dedicated
+identifier is unknown. An independent label claim can still be
+in conflict with an explicit declaration in the control text.
+The missing assignment had left a single apparent owner in the
+retrieval index. Treat a cited native label on such a row as
+evidence of a dispute. The label's block ID resolves the row.
+Searching by function name could suppress a valid claim on a
+different row. Keep the existing scoring weights and family
+search limits. Never transfer requirements between owners.
+
+When the validator finds a required participant that is already
+excluded, carry that participant's recorded evidence along with
+the composition request. The exclusion and failure reason remain
+unchanged. These two changes affect assessment, preparation and
+the resulting report. Advance the durable worker to `workflow-v3`.
+Keep stored records intact and require a fresh job for uncompleted
+work at an earlier version.
+
 ## Earlier gate audit · Indexed paint and reused order originals — 2026-12-16
 
 The local Calc rendering of a white indexed font on black depends

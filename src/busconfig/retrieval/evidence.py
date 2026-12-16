@@ -113,11 +113,21 @@ class OrderIndex:
                 )
         self.facts = {(f.subject_id, f.property): f for f in order.facts}
         self.conflict_evidence = set()
+        disputed_labels = set()
         applicability = {a.function_id for a in order.root_demands if a.resolution == "CONFLICT"}
         for issue in order.issues:
             if issue.code != "SOURCE_CONFLICT":
                 continue
             refs = set(issue.evidence_ids)
+            if issue.resolution_target in applicability:
+                # A function conflict can cite declarations from several rows.
+                # Only a cited native label ties its row to an owner dispute.
+                disputed_labels.update(
+                    ref
+                    for ref in refs
+                    if ref in self.blocks
+                    and self.blocks[ref].formatting.get("header") in LABEL_FIELDS
+                )
             # A cell can contain several distinct clauses. A cited assertion
             # or span locates the conflict more narrowly than the entire cell.
             for ref in issue.evidence_ids:
@@ -140,9 +150,16 @@ class OrderIndex:
             i.resolution_target
             for i in order.issues
             if order.context.link_policy in V9_OR_LATER
-            and i.code == "SOURCE_CONFLICT"
             and i.resolution_target in self.rows
             and not self.functions.get(self.subject(i.resolution_target))
+            and (
+                i.code == "SOURCE_CONFLICT"
+                or i.code == "IDENTITY_INCOMPLETE"
+                and any(
+                    c.source_span.block_id in disputed_labels
+                    for c in self.rows[i.resolution_target]
+                )
+            )
         }
         self.uncertain = self.disputed_rows | {
             issue.resolution_target for issue in order.issues if issue.code == "AMBIGUOUS_JOIN"

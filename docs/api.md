@@ -38,7 +38,7 @@ failed run and stage with a null attempt number. No new attempt was
 created. Both one-shot and drain modes return 3 after any such failure.
 Drain still processes other work.
 
-The version on a new run starts with `workflow-v2`. It includes the
+The version on a new run starts with `workflow-v3`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
@@ -585,6 +585,12 @@ a particular span. Within a cell, spans appear in text order. A
 conflict that cites more than one row appears on each relevant row
 with only that row's references. An issue with no ledger references
 does not acquire a row from its function ID or label.
+
+A required composition that reaches the excluded-participant check
+also cites the recorded exclusion. Follow each row to compare the
+composition request with the signed source and any explicit
+negative clause. The result remains `UNSUPPORTED_COMPOSITION`.
+A missing template has no established participant list.
 
 `validation_outdated` compares the recorded validator with the running
 whole-order, candidate, behavior and connected trace versions. A change

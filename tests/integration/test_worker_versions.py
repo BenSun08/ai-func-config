@@ -155,3 +155,22 @@ def test_legacy_receipts_are_readable_but_unfinished_v1_cannot_resume(work, monk
     failed = runner.status(queued.run_id)
     assert failed.error_code == "VERSION_MISMATCH" and not failed.attempts
     assert runner.repo.state(request.order_id).working_revision_id == completed.result_revision_id
+
+
+def test_disputed_ownership_upgrade_does_not_resume_a_previous_assessment(work, monkeypatch):
+    runner, request = work
+    with monkeypatch.context() as previous:
+        previous.setattr(jobs, "VERSION", "workflow-v2")
+        old = runner.enqueue(request)
+        assert runner.run_once()
+        admitted = runner.status(old.run_id)
+        assert admitted.stage == "ASSESS"
+    assert runner.enqueue(request) == admitted
+    assert runner.claim() is None
+    failed = runner.status(old.run_id)
+    assert failed.error_code == "VERSION_MISMATCH"
+    assert failed.attempts == admitted.attempts
+    assert runner.enqueue(request) == failed
+    fresh = runner.enqueue(request.model_copy(update={"key": "new-reading"}))
+    assert fresh.version.startswith("workflow-v3/")
+    assert fresh.version.removeprefix("workflow-v3/") == old.version.removeprefix("workflow-v2/")

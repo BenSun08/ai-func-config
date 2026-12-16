@@ -22,7 +22,7 @@ from busconfig.domain.contracts import (
 from busconfig.retrieval.candidates import DiscoveryTrace
 from busconfig.workflow.telemetry import AdviceTelemetry
 
-VERSION = "workflow-v2"
+VERSION = "workflow-v3"
 STAGES = ("INGEST", "ASSESS", "PLAN", "VALIDATE")
 MAX_ATTEMPTS = 3
 

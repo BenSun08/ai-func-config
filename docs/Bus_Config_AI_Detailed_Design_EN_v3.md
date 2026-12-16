@@ -596,6 +596,14 @@ If multiple candidates pass locally, retain all of them for global planning. Dep
 
 ### 10.5 Row and function discovery
 
+A native function label can contradict a current declaration even
+when a separate Function ID is missing or unknown. Keep both claims
+visible. Compare both catalog families without assigning the row to
+either family. Suppress exact-owner matches and keep an unresolved
+row query in hybrid discovery. A literal unknown marker does not
+supply a function ID. A label without a competing claim does not
+create a dispute.
+
 ~~~mermaid
 flowchart LR
     O["Order blocks with source scope"] --> R["Row queries"]

@@ -31,6 +31,19 @@ row hits, while function leads are recorded as function IDs. When native rows
 are reordered, their cell locators and source IDs change. The ranked revisions
 and scores are stable for the same observations and policy.
 
+A native function label can contradict a current declaration even
+when a separate Function ID is missing or unknown. Keep both claims
+visible. Compare both catalog families without assigning the row to
+either family. Suppress exact-owner matches and keep an unresolved
+row query in hybrid discovery. A literal unknown marker does not
+supply a function ID. A label without a competing claim does not
+create a dispute.
+
+The row stays unresolved if one owner is outside the catalog.
+Retain the residual query for a declaration outside it. This
+affects which rows can be scored and which families are prepared.
+The numeric weights and the frozen M1 baseline stay unchanged.
+
 `build_order_evidence(order, Function(function_id=...), knowledge)` projects
 the requirements, facts, links, source versions and excerpt spans for that
 assessment. Contrary evidence is scoped to the conflicting assertion or

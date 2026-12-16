@@ -251,3 +251,32 @@ def test_direct_assertions_do_not_expand_unrelated_planning_evidence(tmp_path, r
     assert finding == dict(issue_id=cited.issue_id, block_ids=[block.block_id], clauses=[])
     assert not row["clauses"] and block in row["blocks"]
     assert not _residual_evidence(order, [unrelated])
+
+
+def test_excluded_composition_links_source_of_exclusion_and_request(site, release, tmp_path):
+    from tests.integration.test_negative_activation import _trim
+
+    docs = _relay(tmp_path, ABSENT, "v2")
+    docs[0] = _trim(tmp_path, "Route tag", "Call lamp")
+    _, _, info = run_sources(site, release, docs)
+    deny_signature(site, info)
+    order = site.runner.repo.evidence(info["decision_revision_id"]).order
+    [excluded] = [e for e in order.demand_evidence if e.function_id == "F-LAMP"]
+    [negative] = [c for c in order.clauses if c.raw_text == ABSENT]
+    [request] = [r for r in order.requirements if r.composition]
+    [issue] = [i for i in info["issues"] if i["code"] == "UNSUPPORTED_COMPOSITION"]
+    assert issue["resolution_target"] == request.requirement_id
+    assert set(request.source_assertion_ids) <= set(issue["evidence_ids"])
+    assert negative.clause_id in issue["evidence_ids"]
+    assert set(excluded.evidence_ids) <= set(issue["evidence_ids"])
+    refs = {
+        ref
+        for row in info["residual_evidence"]
+        for item in row["source_issues"]
+        if item["issue_id"] == issue["issue_id"]
+        for ref in item["block_ids"]
+    }
+    locations = {
+        (b.locator.sheet, b.locator.cells[0]) for b in order.source_blocks if b.block_id in refs
+    }
+    assert {("logic", "E4"), ("logic", "E5"), ("trim", "B7")} <= locations

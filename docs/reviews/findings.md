@@ -185,6 +185,23 @@ CHANGES_REQUESTED.
 See [the correction and real browser checks](../progress.md#eg-01-n01--locate-validation-evidence).
 Repeat independent review on the combined changes.
 
+### EG-01 · Incomplete identity and signed exclusions at 6a28fb2
+
+Independent review of `a8ca331..6a28fb2`, 2026-12-16.
+**CHANGES_REQUESTED**. The reviewer verified N01 and the earlier
+M01–M02 repairs, including repeated spans, bilingual rows, historical
+keyboard navigation, registry changes and receipt replay. Groups of
+nine, five and three checks passed. A separate HTTP test and a
+seven-case native probe confirmed the remaining mixed-identity gap.
+
+| ID and status | Evidence at the reviewed commit | Change and verification |
+| --- | --- | --- |
+| O01 · P2 confirmed | `domain/order_linking.py:450,475–487` left the instance unassigned. The function conflicts survived in `domain/order_demands.py:309–325`. With A4 F-TAG, C4 UNKNOWN and E4 requiring F-LEVEL, `retrieval/evidence.py:58–66,137–149` and `retrieval/candidates.py:623–652,748–773` produced four exact-owner matches for F-LEVEL and no hybrid row. Three policies omitted F-TAG. A blank ID and negative declaration showed the same problem. Approval remained blocked. | Use cited native labels to identify the specific disputed row. Keep the affected catalog families. Test catalog boundaries, unknown values, the three policies, ordinary rows and version recovery. |
+| S01 · P3 suggestion | `validation/composition.py:93–97,173–212` reported an excluded participant with only the request's evidence. The signed exclusion and ABSENT were still accessible on the function page. The approval decision was correct. | Include both sides in the validation issue when exclusion is the actual reason. Test the original trim and logic rows, the reason and continued signature denial. |
+
+See [the correction and cross-version checks](../progress.md#eg-01-o01-and-s01--disputed-retrieval-and-exclusion-evidence).
+Repeat independent review on the combined changes.
+
 ### EG-01 · Extended native profiles
 
 Independent review of `a8ca331..8935b72` requested changes. The reviewer
