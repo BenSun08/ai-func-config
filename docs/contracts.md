@@ -130,7 +130,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v16` runs before worksheet
+The native package check `xlsx-package-v17` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -171,7 +171,16 @@ decoration beside the title. Retain the checks on mapped data
 blanks, scope and header positions. This rule does not authorize
 extra title text or a synthesized revision.
 
-For a linked position, include both saved theme link colors and the
+Apply hidden dimensions, default widths, inherited styles,
+conditions and table regions to this same set. Include a merged
+or linked title position beyond the data columns on row one only.
+For a mapped blank or merge follower check the inherited or
+explicit style and possible conditional ink and paper. A missing
+payload has no number section, graphic scale or link text to
+paint. Keep the actual affected scope coordinate in the draft
+along with the original merge anchor and field header.
+
+For linked content, include both saved theme link colors and the
 navy ink observed in the offline viewer. Compare each to the base
 background and to conditional alternatives. Unresolved link colors
 need review. Check a single link on a merged cell at its anchor and

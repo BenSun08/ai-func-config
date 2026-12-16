@@ -445,14 +445,40 @@ class SheetStyles:
             inks = self.markers.colors.run_colors(inline)
         if inks:
             self.rich[r, c] = inks
-        return self._display(readings, key, inks)
+        return self._display(readings, key, inks, inherited=ref is None)
 
-    def _display(self, alternatives, key, runs, change=ConditionalStyle()):
+    def blanks(self, rows, columns, occupied, overrides):
+        """Check empty members of the bounded source grid without assigning a value."""
+        if not (self.ranges or self.rows or self.columns or any(s.marker for s in self.unstyled)):
+            return
+        for row in rows:
+            for col in columns:
+                position = (row, col)
+                if position in occupied:
+                    continue
+                ref = overrides.get(position)
+                readings = self.defaults(row, col) if ref is None else self._readings(ref)
+                if self.ranges:
+                    self.cells[position] = readings, None
+                # Explicit styles already passed through the native cell check.
+                if ref is None:
+                    for style in readings:
+                        if style.marker:
+                            yield position, f"inherited {style.marker}"
+                            break
+
+    def _display(self, alternatives, key, runs, change=ConditionalStyle(), *, inherited=False):
         self._charge(len(runs) * len(alternatives))
         for style in alternatives:
             if style.marker:
-                return style.marker
-            if reason := display_marker(style, key, runs, change):
+                return f"inherited {style.marker}" if inherited else style.marker
+            if key is None:
+                # Blank followers have paint, but no number section or bar.
+                inks = (change.ink or style.ink, *runs)
+                for paper in change.backgrounds or (None,):
+                    if color_marker(inks, style.background if paper is None else paper):
+                        return COLOR
+            elif reason := display_marker(style, key, runs, change):
                 return reason
         return None
 
@@ -529,7 +555,7 @@ class OrderSheet:
                 for col in selected:
                     previous = self.marked.get((row, col))
                     self.marked[row, col] = f"{previous}, {reason}" if previous else reason
-        self.table_regions = tuple(affected)
+        self.table_regions = tuple(dict.fromkeys((*self.table_regions, *affected)))
 
     def _conditions(self, regions, rows, columns, marker):
         # Sweep the union on the sparse source grid already bounded by preflight.
@@ -688,7 +714,7 @@ class OrderMarkers(NativeMarkers):
             marker = self._review_style(style) or marker or _hidden_zero(cell, hide_zeros)
             # An explicit reference to style zero also overrides the row.
             if "s" in cell.attrib:
-                overrides.add(position)
+                overrides[position] = style
             if marker:
                 result.marked[position] = marker
 
@@ -696,9 +722,9 @@ class OrderMarkers(NativeMarkers):
         result = OrderSheet()
         styles = SheetStyles(self)
         tables = self.tables[sheet.title]
-        occupied, overrides, merged = set(), set(), {}
+        occupied, overrides, merged = set(), {}, {}
         links = []
-        explicit_widths, marked_columns, marked_rows = set(), set(), set()
+        explicit_widths = set()
         default_rows = default_columns = False
         defaults_seen = False
         regions = {}
@@ -730,8 +756,7 @@ class OrderMarkers(NativeMarkers):
                     elif "width" in item.attrib:
                         explicit_widths.update(indexes)
                     styles.column(indexes, item.get("style"))
-                    if self._review_style(item.get("style")):
-                        marked_columns.update(indexes)
+                    self._review_style(item.get("style"))
                 elif item.tag == _NS + "row":
                     if merged:
                         raise ValueError("row after merged ranges")
@@ -743,8 +768,7 @@ class OrderMarkers(NativeMarkers):
                         raise ValueError("duplicate or misplaced row")
                     previous = number
                     styles.row(number, item)
-                    if self._review_style(item.get("s")):
-                        marked_rows.add(number)
+                    self._review_style(item.get("s"))
                     self._row(
                         item,
                         number,
@@ -779,39 +803,38 @@ class OrderMarkers(NativeMarkers):
                         else:
                             regions.setdefault(marker, []).append((left, top, right, bottom))
         linked = _check_links(sheet, links, merged, result.literal_a1)
-        for position, reason in styles.linked(linked):
-            result.marked.setdefault(position, reason)
-        for position, _, reason in styles.obscured():
-            result.marked[position] = f"conditional {reason}"
         rows = {r for r, _ in occupied}
         columns = {c for _, c in occupied}
-        if default_columns:
-            result.hidden_columns.update(columns - explicit_widths)
-        if default_rows:
-            result.hidden_rows.update(rows)
-        # An explicit cell style overrides an inherited row/column style on orders.
-        if marked_rows or marked_columns:
-            affected_columns = columns & marked_columns
-            for row in rows:
-                for col in columns if row in marked_rows else affected_columns:
-                    if (row, col) in overrides:
-                        continue
-                    for style in styles.defaults(row, col):
-                        if style.marker:
-                            result.marked[(row, col)] = f"inherited {style.marker}"
-                            break
-        for marker, areas in regions.items():
-            result._conditions(areas, rows, columns, marker)
-        # The native revision occupies A1. Unlinked, unmerged blanks
-        # beside it carry no order facts, unlike a blank in a mapped row.
+        # The title may span columns with no data cells. Inspect those
+        # positions on row one only. The worksheet budget charges the
+        # merge and link areas, not a wider rectangle on every row.
+        grids = [(rows, columns)]
         if result.literal_a1 and result.literal_a1.endswith(f"  ·  {sheet.title}"):
             for positions in (occupied, linked, merged):
                 result.title_cells.update(c for r, c in positions if r == 1)
-        result.mark_tables(tables, rows, columns, styles)
+            grids = [(rows - {1}, columns), ({1}, result.title_cells)]
+        review_columns = columns | result.title_cells
+        if default_columns:
+            result.hidden_columns.update(review_columns - explicit_widths)
+        if default_rows:
+            result.hidden_rows.update(rows)
+        # Link ink can replace real text, never a missing value. Still
+        # check saved and conditional styles at linked title positions.
+        for position, reason in styles.linked(linked):
+            result.marked.setdefault(position, reason)
+        for grid_rows, grid_columns in grids:
+            for position, reason in styles.blanks(grid_rows, grid_columns, occupied, overrides):
+                result.marked.setdefault(position, reason)
+        for position, _, reason in styles.obscured():
+            result.marked[position] = f"conditional {reason}"
+        for grid_rows, grid_columns in grids:
+            for marker, areas in regions.items():
+                result._conditions(areas, grid_rows, grid_columns, marker)
+            result.mark_tables(tables, grid_rows, grid_columns, styles)
         if require_visible and (
             sheet.sheet_state != "visible"
             or result.hidden_rows & rows
-            or result.hidden_columns & columns
+            or result.hidden_columns & review_columns
             or any(
                 c in result.title_cells
                 if r == 1 and result.title_cells

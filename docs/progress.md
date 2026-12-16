@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_PROGRESS | Q01 and P01 checked locally. Require review, W42–44 repair, joint review, regression and integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Q01, P01 and W42–44 checked locally. Address P02, complete focused and joint review and check integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -4525,6 +4525,306 @@ model measurement ran here.
 
 Next, review P01 and Q01 independently, then finish the new
 source-reader checks before requesting joint approval.
+
+### EG-06 W42–44 · Title and blank cells
+
+2026-12-16. The reviewer accepted W40 and W41 at `8daaf89` and
+reported an approval discrepancy. I reproduced it with separate
+processes for packages v15 and v16 in a marked test schema.
+On the seven-field sheet with a merged A1:K1 and hidden K, v16
+reported K1 as obscured on a new import. It passed the strict
+check of the older bytes and granted a first signature (200).
+The reviewer also signed new orders with an inherited dark
+background and a conditional strike. See the
+[review](reviews/findings.md#eg-06--title-extent-at-8daaf89).
+
+```sh
+set -eo pipefail
+cd $work/eg06-w42-before
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu local/merge_orchestrate.py ../w42-old
+cd "$work/eg06-v16-title-grid"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_indexed_colors.py -k 'extended_title or title_grid_can_extend'
+$p -Bu local/w42_defaults.py ../w43-before
+$p -Bu local/w42_tables.py ../w44-before
+cd "$work/eg06-v17-defaults"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_normal_style.py \
+  tests/integration/test_native_tables.py -k 'style_on_blank or named_table_beside'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_link_colors.py -k link_colors_require_actual
+```
+
+The initial linked-cell fixture omitted the hyperlink on save.
+I used an empty string and checked the actual saved link. The
+15-case run then had eight failures (6.18 s), followed by 15
+passes (5.66 s). The enlarged v16 suite failed 11 of 25 (23.46 s).
+The title extent change passed all 25 (26.80 s) and separately
+passed all 44 reviewer cases (13.38 s).
+
+The reviewer's 18 default/conditional examples and eight named
+table probes exposed W43 and W44. The first positive contrast
+control actually had dark text on black. After correcting the
+control there were 17 failures and 15 passes (7.64 s). The first
+repair detected all affected cells, but four failures (7.87 s)
+showed that the B2 messages still pointed to A2 and B3 only.
+Adding the follower coordinate passed 32 cases (7.77 s). The
+reviewer's linked control then caught a new false positive in
+one of 44 probes. I reproduced it on a mapped blank beside a
+populated control (one failed, one passed in 4.43 s). Check link
+ink only on actual content. Keep inherited and conditional checks
+on the blank. Preserve its empty text, source hash and value state.
+
+```sh
+set -eo pipefail
+cd $work/eg06-v17-full-readback
+export PYTHONPATH="$PWD/src:$PWD"
+p=$repo/.venv/bin/python
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_normal_style.py \
+  tests/integration/test_native_tables.py \
+  tests/integration/test_native_link_colors.py -k 'style_on_blank or named_table_beside or link_colors_require_actual' || exit $?
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_indexed_colors.py -k 'extended_title or title_grid_can_extend' || exit $?
+$p -B -m pytest -p no:cacheprovider -q --tb=short local/w42_probe.py || exit $?
+$p -Bu local/w42_defaults.py ../w43-after
+$p -Bu local/w42_tables.py ../w44-after
+$p -Bu local/w42_public.py ../w43-public
+set -eo pipefail
+cd $work/eg06-v17-full-readback
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu local/compare_titles.py ../w43-new
+set -eo pipefail
+cd $work/eg06-v17-full-readback
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu ../w43-reopen.py ../w43-new ../w43-check.log
+```
+
+In a private archive including Q01 and P01 I passed 34, 25
+and 44 checks (9.60 s, 20.28 s and 11.73 s). All 18 unreadable
+positions now failed both checks. The two unrelated empty tables
+passed. The six affected tables failed both checks. The two new
+order runs identified K1, produced no selections and refused the
+first signature with 409 `WORKBOOK_POLICY_CHANGED`.
+
+The four two-process exercises used separate PostgreSQL schemas.
+I compared v15 (hidden K, `a23f44b`) and v16 (inherited K
+background, `8daaf89`) with v17. Both unsigned decisions lost eligibility before signature.
+Both completed approvals retained their exact receipts and evidence.
+Partial replacement returned 409. A full upload created generation
+two with a new reading ID and unchanged original hash. The old
+approval became historical. On each signed path, correcting the
+source produced generation three with a fresh signature. I checked
+each download against its manifest and reopened all ten v2 workbooks
+again. The six approved exports had one LEVEL-A.1 and matching
+decision and validation signatures. Four drafts had zero choices,
+24 issues each and the K1 locator. All five tables, the original
+source hash, run version, generation and knowledge pin matched.
+These local probes supplement the permanent regression cases below.
+
+```sh
+set -eo pipefail
+cd $work/eg06-v17-regression
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+$p -B -c 'import busconfig, tests, pathlib; d=pathlib.Path.cwd();assert pathlib.Path(busconfig.__file__).is_relative_to(d/"src") and pathlib.Path(tests.__file__).is_relative_to(d)'
+$p -B -m ruff check --no-cache .
+$p -B -m ruff format --no-cache --check src synthetic evals tests scripts
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_indexed_colors.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_normal_style.py \
+  tests/integration/test_native_tables.py \
+  tests/integration/test_native_link_colors.py || exit $?
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_review_source_context.py \
+  tests/browser/test_workbook_policy_ui.py || exit $?
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_xlsx_parser.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_conditional_ink.py \
+  tests/integration/test_conditional_fill.py \
+  tests/integration/test_named_styles.py \
+  tests/integration/test_xf_visibility.py \
+  tests/integration/test_graphic_visibility.py \
+  tests/integration/test_date_visibility.py \
+  tests/unit/test_knowledge_visibility.py || exit $?
+$p -B -m scripts.check_artifacts || exit $?
+printf '%s\n' 'W42 through W44 isolated checks completed'
+```
+
+The aggregate run used a fresh Git archive of `4b0f022` plus the
+tested P01 and W42–44 files. The first development copy also
+contained older notes and a standalone reviewer test. I excluded
+those by starting from the archive. The 477 expected paths matched,
+including the two symbolic links. No extra application or test
+file was present. Ruff passed with 305 files formatted.
+
+The first two sets passed (296 in 701.87 s with two warnings from
+openpyxl for x14 conditional formatting, 60 in 759.74 s). In the
+third, 873 passed and one failed with seven extension warnings
+in 368.47 s. The color check still blocked the value, but the
+populated B6 in `test_inherited_style_and_explicit_override` lost
+the word "inherited" on the source block. I reproduced that
+assertion in isolation in 3.09 s. The existing test also requires
+the explicitly formatted C6 to retain its value. I restored the
+origin on saved default styles without changing the conditions
+for rejection or suppressing an explicit override.
+
+Before that diagnostic fix, I checked the combined branch in
+the linked checkout with the following commands.
+
+```sh
+set -eo pipefail
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_indexed_colors.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_normal_style.py \
+  tests/integration/test_native_tables.py \
+  tests/integration/test_native_link_colors.py -k 'extended_title or title_grid_can_extend or style_on_blank or named_table_beside or link_colors_require_actual or run_version_separates' || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_rejected_dependency.py \
+  tests/browser/test_rejected_dependency_ui.py \
+  tests/integration/test_negative_activation.py::test_fixed_pool_requires_resolved_composition_before_search tests/integration/test_row_issue_evidence.py::test_signed_exclusion_and_rule_trigger_have_original_rows tests/integration/test_worker_versions.py::test_source_evidence_upgrade_does_not_resume_an_old_assessment tests/integration/test_visibility_upgrade.py::test_unrelated_identity_at_alternate_reading_preserves_approval || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'Combined reader, replay, approval and export checks completed'
+```
+
+All 60 focused cases passed in 31.44 s. Another twelve passed
+in 178.54 s including the browser, claimed worker, rule citations,
+P01 and Q01. M1 reproduction and M2 offline verification passed.
+
+For the corrected run I used a fresh archive of `0d310e3` plus
+the seven reader and test changes. The inventory contained exactly
+477 expected paths after excluding the desktop metadata. I checked
+every executable source and test in this copy against the linked
+checkout.
+
+```sh
+set -eo pipefail
+cd $work/eg06-v17-annotated
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+$p -B -c 'import busconfig, tests, pathlib; d=pathlib.Path.cwd();assert pathlib.Path(busconfig.__file__).is_relative_to(d/"src") and pathlib.Path(tests.__file__).is_relative_to(d)'
+$p -B -m ruff check --no-cache .
+$p -B -m ruff format --no-cache --check src synthetic evals tests scripts
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_visible_values.py::test_inherited_style_and_explicit_override || exit $?
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_xlsx_parser.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_conditional_ink.py \
+  tests/integration/test_conditional_fill.py \
+  tests/integration/test_named_styles.py \
+  tests/integration/test_xf_visibility.py \
+  tests/integration/test_graphic_visibility.py \
+  tests/integration/test_date_visibility.py \
+  tests/unit/test_knowledge_visibility.py || exit $?
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_indexed_colors.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_normal_style.py \
+  tests/integration/test_native_tables.py \
+  tests/integration/test_native_link_colors.py || exit $?
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_review_source_context.py \
+  tests/browser/test_workbook_policy_ui.py || exit $?
+$p -B -m scripts.check_artifacts || exit $?
+printf '%s\n' 'Annotated W42 through W44 isolated checks completed'
+```
+
+The original test passed in 2.32 s, and the full set of 874
+passed in 382.18 s (seven extension warnings). Another 296 passed in 693.05 s
+(two x14 warnings) and 60 passed in 836.42 s. M1 reproduction and M2
+offline controls passed. No case was skipped.
+
+In a packaging check on the initial source and README I built the
+wheel twice in separate directories. The first setup copy omitted
+`.python-version`. The installer selected 3.15 and could not find
+the matching psycopg binary offline. I copied the repository's
+3.12 pin and rebuilt both from scratch with uv 0.13.8.
+
+```sh
+# Within each clean input folder for the first command, then the second folder.
+uv build --offline --wheel --out-dir artifact
+cmp "$out/one/artifact/"*.whl "$out/two/artifact/"*.whl
+UV_PROJECT_ENVIRONMENT="$out/env" uv sync --offline --frozen --no-dev --no-install-project
+uv pip install --offline --python "$out/env/bin/python" --no-deps "$out/one/artifact/"*.whl
+uv pip check --offline --python "$out/env/bin/python"
+cd "$out/empty"
+BUSCONFIG_DATA_DIR="$out/data" BUSCONFIG_MODEL_MODE=disabled "$out/env/bin/busconfig" doctor
+```
+
+Both copies had SHA-256
+`41d349557c926dae148ecbb5ea845275ccf4b24b5a10e6ead6048e204544a595`.
+All 33 packages were compatible on Python 3.12.1. I used the
+installed interpreter with `-IB` outside the checkout to compare
+150 application files in the source, ZIP and installation, load
+14 templates and six migrations, and import both the API and
+branch explanation. No tests, evals, scripts or synthetic package
+were importable. The same two older originals failed the strict
+check and their repaired copies passed. Doctor confirmed writable
+storage and disabled inference. This exercise covered local
+installation. T16 owns the container and recovery checks.
+
+After the diagnostic fix I repeated both builds, the comparison,
+offline installation, installed imports and strict controls in
+`$work/eg06-v17-wheel-inherited`. The two wheels matched at
+`590977c80e2aafdccd9af91268779d331af279d0aec5aea43bae8aece9c0ed37`.
+All 33 packages, 150 application files, 14 templates and six
+migrations passed the same checks. The workbook writer here was
+v2. P02 requires another compatibility check.
+
+I also ran the installed command from the empty directory. Here
+`$repo` points to the matching checkout and `$work` to the local
+scratch folder. The only publication was a private directory.
+
+```sh
+set -eo pipefail
+out="$work/eg06-v17-wheel-inherited"
+cd "$out/empty"
+export BUSCONFIG_DATA_DIR="$out/data" BUSCONFIG_MODEL_MODE=disabled PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+unset PYTHONPATH
+input="$work/w43-new/signed15/bundle"
+"$out/env/bin/busconfig" knowledge compile --input "$input/knowledge" --output "$out/demo-release" --publish
+"$out/env/bin/busconfig" run --order "$input/orders/E01" --knowledge "$out/demo-release" --model disabled --output "$out/demo-run"
+diff -qr "$out/demo-run" "$repo"/docs/examples/m1/E01
+```
+
+All eight files matched byte for byte. The disabled-model E01
+run proposed LEVEL-A.1, left four applicability questions open
+and made zero calls.
+
+I checked the corrected linked checkout separately.
+
+```sh
+set -eo pipefail
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_visible_values.py \
+  tests/integration/test_indexed_colors.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_normal_style.py \
+  tests/integration/test_native_tables.py \
+  tests/integration/test_native_link_colors.py -k 'inherited_style_and_explicit_override or extended_title or title_grid_can_extend or style_on_blank or named_table_beside or link_colors_require_actual or run_version_separates' || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+```
+
+Ruff and formatting passed for 305 files. The 61 selections passed in
+29.28 s and the M1 and M2 artifact checks passed. The earlier
+P01 review accepted Q01 and requested a further check of a
+required lamp under an inactive rule. Next, obtain W42–44 re-review,
+complete P02 and repeat the combined review before integration.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

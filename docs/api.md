@@ -43,7 +43,7 @@ row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
 the canonical SHA-256 of the reviewed Mica registry,
-workbook package policy and value parser (`xlsx-package-v16/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v17/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -55,7 +55,7 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v16 checks that the workbook, sheets, styles, theme, tables and shared strings
+Package v17 checks that the workbook, sheets, styles, theme, tables and shared strings
 used by the reader agree with the file's declarations and relationships.
 Each worksheet has one grid. A disagreement returns 422 on order intake
 and leaves the generation unchanged. The same applies when a title
@@ -118,6 +118,15 @@ If an older run treated the content as visible, the new worker refuses
 to replace its evidence in place. A fresh run can then report
 `WORKBOOK_POLICY_CHANGED`. A new approval on such a draft returns 409.
 An exact replay of an earlier committed approval still returns its receipt.
+
+Check the entire title merge even when it extends past the last
+data column. For example, on a sheet with fields A through G,
+a hidden K can affect the title A1:K1. Check the original widths,
+inherited styles, conditions and named tables at the reported
+address. For a scope band, inspect both the original caption and
+the affected column of the merge. Keep a missing field blank when
+correcting its style. A decoration beside the title can remain if
+it is empty and outside all links and merges.
 
 Before attaching a checkpoint the worker verifies that inherited
 content matches the previous successful output and that the actual

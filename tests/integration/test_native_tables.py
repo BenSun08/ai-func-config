@@ -19,13 +19,35 @@ from busconfig.ingest.xlsx_parser import check_stored_workbook, parse_xlsx
 from busconfig.knowledge.snapshots import compile_knowledge
 from busconfig.orders.native import inspect_order_sources, mica_layout
 from tests.integration.test_native_order_markers import NS, PINS, _edit, _rejected, _stored
-from tests.integration.test_native_profiles import SWITCH, workbook
+from tests.integration.test_native_profiles import LOGIC, SWITCH, workbook
 from tests.integration.test_xlsx_parser import assertions_by_cell, parse, source_for
 from tests.unit.test_knowledge_visibility import ANCHORS, _blocked, _inputs, _native_sheet
 from tests.unit.test_knowledge_visibility import _edit as author
 
 _PART = "xl/tables/table1.xml"
 _RELS = "xl/worksheets/_rels/sheet1.xml.rels"
+
+
+@pytest.mark.parametrize("region", ["B1:C1", "K1:L1", "B2:C2", "D4:D4"])
+@pytest.mark.parametrize("merged", [False, True])
+def test_named_table_beside_title_only_matters_on_source_grid(tmp_path, merged, region):
+    def change(sheet):
+        if merged:
+            sheet.merge_cells("A1:K1")
+        _table(sheet, region)
+
+    doc = workbook(tmp_path, "logic", LOGIC, edit=change)
+    preview = parse_xlsx(doc, mica_layout(doc.role, doc.layout_profile))
+    path = tmp_path / "logic.xlsx"
+    if not merged and region in {"B1:C1", "K1:L1"}:
+        assert preview.completeness.complete and not preview.issues
+        _stored(path)
+    else:
+        assert not preview.completeness.complete
+        assert f"logic!{region}" in preview.completeness.unsupported_regions
+        _stored(path, require_visible=False)
+        with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+            _stored(path)
 
 
 def _table(sheet, address, *, style="TableStyleDark1", header=False, **options):

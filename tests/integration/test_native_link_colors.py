@@ -89,6 +89,32 @@ def test_link_ink_follows_merged_title_and_range_targets(tmp_path, ref, position
         _stored(path)
 
 
+@pytest.mark.parametrize("blank", [True, False])
+def test_link_colors_require_actual_ink_even_on_a_dark_cell(tmp_path, blank):
+    from busconfig.domain.contracts import ValueState
+    from tests.integration.test_native_strings import _link
+    from tests.integration.test_xlsx_parser import assertions_by_cell
+
+    path = tmp_path / "pins.xlsx"
+    with closing(load_workbook(PINS)) as book:
+        _mark(book.active, "B6", "plain")
+        if blank:
+            book.active["B6"].value = None
+        book.save(path)
+    with _edit(path, path) as (sheet, _):
+        _link(sheet, "B6", "DIAL-B")
+    result = parse(path, "pins")
+    if blank:
+        assert result.completeness.complete
+        missing = assertions_by_cell(result)["B6"]
+        assert missing.raw_text == "" and missing.value_state == ValueState.MISSING
+        _stored(path)
+    else:
+        assert not result.completeness.complete
+        with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+            _stored(path)
+
+
 def test_unresolved_visited_ink_affects_only_a_link(tmp_path):
     import lxml.etree as xml
 

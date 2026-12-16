@@ -112,6 +112,64 @@ def test_preamble_decoration_exception_cannot_mask_native_content(tmp_path, targ
         _stored(tmp_path / "logic.xlsx")
 
 
+@pytest.mark.parametrize("active", ["merge", "linked", "unused"])
+@pytest.mark.parametrize(
+    "marker", ["hidden", "zero-width", "column", "strike", "indexed", "row", "override", "clean"]
+)
+def test_title_grid_can_extend_beyond_data_columns(tmp_path, active, marker):
+    from busconfig.ingest.xlsx_parser import parse_xlsx
+    from busconfig.orders.native import mica_layout
+    from tests.integration.test_native_profiles import LOGIC, workbook
+
+    def change(sheet):
+        if active == "merge":
+            sheet.merge_cells("A1:K1")
+        if active == "linked":
+            sheet["K1"].hyperlink = "#logic!A4"
+            # openpyxl omits a style-free None cell and its link on save.
+            sheet["K1"].value = ""
+        dark = PatternFill("solid", fgColor=BLACK)
+        if marker == "hidden":
+            sheet.column_dimensions["K"].hidden = True
+        elif marker == "zero-width":
+            sheet.sheet_format.defaultColWidth = 0
+            for col in "ABCDEFGHIJ":
+                sheet.column_dimensions[col].width = 16
+        elif marker in {"column", "override"}:
+            sheet.column_dimensions["K"].fill = dark
+            if marker == "override":
+                sheet["K1"].fill = PatternFill("solid", fgColor=WHITE)
+        elif marker == "clean":
+            return
+        elif marker == "indexed":
+            _pair(sheet, "K1", "80", "font", index=13)
+        elif marker == "row":
+            sheet.row_dimensions[1].fill = dark
+            # Only the extra title positions can inherit the row style.
+            for col in "ABCDEFG":
+                sheet[col + "1"].font = Font(color=WHITE)
+                sheet[col + "1"].fill = dark
+        else:
+            fmt = DifferentialStyle(font=Font(strike=True))
+            sheet.conditional_formatting.add("K1", Rule(type="notContainsBlanks", dxf=fmt))
+
+    doc = workbook(tmp_path, "logic", LOGIC, edit=change)
+    preview = parse_xlsx(doc, mica_layout(doc.role, doc.layout_profile))
+    path = tmp_path / "logic.xlsx"
+    if active == "linked":
+        with closing(load_workbook(path)) as book:
+            assert book["logic"]["K1"].hyperlink.target == "#logic!A4"
+    if active == "unused" or marker in {"override", "clean"}:
+        assert preview.completeness.complete and not preview.issues
+        _stored(path)
+    else:
+        assert not preview.completeness.complete
+        assert any("logic!K1" in i.message for i in preview.issues)
+        _stored(path, require_visible=False)
+        with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+            _stored(path)
+
+
 @pytest.mark.parametrize("prefix", ["00", "7F", "80", "bf", "FF"])
 @pytest.mark.parametrize("use", ["font", "fill", "condition", "conditional-fill"])
 def test_indexed_color_in_original_order(tmp_path, prefix, use):
@@ -136,6 +194,55 @@ def test_readable_direct_and_indexed_colors_remain_available(tmp_path, use, inde
         book.save(path)
     _stored(path)
     assert assertions_by_cell(parse(path, "pins"))["B6"].value == "DIAL-A"
+
+
+def test_extended_title_rechecked_before_first_signature(site, tmp_path, release, monkeypatch):
+    from pathlib import Path
+
+    from busconfig.ingest import xlsx_parser
+    from tests.integration.test_export_api import approve_request, export_request
+    from tests.integration.test_native_profiles_http import run_sources, scoped_trial
+
+    docs = scoped_trial(tmp_path)
+    path = Path(docs[1].original_path)
+    with closing(load_workbook(path)) as book:
+        book["logic"].merge_cells("A1:K1")
+        book["logic"].column_dimensions["K"].hidden = True
+        book.save(path)
+
+    inspect = xlsx_parser.OrderMarkers.inspect
+
+    def original(self, sheet, *, require_visible):
+        # The v15 reader missed a hidden title follower past the last data column.
+        if sheet.title != "logic":
+            return inspect(self, sheet, require_visible=require_visible)
+        markers = inspect(self, sheet, require_visible=False)
+        markers.hidden_columns.remove(11)
+        return markers
+
+    with monkeypatch.context() as old:
+        old.setattr(xlsx_parser, "PACKAGE_VERSION", "xlsx-package-v15")
+        old.setattr(xlsx_parser.OrderMarkers, "inspect", original)
+        _, _, decision = run_sources(site, release, docs)
+        assert decision["can_approve"]
+    url = "/decisions/" + decision["decision_revision_id"]
+    checked = site.get(url)
+    assert not checked["can_approve"] and checked["source_problem"] == "WORKBOOK_POLICY_CHANGED"
+    command = export_request(decision)
+    del command["kind"], command["scope"]
+    cmd = dict(**command, reason="Recheck the title")
+    assert site.post(url + "/approvals", "first", cmd, 409)["code"] == "WORKBOOK_POLICY_CHANGED"
+    assert not site.get("/orders/TRIAL")["current_approval"]
+
+    with monkeypatch.context() as old:
+        old.setattr(xlsx_parser, "PACKAGE_VERSION", "xlsx-package-v15")
+        old.setattr(xlsx_parser.OrderMarkers, "inspect", original)
+        signed = approve_request(site, decision)
+    assert approve_request(site, decision) == signed
+    assert (
+        site.get("/orders/TRIAL")["current_approval"]["validation_hash"]
+        == signed["validation_hash"]
+    )
 
 
 def test_flat_title_decorations_keep_approval_after_package_upgrade(

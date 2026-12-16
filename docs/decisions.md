@@ -1,5 +1,26 @@
 # Implementation decisions
 
+## Earlier gate audit · The complete title range — 2026-12-16
+
+A merged title can extend past all occupied data columns. Build
+the actual title positions before projecting visibility markers
+and table regions. Reuse that set at approval. Splitting row one
+from the data grid keeps the additional work within the original
+worksheet preflight limit. Only authored title members contribute.
+The preflight already counts merge and link areas.
+
+Blank followers and fields under mapped headers still need the
+saved or inherited style and conditional contrast tests. A missing
+value cannot supply digits, a text run or a link label. Retain the
+explicit cell style, including index zero, when checking its paper.
+Identify a marked scope follower separately so the reviewer can
+find the style even when its caption belongs to a different cell.
+
+Advance the workbook policy to v17. Keep scalar reader and source
+identity contracts stable. Previously eligible drafts require a
+new source check before their first signature. Retain the original
+decisions, completed signatures and receipts.
+
 ## Earlier gate audit · Rejected dependency explanations — 2026-12-16
 
 EG-01 P01 exposed a difference between a visited failure and the

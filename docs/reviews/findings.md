@@ -185,6 +185,45 @@ CHANGES_REQUESTED.
 See [the correction and real browser checks](../progress.md#eg-01-n01--locate-validation-evidence).
 Repeat independent review on the combined changes.
 
+### EG-06 · Title extent at 8daaf89
+
+**CHANGES_REQUESTED** on `8935b72..8daaf89`. The independent reviewer
+confirmed W40 and W41 fixed. Sixteen focused and 23 adjacent checks
+passed. Each kind of foreign source registration failed three times
+without changing the prior generation, evidence or approval. Nine
+exports reopened with their original hashes, execution and knowledge
+versions, approvals and scopes. Seven approved files had only
+LEVEL-A.1. Two drafts had no selection and 24 issues each.
+
+**W42 · EG06-V16-01 · P2 · Confirmed.** In
+`ingest/xlsx_native.py:786–819`, title membership arrived after
+the projection of visibility markers. Hidden columns were intersected
+with columns holding data. The preview in
+`ingest/xlsx_parser.py:602–614` inspected all merged positions.
+Fourteen of 44 probes failed. On an A1:K1 title over seven data
+columns, v16 first signed a v15 draft with a hidden K (HTTP 200)
+despite identifying K1 as obscured on a fresh upload. An inherited
+dark background and a conditional strike also passed on new orders.
+No incorrect configuration was demonstrated. Include all original
+title members in both paths and test approval and replay separately.
+
+**W43 · P2 · Confirmed.** In the same grid and
+`ingest/xlsx_native.py:437–496`, unpopulated positions lacked
+the complete style checks. I repeated the reviewer's 18 controls.
+At B1 and K1 in a merge, B2 in a scope band and mapped blank D4,
+Normal strike, dark index zero and conditional white ink passed.
+Their populated counterparts failed. Check actual default and
+conditional colors without substituting a value for a blank.
+
+**W44 · W42-N1 · P3 · Confirmed discrepancy.** The reviewer raised
+a possible exception for unpopulated named table B1:C1. I repeated
+eight combinations. In `ingest/xlsx_native.py:512–532` the affected
+table list covered unused cells. In
+`ingest/xlsx_parser.py:535–536` that list blocked a flat title
+where strict review passed. Apply the existing empty decoration
+exception to tables. Retain merged title, scope and data controls.
+See the [verification record](../progress.md#eg-06-w4244--title-and-blank-cells).
+
 ### EG-01 · Branch history at c931f41
 
 **CHANGES_REQUESTED** on `a23f44b..c931f41` for the adjacent P01

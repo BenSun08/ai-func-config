@@ -263,7 +263,11 @@ a native order title row include the literal title, any occupied
 or linked cells and members of merged ranges. A separate, empty
 position beside the title can carry decoration without representing
 an engineering field. Keep visibility checks on blank mapped
-values and all affected scope positions.
+values and all affected scope positions. Include the part of a
+merged title beyond the last data column. Keep those extra
+positions on the title row. An obscured scope follower must be
+locatable separately from the merged caption and field header.
+Preserve an absent value through formatting checks.
 
 ### 6.2 Pin-definition source
 

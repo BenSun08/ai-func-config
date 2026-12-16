@@ -46,7 +46,7 @@ _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # A stricter intake rule changes which bytes may proceed even when the
 # extracted values for accepted documents do not change.
-PACKAGE_VERSION = "xlsx-package-v16"
+PACKAGE_VERSION = "xlsx-package-v17"
 
 
 class _UniqueProfileLoader(yaml.SafeLoader):
@@ -384,10 +384,15 @@ def _map_headers(
             continue
         if header.coordinate in formula_cells or scope.coordinate in formula_cells:
             continue
+        # The visible band text belongs to its anchor. A different
+        # follower can independently make this header unreadable.
+        if col != scope.column and (band_row, col) in markers.marked:
+            extracted.unsupported_region(
+                f"{sheet.title}!{get_column_letter(col)}{band_row}", markers.marked[band_row, col]
+            )
+            continue
         if scope.data_type == header.data_type == "s" and not (
-            _requires_format_review(scope, markers)
-            or _requires_format_review(header, markers)
-            or (band_row, col) in markers.marked
+            _requires_format_review(scope, markers) or _requires_format_review(header, markers)
         ):
             pairs[col] = (scope.value, header.value)
 
