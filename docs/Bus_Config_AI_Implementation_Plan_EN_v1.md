@@ -599,7 +599,10 @@ exclusion and a second rule. Check a repeated property and a
 single value with the wrong owner. For RK06 omit a rule source
 from a supplementary report's summary. Check independent issue
 support, refusal without support, v4 receipt verification and
-rejection of modified files.
+rejection of modified files. For RK07 leave a complete citation
+on the issue and omit the projected fact from the summary. Verify
+the changed-cell and duplicate-selection diagnostics on the v5 file
+even when the earlier writer cannot produce it.
 Keep historical knowledge releases immutable. Explain the check
 needed before using an older release in a new order.
 Exercise v1 and mixed description

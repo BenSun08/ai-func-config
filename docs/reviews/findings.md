@@ -5,6 +5,47 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## EG-01 · Altered file after a partial summary at 8e207a7
+
+**CHANGES_REQUESTED**. Independent review of 8e207a7 confirmed
+RK01–06. In the isolated copy the reviewer compared 15 modules
+at four earlier Git revisions and the seven candidate files.
+Ruff, formatting and the change checks passed. In four groups
+with `python -B -m pytest -p no:cacheprovider -q -s --tb=short`
+13 passed and one failed. A first selector missed the browser
+prefix. An initial private replay probe imported the old module
+before changing its version. The reviewer corrected both and
+asserted the actual version.
+
+The seven-rule case retained 23 unique keys for 20 original
+IDs with three pairs of roles. Chromium showed the correct
+source spans in three views without B6. Two names for the
+ambiguous property kept 13 links and only the valid operand.
+A single wrong owner did not project. Two real operands kept
+13 links for 12 IDs. Preview and commit agreed. A stale command
+returned 409 and insufficient authority returned 403. Both
+signed formats had 13 configurations, 354 evidence rows and
+only WAX.1 selected. The stale job and lease were refused.
+
+The reviewer also checked two v4 partial reports through the
+queue. With issue support, the 25/26 summary kept 356 evidence
+rows and 11 relevant links in v4 and v5. Without it, the 24/25
+summary still allowed verification of the original. A v5 job
+failed without a new file. Signature requests returned 409.
+No full historical environment, load trial or Excel check.
+
+**RK07 (P3)**. In `export/workbook.py:100–110,125–127` the
+earlier projection could prevent the mismatch check in
+`export/integrity.py:180–182`. A supplement without the
+projected socket ID in the summary still had complete problem
+evidence. v5 verified intact. Changing A6 or duplicating a
+selected row and supplying a fresh digest incorrectly gave
+`UNKNOWN_EVIDENCE` from v4. The original digest still gave
+`MANIFEST_MISMATCH`. No altered file passed. Preserve the
+file diagnosis after a successful comparison, including a
+duplicate selection, without accepting any additional bytes.
+See [the recheck](../progress.md#eg-01-rk07--diagnose-altered-supplementary-workbooks).
+
 ## M0 · Structured assignments at d8eb549
 
 **CHANGES_REQUESTED**. The reviewer checked 8e74525 through

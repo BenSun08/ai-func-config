@@ -1,5 +1,15 @@
 # Implementation decisions
 
+## Earlier gate audit · Mismatch after an incomplete summary — 2026-12-16
+
+EG-01 RK07. Once a writer has constructed the canonical file
+and its bytes differ, report the file problem even if an older
+projection cannot build its evidence index. Store a comparison
+flag so the verifier can release the previous projection. Use
+the same bounded selection check as for a direct file mismatch.
+Preserve the manifest check and exact canonical matching at
+every accepted version. Keep the writer and receipt unchanged.
+
 ## Earlier gate audit · Reserved name components — 2026-12-16
 
 M0-02R7 and R8. A heading and an assignment can name the same

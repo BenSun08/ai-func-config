@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from busconfig.domain.contracts import DecisionRevision, ExportManifest, ValidationReport
-from busconfig.export.integrity import package, reopen
+from busconfig.export.integrity import package, reopen, workbook_mismatch
 from busconfig.export.report import Projection
 from busconfig.export.snapshot import Snapshot, resolve
 from busconfig.export.text import physical
@@ -97,6 +97,7 @@ def verify_workbook(
         raise Conflict("MANIFEST_MISMATCH")
     # The original receipt binds the bytes, but has no format field. Never
     # trust a version supplied by the file. Match an exact canonical package.
+    compared = False
     for version in READ_VERSIONS:
         try:
             view = Projection(snapshot, version=version)
@@ -105,8 +106,15 @@ def verify_workbook(
             # A partial supplementary report could name a projected fact
             # without its supporting group before v5. Still require an
             # exact reconstruction at an earlier version for a saved file.
-            if version == "workbook-v5" and str(exc) == "UNKNOWN_EVIDENCE":
+            if str(exc) != "UNKNOWN_EVIDENCE":
+                raise
+            if version == "workbook-v5":
                 continue
+            # A complete issue can supply a fact absent from the summary
+            # only in v5. An older writer failing to represent it must not
+            # replace the diagnostic for a changed, representable workbook.
+            if compared:
+                break
             raise
         # v1–3 used one key per spelling. No such writer could have
         # issued this revision if v4 needed both roles for an ID.
@@ -122,6 +130,9 @@ def verify_workbook(
             if not last and str(exc) == "WORKBOOK_LIMIT":
                 continue
             raise
-        if data == expected or last:
+        if data == expected:
+            return reopen(data, expected, projection, matrices)
+        compared = True
+        if last:
             break
-    return reopen(data, expected, projection, matrices)
+    raise workbook_mismatch(data)

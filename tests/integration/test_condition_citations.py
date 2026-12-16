@@ -335,6 +335,50 @@ def test_partial_report_preserves_real_issue_support_and_old_receipt(
 
 
 @pytest.mark.parametrize("duplicate", [False, True])
+def test_missing_fact_in_summary_cannot_change_file_diagnostic(
+    db, tmp_path, native_bundle, duplicate
+):
+    docs = _indicator(tmp_path, "slate", ABSENT)
+    docs[0] = _trim(tmp_path, "Stop request", "Call lamp")
+    knowledge = _rule(tmp_path, native_bundle, render_lamp_demand)
+    order = read(knowledge, *docs)
+    [socket] = [f for f in order.facts if f.property == "socket"]
+    key = order_id("RULE-FACT", order.context.rule_scope, socket.fact_id)
+    repo, revision = start_order(db, knowledge, order)
+    current = repo.report(revision.decision_revision_id)
+    assert key in current.evidence_ids and any(key in i.evidence_ids for i in current.issues)
+    report = repo.attach_report(
+        "DRAFT",
+        current.model_copy(
+            update={
+                "report_id": "missing-projected-fact",
+                "report_hash": None,
+                "approval_eligible": False,
+                "evidence_ids": tuple(k for k in current.evidence_ids if k != key),
+            }
+        ),
+    )
+    path = tmp_path / "issue-only.xlsx"
+    saved = render_workbook(revision, report, path, repo=repo)
+    checked = verify_workbook(path, revision, report, saved, repo=repo)
+    assert checked["validation_hash"] == report.report_hash
+
+    def alter(book):
+        sheet = book.worksheets[0]
+        if duplicate:
+            sheet.cell(6, index_of(sheet, "selected"), True)
+            sheet.append([cell.value for cell in sheet[6]])
+        else:
+            sheet["A6"] = "UNRELATED"
+
+    verify_mutation(
+        (repo, revision, report, path, saved),
+        alter,
+        "MULTIPLE_CONFIGS_FOR_FUNCTION" if duplicate else "WORKBOOK_MISMATCH",
+    )
+
+
+@pytest.mark.parametrize("duplicate", [False, True])
 def test_unrepresentable_legacy_format_cannot_mask_changed_file(
     db, review_bundle, review_case, tmp_path, duplicate
 ):

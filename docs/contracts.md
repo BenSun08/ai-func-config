@@ -1712,7 +1712,11 @@ branch explanation. Check each older format even if a newer
 projection exceeds the output limit. A v5 UNKNOWN_EVIDENCE
 while constructing a view can also leave an exact v4 or earlier
 copy verifiable at its own version. Preserve the original hash,
-scope, evidence and byte checks. No file-provided version
+scope, evidence and byte checks. If a canonical file differed,
+an older representation missing a cited fact cannot replace
+the mismatch with a source error. The bounded check for
+two selected rows for one function still applies.
+No file-provided version
 chooses the reader. Unfinished old requests follow the
 [queue upgrade rule](api.md#export-requests).
 

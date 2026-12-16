@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Recheck W59–62 and resolve RK07 before joint review. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | Review M0-02R7–8 independently before joint review. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Resolve W63 and review RK07 before joint review. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R7–8 confirmed. Resolve R9–10 before joint review. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -7559,6 +7559,114 @@ The anchor group passed 229 in 47.15 s and related tests passed
 branch render matched all 29 files. Next, obtain independent
 review of the M0 corrections, finish RK07 and review the whole
 branch before integrating.
+
+### EG-01 RK07 · Diagnose altered supplementary workbooks
+
+2026-12-16. I repeated the
+[reviewer's probe](reviews/findings.md#eg-01--altered-file-after-a-partial-summary-at-8e207a7)
+against 8e207a7 in the private cumulative archive for W62.
+The full two-group commands and timings are recorded in the
+[scope recheck](#eg-06-w62--recheck-visible-boundaries-on-the-original).
+The private module reproduced one failed test across three
+supplements. Both new repository cases failed, each reporting
+`UNKNOWN_EVIDENCE` in place of the expected file error. I
+compared the saved canonical bytes before considering earlier
+formats and kept that comparison distinct from a projection
+that could never be written. No schema, public call, writer
+version or stored file changed.
+
+All three supplements verified intact after the change.
+With a fresh digest, changing A6 produced `WORKBOOK_MISMATCH`
+for a missing source, a missing fact and an absent group.
+Duplicating a selected row produced
+`MULTIPLE_CONFIGS_FOR_FUNCTION`. Reusing the original
+receipt with changed bytes gave `MANIFEST_MISMATCH`.
+The candidate and earlier reader retained separate eligibility
+rules. In particular, the new writer still refused to invent a
+fact when neither the issue nor the summary could supply it.
+
+```sh
+set -eo pipefail
+cd $work/eg06-scope-separator/copy
+export PYTHONPATH="$PWD/src:$PWD" PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -B -P -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd());print(busconfig.__file__)'
+test ! -e $work/eg01-summary-replay-files && test ! -L $work/eg01-summary-replay-files || exit 1
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+"$p" -B -m pytest -p no:cacheprovider --basetemp=$work/eg01-summary-replay-files -q --tb=short tests/unit/test_export_text.py \
+  tests/integration/test_declared_export.py \
+  tests/integration/test_export_limits.py \
+  tests/integration/test_workbook_integrity.py \
+  tests/integration/test_workbook_explanations.py \
+  tests/integration/test_workbook_export.py \
+  tests/integration/test_workbook_proof.py \
+  tests/integration/test_export_versions.py \
+  tests/integration/test_export_api.py \
+  tests/integration/test_export_worker.py \
+  tests/browser/test_export_flow.py \
+  tests/browser/test_rejected_dependency_ui.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/integration/test_condition_citations.py \
+  tests/integration/test_row_issue_evidence.py \
+  tests/integration/test_rule_references.py \
+  tests/integration/test_rejected_dependency.py \
+  tests/acceptance/test_workbook_examples.py || exit $?
+"$p" -B -m scripts.check_artifacts || exit $?
+echo 'Evidence mismatch checks complete'
+```
+
+The export regression had 151 passed in 1968.60 s. Artifact replay passed.
+
+I checked the queue again in a separate PostgreSQL test copy
+with W59–62, M0-02R7–8 and RK07. The four earlier modules
+used by the review probes matched the files from
+`git archive a8bd753` byte for byte.
+
+```sh
+cd $work/eg01-history-after-report
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/legacy_queue_review.py \
+  tests/integration/operand_composite_review.py \
+  'tests/integration/guard_versions.py::test_queued_and_original_after_update[APPROVED-v4]' -s || exit $?
+```
+
+All four private checks passed in 180.00 s. Neither partial
+report could be signed. Both v4 files (24/25 and 25/26 evidence
+IDs in the reports) still verified and downloaded unchanged
+after the new request. Altering either file and updating its
+digest gave `WORKBOOK_MISMATCH`. Without issue support, v5
+failed with `UNKNOWN_EVIDENCE` and stored no file. With issue
+support it succeeded and reproduced the bytes. Seven simultaneous
+name collisions expanded 20 raw references to 23 linked rows.
+The approved v4 and v5 outputs retained their signed scope and
+354 evidence rows apiece.
+
+I transferred the three files from that archive onto 6ae5a3c.
+The cumulative preflight 40 checked the installed versions on
+both systems, as recorded with W62. I verified the following
+on the actual branch.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_condition_citations.py \
+  tests/integration/test_rule_references.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_workbook_integrity.py::test_export_duplicate_selected_rows_fails tests/integration/test_export_versions.py::test_signed_connection_replays_at_original_and_historical_scope tests/integration/test_workbook_explanations.py \
+  tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'RK07 integrated replay checks complete'
+```
+
+The groups passed, 27 in 357.23 s and 11 in 195.92 s.
+Ruff, formatting, diff checks and artifact replay passed.
+
+Next, independently review RK07. Two parallel reviews on this
+branch have identified a wrapped scope token (EG06-V22-01) and
+two synthetic input issues (M0-02R9–10). Close these and check
+the cumulative candidate before local integration.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 
