@@ -73,3 +73,21 @@ def test_required_participant_still_needs_source_repair(site, tab, tmp_path, rel
     expect(tab.locator("#issue-" + issue["issue_id"])).not_to_contain_text("已拒绝的搜索分支")
     expect(tab.locator('form[data-operation="demand"]')).to_have_count(0)
     expect(link(tab, "核对并重新上传资料")).to_be_visible()
+
+
+def test_a_function_id_cannot_imply_an_unrelated_guard(site, tab, tmp_path, native_bundle):
+    from tests.integration.test_rule_references import rejected_rules
+
+    decision, branches = rejected_rules(site, tmp_path, native_bundle)
+    login(tab, site)
+    base = site.url + "/app/decisions/" + decision["decision_revision_id"]
+    for suffix in ("", "/functions/F-LAMP", "/functions/F-TAG"):
+        tab.goto(base + suffix)
+        for parent, (issue, rule) in branches.items():
+            card = tab.locator(f'[id="issue-{issue.issue_id}"]')
+            expect(card).to_be_visible()
+            assert f"（{parent}）" in card.locator(":scope > p").inner_text()
+            card.locator("summary").click()
+            assert rule.source_block_id in card.inner_text()
+            other = "INK.2" if parent == "WAX.1" else "WAX.1"
+            assert branches[other][1].source_block_id not in card.inner_text()

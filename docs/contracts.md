@@ -1579,7 +1579,7 @@ attached report can relabel the evidence. An unknown verifier fails
 closed. A partial draft with no complete joint selection requires no
 successful joint trace.
 
-New jobs pin `workbook-v3`. In Open Issues, Configuration Results
+New jobs pin `workbook-v4`. In Open Issues, Configuration Results
 and both review pages, preserve the decision, validation, severity,
 references and original messages. When the search found no feasible
 witness, identify a dependency failure from a rejected branch only
@@ -1589,15 +1589,35 @@ and preparation findings current.
 A target outside the final required inventory and active edges can
 have a historical conflict without an identified parent. Name the
 parent only when its rejected configuration matches a saved guard
-through the cited rule ID or the rule's recorded source block.
-Omit currently selected parents and active edges from this lookup.
+through the cited source block of the rule. A matching string
+alone may be the function or an exclusion policy. Omit currently
+selected parents and active rule edges from this lookup.
 When the target is still required, distinguish a rejected parent's
 condition only with this positive evidence. Preserve the current
 demand and all controls for real conflicts.
 
+In Match Evidence a rule revision has a distinct key even when
+its original ID also identifies another record. Preserve the
+original ID in both rows. Link actual rule edges to the rule.
+For a negative demand against an active requirement, use the
+saved rule source and the original negative references to
+recover both roles. The same string in a signed exclusion can
+justify two links. A pending claim alone does not establish a
+signed exclusion. Open Issues counts the distinct workbook
+keys in `link_count`. Repeated entries of the same identity and
+kind still fail export.
+
+When an unknown condition cites its original rule row, use
+its revision as the resolution target and the effect for the
+function and configuration columns. An applicability question
+with the same issue code retains its function as the target.
+Treat a missing rule context as an order-wide question.
+
 A receipt binds the file digest without a separate format field.
 For verification only, reproduce earlier copies at their original
-format. `workbook-v2` used only rule identifiers and left a
+format. `workbook-v3` recognized either a rule ID or its source
+block and used one index for both roles. A collision could prevent
+export. `workbook-v2` used only rule identifiers and left a
 required target's message unchanged. `workbook-v1` had no added
 branch explanation. Check each older format even if a newer
 projection exceeds the output limit. No file-provided version

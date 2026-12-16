@@ -113,7 +113,10 @@ Recheck any search limit and all remaining issues before signing.
 A lamp may already be required when a rejected tag adds a further
 driver constraint. 该功能仍为必需项 means the demand survives even
 though that particular constraint is inactive. Check the recorded
-rule and the choices before changing the lamp.
+rule and the choices before changing the lamp. When an exclusion
+and a rule share an identifier, confirm the rule from its source
+row. The name F-LAMP in a signed exclusion can refer to the
+function even when no rule of that name was active.
 
 Under 全单问题, an uncovered requirement marked 全单需求 is outside
 the open function's requirement list. Press Enter on 查看原始行 to

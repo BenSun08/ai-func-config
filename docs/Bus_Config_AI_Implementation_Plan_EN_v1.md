@@ -512,8 +512,14 @@ old drafts and approvals, reject unfinished exports of the earlier
 format and verify fresh requests with a new key. EG-01 P02 also
 requires a child with its own positive demand. Check a rule cited
 by source block, a rule cited by ID, and a current demand with no
-rejected parent. Replay approved and draft receipts from both
-previous formats.
+rejected parent. For EG-01 P03 and P04, use a function ID, a
+configuration and a mapping policy as rule revision names. Check
+the actual cited rule on both review screens and in the workbook.
+Reopen known drafts and approvals from v1, v2 and v3. Check the
+active dependency, two mutually exclusive failures and a signed
+order with an inactive rule. Verify queued and standalone output. For
+P05 leave a condition unknown. Confirm the same affected family
+for rule revisions F-CALL, WAX.1 and LIGHT.1.
 Keep historical knowledge releases immutable. Explain the check
 needed before using an older release in a new order.
 Exercise v1 and mixed description

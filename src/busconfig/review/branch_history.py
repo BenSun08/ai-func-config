@@ -1,25 +1,34 @@
 """Describe retained search failures from the saved revision, without replaying a search."""
 
 from collections import defaultdict
+from typing import Literal
+
+GuardBasis = Literal["id", "id_or_source", "source"]
 
 
-def _guard_sources(evidence, ids_only):
-    """Some rule findings cite the source row instead of the rule identifier."""
+def _guard_sources(evidence, basis: GuardBasis):
+    """Resolve guards from source rows. Older reports also trusted bare IDs."""
     preparation = evidence.preparation
     guards = {g.rule_revision_id: g.config_revision_id for g in preparation.guards}
     sources = defaultdict(set)
-    active = {edge.rule_revision_id for edge in evidence.plan.dependency_edges}
+    active = {
+        edge.rule_revision_id
+        for edge in evidence.plan.dependency_edges
+        if basis != "source" or edge.origin == "RULE"
+    }
     chosen = set(evidence.plan.selections.values())
-    if not ids_only:
+    if basis != "id":
         guards = {
             rule: parent
             for rule, parent in guards.items()
             if parent and parent not in chosen and rule not in active
         }
-    for rule, parent in guards.items():
-        sources[rule].add(parent)
-    if ids_only:
-        # The v2 writer only considered literal rule identifiers.
+    # A literal rule ID may also name the target or an exclusion
+    # policy. Only the pinned source block identifies the rule's row.
+    if basis in {"id", "id_or_source"}:
+        for rule, parent in guards.items():
+            sources[rule].add(parent)
+    if basis == "id":
         return sources
     for packet in preparation.packets.values():
         for rule in packet.rules:
@@ -30,7 +39,7 @@ def _guard_sources(evidence, ids_only):
     return sources
 
 
-def rejected_dependencies(evidence, *, ids_only=False) -> dict[str, str]:
+def rejected_dependencies(evidence, *, basis: GuardBasis = "source") -> dict[str, str]:
     """Map dependency issues belonging only to rejected choices to their display context.
 
     The final inventory includes all active hard demands, even ones that
@@ -48,13 +57,13 @@ def rejected_dependencies(evidence, *, ids_only=False) -> dict[str, str]:
         if "DEPENDENCY_CONFLICT" in branch.reasons:
             for target in branch.affected_functions:
                 rejected[target].update(c.config_revision_id for c in branch.choices)
-    sources = _guard_sources(evidence, ids_only)
+    sources = _guard_sources(evidence, basis)
     notes = {}
     for item in plan.issues:
         target = item.resolution_target
         if (
             item.code != "DEPENDENCY_CONFLICT"
-            or (ids_only and target in required)
+            or (basis == "id" and target in required)
             or item.issue_id in initial
             or not rejected.get(target)
         ):

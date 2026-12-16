@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Local repairs through W48, P02 and UI01. Recheck the reader and repair P03 before joint review. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | P03–05 fixed locally. Review rule references, address W49–51 and repeat joint review. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -5339,6 +5339,256 @@ M1 and M2 artifacts passed. No case was skipped. Next, request
 independent review of the three grid cases and location fix,
 resolve EG-01 P03, then complete the joint review and verify
 integration before T15.
+
+### EG-01 P03–05 · Distinct rule references
+
+2026-12-16. The [review at a73cd7b](reviews/findings.md#eg-01--rule-and-function-references-at-a73cd7b)
+verified P01, P02 and UI01. I replayed its F-LAMP collision in
+a disposable copy at 40ef44c. The original probe was outside the
+fixture tree and had five setup errors in 4.16 s. Inside the
+integration suite three failed and two passed in 29.32 s. Two
+failures assumed a full product of parent choices. The reviewer
+and I checked the actual rejections including the separate resource
+conflict. The remaining failure labelled the WAX.1 rejection with
+INK.2 as well.
+
+```sh
+cd $work/eg01-namespace
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+$p -B -m pytest -p no:cacheprovider -q --tb=short local/local_guard.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/local_namespace.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_rule_references.py \
+  tests/browser/test_rejected_dependency_ui.py::test_a_function_id_cannot_imply_an_unrelated_guard
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_rule_references.py::test_signed_revision_with_an_inactive_homonymous_rule
+```
+
+Six tests failed in 80.39 s, including the Chromium drill-down,
+before adding the separate approved case. That case failed in
+20.04 s after a successful signature. Repeated strings across the
+function, configuration, policy and rule roles were sufficient to
+break export. Test data and service schemas were synthetic and
+isolated throughout.
+
+For new jobs I changed the guard lookup to require its recorded
+source row. In the v4 report, rule references have a distinct
+key even when they share an ID with a negative demand. Use the
+saved negative and the rule source to restore each established
+role. The decision, approval hashes and selection do not change.
+Prior requests keep the projection recorded for their version.
+
+I repeated the third command above with both fixes and the
+approval regression. All seven passed in 113.71 s. A further
+positive control for an active edge initially required the
+entire order to have no issues. It failed in 24.69 s because
+other functions retained DEMAND_UNDETERMINED. The final test
+checks those issues and their links and excludes an erroneous
+dependency failure. I also added a v3 readback test.
+
+```sh
+set -eo pipefail
+cd $work/eg01-typed-rules
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -B -m ruff check --no-cache .
+"$p" -B -m ruff format --check --no-cache src tests evals scripts synthetic
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/unit/test_export_text.py \
+  tests/acceptance/test_workbook_examples.py || exit $?
+
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_rule_references.py \
+  tests/integration/test_rejected_dependency.py \
+  tests/browser/test_rejected_dependency_ui.py
+cd $work/eg01-typed-replay
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/four_versions.py \
+  tests/integration/guard_versions.py \
+  tests/integration/local_guard.py \
+  tests/browser/local_scope.py -s
+```
+
+The two longer commands began before a session interruption.
+I excluded both partial runs from my counts and ran both from
+the start. In the clean copy, lint and formatting passed for
+307 files. The three unit and example checks passed in 4.27 s,
+then all 18 integration and browser checks passed in 373.26 s.
+
+The 14 readback and boundary cases passed in 573.25 s. With
+the same draft and a single isolated schema I loaded each writer
+from its source snapshot at 8daaf89, 0d310e3 and 40ef44c, then
+the v4 candidate. Each copy had 13 results, 343 evidence entries,
+seven issues and 11 links on the checked finding. I verified
+the original receipts, changed bytes, late jobs and signed
+replacement. The separate paired draft and approval tests for
+v1, v2 and v3 each matched their originals. The real decision,
+F-TAG and F-LAMP screens all identified WAX.1 alone. Standalone
+and queued reports both succeeded. The cross-function controls
+reached logic E4.
+
+I checked the seven files against the linked checkout and ran
+the broader export regression with the model disabled and a
+separate PostgreSQL test schema per service fixture. Its first
+invocation ended without a test summary after a session interruption.
+I verified the original processes were gone and the project
+database still had its test marker. I repeated the whole check
+with two threads for the formatter.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_export_text.py \
+  tests/integration/test_declared_export.py \
+  tests/integration/test_export_limits.py \
+  tests/integration/test_workbook_integrity.py \
+  tests/integration/test_workbook_explanations.py \
+  tests/integration/test_workbook_export.py \
+  tests/integration/test_workbook_proof.py \
+  tests/integration/test_export_versions.py \
+  tests/integration/test_export_api.py \
+  tests/integration/test_export_worker.py \
+  tests/browser/test_export_flow.py \
+  tests/browser/test_rejected_dependency_ui.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/integration/test_rule_references.py \
+  tests/integration/test_rejected_dependency.py \
+  tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'P03 and P04 export and branch regression completed'
+```
+
+
+All 120 cases passed in 1942.61 s. Ruff, formatting for 307 files,
+the M1 and M2 artifact checks and `git diff --check` passed.
+
+While those tests ran I tried another native order. An unresolved
+hard rule used its own revision as the resolution target. Giving
+the rule the name F-CALL linked an unrelated family to the socket
+question. The service correctly rejected approval.
+
+```sh
+cd $work/eg01-typed-replay
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/unknown_rule_target.py -s
+cd $work/eg01-rule-owner
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_rule_references.py::test_unknown_rule_condition_follows_its_effect
+```
+
+The probe failed in 30.70 s. All three new tests failed in
+60.62 s. I retained the original target in Open Issues and used
+the rule's effect for the affected families only when the saved
+row confirms the target is a rule. A planner question with the
+same code keeps its ordinary function target. A missing rule
+context stays with the order. In v4 only, the exporter also
+distinguishes rule references before consulting the subject index.
+
+The same three tests passed in 66.75 s, with checked issue keys,
+source row, configuration families, candidate messages, original
+target and legacy behavior. The projection and tests passed
+`ruff check --no-cache` and `ruff format --no-cache`.
+
+I compared the earlier writer modules against Git with
+`git show` and `cmp`. A shell substitution in the first
+comparison misread the ref. I used a braced revision and all
+three sets matched. I repeated the version and display checks
+with the P05 files, including the original F-CALL reproduction.
+
+```sh
+cd $work/eg01-rule-owner-replay
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/four_versions.py \
+  tests/integration/guard_versions.py \
+  tests/integration/local_guard.py \
+  tests/browser/local_scope.py -s tests/integration/unknown_rule_target.py
+```
+
+The 15 cases passed in 679.94 s. I reopened all four draft
+formats and compared the issued v1, v2 and v3 receipts with
+the v4 results for the same decisions. The paired drafts had
+13 configurations, 337 evidence rows and seven issues. The
+signed WAX.1 files had 13 configurations, 354 evidence rows
+and no issues. I checked the rejected choice, subsequent
+replacement, historical signature and preserved downloads.
+The separate uncovered-row checks reached logic E4 from both
+F-TAG and F-LEVEL. In the original F-CALL reproduction, only
+the two F-LAMP results linked to I-004.
+
+After I compared the seven files with their isolated copies
+and ran lint and formatting on the linked branch, I ran
+
+```sh
+set -eo pipefail
+test ! -e $work/eg01-v4-tables && test ! -L $work/eg01-v4-tables || exit 1
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest --basetemp=$work/eg01-v4-tables -q --tb=short tests/unit/test_export_text.py \
+  tests/integration/test_declared_export.py \
+  tests/integration/test_export_limits.py \
+  tests/integration/test_workbook_integrity.py \
+  tests/integration/test_workbook_explanations.py \
+  tests/integration/test_workbook_export.py \
+  tests/integration/test_workbook_proof.py \
+  tests/integration/test_export_versions.py \
+  tests/integration/test_export_api.py \
+  tests/integration/test_export_worker.py \
+  tests/browser/test_export_flow.py \
+  tests/browser/test_rejected_dependency_ui.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/integration/test_rule_references.py \
+  tests/integration/test_rejected_dependency.py \
+  tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'P03 through P05 export and branch regression completed'
+```
+
+All 123 tests passed in 1575.96 s. Lint, formatting for 307 files,
+the M1 and M2 artifact checks and `git diff --check` passed.
+
+I opened the branch's three new v4 synthetic outputs with
+openpyxl. Each had five sheets, 13 configuration rows and
+unique evidence keys. Every issue's links matched its count
+and resolved to entries. I checked the ZIP parts, formulas,
+hyperlinks and external references before rendering byte-identical
+copies in a private LibreOffice profile.
+
+```sh
+cd $work/eg01-v4-display
+$repo/.venv/bin/python -B verify.py $work/eg01-v4-tables
+shasum -a 256 *.xlsx
+export FONTCONFIG_FILE=$PWD/zh/font.conf
+export XDG_CACHE_HOME=$PWD/zh/cache
+fc-match :lang=zh-cn
+soffice -env:UserInstallation=file://$PWD/zh/office --headless --convert-to pdf --outdir zh rejected.xlsx signed.xlsx question.xlsx
+set -eo pipefail
+cd $work/eg01-v4-display/zh
+for pair in question:6 signed:1 rejected:6;do
+  name=${pair%%:*}
+  n=${pair##*:}
+  pdftoppm -f "$n" -l "$n" -singlefile -scale-to 1340 -png "$name.pdf" "$name-page"
+done
+ls -lh *page*.png
+```
+
+The diagnostic scripts and rendered PDFs stay in ignored storage.
+The exports used different test orders from the earlier replay.
+
+| Checked print page | Evidence rows | Issues | Visual check |
+| --- | ---: | ---: | --- |
+| rejected, 6 | 357 | 5 | Two F-LAMP conflicts. I-001 names INK.2, I-002 names WAX.1. Each has 11 links. |
+| signed, 1 | 354 | 0 | APPROVED. Only WAX.1 is marked selected. INK.2 retains its failed combination. |
+| question, 6 | 337 | 4 | I-004 retains F-CALL as the target, F-LAMP as the affected function and E-293 as the source. |
+
+Each workbook produced 11 pages. I checked status and the full
+electronic evidence reminder on all 33 using pypdf, then visually
+inspected these three PNGs. The first font lookup reported
+LastResort and `pdffonts` was unavailable. The rendered images
+showed readable Chinese and English and the relevant rows fit.
+This did not test Excel on Windows.
+
+Next, request an independent review of P03–05 and finish the
+separate worksheet repairs. No local integration or registration yet.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

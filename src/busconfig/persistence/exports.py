@@ -12,8 +12,8 @@ from busconfig.persistence import transactions as tx
 from busconfig.persistence.artifacts import owner
 from busconfig.persistence.records import Conflict, Missing
 
-VERSION = "workbook-v3"
-READ_VERSIONS = (VERSION, "workbook-v2", "workbook-v1")
+VERSION = "workbook-v4"
+READ_VERSIONS = (VERSION, "workbook-v3", "workbook-v2", "workbook-v1")
 
 
 class ExportRequest(DomainModel):

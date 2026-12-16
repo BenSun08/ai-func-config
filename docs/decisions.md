@@ -1,5 +1,33 @@
 # Implementation decisions
 
+## Earlier gate audit · Preserve both meanings of a shared ID — 2026-12-16
+
+EG-01 P03–05. The knowledge format admits a rule revision
+named after a function, a configuration or a mapping policy.
+Rejecting it on snapshot load would prevent review of decisions
+already made. Keep the business IDs and immutable receipts.
+Match a discarded guard using its saved source row. The same
+row also distinguishes the two triggers when both alternatives
+fail for an excluded child.
+
+Use a separate rule key inside the v4 workbook index. Each
+edge records whether it came from a rule or a composition.
+An issue contains a union of strings. If it cites the rule row
+and a negative demand, restore each role the stored records
+establish. A signed exclusion names its function as well as
+any policy references. A pending negative uses only its own
+recorded references. The number of links can exceed the number
+of different strings. Preserve v1 through v3 for exact readback.
+The selection and validation rules do not change.
+
+Two producers use UNKNOWN_REQUIRED_FIELD. The planner asks
+about applicability and identifies a function. The rule evaluator
+identifies the rule revision and cites its knowledge row. For
+the latter, show the affected functions from the effect, leaving
+the resolution target and cited row unchanged. A missing evaluation
+context concerns the order. Never infer the family from the
+spelling of a rule ID.
+
 ## Earlier gate audit · Native worksheet boundaries — 2026-12-16
 
 The title and the header groups can extend in either direction

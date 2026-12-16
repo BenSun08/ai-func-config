@@ -1,7 +1,9 @@
 """Offline evidence index. Only records from this revision may satisfy a citation."""
 
 from collections import defaultdict
+from dataclasses import dataclass
 
+from busconfig.domain.order_demands import pending_negatives
 from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.export.proof import CheckIndex
@@ -45,10 +47,17 @@ def operands(value):
     )
 
 
+@dataclass(frozen=True)
+class _RuleKey:
+    """An internal index key, never a replacement for the original identifier."""
+
+    revision: str
+
+
 class Evidence:
     """Assign short keys for the workbook only. Keep every original ID in the index."""
 
-    def __init__(self, snapshot: Snapshot):
+    def __init__(self, snapshot: Snapshot, *, typed_rules=True):
         self.data = snapshot.artifacts
         proof = self.data.evidence
         self.order = proof.order
@@ -56,6 +65,15 @@ class Evidence:
         self.prep = proof.preparation
         self.knowledge = self.data.knowledge
         self.content = self.knowledge.contents
+        self.typed_rules = typed_rules
+        self.rules = {r.rule_revision_id: r for r in self.content.rules.rules}
+        self.negative_refs = {k: set(v) for k, v in pending_negatives(self.order).items()}
+        for root in self.order.root_demands:
+            if root.demand_state == "NOT_REQUIRED":
+                self.negative_refs[root.function_id] = {root.function_id}
+        for item in self.order.demand_evidence:
+            if item.function_id in self.negative_refs:
+                self.negative_refs[item.function_id].update(item.evidence_ids)
         self.rows = []
         self.keys = {}
         self.functions = {i.instance_id: i.function_id for i in self.order.instances}
@@ -81,23 +99,60 @@ class Evidence:
         self.references(self.data.report.evidence_ids)
 
     def add(self, kind, identity=None, refs=(), **fields):
+        index = _RuleKey(identity) if self.typed_rules and kind == "RULE" else identity
         if identity is not None:
-            if identity in self.keys:
+            if index in self.keys:
                 raise Conflict("DUPLICATE_EVIDENCE")
-            self.keys[identity] = f"E-{len(self.keys) + 1:03d}"
+            self.keys[index] = f"E-{len(self.keys) + 1:03d}"
         self.rows.append(
             dict(
                 entry_kind=kind,
                 record_id=identity,
-                evidence_key=self.keys.get(identity),
+                evidence_key=self.keys.get(index),
                 refs=refs,
                 **fields,
             )
         )
 
+    def edge_key(self, edge):
+        if self.typed_rules and edge.origin == "RULE":
+            return _RuleKey(edge.rule_revision_id)
+        return edge.rule_revision_id
+
+    def issue_references(self, issue):
+        """The original issue holds the union of the two sets of string IDs."""
+        if not self.typed_rules:
+            return issue.evidence_ids
+        if issue.code == "MISSING_RULE_CONTEXT":
+            return tuple(_RuleKey(k) for k in issue.evidence_ids)
+        target = issue.resolution_target
+        if issue.code != "DEPENDENCY_CONFLICT":
+            return issue.evidence_ids
+        # Only a negative demand against an active requirement cites both
+        # rule ID and source. An exhausted candidate domain cites rows alone.
+        demand = self.negative_refs.get(target)
+        if demand is None:
+            return issue.evidence_ids
+        evidence = set(issue.evidence_ids)
+        refs = []
+        for key in issue.evidence_ids:
+            rule = self.rules.get(key)
+            cited = rule is not None and rule.source_block_id in evidence
+            if not cited or key in demand:
+                refs.append(key)
+            if cited:
+                refs.append(_RuleKey(key))
+        return tuple(refs)
+
     def references(self, ids):
         try:
-            keys = [self.keys[k] for k in dict.fromkeys(ids)]
+            # Payload-wide integrity checks have the original untyped IDs.
+            # An explicit rule key can never resolve to a different kind.
+            keys = []
+            for ref in dict.fromkeys(ids):
+                if isinstance(ref, str) and ref not in self.keys and ref in self.rules:
+                    ref = _RuleKey(ref)
+                keys.append(self.keys[ref])
         except KeyError:
             raise Conflict("UNKNOWN_EVIDENCE") from None
         return lines(" ".join(keys[i : i + 4]) for i in range(0, len(keys), 4))
@@ -200,7 +255,7 @@ class Evidence:
         for edge in self.plan.dependency_edges:
             self.add(
                 "DEPENDENCY",
-                refs=(*edge.evidence_ids, edge.rule_revision_id),
+                refs=(*edge.evidence_ids, self.edge_key(edge)),
                 function_id=edge.source_function_id,
                 target=edge.target_function_id,
                 method=edge.origin,

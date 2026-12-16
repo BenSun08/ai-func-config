@@ -1138,7 +1138,13 @@ compatible answer into a demand for replacement documents. Current
 source and participant conflicts still require correction. A lamp
 can remain mandatory for an independent reason while a constraint
 on its driver applies only to a rejected parent. In that case show
-both facts, retaining the source of the condition.
+both facts, retaining the source of the condition. A rule revision
+can have the same spelling as a function or other record. Attribute
+the condition by its cited source block and the saved choice. Retain
+the original identifiers and give each cited role its own local
+workbook key, including when two roles share one saved string. For an
+unresolved hard rule, retain the rule as the question's target
+and identify the functions affected by its declared effect.
 
 ### 17.4 Export integrity checks
 

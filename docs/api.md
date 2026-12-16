@@ -808,12 +808,15 @@ HISTORICAL with the original report hash. Retrying an idempotency key
 returns the same instruction, including a terminal failure. After
 correcting a failure, submit a new key and check the version again.
 
-Current exports use `workbook-v3`. When the current worker claims
-a queued or expired v1 or v2 request, it fails the request with
+Current exports use `workbook-v4`. When the current worker claims
+a queued or expired v1, v2 or v3 request, it fails the request with
 `VERSION_MISMATCH`.
 Keep the original receipt for any READY file. Its original key and
 download still refer to those bytes. To obtain the newer explanations,
 submit a separate request with a fresh key and the appropriate scope.
+Use the same procedure for an earlier EXPORT_REJECTED caused by
+a rule and a function with the same identifier. Preserve the
+original decision and approval.
 
 On READY the response includes the [workbook receipt](contracts.md#reload-publish-and-replay),
 `file_hash` and `manifest_hash`. Verify the downloaded SHA-256 against

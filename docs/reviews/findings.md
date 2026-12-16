@@ -272,6 +272,51 @@ where strict review passed. Apply the existing empty decoration
 exception to tables. Retain merged title, scope and data controls.
 See the [verification record](../progress.md#eg-06-w4244--title-and-blank-cells).
 
+### EG-01 · Rule and function references at a73cd7b
+
+**CHANGES_REQUESTED** on `8daaf89..a73cd7b`. The independent
+reviewer reproduced P01, P02 and UI01 and marked the original
+cases **FIXED_AND_VERIFIED**. Both conflicting driver directions,
+an independent lamp demand, a dormant rule, the retained form,
+keyboard navigation and cross-function conflict spans passed.
+A two-parent test initially assumed all four combinations reached
+the same check. Replaying the actual branches showed a separate
+resource rejection before two distinct dependency failures.
+Each named the right pair of parents. The reviewer reopened three
+versions on one decision and checked previously signed receipts,
+new requests, timeouts and changed bytes. This included real
+Chromium, HTTP and PostgreSQL with isolated synthetic inputs.
+
+**P03 · P2.** `review/branch_history.py:19–29,46–65` combined
+two rejected alternatives and interpreted a shared ID as a rule.
+In `validation/constraints.py:197–213` an exclusion already
+cites F-LAMP. Rename the INK.2 rule in Rules!C2 to F-LAMP.
+The WAX.1 branch cited only the third rule row, but the decision
+and both function pages named both choices together. Check the
+actual source block, rejected parent and original row links.
+
+**P04 · P2.** Both native releases passed import and publication.
+`export/evidence.py:83–87,389–390,465–469` reused a key for
+the function and rule. Standalone generation raised
+DUPLICATE_EVIDENCE. The worker returned EXPORT_REJECTED without
+a file. With the WAX.1 rule inactive, the signed order failed
+export as well. A distinct identifier restored both exports.
+A new publication restriction alone would leave existing orders
+unreadable on export. Preserve both identities, require evidence
+for each actual link, and check current and historical copies.
+
+**P05 · P2, found during verification.** A missing condition
+on a hard rule uses its revision as the resolution target.
+The exporter's generic owner lookup in `export/report.py:165–177`
+treated it as a function or configuration. With the lamp rule
+named F-CALL, the missing socket question appeared on SEND.1
+and STORE.1. WAX.1 assigned it to the tag. LIGHT.1 left it
+unattributed. All three orders remained blocked for approval.
+Verify the rule's source before using its actual effect to link
+the question. Keep ordinary applicability questions separate.
+
+See the [verification record](../progress.md#eg-01-p0305--distinct-rule-references).
+
 ### EG-01 · Function evidence scope at a23f44b
 
 **UI01 · P2 · Confirmed.** The browser regression in

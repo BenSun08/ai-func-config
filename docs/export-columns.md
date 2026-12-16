@@ -57,6 +57,15 @@ search with an unfilled participant still has an inspectable draft.
 Search `evidence_key` for a workbook-local reference such as `E-012`.
 `record_id` preserves its original identifier. `evidence_keys` can cite
 several records. Follow keys instead of row numbers when sorting.
+A rule revision and a function may both be called F-LAMP. Look
+at `entry_kind` and the workbook key. The RULE row points to its
+own RULE_SOURCE row. A signed exclusion may cite both the FUNCTION
+and the RULE. Count the links even when the two original IDs match.
+For a missing condition, the resolution target can also be a
+rule revision. Follow its RULE_SOURCE key. The functions shown
+come from the rule effect. For example, an unresolved socket
+condition on a lamp rule can refer to F-CALL as the rule's name.
+The affected family in that case is F-LAMP.
 
 | Fields | Interpretation |
 | --- | --- |
@@ -97,16 +106,18 @@ When the planner and validator describe the same finding differently,
 read the two lines marked `DECISION` and `VALIDATION`. A search limit
 counts once and leaves the draft unresolved.
 
-In `workbook-v3`, 已拒绝的搜索分支 identifies a failure under a
+In `workbook-v4`, 已拒绝的搜索分支 identifies a failure under a
 discarded choice. Its original message follows. For example, a
 lamp may be required independently. Only an ink tag would impose
 the extra DC driver restriction. The note can identify INK.2
-from the saved rule ID or source row together with the rejected
+from the cited source row of its saved rule together with the rejected
 choices. It says 该功能仍为必需项 when the demand remains. Check
 the same text in `missing_conflicts`. Use the issue ID, severity
 and links to review all evidence. Only an approval grants authority.
 
 For older copies inspect Match Evidence for rejected branches.
+`workbook-v3` accepted either the rule ID or its source row as
+a match. Recheck the row before relying on an old explanation.
 `workbook-v2` could name parents from literal guard IDs and left
 the original message unchanged for a required child.
 `workbook-v1`, including the supplied M3 examples, had no
