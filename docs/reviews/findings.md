@@ -5,6 +5,70 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## EG-06 · Range outputs and a linked separator at 8e74525
+
+**CHANGES_REQUESTED**. The independent review of 53861b2 to
+8e74525 confirmed W56–58. It found two related failures. I
+reproduced both and found W61 and W62 while checking the repair.
+
+**W59 (EG06-V21-01, P2)**. In
+`ingest/xlsx_native.py:628–636,710,752–759` a merged follower
+was protected only when populated. For C4:D4 as both the
+formula output and the merge, D4 with an empty Boolean cache
+then became a numeric merged placeholder in
+`ingest/xlsx_parser.py:515–527`. The stored draft recorded n/null.
+Reject a merge that discards an owned output even without its
+own expression. Test linked and unlinked outputs, no value,
+an empty element and false.
+
+**W60 (EG06-V21-02, P2)**. In `ingest/xlsx_native.py:544–565,757`
+and `ingest/xlsx_parser.py:515–517,584–600`, D5 as the only
+cell below D4 inside an array was omitted when its Boolean cache
+was empty. Seven blocks instead of 14 reached the database and
+the draft omitted D5. A link or cached zero brought the row back.
+Use the validated owner map in both grid checks and extraction.
+Test missing physical followers, hidden rows, the cross product
+budget and data tables too.
+
+The reviewer used an isolated copy with
+`python -B -m pytest -p no:cacheprovider -q --tb=short` and
+separate temporary directories. The original group passed 27
+in 97.01 s and shared string and version controls passed nine
+in 5.67 s. Native probes had five failures and three passes
+in 9.46 s. HTTP and PostgreSQL probes had two failures and one
+pass in 102.53 s. Both defective inputs still blocked signature.
+Their drafts had 19 and 16 issues and zero selections. The
+replacement control retained a signature on a failed upload,
+allowed the same key after correction and retained the old
+receipt after advancing to generation two. This review used
+a simulated earlier type reading and did not rerun a browser,
+the whole suite or concurrent clients.
+
+**W61 (P1)**. At `ingest/xlsx_parser.py:342–366` the presence of
+any grid row counted as continuity. A link on an otherwise blank
+C8 or C9 of trim concealed a second scope in D9. The D11 text
+`historical desk` became a KNOWN current signatory. A real HTTP
+approval succeeded. Extending the grid for W60 alone brought
+the same scope error to sparse arrays, though formula issues
+prevented their approval. Changing the parsing decision alone
+still allowed a first signature on an earlier report through
+`workflow/stages.py:180–190`. Respect the original separation,
+including slash and whitespace blanks. Use the same boundary
+on the original file for a first signature and test it against
+the old service. Recheck real zero and false as content.
+
+**W62 (P1)**. In the same function, equality with an exact
+caption also determined where extraction should stop. An
+additional trailing space in `HISTORICAL_REFERENCE` made the
+second signatory eligible again, even with the W61 gap fix.
+D11 was current and the synthetic service signed it. Leading,
+line-end and full-width whitespace also affected the preview.
+Compare the displayed words conservatively at a possible later
+boundary. Keep exact matching for accepting the first table,
+retain source text and test both live and earlier first approval.
+
+See [the repair and upgrade runs](../progress.md#eg-06-w5962--range-outputs-and-table-boundaries).
+
 ## EG-01 · Scalar eligibility and legacy reports at 53861b2
 
 **CHANGES_REQUESTED**. The reviewer checked a8bd753 through

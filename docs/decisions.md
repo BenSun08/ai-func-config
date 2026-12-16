@@ -1,5 +1,26 @@
 # Implementation decisions
 
+## Earlier gate audit · Outputs and scope boundaries — 2026-12-16
+
+EG-06 W59–62. Use validated formula ownership in the native
+grid check and in extraction. Keep cache presence separate so
+blank styling and link restoration still work. Reject a merge
+that erases a follower. Do not recover a type from a different
+coordinate. This preserves the registration rules for old readings.
+
+A position on a worksheet can require evidence without carrying
+business content. Use content for table continuity, including
+a literal false or zero. Use the visible words of subsequent
+captions to stop at a possible second table. Only exact native
+labels can give a column authority. Recheck the original against its layout
+on the strict publication and approval paths. The extra editable
+read costs one bounded pass on a profiled workbook. It runs
+outside the database write transaction. Fixed selection tables
+have their own layouts. Keep signed receipts immutable and
+require a corrected file when the new reading crosses an existing
+identity. The package policy advances to v22. The scalar parser,
+link policy, schema and workbook writer are unchanged.
+
 ## Earlier gate audit · Eligibility and partial reports — 2026-12-16
 
 EG-01 RK05. Independent links can supply all the strings in

@@ -15,6 +15,7 @@ from busconfig.orders.native import (
     current_reader,
     inspect_order_sources,
     link_order_receipts,
+    stored_layout,
 )
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict
@@ -185,7 +186,9 @@ def check_originals(store, documents, *, require_visible=True):
             raise Conflict("WORKBOOK_READER_CHANGED")
         data = store.read(doc.byte_hash, limit=limits.max_file_bytes)
         try:
-            check_stored_workbook(data, limits, require_visible=require_visible)
+            check_stored_workbook(
+                data, limits, require_visible=require_visible, profile=stored_layout(doc)
+            )
         except ArchiveGuardError:
             raise Conflict("WORKBOOK_POLICY_CHANGED") from None
 

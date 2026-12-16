@@ -101,6 +101,13 @@ def mica_layout(role, layout_profile=None):
     )
 
 
+def stored_layout(source: SourceDocument) -> LayoutProfile | None:
+    """External selections use fixed tables, without an order scope band."""
+    if source.role in _EXTRA:
+        return None
+    return mica_layout(source.role, source.layout_profile)
+
+
 def _rows(sheet, headers):
     if (
         sheet.sheet_state != "visible"

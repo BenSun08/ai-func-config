@@ -541,11 +541,15 @@ class OrderSheet:
     blank_links: set[tuple[int, int]] = field(default_factory=set)
     uncached_links: dict[tuple[int, int], str] = field(default_factory=dict)
 
-    def source_grids(self, title, occupied, linked, merged):
+    def source_grids(self, title, occupied, linked, merged, owners):
         """Separate row-local merges from columns that define order fields."""
         # A link on an otherwise empty row creates real missing fields in
         # the editable reader. Its target must never become a field value.
+        # A declared output still belongs to the source grid when its
+        # cache or even the physical follower cell is absent. Keep it
+        # separate from populated cells for blank styling and link reset.
         positions = occupied | linked
+        positions.update(owners)
         if not (self.literal_a1 and self.literal_a1.endswith(f"  ·  {title}")):
             return [({r for r, _ in positions}, {c for _, c in positions})]
 
@@ -625,13 +629,15 @@ def _dimension_hidden(item, attribute):
     return size == 0
 
 
-def _check_merges(item, occupied, merged):
+def _check_merges(item, occupied, merged, owners):
     # The editable reader discards all but the anchor when binding a merge.
     # Its full area is charged by the worksheet preflight before this pass.
     region = CellRange(item.get("ref"))
     anchor = region.min_row, region.min_col
     for position in region.cells:
-        if position in merged or (position != anchor and position in occupied):
+        if position in merged or (
+            position != anchor and (position in occupied or position in owners)
+        ):
             raise ValueError("ambiguous merged cells")
         merged[position] = anchor
 
@@ -769,6 +775,7 @@ class OrderMarkers(NativeMarkers):
         result = OrderSheet()
         styles = SheetStyles(self)
         tables = self.tables[sheet.title]
+        owners = self.formula_owners[sheet.title]
         occupied, overrides, merged = set(), {}, {}
         links = []
         explicit_widths = set()
@@ -828,7 +835,7 @@ class OrderMarkers(NativeMarkers):
                         hide_zeros=hide_zeros,
                     )
                 elif item.tag == _NS + "mergeCell":
-                    _check_merges(item, occupied, merged)
+                    _check_merges(item, occupied, merged, owners)
                 elif item.tag == _NS + "hyperlinks":
                     for link in item:
                         if not isinstance(link.tag, str):
@@ -855,7 +862,7 @@ class OrderMarkers(NativeMarkers):
         result.uncached_links = {
             pos: kind for pos, kind in result.uncached_links.items() if pos in linked
         }
-        grids = result.source_grids(sheet.title, occupied, linked, merged)
+        grids = result.source_grids(sheet.title, occupied, linked, merged, owners)
         # Independently bound the actual cross product across worksheets.
         # A narrow link range can create many rows under wide headers.
         self._positions += sum(len(rs) * len(cs) for rs, cs in grids)

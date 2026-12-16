@@ -184,6 +184,10 @@ reading gets no further renaming. A mismatch returns HTTP 409
 `IDENTITY_CONFLICT` and preserves the prior generation and approval.
 The existing transactional triggers still arbitrate every document
 and evidence registration. No historical rows are changed.
+Moving a trailing table out of the current scope is not a
+permitted display correction. A conflict on such evidence still
+refuses a replacement with the same bytes. Correct the source
+layout under a new digest. Do not remove the old registration.
 Stop older API and worker processes together during an offline
 upgrade. A read-only preflight cannot reserve an identity against
 a competing version of the software.

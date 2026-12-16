@@ -43,7 +43,7 @@ row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
 the canonical SHA-256 of the reviewed Mica registry,
-workbook package policy and value parser (`xlsx-package-v21/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v22/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -55,7 +55,7 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v21 checks that the workbook, sheets, styles, theme, tables and shared strings
+Package v22 checks that the workbook, sheets, styles, theme, tables and shared strings
 used by the reader agree with the file's declarations and relationships.
 Each worksheet has one grid. A disagreement returns 422 on order intake
 and leaves the generation unchanged. The same applies when a title
@@ -69,7 +69,21 @@ that cannot survive scalar conversion blocks intake, including
 a cached number. In an array or data table the formula anchor may
 be in another cell. A Boolean output with an empty cached result
 can now enter the order preview. It still requires review and
-blocks signing. Do not substitute false or the text of a link.
+blocks signing. Do not substitute false or the text of a link. A merge
+that would discard an output returns HTTP 422 `INVALID_DOCUMENT`.
+An empty row of outputs remains visible in the review.
+
+Keep a single table per order worksheet. An empty link between
+tables or beside a caption cannot attach a later table to the
+first. Extra spaces, wrapping and changed case do not make the
+second set of headers safe to use. A later signatory remains unresolved and
+cannot supply current evidence. The first approval of an affected
+old draft returns HTTP 409 `WORKBOOK_POLICY_CHANGED`. A previously
+signed receipt can still be replayed. Check any such approval
+against the source before reuse. Correct the original layout and
+submit all roles with `replace_all=true` and a new key. Submitting
+the unchanged old layout can return HTTP 409 `IDENTITY_CONFLICT`
+when the previous evidence belongs to a different table.
 
 A supported ordinary order can retain a value
 obscured by a color scale, data bar or partial date format in a

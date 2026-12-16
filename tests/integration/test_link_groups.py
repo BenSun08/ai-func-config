@@ -9,8 +9,8 @@ from openpyxl.worksheet._reader import WorksheetReader
 
 from busconfig.domain.contracts import ArchiveLimits, ValueState
 from busconfig.ingest.file_guard import ArchiveGuardError
-from busconfig.ingest.xlsx_parser import check_worksheet_work
-from busconfig.orders.native import inspect_order_sources
+from busconfig.ingest.xlsx_parser import check_stored_workbook, check_worksheet_work, parse_xlsx
+from busconfig.orders.native import inspect_order_sources, mica_layout
 from tests.integration.test_native_formulas import _write_cell
 from tests.integration.test_native_grid import _format, _preview
 from tests.integration.test_native_order_markers import NS, _cell, _edit, _stored
@@ -18,7 +18,7 @@ from tests.integration.test_native_profiles import LOGIC, workbook
 from tests.integration.test_native_profiles_http import scoped_trial
 from tests.integration.test_native_strings import _link
 from tests.integration.test_scope_anchors import _repin
-from tests.integration.test_xlsx_parser import assertions_by_cell
+from tests.integration.test_xlsx_parser import assertions_by_cell, parse
 
 
 def _reject(doc, release):
@@ -306,3 +306,237 @@ def test_a_missing_shared_string_index_is_not_a_boolean_cache(tmp_path, mode, li
     for strict in (True, False):
         with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
             _stored(path, require_visible=strict)
+
+
+@pytest.mark.parametrize("mode,linked", [("array", False), ("dataTable", True)])
+@pytest.mark.parametrize("raw", ["", None, "0"])
+def test_merge_cannot_replace_formula_output_with_an_empty_follower(
+    tmp_path, release, mode, linked, raw
+):
+    _, doc = _boolean_follower(tmp_path, mode, linked, raw)
+    path = Path(doc.original_path)
+    with _edit(path, path) as (sheet, _):
+        group = sheet.find(NS + "mergeCells")
+        etree.SubElement(group, NS + "mergeCell", ref="C4:D4")
+        group.set("count", str(len(group)))
+    original = path.read_bytes()
+    updated = _repin(doc)
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        _preview(updated)
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        inspect_order_sources((updated,), release)
+    for strict in (True, False):
+        with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+            _stored(path, require_visible=strict)
+    assert path.read_bytes() == original
+
+
+def _vertical(tmp_path, mode="array", raw="", *, end=5, explicit=True, hidden=False):
+    docs = scoped_trial(tmp_path)
+    path = Path(docs[1].original_path)
+    with _edit(path, path) as (sheet, _):
+        expression = "1-1" if mode == "array" else None
+        _write_cell(sheet, "D4", "0", expression=expression, t=mode, ref=f"D4:D{end}", kind="b")
+        if explicit or hidden:
+            row = etree.SubElement(sheet.find(NS + "sheetData"), NS + "row", r=str(end))
+            if hidden:
+                row.set("hidden", "1")
+            if explicit:
+                etree.SubElement(row, NS + "c", r=f"D{end}")
+                _write_cell(sheet, f"D{end}", raw, kind="b")
+    docs[1] = _repin(docs[1])
+    return docs
+
+
+@pytest.mark.parametrize("mode", ["array", "dataTable"])
+@pytest.mark.parametrize("raw,explicit", [("", True), (None, True), ("0", True), (None, False)])
+def test_owned_output_defines_a_row_even_without_a_cached_value(tmp_path, mode, raw, explicit):
+    _, doc = _vertical(tmp_path, mode, raw, explicit=explicit)
+    path = Path(doc.original_path)
+    before = path.read_bytes()
+    result = _preview(doc)
+    for strict in (False, True):
+        _stored(path, require_visible=strict)
+    assert path.read_bytes() == before
+    assert not result.completeness.complete
+    [block] = [b for b in result.source_blocks if b.locator.cells == ("D5",)]
+    assert block.effective_status == "UNRESOLVED"
+    assert block.formatting["formula_cell"] == "D4"
+    assert block.formatting["cached_data_type"] == ("b" if explicit else "n")
+    assert block.formatting["cached_value"] is (False if raw == "0" else None)
+    code = "FORMULA_CACHE_UNVERIFIED" if raw == "0" else "FORMULA_CACHE_MISSING"
+    assert any(
+        i.code == code and i.evidence_ids == (block.block_id,) and i.severity == "BLOCKING"
+        for i in result.issues
+    )
+    assertion = assertions_by_cell(result)["D5"]
+    assert assertion.value_state == ValueState.MISSING and assertion.value is None
+    assert assertion.source_block_ids == (block.block_id,)
+
+
+def test_hidden_output_without_a_cache_still_requires_visibility_review(tmp_path):
+    _, doc = _vertical(tmp_path, explicit=False, hidden=True)
+    path = Path(doc.original_path)
+    _stored(path, require_visible=False)
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        _stored(path)
+    result = _preview(doc)
+    [block] = [b for b in result.source_blocks if b.locator.cells == ("D5",)]
+    assert block.formatting["row_hidden"] and block.effective_status == "UNRESOLVED"
+    assert "D5" not in assertions_by_cell(result)
+
+
+def test_formula_output_grid_is_charged_before_expanding_blank_rows(tmp_path):
+    _, doc = _vertical(tmp_path, explicit=False, end=100)
+    data = Path(doc.original_path).read_bytes()
+    limits = ArchiveLimits(max_worksheet_cells=350)
+    # The physical XML and thin formula range fit before expanding the table.
+    check_worksheet_work(data, limits, order=True)
+    with pytest.raises(ArchiveGuardError, match="XLSX_WORKSHEET_LIMIT"):
+        parse_xlsx(doc, mica_layout(doc.role, doc.layout_profile), limits=limits)
+    for strict in (True, False):
+        with pytest.raises(ArchiveGuardError, match="XLSX_WORKSHEET_LIMIT"):
+            check_stored_workbook(data, limits, require_visible=strict)
+
+
+@pytest.mark.parametrize(
+    "interruption", ["array", "dataTable", "link", "linked-caption", "empty", "slash", "spaces"]
+)
+def test_empty_output_cannot_attach_a_historical_table_to_the_current_scope(tmp_path, interruption):
+    path = tmp_path / "next.xlsx"
+    with _edit(path) as (sheet, _):
+        rows = sheet.find(NS + "sheetData")
+        for r, text in [(8, "HISTORICAL_REFERENCE"), (9, "Older title"), (10, "prior endpoint")]:
+            row = etree.SubElement(rows, NS + "row", r=str(r))
+            cell = etree.SubElement(row, NS + "c", r=f"B{r}", t="inlineStr")
+            etree.SubElement(etree.SubElement(cell, NS + "is"), NS + "t").text = text
+        if interruption in ("slash", "spaces"):
+            row = etree.Element(NS + "row", r="7")
+            rows.find(f"{NS}row[@r='8']").addprevious(row)
+            cell = etree.SubElement(row, NS + "c", r="D7", t="inlineStr")
+            etree.SubElement(etree.SubElement(cell, NS + "is"), NS + "t").text = (
+                " / " if interruption == "slash" else "  "
+            )
+        elif interruption in ("array", "dataTable"):
+            expression = "1-1" if interruption == "array" else None
+            _write_cell(sheet, "D6", "0", expression=expression, t=interruption, ref="D6:D8")
+        elif interruption in ("link", "linked-caption"):
+            _link(sheet, "D7" if interruption == "link" else "D8", "pins!B6")
+
+    result = parse(path, "pins")
+    assert not result.completeness.complete
+    [prior] = [b for b in result.source_blocks if b.locator.cells == ("B10",)]
+    assert prior.effective_status == "UNRESOLVED"
+    assert prior.formatting["statement_scope"] is None
+    assert "B10" not in assertions_by_cell(result)
+    assert assertions_by_cell(result)["B6"].value == "DIAL-A"
+    profile = mica_layout("pins")
+    check_stored_workbook(
+        path.read_bytes(), ArchiveLimits(), require_visible=False, profile=profile
+    )
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        check_stored_workbook(path.read_bytes(), ArchiveLimits(), profile=profile)
+
+
+@pytest.mark.parametrize("value,kind", [("0", "b"), ("0", "n")])
+def test_false_and_zero_can_separate_ordinary_scope_words_from_a_new_band(tmp_path, value, kind):
+    path = tmp_path / "ordinary.xlsx"
+    with _edit(path) as (sheet, _):
+        rows = sheet.find(NS + "sheetData")
+        row = etree.SubElement(rows, NS + "row", r="7")
+        etree.SubElement(row, NS + "c", r="D7")
+        _write_cell(sheet, "D7", value, kind=kind)
+        row = etree.SubElement(rows, NS + "row", r="8")
+        cell = etree.SubElement(row, NS + "c", r="B8", t="inlineStr")
+        etree.SubElement(etree.SubElement(cell, NS + "is"), NS + "t").text = "HISTORICAL_REFERENCE"
+    result = parse(path, "pins")
+    assert result.completeness.complete
+    actual = assertions_by_cell(result)["D7"].value
+    assert (actual is False) if kind == "b" else (type(actual) is int and actual == 0)
+    assert assertions_by_cell(result)["B8"].statement_scope == "CURRENT_ORDER"
+    check_stored_workbook(path.read_bytes(), ArchiveLimits(), profile=mica_layout("pins"))
+
+
+@pytest.mark.parametrize(
+    ("caption", "header"),
+    [
+        (" HISTORICAL_REFERENCE", "Other"),
+        ("HISTORICAL_REFERENCE\n", "Other"),
+        ("\u3000PLANNED_USE\u3000", "Future"),
+        ("historical_reference", "Earlier"),
+        ("Prior table", " Prior order connection "),
+        ("Prior table", "Prior order\nconnection"),
+    ],
+)
+def test_presentation_whitespace_cannot_hide_a_second_table(tmp_path, caption, header):
+    path = tmp_path / "next.xlsx"
+    with _edit(path) as (sheet, _):
+        rows = sheet.find(NS + "sheetData")
+        for number, value in [(8, caption), (9, header), (10, "past")]:
+            row = etree.SubElement(rows, NS + "row", r=str(number))
+            cell = etree.SubElement(row, NS + "c", r=f"B{number}", t="inlineStr")
+            etree.SubElement(etree.SubElement(cell, NS + "is"), NS + "t").text = value
+    result = parse(path, "pins")
+    blocks = {b.locator.cells[0]: b for b in result.source_blocks}
+    assert not result.completeness.complete
+    assert blocks["B8"].raw_text == caption
+    assert blocks["B9"].raw_text == header
+    assert blocks["B10"].effective_status == "UNRESOLVED"
+    assert "B10" not in assertions_by_cell(result)
+    assert assertions_by_cell(result)["B6"].value == "DIAL-A"
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        check_stored_workbook(path.read_bytes(), ArchiveLimits(), profile=mica_layout("pins"))
+
+
+@pytest.mark.parametrize("caption", ["HISTORICAL_REFERENCE", "HISTORICAL_REFERENCE "])
+def test_link_only_gap_is_rechecked_before_the_first_signature(
+    site, release, tmp_path, monkeypatch, caption
+):
+    from busconfig.ingest import xlsx_parser
+    from tests.http_cases import create
+    from tests.integration.test_export_api import export_request
+    from tests.integration.test_visibility_upgrade import _run, _upload
+
+    docs = scoped_trial(tmp_path)
+    path = Path(docs[0].original_path)
+    with _edit(path, path) as (sheet, _):
+        rows = sheet.find(NS + "sheetData")
+        for r, text in [(9, caption), (10, "Another signature"), (11, "prior desk")]:
+            row = etree.SubElement(rows, NS + "row", r=str(r))
+            cell = etree.SubElement(row, NS + "c", r=f"D{r}", t="inlineStr")
+            etree.SubElement(etree.SubElement(cell, NS + "is"), NS + "t").text = text
+        _link(sheet, "C8", "trim!A4")
+    docs[0] = _repin(docs[0])
+    result = _preview(docs[0])
+    assert not result.completeness.complete
+    assert "D11" not in assertions_by_cell(result)
+    check_stored_workbook(
+        path.read_bytes(), ArchiveLimits(), require_visible=False, profile=mica_layout("trim")
+    )
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        check_stored_workbook(path.read_bytes(), ArchiveLimits(), profile=mica_layout("trim"))
+
+    # Simulate only the previous decision about where this one table ended.
+    # Keep the actual documents, PostgreSQL registry and application paths.
+    repo = site.runner.repo
+    repo.install(release)
+    create(site, release.snapshot_id)
+    with monkeypatch.context() as earlier:
+
+        def original(sheet, rows, header_row, profile):
+            return sorted(r for r in rows if r > header_row), []
+
+        earlier.setattr(xlsx_parser, "_table_rows", original)
+        _upload(site, docs, "load")
+        prior = _run(site, release, 1)
+        assert prior["can_approve"]
+    rid = prior["decision_revision_id"]
+    url = "/decisions/" + rid
+    view = site.get(url)
+    assert view["source_problem"] == "WORKBOOK_POLICY_CHANGED" and not view["can_approve"]
+    command = export_request(prior)
+    del command["kind"], command["scope"]
+    command["reason"] = "Check the old draft before signature"
+    assert site.post(url + "/approvals", "first", command, 409)["code"] == "WORKBOOK_POLICY_CHANGED"
+    assert repo.current_approval("TRIAL") is None
+    assert site.get("/orders/TRIAL/imports/IN-1")["complete"]

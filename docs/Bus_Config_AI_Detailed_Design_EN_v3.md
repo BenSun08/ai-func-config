@@ -284,7 +284,14 @@ formula result retains its declared cache type, including on a
 linked follower. For an array or data table, verify that the
 anchor covers the coordinate before treating an empty result
 element as a missing cache. A type correction cannot authorize
-a value or a new assertion.
+a value or a new assertion. A declared output belongs to the bounded
+grid even if only its anchor is present. Do not accept a merge
+that would replace an output with a merged follower. Distinguish
+grid membership from table continuity. A blank or link alone
+does not join a later scope band to the first table. Recheck
+this boundary before allowing a first signature. Compare possible later
+captions and field names across changes in whitespace and case.
+Map a scope and field only on exact text.
 
 ### 6.2 Pin-definition source
 

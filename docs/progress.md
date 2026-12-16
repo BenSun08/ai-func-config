@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Resolve W59–61 and review RK05–06 independently before joint review. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Recheck W59–62 and resolve RK07 before joint review. |
 | M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R3–6 and M0-TEST-01 confirmed. Resolve M0-02R7–8 before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
@@ -7124,6 +7124,338 @@ tree, without freezing T15.
 
 Next, submit RK05–06 for independent review, finish W59–61
 and M0-02R7–8 and review the combined branch before integration.
+
+### EG-06 W59–62 · Range outputs and table boundaries
+
+2026-12-16. I reproduced the
+[reviewer's two v21 findings](reviews/findings.md#eg-06--range-outputs-and-a-linked-separator-at-8e74525)
+in an isolated export of 8e74525 before integrating anything.
+I used these separate checks during development.
+
+```sh
+set -eo pipefail
+cd $work/eg06-output-grid
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short test_v21_outputs.py -s
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py -k 'merge_cannot_replace or owned_output_defines or hidden_output_without or formula_output_grid'
+```
+
+Five of eight independent examples failed in 9.57 s. The
+first repository run showed 14 failures in 9.64 s. Two test
+expectations incorrectly assumed a compact preflight decided
+the merge or workload outcome. After separating those checks,
+12 failed and four passed in 12.83 s. I included owned output
+positions in both grid accounting and extraction and prevented
+a merge from dropping any of them. The corrected group passed
+16 tests in 13.93 s, and the output and previous cache probes
+passed 24 in 12.46 s.
+
+While checking the second table after an empty output, I found
+that a blank link had already been able to bridge the same
+gap. I checked that case on a separate, unchanged v21 service
+with real PostgreSQL before changing the approval path.
+
+```sh
+set -eo pipefail
+cd $work/eg06-blank-link-previous
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short test_prior_link.py -s
+set -eo pipefail
+cd $work/eg06-output-grid
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+"$p" -PBu $work/eg06-policy-scope/run22.py $work/eg06-policy-scope/before-check
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_xlsx_parser.py -k 'cannot_attach_a_historical or scope_word_in_data or second_table_cannot'
+```
+
+In 24.90 s one test failed after the old service actually
+approved a revision that treated D11 as a current signatory
+with the text `historical desk`. The receipt digest was
+`82f5f9aa6351aafd49ff9d8e602fa4b995f4830d993af63466fe8c43a8af9ed8`.
+The first separate-process v21 to v22 rehearsal exited 1
+because an unsigned old revision still received its first
+approval after upgrade (digest
+`c9fab8fe3549752a44c2c3d390c21542f5c72fdb39729511bedd456cdfbf03e6`).
+Four of eight boundary tests failed in 9.62 s. All eight then
+passed in 7.30 s. Two more cases with whitespace or a slash
+failed alongside eight passes in 7.38 s. I separated positions
+from actual content and used the same scope check on stored
+originals before the first approval. This is a local synthetic
+service. No real user or signature was involved.
+
+```sh
+set -eo pipefail
+cd $work/eg06-protected-band
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+"$p" -B -m ruff check --no-cache src/busconfig/ingest/xlsx_native.py src/busconfig/ingest/xlsx_parser.py \
+  tests/integration/test_link_groups.py \
+  tests/integration/test_native_order_policy.py src/busconfig/orders/native.py src/busconfig/workflow/stages.py
+"$p" -B -m ruff format --check --no-cache src/busconfig/ingest/xlsx_native.py src/busconfig/ingest/xlsx_parser.py \
+  tests/integration/test_link_groups.py \
+  tests/integration/test_native_order_policy.py src/busconfig/orders/native.py src/busconfig/workflow/stages.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_xlsx_parser.py -k 'cannot_attach_a_historical or scope_word_in_data or second_table_cannot' || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py -k 'merge_cannot_replace or owned_output_defines or hidden_output_without or formula_output_grid' || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short test_v21_outputs.py test_empty_follower.py -s || exit $?
+printf '%s\n' 'Verified formula grid focus'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_xlsx_parser.py -k 'cannot_attach_a_historical or scope_word_in_data or second_table_cannot or false_and_zero_can or link_only_gap_is' || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short test_prior_link.py test_v21_controls.py test_v21_lifecycle.py -s || exit $?
+"$p" -PBu $work/eg06-policy-scope/run22.py $work/eg06-policy-scope/approved-check
+```
+
+Ruff and formatting passed. The groups passed 10, 16 and 24
+in 8.97, 12.46 and 10.93 s. The expanded group passed 13 in
+29.58 s and the private PostgreSQL checks passed eight in
+143.26 s. A merge returned HTTP 422 before registration. The
+vertical formula kept 14 blocks, including D5, with 22 problems
+and no selection in the exported draft. An unlinked missing
+output did not become a default. The linked gap left D11
+unresolved. A literal false and numeric zero each remained
+valid data.
+
+The second two-process rehearsal created three new v21 records.
+Two initial signatures under v22 were refused with
+`WORKBOOK_POLICY_CHANGED`. The one previous approval and its
+v5 receipt were available, digest
+`854cc645ce39ceb6b4aa4f6fd9e4bd932941d12b98bd93cbe05073f042bf65b0`.
+For each, a conflicting rereading of the same bytes failed
+with `IDENTITY_CONFLICT` and preserved the original. All three
+corrected submissions reached generation two, selected only
+LEVEL-A.1 and received approval. The earlier signed download
+remained byte-identical and historical.
+
+```sh
+set -eo pipefail
+cd $work/eg06-protected-band
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+"$p" -PBu ../eg06-v20-proof/run22.py ../eg06-v20-proof/lifecycle-22
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_normal_style.py || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_tables.py \
+  tests/integration/test_native_precision.py \
+  tests/integration/test_native_format.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_native_profiles_http.py || exit $?
+"$p" -B -m scripts.check_artifacts || exit $?
+printf "%s\n" "v22 native regression complete"
+```
+
+The v19 to v22 rehearsal covered four records, including the
+old typed cache control. It retained the original signed
+v4 download with digest
+`0e60254a3ab7ff093b2df5cd181f937b086ce96215664b47399eff8c6b9e95cf`.
+All four reached generation two with old evidence intact.
+The two regression groups passed 640 in 242.32 s and 265 in
+1,150.08 s. All 15 warnings were the expected openpyxl
+conditional formatting messages. Artifact replay passed.
+
+I applied only the six tested files to 8e207a7, compared
+each before review and ran the following on the branch.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_indexed_colors.py::test_extended_title_rechecked_before_first_signature tests/integration/test_indexed_colors.py::test_title_grid_can_extend_beyond_data_columns tests/integration/test_native_grid.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_condition_citations.py \
+  tests/browser/test_workbook_policy_ui.py::test_old_knowledge_shows_review_and_recovery tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'W59 through W61 integrated checks completed'
+```
+
+This first pass had 153 tests in 322.80 s and 131 in
+422.61 s. Ruff, formatting and artifact checks passed.
+
+The combined offline preflight 39 used two builds with
+`uv build --offline --wheel`, a binary comparison and isolated
+installation with uv. Wheel SHA-256
+`956d3dc884a749355d51318b7d19c5c36a9650946974b681d7e54217d8c39eb3`.
+The 335-file transfer digest was
+`400065f5d7b79e46972b20c9e8ab758ecdfb08582b5c8c06d38c6e9a400fbd35`. On
+macOS and isolated Linux I ran
+`python -IB inspect39.py w43-new ai_func_config-0.1.0-py3-none-any.whl`.
+The installed package had 151 files. The 280 projections and
+560 readbacks matched the expected outcomes, alongside 19
+new native checks and 38 stored checks per platform. All four
+rule citation controls passed without rerunning rules. The
+two platforms agreed on the knowledge artifacts and E01. This
+was a private preflight of combined changes. The actual T15
+registration remains pending.
+
+### EG-06 W62 · Recheck visible boundaries on the original
+
+Before committing v22 I varied the presentation of the second
+caption. A probe outside the archive first failed to import
+the intended test package (11.44 s). I created a fresh copy of
+8e207a7 and the six files under test and checked both imports.
+No result from the failed collection was counted. I also ran
+the separate RK07 probe on this same temporary copy.
+
+```sh
+set -eo pipefail
+cd $work/eg06-scope-separator/copy
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+
+"$p" -BP -c 'from pathlib import Path; import tests; assert Path(tests.__file__).resolve().is_relative_to(Path.cwd())'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short test_scope_separators.py \
+  tests/integration/supplement_review.py -s
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_condition_citations.py -k 'presentation_whitespace or link_only_gap_is or missing_fact_in_summary'
+```
+
+The first run had six failures and two passes in 118.40 s.
+Four different padded or wrapped scope values still yielded
+a current assertion. A new HTTP approval actually succeeded
+with a space after the caption (validation digest
+`4755b3b0278548e7b765b91321d798208cac5f90f273b9a2eb76590b318ee8fd`).
+The sixth failure was RK07. The second run had nine failures
+and one pass in 53.80 s. Seven failures covered the later table
+and two covered the altered workbook. The unpadded gap control
+already worked.
+
+I changed the comparison only for identifying an unsupported
+trailing table. I retained the original captions and the exact
+requirement for a mapping. v22 was still a private candidate,
+so this refinement and W59–61 share one version. I tested both
+repairs together in the isolated copy, with separate tests
+on each feature branch revision.
+
+```sh
+set -eo pipefail
+cd $work/eg06-scope-separator/copy
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+
+"$p" -B -m ruff check --no-cache src/busconfig/ingest/xlsx_parser.py \
+  tests/integration/test_link_groups.py src/busconfig/export/integrity.py src/busconfig/export/workbook.py \
+  tests/integration/test_condition_citations.py
+"$p" -B -m ruff format --check --no-cache src/busconfig/ingest/xlsx_parser.py \
+  tests/integration/test_link_groups.py src/busconfig/export/integrity.py src/busconfig/export/workbook.py \
+  tests/integration/test_condition_citations.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_condition_citations.py -k 'presentation_whitespace or link_only_gap_is or missing_fact_in_summary' || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short test_scope_separators.py \
+  tests/integration/supplement_review.py -s || exit $?
+"$p" -PBu $work/eg06-scope-separator/upgrade/run22.py $work/eg06-scope-separator/upgrade/new-check
+echo 'Scope and missing projection corrections passed'
+```
+
+The ten repository checks passed in 63.46 s. The two private
+modules passed eight in 81.61 s. The new native service did
+not allow approval. In separate v21 and v22 processes, two
+unsigned revisions with padded captions were refused before
+their first signature. This included a planned table. All
+three changed readings conflicted with existing evidence
+identities. Corrected files reached generation two and the
+signed v5 download stayed intact, digest
+`25f460eb7ceaf80e280a8727d827674ddaa8b0dbd484d3e24c59a3177787ad2c`.
+
+I used `"$p" -BP -` with openpyxl and the real M32-r1
+synthetic logic file in a separate directory. Eight variants
+of the first scope and header left B8 unresolved and preserved
+the literal caption. All six ordinary body controls retained
+their exact text, statements and following line, including
+an adjacent scope word. Strict replay accepted those controls.
+
+```sh
+set -eo pipefail
+cd $work/eg06-scope-separator/copy
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_normal_style.py || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_profiles_http.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_native_tables.py \
+  tests/integration/test_visibility_upgrade.py || exit $?
+"$p" -B -m scripts.check_artifacts || exit $?
+echo 'Scope presentation checks complete'
+```
+
+The original parsing group had 647 passed in 260.50 s with 1 warning.
+The related intake group had 138 passed in 965.84 s with 2 warnings.
+Artifact replay passed.
+
+I compared the branch with the six ingestion changes, then ran
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_indexed_colors.py::test_extended_title_rechecked_before_first_signature tests/integration/test_indexed_colors.py::test_title_grid_can_extend_beyond_data_columns tests/integration/test_native_grid.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_xlsx_parser.py::test_second_table_cannot_inherit_first_tables_scopes tests/integration/test_xlsx_parser.py::test_scope_word_in_data_does_not_start_a_header_band tests/integration/test_xlsx_parser.py::test_archived_section_without_scope_token_stays_unresolved tests/browser/test_workbook_policy_ui.py::test_old_knowledge_shows_review_and_recovery tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'W59 through W62 integrated checks completed'
+```
+
+The two groups passed, 160 in 342.04 s and 120 in 96.14 s.
+Ruff, formatting, diff checks and artifact replay passed.
+
+For preflight 40 I repeated the offline wheel build and cmp on
+the cumulative code. The two copies had the same digest
+`4021d55e37feec8ed098ec8309faa91f78f65787c8c3b4c6d0e2ae135d0dbe64`. On
+macOS and offline Linux I ran
+`python -IB inspect40.py w43-new ai_func_config-0.1.0-py3-none-any.whl`.
+I verified the 347-file Linux transfer digest
+`7ddb9f9cdc3a0315699f2646bdc05af0ff1f957b5aab302eb30e02eab292789f`.
+Each environment passed the previous installed checks together
+with the expanded 31 raw readings and 62 stored checks. E01
+and the knowledge artifacts agreed. This included the two
+M0 files and the separate RK07 diagnostic change. It did
+not acquire validation or held-out observations.
+
+Next, independently review W59–62 and finish M0-02R7–8 and RK07.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

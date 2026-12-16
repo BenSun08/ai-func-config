@@ -547,6 +547,19 @@ that a different display change cannot mask a replaced, added
 or missing claim on a cache corrected for type alone. Check that
 a missing shared-string index still blocks the file.
 
+For W59–62 overlap a merge with a range formula. Keep empty
+outputs in a vertical range and charge the full grid before
+visiting them. Verify hidden and absent followers and the
+link-free Boolean cache in the database and exported draft.
+Put a blank link between two tables and then beside the second
+caption. The trailing signatory must have no current assertion.
+Repeat with slash, whitespace and empty formula results. Check
+the actual upgrade from a pending and a signed reading, including
+signature refusal, exact replay, identity collision and a clean
+replacement. Keep real false and zero distinct.
+Repeat with padded and wrapped captions or field names.
+Verify that no new field mapping is authorized.
+
 Check the fixed-pool prerequisite separately (EG-01 Q01, T09/T15).
 Replay a pending negative opposed by a required participant under
 both native profiles. Require zero visits and retain the control

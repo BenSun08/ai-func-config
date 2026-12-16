@@ -45,7 +45,7 @@ from busconfig.ingest.xlsx_tables import TABLE_REVIEW
 _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # Version admission and evidence checks independently of the scalar reader.
-PACKAGE_VERSION = "xlsx-package-v21"
+PACKAGE_VERSION = "xlsx-package-v22"
 
 _NS = f"{{{SHEET_MAIN_NS}}}"
 _RANGE_GROUPS = {_NS + "mergeCells": _NS + "mergeCell", _NS + "hyperlinks": _NS + "hyperlink"}
@@ -108,14 +108,34 @@ def _order_sheets(data, limits, *, dense_rows=False, require_visible=False):
 
 
 def check_stored_workbook(
-    data: bytes, limits: ArchiveLimits, *, require_visible: bool = True
+    data: bytes,
+    limits: ArchiveLimits,
+    *,
+    require_visible: bool = True,
+    profile: LayoutProfile | None = None,
 ) -> None:
     """Recheck digest-verified, archive-guarded order bytes under the current package policy.
 
     Only a reviewable draft may retain obscured evidence. No caller may accept
     competing native coordinates or values, including an already stored workbook.
     """
-    _order_sheets(data, limits, dense_rows=True, require_visible=require_visible)
+    markers, owners = _order_sheets(data, limits, dense_rows=True, require_visible=require_visible)
+    if not require_visible or profile is None:
+        return
+    # Older receipts could include a second scope after a linked blank.
+    # A new signature must pass today's boundary check on the original,
+    # even when the recorded report considered it complete.
+    with (
+        _decode_errors(limits),
+        closing(load_workbook(BytesIO(data), keep_links=False, rich_text=True)) as book,
+    ):
+        sheet = book[profile.sheet]
+        _restore_link_blanks(sheet, markers[sheet.title])
+        rows = _source_rows(sheet, profile, owners[sheet.title])
+        if rows:
+            _, trailing = _table_rows(sheet, rows, min(rows) + 1, profile)
+            if trailing:
+                raise ValueError("unexpected scope band")
 
 
 def check_worksheet_work(
@@ -339,31 +359,62 @@ def _raw_text(cell):
     return str(value)
 
 
-def _table_rows(sheet, rows, header_row, profile, extracted):
+def _source_rows(sheet, profile, owners):
+    # iter_rows() materializes the bounding rectangle, including distant, unauthored cells.
+    # Index the native cells once before requesting blank cells in profiled rows.
+    rows = defaultdict(set)
+    for cell in sheet._cells.values():
+        if cell.row > profile.preamble_rows and (cell.value is not None or cell.hyperlink):
+            rows[cell.row].add(cell.column)
+    # Match the bounded native grid, including unlinked outputs with no
+    # cached value. Ordinary styled blanks still do not define fields.
+    for row, column in owners:
+        if row > profile.preamble_rows:
+            rows[row].add(column)
+    return rows
+
+
+def _boundary_label(text):
+    # Presentation differences can hide a second table. This comparison
+    # can only stop extraction. Header mapping still requires exact text.
+    return " ".join(text.split()).casefold()
+
+
+def _table_rows(sheet, rows, header_row, profile):
     """Stop at a second scope band. The profile describes exactly one table."""
     data_rows = sorted(row for row in rows if row > header_row)
-    scopes = get_args(StatementScope)
-    labels = {name for names in profile.required_headers.values() for name in names}
+    scopes = {_boundary_label(s) for s in get_args(StatementScope)}
+    labels = {
+        _boundary_label(name) for names in profile.required_headers.values() for name in names
+    }
+    # Grid positions retain evidence. Only authored content can join
+    # adjacent records or disprove a row of scope or header labels.
+    content_rows = {header_row}
     for index, row in enumerate(data_rows):
-        values = [sheet.cell(row, col).value for col in rows[row]]
+        # A slash is a Mica blank. The text of false and zero remains content.
+        values = [
+            value
+            for col in rows[row]
+            if (value := _boundary_label(_raw_text(sheet.cell(row, col)))) not in ("", "/")
+        ]
+        if not values:
+            continue
+        content_rows.add(row)
         scope_present = any(value in scopes for value in values)
         separate_band = all(value in scopes for value in values) and (
-            row - 1 not in rows or len(values) > 1
+            row - 1 not in content_rows or len(values) > 1
         )
         known_header = any(
-            _raw_text(sheet.cell(row + 1, col)) in labels for col in rows.get(row + 1, ())
+            _boundary_label(_raw_text(sheet.cell(row + 1, col))) in labels
+            for col in rows.get(row + 1, ())
         )
-        repeated_headers = all(isinstance(value, str) and value in labels for value in values)
+        repeated_headers = all(value in labels for value in values)
         if repeated_headers or (scope_present and (separate_band or known_header)):
             start_index = index
             if repeated_headers and index > 0 and data_rows[index - 1] == row - 1:
                 preceding = data_rows[index - 1]
-                if preceding - 1 not in rows:
+                if preceding - 1 not in content_rows:
                     start_index -= 1
-            remainder = set.union(*(rows[r] for r in data_rows[start_index:]))
-            start = sheet.cell(data_rows[start_index], min(remainder)).coordinate
-            end = sheet.cell(data_rows[-1], max(remainder)).coordinate
-            extracted.unsupported_region(f"{sheet.title}!{start}:{end}", "unexpected scope band")
             return data_rows[:start_index], data_rows[start_index:]
     return data_rows, []
 
@@ -579,18 +630,18 @@ def _assert_row(source, sheet_name, row, observations, profile):
 def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, owners):
     for address in markers.table_regions:
         extracted.unsupported_region(f"{sheet.title}!{address}", TABLE_REVIEW)
-    # iter_rows() materializes the bounding rectangle, including distant, unauthored cells.
-    # Index the native cells once before requesting blank cells in profiled rows.
-    rows = defaultdict(set)
-    for cell in sheet._cells.values():
-        if cell.row > profile.preamble_rows and (cell.value is not None or cell.hyperlink):
-            rows[cell.row].add(cell.column)
+    rows = _source_rows(sheet, profile, owners)
     if not rows:
         extracted.unsupported_region(sheet.title, "missing scope band and field headers")
         return
     band_row = min(rows)
     header_row = band_row + 1
-    data_rows, unresolved_rows = _table_rows(sheet, rows, header_row, profile, extracted)
+    data_rows, unresolved_rows = _table_rows(sheet, rows, header_row, profile)
+    if unresolved_rows:
+        remainder = set.union(*(rows[r] for r in unresolved_rows))
+        start = sheet.cell(unresolved_rows[0], min(remainder)).coordinate
+        end = sheet.cell(unresolved_rows[-1], max(remainder)).coordinate
+        extracted.unsupported_region(f"{sheet.title}!{start}:{end}", "unexpected scope band")
     band_columns = rows[band_row].difference(markers.scope_extensions)
     columns = sorted(set.union(band_columns, rows[header_row], *(rows[r] for r in data_rows)))
     if len(data_rows) * len(columns) > limits.max_worksheet_cells:
