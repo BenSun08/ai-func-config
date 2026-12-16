@@ -197,3 +197,119 @@ def test_offered_switch_correction_closes_the_gap_through_approval(
     assert approve_request(site, result)["validation_hash"] == result["validation_hash"]
     assert site.get("/orders/TRIAL/imports/IN-1") == preview
     assert site.get(path)["validation_hash"] == parent["validation_hash"]
+
+
+def test_matching_exclusion_survives_correction_of_an_unrelated_field(tmp_path, site):
+    release = switch_release(tmp_path)
+    docs = [scoped_trial(tmp_path)[0], _missing(tmp_path, "Mechanism")]
+    _, _, parent = run_sources(site, release, docs)
+    path = "/orders/TRIAL/clarifications"
+    initial = parent["decision_revision_id"]
+    original = site.runner.repo.evidence(initial).order
+    [root] = [r for r in original.root_demands if r.function_id == "F-TAG"]
+    assert root.demand_state == "UNDETERMINED"
+    [signed] = [b for b in original.demand_evidence if b.function_id == "F-TAG"]
+    assert signed.policy_id and signed.evidence_ids
+    command = dict(
+        kind="demand",
+        function_id="F-TAG",
+        required=False,
+        expected_generation=1,
+        expected_decision_revision_id=initial,
+        basis="Synthetic desk roster",
+        reason="Confirm the signed tag exclusion",
+    )
+    assert (
+        site.post(path, "opposite", command | {"required": True}, 409)["code"] == "DEMAND_CONFLICT"
+    )
+    answer = site.post(path, "exclude", command)
+    assert site.post(path, "exclude", command) == answer
+    current = answer["decision_revision_id"]
+    assert answer["input_generation"] == 2
+    preview = site.get("/decisions/" + current)
+    deny_signature(site, preview)
+    fields = site.get(f"/decisions/{current}/functions/F-LEVEL")["correctable_facts"]
+    [target] = [ref for ref in fields if fields[ref] == "mechanism"]
+    repair = dict(
+        kind="fact",
+        fact_id=target,
+        value="momentary",
+        expected_generation=2,
+        expected_decision_revision_id=current,
+        basis="Switch table",
+        reason="Specify mechanism",
+    )
+    receipt = site.post(path, "fix", repair)
+    assert site.post(path, "fix", repair) == receipt
+    assert receipt["input_generation"] == 3
+    final = receipt["decision_revision_id"]
+    order = site.runner.repo.evidence(final).order
+    assert order.assertions == original.assertions
+    assert replay_linked_order(canonical_json(order), reviewed_aliases()) == order
+    [excluded] = [r for r in order.root_demands if r.function_id == "F-TAG"]
+    assert (excluded.demand_state, excluded.resolution) == ("NOT_REQUIRED", "EXCLUDED")
+    [review] = order.context.review.demands
+    [basis] = [b for b in order.demand_evidence if b.function_id == "F-TAG"]
+    assert {review.request_hash, *signed.evidence_ids} == set(basis.evidence_ids)
+    inverse = command | dict(
+        expected_generation=3, expected_decision_revision_id=final, required=True
+    )
+    assert site.post(path, "reverse", inverse, 409)["code"] == "DEMAND_CONFLICT"
+    decided = inverse | dict(function_id="F-LAMP", required=False)
+    assert site.post(path, "already-known", decided, 409)["code"] == "DEMAND_CONFLICT"
+    result = site.get("/decisions/" + final)
+    assert result["can_approve"] and site.get("/orders/TRIAL")["input_generation"] == 3
+    assert approve_request(site, result)["validation_hash"] == result["validation_hash"]
+    assert site.get("/decisions/" + current)["validation_hash"] == preview["validation_hash"]
+
+
+@pytest.mark.parametrize(
+    ("field", "key", "value"),
+    [*[(f, k, v) for f, k, v, _ in _CASES], ("frame_format", "frame_format", "EXTENDED")],
+)
+def test_signed_and_reviewed_absences_keep_their_distinct_sources(
+    tmp_path, release, field, key, value
+):
+    from busconfig.domain.contracts import ReviewedDemand
+    from tests.integration.test_frame_review import WIDE
+
+    switch = (
+        workbook(tmp_path, "switches", WIDE)
+        if field == "frame_format"
+        else _missing(tmp_path, field)
+    )
+    docs = [scoped_trial(tmp_path)[0], switch]
+    original = read(release, *docs)
+    owners = ("F-TAG", "F-LAMP")
+    answers = tuple(
+        ReviewedDemand(
+            request_hash="sha256:" + str(i) * 64,
+            reviewer="Desk",
+            reason="Confirm exclusion",
+            source_revision_id=f"R{i}",
+            basis="Signed inventory",
+            function_id=owner,
+            required=False,
+        )
+        for i, owner in enumerate(owners, start=1)
+    )
+    assert all(
+        r.demand_state == "UNDETERMINED" for r in original.root_demands if r.function_id in owners
+    )
+    answered = read(release, *docs, review=ReviewState(demands=answers))
+    assert answered.issues
+    correction = (
+        _fact_edit(answered, key, value)
+        if field == "frame_format"
+        else _review(answered, field, key, value)
+    )
+    natural = read(release, *docs, review=correction)
+    final = read(release, *docs, review=correction.model_copy(update={"demands": answers}))
+    assert not final.issues and final.root_demands == natural.root_demands
+    for answer in answers:
+        [before] = [b for b in natural.demand_evidence if b.function_id == answer.function_id]
+        [after] = [b for b in final.demand_evidence if b.function_id == answer.function_id]
+        assert before.policy_id and set(after.evidence_ids) == {
+            *before.evidence_ids,
+            answer.request_hash,
+        }

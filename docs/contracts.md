@@ -843,7 +843,11 @@ registry. Passing a different registry to `propose_links` produces
 requires a new independent resolution.
 
 The explicit Function ID column uses the resolver's native identifier
-grammar. Labels retain their narrower F-prefixed grammar. Extraction row
+grammar. Labels retain their narrower F-prefixed grammar. Check both
+cells independently. For example, a row with Item F-TAG and Function
+ID F-LEVEL makes a claim on each, even if its description never names
+a function. A valid but unknown ID still prevents a unique match.
+A placeholder supplies no ID. Extraction row
 context carries known scalars directly. A non-known field carries its
 value state, original text, locator and native evidence, including the
 cited false flag for a not-applicable blank. Check flag type, row and
@@ -1112,7 +1116,7 @@ define which cells supply current facts and which require clarification.
 Restore replays source blockers as well as clause and assertion identities.
 
 The optional `OrderContext.link_policy` field is absent on earlier
-receipts. A new order uses `order-link-v8` for repeated behavior
+receipts. A new order uses `order-link-v9` for repeated behavior
 outputs, multiple explicit resets and the following Mica inputs.
 
 - Any extended sheet, explicit demand or signal declaration. Include
@@ -1121,10 +1125,10 @@ outputs, multiple explicit resets and the following Mica inputs.
   presence of a message ID.
 - Terminal data such as a controller, connector, pin, hardware
   revision, port role, direction or structured bindings. Explicit
-  `SET call_interface` and `SET input` statements also select v8.
+  `SET call_interface` and `SET input` statements also select v9.
   Check the lamp's current input as a connection on F-LAMP. A
   field called input on another function has no such implication.
-- A parsed current negative demand. Also select v8 if a current
+- A parsed current negative demand. Also select v9 if a current
   false fitment names a registered policy subject and another
   current row names that owner through its ID or reviewed alias.
   Count other negative rows too. Read the original `Item`, `Device`
@@ -1162,6 +1166,15 @@ Do not copy another owner's requirement into the packet. Correct the
 native source before answering applicability. No new demand follows
 from discovery.
 
+In v9 a disagreement between the native owner fields alone has the
+same effect. Count all distinct owners before filtering by catalog
+membership and before assigning an instance. Retain both original
+cells in each affected catalog packet. A new demand answer requires
+an undetermined function. On replay a previously accepted exclusion
+can coincide with a signed exclusion restored by correcting another
+field. Retain the signature evidence and answer hash. A conflict,
+an opposing claim or current wiring still prevents exclusion.
+
 Since v7 a current `ABSENT` applies to the function. It conflicts with
 current wiring on any instance. Signed false applies to its own
 instance. Both types of negative claim can be insufficient for
@@ -1172,7 +1185,7 @@ return `DEPENDENCY_CONFLICT` with the negative and activating
 evidence. A missing mention has no such basis. A guarded rule
 that did not fire cannot impose a conflict.
 
-Earlier v2 through v7 link snapshots remain readable. The immutable
+Earlier v2 through v8 link snapshots remain readable. The immutable
 input snapshot binds the version. Direct validation returns a blocking
 `SOURCE_REPLAY_MISMATCH` on a retired link ledger. The historical
 decision and its bound report still describe the original reading.
@@ -1297,7 +1310,7 @@ The latter compares the recorded validation version with the running
 whole-order validator. `report_version(order)` binds the order, typed
 candidate, finite behavior and connected trace implementations. For two
 or more typed source actions it also binds `source-actions-v2`. For
-a versioned link ledger append `order-link-v8` after any action
+a versioned link ledger append `order-link-v9` after any action
 component. Derive the required policy from the retained evidence
 as specified above, including when a retired receipt omitted it.
 For orders with a typed behavior and explicit input domain citations,

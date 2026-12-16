@@ -143,7 +143,7 @@ def test_legacy_layout_two_raw_values_are_still_reviewable(tmp_path, release, ke
     rows = [row | {header: value} for value in values]
     doc = workbook(tmp_path, role, *rows, version="v1")
     parent = read(release, doc)
-    assert parent.context.link_policy == "order-link-v8"
+    assert parent.context.link_policy == "order-link-v9"
     assert len([i for i in parent.issues if i.code == "SOURCE_CONFLICT"]) == 1
     child = read(release, doc, review=_fact_edit(parent, key, values[0]))
     assert not any(i.code == "SOURCE_CONFLICT" for i in child.issues)

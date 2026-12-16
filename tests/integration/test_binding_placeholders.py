@@ -66,7 +66,7 @@ def test_placeholder_preserves_the_line_without_supplying_a_product(
     assert not any(
         f.property == "binding" and f.value_state == ValueState.KNOWN for f in order.facts
     )
-    assert order.context.link_policy == "order-link-v8"
+    assert order.context.link_policy == "order-link-v9"
     result = run_pipeline(order, literal_binding)
     assert not result.plan.selections and not result.validation.approval_eligible
 

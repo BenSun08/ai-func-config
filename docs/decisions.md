@@ -1,5 +1,25 @@
 # Implementation decisions
 
+## Earlier gate audit · Owner claims and source replay — 2026-12-16
+
+Compare every native owner claim before resolving an instance.
+A dedicated identifier may use more names than a label. It has no
+priority over a second valid identifier. Preserve old readings under
+their original link version. Use v9 for new extended or affected
+interpretations. See [source contracts](contracts.md).
+
+Keep admission of a new answer separate from replay of an accepted
+answer. A matching application exclusion can survive restoration of
+a signed absence. Keep the original answer hash and signed sources.
+
+Compare the previous ledger on every partial upload and catalog
+change. The same link version can use a different alias registry.
+For an explicit replacement with unchanged content reconstruct
+the original names and derived snapshot ID before comparing the
+ledger. A filename change cannot discard answers. For a genuine
+change of interpretation the operator can resubmit unchanged bytes
+and start a new review. Preserve the old inputs and signed receipt.
+
 ## Earlier gate audit · Original row ownership — 2026-12-16
 
 Resolving against the released catalog too early can turn two

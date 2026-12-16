@@ -321,6 +321,25 @@ and test all original positive controls plus both casings in
 See [the upgrade record](../progress.md#eg-01-j01-and-j0305--original-row-ownership).
 Repeat independent cumulative review before integration.
 
+### EG-01 · Original claims and upgrade checks on 7de6d37
+
+The independent application review closed J01–06. It passed 51
+targeted cases, then used a separate ten-case matrix, live HTTP
+requests, database retries and v7 upgrades. A second reviewer
+checked the joint candidate. Both requested changes. The two
+reviews used K03 for different cases, identified below by review.
+
+| ID | Evidence and effect at the reviewed revision | Correction and regression |
+| --- | --- | --- |
+| K01 P2 | `domain/reviews.py:138` allowed a negative F-TAG answer, then rejected a missing Mechanism correction with HTTP 409. Reversing the order allowed approval. | Replay a matching prior negative answer after a signed exclusion becomes sufficient. Test mechanism, connection, connection mode and frame format with both kinds of evidence. |
+| K02 P1, both reviews | `domain/order_linking.py:103–111` preferred a dedicated ID to a valid native label. F-TAG or F-WATER beside F-LEVEL could yield an approved LEVEL-A.1 order. The reviewer fetched the READY export as a viewer and reopened the original A4. | Compare all claims before filtering. Test conflicts with and without a declaration, unknown owners, ranking, both assessment packets and a refused signature in `test_function_labels.py`. |
+| EG-01 K03 P2 | `workflow/stages.py:78–85` applied a prior answer under a changed interpretation. A valid catalog rebind returned 422 INVALID_DOCUMENT instead of the reader conflict. | Check the recorded policy first. Verify a 409, no new generation, a complete refresh and the original command receipts. |
+| Joint K03 P1 | `api/intake.py:242–258` skipped the alias comparison on marked inputs. A partial pins update could mix a retained interpretation with a changed alias and then permit approval. | Require replay for all partial updates. Exercise both link contexts with a changed owner and changed reviewer. |
+| Joint K03-R P2 | `api/intake.py:260–267` rejected an explicit complete refresh as unchanged after an alias change. Partial upload and rerun also failed. | Recompare the prior ledger on explicit refresh. Test same bytes, rename without drift, a prior approval and the browser recovery path. |
+
+See [the replay checks](../progress.md#eg-01-k01k03-r--original-claims-and-upgrades).
+Repeat independent review after the corrections.
+
 ### EG-06 · Literal titles and conditional backgrounds on 7bc2090
 
 The independent `8935b72..7bc2090` review requested changes.

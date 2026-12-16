@@ -34,8 +34,9 @@ NATIVE_FIELDS = frozenset(
     }
 )
 LABEL_FIELDS = ("Item", "Device", "Component")
-LINK_POLICY = "order-link-v8"
-V8_OR_LATER = frozenset({LINK_POLICY})
+LINK_POLICY = "order-link-v9"
+V9_OR_LATER = frozenset({LINK_POLICY})
+V8_OR_LATER = V9_OR_LATER | {"order-link-v8"}
 V7_OR_LATER = V8_OR_LATER | {"order-link-v7"}
 V6_OR_LATER = V7_OR_LATER | {"order-link-v6"}
 V5_OR_LATER = V6_OR_LATER | {"order-link-v5"}

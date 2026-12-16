@@ -488,6 +488,11 @@ catalog filtering. Test owner-level evidence and applicability on
 both layouts. Exercise a derived field named after a native label
 during rule and composition activation. Reopen draft and approved
 exports with a declared requirement and an unassigned instance.
+Upgrade v8 with a contradictory F-prefixed label alongside a
+dedicated ID. Exercise draft, signed and unrun generations.
+Test a negative answer before an unrelated repair. Replay aliases
+for marked and unmarked inputs. Include an identical full upload,
+a rename, a partial update and an exact approval retry.
 Reproduce catalog assignment after an unbound upload. Run the affected
 regressions and obtain independent review before local integration.
 

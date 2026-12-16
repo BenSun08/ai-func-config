@@ -9,6 +9,7 @@ from busconfig.domain.order_sources import LINK_POLICY, order_id, outdated_links
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.file_guard import ArchiveGuardError
 from busconfig.ingest.xlsx_parser import check_stored_workbook
+from busconfig.orders.mica import native_order_id
 from busconfig.orders.native import current_reader, inspect_order_sources, link_order_receipts
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict
@@ -49,6 +50,45 @@ def retired_review(snapshot):
     return bool(prior and prior.link_policy != LINK_POLICY and reserved_review(prior))
 
 
+def replay_problem(snapshot, receipts, context):
+    """Compare fresh receipts for the same inventory with its original reviewed ledger."""
+    prior = _prior_context(snapshot)
+    if prior is None:
+        raise Conflict("UNSUPPORTED_ORDER_CONTEXT")
+    if prior.link_policy and prior.link_policy != LINK_POLICY:
+        return "WORKBOOK_READER_CHANGED"
+    # On a deliberate full replacement these bytes can have new filenames.
+    # Check the original display names and active answers before treating a
+    # difference as a real change of interpretation.
+    docs = {d.document_id: d for d in snapshot.documents}
+
+    def original_document(record):
+        return record.model_copy(update={"document": docs[record.document.document_id]})
+
+    parsed = tuple(original_document(r) for r in receipts)
+    decisions = tuple(original_document(s) for s in context.selection_sources)
+    original = context.model_copy(
+        update={
+            "order_snapshot_id": native_order_id([r.document for r in parsed], decisions),
+            "catalog_function_ids": prior.catalog_function_ids,
+            "review": prior.review,
+            "selection_sources": decisions,
+        }
+    )
+    try:
+        replay = link_order_receipts(parsed, original)
+    except ValueError:
+        # The upload itself has already parsed. Applying the prior review
+        # to the new interpretation can fail with conflicting evidence.
+        return "UNSUPPORTED_ORDER_CONTEXT"
+    if replay.context.link_policy != prior.link_policy:
+        return "WORKBOOK_READER_CHANGED"
+    recorded = input_snapshot(snapshot.order_id, snapshot.input_generation, replay)
+    if canonical_json(recorded) != canonical_json(snapshot):
+        return "UNSUPPORTED_ORDER_CONTEXT"
+    return None
+
+
 def inspect_documents(
     store, documents, knowledge, *, snapshot, review=None, incoming=None, rebind=False
 ):
@@ -79,17 +119,8 @@ def inspect_documents(
     if rebind:
         # A release-only change must first reproduce the existing source ledger,
         # including the reviewed alias registry and any accepted corrections.
-        if prior is None:
-            raise Conflict("UNSUPPORTED_ORDER_CONTEXT")
-        original = linked.context.model_copy(
-            update={"catalog_function_ids": prior.catalog_function_ids, "review": prior.review}
-        )
-        replay = link_order_receipts(receipts, original)
-        if replay.context.link_policy != prior.link_policy:
-            raise Conflict("WORKBOOK_READER_CHANGED")
-        recorded = input_snapshot(snapshot.order_id, snapshot.input_generation, replay)
-        if canonical_json(recorded) != canonical_json(snapshot):
-            raise Conflict("UNSUPPORTED_ORDER_CONTEXT")
+        if problem := replay_problem(snapshot, receipts, linked.context):
+            raise Conflict(problem)
     return linked, receipts
 
 

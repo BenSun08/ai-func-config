@@ -631,7 +631,7 @@ def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
             trigger = "RESIDUAL_DEMAND"
         elif competing[row_id]:
             trigger = "COMPETING_LINK"
-        elif not owners:
+        elif not owners or row_id in order.disputed_rows:
             trigger = "UNRESOLVED_MAPPING"
         else:
             continue
@@ -758,6 +758,17 @@ def _discover(index, catalog, policy, row_limit):
             native = index.functions.get(index.subject(row))
             if native in owners:
                 observed.add(native)
+    if index.disputed_rows:
+        # Prepare the conflicting catalog families without accepting any
+        # assignment or moving a requirement to a different function.
+        disputed_blocks = {
+            c.source_span.block_id for row in index.disputed_rows for c in index.rows[row]
+        }
+        observed.update(
+            i.resolution_target
+            for i in order.issues
+            if i.code == "SOURCE_CONFLICT" and not disputed_blocks.isdisjoint(i.evidence_ids)
+        )
     confirmed = ((required | observed) - excluded) & set(knowledge.function_ids)
     queries = tuple(_trace_rows(index, catalog, policy, row_limit)) if policy != "function" else ()
     scores = score_row_hits(queries)

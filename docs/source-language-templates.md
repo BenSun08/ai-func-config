@@ -92,6 +92,9 @@ claims only its own device. For example, a signed `Call lamp` row
 does not cover an additional logic row labelled `F-LAMP`. A statement
 such as `SET Component = LAMP` in that row describes an attribute.
 It cannot rename the device or override the trim schedule.
+In an extended row compare a label such as `F-TAG` with the separate
+Function ID cell. A value of `F-LEVEL` in that cell would dispute
+both owners. Correct the workbook and submit a new generation.
 These claims also prevent a rule or a
 required composition from silently making that function mandatory.
 An exclusion needs complete

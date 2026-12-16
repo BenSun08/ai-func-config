@@ -1,5 +1,6 @@
 """Recovery for previously reviewed documents under a newer input policy."""
 
+import pytest
 from playwright.sync_api import expect
 
 from tests.browser.pages import button, link, login
@@ -58,8 +59,9 @@ def test_old_knowledge_shows_review_and_recovery(site, tab, review_bundle, monke
     expect(button(tab, "发布此版本")).to_have_count(0)
 
 
+@pytest.mark.parametrize("add_pins", [False, True])
 def test_partial_update_explains_how_to_refresh_all_sources(
-    site, tab, tmp_path, release, monkeypatch
+    site, tab, tmp_path, release, monkeypatch, add_pins
 ):
     from busconfig.orders import native
     from tests.integration.test_link_policy_intake import _import, _pins
@@ -85,10 +87,16 @@ def test_partial_update_explains_how_to_refresh_all_sources(
     expect(alert).to_contain_text("UNSUPPORTED_ORDER_CONTEXT")
     assert site.get("/orders/TRIAL")["input_generation"] == 1
     expect(alert).to_contain_text("一并上传全部订单工作簿", timeout=2500)
-    files.set_input_files([doc.original_path for doc in [*docs, pins]])
+    originals = [*docs, pins] if add_pins else docs
+    files.set_input_files([doc.original_path for doc in originals])
+    if not add_pins:
+        tab.get_by_label("更新原因", exact=True).fill("重新核对原件与已更新的别名")
     tab.get_by_label("更新范围", exact=True).select_option("true")
     button(tab, "导入并检查").click()
     expect(tab.get_by_text("已登记订单资料", exact=False)).to_be_visible()
     assert site.get("/orders/TRIAL")["import_id"] == "IN-2"
     assert site.get("/orders/TRIAL")["input_generation"] == 2
     assert site.get("/orders/TRIAL/imports/IN-1") == receipt
+    assert {d["role"] for d in site.get("/orders/TRIAL/imports/IN-2")["documents"]} == {
+        d.role for d in originals
+    }

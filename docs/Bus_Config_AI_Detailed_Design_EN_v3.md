@@ -514,6 +514,14 @@ dismissed through an applicability answer. Resolve the original row.
 Ranking cannot make the owner unique by dropping an ID outside
 the catalog. Keep the declaration's own requirement separate.
 Independent facts on the same device can be corrected separately.
+The original F-prefixed label and dedicated Function ID are
+independent claims. Retain both even when there is no explicit
+statement or a claim is outside the catalog. Correct source conflicts
+on the original row. When a later field correction restores full
+signed coverage, retain any consistent earlier negative answer.
+A partial replacement or catalog change must reproduce the previous
+inventory with its own alias evidence. Allow a deliberate complete
+replacement to refresh a changed registry even for identical files.
 A missing scalar is settled only by an answer for its own source.
 Include structured terminal and interface facts when checking an
 exclusion. Let a single answer cover a scalar dispute and its exact

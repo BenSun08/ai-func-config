@@ -68,8 +68,14 @@ def test_review_does_not_clear_an_unrelated_conflict_on_the_same_row(tmp_path, r
     doc = workbook(tmp_path, "switches", WIDE | {"Functional logic": "FUNCTION F-TAG REQUIRED"})
     parent = read(release, doc)
     [other] = [i for i in parent.issues if "function named" in i.message]
+    owners = [i for i in parent.issues if i.resolution_target in {"F-LEVEL", "F-TAG"}]
+    assert len(owners) == 2 and {i.resolution_target for i in owners} == {"F-LEVEL", "F-TAG"}
+    assert all(i.code == "SOURCE_CONFLICT" and i.severity == "BLOCKING" for i in owners)
     child = read(release, doc, review=_fact_edit(parent, "frame_format", "EXTENDED"))
-    assert child.issues == (other,)
+    assert sorted(child.issues, key=lambda i: i.issue_id) == sorted(
+        [other, *owners], key=lambda i: i.issue_id
+    )
+    assert set(child.unresolved_items) == {i.issue_id for i in child.issues}
 
 
 def test_review_covers_every_native_row_in_the_fact_and_rejects_missing_references(

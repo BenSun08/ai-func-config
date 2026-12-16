@@ -19,6 +19,7 @@ from busconfig.domain.order_sources import (
     V6_OR_LATER,
     V7_OR_LATER,
     V8_OR_LATER,
+    V9_OR_LATER,
     issue,
 )
 from busconfig.domain.serialization import canonical_json
@@ -276,6 +277,11 @@ def build_demands(
     baselines, residual = set(), []
     claims = defaultdict(list)
     conflicts = defaultdict(set)
+    if order.context.link_policy in V9_OR_LATER:
+        for row in observations.values():
+            if len(row.owner_claims) > 1:
+                for owner in row.owner_claims:
+                    conflicts[owner].update(row.evidence)
     functions = {instance.instance_id: instance.function_id for instance in instances}
     for clause in order.clauses:
         subject = canonical.get(clause.subject_id, clause.subject_id)
@@ -308,10 +314,15 @@ def build_demands(
                 and row
                 and (row.profile == "mica-logic-v1" or order.context.link_policy in V8_OR_LATER)
                 and row.function_id
-                and row.function_id != clause.function_id
             ):
-                for disputed in (row.function_id, clause.function_id):
-                    conflicts[disputed].update((*row.evidence, *evidence))
+                owners = (
+                    row.owner_claims
+                    if order.context.link_policy in V9_OR_LATER
+                    else {row.function_id}
+                )
+                if owners != {clause.function_id}:
+                    for disputed in owners | {clause.function_id}:
+                        conflicts[disputed].update((*row.evidence, *evidence))
             if function in catalog:
                 claims[function].append(DemandClaim(subject, evidence, bool(clause.requirement_id)))
                 continue

@@ -17,14 +17,13 @@ from busconfig.domain.contracts import (
     Nonblank,
     SourceDocument,
 )
-from busconfig.domain.order_sources import LINK_POLICY
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.xlsx_parser import PARSER_VERSION
 from busconfig.orders import native
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict, Missing, Mutation
-from busconfig.workflow.stages import inspect_documents, retired_review
+from busconfig.workflow.stages import inspect_documents, replay_problem, retired_review
 
 router = APIRouter()
 _UNBOUND = KnowledgeSnapshot(
@@ -252,14 +251,9 @@ def _store(runner, order, actor, key, command, parts):
             incoming=incoming,
             rebind=not parts,
         )
-        if parts and not full_upload and existing.context.get("link_policy") != LINK_POLICY:
-            if existing.context.get("link_policy") or any(
-                d.layout_profile == f"mica-{d.role}-v2" for d in existing.documents
-            ):
-                raise Conflict("WORKBOOK_READER_CHANGED")
-            # A v1 condition or connection may be in the role being replaced.
-            # Replay the original generation, including its reviews and aliases,
-            # even before a draft exists. A new role can still introduce v2.
+        if parts and not full_upload:
+            # Even at the current link version, retained roles may rely on
+            # different reviewed aliases. Check the entire old ledger.
             inspect_documents(
                 runner.store, existing.documents, knowledge, snapshot=existing, rebind=True
             )
@@ -267,7 +261,14 @@ def _store(runner, order, actor, key, command, parts):
             # An explicit complete re-import can upgrade the policy for the
             # same bytes. Never erase reviews via relabeling or a partial retry.
             unchanged = existing.context.get("link_policy") == linked.context.link_policy
-            if not full_upload or (unchanged and not review_upgrade):
+            if not full_upload or (
+                unchanged
+                and not review_upgrade
+                and (
+                    not command.replace_all
+                    or not replay_problem(existing, receipts, linked.context)
+                )
+            ):
                 raise Conflict("UNCHANGED_INPUT")
         snapshot = input_snapshot(order, generation + 1, linked)
     for data in incoming.values():

@@ -41,7 +41,7 @@ Drain still processes other work.
 The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
-link policy (`order-link-v8`), cited input domain policy (`domain-evidence-v2`),
+link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
 workbook package policy and value parser (`xlsx-package-v10/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
@@ -376,6 +376,15 @@ report still returns `APPROVAL_BLOCKED`. Re-uploading all original
 roles for an upgrade is the exception to the equivalent inventory
 rule. Replaying the original upload key still returns the old receipt.
 
+A changed alias registry can make the saved interpretation
+unreproducible even on the same link version. A partial upload or
+catalog change returns HTTP 409. Use a new key and explicitly set
+`replace_all=true` with the complete inventory to accept the new
+interpretation. Identical bytes are then allowed. The service
+rechecks the old names, snapshot identity, catalog and answers.
+If that ledger still matches, even an explicit replacement with
+just new filenames returns `UNCHANGED_INPUT`.
+
 An old correction can be the only reason an interpretation is
 obsolete. For example, the original value was `DIAL-A` and the
 reviewer supplied `UNKNOWN`. Keep that decision and the answer in
@@ -384,7 +393,8 @@ review the new generation. A current, valid correction still
 survives an equivalent upload attempt. When assigning a catalog for
 the first time the service replays the original inventory against its
 previous catalog before applying the new ownership checks.
-A dedicated Function ID and a contradictory declaration now block
+A dedicated Function ID and a contradictory F-prefixed native
+label or function declaration block
 applicability edits on both catalog owners. Each function's detail
 includes the contrary source block. Correct the original workbook
 and review the new generation. An order with a previously unmarked
@@ -429,8 +439,9 @@ date, profile, baseline snapshots, signal inventory and behavior
 domain. A release-only change also reproduces the old ledger before
 writing. An unsupported prior context or a non-reproducible ledger
 returns HTTP 409 `UNSUPPORTED_ORDER_CONTEXT`. Check the original
-reader version, order inputs and reviewed aliases. A partial upload
-can also require replay of the original generation. If that replay
+reader version, order inputs and reviewed aliases. Every partial upload
+replays the original generation, including orders already on
+the current link policy. If that replay
 fails after an upgrade, correct the affected workbooks and submit
 the complete set, including unchanged roles, under a new command key
 with `replace_all=true`. In the browser choose “以本次上传的文件替换全部资料”.
@@ -569,6 +580,9 @@ An invalid field, incomplete CAN definition or out-of-range corrected
 frame returns HTTP 409 `INVALID_FACT` without advancing the generation.
 A negative applicability answer with a current connection returns
 HTTP 409 `DEMAND_CONFLICT`.
+A previously accepted exclusion remains part of the evidence
+when correcting an unrelated field restores a matching signed
+exclusion. A resolved function still rejects a new answer.
 
 For example, after generating review-tag send the following JSON to
 `POST /orders/TRIAL/functions/F-TAG/selection/preview`, substituting

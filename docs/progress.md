@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | J01–06 and V10-N1 checked locally. Obtain cumulative and joint approval and verify the exact candidate before local integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Original row claims and replay corrections checked locally. Integrate the workbook fix and repeat independent and joint review. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -2534,6 +2534,140 @@ the mixed case retained both SOURCE_CONFLICT targets. Each clean
 reimport remained eligible. J01–06 are FIXED_AND_VERIFIED locally.
 Next obtain independent cumulative and joint review and run the
 complete regression before integration.
+
+### EG-01 K01–K03-R · Original claims and upgrades
+
+2026-12-16. See [the two reviews of 7de6d37](reviews/findings.md#eg-01--original-claims-and-upgrade-checks-on-7de6d37).
+The mixed label and dedicated ID reached a signed, downloadable
+workbook. The second reviewer also checked the generated anchors,
+reproduced the demo and individual E01 example and inspected real
+spreadsheet displays. On the joint baseline all seven independent
+failure probes exposed a problem. The reviewer passed 40 related
+source, ownership and export cases, the browser recovery case and
+34 checks on telemetry, restart and rules.
+
+I archived `7de6d37` in the private scratch area. All service tests
+used the local PostgreSQL fixture, with a separate schema per test.
+The first commands below give the focused cases, including the
+filters used to select the initial failing calls.
+
+```sh
+cd "$work/eg01-k"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_missing_fields_review.py -k matching_exclusion
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_missing_fields_review.py -k signed_and_reviewed
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_function_labels.py -k 'not signed_negative'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_function_labels.py -k signed_negative
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_function_labels.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_policy_intake.py -k 'reinterpret_same_inventory or rebind_after_old_demand'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_policy_intake.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/integration/test_workflow_consistency.py \
+  tests/integration/test_missing_fields_review.py -k 'prior_alias_refresh or partial_update_explains or same_inputs_do_not or matching_exclusion or signed_and_reviewed'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_policy_intake.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/integration/test_workflow_consistency.py \
+  tests/integration/test_missing_fields_review.py -k 'prior_alias_refresh or replace_rename'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_policy_intake.py -k prior_alias_refresh
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_missing_fields_review.py \
+  tests/integration/test_native_scalar_review.py \
+  tests/integration/test_description_scope.py \
+  tests/integration/test_binding_placeholders.py \
+  tests/integration/test_scoped_claims.py \
+  tests/integration/test_function_labels.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/integration/test_workflow_consistency.py \
+  tests/integration/test_retired_review.py \
+  tests/integration/test_legacy_context.py \
+  tests/integration/test_reader_upgrade.py \
+  tests/integration/test_connection_reviews.py \
+  tests/integration/test_extended_demands.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_review_evidence.py \
+  tests/integration/test_negative_activation.py \
+  tests/integration/test_native_owner_authority.py \
+  tests/integration/test_frame_review.py
+```
+
+- K01 initially returned 409 in 35.31 s. After the change the
+  approval and retries passed in 48.48 s. Four additional source
+  combinations passed in 9.74 s.
+- K02 produced 13 failures and six passes without HTTP. The
+  signature test also failed. All 20 passed in 53.55 s after
+  comparing the owners before filtering. Origin labels, active
+  fields, residuals, false, unknown and unavailable data stay distinct.
+- The two alias cases failed. With the rebind case three failed in
+  45.36 s and then three passed in 47.07 s. The expanded tests
+  had two failures and eleven passes in 187.45 s. Restoring only
+  the display names left the wrong derived snapshot ID on rename.
+  Recomputing it restored the 409. The prior-signature fixture
+  itself had an uncovered requirement. I used a fully covered
+  signed order with the old registry bound in both readers.
+  That case passed in 20.75 s.
+- The 20-file regression passed 416 cases in 2,078.09 s and
+  failed only the older frame assertion below.
+
+An existing test assumed a frame correction left exactly the raw
+row dispute. The original assertion now failed in 9.21 s. In a
+second copy I checked for all three unchanged blockers, including
+F-LEVEL and F-TAG, and checked the exact unresolved IDs. Eight
+frame cases passed in 13.82 s before running the HTTP case.
+
+```sh
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_frame_review.py::test_review_does_not_clear_an_unrelated_conflict_on_the_same_row
+cd "$work/eg01-k2"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_frame_review.py -k 'not http'
+```
+
+The full verification at `7de6d37` was still reading that checkout.
+I continued the same fix on a local descendant so those checks
+could finish on the old bytes. The new checkout used CPython 3.12.1
+and the same locked offline cache.
+
+```sh
+cd "$repo"
+git worktree add -b codex/fix-input-policy-upgrade "$replay" 7de6d37d3cfb27ae56ebdadd2a3287e0f8f3cfbd
+cd "$replay"
+unset PYTHONPATH
+uv sync --locked --offline
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_function_labels.py \
+  tests/integration/test_frame_review.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/integration/test_workflow_consistency.py \
+  tests/integration/test_missing_fields_review.py -k "function_label or native_frame or frame_review or prior_alias_refresh or reinterpret_same_inventory or rebind_after_old_demand or partial_update_explains or same_inputs_do_not or matching_exclusion or signed_and_reviewed"
+```
+
+All 45 selected tests passed in 375.82 s with 54 deselected.
+This included the strengthened frame test and its HTTP companion.
+Ruff checks, formatting for 290 files and the diff check passed.
+
+For the version check I ran a disposable two-process harness
+on seven separate database schemas. The old process imported
+the original synthetic workbooks with `order-link-v8` at
+`7de6d37`. The second process reopened the same files and state.
+I verified that each process imported its own checkout.
+
+```sh
+cd $work/eg01-k && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/eg01-k-cross.py
+```
+
+All seven upgrades passed. Each of two inputs exercised an unrun,
+draft and signed order. A third input started with a blocked
+mismatch. The old receipts, validation hashes and signed replies
+survived. The contradictory sources failed approval after the
+complete refresh. The clean source could still be approved.
+
+The original claims, source and label repairs are locally verified.
+The next step is to apply the workbook correction, exercise both
+upgrades on the combined tree and repeat the independent reviews.
+Keep T15 unregistered until those checks and integration pass.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

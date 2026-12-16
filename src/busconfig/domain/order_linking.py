@@ -24,6 +24,7 @@ from busconfig.domain.order_sources import (
     V6_OR_LATER,
     V7_OR_LATER,
     V8_OR_LATER,
+    V9_OR_LATER,
     empty_review_slot,
     is_explicit_function_id,
     is_function_id,
@@ -61,6 +62,7 @@ class Observation:
     native_id: str | None
     alias_id: str | None
     function_id: str | None
+    owner_claims: frozenset[str]
     endpoint: str | None
     signal: tuple[str, ...] | None
     evidence: tuple[str, ...]
@@ -107,7 +109,12 @@ def _observations(order, registry, native):
             else None
         )
         reviewed_functions = {item.function_id for item in (alias, policy) if item}
-        disputed = len(reviewed_functions | ({function} if function else set())) > 1
+        owners = reviewed_functions | ({function} if function else set())
+        # A dedicated ID is wider than the F-* label syntax. It cannot
+        # erase a second native identifier from the same current row.
+        if order.context.link_policy in V9_OR_LATER and is_function_id(label):
+            owners.add(label)
+        disputed = len(owners) > 1
         disputed |= bool(alias and native_id and native_id != alias.entity_id)
         endpoint = text("Current connection")
         signal = tuple(text(k) for k in ("Network ID", "Frame ID", "Frame format", "Signal ID"))
@@ -127,6 +134,7 @@ def _observations(order, registry, native):
                 native_id,
                 alias.entity_id if alias else None,
                 function or next(iter(sorted(reviewed_functions)), None),
+                frozenset(owners),
                 endpoint if endpoint and _ENDPOINT.fullmatch(endpoint) else None,
                 signal if all(signal) else None,
                 tuple(sorted(evidence)),

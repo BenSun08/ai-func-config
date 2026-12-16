@@ -18,7 +18,7 @@ from busconfig.domain.contracts import (
     XlsxLocator,
     family_digest,
 )
-from busconfig.domain.order_sources import LABEL_FIELDS, V8_OR_LATER, order_id
+from busconfig.domain.order_sources import LABEL_FIELDS, V8_OR_LATER, V9_OR_LATER, order_id
 from busconfig.domain.serialization import canonical_hash
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
 from busconfig.orders import mica_v2
@@ -134,7 +134,17 @@ class OrderIndex:
                 if ref in self.assertions:
                     refs.difference_update(self.assertions[ref].source_block_ids)
             self.conflict_evidence.update(refs)
-        self.uncertain = {
+        # Linker disputes about a row with no accepted owner must not
+        # become exact hits just because its text names one function.
+        self.disputed_rows = {
+            i.resolution_target
+            for i in order.issues
+            if order.context.link_policy in V9_OR_LATER
+            and i.code == "SOURCE_CONFLICT"
+            and i.resolution_target in self.rows
+            and not self.functions.get(self.subject(i.resolution_target))
+        }
+        self.uncertain = self.disputed_rows | {
             issue.resolution_target for issue in order.issues if issue.code == "AMBIGUOUS_JOIN"
         }
         for issue in order.issues:
