@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR14-01 checked locally. Obtain independent approval, reconcile the application policies and recheck the integrated release before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Evaluator approved through 40dc452. Integrate the reviewed application, check the updated experiment and register before acquiring validation or test. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -4429,6 +4429,45 @@ tests passed 18 cases in 3.80 s.
 
 Repeat independent review before integration. No model call or
 business evaluation on validation or test orders was made.
+
+### T15.2 · Independent evaluator approval before application integration
+
+2026-12-16. The [cumulative review](reviews/findings.md#t152--evaluator-approval-at-40dc452)
+of the 55 files in `862dde0..40dc452` returned APPROVED. The
+reviewer used a separate archive of the candidate. These are
+development and control tests. They make no claim about reserved
+orders, the deployed service or live model quality.
+
+```sh
+git diff --check 862dde0..40dc452
+cd "$work/reviews/t15_ir14_review"
+export TMPDIR="$PWD/.ir14-scratch" PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short --basetemp="$PWD/.ir14-pytest" \
+  tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_search_evidence.py::test_only_conflicts_from_visited_paths_without_a_winner_reach_the_report \
+  tests/acceptance/test_observed_integrity.py::test_coverage_removal_is_the_same_order_with_only_the_claims_removed \
+  tests/acceptance/test_experiment_size.py \
+  -k 'coverage_removal or planner_cannot_supply or preparation_cannot or only_conflicts_from_visited or planner_timeout_counts or test_reject_oversize or test_advice_bounds'
+$p -B -m pytest -p no:cacheprovider -q --tb=short --basetemp="$PWD/.ir14-pytest-2" \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_validation_disposition.py::test_independent_verification_timeout_survives_coverage_control \
+  tests/acceptance/test_release_gates.py \
+  -k 'advisory_journal or independent_verification_timeout or registered_attempt or test_inventory or sealed_test or pinned_limits or partial_population or failure_preserves_order or normalization_totals or skip_a_pair or altered_raw_bytes'
+```
+
+The diff check passed. The reviewer passed 26 cases in 230.45 s
+and 25 in 43.45 s. The comparison with `dc7fd0d` accepted a valid
+source in both versions. Only the old code accepted either faulty
+coverage finding. The new code rejected all 13 additional changes.
+Six failed first measurements kept their eight arms and 17 events
+without a score or a successful summary. The valid M41-r1 case
+scored 1/1 and still required review.
+
+Next check the updated policy, evidence and version witnesses on
+the integrated application. Obtain independent review before
+registration. The experiment, default decision and release gate
+remain open.
 
 ## Historical record through T07 implementation
 

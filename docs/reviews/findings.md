@@ -1604,4 +1604,21 @@ coverage control on a first acquisition required another correction.
 | IR14-01 P2 | `observations.py:914–923` compared only five fields after removing coverage. In the M41-r1 audit the worker substituted a verification timeout message. The unchanged source was already blocked and verification did not run. The archive still verified and hybrid earned 1/1. | Reconstruct the entire mismatch issue. Reject an untrue reason or an unrecognized field even when the report has the right digest. Exercise the real worker, first measurement and replay. |
 
 See [local evidence](../progress.md#t152--check-the-reason-for-a-coverage-refusal).
-Repeat independent review on the corrected branch.
+The independent outcome follows.
+
+### T15.2 · Evaluator approval at 40dc452
+
+Independent verdict **APPROVED** for the evaluator implementation
+in `862dde0..40dc452`. The [test record](../progress.md#t152--independent-evaluator-approval-before-application-integration)
+covers the last two targeted runs and the first-measurement replay.
+The earlier requests for another review are retained chronologically.
+
+| Findings | Verified disposition before the application upgrade |
+| --- | --- |
+| B01–07 and follow-ups, W01–07, IR01–09, IRR01–06 and IRRR01–07 | FIXED_AND_VERIFIED for the recorded controls and reviewed implementation. The successive checks above cover original input identity, native evidence, packet, journal and scoring integrity. |
+| IR4-01–04, IR5-01–04, IR6-01–03, IR7-01–03, IR8-01–02, IR9-01–02 and IR10-01–02 | FIXED_AND_VERIFIED. See the successive independent reviews through `28066b3` above. |
+| IR11-01 and IR12-01 | FIXED_AND_VERIFIED. Four planning timeouts and the independent verification control kept the correct measurements. With three visits the failed rule retained eleven references. At four visits the feasible witness displaced that failure. |
+| IR13-01 and IR14-01 | FIXED_AND_VERIFIED. The reviewer rejected five spurious planner findings, an extra preparation finding, the worker's false explanation and an extra field. The genuine audit retained its original three unresolved demands. |
+
+This approval does not cover the subsequent application upgrade
+or any registered results. Recheck both on the integrated candidate.
