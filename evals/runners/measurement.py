@@ -11,6 +11,7 @@ from evals.runners.candidate_evidence import verify_candidates
 from evals.runners.disposition import verify_disposition
 from evals.runners.records import _check_digest, _identifier, _indexed, equal, key, require
 from evals.runners.references import encode
+from evals.runners.source_issues import unparsed_question
 
 
 def preparation(receipt):
@@ -285,14 +286,16 @@ def _interpretation_issues(contents, raw):
         require(identifier in actual, "Missing unparsed requirement")
         item = actual[identifier]
         equal(
-            [
-                item["code"],
-                item["scope"],
-                item["resolution_target"],
-                item["evidence_ids"],
-                item["severity"],
-            ],
-            [code, scope, cid, refs, "BLOCKING"],
+            item,
+            dict(
+                issue_id=identifier,
+                code=code,
+                scope=scope,
+                resolution_target=cid,
+                evidence_ids=refs,
+                severity="BLOCKING",
+                message=unparsed_question(clause),
+            ),
             "Changed unparsed target",
         )
         expected[identifier] = item
@@ -330,6 +333,19 @@ def normalization(audit):
             expected.pop("language_profile", None)
         equal(contents["context"], expected, "Wrong control context")
         if name == "with":
+            # The decision tables are checked separately by the loader.
+            # Only native interpretation blockers belong to this control.
+            original_issues = {
+                i["issue_id"]: i
+                for i in order["issues"]
+                if i["issue_id"] in order.get("source_issue_ids", [])
+                and i["code"] not in {"MULTIPLE_CONFIGS_FOR_FUNCTION", "SUBMISSION_REVIEW_REQUIRED"}
+            }
+            equal(
+                _indexed(contents["issues"], "issue_id"),
+                original_issues,
+                "Different native interpretation blockers",
+            )
             for field in ("assertions", "requirements", "clauses"):
                 equal(contents[field], order[field], "Control differs from order interpretation")
         assertions = _indexed(contents["assertions"], "assertion_id")

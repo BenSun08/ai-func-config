@@ -72,3 +72,98 @@ def test_partial_advice_is_durable_and_single_use(monkeypatch, tmp_path, signal)
     with pytest.raises(FileExistsError):
         advisory.run(out)
     assert calls == ["one", "two"]
+
+
+@pytest.mark.parametrize(
+    ("fault", "reason"),
+    [
+        ("stale", "Advice observation drift"),
+        ("changed", "Advice observation drift"),
+        ("metadata", "Advice observation drift"),
+        ("truncated", "Invalid advice observations"),
+        ("corrupt", "Invalid advice observations"),
+        ("missing", "Invalid advice observations"),
+        ("symlink", "Invalid advice observations"),
+        ("oversize", "Large advice observations"),
+        ("journal", "Advice journal drift"),
+    ],
+)
+def test_summary_requires_the_final_snapshot_and_journal(monkeypatch, tmp_path, fault, reason):
+    out = _setup(monkeypatch, tmp_path)
+    path = out / "observations.json.gz"
+    save = advisory._save
+    calls = []
+    audited = []
+
+    def capture(folder, name, *args, **kwargs):
+        calls.append(name)
+        return dict(order=name, changed=False)
+
+    def faulty_save(directory, name, data):
+        if "two" not in data["observations"]["development"]:
+            return save(directory, name, data)
+        if fault == "stale":
+            return  # The previous order's valid gzip remains in place.
+        saved = read_json(encode(data))
+        if fault == "changed":
+            saved["observations"]["development"]["two"]["changed"] = 0
+        if fault == "metadata":
+            saved["extra"] = True  # Not covered by the per-order journal hashes.
+        save(directory, name, saved)
+        if fault == "truncated":
+            path.write_bytes(path.read_bytes()[:-1])
+        elif fault == "corrupt":
+            path.write_bytes(b"not gzip")
+        elif fault in {"missing", "symlink"}:
+            moved = path.rename(out / "moved.gz")
+            if fault == "symlink":
+                path.symlink_to(moved)
+        elif fault == "oversize":
+            limit = len(encode(saved)) - 1
+            assert path.stat().st_size < limit
+            monkeypatch.setattr(advisory, "MAX_OBSERVATION_BYTES", limit)
+        elif fault == "journal":
+            (out / "attempt.jsonl").write_bytes(b"")
+
+    monkeypatch.setattr(advisory, "capture", capture)
+    monkeypatch.setattr(advisory, "_save", faulty_save)
+    monkeypatch.setattr(advisory, "audit", lambda data, *a, **k: audited.append(data) or {})
+    with pytest.raises(ValueError, match=reason):
+        advisory.run(out)
+    if fault == "stale":
+        persisted = read_json(gzip.decompress(path.read_bytes()))
+        assert set(persisted["observations"]["development"]) == {"one"}
+        assert read_json((out / "attempt.jsonl").read_bytes().splitlines()[-1])["order"] == "two"
+    assert not audited and not (out / "summary.json").exists()
+    with pytest.raises(FileExistsError):
+        advisory.run(out)
+    assert calls == ["one", "two"]
+
+
+def test_summary_audits_reopened_records(monkeypatch, tmp_path):
+    out = _setup(monkeypatch, tmp_path)
+    captured = {}
+
+    def capture(folder, name, *args, **kwargs):
+        captured[name] = dict(order=name, changed=False)
+        return captured[name]
+
+    def audit(document, pins, *, revision):
+        rows = document["observations"]["development"]
+        assert rows == captured
+        assert all(rows[name] is not captured[name] for name in rows)
+        return {"development": {"totals": {"orders": len(rows)}}}
+
+    monkeypatch.setattr(advisory, "capture", capture)
+    monkeypatch.setattr(advisory, "audit", audit)
+    advisory.run(out)
+    summary = read_json((out / "summary.json").read_bytes())
+    assert summary["development"]["totals"]["orders"] == 2
+    path = out / "observations.json.gz"
+    body = gzip.decompress(path.read_bytes())
+    data = read_json(body)
+    pins, revision = data["inputs"], data["software"]
+    assert advisory.audit_archive(out, pins, revision=revision) == summary
+    path.write_bytes(gzip.compress(body + b"\n"))
+    with pytest.raises(ValueError, match="Non-canonical advice observations"):
+        advisory.audit_archive(out, pins, revision=revision)

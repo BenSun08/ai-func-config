@@ -443,6 +443,20 @@ for repeated or missing requirements, lost references, changed issues
 and unattributed dispositions. Only the original parse and the
 registered vocabulary switch are allowed as causes of differences.
 
+The four frozen Mica layouts require complete parse receipts with
+the registered archive limits, mapped columns, header addresses
+and every supported cell. The header row can move with the data.
+The enabled control must return the original interpretation issues
+excluding separate decision-table blockers. Verify the complete set
+of native questions and residuals. A later source question requires
+a matching original issue, exact citations and the same text.
+
+Before computing the model summary, read the final compressed
+observations from the run directory. Require the exact canonical
+payload that produced the journal, within 64 MiB before and after
+decompression. A well-formed earlier snapshot or an incomplete
+journal cannot pass. Compute the report from the verified disk data.
+
 Require the assessed candidate set for each packet and the recorded
 unique search witness for approval. Reconcile the union of identifiers
 that support the decision with the actual payload, revision and

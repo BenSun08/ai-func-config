@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR6-01–03 checked locally. Obtain independent review and reconcile source, version and advice changes before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR7-01–03 checked locally. Obtain independent review, reconcile the input policies and run the combined gate before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -3747,6 +3747,106 @@ FIXED_AND_VERIFIED locally. Independent acceptance pending.
 Next re-review the complete observation boundary and reconcile
 the newer source policies, then verify the actual integrated
 candidate before registration. The held-out run has not started.
+
+### T15.2 · Check interpretation evidence and reopen the advice run
+
+2026-12-16. [Independent review](reviews/findings.md#t152--check-the-entire-source-inventory-and-stored-advice-at-263c330)
+of `862dde0..263c330` requested changes. I read the E19 dispatch
+fault and the replacement parse receipt. The reviewer reproduced
+a false question in the eight-arm development score and an
+incomplete input in both interpretations of a ready order.
+The persistence fault used a synthetic stale snapshot.
+
+```sh
+cd "$work/t15-ir7"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_unparsed_evidence.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_unparsed_evidence.py -k actual_requirement_question
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_parse_inventory.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_parse_inventory.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_native_clauses.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_unparsed_evidence.py tests/acceptance/test_source_conflicts.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_parse_inventory.py -k 'vocabulary_question or enabled_interpretation'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_parse_inventory.py tests/acceptance/test_advisory_journal.py
+$p -PBu ../t15-ir6/preflight.py
+```
+
+Five unsupported changes were accepted and one positive case passed.
+Three initial faults were rejected by the application itself. I replaced
+them with two valid captures that omitted the source of a real
+baseline or catalog question. Both escaped detection before the fix.
+The full source selection passed 21 cases in 119.95 seconds.
+
+All ten initial parse faults escaped detection. A first revision
+assumed a fixed third-row header, giving 60 passes, one failure and
+25 fixture errors. After checking each header against its own
+first data row, all 86 passed in 109.37 seconds. Of two extra cases,
+the base vocabulary still accepted a changed message. Both controls
+now use the original clause text. The combined parse and advice checks
+passed 25 cases in 21.57 seconds. I verified the earlier 14 development
+orders and 112 retained observations again. The scores and summary
+matched the original `4bba23f1…` scratch result byte for byte.
+
+A separate implementer fixed the persistence fault in an isolated
+copy. I read both diffs and verified the two file hashes before
+combining the fixes. These were the implementer's checks.
+
+```sh
+cd "$work/t15-ir7-advice"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_advisory_journal.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_evaluation_capture.py::test_advice_summary_must_describe_the_compared_revision \
+  tests/acceptance/test_evaluation_capture.py::test_disabled_and_live_profiles_are_disjoint
+```
+
+The journal suite had eight failures and four passes before the
+repair. The expanded 13 passed, with 39 passes in 26.72 seconds in
+the related group. The first acquisition verifies the complete
+payload before checking the journal. A stale but valid compressed
+prefix cannot produce a summary or trigger an automatic retry.
+
+In the linked T15 checkout I compared all eight files with the
+combined scratch copy, then ran the following.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_unparsed_evidence.py \
+  tests/acceptance/test_parse_inventory.py \
+  tests/acceptance/test_source_conflicts.py \
+  tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_demand_evidence.py \
+  tests/acceptance/test_search_evidence.py \
+  tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_decision_inventory.py \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_row_proofs.py \
+  tests/acceptance/test_native_values.py \
+  tests/acceptance/test_decision_sources.py \
+  tests/acceptance/test_observation_scope.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_m1_pipeline.py \
+  tests/acceptance/test_knowledge_ablations.py \
+  tests/acceptance/test_anchor_integrity.py \
+  tests/acceptance/test_interlock.py \
+  tests/unit/test_retrieval.py \
+  tests/integration/test_model_comparison_report.py -q --tb=short
+```
+
+On the T15 worktree, 577 focused tests passed in 709.28 seconds
+and 218 related checks passed in 163.96 seconds. Ruff passed,
+all 270 files were formatted and the diff check passed. IR7-01–03
+are FIXED_AND_VERIFIED locally. Independent acceptance is pending.
+
+Next obtain independent cumulative re-review, then reconcile
+the source policy upgrades. No validation, held-out or live
+advice measurement took place in these checks.
 
 ## Historical record through T07 implementation
 

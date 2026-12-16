@@ -2,6 +2,7 @@
 
 import argparse
 import gzip
+import zlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -35,6 +36,7 @@ SETTINGS = bounded(
     Settings(model_mode="http", model_name=SERVED, model_base_url="http://127.0.0.1:18193/v1")
 )
 CLOCKS = {"process_ns", "input_ns", "elapsed_ns"}
+MAX_OBSERVATION_BYTES = 64 * 1024**2
 
 
 def validate_usage(usage, packet, *, elapsed_ns=0, identities=None):
@@ -266,12 +268,43 @@ def verify_journal(out, data):
             expected.append(_event(split, name, "STARTED"))
             expected.append(_event(split, name, "CAPTURED", sha256=digest(encode(result))))
     path = out / "attempt.jsonl"
+    require(not path.is_symlink() and path.is_file(), "Advice journal drift")
+    journal = b"".join(encode(e) + b"\n" for e in expected)
+    with path.open("rb") as source:
+        require(source.read(len(journal) + 1) == journal, "Advice journal drift")
+
+
+def audit_archive(out, pins, *, revision, expected=None):
+    """Recompute advice from disk. On first acquisition also check every captured byte."""
+    path = out / "observations.json.gz"
     require(
-        not path.is_symlink()
+        not out.is_symlink()
+        and not path.is_symlink()
         and path.is_file()
-        and path.read_bytes() == b"".join(encode(e) + b"\n" for e in expected),
-        "Advice journal drift",
+        and path.stat().st_size <= MAX_OBSERVATION_BYTES,
+        "Invalid advice observations",
     )
+    reference = encode(expected) if expected is not None else None
+    limit = MAX_OBSERVATION_BYTES
+    if reference is not None:
+        limit = min(limit, len(reference))
+    try:
+        with gzip.open(path, "rb") as source:
+            body = source.read(limit + 1)
+    except (OSError, EOFError, zlib.error) as exc:
+        raise ValueError("Invalid advice observations") from exc
+    require(len(body) <= MAX_OBSERVATION_BYTES, "Large advice observations")
+    if reference is not None:
+        require(body == reference, "Advice observation drift")
+    document = read_json(body)
+    if reference is None:
+        require(encode(document) == body, "Non-canonical advice observations")
+    require(
+        isinstance(document, dict) and set(document) == {"software", "inputs", "observations"},
+        "Invalid advice observations",
+    )
+    verify_journal(out, document)
+    return audit(document, pins, revision=revision)
 
 
 def run(out):
@@ -315,8 +348,7 @@ def run(out):
                 # Keep the last durable snapshot even when the next call never returns.
                 _save(out, "observations", data)
                 _append(out, event)
-    verify_journal(out, data)
-    summary = audit(data, pins, revision=revision)
+    summary = audit_archive(out, pins, revision=revision, expected=data)
     _write(out / "summary.json", _pretty(summary))
     for split, report in summary.items():
         print(split, report["totals"])

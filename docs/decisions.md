@@ -1,5 +1,21 @@
 # Implementation decisions
 
+## T15.2 · Source questions and persisted measurements — 2026-12-16
+
+A real clause can be cited by an unrelated question. Treat the
+message, issue code, subject, citations and residual owner as one
+claim. Check the closed set of original questions against the
+registered layouts before accepting the comparison. A source issue
+cannot first appear at a later stage. The vocabulary controls
+share an independently checked parse receipt. In particular, an
+incomplete parse must never explain a complete decision on the
+same inputs.
+
+Check the stored advice record before producing a summary. A valid
+compressed prefix can be a faithful record of an interrupted run.
+It cannot stand in for a later complete run. Preserve it and the
+attempt journal for inspection.
+
 ## T15.2 · Disputes and elapsed time — 2026-12-16
 
 The list of source conflicts changes which comparisons exist. Checking

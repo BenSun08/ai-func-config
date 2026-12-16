@@ -1476,3 +1476,18 @@ Only development orders, control fixtures and local replays were used.
 
 See [verification](../progress.md#t152--check-native-disputes-and-sequential-controls).
 Require fresh independent review before experiment registration.
+
+## T15.2 · Check the entire source inventory and stored advice at 263c330
+
+Independent review of `862dde0..263c330` confirmed IR6-01–03. The
+reviewer examined 47 files, passed two groups of 32 and 10 tests
+in 69.21 and 57.54 seconds and requested the following changes.
+
+| ID | Observed condition and impact | Correction and regression |
+| --- | --- | --- |
+| IR7-01 P2 | `demand_evidence.py:77–95` and `native_evidence.py:449–468` did not cover later unparsed questions. E19 gained a third F-LEVEL question on a parsed requirement. All eight records were accepted and the three discovery results retained full credit. The advisory packet changed. M37-r1 also reproduced. | Rebuild the complete issue inventory, messages and residuals from the original clauses. Check each target, question and evidence set across stages. Use both real and invented issues in `test_unparsed_evidence.py`. |
+| IR7-02 P2 | `native_evidence.py:314–330` and `measurement.py:274–334` accepted a second, incomplete native receipt with the original cells. Both interpretations had PARSE_INCOMPLETE but the original decision remained ready. | Check the full registered layout and parse receipt, then bind the enabled vocabulary problems to the original interpretation. Exercise shifted headers, an incomplete common receipt and changed questions in `test_parse_inventory.py`. |
+| IR7-03 P3 | `advisory.py:315–320` checked only the in-memory record after the last write. In a simulated two-order run a valid but stale compressed file held one order and the report counted two. No real disk failure was observed. | Reopen the complete snapshot, verify the canonical bytes and journal and aggregate the persisted records only. Check interruption and partial, changed and unreadable files in `test_advisory_journal.py`. |
+
+Paths above are relative to `evals/runners`. See [the verification record](../progress.md#t152--check-interpretation-evidence-and-reopen-the-advice-run).
+Re-review the cumulative feature before registration.

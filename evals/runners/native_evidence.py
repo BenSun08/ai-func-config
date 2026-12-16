@@ -15,6 +15,7 @@ from evals.runners.link_evidence import verify_links
 from evals.runners.native_clauses import CALL_INTERFACE, verify_clause
 from evals.runners.records import _identifier, _indexed, equal, key, require
 from evals.runners.references import encode, read_json
+from evals.runners.source_issues import verify_source_issues
 
 _COLUMNS = {
     "logic": ("Item", "Control description", "Reset on CLEAR"),
@@ -311,6 +312,40 @@ def verify_scalars(receipt, expected):
     equal(actual, wanted, "Different native scalar or mapped cell inventory")
 
 
+def _parse_inventory(parsed, blocks):
+    # Each frozen Mica sheet places its header just above the first
+    # data row. The rows move between originals. Preserve those offsets.
+    sheet = parsed["document"]["role"]
+    columns = [f"{sheet}!{chr(65 + i)}" for i in range(len(_COLUMNS[sheet]))]
+    cells = [b["locator"]["cells"][0] for b in blocks]
+    require(cells, "Empty native parse inventory")
+    header = min(int(cell[1:]) for cell in cells) - 1
+    require(header >= 3, "Invalid native parse inventory")
+    equal(
+        [b["formatting"]["header_cell"] for b in blocks],
+        [f"{cell[0]}{header}" for cell in cells],
+        "Wrong native parse inventory header",
+    )
+    addresses = [f"{sheet}!{cell}" for cell in cells]
+    expected = dict(
+        schema_version="1.0",
+        archive_limits=dict(max_file_bytes=16777216, max_expanded_bytes=67108864, max_members=2048),
+        completeness=dict(
+            complete=True,
+            mandatory_sections_found=True,
+            mapped_columns=columns,
+            unmapped_columns=[],
+            supported_regions=[f"{c}{header}" for c in columns] + addresses,
+            unsupported_regions=[],
+        ),
+        issues=[],
+    )
+    metadata = {
+        k: v for k, v in parsed.items() if k not in {"document", "source_blocks", "assertions"}
+    }
+    equal(metadata, expected, "Wrong native parse inventory")
+
+
 def parse_receipts(audit):
     """Check the common input before trusting either interpretation's totals."""
     order = audit["source"]["order"]
@@ -319,6 +354,7 @@ def parse_receipts(audit):
         document = parsed["document"]["document_id"]
         blocks = [b for b in order["source_blocks"] if b["document_id"] == document]
         equal(parsed["source_blocks"], blocks, "Native blocks assigned to another document")
+        _parse_inventory(parsed, blocks)
         equal(
             parsed["assertions"],
             [primary[b["block_id"]] for b in blocks],
@@ -444,28 +480,6 @@ def _bindings(order, cells, representatives):
             }
     require(not groups, "Missing native fact")
     return assertions, conflicts
-
-
-def _disputes(source, conflicts, ambiguous):
-    """Only verified native disagreements may change retrieval or comparison scope."""
-    # These four fully mapped layouts have consistent reviewed row identities
-    # and bounded link groups (verify_links). The registered clauses project
-    # properties and compositions, with no signal registry or formal output
-    # actions (verify_clause). Competing projected values dispute the fact.
-    codes = {"SOURCE_CONFLICT", "AMBIGUOUS_JOIN", "LINK_SCOPE_LIMIT", "PARSE_INCOMPLETE"}
-    expected = [("SOURCE_CONFLICT", target, sorted(refs)) for target, refs in conflicts.items()]
-    expected.extend(("AMBIGUOUS_JOIN", target, sorted(refs)) for target, refs in ambiguous.items())
-    for stage in ("order", "preparation", "plan", "report"):
-        reported = [
-            (i["code"], i["resolution_target"], i["evidence_ids"])
-            for i in source[stage]["issues"]
-            if i["code"] in codes
-        ]
-        equal(
-            sorted(reported),
-            sorted(expected),
-            f"Wrong native dispute in {stage} (fact conflict, applicability or join)",
-        )
 
 
 def _contrary(order, assertions):
@@ -603,8 +617,8 @@ def verify(receipt, rows, representatives, lineages, owners, sources, uncertain)
     entities = {row: representatives.get(row, row) for row in rows}
     instances = _indexed(order["instances"], "instance_id")
     by_row, layouts, ambiguous = verify_links(order, cells, entities)
-    applicability = verify_demands(order, cells, entities, by_row, layouts, ambiguous)
-    _disputes(source, conflicts | applicability, ambiguous)
+    applicability, covered = verify_demands(order, cells, entities, by_row, layouts, ambiguous)
+    verify_source_issues(source, entities, cells, covered, conflicts | applicability, ambiguous)
     disputed = _contrary(order, assertions)
     assemblies = set()
     for owner, packet in source["preparation"]["packets"].items():

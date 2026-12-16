@@ -1179,6 +1179,12 @@ questions and signal scope before crediting a candidate. Reconstruct
 each native dispute and its exact citations. Check the order,
 preparation, plan and report for missing, extra or retargeted disputes.
 A raw input blocker must come from the original interpretation.
+Bind the full set of original questions and residual demands to
+their native clauses, function, reason and text. For the four
+registered layouts, require a complete parse and the full original
+column and cell map. Derive the header from each original's first
+data row. Verify both vocabulary controls against the same receipt.
+A submitted table's blocker stays separate from the parser output.
 
 Measured input, application, process and interpretation intervals are
 positive integer nanoseconds. The input, application and both sequential
@@ -1197,4 +1203,8 @@ usable proposals. The two counts can differ even with complete usage.
 
 The separate advice run retains a synced journal and replaces only its
 own partial compressed observations. A prior attempt directory stays
-immutable on restart. Only complete advice records enter the summary.
+immutable on restart. Before writing the summary, reopen the
+compressed record and check its exact canonical content against
+every captured result. Check the journal against this persisted
+copy. Limit compressed and decompressed observations to 64 MiB
+each. Only complete advice records enter the summary.

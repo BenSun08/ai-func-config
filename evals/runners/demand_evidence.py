@@ -18,6 +18,7 @@ class _Support:
 
 
 def _fitment(order, rows, cells, layouts, entities, owners, support):
+    covered = set()
     policies = {
         (p["layout_profile"], p["subject"], p["function_id"]): p
         for p in order["registry"]["completeness_policies"]
@@ -45,12 +46,14 @@ def _fitment(order, rows, cells, layouts, entities, owners, support):
             or signer["value"] != policy["signer"]
         ):
             continue
+        covered.add(fitted["assertion_id"])
         basis = support[owner]
         basis.refs.update([fitted["assertion_id"], signer["assertion_id"], policy["source_ref"]])
         basis.policies.add(policy["policy_id"])
         basis.votes.add(fitted["value"])
         if not fitted["value"]:
             basis.excluded.add(device)
+    return covered
 
 
 def _assessment(owner, basis, covered):
@@ -99,7 +102,7 @@ def verify_demands(order, cells, entities, rows, layouts, ambiguous):
     """Bind the complete proof before its references can expand any candidate packet."""
     owners = {i["instance_id"]: i["function_id"] for i in order["instances"]}
     support = defaultdict(_Support)
-    _fitment(order, rows, cells, layouts, entities, owners, support)
+    covered_rows = _fitment(order, rows, cells, layouts, entities, owners, support)
     for clause in order["clauses"]:
         if (
             clause["statement_scope"] != "CURRENT_ORDER"
@@ -161,4 +164,4 @@ def verify_demands(order, cells, entities, rows, layouts, ambiguous):
         if assessment["resolution"] == "CONFLICT":
             conflicts[owner] = basis.refs
     equal(order.get("demand_evidence", []), expected, "Wrong demand evidence or signed fitment row")
-    return conflicts
+    return conflicts, covered_rows
