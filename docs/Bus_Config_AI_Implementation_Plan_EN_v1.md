@@ -516,6 +516,10 @@ Repeat the registry change after each durable stage and at final
 attachment. Check prior approvals and command retries. Locate
 a baseline-only row with no demand, including several references
 to the same revision across rows or inside a single cell.
+Follow a validation conflict from the decision and function pages.
+Test multiple actions in reverse citation order, bilingual rows with
+identical labels, an assertion alone, evidence without a source and
+a superseded decision. Verify keyboard focus on the original row.
 Reproduce catalog assignment after an unbound upload. Run the affected
 regressions and obtain independent review before local integration.
 

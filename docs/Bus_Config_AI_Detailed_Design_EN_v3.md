@@ -1001,6 +1001,10 @@ a run must leave the working pointer and any approval untouched.
 A missing baseline or description can also need row evidence
 without creating a demand. Link each such issue to its actual
 citations, including repeated references.
+Use the issue set shown on the page, including findings from
+independent validation. A conflict can cite opposing actions within
+a single cell or in separate documents. Link each cited row in the
+recorded decision and show the spans within a cell in reading order.
 New web approvals and final worker publication verify the retained
 order bytes and native workbook type. Unfinished runs require the same
 package and value reader versions, including after ingestion. The

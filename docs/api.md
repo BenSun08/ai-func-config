@@ -550,6 +550,14 @@ A baseline name can recur in more than one cell. In the source
 ledger spans start at zero and exclude the end. The screen displays
 one-based, inclusive character positions.
 
+Resolve the issue IDs against the decision's combined `issues` array,
+including validation findings. A cited source assertion contributes
+its own recorded blocks. Only an explicit clause citation identifies
+a particular span. Within a cell, spans appear in text order. A
+conflict that cites more than one row appears on each relevant row
+with only that row's references. An issue with no ledger references
+does not acquire a row from its function ID or label.
+
 `validation_outdated` compares the recorded validator with the running
 whole-order, candidate, behavior and connected trace versions. A change
 to any component requires a new report. The original `approval_eligible`

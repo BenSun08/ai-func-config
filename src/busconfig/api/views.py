@@ -43,8 +43,7 @@ def _source_problem(store, documents):
 
 
 def _issue_rows(order, issues, targets, row_keys):
-    """Resolve citations against the pinned ledger, before any device linking."""
-    source_ids = {issue.issue_id for issue in order.issues}
+    """Resolve citations from every decision stage against this revision alone."""
     clauses = {c.clause_id: c for c in order.clauses}
     assertions = {a.assertion_id: a.source_block_ids for a in order.assertions}
     questions, findings = defaultdict(list), defaultdict(list)
@@ -54,13 +53,14 @@ def _issue_rows(order, issues, targets, row_keys):
         if target in targets and target in issue.evidence_ids:
             questions[target].append(issue.issue_id)
             cited.update(issue.evidence_ids)
-            continue
-        if issue.issue_id not in source_ids:
-            continue
-        # A baseline name can recur on different rows, even twice in the
-        # same cell. Only a cited clause identifies its particular span.
+            # The demand and its independent replay already link to the
+            # exact clause. Neither adds another source finding on the row.
+            if issue.code in {targets[target], "RESIDUAL_DEMAND"}:
+                continue
+        # A subject, configuration or baseline name alone cannot identify
+        # a native row. Only a directly cited clause specifies a span.
         blocks, spans = defaultdict(set), defaultdict(list)
-        for ref in issue.evidence_ids:
+        for ref in dict.fromkeys(issue.evidence_ids):
             if clause := clauses.get(ref):
                 block_id = clause.source_span.block_id
                 spans[row_keys[block_id]].append(clause)
@@ -72,6 +72,9 @@ def _issue_rows(order, issues, targets, row_keys):
                     blocks[row_keys[block_id]].add(block_id)
         for key, refs in blocks.items():
             cited.update(refs)
+            # Evidence IDs are a set. Read the spans in text order within
+            # each original cell, independent of the process hash seed.
+            spans[key].sort(key=lambda c: (c.source_span.block_id, c.source_span.text_span.start))
             findings[key].append(
                 dict(issue_id=issue.issue_id, block_ids=sorted(refs), clauses=spans[key])
             )
@@ -80,39 +83,9 @@ def _issue_rows(order, issues, targets, row_keys):
 
 def _residual_evidence(order, issues):
     """Share native row context without turning source issues into demands."""
-    targets = {r.clause_id for r in order.residual_demands}
-    if not targets and not order.issues:
+    targets = {r.clause_id: r.code for r in order.residual_demands}
+    if not targets and not issues:
         return ()
-    # The native interpreter assigns one subject per block before splitting.
-    # If no single subject can be established, show that block on its own.
-    row_keys = {}
-    for clause in order.clauses:
-        ref = clause.source_span.block_id
-        key = clause.subject_id or ref
-        if row_keys.setdefault(ref, key) != key:
-            row_keys[ref] = ref
-    questions, findings, cited = _issue_rows(order, issues, targets, row_keys)
-    rows = {}
-    for clause in order.clauses:
-        ref = clause.source_span.block_id
-        key = row_keys[ref]
-        if key not in findings and clause.clause_id not in targets:
-            continue
-        row = rows.setdefault(
-            key,
-            dict(
-                subject_id=key if key != ref else None,
-                clauses=[],
-                blocks=[],
-                source_issues=findings[key],
-            ),
-        )
-        if clause.clause_id in targets:
-            row["clauses"].append(dict(clause=clause, issue_ids=questions[clause.clause_id]))
-            cited.add(clause.source_span.block_id)
-
-    # A declaration may cite only the description. Keep its current
-    # identity, location and supporting fields, each cell once.
     context = (
         *LABEL_FIELDS,
         "Function ID",
@@ -125,21 +98,47 @@ def _residual_evidence(order, issues):
         "Change indicator",
         "Baseline revision",
     )
+    row_keys = {}
+    supporting = set()
     blocks = {b.block_id: b for b in order.source_blocks}
-    seen = set()
     for clause in order.clauses:
         ref = clause.source_span.block_id
-        key = row_keys[ref]
-        if key not in rows or ref in seen:
-            continue
-        block = blocks[ref]
-        header = block.formatting.get("header")
-        if ref in cited or (
-            clause.statement_scope == "CURRENT_ORDER"
-            and (clause.projects_values or header in context)
+        key = clause.subject_id or ref
+        if row_keys.setdefault(ref, key) != key:
+            row_keys[ref] = ref
+        if clause.statement_scope == "CURRENT_ORDER" and (
+            clause.projects_values or blocks[ref].formatting.get("header") in context
         ):
-            rows[key]["blocks"].append(block)
-            seen.add(ref)
+            supporting.add(ref)
+    # A direct citation can refer to a block with no projected clauses.
+    for ref in blocks:
+        row_keys.setdefault(ref, ref)
+    questions, findings, cited = _issue_rows(order, issues, targets, row_keys)
+    residuals = defaultdict(list)
+    for clause in order.clauses:
+        if clause.clause_id in targets:
+            ref = clause.source_span.block_id
+            residuals[row_keys[ref]].append(
+                dict(clause=clause, issue_ids=questions[clause.clause_id])
+            )
+            cited.add(ref)
+    rows = {}
+    for ref, block in blocks.items():
+        key = row_keys[ref]
+        if key not in residuals and key not in findings:
+            continue
+        if ref not in cited and ref not in supporting:
+            continue
+        row = rows.setdefault(
+            key,
+            dict(
+                subject_id=key if key != ref else None,
+                clauses=residuals[key],
+                blocks=[],
+                source_issues=findings[key],
+            ),
+        )
+        row["blocks"].append(block)
     return tuple(rows.values())
 
 

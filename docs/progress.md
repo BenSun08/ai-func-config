@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W35–37 checked locally. Resolve all cumulative review findings, run the joint review and verify the exact candidate. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | N01 checked locally. Complete independent and joint review, resolve remaining findings and verify the exact candidate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -3735,6 +3735,165 @@ and explicit final marker both passed.
 Next, repeat independent review of the reader, verify the remaining
 validation source links, repeat the combined review and verify the
 candidate before integration. The evaluation is still unregistered.
+
+### EG-01 N01 · Locate validation evidence
+
+2026-12-16. The [review of fe8ef0e](reviews/findings.md#eg-01--validation-evidence-at-fe8ef0e)
+verified both M fixes but reproduced three missing links. The
+reviewer used the disposable database and the local Chromium
+fixture. The final publication probe covered both a queued
+pre-upgrade job and a change after writing the provisional pointer.
+Both returned `VERSION_MISMATCH` and preserved the last approval.
+
+The reviewer ran these selectors in an isolated archive with
+`-B -m pytest -p no:cacheprovider -q --tb=short` and separate
+temporary directories. The source probes used original XLSX inputs. The additional K01 and K03 checks passed.
+
+```sh
+cd "$work/reviews/eg01_m_review"
+p="$repo/.venv/bin/python"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_function_labels.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/integration/test_review_source_context.py -k 'function_label or baseline or stale_alias or (worker_cannot_replace and (ASSESS or ATTACH))'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_source_context.py -k 'unsignable_alias_change or alias_change_blocks_preview'
+$p -B -m pytest -p no:cacheprovider -q --tb=short -s tests/browser/eg01_independent_m.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short -s tests/browser/eg01_independent_extra.py \
+  tests/integration/test_missing_fields_review.py::test_matching_exclusion_survives_correction_of_an_unrelated_field tests/integration/test_link_policy_intake.py::test_rebind_after_old_demand_is_a_reader_conflict
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/eg01_commit_gate.py
+```
+
+#### Reproduce and repair
+
+I copied the two browser probes into a separate archive of the
+reviewed commit, added independent regression cases, and verified
+that the intake ledger itself had no issue to explain the conflict.
+
+```sh
+cd "$work/eg01-n1"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/eg01_independent_m.py::test_source_action_readback -s
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_row_issue_evidence.py \
+  tests/browser/test_row_issue_evidence_ui.py -k 'validator or dependency_conflict'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_row_issue_evidence.py -k direct_assertions
+```
+
+The original browser probe failed in 55.31 s with no links or
+ranges. Three new tests failed in 88.89 s (five deselected), and
+the assertion-only case failed in 10.33 s (five deselected).
+The view joined decision and validation issues but built the index
+from intake issues only. I indexed the full displayed set against
+the recorded source blocks, clauses and assertions. Only direct
+clause references identify spans. A pure planning reference cannot
+create a native row. The change affects readback only.
+
+```sh
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_UI_EVIDENCE_DIR="$PWD/screens"
+p=$repo/.venv/bin/python
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_row_issue_evidence.py \
+  tests/browser/test_row_issue_evidence_ui.py -k 'validator or dependency_conflict or direct_assertions'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/eg01_independent_m.py::test_source_action_readback tests/browser/eg01_independent_extra.py -s
+```
+
+Four passed in 55.08 s (five deselected). All three reviewer
+probes passed in 65.87 s. I inspected the desktop and narrow
+screens. The two spans were visible but in reverse order. A second
+run on combined changes included historical replay. Its
+browser check happened to pass in that process. Evidence IDs
+are a set, so I also forced a reversed permutation.
+
+```sh
+cd "$work/combined-n2"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_row_issue_evidence.py \
+  tests/browser/test_row_issue_evidence_ui.py -k validator
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_row_issue_evidence.py -k evidence_is_reversed
+```
+
+Two passed in 43.68 s (seven deselected). The explicit permutation
+failed in 8.19 s (six deselected). I ordered the spans by recorded
+position within each cell and repeated the checks.
+
+```sh
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_UI_EVIDENCE_DIR="$PWD/screens"
+p=$repo/.venv/bin/python
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_row_issue_evidence.py \
+  tests/browser/test_row_issue_evidence_ui.py -k 'validator or dependency_conflict or direct_assertions or evidence_is_reversed'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/eg01_independent_m.py::test_source_action_readback tests/browser/eg01_independent_extra.py -s
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_row_issue_evidence.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/integration/test_review_source_context.py \
+  tests/browser/test_review_source_context_ui.py \
+  tests/integration/test_negative_activation.py \
+  tests/browser/test_negative_activation_ui.py \
+  tests/integration/test_source_behavior_http.py \
+  tests/integration/test_unassigned_rows.py \
+  tests/browser/test_exclusion_trace.py \
+  tests/integration/test_legacy_context.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_row_issue_evidence.py::test_row_blockers_share_a_residual_without_importing_other_scopes -vv
+```
+
+Five passed in 47.01 s (five deselected). All three independent
+cases passed in 57.90 s. The larger group had 101 passes and one failure
+in 1,100.44 s. I repeated that case alone (failed in 25.22 s).
+The validation replay of an unresolved demand already linked to
+its clause. It now appeared a second time in the issue index.
+I kept the existing clause link for both the demand and
+`RESIDUAL_DEMAND`, leaving additional issues on their own rows.
+
+#### Verification with the current workbook reader
+
+```sh
+cd $work/eg01-n3
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_UI_EVIDENCE_DIR="$PWD/screens"
+p=$repo/.venv/bin/python
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_row_issue_evidence.py \
+  tests/browser/test_row_issue_evidence_ui.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/eg01_independent_m.py::test_source_action_readback tests/browser/eg01_independent_extra.py -s
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_source_context.py \
+  tests/browser/test_review_source_context_ui.py -k 'residual'
+```
+
+All ten new and existing issue tests passed in 159.02 s and
+the three independent probes passed in 63.81 s. Five adjacent
+residual tests passed in 78.17 s (eleven deselected). The two
+actions shared E4 with one keyboard link to the correct decision
+and the two display ranges 90–127 and 129–177 in that order, both
+at desktop width and in the 390-pixel function view. Separate
+English and Chinese actions kept their respective E4 and E5
+links. Both dependency cards identified two source rows. A full
+replacement preserved the recorded evidence on the superseded
+revision. Approval was refused on all three conflicts.
+
+I checked the files byte for byte before running on the linked
+branch with the same database guard and the model disabled.
+
+```sh
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check || exit 1
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_row_issue_evidence.py \
+  tests/browser/test_row_issue_evidence_ui.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_review_source_context.py \
+  tests/browser/test_review_source_context_ui.py \
+  tests/integration/test_negative_activation.py \
+  tests/browser/test_negative_activation_ui.py \
+  tests/integration/test_source_behavior_http.py \
+  tests/integration/test_unassigned_rows.py \
+  tests/browser/test_exclusion_trace.py \
+  tests/integration/test_legacy_context.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check || exit $?
+printf '%s\n' 'source projection checks passed'
+```
+
+Ruff and formatting passed (299 files). The ten focused checks passed
+in 162.65 s. The other 92 passed in 840.44 s. Artifacts reproduced,
+including the three model captures and offline controls. Both diff
+checks passed.
+
+Next, repeat EG-01 and combined independent review and verify the
+exact candidate. Keep registration, validation and the reserved test
+separate from the application review.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

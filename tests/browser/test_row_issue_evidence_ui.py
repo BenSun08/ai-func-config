@@ -6,6 +6,7 @@ from tests.browser.pages import button, evidence, link, login
 from tests.integration.test_native_profiles import LOGIC, REVISION, workbook
 from tests.integration.test_native_profiles_http import run_sources, scoped_trial
 from tests.integration.test_row_issue_evidence import baseline_sources
+from tests.integration.test_source_behavior_http import SIGNALS, source_pair
 
 
 def test_duplicate_baseline_links_open_only_their_native_row(site, release, tmp_path, tab):
@@ -86,3 +87,35 @@ def test_repeated_baseline_spans_from_function_review(site, release, tmp_path, t
     expect(tab.locator("article.residual :target")).to_be_focused()
     assert tab.url.startswith(page + "#source-")
     expect(tab.get_by_text("logic · A4", exact=True).last).to_be_in_viewport()
+
+
+def test_validator_conflict_shows_each_action_on_decision_and_function(
+    site, release, tmp_path, tab
+):
+    _, _, info = run_sources(site, release, source_pair(tmp_path), SIGNALS)
+    [issue] = [i for i in info["issues"] if i["code"] == "SOURCE_CONFLICT"]
+    login(tab, site, "viewer")
+    page = site.url + "/app/decisions/" + info["decision_revision_id"]
+    tab.goto(page)
+    card = tab.locator("#issue-" + issue["issue_id"])
+    for kind in ("decision", "function"):
+        if kind == "function":
+            tab.set_viewport_size({"width": 390, "height": 844})
+            link(tab, "审核 F-LEVEL").click()
+        expect(card).to_contain_text("logic · E4")
+        expect(card).to_contain_text("第 90–127 个字符")
+        expect(card).to_contain_text("第 129–177 个字符")
+        text = card.inner_text()
+        assert text.index("90–127") < text.index("129–177")
+        expect(card).not_to_contain_text("logic · E5")
+        expect(card.get_by_role("link", name="查看原始行", exact=True)).to_have_count(1)
+        card.scroll_into_view_if_needed()
+        evidence(tab, "source-action-" + kind)
+        link(card, "查看原始行").focus()
+        tab.keyboard.press("Enter")
+        row = tab.locator("article.residual").filter(has=tab.locator(":target"))
+        expect(row.locator(":target")).to_be_focused()
+        expect(row).to_contain_text("WHEN POWER = TRUE THEN SET LAMP = TRUE")
+        expect(row).to_contain_text("WHEN NOT(NOT(POWER = TRUE)) THEN SET LAMP = FALSE")
+        assert tab.url.startswith(page + "#source-")
+        assert tab.evaluate("document.body.scrollWidth <= innerWidth")

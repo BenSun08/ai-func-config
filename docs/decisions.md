@@ -30,6 +30,16 @@ asking for a function. Group its citations by original subject and
 carry issue IDs separately from the unresolved demand inventory.
 This keeps two identical references independently navigable.
 
+## Earlier gate audit · Locate validation evidence — 2026-12-16
+
+Build the issue index from the same combined set the reviewer sees.
+A valid parse can produce two contradictory commands or an activation
+with a signed absence. The validator can be the first component to
+raise the issue. Resolve direct references against that decision's
+ledger. Keep unreferenced planning issues separate. Show each span
+once in reading order. This read-only projection leaves clause IDs,
+source scopes, decisions and validation hashes unchanged.
+
 ## Earlier gate audit · Verify the actual default and named background — 2026-12-16
 
 An absent row index can select style zero. A saved row index can

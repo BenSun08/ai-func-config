@@ -102,6 +102,13 @@ correct the conflicting originals, upload and run again. A selection
 that would introduce a conflict can be rejected during preview.
 The parent revision remains unchanged.
 
+On either review page, use 查看原始行 on a conflict to open a cited
+row in the decision. For example, two contradictory actions in a
+description can lead to one link with two character ranges. If
+they occur on separate rows, follow each link. A source assertion
+can identify a cell even when no individual clause is cited. Earlier
+decisions keep the evidence from their own uploads.
+
 The service separates acceptance from recomputation. The CLARIFY
 transaction records the material change and immediately prevents
 current approval of the old decision. Using the retained source-stage

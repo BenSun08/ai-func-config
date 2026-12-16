@@ -1269,6 +1269,11 @@ cited block IDs and any explicitly cited clauses. Resolve the actual
 row from those references and the source assertions. A row issue
 does not imply a residual demand. A conflict in the subject of one
 block leaves that block separate. Keep the original statement scopes.
+Resolve direct clause, block and source assertion IDs from both
+decision and validation issues in the pinned ledger. Keep all cited
+rows even when the intake ledger itself has no issues. Return spans
+in reading order within a cell. A configuration or function ID alone
+cannot identify a source row. Replay the same links after replacement.
 The server rechecks at submission. A committed receipt can be recovered
 without access to the source filesystem.
 

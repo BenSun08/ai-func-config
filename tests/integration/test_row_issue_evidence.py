@@ -1,8 +1,12 @@
 """Locate blocked source rows without changing the linked demand inventory."""
 
-from tests.integration.test_native_profiles import LOGIC, PINS, REVISION, workbook
+from busconfig.api.views import _residual_evidence
+from busconfig.domain.order_sources import issue
+from tests.integration.test_link_policy_intake import _post
+from tests.integration.test_native_profiles import LOGIC, PINS, REVISION, read, workbook
 from tests.integration.test_native_profiles_http import deny_signature, run_sources, scoped_trial
-from tests.integration.test_source_behavior_http import BASE
+from tests.integration.test_negative_activation import ABSENT, _relay
+from tests.integration.test_source_behavior_http import BASE, SIGNALS, source_pair
 
 
 def baseline_sources(folder, label="Pond"):
@@ -140,3 +144,110 @@ def test_row_blockers_share_a_residual_without_importing_other_scopes(site, rele
         "MISSING_ORDER_FIELD": [cells["F4"]["block_id"]],
         "CURRENT_DESCRIPTION_MISSING": [cells["I4"]["block_id"]],
     }
+
+
+def competing_rows(folder):
+    left = "WHEN POWER = TRUE THEN SET LAMP = FALSE"
+    right = "当 非(非(POWER = 真)) 则 设置 LAMP = 真"
+    row = LOGIC | {"Item": "普通顶灯", "Control description": BASE + "\n" + left}
+    other = row | {"Control description": "功能 F-LEVEL 必需\n" + right}
+    return [scoped_trial(folder)[0], workbook(folder, "logic", row, other)]
+
+
+def test_validator_citations_remain_separate_on_identical_subject_labels(site, release, tmp_path):
+    _, _, info = run_sources(site, release, competing_rows(tmp_path), SIGNALS)
+    deny_signature(site, info)
+    [problem] = [item for item in info["issues"] if item["code"] == "SOURCE_CONFLICT"]
+    order = site.runner.repo.evidence(info["decision_revision_id"]).order
+    assert not order.issues and not info["residual_demands"]
+    citations = {ref for ref in problem["evidence_ids"] if ref.startswith("CLAUSE-")}
+    assert len(citations) == 2
+    locations = set()
+    for row in info["residual_evidence"]:
+        [finding] = [f for f in row["source_issues"] if f["issue_id"] == problem["issue_id"]]
+        [clause] = finding["clauses"]
+        citations.remove(clause["clause_id"])
+        [ref] = finding["block_ids"]
+        assert ref == clause["source_span"]["block_id"] and ref in problem["evidence_ids"]
+        [block] = [b for b in row["blocks"] if b["block_id"] == ref]
+        start = clause["source_span"]["text_span"]["start"]
+        end = clause["source_span"]["text_span"]["end"]
+        assert block["raw_text"][start:end] == clause["raw_text"]
+        [cell] = block["locator"]["cells"]
+        assert {b["locator"]["cells"][0][1:] for b in row["blocks"]} == {cell[1:]}
+        assert clause["subject_id"] == row["subject_id"]
+        assert not row["clauses"]
+        locations.add(cell)
+    assert locations == {"E4", "E5"} and not citations
+
+    rid = info["decision_revision_id"]
+    _post(site, scoped_trial(tmp_path), "replace", parent=rid, replace_all=True)
+    prior = site.get("/decisions/" + rid)
+    assert prior["state"] == "SUPERSEDED"
+    assert prior["residual_evidence"] == info["residual_evidence"]
+
+
+def test_dependency_conflict_links_negative_source_without_creating_a_demand(
+    site, release, tmp_path
+):
+    _, _, info = run_sources(site, release, _relay(tmp_path, ABSENT, "v2"))
+    deny_signature(site, info)
+    ledger = site.runner.repo.evidence(info["decision_revision_id"]).order
+    assert not ledger.issues and not ledger.residual_demands
+    [clause] = [c for c in ledger.clauses if c.raw_text == ABSENT]
+    source = clause.source_span.block_id
+    issues = {
+        i["issue_id"]
+        for i in info["issues"]
+        if i["code"] == "DEPENDENCY_CONFLICT" and clause.clause_id in i["evidence_ids"]
+    }
+    assert issues
+    for row in info["residual_evidence"]:
+        for finding in row["source_issues"]:
+            if finding["issue_id"] in issues and source in finding["block_ids"]:
+                assert any(c["clause_id"] == clause.clause_id for c in finding["clauses"])
+                issues.remove(finding["issue_id"])
+    assert not issues
+
+
+def test_validator_spans_follow_text_even_if_evidence_is_reversed(tmp_path, release):
+    order = read(release, *source_pair(tmp_path))
+    actions = sorted(
+        (c for c in order.clauses if c.raw_text.startswith("WHEN ")),
+        key=lambda clause: clause.source_span.text_span.start,
+    )
+    left, right = actions
+    evidence = (right.clause_id, left.clause_id)
+    problem = issue("SOURCE_CONFLICT", order.order_snapshot_id, "F-LEVEL", evidence, "Check both")
+    reversed_issue = problem.model_copy(update={"evidence_ids": evidence})
+    [row] = _residual_evidence(order, [reversed_issue])
+    [finding] = row["source_issues"]
+    assert finding["clauses"] == actions
+
+
+def test_direct_assertions_do_not_expand_unrelated_planning_evidence(tmp_path, release):
+    order = read(release, *scoped_trial(tmp_path))
+    assert not order.residual_demands and not order.issues
+    [block] = [
+        b for b in order.source_blocks if b.locator.sheet == "logic" and b.locator.cells == ("D4",)
+    ]
+    assertion = next(a for a in order.assertions if a.source_block_ids == (block.block_id,))
+    cited = issue(
+        "DEPENDENCY_CONFLICT",
+        order.order_snapshot_id,
+        "F-LEVEL",
+        [assertion.assertion_id],
+        "Review this assertion",
+    )
+    unrelated = issue(
+        "DEPENDENCY_CONFLICT",
+        order.order_snapshot_id,
+        "F-LEVEL",
+        ["F-LEVEL", "LEVEL-A.1"],
+        "Review this plan",
+    )
+    [row] = _residual_evidence(order, [unrelated, cited])
+    [finding] = row["source_issues"]
+    assert finding == dict(issue_id=cited.issue_id, block_ids=[block.block_id], clauses=[])
+    assert not row["clauses"] and block in row["blocks"]
+    assert not _residual_evidence(order, [unrelated])

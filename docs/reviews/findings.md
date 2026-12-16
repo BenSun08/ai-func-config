@@ -168,6 +168,23 @@ passed and three failed. Verdict CHANGES_REQUESTED.
 See [the corrections](../progress.md#eg-01-m01m02--worker-authority-and-row-issues).
 Repeat independent review on the combined changes.
 
+### EG-01 · Validation evidence at fe8ef0e
+
+The independent review of `a8ca331..fe8ef0e` repeated the M01 and
+M02 triggers, including an authority change inside final publication
+and eight baseline findings. The worker rolled back provisional writes
+and kept approval replay. The browser reached the correct historical
+rows. L01 and selected earlier K and J paths also held. Of 38 distinct
+checks, 35 passed and three exposed the same new problem. Verdict
+CHANGES_REQUESTED.
+
+| Confirmed ID | Evidence and impact | Required correction and verification |
+| --- | --- | --- |
+| N01 P2 | `api/views.py:47–85,171–195` limited the source index to intake issues. `validation/order.py:171`, `validation/source_behavior.py:89–118` and `validation/composition.py:173–188` could cite original clauses or assertions after a clean intake. Opposing commands in E4, bilingual E4/E5 conflicts and a dependency opposed by a negative declaration all blocked approval correctly. On both decision and function pages the blockers had no source links. | Use the displayed issues and the pinned source ledger. Verify exact spans, row identity, historical replay and keyboard access. Do not infer rows from matching labels or add demands. |
+
+See [the correction and real browser checks](../progress.md#eg-01-n01--locate-validation-evidence).
+Repeat independent review on the combined changes.
+
 ### EG-01 · Extended native profiles
 
 Independent review of `a8ca331..8935b72` requested changes. The reviewer
