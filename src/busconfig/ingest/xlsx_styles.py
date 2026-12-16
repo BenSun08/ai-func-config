@@ -110,6 +110,14 @@ class WorkbookColors:
         if pattern is None or pattern.get("patternType", "none") not in {"none", "solid"}:
             return (primary,)
         paints = [primary]
+        # A differential can apply its font while leaving the original
+        # paper in place. A solid without any saved paint and a bare
+        # foreground with no pattern both do this in the offline viewer.
+        # Resolve this alternative at each use of the shared style.
+        if pattern.find(_NS + "bgColor") is None and (
+            pattern.get("patternType") != "solid" or pattern.find(_NS + "fgColor") is None
+        ):
+            paints.append(None)
         for name in ("fgColor", "bgColor"):
             nodes = pattern.findall(_NS + name)
             if len(nodes) > 1:
@@ -208,7 +216,7 @@ class ConditionalStyle:
     """Any conditional override needs the original cell, including its rich text."""
 
     ink: tuple[str, float] | None = None
-    backgrounds: tuple[tuple[str, float], ...] = ()
+    backgrounds: tuple[tuple[str, float] | None, ...] = ()
     sections: tuple[Display, ...] | None = None
     graphic: tuple[tuple[str, float], ...] = ()
 
@@ -452,11 +460,14 @@ def display_marker(style, key, runs, change=ConditionalStyle()):
             return FORMAT
     elif display.places is not None and display.places < places:
         return FORMAT
-    papers = change.backgrounds or (style.background,)
+    papers = change.backgrounds or (None,)
     # Color scales and data bars cover numbers, including serial dates.
     graphic = change.graphic if section != 3 else ()
     inks = (change.ink or style.ink, display.ink, literal.ink, *runs)
-    return COLOR if any(color_marker(inks, paper, graphic) for paper in papers) else None
+    for paper in papers:
+        if color_marker(inks, style.background if paper is None else paper, graphic):
+            return COLOR
+    return None
 
 
 def struck(node):

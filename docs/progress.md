@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Review EG-01 I01–05 independently. Complete EG-06 W29 before the joint gate. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Review EG-01 I01–05 and EG-06 W29 independently before joint verification. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -2184,6 +2184,132 @@ Independent acceptance is pending.
 
 Next rerun independent review of the complete EG-01 repair and
 resolve the outstanding EG-06 review before the joint gate.
+
+### EG-06 W29 · Conditional text on the original background
+
+2026-12-16. Independent [review of 9b6f53b](reviews/findings.md#eg-06--conditional-text-over-an-inherited-fill-on-9b6f53b)
+requested changes. The reviewer ran 90 focused and nine browser,
+older-reader and history cases. The independent verification
+probe reported six failures and five passes. A conditional
+foreground alone could conceal a readable value after the writer
+omitted a default paint. Both a roof location and a count of two
+could be signed. A rule status and a zero attribute could be
+published. Strict selection reads also accepted unreadable choices.
+
+I checked the saved originals against the isolated Calc examples.
+The two 16-row controls contain 160 data cells. The new check marked
+all 35 conditionally obscured and 40 statically obscured fields.
+It also marked five other fields in the same conditional row. A
+white background with no saved solid foreground remained legible
+in this viewer but has another possible black background. Keep
+that uncertainty for review. This conservative visibility check cannot predict every renderer
+or glyph.
+
+```sh
+cd "$work/eg06-w10-dev"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_conditional_ink.py -k 'not checked_at'
+cd $work/eg06-w10-dev && export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_UI_EVIDENCE_DIR="$work/w10-ui"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_conditional_ink.py \
+  tests/browser/test_knowledge_diagnostics.py -k 'checked_at or conditional_ink'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_conditional_ink.py -k signed_choices
+cd $work/eg06-w10-dev && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v9-v10.py && $repo/.venv/bin/python -Bu $work/v9-v10-knowledge.py
+```
+
+The native tests had 19 failures and 18 passes before the repair.
+All 37 passed afterwards. Two of the first 44 cases stopped at the
+old helper's complete-import assertion. The HTTP fixture now uploads
+and starts a run directly, checks WAITING_REVIEW and tests the
+refused signature and original address. The full 44 passed in 72.76
+seconds. Six additional submitted and historical selection tests
+passed in 5.49 seconds. I inspected the desktop and mobile captures
+under `$work/w10-ui`. Both identify `Rules!O2` and give an actionable
+color correction before reimport.
+
+The separate v9 and v10 processes shared an isolated schema per
+upgrade. Seven order and eight knowledge trials passed. They covered
+signed and draft evidence, both unfinished states, clean originals,
+new approval attempts, old releases and explicit and rich-text controls.
+Previous receipts remained readable. Unfinished attempts stopped at
+the version boundary. Rechecks of obscured originals blocked.
+
+From a clean archive with the combined input changes, run the
+following with local synthetic PostgreSQL schemas and Chrome.
+Compare all 21 implementation and test files with the linked
+candidate before committing.
+
+```sh
+set -e
+cd $work/eg06-w10-joint
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider tests/integration/test_conditional_ink.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_native_tables.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_conditional_fill.py \
+  tests/integration/test_native_precision.py \
+  tests/integration/test_date_visibility.py \
+  tests/integration/test_graphic_visibility.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_chart_roles.py \
+  tests/integration/test_native_order_policy.py \
+  tests/browser/test_knowledge_diagnostics.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_authoring_cells.py \
+  tests/integration/test_number_display.py -q --tb=short
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider tests/integration/test_native_order_markers.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_format.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_rules.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_demo.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_entity_linking.py \
+  tests/integration/test_native_intent.py -q --tb=short
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider tests/integration/test_workbook_policy.py \
+  tests/integration/test_reader_upgrade.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_worker_versions.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/browser/test_native_profiles_ui.py -q --tb=short
+```
+
+The combined archive contained all five files in this change
+and the sixteen EG-01 files, including I05. 682 focused tests
+passed in 814.98 seconds with eight warnings. Another 667 passed
+in 196.81 seconds with thirteen warnings. The openpyxl warnings
+refer to ignored conditional formatting extensions. The reader
+checks the original parts independently. The 31 PostgreSQL, HTTP,
+worker and browser tests passed in 251.52 seconds.
+
+```sh
+cd "$inputs"
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen python -m scripts.check_artifacts && uv run --offline --frozen busconfig knowledge compile --input tests/fixtures/anchors/knowledge --output $work/eg06-reference-v10 --publish && (cd $work/eg06-reference-v10 && shasum -a 256 -c snapshot.sha256) && for f in snapshot.json snapshot.sha256 issues.json; do cmp $work/eg06-reference-v10/$f docs/examples/mica-knowledge/$f || exit 1; done
+cd $inputs && export PYTHONPATH="$PWD/src:$PWD"
+$inputs/.venv/bin/python -Bu $work/v9-v10.py && $inputs/.venv/bin/python -Bu $work/v9-v10-knowledge.py
+```
+
+The linked files matched the combined rehearsal. Ruff passed and
+286 files were formatted. The old paired artifacts and three M2
+captures verified. The independently compiled knowledge snapshot
+`sha256:aee46323567681d062a860dff5686fe4f05e731adf41eb1dc7b8f90960ec764a`
+and both sidecars matched the repository examples.
+
+Seven order checks and eight knowledge checks passed across the
+v9/v10 upgrade. Existing approvals and releases remained readable.
+Old queued work stopped on version mismatch. New intake blocked
+the two obscured cases, retained both legible controls and allowed
+clean inputs to complete. W29 is FIXED_AND_VERIFIED locally.
+Independent acceptance is pending.
+
+Next obtain an independent cumulative review before joint verification.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

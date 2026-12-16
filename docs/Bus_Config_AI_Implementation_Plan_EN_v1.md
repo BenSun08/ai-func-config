@@ -462,7 +462,10 @@ both saved conditional colors on counts, zero delays and rich text.
 Verify the original location and remedy in the review UI.
 Check active table styles, ordinary and visited link colors, and
 unaffected ranges through import, review, signature and knowledge
-release. Replay v8 receipts and require a new check before signing. Exercise v1 and mixed description
+release. Test conditional fonts with incomplete fills over light and
+dark originals. Include submitted and historical selection cells.
+Replay v8 and v9 receipts and require a new check before signing.
+Exercise v1 and mixed description
 scope, placeholders, corrected signal declarations and the separate
 statements in one corrected cell. Recheck changed interpreter versions
 before both partial uploads and approval. Exercise label-only ownership,

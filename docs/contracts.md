@@ -130,7 +130,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v9` runs before worksheet
+The native package check `xlsx-package-v10` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -215,7 +215,15 @@ row's custom-format flag. Inspect conditional target lists on the
 bounded grid without executing expressions. A conditional solid fill
 can expose either saved color. Require readable contrast against each
 explicit foreground and background for every text run or number.
-Keep ordinary static solid fills on the normal foreground rule.
+A conditional font can also leave the cell's original background in
+place. Include that background if no color survives in a conditional
+solid, or if a pattern without a type has no background. Check at
+each cell that uses the rule. A writer can omit a six-digit black
+foreground when saving a solid. A solid with only an explicit
+background can still require review because the other possible
+rendering uses the default black. The offline viewer alone cannot
+resolve that ambiguity. Keep ordinary static solid fills on the
+normal foreground rule.
 Apply these checks to both order and authoring inputs.
 
 A required worksheet is an ordinary data sheet. A chart sheet cannot

@@ -323,6 +323,18 @@ version. The reviewer used synthetic workbooks and a local viewer.
 See [the author checks](../progress.md#eg-06-w2728--native-tables-and-link-colors).
 Review the full change again before integration.
 
+### EG-06 · Conditional text over an inherited fill on 9b6f53b
+
+Independent review of `8935b72..9b6f53b` requested changes. The
+reviewer compared native cells with an isolated Calc rendering.
+The suspected rich suffix issue did not reproduce under magnification.
+
+| ID | Trigger, location and impact | Correction and regression |
+| --- | --- | --- |
+| W29 P1 | `ingest/xlsx_styles.py:84–119,455–459,508–519` treated a conditional solid without saved colors or a bare foreground without a pattern as a definite fill. A white conditional font left logic!D4 unreadable while its roof value could still be signed. Counts, rule status, zero attributes and both selection scopes could pass too. | Check the original background for each affected cell. Keep explicit fill and ordinary static controls. Exercise parsing, strict readback, approval, release, the diagnostic interface and v9 migration. See `test_conditional_ink.py` and the [upgrade checks](../progress.md#eg-06-w29--conditional-text-on-the-original-background). |
+
+Require independent cumulative re-review before integration.
+
 ### EG-06 · Visibility, worksheet inventory and native formulas
 
 Independent inspection of `8935b72..02c58ab` found new defects before

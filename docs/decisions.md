@@ -1,5 +1,15 @@
 # Implementation decisions
 
+## Earlier gate audit · Conditional text on the original fill — 2026-12-16
+
+A conditional style with no saved paint can change the text while
+leaving the original cell background intact. Test that combination
+at each affected cell under package v10. Check the other possible
+backgrounds too. A static solid omitted by the same writer still
+uses its normal default. Preserve earlier receipts. An incomplete
+attempt cannot resume across this policy change. A current signature
+requires readable originals.
+
 ## Earlier gate audit · Partial negative claims — 2026-12-16
 
 A negative claim can contradict a later demand even when it cannot

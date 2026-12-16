@@ -47,6 +47,10 @@ def revised(kind):
             from tests.integration.test_native_tables import _table
 
             _table(book["Rules"], "A1:P2", header=True)
+        elif kind == "conditional_ink":
+            from tests.integration.test_conditional_ink import _overlay
+
+            _overlay(book["Rules"], "O2", "omitted")
         elif kind == "hyperlink_ink":
             from tests.integration.test_native_link_colors import _mark
 
@@ -130,6 +134,7 @@ def cannot_release(site, draft, code="KNOWLEDGE_PUBLICATION_BLOCKED"):
         ("hyperlink_ink", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "已访问链接"),
         ("tint", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
         ("format_ink", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
+        ("conditional_ink", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
         ("same", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O2", "字体颜色"),
         ("merge", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!N2:O2", "合并单元格"),
         ("header-error", "PARSE_INCOMPLETE", "PARSE_INCOMPLETE", "Rules!O1", "表头"),
@@ -161,6 +166,7 @@ def test_review_target_and_original_evidence(site, tab, kind, code, public_code,
         "zero",
         "escape",
         "hyperlink_ink",
+        "conditional_ink",
     }:
         assert len(issue["message"]) <= 76
         assert "表头" not in issue["message"]
