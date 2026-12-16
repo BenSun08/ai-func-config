@@ -5,6 +5,41 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## M0 · Quoted indexes and units at 6ae5a3c
+
+**CHANGES_REQUESTED**. Independent `m0_qualified_review` reviewed
+`76f0e33..6ae5a3c` and the T01–02 changes since `40ef44c`. The
+original R7–8 and earlier controls passed (21 and 18). The
+reviewer confirmed 229 anchor tests in 64.90 s, 127 related
+tests in 22.40 s and all 29 original files. Native inspection
+verified 54 cells and 13 revision headings, two M38 submissions
+and the M42 parent selection. Eight failed retries preserved
+file identities, hashes and timestamps. Seven path forms at
+three lengths through 32 KiB showed no apparent superlinear
+growth. No contamination of the supplied fixtures was observed.
+
+**M0-02R9 (P2, confirmed)**. In `synthetic/inputs.py:93,153–191`
+a colon or equals sign in the index split an assignment too
+early. Recomputing the synthetic manifest allowed
+`input["answer"]["09:00"] = LEVEL-A.1` through both public entry
+points into E01 logic!B4. Brackets inside a quoted index also
+broke the adjacent path. Keep the complete quoted member while
+checking the assignment and retain checks inside qualifiers.
+Test ordinary time keys, multiple assignments and literal labels
+in a previous sentence.
+
+**M0-02R10 (P2, confirmed)**. At lines 94, 126–130 and 175–179
+the check for a unit admitted only a word. The earlier loader
+at `76f0e33` retained `Expected (°C)` and the reading in D3:D4
+and the corresponding note and DOCX title. The new one refused
+them, as well as percentages and m/s. Keep common unit syntax
+distinct from a numbered order qualifier and reopen the files.
+
+The review used private `pairs.py`, `structured.py`,
+`adjacent.py`, `extra.py`, `prior_public.py`, `readback.py` and
+`validpaths.py` in an isolated candidate. No business evaluation,
+office UI, database or model was needed. See [the recheck](../progress.md#m0-02r910--check-qualified-assignments-and-units).
+
 ## EG-06 · Wrapped tokens at 76f0e33
 
 **CHANGES_REQUESTED**. Independent `eg06_boundary_v22_review`

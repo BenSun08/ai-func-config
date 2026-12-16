@@ -16,7 +16,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | RK07 approved. Review W63 before joint review. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R7–8 confirmed. Resolve R9–10 before joint review. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R7–8 confirmed. Review R9–10 before joint review. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -7795,6 +7795,99 @@ Ruff, formatting, staged checks and artifact replay passed.
 
 Next, independently review W63 and finish M0-02R9–10. Require
 cumulative review before local integration.
+
+### M0-02R9–10 · Check qualified assignments and units
+
+2026-12-16. I repeated the
+[qualified field review](reviews/findings.md#m0--quoted-indexes-and-units-at-6ae5a3c)
+in a private copy of 6ae5a3c with the tested W63 and RK07
+files. No evaluation observations were acquired here.
+
+```sh
+set -eo pipefail
+cd $work/m0-index-delimiters
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import synthetic.inputs;assert Path(synthetic.inputs.__file__).resolve().is_relative_to(Path.cwd())'
+
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'explicit_annotation or engineering_expectation or business_identifiers'
+"$p" -BPu scratch/adjacent.py
+"$p" -BPu scratch/extra.py
+```
+
+The first selection had 11 failures and 54 passes in 17.04 s.
+Adding nested brackets inside a quoted index, adjacent fields,
+additional units and ordinary prose gave 18 failures and 54
+passes in 15.46 s. I used the same definition of a qualifier
+at the assignment boundary and inside the adjacent path.
+I checked both outer and inner assignments. A unit no longer
+has to be one word. A real order ID still qualifies a field.
+
+The first repair passed 103 checks in 39.51 s. In the additional
+public probe, the second sentence of
+`See LOAM/J3.6. Expected: 3 V` still looked like a field.
+I repeated `"$p" -B -m pytest -p no:cacheprovider -q --tb=short
+tests/acceptance/test_anchor_integrity.py -k 'engineering_units or business_identifiers'`.
+The new note failed and the native unit handoff passed in 5.06 s.
+I kept the dotted numeric suffix with its preceding text.
+
+```sh
+"$p" -B -m ruff check --no-cache synthetic/inputs.py \
+  tests/acceptance/test_anchor_integrity.py
+"$p" -B -m ruff format --check --no-cache synthetic/inputs.py \
+  tests/acceptance/test_anchor_integrity.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'explicit_annotation or engineering_expectation or business_identifiers or correct_answer_header or engineering_units' || exit $?
+"$p" -BPu scratch/validpaths.py
+"$p" -BPu scratch/verified.py
+"$p" -BPu scratch/extra-verified.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+"$p" -B -m synthetic.renderers.fixtures --suite anchors --output scratch/complete
+diff -qr tests/fixtures/anchors scratch/complete
+printf 'Completed adjacent path and unit check.\n'
+```
+
+The focused group had 104 passes in 35.75 s and the anchor
+suite passed all 251 in 62.23 s. Seven path forms at three
+lengths through 32,767 characters gave the expected distinctions.
+The maximum single measurement on the busy machine was 413 ms.
+I compared the two sets of private input directories with
+`diff -qr` via `"$p" -BP -`. Of the 23 and six repinned worlds,
+eight now rejected the annotation and six retained the legitimate
+reading. The others had unchanged admission and outputs. The
+same script exercised 405 reserved assignments and 63 engineering
+controls with no mismatch. The original 29 files matched,
+manifest SHA-256
+`ef824c5a1beb265d9a33b6d9653957e2222f0230d9e2b732fd1c7d0749067aa7`.
+
+I transferred the two files onto 9de7e5a and ran the following.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_identity_contracts.py \
+  tests/unit/test_settings.py \
+  tests/unit/test_selection_contracts.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_review_demo.py \
+  tests/integration/test_knowledge_release.py::test_render_then_compile_and_replay_in_fresh_directory tests/integration/test_native_profiles.py::test_rendered_profile_bundle_is_repeatable_and_can_be_loaded tests/integration/test_native_precision.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved || exit $?
+test ! -e $work/mr6-linked-anchors
+uv run --offline --frozen python -m synthetic.renderers.fixtures --suite anchors --output $work/mr6-linked-anchors
+diff -qr tests/fixtures/anchors $work/mr6-linked-anchors
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'M0-02R9 and R10 integrated source recheck complete'
+```
+
+The anchor suite passed 251 in 41.17 s, related checks 198 in 43.18 s.
+Both artifact checks and all 29 files matched. Ruff, formatting
+and diff checks passed.
+
+Next, confirm both repairs independently and check the combined
+branch against the M3 baseline. Keep the experiment unregistered
+until its own review.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

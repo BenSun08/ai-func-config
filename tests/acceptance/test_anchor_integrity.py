@@ -591,6 +591,18 @@ def test_repinning_world_does_not_admit_answer_metadata(
         ("expected_configuration_revision_id: LEVEL-A.1", "evaluation field"),
         ("input[answer] = LEVEL-A.1", "evaluation field"),
         ('input["answer"] = LEVEL-A.1', "evaluation field"),
+        ('input["answer"]["09:00"] = LEVEL-A.1', "evaluation field"),
+        ('input["answer"]["pin[0]"] = LEVEL-A.1', "evaluation field"),
+        ('channel["09:00"] = 3 V, input["answer"]["pin[0]"] = LEVEL-A.1', "evaluation field"),
+        ("input[0].Expected (°C) = LEVEL-A.1", "evaluation field"),
+        ("input['answer']['valve[3]:pin'] = LEVEL-A.1", "evaluation field"),
+        ('input["answer"]["M31=r1"] = LEVEL-A.1', "evaluation field"),
+        ('outcome.acceptable_plans[0]["F:LEVEL"] = LEVEL-A.1', "evaluation field"),
+        ('input["GoldStandard"]["M31：r1"] = LEVEL-A.1', "evaluation field"),
+        ("input.expected['M:31'].value = LEVEL-A.1", "evaluation field"),
+        ("CorrectAnswer (M:31) = LEVEL-A.1", "evaluation field"),
+        ("[CorrectAnswer: LEVEL-A.1]", "evaluation field"),
+        ('{"value": "Dial [09:00]", "Gold": "LEVEL-A.1"}', "evaluation field"),
         ("[Answer]: LEVEL-A.1", "evaluation field"),
         ("CorrectAnswer (M31-r1): LEVEL-A.1", "evaluation field"),
         ("outcome.acceptable_plans[0].F-LEVEL = LEVEL-A.1", "evaluation field"),
@@ -647,6 +659,15 @@ def test_only_statement_scopes_can_be_rendered(input_dir, world, tmp_path, scope
         "Gold-plated contact",
         "Expected: 3 V",
         "Expected (V): 3 V",
+        "Expected (°C): 3 °C",
+        "Expected (%): 30 %",
+        "Expected (%)",
+        "Expected (°)",
+        "Expected (kg/m^3)",
+        "Expected (m/s): 3 m/s",
+        "Expected (m/s²)",
+        "Expected (N·m)",
+        "Expected (kΩ)",
         "Revision\nGOLDSTANDARD",
         "input.expected_voltage",
         "Expected voltage (M31-r1)",
@@ -675,6 +696,9 @@ def test_business_identifiers_and_prose_are_not_answer_labels(input_dir, world, 
         "Voltage: 3 V. Expected voltage (M31-r1): 3 V. Call.answer_time[0] = 1 s. "
         'Print "input[answer]" on the dial. Voltage: 3 V. '
         "Print input[answer]. Voltage: 3 V. Press to answer: now. Expected (V): 3 V."
+        ' Print input["answer"]["09:00"]. Voltage: 3 V. channel["09:00"] = 3 V.'
+        " Expected (°C): 3 °C. Expected (%): 30 %. Expected (m/s): 3 m/s."
+        " See LOAM/J3.6. Expected: 3 V."
     )
     world["orders"]["M31-r1"]["rows"]["L31"]["cells"]["B"] = note
     repin_world(input_dir, world)
@@ -687,6 +711,27 @@ def test_business_identifiers_and_prose_are_not_answer_labels(input_dir, world, 
     controllers = load_workbook(destination / "knowledge/attributes.xlsx")["Controllers"]
     assert ("GOLDSTANDARD", "revision", "A1") in list(controllers.values)
     assert load_workbook(destination / "orders/E01/logic.xlsx").active["B4"].value == note
+
+
+def test_engineering_units_survive_the_native_handoff(input_dir, world, tmp_path):
+    world["functions"]["F-LEVEL"]["name"] = "Expected (%): 30 %"
+    world["tables"]["logic"]["D"] = {"header": "Expected (°C)", "scope": "CURRENT_ORDER"}
+    cells = world["orders"]["M31-r1"]["rows"]["L31"]["cells"]
+    cells["B"] = 'channel["09:00"] = 3 V. Expected (m/s): 3 m/s'
+    cells["D"] = "3 °C"
+    repin_world(input_dir, world)
+    order = load_order_input(input_dir, "M31-r1")["orders"]["M31-r1"]
+    assert order["rows"]["L31"]["cells"] == cells
+    destination = tmp_path / "native"
+    render(destination, input_dir)
+    library = Document(destination / "knowledge/function-library.docx")
+    assert library.paragraphs[1].text == "F-LEVEL — Expected (%): 30 %"
+    book = load_workbook(destination / "orders/E01/logic.xlsx")
+    try:
+        assert book.active["B4"].value == cells["B"]
+        assert (book.active["D3"].value, book.active["D4"].value) == ("Expected (°C)", "3 °C")
+    finally:
+        book.close()
 
 
 def test_near_duplicates_share_split(cases):

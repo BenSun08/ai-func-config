@@ -90,8 +90,19 @@ _SINGLE_ASSIGNMENT = re.compile(_SINGLE + r"$", re.IGNORECASE)
 # ordinary words in e.g. "Press to answer" and "Gold-plated contact".
 _SINGLE_FIELD = re.compile(_SINGLE + r"(?=[^\S\r\n]*(?:$|[^\w\s-]|[\n\r]))", re.IGNORECASE)
 _FIELD_PART = re.compile(r"[^\r\n./\\|—\[\]()]+")
-_ASSIGNMENT_PART = re.compile(r"(\[[^\[\]\r\n]*\]|\([^()\r\n]*\)|[.,;，；|—\r\n])")
-_PARENTHESIZED_WORD = re.compile(r"\([ \t]*[^\W\d_]+[ \t]*\)")
+# Quoted members may contain their own brackets and assignment marks.
+# Match the same whole qualifier when locating an assignment and when
+# walking the adjacent field. A quote escape consumes one more character.
+_QUOTED = r"""(?:"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')"""
+_QUALIFIER = rf"\[[ \t]*{_QUOTED}[ \t]*\]|\[[^\[\]\r\n]*\]|\([^()\r\n]*\)"
+_ASSIGNMENT_PART = re.compile(rf"({_QUALIFIER}|[.,;，；|—\r\n])")
+_MARKER = r"[:：=]"
+_ASSIGNMENT_TOKEN = re.compile(rf"{_QUALIFIER}|{_MARKER}")
+# Recognize a unit shape, not an order ID (M31-r1) or a numbered subscript.
+_UNIT_ATOM = r"(?:[^\W\d_]|[°%‰])+(?:\^[+-]?\d+)?"
+_UNIT = rf"\([ \t]*{_UNIT_ATOM}(?:[ \t]*[/·⋅×*][ \t]*{_UNIT_ATOM})*[ \t]*\)"
+_UNIT_SUFFIX = re.compile(_UNIT)
+_EXPECTATION = re.compile(rf"[ \t]*expected[ \t]*{_UNIT}[ \t]*", re.IGNORECASE)
 _EVALUATOR_PATH = re.compile(
     r"(?<![\w.-])(?:evals|gold)[/\\]|[/\\](?:evals|gold)(?![\w.-])", re.IGNORECASE
 )
@@ -114,7 +125,7 @@ def _reference_name(label: str, words: str, *, allow_expected: bool = False) -> 
 def _check_label(name: str, *, mapping_key: bool = False) -> None:
     label, words = _spellings(name)
     if (
-        _reference_name(label, words)
+        _reference_name(label, words, allow_expected=bool(_EXPECTATION.fullmatch(name)))
         or _SINGLE_FIELD.search(name)
         or _FIELD.search(label)
         or _FIELD.search(words)
@@ -122,11 +133,12 @@ def _check_label(name: str, *, mapping_key: bool = False) -> None:
     ):
         raise ValueError(f"evaluation field in input: {name}")
     # Apply the same exact-name checks to individual lines and path members.
-    # A single word in parentheses can be a unit, unlike an order ID (M31-r1).
     for part in _FIELD_PART.finditer(name):
-        if part[0] != name and _reference_name(
-            *_spellings(part[0]), allow_expected=bool(_PARENTHESIZED_WORD.match(name, part.end()))
-        ):
+        if part[0] == name:
+            continue
+        unit = _UNIT_SUFFIX.match(name, part.end())
+        bare = not part.start() or name[part.start() - 1] in "\r\n"
+        if _reference_name(*_spellings(part[0]), allow_expected=bare and bool(unit)):
             raise ValueError(f"evaluation field in input: {name}")
 
 
@@ -143,9 +155,14 @@ def _reserved_suffix(name: str, *, qualified: bool = False) -> bool:
 
 def _ends_sentence(parts: list[str]) -> bool:
     # A spaced dot can follow a field (input[0]. value) or prose
-    # (Print input[0]. Voltage: ...). Look back over adjacent subscripts.
+    # (Print input[0]. Voltage: ...). Look back over adjacent subscripts
+    # and numeric suffixes such as the 6 in "See LOAM/J3.6. Expected: ...".
     index = len(parts) - 1
-    while index >= 2 and not parts[index].strip() and parts[index - 1][0] in "[(":
+    while index >= 2:
+        separator, member = parts[index - 1], parts[index]
+        subscript = separator[0] in "[(" and not member.strip()
+        if not subscript and not (separator == "." and member.isdecimal()):
+            break
         index -= 2
     return re.fullmatch(r"[\w-]*", parts[index].strip()) is None
 
@@ -158,14 +175,14 @@ def _check_assignment(left: str) -> None:
     parts = _ASSIGNMENT_PART.split(left)
     tail = parts.pop()
     qualified = False
-    word_suffix = False
+    unit_suffix = False
     while parts:
         separator = parts.pop()
         member = tail.strip().strip("'\"‘’“”").strip()
         if separator == "." and re.fullmatch(r"[\w-]+", member):
             if tail[:1].isspace():
                 # "Expected (V)" can also begin a new sentence after a short reply.
-                if _ends_sentence(parts) or (word_suffix and member.casefold() == "expected"):
+                if _ends_sentence(parts) or (unit_suffix and member.casefold() == "expected"):
                     break
             _check_label(member)
         elif separator[0] in "[(" and not member:
@@ -173,8 +190,8 @@ def _check_assignment(left: str) -> None:
         else:
             break
         tail = parts.pop()
-        word_suffix = bool(_PARENTHESIZED_WORD.fullmatch(separator))
-        qualified |= not word_suffix
+        unit_suffix = bool(_UNIT_SUFFIX.fullmatch(separator))
+        qualified |= not unit_suffix
     if tail != left and _reserved_suffix(tail, qualified=qualified):
         raise ValueError("evaluation field in input text")
 
@@ -182,13 +199,20 @@ def _check_assignment(left: str) -> None:
 def _check_text(text: str) -> None:
     if _EVALUATOR_PATH.search(text):
         raise ValueError("evaluation path in fixture content")
-    # Check only the name immediately before each assignment, including quoted
-    # keys. Scan disjoint fragments so a long list of assignments stays linear.
+    # Keep "09:00" in input["answer"]["09:00"] until the outer assignment.
+    # Check inner assignments too, e.g. [CorrectAnswer: ...]. Both scans
+    # operate on disjoint pieces at their respective level.
     start = 0
-    for marker in re.finditer(r"[:：=]", text):
-        left = text[start : marker.start()]
-        start = marker.end()
-        _check_assignment(left)
+    for token in _ASSIGNMENT_TOKEN.finditer(text):
+        value = token[0]
+        if value[0] in "[(":
+            inner = 1
+            for marker in re.finditer(_MARKER, value):
+                _check_assignment(value[inner : marker.start()])
+                inner = marker.end()
+        else:
+            _check_assignment(text[start : token.start()])
+            start = token.end()
 
 
 def _check_reference_fields(value):

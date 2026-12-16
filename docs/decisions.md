@@ -1,5 +1,22 @@
 # Implementation decisions
 
+## Earlier gate audit · Delimiters in fixture fields — 2026-12-16
+
+M0-02R9 and R10. Use one definition of a quoted subscript
+or a single parenthesized qualifier when splitting assignments
+and when walking the adjacent path. An assignment mark within
+that member belongs to it. Check inner assignments in their
+own scope as well. This keeps the work bounded by the text
+being checked and does not interpret a path as code.
+
+Treat an ordinary expectation with a unit as prose. Recognize
+letters, unit symbols, products, quotients and powers. This
+checks syntax only. Qualified field names and order identifiers
+remain separate. Keep a numeric suffix with its preceding
+identifier when deciding whether the next word begins a new
+sentence. Human authors still review intent and ambiguous
+punctuation. No order, label, split or knowledge file changed.
+
 ## Earlier gate audit · Wrapped captions — 2026-12-16
 
 EG-06 W63. A manual line break can occur anywhere in a token.

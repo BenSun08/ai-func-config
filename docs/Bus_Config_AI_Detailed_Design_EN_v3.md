@@ -1214,7 +1214,9 @@ components. Apply the reserved-name checks to the individual
 lines, dotted names and indexed fields as well. For an explicit
 assignment, inspect the adjacent key, including its quoted
 subscripts and parenthesized qualifiers. Keep an engineering
-expectation with a unit. Validate the worksheet scope band separately
+expectation with a unit, including a symbol or a quotient.
+An assignment mark or nested bracket in a quoted index does
+not end the outer field. Validate the worksheet scope band separately
 from free-form policy descriptions. Review authored prose and
 dynamic titles for implied answers. Check the known related order
 pairs independently of their family names and partitions.

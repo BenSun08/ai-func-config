@@ -63,10 +63,16 @@ description. A heading with `GoldStandard` on a separate line
 also needs correction. A period followed by a space can end a
 sentence. Review ambiguous punctuation in the source.
 
-A single word in parentheses can be a unit. An ordinary
-`Expected (V): 3 V` can remain, as can an uppercase business
-identifier `GOLDSTANDARD`. A qualified field like
-`input[0].Expected` is reserved.
+Quoted indexes can contain brackets and assignment marks.
+`channel["09:00"] = 3 V` is legitimate. Adding a time key to
+a field named `answer` still leaves an answer annotation.
+Keep a standalone expectation with its unit, for example
+`Expected (°C): 3 °C`, `Expected (%): 30 %` or
+`Expected (m/s): 3 m/s`. No unit conversion takes place.
+The uppercase identifier `GOLDSTANDARD` can remain.
+A qualified field such as `input[0].Expected` is reserved.
+Choose unambiguous wording in notes. The automated check
+does not interpret arbitrary prose or expressions.
 
 Engineering expectations such as `Expected input voltage` and
 `Expected planetary ratio` remain valid, as do instructions like
