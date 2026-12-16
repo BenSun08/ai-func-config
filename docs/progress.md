@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_PROGRESS | S02–03 fixed locally. Repair W40–41, then repeat focused and combined review before integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_PROGRESS | S02–03 verified and W40–41 checked locally. Review W40–41 and finish Q01 and P01 before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -4251,6 +4251,118 @@ checks passed.
 
 Next, resolve W40 and W41 and have independent reviewers check
 the combined behavior before integration.
+
+### EG-06 W40 and W41 · Native title positions and alternate readings
+
+2026-12-16. The [v15 review](reviews/findings.md#eg-06--preamble-and-alternate-identity-at-a23f44b)
+identified two P2 defects. I reproduced both in detached archives
+of `a23f44b`. The reviewer's first script compared three styles
+on a blank B1. The indexed version had a complete HTTP preview
+with zero issues. VALIDATE then failed with
+`WORKBOOK_POLICY_CHANGED`. Direct white succeeded and selected
+LEVEL-A.1. An unrelated fingerprint on a replacement source block
+or assertion let the import create generation 2.
+
+```sh
+p="$repo/.venv/bin/python"
+cd "$work/eg06-v15-blank"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -Bu safe_blanks.py ../w40-before live
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_visibility_upgrade.py -k unrelated_identity_at_alternate
+cd "$work/eg06-w40-baseline"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_indexed_colors.py -k preamble_decoration
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_indexed_colors.py -k flat_title
+```
+
+The first alternate-ID fixture used the display label as a
+filesystem path. After fixing the fixture, both cases reproduced
+the incorrect 201 (49.35 s). The pins fixture originally had a
+merged title. I removed the merge only in the test of free space
+and kept a separate merged control. Against the old code, five
+decorations and the merged control failed and seven checks passed
+(8.84 s). The old checkpoint continued under the old package,
+failing the upgrade check (16.55 s).
+
+```sh
+cd "$work/eg06-v15-blank"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_indexed_colors.py tests/integration/test_visibility_upgrade.py -k 'preamble_decoration or unrelated_identity_at_alternate'
+$p -Bu local/check_blank_modes.py ../w40-modes
+$p -Bu safe_blanks.py ../w40-after live
+$p -Bu local/conflict.py ../w41-collision
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_indexed_colors.py -k flat_title
+```
+
+With package v16 all 15 cases passed in 45.67 s. Five decorations
+passed both checks. The merged B2, real D4 and A1 controls stayed
+blocked. Both live style variants succeeded with LEVEL-A.1.
+The simulated v15 checkpoint was rejected. A fresh request on
+those originals succeeded and the approval replayed (24.54 s).
+
+I reused the reviewed synthetic original in separate v14 and
+v16 processes with a private PostgreSQL schema. The v14 service
+(`6a28fb2`) published a synthetic knowledge document deliberately
+named for the future D4 block and signed the order. In the new
+process, both upload attempts returned 409 `IDENTITY_CONFLICT`.
+Generation 1 and its current approval, decision evidence hash,
+receipt and original signature survived. Each process checked
+its import path. Only the v16 assertions and version selection
+in the private probe changed. The application uses the same
+bounded comparison for previously registered and alternate IDs.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check || exit $?
+for f in tests/integration/test_indexed_colors.py \
+  tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_review_source_context.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_conditional_ink.py \
+  tests/integration/test_graphic_visibility.py;do test -f "$f"; done
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_indexed_colors.py \
+  tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_native_order_policy.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_workbook_policy.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_review_source_context.py \
+  tests/browser/test_workbook_policy_ui.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_conditional_ink.py \
+  tests/integration/test_graphic_visibility.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'W40 and W41 linked checks completed'
+```
+
+In the linked checkout, Ruff passed and all 302 files matched
+the formatter. The three suites passed 108 checks (720.40 s),
+50 (447.32 s) and 472 (238.41 s), including live Chrome and
+PostgreSQL. The first and last groups logged two and seven
+openpyxl warnings on unsupported conditional-format extensions
+in the synthetic fixtures. The retained input and blocking
+assertions passed. M1 reproduced the native draft, paired
+cases, scores and summary. M2 checked three model captures and
+reproduced the offline controls. The final diff check passed.
+
+Next, verify the independent readback and combined reviews.
+Record the cumulative disposition and check the local merge
+before registering the evaluation.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

@@ -130,7 +130,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v15` runs before worksheet
+The native package check `xlsx-package-v16` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -163,6 +163,13 @@ text. A link cannot create a missing title. Keep an ordinary linked
 blank missing. Reject overlapping link targets, links that would
 collide at a merged anchor and targets that exceed the 32,767 character
 cell limit. Keep link metadata inert.
+
+For a native title row, consider all originally occupied positions,
+linked targets and merged members, including followers. Ignore
+visibility markers confined to unlinked, unmerged, unoccupied
+decoration beside the title. Retain the checks on mapped data
+blanks, scope and header positions. This rule does not authorize
+extra title text or a synthesized revision.
 
 For a linked position, include both saved theme link colors and the
 navy ink observed in the offline viewer. Compare each to the base

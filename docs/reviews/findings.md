@@ -433,6 +433,25 @@ reviews used K03 for different cases, identified below by review.
 See [the replay checks](../progress.md#eg-01-k01k03-r--original-claims-and-upgrades).
 Repeat independent review after the corrections.
 
+### EG-06 · Preamble and alternate identity at a23f44b
+
+**CHANGES_REQUESTED** on `8935b72..a23f44b`. The independent
+reviewer passed 56 palette and identity checks, 106 historical
+controls and five Chromium checks. Three actual versions
+(`0ac772e`, `6a28fb2`, `a23f44b`) shared a private PostgreSQL
+schema. Both changes of visibility, complete replacement,
+partial rejection, cross-order reuse and old approvals worked.
+Two approved exports reopened with LEVEL-A.1. The blocked draft
+had 16 issues. The older knowledge release persisted and the
+current compiler refused the marked Rules O2. A clean example
+matched all three reference files. In a 512-cell Calc check, all
+96 low-contrast cells were marked, with 80 conservative warnings.
+
+| ID | Trigger and impact | Correction and check |
+| --- | --- | --- |
+| W40 (EG06-V15-01) P2 | `ingest/xlsx_native.py:683–692,792–811` and `ingest/xlsx_parser.py:602–614` disagreed over a black fill and indexed white ink on an unoccupied B1. A complete preview led to WORKBOOK_POLICY_CHANGED in VALIDATE. Direct white passed. Both Calc page images had SHA-256 `4244f8ac179b42b5180ca5f7ef175dc6c6b373b85986026a0422d8310d26bdb0`. | Use the native title positions for both checks. Cover five kinds of decoration, the actual title, merges, data, hyperlinks, a mapped blank and a fresh run with approval. |
+| W41 (EG06-V15-02) P2 | `api/intake.py:177–186,284–312` and `persistence/history.py:43–66,182–205` did not compare the reparsed IDs at intake. The probe deliberately gave a published document the future ID of logic D4. Reimport returned 201, retired the current signature and failed during VALIDATE. Retry returned UNCHANGED_INPUT. | Reject conflicts on the final block and assertion IDs before changing generation. Test both, replay the old signature and repeat the two-version HTTP and database probe. The example used a chosen identifier, without a natural hash collision. |
+
 ### EG-06 · Indexed colors and source identity at 1ba5322
 
 Independent review of `8935b72..1ba5322`, 2026-12-16.

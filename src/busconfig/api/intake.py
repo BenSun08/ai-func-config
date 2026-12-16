@@ -290,6 +290,10 @@ def _store(runner, order, actor, key, command, parts):
                 snapshot=existing,
                 incoming=incoming,
             )
+            with runner.repo.history() as history:
+                for receipt in receipts:
+                    if receipt.document.role in updates:
+                        history.check_alternate(receipt)
         if parts and _inventory(existing.documents) == _inventory(documents.values()):
             # An explicit complete re-import can upgrade the policy for the
             # same bytes. Never erase reviews via relabeling or a partial retry.

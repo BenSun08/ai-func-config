@@ -218,6 +218,45 @@ def test_conflicting_registration_without_a_witness_is_not_rekeyed(site, release
     assert site.get("/orders/TRIAL")["input_generation"] == 0
 
 
+@pytest.mark.parametrize("kind", ["source_blocks", "assertions"])
+def test_unrelated_identity_at_alternate_reading_preserves_approval(
+    site, release, tmp_path, monkeypatch, kind
+):
+    from busconfig.domain.serialization import canonical_json
+    from busconfig.orders.mica import reading_id
+    from busconfig.orders.native import inspect_order_sources
+
+    repo = site.runner.repo
+    repo.install(release)
+    create(site, release.snapshot_id)
+    docs = scoped_trial(tmp_path)
+    _upload(site, docs, "initial")
+    prior = _run(site, release, 1)
+    rid = prior["decision_revision_id"]
+    approval = approve_request(site, prior)
+    before = site.get("/orders/TRIAL")
+    assert before["current_approval"]
+    with _reading(monkeypatch, "D4"):
+        _, receipts = inspect_order_sources(docs, release)
+        [logic] = [r for r in receipts if r.document.role == "logic"]
+        alternate = reading_id(logic.document, logic.source_blocks)
+        renamed = docs[1].model_copy(update={"document_id": alternate})
+        _, fresh = inspect_order_sources([docs[0], renamed], release)
+        [changed] = [r for r in fresh if r.document.role == "logic"]
+        record = getattr(changed, kind)[0].model_dump()
+        record["raw_text"] = "Independent registration"
+        with repo.db.connect() as conn:
+            conn.execute(
+                "SELECT register_identities('decision_evidence',%s)",
+                (canonical_json({"order": {kind: [record]}}),),
+            )
+        for key in ("replace", "retry"):
+            error = _upload(site, docs, key, 1, rid, full=True, status=409)
+            assert error["code"] == "IDENTITY_CONFLICT"
+            assert site.get("/orders/TRIAL") == before
+        assert approve_request(site, prior) == approval
+
+
 def test_one_display_change_cannot_mask_an_unrelated_source_conflict(
     site, release, tmp_path, monkeypatch
 ):

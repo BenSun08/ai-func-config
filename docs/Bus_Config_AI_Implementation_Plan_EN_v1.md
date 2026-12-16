@@ -474,7 +474,7 @@ styles and an explicit cell override as controls. Check partly specified rows, t
 parent styles with and without a name, and explicit overrides
 of unreadable defaults on knowledge sheets. Compare the original
 bytes with an independent rendering. Replay v8 through
-v14 package receipts and require a new check before signing.
+v15 package receipts and require a new check before signing.
 Compare the built-in style with cell style zero. Check unstyled
 values and ordinary conditional rules without a differential
 style, including a second rule, a renamed or relocated Normal,
@@ -485,6 +485,10 @@ tints, graphics, direct RGB and unused entries. On a shared test
 database, replay both directions of an actual visibility change
 with identical source bytes. Check a complete replacement, use in
 a different order, signature replay and unrelated conflicts.
+Include an unrelated registration on the final block and assertion
+identifiers after reparsing. Verify the prior generation and current
+signature on rejection. Test row defaults and empty cells beside
+a literal title against merged, linked and mapped controls.
 Keep historical knowledge releases immutable. Explain the check
 needed before using an older release in a new order.
 Exercise v1 and mixed description

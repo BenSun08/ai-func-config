@@ -506,6 +506,7 @@ class OrderSheet:
     hidden_columns: set[int] = field(default_factory=set)
     marked: dict[tuple[int, int], str] = field(default_factory=dict)
     literal_a1: str | None = None
+    title_cells: set[int] = field(default_factory=set)
     table_regions: tuple[str, ...] = ()
 
     def mark_tables(self, tables, rows, columns, styles):
@@ -801,12 +802,22 @@ class OrderMarkers(NativeMarkers):
                             break
         for marker, areas in regions.items():
             result._conditions(areas, rows, columns, marker)
+        # The native revision occupies A1. Unlinked, unmerged blanks
+        # beside it carry no order facts, unlike a blank in a mapped row.
+        if result.literal_a1 and result.literal_a1.endswith(f"  ·  {sheet.title}"):
+            for positions in (occupied, linked, merged):
+                result.title_cells.update(c for r, c in positions if r == 1)
         result.mark_tables(tables, rows, columns, styles)
         if require_visible and (
             sheet.sheet_state != "visible"
             or result.hidden_rows & rows
             or result.hidden_columns & columns
-            or any(r in rows and c in columns for r, c in result.marked)
+            or any(
+                c in result.title_cells
+                if r == 1 and result.title_cells
+                else r in rows and c in columns
+                for r, c in result.marked
+            )
         ):
             raise ValueError("workbook visibility requires review")
         return result

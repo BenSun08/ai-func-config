@@ -254,6 +254,16 @@ interpretation, give the current reading of that role distinct IDs.
 Preserve original bytes, native locations, earlier approvals and
 receipts. Reject unrelated collisions. Replaying the new reading on
 another order must reproduce the same document and block IDs.
+Recheck the new block and assertion identities before accepting
+the import. A collision preserves the previous generation and
+the current status of its approval.
+
+Use the same visibility boundary during preview and review. On
+a native order title row include the literal title, any occupied
+or linked cells and members of merged ranges. A separate, empty
+position beside the title can carry decoration without representing
+an engineering field. Keep visibility checks on blank mapped
+values and all affected scope positions.
 
 ### 6.2 Pin-definition source
 

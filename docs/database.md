@@ -165,6 +165,10 @@ one of the readings. A conflict on another assertion, differing
 original text or missing historical proof fails with HTTP 409
 `IDENTITY_CONFLICT`. The importer reparses the affected role with
 its [alternate document ID](contracts.md#native-workbook-identities).
+Compare the resulting block and assertion identifiers against
+the registry again before storing any new input. The alternate
+reading gets no further renaming. A mismatch returns HTTP 409
+`IDENTITY_CONFLICT` and preserves the prior generation and approval.
 The existing transactional triggers still arbitrate every document
 and evidence registration. No historical rows are changed.
 Stop older API and worker processes together during an offline

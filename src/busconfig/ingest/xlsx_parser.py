@@ -46,7 +46,7 @@ _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # A stricter intake rule changes which bytes may proceed even when the
 # extracted values for accepted documents do not change.
-PACKAGE_VERSION = "xlsx-package-v15"
+PACKAGE_VERSION = "xlsx-package-v16"
 
 
 class _UniqueProfileLoader(yaml.SafeLoader):
@@ -603,7 +603,7 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, own
     for cell in sheet._cells.values():
         if (
             cell.row <= profile.preamble_rows
-            and cell.value is not None
+            and (cell.value is not None or (cell.row == 1 and cell.column in markers.title_cells))
             and (
                 cell.row in markers.hidden_rows
                 or cell.column in markers.hidden_columns

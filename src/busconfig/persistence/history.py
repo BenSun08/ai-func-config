@@ -179,6 +179,11 @@ class History:
                 raise Conflict("IDENTITY_CONFLICT")
         return conflicts
 
+    def check_alternate(self, receipt):
+        """A replacement reading cannot justify a second identity change."""
+        if _receipt_conflicts(self.connection, receipt):
+            raise Conflict("IDENTITY_CONFLICT")
+
     def changed_reading(self, receipt):
         """Use an alternate ID only for a proven change to the same native evidence."""
         conflicts = _receipt_conflicts(self.connection, receipt)

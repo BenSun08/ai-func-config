@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## Earlier gate audit · Rechecking the original workbook — 2026-12-16
+
+The native title row carries a literal A1 revision and role.
+Workbook dimensions alone cannot tell whether a second position
+carries evidence. In the stored check, intersect the title row's
+visibility markers with the original occupied, linked or merged
+positions. The preview uses the same set to include merged
+followers. Retain all markers so that mapped blanks elsewhere
+still receive their normal checks. The value representation and
+locator IDs stay stable. The package policy becomes v16.
+
+A prior decision can justify one different reading of an
+original. That proof says nothing about unrelated documents
+which may already use the resulting identifiers. Check the final
+blocks and assertions against the existing registry with the
+same SQL fingerprint function before admitting a new generation.
+No new namespace, migration or recursive renaming is needed.
+
 ## Earlier gate audit · Active rule evidence — 2026-12-16
 
 A signed negative and an unresolved negative have different

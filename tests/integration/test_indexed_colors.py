@@ -55,6 +55,63 @@ def _pair(sheet, address, prefix, use, *, index=8):
     cell.fill = PatternFill("solid", fgColor=paper)
 
 
+@pytest.mark.parametrize("style", ["dark", "palette", "strike", "row", "row-palette", "literal"])
+def test_unoccupied_preamble_decoration_survives_the_stored_check(tmp_path, style):
+    path = tmp_path / "pins.xlsx"
+    with closing(load_workbook(PINS)) as book:
+        sheet = book["pins"]
+        sheet.unmerge_cells("A1:E1")
+        dark = PatternFill("solid", fgColor=BLACK)
+        if style in ("palette", "literal"):
+            _pair(sheet, "B1", "80", "font" if style == "palette" else "literal", index=13)
+        elif style == "dark":
+            sheet["B1"].fill = dark
+        elif style == "strike":
+            fmt = DifferentialStyle(font=Font(strike=True))
+            sheet.conditional_formatting.add("B1", Rule(type="notContainsBlanks", dxf=fmt))
+        else:
+            sheet.row_dimensions[1].fill = dark
+            if style == "row-palette":
+                palette = list(COLOR_INDEX)
+                palette[13] = "80FFFFFF"
+                book._colors = tuple(palette)
+                sheet.row_dimensions[1].font = Font(color=Color(indexed=13))
+            sheet["A1"].font = Font(color=WHITE)
+            sheet["A1"].fill = dark
+        book.save(path)
+    preview = parse(path, "pins")
+    assert preview.completeness.complete and not preview.issues
+    assert assertions_by_cell(preview)["B6"].value == "DIAL-A"
+    _stored(path)
+
+
+@pytest.mark.parametrize(
+    "target", ["title", "merged-title", "content", "link", "scope", "data", "mapped-blank"]
+)
+def test_preamble_decoration_exception_cannot_mask_native_content(tmp_path, target):
+    from busconfig.ingest.xlsx_parser import parse_xlsx
+    from busconfig.orders.native import mica_layout
+    from tests.integration.test_native_profiles import LOGIC, workbook
+
+    def change(sheet):
+        if target == "content":
+            sheet["B1"] = "Second title"
+        elif target == "link":
+            sheet["B1"].hyperlink = "#logic!A4"
+        elif target == "merged-title":
+            sheet.merge_cells("A1:G1")
+        elif target == "mapped-blank":
+            sheet["D4"].value = None
+        cell = {"title": "A1", "scope": "B2", "data": "D4", "mapped-blank": "D4"}.get(target, "B1")
+        _pair(sheet, cell, "80", "font", index=13)
+
+    doc = workbook(tmp_path, "logic", LOGIC, edit=change)
+    preview = parse_xlsx(doc, mica_layout(doc.role, doc.layout_profile))
+    assert not preview.completeness.complete
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        _stored(tmp_path / "logic.xlsx")
+
+
 @pytest.mark.parametrize("prefix", ["00", "7F", "80", "bf", "FF"])
 @pytest.mark.parametrize("use", ["font", "fill", "condition", "conditional-fill"])
 def test_indexed_color_in_original_order(tmp_path, prefix, use):
@@ -79,6 +136,45 @@ def test_readable_direct_and_indexed_colors_remain_available(tmp_path, use, inde
         book.save(path)
     _stored(path)
     assert assertions_by_cell(parse(path, "pins"))["B6"].value == "DIAL-A"
+
+
+def test_flat_title_decorations_keep_approval_after_package_upgrade(
+    site, release, tmp_path, monkeypatch
+):
+    from pathlib import Path
+
+    from busconfig.ingest import xlsx_parser
+    from tests.integration.test_export_api import approve_request
+    from tests.integration.test_native_profiles_http import scoped_trial
+    from tests.integration.test_visibility_upgrade import _run, _upload
+
+    site.runner.repo.install(release)
+    create(site, release.snapshot_id)
+    docs = scoped_trial(tmp_path)
+    path = Path(docs[1].original_path)
+    with closing(load_workbook(path)) as book:
+        _pair(book["logic"], "B1", "80", "font", index=13)
+        book.save(path)
+    receipt = _upload(site, docs, "new")
+    preview = site.get("/orders/TRIAL/imports/" + receipt["import_id"])
+    assert preview["complete"] and not preview["issues"]
+    command = dict(
+        expected_generation=1,
+        expected_decision_revision_id=None,
+        knowledge_snapshot_id=release.snapshot_id,
+    )
+    with monkeypatch.context() as old:
+        old.setattr(xlsx_parser, "PACKAGE_VERSION", "xlsx-package-v15")
+        prior = site.post("/orders/TRIAL/runs", "v15", command, 202)
+        assert site.runner.run_once()
+        assert site.get("/runs/" + prior["run_id"])["stage"] == "ASSESS"
+    assert not site.runner.run_once()
+    assert site.get("/runs/" + prior["run_id"])["error_code"] == "VERSION_MISMATCH"
+    current = _run(site, release, 1)
+    assert current["selections"] == {"F-LEVEL": "LEVEL-A.1"}
+    approval = approve_request(site, current)
+    assert site.get("/orders/TRIAL")["current_approval"]
+    assert approve_request(site, current) == approval
 
 
 @pytest.mark.parametrize("title,position", [("Rules", "O2"), ("ConfigAttributes", "G6")])
