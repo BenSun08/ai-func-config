@@ -83,6 +83,67 @@ def test_old_source_decisions_retain_the_original_gap(
     assert not read(release, doc, review=review).issues
 
 
+@pytest.mark.parametrize("space", ["   ", "\t", "\u3000"])
+@pytest.mark.parametrize(("source", "key", "value", "code"), _CASES[1:])
+def test_whitespace_uses_the_original_empty_slot(
+    tmp_path, release, source, key, value, code, space
+):
+    doc = _missing(tmp_path, source, **{source: space})
+    parent = read(release, doc)
+    [claim] = [a for a in parent.assertions if a.property == source]
+    assert claim.raw_text == claim.value == space and claim.value_state == "KNOWN"
+    [fact] = [f for f in parent.facts if f.property == source]
+    assert fact.value_state == ValueState.MISSING
+    assert fact.assertion_ids == (claim.assertion_id,)
+    [gap] = [i for i in parent.issues if i.code == code]
+    child = read(release, doc, review=_review(parent, source, key, value))
+    assert child.source_blocks == parent.source_blocks and child.assertions == parent.assertions
+    assert gap not in child.issues and not child.source_issue_ids
+    [answer] = [f for f in child.facts if f.property == key]
+    assert answer.value == value and answer.review_state == "CONFIRMED"
+    assert replay_linked_order(canonical_json(child), reviewed_aliases()) == child
+
+
+@pytest.mark.parametrize(
+    ("header", "key", "value", "column"),
+    [
+        ("Current connection", "binding", "DIAL-A", "Logic description"),
+        ("Mechanism", "mechanism", "momentary", "Functional logic"),
+    ],
+)
+def test_retired_whitespace_answer_preserves_its_original_gap(
+    tmp_path, release, monkeypatch, header, key, value, column
+):
+    from busconfig.domain.order_sources import outdated_links
+
+    doc = _missing(tmp_path, header, **{column: BASE, header: "   "})
+    with monkeypatch.context() as old:
+        old.setattr(linker, "link_policy", lambda order, registry=None: "order-link-v6")
+        before = read(release, doc)
+        prior = read(release, doc, review=_fact_edit(before, key, value))
+    assert outdated_links(prior)
+    assert [i.code for i in prior.issues] == ["MISSING_ORDER_FIELD"]
+    assert replay_linked_order(canonical_json(prior), reviewed_aliases()) == prior
+    after = read(release, doc)
+    assert not outdated_links(after) and after.assertions == prior.assertions
+    current = read(release, doc, review=_fact_edit(after, key, value))
+    assert not current.issues
+
+
+def test_v1_literal_whitespace_retains_its_value_in_a_mixed_upload(tmp_path, release):
+    row = {
+        "Component": "Shelf dial with petal cap",
+        "Mechanism": "   ",
+        "Preferred lens": "/",
+        "Switch model": "/",
+    }
+    legacy = workbook(tmp_path, "switches", row, version="v1")
+    for docs in [(legacy,), (legacy, workbook(tmp_path, "pins", PINS))]:
+        linked = read(release, *docs)
+        [raw] = [f for f in linked.facts if f.property == "Mechanism"]
+        assert raw.value_state == "KNOWN" and raw.value == "   "
+
+
 def test_same_row_still_needs_the_other_required_field(tmp_path, release):
     doc = _missing(tmp_path, "Mechanism", **{"Physical positions": "/"})
     parent = read(release, doc)

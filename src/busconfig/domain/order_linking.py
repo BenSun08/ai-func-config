@@ -22,6 +22,8 @@ from busconfig.domain.order_sources import (
     SIGNAL_PROPERTIES,
     V4_OR_LATER,
     V6_OR_LATER,
+    V7_OR_LATER,
+    empty_review_slot,
     is_explicit_function_id,
     is_function_id,
     issue,
@@ -352,6 +354,25 @@ def _coalesce_scalars(groups):
             del groups[subject, header]
 
 
+def _review_slots(order, claims, blocks, derived_ids):
+    """Read native v2 whitespace like the field validator without changing the ledger."""
+    if order.context.link_policy not in V7_OR_LATER or order.context.language_profile != "mica-v1":
+        return claims
+    documents = {
+        d.document_id
+        for d in order.source_documents
+        if d.layout_profile in {"mica-pins-v2", "mica-switches-v2"}
+    }
+    return [
+        a.model_copy(update={"value_state": ValueState.MISSING, "value": None})
+        if a.assertion_id not in derived_ids
+        and empty_review_slot(a)
+        and blocks[a.source_block_ids[0]].document_id in documents
+        else a
+        for a in claims
+    ]
+
+
 def _resolve_facts(order, current, canonical):
     groups = defaultdict(list)
     for claim in current:
@@ -432,7 +453,8 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
     ]
     from busconfig.domain.reviews import apply_fact_answers
 
-    facts, fact_issues = _resolve_facts(order, fact_claims, canonical)
+    slots = _review_slots(order, fact_claims, blocks, derived_ids)
+    facts, fact_issues = _resolve_facts(order, slots, canonical)
     facts, fact_issues = apply_fact_answers(order, facts, fact_issues)
     issues.extend((*link_issues, *fact_issues))
     issues.extend(_signal_context(order, current, canonical, facts))

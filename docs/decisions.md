@@ -1,5 +1,16 @@
 # Implementation decisions
 
+## Earlier gate audit · Partial negative claims — 2026-12-16
+
+A negative claim can contradict a later demand even when it cannot
+establish complete coverage. Retain the negative evidence in the
+undetermined assessment. Test applicability at the point of activation
+and repeat the check during independent validation. A rule guarded by
+a different configuration has no effect on the current branch.
+The v7 receipt keeps the original v6 interpretation available for
+history. On extended sheets, interpret blank business fields
+consistently across intake and review while retaining literal text.
+
 ## Earlier gate audit · Excel tables and link colors — 2026-12-16
 
 Bind the v9 workbook check to intake, work in progress and new

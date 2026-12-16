@@ -34,14 +34,25 @@ NATIVE_FIELDS = frozenset(
     }
 )
 LABEL_FIELDS = ("Item", "Device", "Component")
-LINK_POLICY = "order-link-v6"
-V6_OR_LATER = frozenset({LINK_POLICY})
+LINK_POLICY = "order-link-v7"
+V7_OR_LATER = frozenset({LINK_POLICY})
+V6_OR_LATER = V7_OR_LATER | {"order-link-v6"}
 V5_OR_LATER = V6_OR_LATER | {"order-link-v5"}
 V4_OR_LATER = V5_OR_LATER | {"order-link-v4"}
 TERMINAL_PROPERTIES = frozenset(
     {"controller", "connector", "pin", "hardware_revision", "port_role", "direction", "bindings"}
 )
 SIGNAL_PROPERTIES = frozenset({"network", "frame_format", "signal", "decoding", "communication_id"})
+
+
+def empty_review_slot(claim):
+    """Only the business slot is empty. Keep the literal value on its assertion."""
+    return (
+        claim.property in {"Current connection", "Mechanism"}
+        and claim.value_state == "KNOWN"
+        and type(claim.value) is str
+        and not claim.value.strip()
+    )
 
 
 def placeholder(value):
@@ -179,8 +190,58 @@ def _competing_scalars(order):
     return False
 
 
+def _shared_fitment_scope(order, registry):
+    """Version v1 schedules whose function also occurs outside the signed row.
+
+    This is only a receipt discriminator. The link and demand stages
+    decide actual identity, signer validity and instance coverage.
+    """
+    negatives = {
+        a.subject_id
+        for a in order.assertions
+        if a.property == "Fitted" and a.value is False and a.statement_scope == "CURRENT_ORDER"
+    }
+    if not negatives:
+        return False
+    if not order.context or order.context.language_profile != "mica-v1":
+        return True
+    registry = registry or getattr(order, "registry", None)
+    if not registry:
+        return True
+    labels = {
+        a.subject_id: a.value
+        for a in order.assertions
+        if a.statement_scope == "CURRENT_ORDER"
+        and a.property in LABEL_FIELDS
+        and type(a.value) is str
+    }
+    signed_labels = {labels[key] for key in negatives if key in labels}
+    owners = {p.function_id for p in registry.completeness_policies if p.subject in signed_labels}
+    # Count every row, including a second negative whose label is not
+    # covered by the first row's policy. Only the linker can join them.
+    by_label = {a.label: a.function_id for a in registry.aliases}
+    seen = set()
+    for label in labels.values():
+        owner = by_label.get(label, label)
+        if owner in owners:
+            if owner in seen:
+                return True
+            seen.add(owner)
+    return False
+
+
 def link_policy(order, registry=None):
     """Only change receipts whose interpretation uses the new engineering rules."""
+    if any(
+        c.kind == "DEMAND"
+        and not c.requirement_id
+        and c.disposition == "PARSED"
+        and c.statement_scope == "CURRENT_ORDER"
+        for c in order.clauses
+    ):
+        return LINK_POLICY
+    if _shared_fitment_scope(order, registry):
+        return LINK_POLICY
     actions = [r.behavior for r in order.requirements if r.behavior]
     if (
         len({a.output for a in actions}) < len(actions)
@@ -201,7 +262,7 @@ def link_policy(order, registry=None):
                 or a.property in SIGNAL_PROPERTIES
                 or a.property in TERMINAL_PROPERTIES
                 or (
-                    a.property == "call_interface"
+                    a.property in {"call_interface", "input"}
                     and (a.raw_text or "").startswith(("SET ", "设置 "))
                 )
                 for a in order.assertions

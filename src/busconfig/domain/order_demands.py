@@ -17,6 +17,7 @@ from busconfig.domain.order_sources import (
     V4_OR_LATER,
     V5_OR_LATER,
     V6_OR_LATER,
+    V7_OR_LATER,
     issue,
 )
 from busconfig.domain.serialization import canonical_json
@@ -169,6 +170,27 @@ def _assess(function, entries, instances, uncertain, conflicts, scope, complete,
         if evidence
         else None,
     )
+
+
+def pending_negatives(order):
+    """Only negative claims can contribute evidence to an unresolved, undisputed root.
+
+    _assess promotes any positive to REQUIRED or CONFLICT. Silence has no
+    DemandEvidence. A reviewed answer also leaves this set. Do not promote
+    a partial schedule or ABSENT to a complete exclusion.
+    """
+    if not order.context or order.context.link_policy not in V7_OR_LATER:
+        return {}
+    pending = {
+        root.function_id
+        for root in order.root_demands
+        if root.demand_state == "UNDETERMINED" and root.resolution == "NEEDS_EVIDENCE"
+    }
+    return {
+        e.function_id: e.evidence_ids
+        for e in order.demand_evidence
+        if e.function_id in pending and e.evidence_ids
+    }
 
 
 def _uncatalogued_rows(order, native, canonical, functions, catalog, residual, issues):
@@ -394,7 +416,8 @@ def build_demands(
     connections = defaultdict(set)
     if order.context.language_profile == "mica-v1":
         # The Mica profile has no independent declaration of spare wiring.
-        # Keep active connections visible against signed exclusions.
+        # A signed row covers its device. An explicit ABSENT covers
+        # the function, including other instances with active wiring.
         properties = {"Current connection", "binding"}
         if order.context.link_policy:
             properties.update({"connection_mode", *SIGNAL_PROPERTIES})
@@ -404,12 +427,25 @@ def build_demands(
             owner = functions.get(fact.subject_id)
             if (
                 owner
-                and fact.property in properties
+                and (
+                    fact.property in properties
+                    or (
+                        order.context.link_policy in V7_OR_LATER
+                        and owner == "F-LAMP"
+                        and fact.property == "input"
+                    )
+                )
                 and fact.value_state in {ValueState.KNOWN, ValueState.CONFLICT}
             ):
                 connections[owner].update(fact.assertion_ids)
                 if any(
-                    c.subject == fact.subject_id and not c.required and c.policy_id
+                    not c.required
+                    and (
+                        c.policy_id
+                        and c.subject == fact.subject_id
+                        or not c.policy_id
+                        and order.context.link_policy in V7_OR_LATER
+                    )
                     for c in claims[owner]
                 ):
                     conflicts[owner].update(fact.assertion_ids)

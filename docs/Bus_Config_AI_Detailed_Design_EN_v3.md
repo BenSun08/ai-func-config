@@ -514,6 +514,12 @@ Include structured terminal and interface facts when checking an
 exclusion. Let a single answer cover a scalar dispute and its exact
 typed projection on the same device. Keep all original cells and
 distinguish an unreachable trigger from a demonstrable disagreement.
+Keep a negative claim visible even when it cannot exclude a function.
+Check it again when a rule or composition requires that function.
+Apply a signed schedule to its instance and an explicit absence to
+the function. Check current lamp inputs as wiring. Preserve literal
+whitespace in an extended connection or mechanism while allowing
+the missing business value to be confirmed against that cell.
 An endpoint group or message ID must come from the original cells.
 Hidden columns and values under a hidden scope heading cannot
 authorize decisions.

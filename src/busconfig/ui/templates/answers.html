@@ -25,6 +25,10 @@
     </details>
   {% endif %}
   {% if demand %}
+    {% set disputes=d.issues|selectattr("resolution_target","equalto",detail.function_id)|selectattr("code","in",["SOURCE_CONFLICT","DEPENDENCY_CONFLICT"])|list %}
+    {% if disputes and not demand_reviewed %}
+    <p class="note">现有资料对该功能的适用范围有冲突，无法直接确认。请核对原文和当前连接，修正来源后重新导入。<a href="/app/orders/{{ order.order_id|part }}/sources">核对并重新上传资料</a></p>
+    {% else %}
     <details class="receipt">
       <summary>确认适用范围</summary>
       <form method="post" data-operation="demand">
@@ -36,6 +40,7 @@
         <button>确认需求</button>
       </form>
     </details>
+    {% endif %}
   {% endif %}
   {% if manual %}
     <details class="receipt">

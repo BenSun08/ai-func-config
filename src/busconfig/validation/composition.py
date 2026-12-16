@@ -18,6 +18,7 @@ from busconfig.domain.contracts import (
     Requirement,
     SelectionMap,
 )
+from busconfig.domain.order_demands import pending_negatives
 from busconfig.domain.order_sources import issue, order_id
 from busconfig.domain.serialization import canonical_json
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
@@ -156,6 +157,7 @@ def applicable_compositions(order, knowledge):
     """Resolve each required allocation before inspecting the participants' choices."""
     by_owner = {}
     issues = []
+    negatives = pending_negatives(order)
     for req in order.requirements:
         if not req.composition:
             continue
@@ -168,6 +170,24 @@ def applicable_compositions(order, knowledge):
             if len(templates) != 1:
                 raise _Unknown("Missing or ambiguous released composition")
             [template] = templates
+            disputed = negatives.keys() & set(template.participants)
+            if disputed:
+                for owner in sorted(disputed):
+                    issues.append(
+                        issue(
+                            "DEPENDENCY_CONFLICT",
+                            order.order_snapshot_id,
+                            owner,
+                            (
+                                *negatives[owner],
+                                template.template_revision_id,
+                                req.requirement_id,
+                                *req.source_assertion_ids,
+                            ),
+                            "Resolve the negative claim against this required participant.",
+                        )
+                    )
+                continue
             requests = matching_requirements(template, order)
             extra = _validate_scope(template, order, knowledge, requests)
             _expected(template)
@@ -592,6 +612,11 @@ def _trace_v1(template, selections, order, knowledge, version):
     status = "PASS"
     scope = "Joint trace incomplete"
     try:
+        negatives = pending_negatives(order)
+        disputed = negatives.keys() & set(template.participants)
+        if disputed:
+            refs.update(ref for owner in disputed for ref in negatives[owner])
+            raise _Unknown("Required participant has an unresolved negative claim")
         refs.update(_validate_scope(template, order, knowledge, requirements, selected))
         reference = _expected(template)
         drivers = _rules(template, selected)

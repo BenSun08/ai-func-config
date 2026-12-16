@@ -76,7 +76,13 @@ or a dedicated signal field. Only the original cell and assertions
 covered by the answer are eligible. Earlier input records and problem
 lists are immutable.
 
-On v6, two conflicting cells can share an answer if each typed
+Starting with v7, a whitespace-only Mechanism or Current connection
+on the extended sheet is an unfilled field. Preserve the literal
+spaces, tabs, assertion and cell in the source view. A correction
+settles the business field, including when prose gives the same
+value. It cannot settle another missing cell without citing it.
+
+From v6 onward, two conflicting cells can share an answer if each typed
 value matches its original cell. For example, resolve two different
 Network ID values once on
 `network`. Both cell references remain in the fact. If the mechanism
@@ -90,6 +96,11 @@ a current connection on any mapped instance also prevents a negative
 answer. A signed exclusion and an explicit binding on the same device
 conflict whether that binding comes from a control clause or a pin
 column. Recheck both directions from the original claims on every edit.
+A conflicting function-level `ABSENT` or a negative claim opposed by
+an active dependency needs source repair. Follow the source link,
+correct the conflicting originals, upload and run again. A selection
+that would introduce a conflict can be rejected during preview.
+The parent revision remains unchanged.
 
 The service separates acceptance from recomputation. The CLARIFY
 transaction records the material change and immediately prevents

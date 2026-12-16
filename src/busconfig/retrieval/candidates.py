@@ -34,6 +34,7 @@ from busconfig.domain.contracts import (
     family_digest,
 )
 from busconfig.domain.immutable import FrozenMap
+from busconfig.domain.order_sources import V7_OR_LATER
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.knowledge.rule_contracts import effect_functions
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
@@ -746,6 +747,13 @@ def _discover(index, catalog, policy, row_limit):
     excluded = {a.function_id for a in order.root_demands if a.demand_state == "NOT_REQUIRED"}
     required = {a.function_id for a in order.root_demands if a.demand_state == "REQUIRED"}
     observed = {owner for owners in index.owners.values() for owner in owners if len(owners) == 1}
+    if order.context and order.context.link_policy in V7_OR_LATER:
+        # A conflicting FUNCTION clause cannot erase the native device
+        # from preparation. Keep the row itself unresolved for scoring.
+        for row, owners in index.owners.items():
+            native = index.functions.get(index.subject(row))
+            if native in owners:
+                observed.add(native)
     confirmed = ((required | observed) - excluded) & set(knowledge.function_ids)
     queries = tuple(_trace_rows(index, catalog, policy, row_limit)) if policy != "function" else ()
     scores = score_row_hits(queries)

@@ -11,6 +11,8 @@ from busconfig.domain.order_sources import (
     SIGNAL_PROPERTIES,
     V4_OR_LATER,
     V5_OR_LATER,
+    V7_OR_LATER,
+    empty_review_slot,
     issue,
     order_id,
     placeholder,
@@ -282,7 +284,11 @@ def _answered_gaps(context, assertions):
     edits = {ref: e for e in context.review.facts for ref in e.assertion_ids}
     for claim in assertions:
         answer = edits.get(claim.assertion_id)
-        if not answer or claim.value_state != ValueState.MISSING:
+        if not answer or not (
+            claim.value_state == ValueState.MISSING
+            or context.link_policy in V7_OR_LATER
+            and empty_review_slot(claim)
+        ):
             continue
         if claim.property == "connection_mode":
             # CAN still needs its own message identifier and dedicated fields.

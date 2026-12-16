@@ -12,6 +12,7 @@ from busconfig.domain.contracts import (
     Issue,
     RuleEvaluation,
 )
+from busconfig.domain.order_demands import pending_negatives
 from busconfig.domain.order_sources import issue, order_id, outdated_links
 from busconfig.knowledge.rule_contracts import FactSet
 from busconfig.knowledge.rules import evaluate_rules
@@ -149,6 +150,7 @@ class OrderConstraints:
             frozenset(a.function_id for a in order.root_demands if a.demand_state == "REQUIRED")
             | self.local.keys()
         )
+        self.pending_negatives = pending_negatives(order)
         self.excluded = {
             a.function_id for a in order.root_demands if a.demand_state == "NOT_REQUIRED"
         }
@@ -192,6 +194,23 @@ class OrderConstraints:
             visited.add(active)
             active = required
         issues.extend(result.issues)
+        for owner in sorted(required & self.pending_negatives.keys()):
+            evidence = set(self.pending_negatives[owner])
+            for effect in result.effects:
+                if (
+                    isinstance(effect.action, (Demand, Dependency))
+                    and effect.action.function_id == owner
+                ):
+                    evidence.update((effect.rule_revision_id, *effect.evidence_ids))
+            issues.append(
+                issue(
+                    "DEPENDENCY_CONFLICT",
+                    self.scope,
+                    owner,
+                    evidence,
+                    "Resolve the negative claim against this active rule requirement.",
+                )
+            )
         for owner in sorted(required & self.excluded):
             issues.append(
                 issue(

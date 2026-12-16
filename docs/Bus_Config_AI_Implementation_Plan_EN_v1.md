@@ -475,6 +475,11 @@ successive revisions and verify missing-field corrections by cell.
 Exercise negative fitment with terminal groups and partial endpoints,
 one answer for exact duplicate evidence, a blank scalar with supporting
 prose, and repeated unreachable triggers on upgrade from v5.
+On upgrade from v6, exercise pending negative claims under required
+compositions, hard demands and guarded rules. Check incomplete
+signed schedules, current lamp inputs and whitespace-only scalar
+fields through review, replay and a new approval attempt. Test a contradictory
+label and declaration without losing the device's family.
 Reproduce catalog assignment after an unbound upload. Run the affected
 regressions and obtain independent review before local integration.
 

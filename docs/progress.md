@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Review EG-06 W27–28 independently. Correct EG-01 I01–04 before the joint gate. |
+| M4 | EG-01–06 after T14, before T15 freeze | CHANGES_REQUESTED | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Review EG-01 I01–05 independently. Complete EG-06 W29 before the joint gate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -2040,6 +2040,150 @@ passed on 283 files. W27 and W28 are FIXED_AND_VERIFIED locally.
 
 Next obtain independent cumulative review and resolve the separate
 applicability and correction findings before the joint gate.
+
+### EG-01 I01–04 · Negative claims and native blank fields
+
+2026-12-16. Independent [review of 3c3d6cc](reviews/findings.md#eg-01--negative-claims-and-native-blank-fields-on-3c3d6cc)
+requested changes. The reviewer ran 130 tests in 616.50 seconds,
+checked 1,400 predicate combinations and demonstrated a signed and
+reopened order with both `F-LAMP ABSENT` and `PULSE.1`. Three HTTP
+probes failed in 90.05 seconds and a fourth in 27.48 seconds.
+They also isolated an activated dependency, a hard rule and a
+partially covered signed schedule.
+
+On a synthetic copy of the candidate code, add focused cases before
+each correction. Here `$repo` is the primary checkout, `$work` its private
+`runtime/m4-local` directory. Use the isolated PostgreSQL test service
+with a fresh schema per case and the local Chrome binary.
+
+```sh
+cd "$work/eg01-i-dev"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_scalar_review.py \
+  tests/integration/test_missing_fields_review.py -k 'corroborating_text or whitespace_uses'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_scalar_review.py -k 'actionable_correction and space'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_negative_activation.py -k 'not service'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_negative_activation.py -k 'lamp_exclusion or metadata or required_participant'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_negative_activation.py -k 'inactive_negative or two_trim or legacy_participant'
+cd $work/eg01-i-dev && export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_UI_EVIDENCE_DIR="$work/i-ui"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_negative_activation_ui.py \
+  tests/integration/test_negative_activation.py -k "service or contradictory_demand"
+```
+
+Whitespace initially failed in 12 of 14 field cases and both
+service probes. All 14 and an expanded 19 passed after keeping
+the literal cell and settling its own answer. Negative demand failed
+11 of 14 cases and a real approval probe. Two iterations exposed
+three further failures in nine controls and one in four additional
+scope checks. A signed false row plus a second negative row without
+its own policy still left the function undetermined. Include both
+when deriving the reader version. All 25 non-service cases passed.
+Where both a template and a rule require the participant, check
+both sources instead of requiring a single issue. The service also
+refused the conflicting preview, before the write. Both returned
+409 without changing the parent. The browser initially offered an
+impossible demand answer. After routing the reviewer to sources,
+the three service and one browser checks passed in 85.17 seconds.
+Inspected `demand-conflict.png` and its mobile counterpart in
+`$work/i-ui` and checked the link back to the original files.
+
+The following checks run from the linked input branch, with the
+15 implementation and test files compared byte for byte to the
+probe copy. The upgrade driver first uses a separate process on
+the v6 reader archived from `9b6f53b` with synthetic fixture helpers,
+then opens the same database from the proposed build.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/integration/test_negative_activation.py \
+  tests/browser/test_negative_activation_ui.py \
+  tests/integration/test_native_scalar_review.py \
+  tests/integration/test_scoped_claims.py \
+  tests/unit/test_source_behavior.py \
+  tests/integration/test_source_behavior_http.py \
+  tests/unit/test_condition_overlap.py \
+  tests/integration/test_description_scope.py \
+  tests/integration/test_binding_placeholders.py \
+  tests/integration/test_missing_fields_review.py \
+  tests/integration/test_signal_edits.py \
+  tests/integration/test_frame_review.py \
+  tests/integration/test_connection_reviews.py \
+  tests/integration/test_effective_signal_review.py -q --tb=short
+uv run --offline --frozen pytest tests/unit/test_composition.py \
+  tests/unit/test_planner.py \
+  tests/integration/test_review_service.py \
+  tests/integration/test_review_http.py \
+  tests/browser/test_other_review_paths.py \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_behavior.py \
+  tests/unit/test_review_values.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_published_bindings.py \
+  tests/integration/test_input_bindings.py \
+  tests/integration/test_review_evidence.py \
+  tests/integration/test_review_preconditions.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_retired_review.py \
+  tests/integration/test_legacy_context.py \
+  tests/browser/test_native_profiles_ui.py \
+  tests/browser/test_position_review.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_m1_pipeline.py \
+  tests/acceptance/test_anchor_integrity.py \
+  tests/acceptance/test_interlock.py \
+  tests/integration/test_model_comparison_report.py -q --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts
+cd $inputs && export PYTHONPATH="$PWD/src:$PWD"
+$inputs/.venv/bin/python -Bu $work/eg01-i-cross.py
+```
+
+The first linked run passed 324 focused tests in 1,356.13 seconds.
+The initial nine v6-to-v7 migrations passed. 405 further tests passed in
+1,073.14 seconds. The next command exited 4 before collecting
+tests because `test_interlock.py` belongs to T15. I reran
+the existing targets below. The extra file stays in the T15
+and combined branch checks. Lint, format and diff checks passed.
+
+A combined rehearsal exposed one additional issue, I05. The row
+`Route tag` plus `FUNCTION F-LEVEL ABSENT` added a false missing
+context to the two genuine disputes. The catalog instance was
+known but its comparison family was absent. I retained that
+family without treating the conflicting declaration as a positive
+demand or assigning the row a resolved owner for scoring. Both
+ABSENT and REQUIRED failed on each of the three policies before
+the change. The six tests passed in 15.18 seconds afterwards.
+
+```sh
+cd "$work/eg01-i-dev"
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_scoped_claims.py -k disputed_row_keeps_native_family
+cd "$inputs"
+unset PYTHONPATH
+uv run --offline --frozen pytest tests/integration/test_scoped_claims.py \
+  tests/unit/test_retrieval.py \
+  tests/unit/test_planner.py \
+  tests/acceptance/test_m1_pipeline.py \
+  tests/integration/test_native_demo.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_m1_pipeline.py \
+  tests/acceptance/test_anchor_integrity.py \
+  tests/integration/test_model_comparison_report.py -q --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts
+cd $inputs && export PYTHONPATH="$PWD/src:$PWD"
+$inputs/.venv/bin/python -Bu $work/eg01-i-cross.py
+```
+
+In the linked worktree 193 tests passed in 305.53 seconds and
+the corrected regression command passed 181 in 147.73 seconds.
+The native draft and paired summary reproduced. The three M2
+records and deterministic controls passed. The nine v6-to-v7
+transitions passed again. I01–05 are FIXED_AND_VERIFIED locally.
+Independent acceptance is pending.
+
+Next rerun independent review of the complete EG-01 repair and
+resolve the outstanding EG-06 review before the joint gate.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

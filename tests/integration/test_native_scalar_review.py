@@ -56,13 +56,15 @@ def test_one_correction_per_disputed_value_preserves_both_native_cells(
         ("Current connection", "binding", "DIAL-A", "Logic description"),
     ],
 )
+@pytest.mark.parametrize("blank", ["/", "   ", "\t", "\u3000"])
 def test_corroborating_text_needs_an_explicit_answer_for_a_blank_cell(
-    tmp_path, release, header, key, value, column
+    tmp_path, release, header, key, value, column, blank
 ):
-    doc = _missing(tmp_path, header, **{column: BASE})
+    doc = _missing(tmp_path, header, **{column: BASE, header: blank})
     parent = read(release, doc)
     [missing] = [a for a in parent.assertions if a.property == header]
-    assert missing.value_state == "MISSING"
+    assert missing.raw_text == blank
+    assert missing.value_state == ("MISSING" if blank == "/" else "KNOWN")
     [gap] = [i for i in parent.issues if i.code == "MISSING_ORDER_FIELD"]
     assert set(missing.source_block_ids) <= set(gap.evidence_ids)
     child = read(release, doc, review=_fact_edit(parent, key, value))
@@ -73,8 +75,18 @@ def test_corroborating_text_needs_an_explicit_answer_for_a_blank_cell(
     assert replay_linked_order(canonical_json(child), reviewed_aliases()) == child
 
 
-@pytest.mark.parametrize("case", ["network", "mechanism", "blank", "connection"])
-def test_each_native_dispute_has_one_actionable_correction(site, tmp_path, case):
+@pytest.mark.parametrize(
+    ("case", "blank"),
+    [
+        ("network", "/"),
+        ("mechanism", "/"),
+        ("blank", "/"),
+        ("connection", "/"),
+        pytest.param("blank", "   ", id="mechanism-space"),
+        pytest.param("connection", "   ", id="connection-space"),
+    ],
+)
+def test_each_native_dispute_has_one_actionable_correction(site, tmp_path, case, blank):
     field = "network" if case == "network" else "mechanism"
     value = "BLUE" if case == "network" else "momentary"
     if case != "connection":
@@ -85,13 +97,13 @@ def test_each_native_dispute_has_one_actionable_correction(site, tmp_path, case)
     elif case == "mechanism":
         rows = [row, row | {"Mechanism": "latching"}]
     else:
-        rows = [row | {"Mechanism": "/"}]
+        rows = [row | {"Mechanism": blank}]
     if case == "connection":
         field, value = "binding", "DIAL-A"
         kb = _publish(tmp_path)
         row = PINS | {
             "Controller endpoint": PAIR,
-            "Current connection": "/",
+            "Current connection": blank,
             "Logic description": BASE,
         }
         doc = workbook(tmp_path, "pins", row)
@@ -131,7 +143,7 @@ def test_legacy_layout_two_raw_values_are_still_reviewable(tmp_path, release, ke
     rows = [row | {header: value} for value in values]
     doc = workbook(tmp_path, role, *rows, version="v1")
     parent = read(release, doc)
-    assert parent.context.link_policy == "order-link-v6"
+    assert parent.context.link_policy == "order-link-v7"
     assert len([i for i in parent.issues if i.code == "SOURCE_CONFLICT"]) == 1
     child = read(release, doc, review=_fact_edit(parent, key, values[0]))
     assert not any(i.code == "SOURCE_CONFLICT" for i in child.issues)

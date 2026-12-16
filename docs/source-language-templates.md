@@ -85,7 +85,12 @@ Load the review records in [config/aliases.yaml](../config/aliases.yaml) as an
 `AliasRegistry`. They document fictional Mica scope. The trim policy covers
 an exact profile and subject and requires the current signer and a typed
 Boolean fitment value. An explicit `ABSENT` clause records a negative claim
-but cannot substitute for signed Boolean false. An exclusion needs complete
+but cannot substitute for signed Boolean false. For example, a current
+`FUNCTION F-LAMP ABSENT` and `SET input = supply` on a call lamp
+conflict. Check the function's other instances too. A signed false row
+claims only its own device. These claims also prevent a rule or a
+required composition from silently making that function mandatory.
+An exclusion needs complete
 source evidence, coverage of every observed instance of the function, and no
 unresolved identity or fact conflict on those instances. Conflicting fitment
 or signer evidence raises a function clarification. An unrelated incomplete

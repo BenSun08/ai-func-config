@@ -277,6 +277,22 @@ requested four changes. Locations refer to the reviewed tree.
 See [the verification record](../progress.md#eg-01-h0104--terminal-evidence-and-scalar-answers).
 Repeat cumulative feature review before integration.
 
+### EG-01 · Negative claims and native blank fields on 3c3d6cc
+
+Independent review of `a8ca331..3c3d6cc` reproduced a signed conflict
+and requested changes. The 1,400 predicate combinations agreed.
+
+| ID | Trigger, location and impact | Correction and regression |
+| --- | --- | --- |
+| I01 P1 | `domain/order_demands.py:136–154`, `validation/constraints.py:148–205` and `validation/composition.py:92` allowed a negative claim to disappear when a rule or composition required the function. The service signed and reopened SEND.1 with PULSE.1 despite a current lamp absence in logic!E5. | Keep evidence through activation and trace checking. Exercise an incomplete schedule, a guarded dependency, hard demand, forced selection and the HTTP decision in `test_negative_activation.py`. |
+| I02 P2 | `domain/order_demands.py:398–415` and `domain/reviews.py:135–145` retained a negative F-TAG and connector J7 without a source conflict. Neither answer could resolve it. | Check current wiring for a function-level absence, expose both sources and link to correction in `test_negative_activation_ui.py`. |
+| I03 P2 | `orders/mica_v2.py:100–104,471–481` and `domain/order_linking.py:326–351` allowed a successful correction with the space-only field still unresolved. | Treat only those native v2 slots as missing for the correction. Retain original whitespace and test with and without corroborating prose in `test_native_scalar_review.py` and `test_missing_fields_review.py`. |
+| I04 P2 | Review risk at `domain/order_sources.py:41–44` confirmed locally. A signed lamp exclusion could coexist with a current lamp input. | Count the registered lamp input, keep unrelated metadata separate and cover both supply and CALL-EDGE in `test_negative_activation.py`. |
+| I05 P2 | Author follow-up during integration. In `retrieval/candidates.py:748`, a Route tag row declaring F-LEVEL lost the reviewed device family. The planner reported a missing context in addition to the two real source disputes. | Preserve the actual catalog instance for preparation without attributing the mixed row's ranking to either party. Exercise all three policies with both declaration directions in `test_scoped_claims.py`. |
+
+See [the verification record](../progress.md#eg-01-i0104--negative-claims-and-native-blank-fields).
+Repeat cumulative feature review before integration.
+
 ### EG-06 · Literal titles and conditional backgrounds on 7bc2090
 
 The independent `8935b72..7bc2090` review requested changes.

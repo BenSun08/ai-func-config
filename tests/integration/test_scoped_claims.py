@@ -246,5 +246,26 @@ def test_old_signature_survives_replay_only(site, release, tmp_path, monkeypatch
     rejected = _post(site, docs[1:], "partial", status=409, parent=revision)
     assert rejected["code"] == "WORKBOOK_READER_CHANGED"
     assert _post(site, docs, "complete", parent=revision)["input_generation"] == 2
-    assert site.runner.repo.snapshot("TRIAL", 2).context["link_policy"] == "order-link-v6"
+    assert site.runner.repo.snapshot("TRIAL", 2).context["link_policy"] == "order-link-v7"
     assert approve_request(site, decision) == signed
+
+
+@pytest.mark.parametrize("policy", ["function", "row", "hybrid"])
+@pytest.mark.parametrize("declaration", ["FUNCTION F-LEVEL ABSENT", "FUNCTION F-LEVEL REQUIRED"])
+def test_disputed_row_keeps_native_family_without_resolving_demand(
+    tmp_path, release, policy, declaration
+):
+    row = {"Item": "Route tag", "Control description": declaration, "Reset on CLEAR": None}
+    order = read(release, workbook(tmp_path, "logic", row, version="v1"))
+    draft = run_pipeline(order, release, policy=policy)
+    assert draft.discovery.confirmed_function_ids == ("F-TAG",)
+    assert "F-TAG" in draft.preparation.packets
+    if policy == "row":
+        [query] = draft.discovery.queries
+        assert query.resolved_owner is None
+    assert not draft.validation.approval_eligible
+    assert not draft.plan.selections
+    assert not any(i.code == "MISSING_ASSESSMENT_CONTEXT" for i in draft.validation.issues)
+    assert {
+        i.resolution_target for i in draft.validation.issues if i.code == "SOURCE_CONFLICT"
+    } == {"F-LEVEL", "F-TAG"}
