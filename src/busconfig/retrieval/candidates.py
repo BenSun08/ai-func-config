@@ -34,7 +34,7 @@ from busconfig.domain.contracts import (
     family_digest,
 )
 from busconfig.domain.immutable import FrozenMap
-from busconfig.domain.order_sources import V7_OR_LATER
+from busconfig.domain.order_sources import V7_OR_LATER, V8_OR_LATER
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.knowledge.rule_contracts import effect_functions
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
@@ -620,7 +620,11 @@ def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
         unresolved = [c for c in row if c.clause_id in residuals and c.statement_scope is None]
         if not (current or unresolved):
             continue
-        owners = order.owners.get(row_id, set()) & set(catalog.knowledge.function_ids)
+        declared = order.owners.get(row_id, set())
+        owners = declared & set(catalog.knowledge.function_ids)
+        # Removing an unknown ID cannot resolve a disagreement over ownership.
+        if len(declared) > 1 and order.order.context.link_policy in V8_OR_LATER:
+            owners = set()
         if policy == "row":
             trigger = "CURRENT_ROW"
         elif any(c.clause_id in residuals for c in row):

@@ -1,5 +1,21 @@
 # Implementation decisions
 
+## Earlier gate audit · Original row ownership — 2026-12-16
+
+Resolving against the released catalog too early can turn two
+different owners into one apparent match. Check the current row
+before filtering. Retain both sides in the evidence for each
+affected function. Only the declared owner gets the requirement.
+A missing label still allows a direct declaration, but an unassigned
+instance contributes no export owner.
+
+A description can set an attribute whose name matches a column
+on another sheet. Restrict schedule coverage to original labels
+and layout-scoped aliases. Changing the interpretation of a saved
+row in place would invalidate prior reports. Record link policy v8
+on affected generations and require a fresh import. Keep historical
+signatures and idempotent replies bound to the original evidence.
+
 ## Earlier gate audit · Conditional text on the original fill — 2026-12-16
 
 A conditional style with no saved paint can change the text while

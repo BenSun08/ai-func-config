@@ -1112,7 +1112,7 @@ define which cells supply current facts and which require clarification.
 Restore replays source blockers as well as clause and assertion identities.
 
 The optional `OrderContext.link_policy` field is absent on earlier
-receipts. A new order uses `order-link-v7` for repeated behavior
+receipts. A new order uses `order-link-v8` for repeated behavior
 outputs, multiple explicit resets and the following Mica inputs.
 
 - Any extended sheet, explicit demand or signal declaration. Include
@@ -1121,21 +1121,25 @@ outputs, multiple explicit resets and the following Mica inputs.
   presence of a message ID.
 - Terminal data such as a controller, connector, pin, hardware
   revision, port role, direction or structured bindings. Explicit
-  `SET call_interface` and `SET input` statements also select v7.
+  `SET call_interface` and `SET input` statements also select v8.
   Check the lamp's current input as a connection on F-LAMP. A
   field called input on another function has no such implication.
-- A parsed current negative demand. Also select v7 if a current
+- A parsed current negative demand. Also select v8 if a current
   false fitment names a registered policy subject and another
   current row names that owner through its ID or reviewed alias.
-  Count other negative rows too. This check chooses the reader.
+  Count other negative rows too. Read the original `Item`, `Device`
+  and `Component` cells with their layout-specific aliases. A v1
+  schedule has no location column. Only unqualified aliases apply.
+  Ignore similarly named properties projected from descriptions.
+  This check chooses the reader.
   It grants neither identity nor exclusion.
 - Competing known values under a native scalar header eligible for a
   missing-field correction. This selects the reader before linking.
   Only the same device and property can share an answer.
-- A v1 explicit demand must agree with the function on the same
-  original logic row. Where a label or reviewed alias names a
-  different owner, keep the exact row and statement evidence on
-  both catalog assessments. Do not reassign the other facts.
+- An explicit demand must agree with the function on the same
+  original row in both layouts. Where a label, reviewed alias or
+  dedicated Function ID names a different owner, show both sources
+  in both catalog assessments. Do not reassign the other facts.
 - A current v1 Control description with multiple nonblank lines
   and either an indented continuation or an unresolved clause
   followed by further nonblank text. A final unparsed line still blocks
@@ -1150,10 +1154,15 @@ outputs, multiple explicit resets and the following Mica inputs.
 
 When a current row has both a known device owner and a contradictory
 function declaration, retain the device's full family for comparison.
-Leave the mixed row unresolved for ranking. Both catalog owners keep
-their source conflict. No new demand follows from discovery.
+Leave the mixed row unresolved for ranking even when only one
+of the named functions exists in the catalog. Hybrid discovery keeps
+a row query for that unresolved mapping. For each affected catalog
+owner retain the source conflict and show the opposing source block.
+Do not copy another owner's requirement into the packet. Correct the
+native source before answering applicability. No new demand follows
+from discovery.
 
-On v7 a current `ABSENT` applies to the function. It conflicts with
+Since v7 a current `ABSENT` applies to the function. It conflicts with
 current wiring on any instance. Signed false applies to its own
 instance. Both types of negative claim can be insufficient for
 exclusion and still contradict a newly required participant.
@@ -1163,7 +1172,7 @@ return `DEPENDENCY_CONFLICT` with the negative and activating
 evidence. A missing mention has no such basis. A guarded rule
 that did not fire cannot impose a conflict.
 
-Earlier v2 through v6 link snapshots remain readable. The immutable
+Earlier v2 through v7 link snapshots remain readable. The immutable
 input snapshot binds the version. Direct validation returns a blocking
 `SOURCE_REPLAY_MISMATCH` on a retired link ledger. The historical
 decision and its bound report still describe the original reading.
@@ -1288,7 +1297,7 @@ The latter compares the recorded validation version with the running
 whole-order validator. `report_version(order)` binds the order, typed
 candidate, finite behavior and connected trace implementations. For two
 or more typed source actions it also binds `source-actions-v2`. For
-a versioned link ledger append `order-link-v7` after any action
+a versioned link ledger append `order-link-v8` after any action
 component. Derive the required policy from the retained evidence
 as specified above, including when a retired receipt omitted it.
 For orders with a typed behavior and explicit input domain citations,

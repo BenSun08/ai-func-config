@@ -18,6 +18,7 @@ from busconfig.domain.order_sources import (
     V5_OR_LATER,
     V6_OR_LATER,
     V7_OR_LATER,
+    V8_OR_LATER,
     issue,
 )
 from busconfig.domain.serialization import canonical_json
@@ -296,16 +297,16 @@ def build_demands(
         if clause.disposition == "UNRESOLVED":
             code = "UNPARSED_REQUIREMENT"
         elif clause.requirement_id or clause.kind == "DEMAND":
-            # In the original layout an explicit FUNCTION clause must
-            # agree with a reviewed label, just as it must with a dedicated
-            # Function ID on the extended sheet. Keep both sources visible.
+            # Preserve both sides of a disputed FUNCTION, whether the native
+            # owner comes from a reviewed label or a dedicated Function ID.
+            # Before v8 the extended layouts marked only the row itself.
             row = observations.get(clause.subject_id)
             if (
                 order.context.language_profile == "mica-v1"
                 and order.context.link_policy in V5_OR_LATER
                 and clause.function_id
                 and row
-                and row.profile == "mica-logic-v1"
+                and (row.profile == "mica-logic-v1" or order.context.link_policy in V8_OR_LATER)
                 and row.function_id
                 and row.function_id != clause.function_id
             ):

@@ -34,8 +34,9 @@ NATIVE_FIELDS = frozenset(
     }
 )
 LABEL_FIELDS = ("Item", "Device", "Component")
-LINK_POLICY = "order-link-v7"
-V7_OR_LATER = frozenset({LINK_POLICY})
+LINK_POLICY = "order-link-v8"
+V8_OR_LATER = frozenset({LINK_POLICY})
+V7_OR_LATER = V8_OR_LATER | {"order-link-v7"}
 V6_OR_LATER = V7_OR_LATER | {"order-link-v6"}
 V5_OR_LATER = V6_OR_LATER | {"order-link-v5"}
 V4_OR_LATER = V5_OR_LATER | {"order-link-v4"}
@@ -190,17 +191,26 @@ def _competing_scalars(order):
     return False
 
 
+def projected_assertion_ids(order):
+    """Keep properties derived from text distinct from the original schedule cells."""
+    return {ref for c in order.clauses if c.projects_values for ref in c.assertion_ids}
+
+
 def _shared_fitment_scope(order, registry):
     """Version v1 schedules whose function also occurs outside the signed row.
 
     This is only a receipt discriminator. The link and demand stages
     decide actual identity, signer validity and instance coverage.
     """
-    negatives = {
-        a.subject_id
+    projected = projected_assertion_ids(order)
+    native = [
+        a
         for a in order.assertions
-        if a.property == "Fitted" and a.value is False and a.statement_scope == "CURRENT_ORDER"
-    }
+        if a.statement_scope == "CURRENT_ORDER"
+        and a.assertion_id not in projected
+        and a.review_state != "REJECTED"
+    ]
+    negatives = {a.subject_id for a in native if a.property == "Fitted" and a.value is False}
     if not negatives:
         return False
     if not order.context or order.context.language_profile != "mica-v1":
@@ -208,21 +218,34 @@ def _shared_fitment_scope(order, registry):
     registry = registry or getattr(order, "registry", None)
     if not registry:
         return True
-    labels = {
-        a.subject_id: a.value
-        for a in order.assertions
-        if a.statement_scope == "CURRENT_ORDER"
-        and a.property in LABEL_FIELDS
-        and type(a.value) is str
+    profiles = {d.document_id: d.layout_profile for d in order.source_documents}
+    fields = {
+        b.block_id: (profiles[b.document_id], b.formatting.get("header"))
+        for b in order.source_blocks
+        if b.effective_status == "CURRENT"
     }
-    signed_labels = {labels[key] for key in negatives if key in labels}
-    owners = {p.function_id for p in registry.completeness_policies if p.subject in signed_labels}
+    # Only the original native identity column can name a covered device.
+    # In particular, SET Component = ... is a property, not the trim label.
+    labels = {}
+    for a in native:
+        if a.property in LABEL_FIELDS and type(a.value) is str:
+            profile, field = fields.get(a.source_block_ids[0], (None, None))
+            if field == a.property:
+                labels[a.subject_id] = profile, a.value
+    signed = {labels[key] for key in negatives if key in labels}
+    owners = {
+        p.function_id
+        for p in registry.completeness_policies
+        if (p.layout_profile, p.subject) in signed
+    }
     # Count every row, including a second negative whose label is not
     # covered by the first row's policy. Only the linker can join them.
-    by_label = {a.label: a.function_id for a in registry.aliases}
+    by_label = {
+        (a.layout_profile, a.label): a.function_id for a in registry.aliases if a.location is None
+    }
     seen = set()
-    for label in labels.values():
-        owner = by_label.get(label, label)
+    for profile, label in labels.values():
+        owner = by_label.get((profile, label), label)
         if owner in owners:
             if owner in seen:
                 return True

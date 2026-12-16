@@ -106,6 +106,11 @@ def _blocked(issues, expected):
         ("v2", "SET steady_supply = FALSE", True),
         ("v2", "SET input = CALL-EDGE", True),
         ("v1", "SET steady_supply = FALSE", True),
+        ("v1", "SET Item = LAMP", True),
+        ("v1", "SET Component = LAMP", True),
+        ("v1", "SET Device = LAMP", True),
+        ("v1", "SET Component = LAMP\nSET steady_supply = FALSE", True),
+        ("v1", "SET component = LAMP", True),
     ],
 )
 def test_required_participant_retains_prose_or_incomplete_schedule(
@@ -154,6 +159,33 @@ def _indicator(folder, socket, claim):
 def test_negative_blocks_only_active_hard_demand(tmp_path, native_bundle, socket):
     release = _rule(tmp_path, native_bundle, render_lamp_demand)
     order = read(release, *_indicator(tmp_path, socket, ABSENT))
+    refs = _pending(order)
+    state = OrderConstraints(order, release).branch({})
+    run = run_pipeline(order, release)
+    assert not run.validation.approval_eligible
+    if socket == "slate":
+        [effect] = [e for e in state.rules.effects if e.rule_revision_id == "LIGHT.1"]
+        refs.update(("LIGHT.1", *effect.evidence_ids))
+        _blocked(state.issues, refs)
+        _blocked(run.validation.issues, refs)
+    else:
+        assert "F-LAMP" not in state.required
+        assert not any(
+            i.code == "DEPENDENCY_CONFLICT" for i in (*state.issues, *run.validation.issues)
+        )
+
+
+@pytest.mark.parametrize("socket", ["slate", "chalk"])
+def test_derived_component_cannot_extend_coverage_for_a_hard_demand(
+    tmp_path, native_bundle, socket
+):
+    release = _rule(tmp_path, native_bundle, render_lamp_demand)
+    trim = _trim(tmp_path, "Stop request", "Call lamp")
+    rows = [
+        ("Route tag", "F-TAG", "MICA-TAG", TAG + "\nSET socket = " + socket),
+        ("F-LAMP", "F-LAMP", "OTHER", "SET Component = LAMP"),
+    ]
+    order = read(release, trim, _logic(tmp_path, rows))
     refs = _pending(order)
     state = OrderConstraints(order, release).branch({})
     run = run_pipeline(order, release)

@@ -18,7 +18,7 @@ from busconfig.domain.contracts import (
     XlsxLocator,
     family_digest,
 )
-from busconfig.domain.order_sources import LABEL_FIELDS, order_id
+from busconfig.domain.order_sources import LABEL_FIELDS, V8_OR_LATER, order_id
 from busconfig.domain.serialization import canonical_hash
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
 from busconfig.orders import mica_v2
@@ -311,6 +311,16 @@ def _build_order_evidence(
     block_ids = {e.clause.source_span.block_id for e in excerpts}
     block_ids.update(ref for a in assertions for ref in a.source_block_ids)
     block_ids.update(ref for link in links for ref in link.evidence_ids if ref in index.blocks)
+    if order.context.link_policy in V8_OR_LATER:
+        # A conflicting declaration belongs to its stated function. Show
+        # the other owner its original cell without adding a requirement.
+        block_ids.update(
+            ref
+            for issue in order.issues
+            if issue.code == "SOURCE_CONFLICT" and issue.resolution_target == function_id
+            for ref in issue.evidence_ids
+            if ref in index.blocks
+        )
     evidence_ids = refs | block_ids | requirement_ids | subjects | {function_id}
     evidence_ids.update(e.clause.clause_id for e in excerpts)
     evidence_ids.update(f.fact_id for f in facts)

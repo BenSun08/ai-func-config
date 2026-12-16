@@ -88,7 +88,11 @@ Boolean fitment value. An explicit `ABSENT` clause records a negative claim
 but cannot substitute for signed Boolean false. For example, a current
 `FUNCTION F-LAMP ABSENT` and `SET input = supply` on a call lamp
 conflict. Check the function's other instances too. A signed false row
-claims only its own device. These claims also prevent a rule or a
+claims only its own device. For example, a signed `Call lamp` row
+does not cover an additional logic row labelled `F-LAMP`. A statement
+such as `SET Component = LAMP` in that row describes an attribute.
+It cannot rename the device or override the trim schedule.
+These claims also prevent a rule or a
 required composition from silently making that function mandatory.
 An exclusion needs complete
 source evidence, coverage of every observed instance of the function, and no

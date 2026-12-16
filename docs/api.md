@@ -41,7 +41,7 @@ Drain still processes other work.
 The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
-link policy (`order-link-v7`), cited input domain policy (`domain-evidence-v2`),
+link policy (`order-link-v8`), cited input domain policy (`domain-evidence-v2`),
 workbook package policy and value parser (`xlsx-package-v10/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
@@ -384,6 +384,12 @@ review the new generation. A current, valid correction still
 survives an equivalent upload attempt. When assigning a catalog for
 the first time the service replays the original inventory against its
 previous catalog before applying the new ownership checks.
+A dedicated Function ID and a contradictory declaration now block
+applicability edits on both catalog owners. Each function's detail
+includes the contrary source block. Correct the original workbook
+and review the new generation. An order with a previously unmarked
+shared fitment may also need re-import if an attribute in a control
+description had the same name as a native label column.
 
 The check for an implicitly retained role uses the previous input
 generation even before its first run, while a clarification is pending

@@ -490,10 +490,16 @@ def test_signal_requires_its_own_supported_cell_not_a_same_named_property(tmp_pa
 def test_conflicting_description_does_not_silently_switch_functions(tmp_path, release):
     conflicted = LOGIC | {"Control description": "FUNCTION F-TAG REQUIRED"}
     order = read(release, workbook(tmp_path, "logic", conflicted))
-    [issue] = [i for i in order.issues if i.code == "SOURCE_CONFLICT"]
+    conflicts = [i for i in order.issues if i.code == "SOURCE_CONFLICT"]
+    [native] = [a for a in order.assertions if a.property == "Function ID"]
+    [row] = [i for i in conflicts if i.resolution_target == native.subject_id]
     assert {
-        b.formatting["header"] for b in order.source_blocks if b.block_id in issue.evidence_ids
+        b.formatting["header"] for b in order.source_blocks if b.block_id in row.evidence_ids
     } == {"Function ID", "Control description"}
+    assert len(conflicts) == 3
+    assert {i.resolution_target for i in conflicts} == {native.subject_id, "F-TAG", "F-LEVEL"}
+    for issue in conflicts:
+        assert set(row.evidence_ids) <= set(issue.evidence_ids)
 
 
 def test_only_pinned_baselines_link_without_inheriting_current_facts(tmp_path, release):
@@ -682,7 +688,7 @@ def test_indented_followup_cannot_escape_a_known_condition(tmp_path, release):
     )
 
 
-@pytest.mark.parametrize("missing", ["/", "UNKNOWN", False])
+@pytest.mark.parametrize("missing", ["/", "UNKNOWN", "uNkNoWn", "未知", False, None])
 def test_incomplete_identity_is_not_conflicting_positive_evidence(tmp_path, release, missing):
     order = read(release, workbook(tmp_path, "logic", LOGIC | {"Function ID": missing}))
     assert {i.code for i in order.issues} == {"IDENTITY_INCOMPLETE"}

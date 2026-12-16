@@ -310,8 +310,16 @@ browser or load tests, a live model or the evaluation splits.
 | J04 P2 | `retrieval/candidates.py:623,639–653,694–696`. Intersecting with the catalog made a mixed F-WATER and F-LEVEL row look exact in four hits. F-TAG with F-WATER produced three. | Check uniqueness before filtering and cover every ranking policy. |
 | J05 P1 | `domain/order_sources.py:193–229` and `domain/order_demands.py:175–193`. A derived LAMP value masked a row labelled F-LAMP. A separate current absence disappeared during activation. The reviewer signed SEND.1 with PULSE.1 and a verified composition. | Recover the original label independently of derived attributes. Exercise activation, a real compiled knowledge release and approvals. |
 
-J02 has passed the author's local checks. J01 and J03–05 remain
-open pending repair and verification. Repeat independent review.
+The author verified J02 in `09c728c`. The remaining four have
+passed local checks including `test_extended_demands.py`,
+`test_native_owner_authority.py` and `test_negative_activation.py`.
+An author regression (J06 P2) showed that the v8 candidate treated
+UNKNOWN as a different explicit function in `domain/order_linking.py`.
+Ignore an unknown token as an owner, preserve the incomplete identity
+and test all original positive controls plus both casings in
+`test_native_profiles.py`.
+See [the upgrade record](../progress.md#eg-01-j01-and-j0305--original-row-ownership).
+Repeat independent cumulative review before integration.
 
 ### EG-06 · Literal titles and conditional backgrounds on 7bc2090
 

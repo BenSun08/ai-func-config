@@ -23,11 +23,14 @@ from busconfig.domain.order_sources import (
     V4_OR_LATER,
     V6_OR_LATER,
     V7_OR_LATER,
+    V8_OR_LATER,
     empty_review_slot,
     is_explicit_function_id,
     is_function_id,
     issue,
     order_id,
+    placeholder,
+    projected_assertion_ids,
 )
 from busconfig.domain.serialization import canonical_json
 
@@ -93,6 +96,9 @@ def _observations(order, registry, native):
         native_id = native_id if native_id and re.fullmatch(NATIVE_ID, native_id) else None
         policy = policies.get((profile, label)) if subject in fitment_rows else None
         supplied_function = text("Function ID")
+        # An unknown token passes the identifier grammar but supplies no owner.
+        if order.context.link_policy in V8_OR_LATER and placeholder(supplied_function):
+            supplied_function = None
         function = (
             supplied_function
             if is_explicit_function_id(supplied_function)
@@ -429,7 +435,7 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
         and a.review_state != "REJECTED"
         and all(blocks[ref].effective_status == "CURRENT" for ref in a.source_block_ids)
     ]
-    derived_ids = {ref for c in order.clauses if c.projects_values for ref in c.assertion_ids}
+    derived_ids = projected_assertion_ids(order)
     native = [a for a in current if a.assertion_id not in derived_ids]
     observations, issues = {}, list(source_issues)
     # Repeated placeholders cannot establish an exact identity across sheets.

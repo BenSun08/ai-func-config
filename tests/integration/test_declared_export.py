@@ -39,3 +39,29 @@ def test_native_declaration_exports_without_an_extra_owner(site, release, tmp_pa
         assert any(
             row["evidence_key"] in keys and row["excerpt"] == declaration for row in evidence
         )
+
+
+def test_explicit_demand_does_not_resolve_unmapped_facts(site, release, tmp_path):
+    from tests.integration.test_native_profiles_http import deny_signature
+
+    text = "FUNCTION F-LEVEL REQUIRED\nSET count = 0"
+    docs = _rows(tmp_path, text, "Pond light")
+    _, run, info = run_sources(site, release, docs)
+    assert run["status"] == "WAITING_REVIEW"
+    deny_signature(site, info)
+    worker = ExportWorker(site.runner.repo, site.runner.store)
+    endpoint = job_for(site, info, kind="DRAFT", key="unassigned")
+    assert worker.run_once()
+    item = site.get(endpoint)
+    assert item["status"] == "READY", item["error_code"]
+    revision = site.runner.repo.revision(info["decision_revision_id"])
+    raw = site.client.get(endpoint + "?download=true", headers=site.headers(role="viewer"))
+    assert raw.status_code == 200
+    _, _, _, coverage, _ = read_tables(BytesIO(raw.content), "DRAFT — UNRESOLVED", revision)
+    [claim] = [row for row in coverage if "B5" in str(row["source_locator"])]
+    assert claim["function_id"] == "F-LEVEL"
+    [residual] = [row for row in coverage if row["entry_kind"] == "RESIDUAL"]
+    assert "A5" in residual["source_locator"]
+    assert residual["function_id"] is None
+    assert residual["coverage_state"] == "UNKNOWN"
+    assert residual["extraction_status"] == "UNMAPPED_REQUIREMENT" and residual["issue_keys"]

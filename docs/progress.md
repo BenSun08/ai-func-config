@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | EG-02/03/04 and W29 approved. J02 and V10-N1 checked locally. Verify J01 and J03–05 and repeat independent and joint review. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | J01–06 and V10-N1 checked locally. Obtain cumulative and joint approval and verify the exact candidate before local integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -2397,6 +2397,143 @@ The second submission created IN-2 and kept IN-1 readable after
 the failed partial upload left generation 1 unchanged. The user
 can still contact an administrator if a full upload fails.
 Next verify J01 and J03–05 and include V10-N1 in joint review.
+
+### EG-01 J01 and J03–05 · Original row ownership
+
+2026-12-16. See [the independent findings](reviews/findings.md#eg-01--native-ownership-and-exports-on-e0ace95).
+I reproduced all four on the reviewed behavior using a synthetic
+archive of `2421d70`. The reviewer demonstrated acceptance of
+a contradictory application after a derived attribute overwrote
+the native label in the coverage test. I also compiled a release
+with a display-only Component field. Its snapshot was
+`sha256:dbdde5da458a4ac911dc26fba3c58c1a8634505f6af1161ae37f5787b397dc9c`.
+Before the fix a signed lamp absence could coexist with a verified
+joint selection. Normal execution now returns a dependency conflict
+and rejects approval.
+
+- J01 and J03. Contradictory v2 labels and declarations produced
+  six initial failures. Declare the dispute for both catalog owners
+  and show the original opposing block without moving its requirement.
+  Verify the API response and that neither answer advances the input.
+- J04. Check the complete set of original owners before filtering
+  by catalog membership. A mixed row keeps its native family for
+  preparation. It cannot confer an exact hit. Exercise row, hybrid
+  and function discovery with F-WATER in either position.
+- J05. Identify a schedule row by its original column and profile,
+  independent of derived fields. Exercise an actual knowledge
+  compilation, hard rule on and off, composition, proposal and
+  an attempted manual selection. Preserve old signatures.
+
+```sh
+cd "$work/eg01-j-dev"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_extended_demands.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_negative_activation.py -k required_participant_retains
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_owner_authority.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_extended_demands.py tests/integration/test_negative_activation.py -k 'original_owners or derived_component'
+```
+
+In the second batch of 20 owner cases, 16 failed and four passed.
+After the correction all 22 local and four HTTP cases passed.
+Four of ten activation cases failed and the published-library case
+failed separately. All eleven then passed in 59.78 seconds.
+With both activation branches and all ranking policies covered,
+the old reader in `eg01-j-export` failed 13 of 14 comparisons.
+The new reader passed all 14 in 19.43 seconds.
+
+In the repair checkout following `09c728c` and `c69a145`, I compared
+the source and test files with the scratch copies. Local PostgreSQL
+and Chromium used isolated synthetic inputs.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/integration/test_extended_demands.py \
+  tests/integration/test_negative_activation.py \
+  tests/integration/test_native_owner_authority.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_description_scope.py \
+  tests/integration/test_scoped_claims.py \
+  tests/integration/test_native_scalar_review.py \
+  tests/integration/test_binding_placeholders.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_unassigned_rows.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_review_approval.py \
+  tests/integration/test_declared_export.py \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_planner.py \
+  tests/unit/test_retrieval.py \
+  tests/browser/test_native_profiles_ui.py \
+  tests/browser/test_negative_activation_ui.py -q --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts
+export PYTHONPATH="$PWD/src:$PWD"
+"$repo/.venv/bin/python" -Bu "$work/eg01-j-cross-linked.py"
+```
+
+Lint, format (289 files) and whitespace passed. The 62 focused
+checks passed in 216.23 seconds. The first expanded run had two
+failures and 385 passes in 1104.28 seconds. The artifact check
+did not run until the repeat.
+
+The larger regression exposed two cases in `test_native_profiles.py`.
+One expected the former single row dispute. I retained its exact
+two-cell check and required the same references in both owner
+issues. The other was a real false conflict. A text marker such
+as UNKNOWN matched the lexical grammar of a function ID. Exclude
+the placeholder when reading identity under v8. Preserve its
+original cell, incomplete status and any independent declaration.
+The upper- and mixed-case examples both failed before repair.
+All 31 targeted ownership cases passed in 31.77 seconds after it.
+An extra HTTP check with a declaration and an unmapped zero on
+the same source row passed in 27.44 seconds. Approval remained
+blocked. The draft retained distinct F-LEVEL coverage and an
+unassigned residual.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/integration/test_native_profiles.py \
+  tests/integration/test_extended_demands.py -k 'conflicting_description or incomplete_identity or explicit_function_dispute or original_owners or both_owners or repeated_unknown' -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_declared_export.py -k unmapped_facts -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_extended_demands.py \
+  tests/integration/test_negative_activation.py \
+  tests/integration/test_native_owner_authority.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_native_profiles.py \
+  tests/integration/test_native_profiles_http.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_declared_export.py \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_retrieval.py -q --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+After J06 the 31 targeted checks passed in 22.01 seconds, the
+extra export in 23.04 seconds and all 62 focused checks in 199.09
+seconds. The 150 affected profile, migration, export and retrieval
+checks passed in 243.96 seconds. Lint, format, whitespace and
+offline artifact reproduction passed. I also reran the seven
+migration checks below against this final source.
+
+A local two-process migration harness used `2421d70` as the old reader.
+Seven cases passed, using fresh schemas and file stores. Both an
+unmarked schedule with a derived Component and a normal v7 order
+each covered an unsigned decision, a signed decision and a pending
+first run. The seventh had a current F-TAG and F-LEVEL conflict.
+The first rehearsal expected the replay error even for an already
+blocked report. I verified the earlier `APPROVAL_BLOCKED` check,
+corrected the expectation, repeated the case and ran all seven in
+the linked checkout. No product change was needed for that error.
+
+The new process kept prior snapshots, upload receipts, validation
+hashes and signed replies intact. A partial replacement failed.
+Submitting all originals created one new v8 generation even on
+retry. The former lamp case stopped with DEPENDENCY_CONFLICT and
+the mixed case retained both SOURCE_CONFLICT targets. Each clean
+reimport remained eligible. J01–06 are FIXED_AND_VERIFIED locally.
+Next obtain independent cumulative and joint review and run the
+complete regression before integration.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

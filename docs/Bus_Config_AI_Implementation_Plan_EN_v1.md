@@ -483,6 +483,11 @@ compositions, hard demands and guarded rules. Check incomplete
 signed schedules, current lamp inputs and whitespace-only scalar
 fields through review, replay and a new approval attempt. Test a contradictory
 label and declaration without losing the device's family.
+On upgrade from v7, check both directions of a mixed row before
+catalog filtering. Test owner-level evidence and applicability on
+both layouts. Exercise a derived field named after a native label
+during rule and composition activation. Reopen draft and approved
+exports with a declared requirement and an unassigned instance.
 Reproduce catalog assignment after an unbound upload. Run the affected
 regressions and obtain independent review before local integration.
 

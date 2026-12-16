@@ -246,7 +246,7 @@ def test_old_signature_survives_replay_only(site, release, tmp_path, monkeypatch
     rejected = _post(site, docs[1:], "partial", status=409, parent=revision)
     assert rejected["code"] == "WORKBOOK_READER_CHANGED"
     assert _post(site, docs, "complete", parent=revision)["input_generation"] == 2
-    assert site.runner.repo.snapshot("TRIAL", 2).context["link_policy"] == "order-link-v7"
+    assert site.runner.repo.snapshot("TRIAL", 2).context["link_policy"] == "order-link-v8"
     assert approve_request(site, decision) == signed
 
 

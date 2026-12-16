@@ -508,7 +508,12 @@ ID. Reconcile the width finding against every native row cited by
 the correction. Preserve original cells and unrelated issues.
 Apply current signal evidence to exclusions even without a message ID.
 An explicit demand must agree with the reviewed owner of its source
-row. Independent facts on the same device can be corrected separately.
+row. In both layouts show each affected catalog function the native
+label or Function ID and the opposing cell. Neither owner can be
+dismissed through an applicability answer. Resolve the original row.
+Ranking cannot make the owner unique by dropping an ID outside
+the catalog. Keep the declaration's own requirement separate.
+Independent facts on the same device can be corrected separately.
 A missing scalar is settled only by an answer for its own source.
 Include structured terminal and interface facts when checking an
 exclusion. Let a single answer cover a scalar dispute and its exact
@@ -517,7 +522,10 @@ distinguish an unreachable trigger from a demonstrable disagreement.
 Keep a negative claim visible even when it cannot exclude a function.
 Check it again when a rule or composition requires that function.
 Apply a signed schedule to its instance and an explicit absence to
-the function. Check current lamp inputs as wiring. Preserve literal
+the function. Count original labels by layout, including other rows
+with the same owner. A property projected from prose cannot rename
+a device or extend the scope of a signed row.
+Check current lamp inputs as wiring. Preserve literal
 whitespace in an extended connection or mechanism while allowing
 the missing business value to be confirmed against that cell.
 An endpoint group or message ID must come from the original cells.
