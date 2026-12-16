@@ -18,7 +18,7 @@ const explanations = {
   SESSION_UNAVAILABLE: "暂时无法读取登录状态。请检查连接后再恢复表单。",
   WORKBOOK_READER_CHANGED: "工作簿读取版本已更新，请重新上传全部订单工作簿后再运行。",
   WORKBOOK_POLICY_CHANGED: "原工作簿未通过检查，无法批准。请核对文件类型、重复单元格、隐藏内容和删除线。再检查工作表、公式范围和显示格式，更新 .xlsx 后重新运行。若部分更新无法还原资料，请一并上传全部订单工作簿，选择“以本次上传的文件替换全部资料”，再核对并运行。",
-  REPORT_REPLAY_MISMATCH: "原校验报告与本次复核不一致。请读取最新版本，重新生成决策后再审批。",
+  REPORT_REPLAY_MISMATCH: "原校验报告与本次复核不一致。请读取最新版本，重新生成决策后再审批。若设备别名已变更，请重新上传全部订单工作簿，并选择“以本次上传的文件替换全部资料”。",
   ALREADY_APPROVED: "此版本已获批准。已保留原理由，请读取最新版本查看审批记录。",
   DOWNLOAD_INTERRUPTED: "下载中断，请检查连接并使用本机回环地址或 HTTPS 重试。",
   REQUEST_TIMEOUT: "请求超时，请确认连接后重试。",

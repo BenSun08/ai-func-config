@@ -150,6 +150,9 @@ See [database setup](database.md) for stopping the local database.
   restoring originals, use **开始运行** only to request a new decision.
   Reassociating the same knowledge is unnecessary and returns a conflict.
   For an unbound order, associate a release and inspect the new mapping.
+  If the decision says the alias or applicability policy changed,
+  use the complete replacement procedure below. A prior approval
+  remains readable. Review edits require the current interpretation.
   If a partial update returns `UNSUPPORTED_ORDER_CONTEXT`, check the
   reader and reviewed aliases. To accept a new interpretation, open
   **更新订单工作簿**. Select every order workbook, including the original

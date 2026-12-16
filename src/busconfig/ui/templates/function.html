@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'macros.html' import mark,issues,raw,document,reason %}
-{% set editable=reviewer and d.current %}
+{% set editable=reviewer and d.current and not detail.review_problem %}
 {% set selectable=editable and detail.assessment.demand_state=='REQUIRED' %}
 {% block badge %}{{ mark(detail.assessment.resolution) }}{% endblock %}
 {% block content %}

@@ -3,8 +3,8 @@
 from uuid import uuid4
 
 from busconfig.domain.contracts import Approval, DecisionRevision, ReviewedChoice, ReviewState
-from busconfig.domain.order_sources import outdated_links
 from busconfig.domain.serialization import canonical_hash
+from busconfig.orders.native import review_problem
 from busconfig.persistence.evidence import RevisionEvidence, input_snapshot
 from busconfig.persistence.records import Conflict, Missing
 from busconfig.persistence.repository import Repository
@@ -40,8 +40,8 @@ def _source(command, repo):
         evidence = repo.evidence(revision.decision_revision_id)
     except Missing:
         raise Conflict("EVIDENCE_REQUIRED") from None
-    if outdated_links(evidence.order):
-        raise Conflict("WORKBOOK_READER_CHANGED")
+    if problem := review_problem(evidence.order):
+        raise Conflict(problem)
     knowledge = repo.knowledge(revision.payload.knowledge_snapshot_id)
     evidence.check(
         repo.snapshot(command.order_id, command.expected_generation), revision, knowledge

@@ -1220,7 +1220,16 @@ A new request cannot silently reinterpret retained documents. Replaying
 the exact request of a completed upload or signature keeps its receipt.
 
 `decision_summary(artifacts, store)` preserves the recorded eligibility
-and reports `source_problem` for an otherwise approvable current draft.
+and checks the recorded link policy, document readers and reviewed
+Mica alias registry for a current revision, even after signature.
+A mismatch sets `source_problem` and the function view's
+`review_problem`. Suppress new changes and approvals. A signed
+revision retains its approval and exact command retries. Check the
+original files before offering a new signature on an eligible draft.
+Expose unresolved clauses as `residual_evidence` grouped by native
+subject, falling back to the source block when there is no subject.
+Keep clause spans and related issue IDs. Include the original label
+and current supporting cells even when there is no catalog match.
 The server rechecks at submission. A committed receipt can be recovered
 without access to the source filesystem.
 

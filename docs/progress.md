@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W31 checked locally. Correct L01–02. Obtain cumulative and joint approval and verify the exact candidate before local integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W31 and L01–02 checked locally. Obtain cumulative and joint approval and verify the exact candidate before local integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -3036,6 +3036,120 @@ FIXED_AND_VERIFIED locally.
 
 Complete the review corrections and repeat cumulative and joint
 independent review before integration.
+
+### EG-01 L01–L02 · Actions and unassigned rows
+
+2026-12-16. Independent review on `234bf45` reproduced
+[an obsolete edit and an inaccessible row](reviews/findings.md#eg-01--review-authority-and-residual-rows-at-234bf45).
+A new signature already failed on the stale reading. The actual
+draft workbook contained all four cells but no ordinary review
+page showed the label. I reviewed the 14 files from the isolated
+implementation, including the authorization checks, shared source
+lookup, response fields, template escaping and browser assertions.
+
+Under the disposable PostgreSQL and local Chromium setup, I ran
+these commands in the isolated copy.
+
+```sh
+cd "$work/eg01-l1"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_source_context.py \
+  tests/browser/test_review_source_context_ui.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_source_context.py -k 'multiline_residuals or residuals_reveal'
+cd $work/eg01-l1 && export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_UI_EVIDENCE_DIR="$PWD/checks/render"
+mkdir -p "$BUSCONFIG_UI_EVIDENCE_DIR"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_source_context.py \
+  tests/browser/test_review_source_context_ui.py
+```
+
+The original 10 failed in 168.57 s. The preview and stale correction
+returned 200. The correction advanced the generation. A viewer had
+no way to identify the unresolved cells. Four grouping checks
+failed in 67.92 s, five deselected. The last run passed all nine
+HTTP and two Chromium checks in 186.96 s. The author separately
+ran `tests/unit/test_ui_values.py` and `tests/unit/test_review_values.py`
+with the same interpreter and pytest options. All ten passed.
+I checked the 1440 × 980 screenshot with disabled changes, original
+evidence and the full replacement path, and the 390 × 844 view of
+the distinct pins!A4/B4 and A5/B5 entries. The HTML-like label
+was shown literally. Three clauses on a single row kept their spans
+and issue references without duplicating their original cells.
+
+The following checks used a combined scratch copy with the same
+application sources. None performed a registered experiment.
+
+```sh
+cd $work/release-preflight-15 && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/eg01-l-cross.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/unit/test_ui_values.py \
+  tests/unit/test_review_values.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_retired_review.py \
+  tests/integration/test_reader_upgrade.py \
+  tests/integration/test_legacy_context.py \
+  tests/integration/test_unassigned_rows.py \
+  tests/integration/test_function_labels.py \
+  tests/browser/test_reader_upgrade_ui.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/browser/test_review_eligibility.py \
+  tests/browser/test_review_flow.py \
+  tests/browser/test_typed_answers.py \
+  tests/browser/test_exclusion_trace.py
+```
+
+The private script simulated a previous synthetic reviewer name
+in the real v11 subprocess. The v12 process used the installed
+registry. Both used the same link policy. All four combinations
+of draft and signed, marked and unmarked inputs passed. The new
+process refused a stale edit, an initial stale signature and a
+partial update. A committed signature replayed before and after
+full replacement. The previous upload was unchanged. Repeating
+the identical complete inventory with explicit replacement and a
+new key produced a new eligible decision. Repeating that same key
+returned its first receipt.
+
+The combined input, upgrade and review regression included real
+Chromium interactions and isolated PostgreSQL schemas. All 114
+passed in 1,221.22 s.
+
+The earlier isolated checkout `7de6d37` finished its run of
+`UV_OFFLINE=1 bash scripts/verify.sh`. Lint and formatting passed
+on 289 files. The 927 unit cases passed in 363.64 s. Integration
+failed on the old single-issue expectation at `test_frame_review.py:72`.
+There were 2,042 passes, one failure and 21 extension warnings in
+6,724.24 s. The script stopped before browser, acceptance and
+artifact checks. The outer shell then checked its clean checkout
+successfully. That last status does not count as a pass for the
+script. The K correction described above checks all three unrelated
+blockers including both owners. I repeated that test on the combined
+copy and it passed in 14.29 s.
+
+```sh
+cd "$work/release-preflight-15"
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_frame_review.py::test_review_does_not_clear_an_unrelated_conflict_on_the_same_row
+```
+
+I compared the tested files against the linked checkout and ran
+the following before independent review.
+
+```sh
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+node --input-type=module --check < src/busconfig/ui/assets/app.js
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_review_source_context.py \
+  tests/browser/test_review_source_context_ui.py && uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+All 11 checks passed in 208.40 s. The artifact checks reproduced
+the M1 draft, comparison and offline controls and verified three
+model captures. Ruff passed with 294 formatted files and the
+JavaScript module parsed successfully. L01 and L02 are
+FIXED_AND_VERIFIED locally.
+
+Next run independent feature and joint reviews and complete the
+regression on the combined application candidate.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

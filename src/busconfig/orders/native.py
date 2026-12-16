@@ -21,6 +21,7 @@ from busconfig.domain.contracts import (
     SelectionSource,
     SourceDocument,
 )
+from busconfig.domain.order_sources import outdated_links
 from busconfig.domain.serialization import reject_duplicate_json_keys
 from busconfig.ingest.file_guard import read_guarded_archive
 from busconfig.ingest.xlsx_parser import PARSER_VERSION, _order_sheets, parse_xlsx
@@ -60,6 +61,22 @@ def current_reader(source):
         and supported_layout(source.role, source.layout_profile)
         and valid_native_identity(source)
     )
+
+
+def review_problem(order: LinkedOrder) -> str | None:
+    """Compare installed source authority before a new action on a recorded decision."""
+    if outdated_links(order):
+        return "WORKBOOK_READER_CHANGED"
+    if not order.context or order.context.language_profile != "mica-v1":
+        return None
+    if any(not current_reader(doc) for doc in order.source_documents) or any(
+        not current_reader(table.document) for table in order.context.selection_sources
+    ):
+        return "WORKBOOK_READER_CHANGED"
+    # Alias and completeness policy changes need not change the link version.
+    if order.registry != reviewed_aliases():
+        return "UNSUPPORTED_ORDER_CONTEXT"
+    return None
 
 
 def mica_layout(role, layout_profile=None):

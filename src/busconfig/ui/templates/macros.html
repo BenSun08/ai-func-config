@@ -6,11 +6,14 @@
 <span class="status {{ value }}">{{ value|name }}</span>
 {%- endmacro %}
 
-{% macro issues(items) %}
+{% macro issues(items, residual_targets=()) %}
 {% for issue in items %}
 <article class="issue">
   <div class="line">{{ mark(issue.severity) }} <code>{{ issue.code }}</code></div>
   <p>{{ issue|guidance }}</p>
+  {% if issue.resolution_target in residual_targets %}
+    <a href="#source-{{ issue.resolution_target|part }}">查看原始行</a>
+  {% endif %}
   <details><summary>定位与证据</summary>
     {% if issue|guidance != issue.message %}<p>{{ issue.message }}</p>{% endif %}
     <dl class="meta"><dt>处理对象</dt><dd>{{ issue.resolution_target }}</dd>
@@ -38,6 +41,25 @@
   <dt>文档</dt><dd>{{ doc.document_id }}</dd><dt>内容指纹</dt><dd>{{ doc.byte_hash }}</dd>
   <dt>读取规则</dt><dd>{{ doc.layout_profile }} · {{ doc.parser_version }}</dd></dl>
 </details>
+{% endmacro %}
+
+{% macro excerpt(block,docs) %}
+<article class="excerpt">
+  {% set loc=block.locator %}
+  <div class="line">
+    {% if loc.kind=='xlsx' %}<b>{{ loc.sheet }} · {{ loc.cells|join(', ') }}</b>
+    {% else %}<b>{{ loc.heading_path|join(' / ') }} · {{ loc.block_index }}</b>{% endif %}
+    <small>{{ block.formatting.get("statement_scope",block.effective_status)|name }}</small>
+  </div>
+  <blockquote>{% if block.formatting.get("header") %}<small>{{ block.formatting.header }}</small>{% endif %}{{ block.raw_text|show }}</blockquote>
+  <details><summary>来源定位</summary>
+    {% if block.document_id in docs %}
+      {% set doc=docs[block.document_id] %}
+      <p>{{ doc.original_path }} · {{ doc.business_revision }}</p>
+    {% endif %}
+    <pre>{{ block|pretty }}</pre>
+  </details>
+</article>
 {% endmacro %}
 
 {% macro raw(title,obj) %}

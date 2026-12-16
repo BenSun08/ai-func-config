@@ -1,5 +1,15 @@
 # Implementation decisions
 
+## Earlier gate audit · Recheck review authority and locate unanswered rows — 2026-12-16
+
+A new alias owner or reviewer can change an order interpretation
+without changing the reader version. Compare the registry on read
+and before each new review action. Do not revoke an existing
+approval for an obsolete interpretation. A new generation needs a
+complete replacement and review. Show residuals by original subject
+so a reviewer can find a row even when its owner is unknown. Share
+the source blocks across questions with distinct spans.
+
 ## Earlier gate audit · Keep both readings of a workbook style — 2026-12-16
 
 Calc can use saved style indexes despite a disabled application

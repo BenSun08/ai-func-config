@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'macros.html' import mark,issues,raw,document,reason,export_button %}
+{% from 'macros.html' import mark,issues,raw,document,reason,export_button,excerpt %}
 {% set blockers=d.issues|selectattr("severity","equalto","BLOCKING")|list %}
 {% block badge %}{{ mark(d.state) }}{% endblock %}
 {% block content %}
@@ -23,8 +23,18 @@
 {% if d.issues or d.residual_demands or d.clarifications %}
 <section class="panel">
   <h2>待处理问题与提示</h2>
-  {{ issues(d.issues) }}
-  {% if d.residual_demands %}{{ raw("未覆盖的原始需求",d.residual_demands) }}{% endif %}
+  {{ issues(d.issues, residual_targets) }}
+  {% if d.residual_demands %}
+    <h3>未覆盖的原始需求</h3>
+    {% for row in d.residual_evidence %}
+      <article class="residual item">
+        {% for entry in row.clauses %}<span id="source-{{ entry.clause.clause_id }}"></span>{% endfor %}
+        {% for block in row.blocks %}{{ excerpt(block,docs) }}{% endfor %}
+        {{ raw("原文范围与问题编号",row.clauses) }}
+      </article>
+    {% endfor %}
+    {{ raw("未覆盖需求记录",d.residual_demands) }}
+  {% endif %}
   {% for ask in d.clarifications %}<p>{{ ask.question }} · {{ ask.target }}</p>{% endfor %}
 </section>
 {% endif %}
@@ -56,16 +66,13 @@
     {% endif %}
   {% elif d.current %}
     <form method="post" data-operation="approve">
-      {% if d.source_problem == 'WORKBOOK_READER_CHANGED' %}
-        <p class="note">工作簿读取版本已更新。{% if editor %}请重新上传全部订单工作簿，再运行并核对结果。{% else %}请联系资料编辑员或审核员重新上传全部订单工作簿并运行。{% endif %}</p>
-        <p><a href="/app/orders/{{ d.order_id|part }}/sources">核对工作簿</a></p>
-      {% elif d.validation_outdated %}<p class="note">校验器版本已变更，原报告无法用于本次审批。</p>
+      {% if d.validation_outdated and not d.source_problem %}<p class="note">校验器版本已变更，原报告无法用于本次审批。</p>
       {% elif d.source_problem == 'WORKBOOK_POLICY_CHANGED' %}
         <p class="note">原工作簿未通过当前检查。{% if editor %}请核对文件类型、重复单元格、隐藏内容和删除线。再检查工作表、公式范围和显示格式，更新 .xlsx 后重新运行。若部分更新无法还原资料，请一并上传全部订单工作簿，选择“以本次上传的文件替换全部资料”，再核对并运行。{% else %}请联系资料编辑员或审核员更换工作簿并重新运行。{% endif %}</p>
         <p><a href="/app/orders/{{ d.order_id|part }}/sources">核对工作簿</a></p>
-      {% elif d.source_problem %}
+      {% elif d.source_problem in ('ARTIFACT_MISMATCH', 'STORAGE_UNAVAILABLE') %}
         <p class="note">暂时无法验证原件。请联系管理员恢复原件后刷新页面。<br><code>{{ d.source_problem }}</code></p>
-      {% elif not d.can_approve %}<p>请先解决全部阻断项，再审批此版本。</p>{% endif %}
+      {% elif not d.can_approve and not d.source_problem %}<p>请先解决全部阻断项，再审批此版本。</p>{% endif %}
       {% if d.can_approve and reviewer %}{{ reason("审批理由","说明已核对的范围和依据") }}{% endif %}
       <button {% if not reviewer or not d.can_approve %}disabled{% endif %}>批准此版本</button>
     </form>

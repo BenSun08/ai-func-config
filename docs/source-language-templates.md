@@ -242,7 +242,10 @@ function that is absent from the release. A label such as `Pond light`
 might lack a reviewed mapping. For either case, resolve any current
 property on that row before approval. The residual queue cites the
 original label and the contributing cells. Each row remains traceable
-when several rows have the same label. A historical connection or
+when several rows have the same label. On the decision page follow
+**查看原始行** and expand **来源定位**. Compare the sheet and coordinates
+with the file revision. **原文范围与问题编号** separates multiple
+questions from the same cell. A historical connection or
 a future plan alone does not create a current requirement.
 
 ## Extended Mica workbooks

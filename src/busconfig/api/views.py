@@ -1,13 +1,16 @@
 """Read-only decision and candidate projections. No inference, planning or storage writes."""
 
+from collections import defaultdict
+
 from fastapi import APIRouter, Request
 
 from busconfig.api.boundary import FunctionSegment, PublicId
 from busconfig.domain.contracts import Function
 from busconfig.domain.diagnostics import public_issue_code
-from busconfig.domain.order_sources import outdated_links
+from busconfig.domain.order_sources import LABEL_FIELDS
 from busconfig.domain.reviews import manual_report_mismatch
 from busconfig.domain.serialization import canonical_hash
+from busconfig.orders.native import review_problem
 from busconfig.persistence.artifacts import load_artifacts
 from busconfig.persistence.records import Conflict, Missing
 from busconfig.retrieval.evidence import build_order_evidence
@@ -39,21 +42,66 @@ def _source_problem(store, documents):
     return None
 
 
+def _residual_evidence(order, issues):
+    """Group by native subject before linking, never by label or catalog owner."""
+    targets = {r.clause_id for r in order.residual_demands}
+    if not targets:
+        return ()
+    questions = defaultdict(list)
+    cited = set()
+    for issue in issues:
+        if issue.resolution_target in targets:
+            questions[issue.resolution_target].append(issue.issue_id)
+            cited.update(issue.evidence_ids)
+
+    rows = {}
+    for clause in order.clauses:
+        if clause.clause_id in targets:
+            key = clause.subject_id or clause.source_span.block_id
+            row = rows.setdefault(key, dict(clauses=[], blocks=[]))
+            row["clauses"].append(dict(clause=clause, issue_ids=questions[clause.clause_id]))
+            cited.add(clause.source_span.block_id)
+
+    # A declared demand can cite only a description, even when the label
+    # and projected fields are on other cells. Keep each original once.
+    blocks = {b.block_id: b for b in order.source_blocks}
+    seen = set()
+    for clause in order.clauses:
+        ref = clause.source_span.block_id
+        key = clause.subject_id or ref
+        if key not in rows or ref in seen:
+            continue
+        block = blocks[ref]
+        header = block.formatting.get("header")
+        if ref in cited or (
+            clause.statement_scope == "CURRENT_ORDER"
+            and (clause.projects_values or header in (*LABEL_FIELDS, "Function ID", "Signed by"))
+        ):
+            rows[key]["blocks"].append(block)
+            seen.add(ref)
+    return tuple(rows.values())
+
+
 def decision_summary(a, store):
     data = a.decision.payload
     outdated = a.report.validator_version != validator.report_version(a.evidence.order)
     manual_mismatch = manual_report_mismatch(
         a.evidence.order.context.review, data.selections, a.report
     )
-    source_problem = None
+    # A signed revision stays approved. New edits still require source authority.
+    source_problem = review_problem(a.evidence.order) if a.current else None
     state = "DRAFT"
     if not a.current:
         state = "SUPERSEDED"
     elif a.current_approval and a.approved:
         state = "APPROVED"
-    elif outdated_links(a.evidence.order):
-        source_problem = "WORKBOOK_READER_CHANGED"
-    elif a.report.approval_eligible and not a.approval and not outdated and not manual_mismatch:
+    elif (
+        not source_problem
+        and a.report.approval_eligible
+        and not a.approval
+        and not outdated
+        and not manual_mismatch
+    ):
         # Preflight only a potential new signature, after releasing the DB snapshot.
         # Submission must still repeat the check for an already open page.
         source_problem = _source_problem(store, a.source.documents)
@@ -83,6 +131,7 @@ def decision_summary(a, store):
         created_at=a.event.occurred_at.isoformat(),
         issues=tuple(issues.values()),
         residual_demands=linked.residual_demands,
+        residual_evidence=_residual_evidence(linked, issues.values()),
         documents=a.source.documents,
         clarifications=linked.clarifications,
         review=linked.context.review,
@@ -100,11 +149,11 @@ def _check_view(check, *, manual=False):
     )
 
 
-def _checks(packet):
+def _checks(packet, *, editable):
     if not packet:
         return []
     output = []
-    blocked = any(i.severity == "BLOCKING" for i in packet.context.issues)
+    blocked = not editable or any(i.severity == "BLOCKING" for i in packet.context.issues)
     for assessment in packet.assessments:
         hard = any(item.proven_failure for item in assessment.checks)
         for check in assessment.checks:
@@ -151,8 +200,10 @@ def function_detail(a, function_id):
     instances = [x for x in context.instances if x.function_id == function_id]
     search = packet.candidates.search if packet else None
     search_hash = canonical_hash(search) if search else None
+    problem = review_problem(proof.order) if a.current else None
+    editable = a.current and not problem
     can_confirm = bool(
-        a.current and search_hash and can_confirm_gap(proof, function_id, a.knowledge, search_hash)
+        editable and search_hash and can_confirm_gap(proof, function_id, a.knowledge, search_hash)
     )
     definitions = {
         c.config_revision_id: c
@@ -193,9 +244,10 @@ def function_detail(a, function_id):
         documents=context.source_documents,
         requirements=context.requirements,
         facts=context.facts,
-        fact_corrections_blocked=fact_corrections_blocked(packet),
-        correctable_facts=correctable_facts(proof.order, packet, instances) if a.current else {},
-        differences=_checks(packet),
+        review_problem=problem,
+        fact_corrections_blocked=bool(problem) or fact_corrections_blocked(packet),
+        correctable_facts=correctable_facts(proof.order, packet, instances) if editable else {},
+        differences=_checks(packet, editable=editable),
         excluded_checks=_excluded_checks(packet, proof.preparation),
         packet=packet,
         review=review,

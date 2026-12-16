@@ -500,6 +500,10 @@ dedicated ID. Exercise draft, signed and unrun generations.
 Test a negative answer before an unrelated repair. Replay aliases
 for marked and unmarked inputs. Include an identical full upload,
 a rename, a partial update and an exact approval retry.
+Change the reviewed alias and its owner without a version bump.
+Verify the decision screen, attempted edits and approval replay.
+Locate unmapped and unknown rows before signing, including a
+blank label, repeated names and multiple clauses in a single cell.
 Reproduce catalog assignment after an unbound upload. Run the affected
 regressions and obtain independent review before local integration.
 

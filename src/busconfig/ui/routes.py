@@ -196,6 +196,8 @@ def decision_page(request: Request, rid: PublicId):
         order=order,
         decision=decision,
         inventory=p.inventory(decision),
+        docs={doc.document_id: doc for doc in decision["documents"]},
+        residual_targets={r.clause_id for r in decision["residual_demands"]},
         links=artifacts.evidence.plan.coverage_claims,
     )
 

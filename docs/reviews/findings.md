@@ -137,6 +137,21 @@ had no provider counts. Reused the earlier PostgreSQL and HTTP evidence.
 The final recheck used a controlled clock and transport. R1–R4 and N1
 remain closed.
 
+### EG-01 · Review authority and residual rows at 234bf45
+
+Independent review of `a8ca331..234bf45` confirmed the preceding
+J and K corrections. Two additional P2 findings led to
+CHANGES_REQUESTED. A stale approval was refused in the old code.
+The draft export retained all four original cells.
+
+| Confirmed ID | Evidence and impact | Required correction and verification |
+| --- | --- | --- |
+| L01 P2 | `api/views.py:43–61,154–155,196–197` and `review/service.py:31–50,149–165` checked the link marker only. A changed alias reviewer or owner still left a draft ready for approval. After signing, reconfirming an old mechanism returned 200 and invalidated the approval. | Check the ledger before displaying editability, previewing or accepting changes. Retain the earlier receipt and generation. Exercise a full replacement and retry. |
+| L02 P2 | `api/views.py:63–90,129–141` and `ui/templates/decision.html:23–29` exposed IDs without original name and location for an unassigned row. Two identical labels had no online route to pins!A4/B4 and A5/B5. | Link the original clauses to their issue IDs and cells. Check a missing or unknown owner, repeated names, multiple spans and scope with the API and a browser. |
+
+See [the local correction](../progress.md#eg-01-l01l02--actions-and-unassigned-rows).
+Repeat independent review on the corrected branch.
+
 ### EG-01 · Extended native profiles
 
 Independent review of `a8ca331..8935b72` requested changes. The reviewer

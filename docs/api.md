@@ -519,6 +519,15 @@ When a new report replaces the approved one on the same current revision,
 `approval_superseded` is true and the state is DRAFT. Even if the new
 report passes, another approval requires a new decision.
 
+`residual_demands` retains each outstanding clause. To locate it
+without a catalog owner, use `residual_evidence`. Each entry groups
+the original row's `blocks` and `clauses`. Each clause entry has
+a `clause` with its exact source span and `issue_ids` for the
+findings addressed to that clause. Join the blocks by document ID
+to `documents` for the file and revision. Use the sheet and cells
+on the locator. Equal labels on different rows stay separate.
+Multiple questions about one cell share its original text.
+
 `validation_outdated` compares the recorded validator with the running
 whole-order, candidate, behavior and connected trace versions. A change
 to any component requires a new report. The original `approval_eligible`
@@ -550,6 +559,19 @@ legacy approval is historical only, with `current_approval=null` and
 order, investigate the conflicting evidence and correct the underlying
 inputs as needed.
 
+For every current revision, compare the recorded Mica link policy,
+readers and reviewed alias registry before enabling review. A retired
+version gives `WORKBOOK_READER_CHANGED`. A changed registry on the
+same version gives `UNSUPPORTED_ORDER_CONTEXT`. Check `source_problem`
+on the decision and `review_problem` on its function details. The
+function check uses the saved interpretation and installed registry.
+A current signed revision can report this problem and remain APPROVED.
+Exact retries of completed actions return their receipts. New review
+actions including previews return HTTP 409 on an incompatible reading.
+Re-import all roles as above before reviewing a new generation.
+An otherwise eligible stale signature with a changed registry returns
+`REPORT_REPLAY_MISMATCH`. An ineligible one returns `APPROVAL_BLOCKED`.
+
 For an otherwise approvable draft the read also checks native sources.
 A non-null `source_problem` keeps the decision in DRAFT, with
 `can_approve=false`. A null value means no problem detected or no new
@@ -564,7 +586,7 @@ when submitting for the first time.
 | STORAGE_UNAVAILABLE | 503 | Recover the private store and retry. |
 
 The read remains available with the original verdict and provenance.
-A historical decision or committed approval needs no preflight.
+A historical decision or committed approval needs no file preflight.
 An open form that encounters a storage or digest error retains its
 reason and original key for an unchanged retry after repair. The page
 shows the recorded report verdict separately from current readiness.
