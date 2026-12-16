@@ -97,6 +97,15 @@ When the planner and validator describe the same finding differently,
 read the two lines marked `DECISION` and `VALIDATION`. A search limit
 counts once and leaves the draft unresolved.
 
+In `workbook-v2`, 已拒绝的搜索分支 introduces a retained dependency
+failure that does not apply to the current choice. The original
+message follows. A parent such as INK.2 appears only when supported
+by the recorded rule guard and rejected choices. Check the same
+note in `missing_conflicts`. Retain the issue ID, severity and links
+for audit. The additional text confers no approval authority.
+For an original `workbook-v1` copy, use Match Evidence to inspect
+the rejected branches. The supplied M3 examples use that version.
+
 ## Coverage
 
 `entry_kind` distinguishes original requirements, active derived

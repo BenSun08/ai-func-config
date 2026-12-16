@@ -1552,6 +1552,24 @@ attached report can relabel the evidence. An unknown verifier fails
 closed. A partial draft with no complete joint selection requires no
 successful joint trace.
 
+New jobs pin `workbook-v2`. It distinguishes dependency failures
+of rejected choices from the current assignment in Open Issues and
+Configuration Results. Preserve the decision, validation, severity,
+references and exact messages. Use only the recorded evidence. A
+failure seen without a feasible witness can belong to a rejected
+alternative if it is absent from source and preparation findings,
+the target is outside the final required inventory and active
+dependencies, and the history contains a rejected choice for that
+target and code. Use a cited guard to identify a rejected parent.
+The review screens use the same distinction for applicability edits.
+
+Original receipts bind the file digest without a separate format
+field. For verification only, also support exact reproduction of the
+original `workbook-v1` package. Check the old format even if a new
+explanation would exceed the current output limit. No untrusted
+version string chooses the reader. Unfinished old requests follow
+the [queue upgrade rule](api.md#export-requests).
+
 The verifier compares the complete saved bytes to the locked writer's
 expected package. Only matching content is opened as a workbook.
 It checks the five sheets, every header and typed value, filters,

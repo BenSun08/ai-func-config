@@ -493,6 +493,12 @@ Check the fixed-pool prerequisite separately (EG-01 Q01, T09/T15).
 Replay a pending negative opposed by a required participant under
 both native profiles. Require zero visits and retain the control
 where a partial pool alone permits diagnostic search.
+
+For EG-01 P01 (T13/T14), limit search before a feasible alternative.
+Check actions against the actual current demands. Verify the original
+branch evidence on both review screens and in the workbook. Reopen
+old drafts and approvals, reject unfinished exports of the earlier
+format and verify fresh requests with a new key.
 Keep historical knowledge releases immutable. Explain the check
 needed before using an older release in a new order.
 Exercise v1 and mixed description

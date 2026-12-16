@@ -102,6 +102,14 @@ correct the conflicting originals, upload and run again. A selection
 that would introduce a conflict can be rejected during preview.
 The parent revision remains unchanged.
 
+If a failure belongs to an alternative, the issue card says
+已拒绝的搜索分支. For example, choosing INK.2 could activate a lamp
+rule that conflicts with an absence claim. When search stops before
+WAX.1, the failure remains visible even though the order has no
+current tag choice. Use 确认适用范围 for an unresolved claim if the
+source supports your answer. This does not authorize approval.
+Recheck any search limit and all remaining issues before signing.
+
 On either review page, use 查看原始行 on a conflict to open a cited
 row in the decision. For example, two contradictory actions in a
 description can lead to one link with two character ranges. If

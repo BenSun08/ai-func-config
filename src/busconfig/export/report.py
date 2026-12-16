@@ -10,6 +10,7 @@ from busconfig.export.evidence import Evidence, lines, literal, location
 from busconfig.export.snapshot import Snapshot
 from busconfig.persistence.exports import VERSION
 from busconfig.persistence.records import Conflict
+from busconfig.review.branch_history import rejected_dependencies
 
 
 @dataclass(frozen=True)
@@ -76,7 +77,10 @@ def _rejection(branch):
 
 
 class Projection:
-    def __init__(self, snapshot: Snapshot):
+    def __init__(self, snapshot: Snapshot, *, version=VERSION):
+        if version not in ("workbook-v1", VERSION):
+            raise Conflict("VERSION_MISMATCH")
+        self.version = version
         self.snapshot = snapshot
         self.ev = Evidence(snapshot)
         self.data = snapshot.artifacts
@@ -131,6 +135,7 @@ class Projection:
     def _issues(self):
         unique = {}
         messages = defaultdict(dict)
+        history = {} if self.version == "workbook-v1" else rejected_dependencies(self.data.evidence)
         for origin, items in (
             ("DECISION", self.payload.issues),
             ("VALIDATION", self.data.report.issues),
@@ -150,6 +155,8 @@ class Projection:
             if len(set(descriptions.values())) > 1:
                 detail = "\n".join(f"{origin} · {text}" for origin, text in descriptions.items())
                 item = item.model_copy(update={"message": detail})
+            if note := history.get(item.issue_id):
+                item = item.model_copy(update={"message": lines((note, item.message))})
             target = item.resolution_target
             for source in {target, *item.evidence_ids}:
                 self.issue_refs[source].append(key)
@@ -418,7 +425,7 @@ class Projection:
 
         yield record("Export", "label", self.snapshot.title, "导出类别 · 不随后续改选变化")
         yield record("Export", "scope", self.snapshot.request.scope, "生成时的版本范围")
-        yield record("Export", "workbook_version", VERSION)
+        yield record("Export", "workbook_version", self.version)
         yield record("Order", "order_id", data.state.order_id)
         yield record("Order", "input_generation", self.payload.input_generation)
         yield record("Order", "order_snapshot_id", self.payload.order_snapshot_id)

@@ -6,12 +6,13 @@
 <span class="status {{ value }}">{{ value|name }}</span>
 {%- endmacro %}
 
-{% macro issues(items, source_links=none, page='') %}
+{% macro issues(items, source_links=none, page='', rejected=none) %}
 {% for issue in items %}
 {% set origins=source_links.get(issue.issue_id, ()) if source_links else () %}
 <article class="issue"{% if origins %} id="issue-{{ issue.issue_id }}"{% endif %}>
   <div class="line">{{ mark(issue.severity) }} <code>{{ issue.code }}</code></div>
-  <p>{{ issue|guidance }}</p>
+  {% set history=rejected.get(issue.issue_id) if rejected else none %}
+  <p>{{ history or issue|guidance }}</p>
   {% for target,blocks,clauses in origins %}
     <div class="line">
       <a href="{{ page }}#source-{{ target|part }}">查看原始行</a>
@@ -26,7 +27,7 @@
     </div>
   {% endfor %}
   <details><summary>定位与证据</summary>
-    {% if issue|guidance != issue.message %}<p>{{ issue.message }}</p>{% endif %}
+    {% if history or issue|guidance != issue.message %}<p>{{ issue.message }}</p>{% endif %}
     <dl class="meta">
     {% if origins %}<dt>问题编号</dt><dd>{{ issue.issue_id }}</dd>{% endif %}
     <dt>处理对象</dt><dd>{{ issue.resolution_target }}</dd>

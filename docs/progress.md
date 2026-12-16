@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_PROGRESS | Fixed Q01 locally. Verify P01 actions and export, then repair W42 title overhang before final review. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_PROGRESS | Q01 and P01 checked locally. Require review, W42–44 repair, joint review, regression and integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -4418,6 +4418,113 @@ and scores. M2 checked the three saved model captures and
 offline controls. No coefficient or approval logic changed.
 
 Next, verify P01 on the same branch and request independent review.
+
+### EG-01 P01 · Rejected dependencies
+
+2026-12-16. At `c931f41` the reviewer traced a hidden answer to a
+call-lamp conflict from a rejected INK.2 choice. The search stopped
+at two nodes before testing WAX.1. No active edge or lamp requirement
+survived. The first negative answer started generation two over HTTP.
+The contrary answer returned 409. The UI still offered only source
+replacement. Keep the failed branch, the original blocking issue
+and its evidence. Use the stored preparation and active plan to
+distinguish the remedy and label on each page and in the workbook.
+The real participant conflict still requires source repair.
+
+Local reproductions used a private copy at `4b0f022`, the marked test
+database with separate schemas and headless Chrome. Commands below
+identify the scratch probes. The checked-in tests in the following
+block are the repeatable entry points.
+
+```sh
+cd "$work/eg01-branch-display"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/eg01_signed_branch_action.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_rejected_dependency.py \
+  tests/browser/test_rejected_dependency_ui.py
+$p -Bu ../p01-versions.py ../p01-cycle
+cd "$work/eg01-compatible-view"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_rejected_dependency.py -k original_draft
+```
+
+The reviewer probe failed in 33.60 s. Three new cases failed and
+one passed in 88.88 s. The five together passed in 95.18 s after
+the change. A separate compatibility check then failed in 26.56 s.
+Reconstructing a larger v2 file hit `WORKBOOK_LIMIT` although the
+approved size policy allowed the actual v1 draft. Checking each
+canonical format against the budget separately passed in 25.17 s.
+No version from uploaded content directs that choice.
+
+I also ran two processes per schema, with the original v1 exporter
+from `c931f41`
+and the v2 reader. I verified the receipts, downloaded bytes, SHA-256,
+five tables and original report and decision identities. In all three
+cases the READY file and original idempotency key stayed valid.
+A queued v1 request failed with `VERSION_MISMATCH`. A new key created
+a different v2 digest. The approved decision stayed current.
+
+| Source case | Results | Evidence | Issues | Selected |
+| --- | ---: | ---: | ---: | --- |
+| Unsigned absence | 13 | 337 | 7 | 0 |
+| Signed exclusion | 13 | 354 | 5 | 0 |
+| Approved choice | 13 | 354 | 0 | 1, WAX.1 |
+
+```sh
+cd "$work/p01-cycle"
+export FONTCONFIG_FILE=$PWD/zh/font.conf
+export XDG_CACHE_HOME=$PWD/zh/cache
+soffice -env:UserInstallation=file://$PWD/zh/office --headless --convert-to pdf --outdir zh unsigned/v2-DRAFT.xlsx approved/v2-APPROVED.xlsx
+```
+
+The initial local PDF conversion lacked readable CJK fonts and
+the first inspection environment lacked fitz. A private font
+configuration used the system fonts. With pypdf I verified the
+status and continuation notice on all 11 pages of each v2 PDF.
+I checked the raster of draft page 6 for the rejected INK.2
+explanation, seven references and clipping. I used
+LibreOffice. Desktop Excel remains unverified.
+
+```sh
+set -eo pipefail
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_rejected_dependency.py \
+  tests/browser/test_rejected_dependency_ui.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/browser/test_negative_activation_ui.py \
+  tests/browser/test_review_source_context_ui.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/browser/test_other_review_paths.py \
+  tests/browser/test_export_flow.py \
+  tests/browser/test_review_flow.py \
+  tests/browser/test_review_eligibility.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_review_reads.py \
+  tests/integration/test_row_issue_evidence.py \
+  tests/integration/test_export_api.py \
+  tests/integration/test_export_limits.py \
+  tests/integration/test_export_versions.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_workbook_explanations.py \
+  tests/integration/test_workbook_export.py \
+  tests/integration/test_workbook_integrity.py \
+  tests/integration/test_workbook_proof.py \
+  tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'P01 linked checks completed'
+```
+
+The linked checkout passed lint and formatting for 305 files.
+Five focused tests passed in 103.78 s. The seven related browser
+modules passed 27 checks in 561.40 s. All 103 checks of HTTP
+reads, review evidence, export lifecycle, integrity, limits and
+the two existing workbook examples passed in 1,297.97 s.
+The M1 draft, original pairs and scores reproduced. M2 verified
+the three archived model captures and offline controls. No new
+model measurement ran here.
+
+Next, review P01 and Q01 independently, then finish the new
+source-reader checks before requesting joint approval.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

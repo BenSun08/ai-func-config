@@ -1117,6 +1117,13 @@ Each selected row answers:
 
 For an unresolved row, explain what prevents a choice and what would resolve it. Do not invent a positive matching story simply to populate an explanation column.
 
+If search found no feasible choice, retain the failures of the visited
+branches. Identify a rejected choice when its dependency conflicts
+with the order only under that choice. Show this distinction on both
+review pages and in the draft. A retained failure does not turn a
+compatible answer into a demand for replacement documents. Current
+source and participant conflicts still require correction.
+
 ### 17.4 Export integrity checks
 
 Before publication, reload the generated workbook and verify selected counts by function, exact revision IDs, counts of required/unresolved functions, issue links, and agreement with the decision payload. Check duplicate rows cannot accidentally create two selected alternatives. Verify Unicode, wrapped descriptions, frozen headers, filters, and source references.

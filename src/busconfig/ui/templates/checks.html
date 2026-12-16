@@ -56,5 +56,5 @@
 </section>
 {% endif %}
 {% if d.issues %}<section class="panel"><h2>全单问题</h2>
-  {{ issues(d.issues,source_links,"/app/decisions/" ~ d.decision_revision_id|part) }}
+  {{ issues(d.issues,source_links,"/app/decisions/" ~ d.decision_revision_id|part,rejected) }}
 </section>{% endif %}

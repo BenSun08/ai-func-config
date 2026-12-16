@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## Earlier gate audit · Rejected dependency explanations — 2026-12-16
+
+EG-01 P01 exposed a difference between a visited failure and the
+conditions on the final proposal. Suppressing failures would lose
+the record of a bounded search. Treating every failure as current
+can force a reviewer to replace evidence unnecessarily. Derive the
+display context once from the saved plan and preparation. Retain
+the original report, including blocking severity and source links.
+Keep the HTTP decision and clarification contracts unchanged. The
+server still checks every requested change against the order.
+
+The additional text changes canonical export bytes. Advance queued
+exports to `workbook-v2`. Do not migrate stored files or regenerate a
+READY attachment in place. The reader can reproduce the two known
+formats. Only an exact match reaches the spreadsheet reader. A
+canonical v1 copy can be smaller than its v2 equivalent, so apply
+size limits to the two projections independently.
+
 ## Earlier gate audit · Composition before replay — 2026-12-16
 
 EG-01 Q01 distinguishes two reasons for incomplete preparation.

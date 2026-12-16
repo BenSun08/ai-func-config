@@ -185,6 +185,34 @@ CHANGES_REQUESTED.
 See [the correction and real browser checks](../progress.md#eg-01-n01--locate-validation-evidence).
 Repeat independent review on the combined changes.
 
+### EG-01 · Branch history at c931f41
+
+**CHANGES_REQUESTED** on `a23f44b..c931f41` for the adjacent P01
+finding. The reviewer independently verified S02, S03 and
+JOINT-O-S02. On both pages keyboard navigation reached logic B4
+and B5 and trim B7 and D7. Eight draft keys resolved. Six of six
+exclusion references were present in standalone checks. The
+connected case, two profiles, multiple owners, inactive rules,
+exceptions and alternate choices passed. A simulated v3 worker
+with the earlier constraint code retained a one-key draft,
+refused a late result and returned the old receipt. The new
+revision reopened with eleven keys. The simulation did not
+exercise a complete old service.
+
+**P01 · P2 · Confirmed.** With a two-node budget the search
+rejected INK.2 before trying WAX.1. It retained a lamp conflict,
+with no selection, active requirement or edge. In
+`ui/templates/answers.html:27–34` the reviewer saw a replacement
+link instead of the valid applicability form. A consistent
+negative returned HTTP 200 and a new generation. A contrary
+answer returned 409. `ui/templates/macros.html:9–34` and
+`export/report.py:177–191,288–293` lacked the branch context.
+The full run chose WAX.1. The issue did not permit approval.
+Keep failed attempts in both the plan and report. Distinguish
+them from active obligations in the action controls, issue cards
+and workbook. Reopen both old and new files. See the
+[verification record](../progress.md#eg-01-p01--rejected-dependencies).
+
 ### EG-01 · Diagnostic search before allocation
 
 **Q01 · P2 · Confirmed during development preflight.** In

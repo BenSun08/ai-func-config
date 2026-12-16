@@ -12,7 +12,7 @@ from busconfig.persistence import transactions as tx
 from busconfig.persistence.artifacts import owner
 from busconfig.persistence.records import Conflict, Missing
 
-VERSION = "workbook-v1"
+VERSION = "workbook-v2"
 
 
 class ExportRequest(DomainModel):
