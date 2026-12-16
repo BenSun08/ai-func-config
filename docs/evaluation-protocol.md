@@ -477,6 +477,13 @@ In each arm cross-check the following before computing a grade.
 | Decision | Match the complete function inventory, candidate lists, disposition, questions, preferences and selected map. The automatic revision starts at generation zero with no parent. Verify issue scope, identity, evidence, propagation, stopped searches and the independent approval disposition. |
 | Assembly | Use the participant allocations to join a current interface assertion to the logic labels covered by that participant. Keep this directed relation distinct from physical device identity. Reject missing, reversed and repeated pairs. |
 
+For each original data column, read its field and scope text, the
+field address, the scope address and the horizontal merge range
+directly from the worksheet. Record no merge as an explicit null.
+Verify those fields for each mapped cell before grading any arm,
+including cells with no value. Sharing the same text does not
+allow substitution of an adjacent scope address.
+
 The source readback retains the scalar digest before conversion to
 display text. A numeric zero and text `0` have different receipts.
 For the two decision tables compare the ordered rows, including
@@ -538,6 +545,12 @@ record. Each successful capture is synced before replacing that order's
 partial compressed JSON. On interruption keep the existing directory,
 including partial records. Investigate the first missing completion.
 A missing output directory cannot authorize rerunning a sealed test.
+
+On initial acquisition each reopened observation must match the
+canonical bytes captured by the parent. Grade the persisted
+observations and check the journal, inventory and grade files
+before publishing either summary. A failed readback is a failed
+run even if all application calls returned successfully.
 
 The optional advice arm uses a separate `attempt.jsonl`. It registers
 the deterministic input digests, software fingerprint and ordered names

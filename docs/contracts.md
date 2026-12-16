@@ -1208,3 +1208,10 @@ compressed record and check its exact canonical content against
 every captured result. Check the journal against this persisted
 copy. Limit compressed and decompressed observations to 64 MiB
 each. Only complete advice records enter the summary.
+
+The deterministic comparison also bounds each compressed and
+uncompressed observation at 64 MiB. Read it back before grading.
+The manifest keeps per-order measurement errors. A failed check
+of the completed journal or the saved case files records
+`publication_error` and leaves the gate false. Neither failure
+can produce passing summaries.

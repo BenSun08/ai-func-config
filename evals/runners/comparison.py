@@ -5,7 +5,7 @@ from itertools import combinations
 
 from evals.runners.decision_sources import verify_sources
 from evals.runners.judge import observe
-from evals.runners.native_evidence import verify_scalars
+from evals.runners.native_evidence import verify_headers, verify_scalars
 from evals.runners.observations import (
     checksum,
     equal,
@@ -318,6 +318,7 @@ def measure(pins, receipt, arm, ref):
     require("advice" not in receipt, "Unregistered model run")
     _trace_sources(receipt)
     verify_scalars(receipt, pins["cells"])
+    verify_headers(receipt, pins["headers"])
     verify_observations(receipt)
     _resources(receipt)
     _evidence(obs, pins["cells"])

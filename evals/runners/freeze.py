@@ -84,6 +84,11 @@ def _render(split, folder):
 
 
 def _cells(path, item):
+    return read_sheet(path, item)[0]
+
+
+def read_sheet(path, item):
+    """Read the release worksheet independently, including columns with blank values."""
     book = load_workbook(path, read_only=False, data_only=False, keep_links=False)
     try:
         role = item["role"]
@@ -92,13 +97,22 @@ def _cells(path, item):
         sheet = book[role]
         header = item["header_row"]
         scopes = {}
-        for cell in sheet[header - 1]:
-            if cell.value:
-                scopes[cell.column] = cell.value
-        for group in sheet.merged_cells.ranges:
-            if group.min_row == header - 1:
-                for i in range(group.min_col, group.max_col + 1):
-                    scopes[i] = scopes[group.min_col]
+        headers = {}
+        for field in sheet[header]:
+            scope = sheet.cell(header - 1, field.column)
+            region = next((r for r in sheet.merged_cells.ranges if scope.coordinate in r), None)
+            if region:
+                if region.min_row != region.max_row:
+                    raise ValueError("Unexpected vertical scope")
+                scope = sheet.cell(region.min_row, region.min_col)
+            scopes[field.column] = scope.value
+            headers[f"{role}/{field.column_letter}"] = dict(
+                header=field.value,
+                header_cell=field.coordinate,
+                scope_text=scope.value,
+                scope_cell=scope.coordinate,
+                scope_range=str(region) if region else None,
+            )
         found = {}
         for row in sheet.iter_rows(min_row=header + 1):
             for cell in row:
@@ -106,7 +120,7 @@ def _cells(path, item):
                     if cell.data_type == "f":
                         raise ValueError("Unexpected formula")
                     found[f"{role}/{role}/{cell.coordinate}"] = (scopes[cell.column], cell.value)
-        return found
+        return found, headers
     finally:
         book.close()
 

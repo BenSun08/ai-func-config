@@ -7,6 +7,7 @@ import platform
 import re
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from time import perf_counter_ns
@@ -26,7 +27,7 @@ from evals.runners.comparison import (
 )
 from evals.runners.decision_sources import read_sources
 from evals.runners.experiment_report import RESOURCE_LIMITS, aggregate, markdown
-from evals.runners.freeze import KNOWLEDGE, SNAPSHOT, _cells, frozen, materialize
+from evals.runners.freeze import KNOWLEDGE, SNAPSHOT, frozen, materialize, read_sheet
 from evals.runners.mandatory import verify_receipt
 from evals.runners.references import ROOT, digest, encode, read_json, scoring_references
 from synthetic.renderers.ablations import render_ablation
@@ -103,12 +104,15 @@ def inputs(split, folder, work, revision):
     for name, order in pins["orders"].items():
         family = order["family"]
         cells = {}
+        headers = {}
         for f in files:
             if f["path"] in order["documents"] and f["role"] not in {
                 "submission",
                 "parent-decision",
             }:
-                for address, (scope, value) in _cells(folder / f["path"], f).items():
+                values, columns = read_sheet(folder / f["path"], f)
+                headers.update(columns)
+                for address, (scope, value) in values.items():
                     cells[address] = dict(
                         scope=scope, text=key(str(value)), length=len(str(value)), typed=key(value)
                     )
@@ -121,6 +125,7 @@ def inputs(split, folder, work, revision):
             family=family,
             files={Path(k).name: v for k, v in order["documents"].items()},
             cells=cells,
+            headers=headers,
             sources=read_sources(folder, files, order["documents"]),
             library=library,
             freeze=SNAPSHOT,
@@ -225,10 +230,10 @@ def _write(path, raw):
     return digest(raw)
 
 
-def check_files(root, inventory):
+def check_files(root, inventory, *, sealed=True):
+    expected = set(inventory) | ({"manifest.json"} if sealed else set())
     require(
-        not root.is_symlink()
-        and {p.name for p in root.iterdir()} == set(inventory) | {"manifest.json"},
+        not root.is_symlink() and {p.name for p in root.iterdir()} == expected,
         "Missing, changed or extra artifact",
     )
     for path in root.iterdir():
@@ -333,6 +338,27 @@ def _journal(output, ledger, rows):
     )
 
 
+def _observation(path, *, expected=None):
+    """Read the durable snapshot. During acquisition require the captured bytes as well."""
+    limit = 64 * 1024**2
+    require(
+        path.is_file() and not path.is_symlink() and path.stat().st_size <= limit,
+        "Invalid observation file",
+    )
+    try:
+        with gzip.open(path, "rb") as source:
+            body = source.read(limit + 1)
+    except (OSError, EOFError, zlib.error) as exc:
+        raise ValueError("Unreadable observation") from exc
+    require(len(body) <= limit, "Large observation")
+    if expected is not None:
+        require(body == encode(expected), "Stored observation drift")
+    records = read_json(body)
+    if expected is None:
+        require(encode(records) == body, "Non-canonical raw capture")
+    return records
+
+
 def _report(split, ledger, data, output, refs):
     results = {}
     files = ledger["files"]
@@ -340,17 +366,26 @@ def _report(split, ledger, data, output, refs):
     for name, case in ledger["orders"].items():
         if not data[name]:
             _save(output, name, {})
-        files[name + ".json.gz"] = digest((output / (name + ".json.gz")).read_bytes())
-        if case["errors"]:
-            continue
         try:
-            result = _record(case["pins"], data[name], refs[name], ledger["policy"])
+            path = output / (name + ".json.gz")
+            stored = _observation(path, expected=data[name])
+            files[path.name] = digest(path.read_bytes())
+            if case["errors"]:
+                continue
+            result = _record(case["pins"], stored, refs[name], ledger["policy"])
         except Exception as exc:
             case["errors"]["measurement"] = _error(exc)
             continue
         results[name] = result
         files[name + ".json"] = _write(output / (name + ".json"), _pretty(result))
     if len(results) == len(refs):
+        try:
+            _journal(output, ledger, results)
+            check_files(output, files, sealed=False)
+        except (OSError, ValueError) as exc:
+            ledger["publication_error"] = _error(exc)
+            _write(output / "manifest.json", _pretty(ledger))
+            return False
         report = aggregate(split, results, expected=refs.keys(), policy=ledger["policy"])
         files["summary.json"] = _write(output / "summary.json", _pretty(report))
         files["summary.md"] = _write(output / "summary.md", markdown(report, results).encode())
@@ -408,11 +443,7 @@ def verify(output, split, *, revision=None, expected_digest=None):
     refs = scoring_references(split)
     results = {}
     for name, c in cases.items():
-        with gzip.open(output / (name + ".json.gz"), "rb") as source:
-            body = source.read(64 * 1024**2 + 1)
-        require(len(body) <= 64 * 1024**2, "Large observation")
-        data = read_json(body)
-        require(encode(data) == body, "Non-canonical raw capture")
+        data = _observation(output / (name + ".json.gz"))
         result = _record(c, data, refs[name], policy)
         equal(
             result, read_json((output / (name + ".json")).read_bytes()), "Changed observation grade"

@@ -1,5 +1,18 @@
 # Implementation decisions
 
+## T15.2 · Column identity and durable grades — 2026-12-16
+
+Two columns can have identical scope text and different locations.
+Record their original coordinates once per worksheet column,
+including an explicit null when there was no merge. Use these
+column records even when a row's value is blank.
+
+A measurement can be internally consistent while the last saved
+observation is incomplete. Grade the reopened copy, compare it to
+the acquisition and bind each completed journal entry before
+writing either summary. An incomplete run keeps its directory
+and cannot be reused for another attempt.
+
 ## T15.2 · Source questions and persisted measurements — 2026-12-16
 
 A real clause can be cited by an unrelated question. Treat the

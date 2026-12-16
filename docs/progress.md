@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR7-01–03 checked locally. Obtain independent review, reconcile the input policies and run the combined gate before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR8-01–02 checked locally. Obtain independent review and reconcile the input policies before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -3847,6 +3847,76 @@ are FIXED_AND_VERIFIED locally. Independent acceptance is pending.
 Next obtain independent cumulative re-review, then reconcile
 the source policy upgrades. No validation, held-out or live
 advice measurement took place in these checks.
+
+### T15.2 · Verify header locations and saved grades
+
+2026-12-16. An [independent cumulative review](reviews/findings.md#t152--scope-coordinates-and-report-publication-at-47d63c8)
+of `862dde0..47d63c8` requested two changes. I checked both
+against the development population in an archive of `47d63c8`.
+
+```sh
+cd "$work/t15-ir8"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_scope_inventory.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_result_publication.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_scope_inventory.py \
+  tests/acceptance/test_native_values.py tests/acceptance/test_parse_inventory.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_release_gates.py -k 'publish_only or failure_preserves or interruption or altered_raw'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_scope_inventory.py
+```
+
+All six misplaced field or scope coordinates escaped detection
+before the change. The corrected checks passed 48 cases in
+74.61 seconds. Five synthetic persistence faults left a passing
+ledger while the intact control passed. After grading the saved
+observations and checking the journal and grade files first,
+nine cases passed in 45.24 seconds. I strengthened the tests
+to check the exact errors. All twelve passed in 79.54 seconds.
+No real storage loss occurred. Below, `$evaluation` is the linked
+checkout of the local T15 branch.
+
+```sh
+cd "$evaluation"
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_scope_inventory.py \
+  tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_unparsed_evidence.py \
+  tests/acceptance/test_parse_inventory.py \
+  tests/acceptance/test_source_conflicts.py \
+  tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_demand_evidence.py \
+  tests/acceptance/test_search_evidence.py \
+  tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_decision_inventory.py \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_row_proofs.py \
+  tests/acceptance/test_native_values.py \
+  tests/acceptance/test_decision_sources.py \
+  tests/acceptance/test_observation_scope.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_m1_pipeline.py \
+  tests/acceptance/test_knowledge_ablations.py \
+  tests/acceptance/test_anchor_integrity.py \
+  tests/acceptance/test_interlock.py \
+  tests/unit/test_retrieval.py \
+  tests/integration/test_model_comparison_report.py -q --tb=short
+```
+
+Lint, format (272 files) and whitespace checks passed. The focused
+suite passed 589 checks in 946.46 seconds. All 218 affected
+regressions passed in 151.10 seconds. IR8-01 and IR8-02 are fixed
+and verified locally, pending independent acceptance.
+
+Next obtain independent review of this change and the integrated
+input policies before registering the study. No validation, held-out
+acquisition or model invocation occurred in this step.
 
 ## Historical record through T07 implementation
 

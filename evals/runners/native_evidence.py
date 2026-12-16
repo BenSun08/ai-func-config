@@ -291,6 +291,24 @@ def _cells(record):
     }
 
 
+def verify_headers(receipt, expected):
+    """Bind every mapped cell to the actual scope and field, even if its value is blank."""
+    seen = set()
+    for block in receipt["source"]["order"]["source_blocks"]:
+        locator = block["locator"]
+        field = f"{locator['sheet']}/{locator['cells'][0][0]}"
+        meta = block["formatting"]
+        require(field in expected, "Missing native header or scope")
+        column = expected[field]
+        equal(
+            {k: meta[k] for k in column if k in meta},
+            column,
+            "Different native header or scope",
+        )
+        seen.add(field)
+    equal(sorted(seen), sorted(expected), "Incomplete native header or scope inventory")
+
+
 def verify_scalars(receipt, expected):
     """The workbook reader returns populated cells. Each such row has a fixed width."""
     wanted = {}

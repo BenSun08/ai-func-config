@@ -1491,3 +1491,21 @@ in 69.21 and 57.54 seconds and requested the following changes.
 
 Paths above are relative to `evals/runners`. See [the verification record](../progress.md#t152--check-interpretation-evidence-and-reopen-the-advice-run).
 Re-review the cumulative feature before registration.
+
+## T15.2 · Scope coordinates and report publication at 47d63c8
+
+2026-12-16. Independent cumulative review of `862dde0..47d63c8`
+across 50 files requested changes. The reviewer ran 33 source,
+parse and advice regressions, 21 targeted gate cases and two
+interruption cases. IR7-01–03 passed independently. Development
+controls included a full E01 and ordinary captures of M34-r1 and
+complete. No validation, held-out, database or model execution.
+
+| Finding | Confirmed evidence at the reviewed revision | Disposition and regression |
+| --- | --- | --- |
+| IR8-01 P2 | `native_evidence.py:160–188,315–346` and `study.py:111–114` accepted a reader that exchanged the scope addresses of current B6 and historical D6 in M32-r1. Original bytes were identical. Three discovery arms received 10/10 evidence and 1/1 complete. The order and advice packet digests changed. No such error was observed in normal acquisition. | Read the header, scope anchor and merge independently from each original. Check every column, including blank entries. See `test_scope_inventory.py`. |
+| IR8-02 P3 | `study.py:336–359,376–380` wrote positive summaries and a passing ledger before rejecting an incomplete persisted observation. A synthetic interrupted replacement of the eighth E01 arm left seven in a valid gzip file. The process failed as intended. | Require exact observation readback, a matching journal and all saved case grades before publishing. Exercise drift, truncation and an unchanged run in `test_result_publication.py`. |
+
+Paths refer to `evals/runners` and `tests/acceptance`. See
+[local checks](../progress.md#t152--verify-header-locations-and-saved-grades).
+Obtain independent acceptance before registering the experiment.
