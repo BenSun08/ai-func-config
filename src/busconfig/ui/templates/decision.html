@@ -61,7 +61,7 @@
         <p><a href="/app/orders/{{ d.order_id|part }}/sources">核对工作簿</a></p>
       {% elif d.validation_outdated %}<p class="note">校验器版本已变更，原报告无法用于本次审批。</p>
       {% elif d.source_problem == 'WORKBOOK_POLICY_CHANGED' %}
-        <p class="note">原工作簿未通过当前检查。{% if editor %}请核对文件类型、重复单元格、隐藏内容和删除线。再检查工作表、公式范围和显示格式，更新 .xlsx 后重新运行。{% else %}请联系资料编辑员或审核员更换工作簿并重新运行。{% endif %}</p>
+        <p class="note">原工作簿未通过当前检查。{% if editor %}请核对文件类型、重复单元格、隐藏内容和删除线。再检查工作表、公式范围和显示格式，更新 .xlsx 后重新运行。若部分更新无法还原资料，请一并上传全部订单工作簿，选择“以本次上传的文件替换全部资料”，再核对并运行。{% else %}请联系资料编辑员或审核员更换工作簿并重新运行。{% endif %}</p>
         <p><a href="/app/orders/{{ d.order_id|part }}/sources">核对工作簿</a></p>
       {% elif d.source_problem %}
         <p class="note">暂时无法验证原件。请联系管理员恢复原件后刷新页面。<br><code>{{ d.source_problem }}</code></p>

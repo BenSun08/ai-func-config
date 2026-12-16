@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | EG-02/03/04 and W29 approved. J02 checked locally. Resolve J01 and J03–05, clarify partial upload recovery and repeat independent and joint verification. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | EG-02/03/04 and W29 approved. J02 and V10-N1 checked locally. Verify J01 and J03–05 and repeat independent and joint review. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -2354,6 +2354,49 @@ three instances as viewer. Each reopened file retained LEVEL-A.1,
 the original B5 declaration and its evidence key. J02 is locally
 verified. Next address J01 and J03–05, improve guidance on partial
 updates and repeat independent review before integration.
+
+### EG-06 V10-N1 · Recover a rejected partial upload
+
+2026-12-16. [Independent v10 review](reviews/findings.md#eg-06--package-v10-at-2421d70)
+approved `8935b72..2421d70` with one recovery suggestion after
+157 checks. The reviewer used an isolated archive, a local PostgreSQL
+schema, Chromium and Calc, including `tests/test_eg06_independent.py`,
+`tests/test_policy_upgrade_eg06.py`, `evidence_batch.py`,
+`soffice --headless --convert-to pdf` and `pdftoppm`.
+
+I kept the refusal when replay differs and made the recovery step
+explicit on the decision, run and upload screens. The first test
+used a prohibited template, which correctly failed with
+`INVALID_DOCUMENT` before the ledger comparison. A changed alias
+registry isolated the intended HTTP 409 with valid workbook bytes.
+
+```sh
+cd "$work/eg06-recovery"
+export PYTHONPATH="$PWD/src:$PWD"
+"$repo/.venv/bin/python" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_workbook_policy_ui.py -k partial_update
+"$repo/.venv/bin/python" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/test_workbook_policy_ui.py
+```
+
+The new case failed on missing instructions in 16.19 seconds.
+After the change all four passed in 46.70 seconds. In the linked
+repair checkout, with the same local database and new test schemas,
+I checked the files against the archive and ran
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/browser/test_workbook_policy_ui.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_workbook_policy.py \
+  tests/browser/test_receipt_recovery.py \
+  tests/browser/test_receipt_guidance.py -q --tb=short
+```
+
+Lint, format (287 files) and whitespace passed. Four browser
+cases passed in 40.27 seconds. All 17 related policy and recovery
+regressions passed in 172.10 seconds.
+The second submission created IN-2 and kept IN-1 readable after
+the failed partial upload left generation 1 unchanged. The user
+can still contact an administrator if a full upload fails.
+Next verify J01 and J03–05 and include V10-N1 in joint review.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

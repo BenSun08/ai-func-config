@@ -423,8 +423,15 @@ date, profile, baseline snapshots, signal inventory and behavior
 domain. A release-only change also reproduces the old ledger before
 writing. An unsupported prior context or a non-reproducible ledger
 returns HTTP 409 `UNSUPPORTED_ORDER_CONTEXT`. Check the original
-reader version, order inputs and reviewed aliases. Keep the existing
-history until the discrepancy is resolved.
+reader version, order inputs and reviewed aliases. A partial upload
+can also require replay of the original generation. If that replay
+fails after an upgrade, correct the affected workbooks and submit
+the complete set, including unchanged roles, under a new command key
+with `replace_all=true`. In the browser choose “以本次上传的文件替换全部资料”.
+Recheck the imported roles, versions and any prior manual corrections
+before running. Prior reviews remain in the history. If the complete
+upload fails too, ask the operator to check the original context.
+Never discard a missing or damaged original to force replay.
 
 A user can inspect an import before choosing knowledge. In that case
 `POST /orders/{order_id}/context` with the expected generation and
@@ -526,7 +533,7 @@ when submitting for the first time.
 | Code | HTTP on submission | Recovery |
 | --- | --- | --- |
 | WORKBOOK_READER_CHANGED | 409 | Re-upload all workbooks with a new key and run again. |
-| WORKBOOK_POLICY_CHANGED | 409 | Check workbook type, sheet inventory, cell coordinates and values, visibility, strike and number formats, and formula ranges. Replace the affected workbook and run the new generation. |
+| WORKBOOK_POLICY_CHANGED | 409 | Check workbook type, sheet inventory, cell coordinates and values, visibility, strike and number formats, and formula ranges. Correct affected workbooks and run the new generation. If partial replay fails, resubmit all roles as described under `UNSUPPORTED_ORDER_CONTEXT`. |
 | ARTIFACT_MISMATCH | 409 | Restore the exact recorded bytes from verified backup. |
 | STORAGE_UNAVAILABLE | 503 | Recover the private store and retry. |
 

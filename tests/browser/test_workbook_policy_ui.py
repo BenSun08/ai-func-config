@@ -18,6 +18,7 @@ def test_retired_workbook_closes_first_approval(site, tab, review_bundle, releas
     expect(tab.get_by_role("alert")).to_contain_text("WORKBOOK_POLICY_CHANGED")
     expect(tab.get_by_role("alert")).to_contain_text("隐藏内容和删除线")
     expect(tab.get_by_role("alert")).to_contain_text("公式范围和显示格式", timeout=2500)
+    expect(tab.get_by_role("alert")).to_contain_text("一并上传全部订单工作簿")
     expect(button(tab, "批准此版本")).to_be_disabled()
     link(tab, "核对工作簿").click()
     expect(tab.get_by_text("更新订单工作簿", exact=True)).to_be_visible()
@@ -34,6 +35,7 @@ def test_policy_visible_before_approval(site, tab, review_bundle, release, monke
     expect(button(tab, "批准此版本")).to_be_disabled()
     expect(tab.get_by_text("文件类型、重复单元格、隐藏内容和删除线", exact=False)).to_be_visible()
     expect(tab.get_by_text("公式范围和显示格式", exact=False)).to_be_visible(timeout=2500)
+    expect(tab.get_by_text("一并上传全部订单工作簿", exact=False)).to_be_visible()
     link(tab, "核对工作簿").click()
     expect(tab.get_by_text("更新订单工作簿", exact=True)).to_be_visible()
 
@@ -54,3 +56,39 @@ def test_old_knowledge_shows_review_and_recovery(site, tab, review_bundle, monke
     expect(tab.get_by_text("不符合当前校验规则", exact=False)).to_be_visible()
     expect(tab.get_by_text(cmd["reason"], exact=False)).to_be_visible()
     expect(button(tab, "发布此版本")).to_have_count(0)
+
+
+def test_partial_update_explains_how_to_refresh_all_sources(
+    site, tab, tmp_path, release, monkeypatch
+):
+    from busconfig.orders import native
+    from tests.integration.test_link_policy_intake import _import, _pins
+
+    registry = native.reviewed_aliases()
+    first, *rest = registry.aliases
+    changed = first.model_copy(update={"reviewer": "Previous synthetic reviewer"})
+    prior = registry.model_copy(update={"aliases": (changed, *rest)})
+    with monkeypatch.context() as old:
+        old.setattr(native, "reviewed_aliases", lambda: prior)
+        docs, _ = _import(site, release, tmp_path, "", monkeypatch)
+    receipt = site.get("/orders/TRIAL/imports/IN-1")
+    pins = _pins(tmp_path)
+    login(tab, site)
+    tab.goto(site.url + "/app/orders/TRIAL/sources")
+    tab.get_by_text("更新订单工作簿", exact=True).click()
+    files = tab.get_by_label("订单工作簿", exact=True)
+    files.set_input_files(pins.original_path)
+    tab.get_by_label("业务版本", exact=True).fill(pins.business_revision)
+    tab.get_by_label("更新原因", exact=True).fill("补充引脚连接表")
+    button(tab, "导入并检查").click()
+    alert = tab.get_by_role("alert")
+    expect(alert).to_contain_text("UNSUPPORTED_ORDER_CONTEXT")
+    assert site.get("/orders/TRIAL")["input_generation"] == 1
+    expect(alert).to_contain_text("一并上传全部订单工作簿", timeout=2500)
+    files.set_input_files([doc.original_path for doc in [*docs, pins]])
+    tab.get_by_label("更新范围", exact=True).select_option("true")
+    button(tab, "导入并检查").click()
+    expect(tab.get_by_text("已登记订单资料", exact=False)).to_be_visible()
+    assert site.get("/orders/TRIAL")["import_id"] == "IN-2"
+    assert site.get("/orders/TRIAL")["input_generation"] == 2
+    assert site.get("/orders/TRIAL/imports/IN-1") == receipt

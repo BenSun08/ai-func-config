@@ -355,6 +355,26 @@ The suspected rich suffix issue did not reproduce under magnification.
 
 Require independent cumulative re-review before integration.
 
+### EG-06 · Package v10 at 2421d70
+
+2026-12-16. The independent reviewer approved `8935b72..2421d70`,
+including W01–29. No P0–P2 was reported. The review ran four groups
+(61, 93, 2 and 1 checks). An additional 21 Calc conditions and two
+160-row samples with 800 blocks each distinguished visible cells
+(zero issues) from obscured cells (160). The HTTP and PostgreSQL
+probe retained switches!F4 = 2 and blocked approval. The reviewer
+reopened the draft and corrected approved downloads, checked all
+five sheets, Chinese text, locations and hashes, and inspected
+rendered pages. A hidden knowledge delay of zero at G6 blocked
+publication. The corrected copy published once and reopened with
+three matching inputs. The review included Chromium and Calc,
+with no full CI, desktop Excel, live model or two-version deployment.
+See the author's separate [two-version checks](../progress.md#eg-06-w29--conditional-text-on-the-original-background).
+
+| ID | Evidence and impact | Disposition and regression |
+| --- | --- | --- |
+| V10-N1 P3 | `api/intake.py:255–265` and `workflow/stages.py:90–92` intentionally reject a partial upload when the original ledger cannot be reproduced. `docs/api.md:529` and `ui/assets/app.js:35` did not explain how to replace the full set after the HTTP 409. | Retain the rejection. Explain the complete upload, inspection and rerun. Exercise the failure, same-form recovery and immutable old receipt in `test_workbook_policy_ui.py`. |
+
 ### EG-06 · Visibility, worksheet inventory and native formulas
 
 Independent inspection of `8935b72..02c58ab` found new defects before
