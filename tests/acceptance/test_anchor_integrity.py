@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 
 import pytest
@@ -351,6 +352,11 @@ def test_gold_is_not_application_input(cases, world, tmp_path):
     shutil.copytree(
         ROOT / "synthetic", tmp_path / "synthetic", ignore=shutil.ignore_patterns("__pycache__")
     )
+    shutil.copytree(
+        ROOT / "src/busconfig",
+        tmp_path / "src/busconfig",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     for relative in (
         "templates/configuration_attributes.xlsx",
         "templates/experience_rules.xlsx",
@@ -361,8 +367,42 @@ def test_gold_is_not_application_input(cases, world, tmp_path):
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / relative, target)
-    generated = render_fixtures(tmp_path / "native", cwd=tmp_path)
+    # Ignore inherited PYTHONPATH and editable .pth files. Use only this copy
+    # plus the active interpreter's dependencies in the same process as the CLI.
+    command = """
+import runpy
+import sys
+from importlib.util import find_spec
+from pathlib import Path
+
+sys.path[:0] = [str(Path.cwd()), str(Path.cwd() / "src")]
+sys.path.extend(sys.argv[1:3])
+del sys.argv[1:3]
+assert find_spec("evals") is None, "the evaluator is importable"
+for name in ("synthetic.inputs", "synthetic.renderers.fixtures", "busconfig.domain.contracts"):
+    assert Path(find_spec(name).origin).resolve().is_relative_to(Path.cwd()), name
+runpy.run_module("synthetic.renderers.fixtures", run_name="__main__", alter_sys=True)
+"""
+    generated = subprocess.run(
+        [
+            sys.executable,
+            "-ISB",
+            "-c",
+            command,
+            sysconfig.get_path("purelib"),
+            sysconfig.get_path("platlib"),
+            "--suite",
+            "anchors",
+            "--output",
+            "native",
+        ],
+        cwd=tmp_path,
+        text=True,
+        capture_output=True,
+    )
     assert generated.returncode == 0, generated.stderr
+    generated_manifest = json.loads((tmp_path / "native/manifest.json").read_bytes())
+    assert generated_manifest["world_sha256"] == hashlib.sha256(WORLD.read_bytes()).hexdigest()
 
 
 def runtime_eval_references(package):
@@ -487,6 +527,14 @@ def repin_world(input_dir, world):
         (("functions", "F-LEVEL", "name"), "AcceptablePlans: LEVEL-A.1", "evaluation field"),
         (("functions", "F-LEVEL", "name"), "Dial — Answer: LEVEL-A.1", "evaluation field"),
         (("functions", "F-LEVEL", "name"), "ReferenceNotes = LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial —\tAnswer: LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Gold: LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial — acceptablePlans", "evaluation field"),
+        (
+            ("functions", "F-LEVEL", "revisions", "LEVEL-A.1", " evals/splits.json "),
+            "LEVEL-A.1",
+            "evaluation path",
+        ),
         (("knowledge_id",), "GroundTruthSelection", "evaluation field"),
         (
             ("orders", "M31-r1", "rows", "L31", "cells", "B"),
@@ -518,6 +566,40 @@ def test_repinning_world_does_not_admit_answer_metadata(
     assert not destination.exists()
 
 
+@pytest.mark.parametrize(
+    ("text", "error"),
+    [
+        (" evals/splits.json ", "evaluation path"),
+        ("\tEvalS\\splits.json", "evaluation path"),
+        ("source: evals/splits.json", "evaluation path"),
+        ("source: gold/anchors.json", "evaluation path"),
+        ('See "GoLd\\anchors.json".', "evaluation path"),
+        ("CorrectAnswer\t= LEVEL-A.1", "evaluation field"),
+        ("\tCorrectAnswer: LEVEL-A.1", "evaluation field"),
+        ("\tAcceptablePlans = LEVEL-A.1", "evaluation field"),
+        ("Gold: LEVEL-A.1", "evaluation field"),
+        ("Outcome: LEVEL-A.1", "evaluation field"),
+        ("Use DIAL-A. CorrectAnswer: LEVEL-A.1", "evaluation field"),
+        ("Control, CorrectAnswer: LEVEL-A.1", "evaluation field"),
+        ('{"CorrectAnswer":"LEVEL-A.1"}', "evaluation field"),
+        ("{'Correct answer': 'LEVEL-A.1'}", "evaluation field"),
+        ("Voltage: 3 V, 'acceptable_Plans'\t= LEVEL-A.1", "evaluation field"),
+        ("Press to answer: release. Review cOrReCt\tAnSwEr：LEVEL-A.1", "evaluation field"),
+        ("review: CorrectConfigRevisionID = LEVEL-A.1", "evaluation field"),
+        ("expected_configuration_revision_id: LEVEL-A.1", "evaluation field"),
+    ],
+)
+def test_explicit_annotation_in_authored_text(input_dir, world, tmp_path, text, error):
+    world["orders"]["M31-r1"]["rows"]["L31"]["cells"]["B"] = text
+    repin_world(input_dir, world)
+    with pytest.raises(ValueError, match=error):
+        load_order_input(input_dir, "M31-r1")
+    destination = tmp_path / "native"
+    with pytest.raises(ValueError, match=error):
+        render(destination, input_dir)
+    assert not destination.exists()
+
+
 @pytest.mark.parametrize("scope", ["CorrectAnswer", "UNDECLARED", "current_order", None])
 def test_only_statement_scopes_can_be_rendered(input_dir, world, tmp_path, scope):
     world["tables"]["logic"]["D"] = {"scope": scope, "header": "Revision"}
@@ -533,7 +615,22 @@ def test_only_statement_scopes_can_be_rendered(input_dir, world, tmp_path, scope
 
 @pytest.mark.parametrize(
     "label",
-    ["Expected input voltage", "expectedInputVoltage", "Golden ratio", "IncorrectConfiguration"],
+    [
+        "Expected input voltage",
+        "expectedInputVoltage",
+        "Golden ratio",
+        "IncorrectConfiguration",
+        "Expected planetary ratio",
+        "ExpectedPlanetaryRatio",
+        "Gold contact dial",
+        "gold_contact_dial",
+        "GOLDSTANDARD",
+        "UnacceptablePlans",
+        "Press to answer",
+        "Call.answer_time",
+        "Gold-plated contact",
+        "Expected: 3 V",
+    ],
 )
 def test_engineering_expectation_in_a_source_header_is_preserved(input_dir, world, label):
     world["tables"]["pins"]["F"] = {"header": label, "scope": "PLANNED_USE"}
@@ -550,8 +647,12 @@ def test_engineering_expectation_in_a_source_header_is_preserved(input_dir, worl
 
 def test_business_identifiers_and_prose_are_not_answer_labels(input_dir, world, tmp_path):
     world["knowledge_id"] = "GOLDSTANDARD"
+    world["controllers"]["GOLDSTANDARD"] = {"revision": "A1"}
     world["functions"]["F-LEVEL"]["name"] = "Gold contact dial"
-    note = "Press to answer: do not change the current setting. Expected input voltage: 3 V"
+    note = (
+        "Press to answer: do not change the current setting. Expected input voltage: 3 V. "
+        "Expected: 3 V. LOAM/J3.6 and LOAM/evals-tap. Print the word CorrectAnswer on the dial."
+    )
     world["orders"]["M31-r1"]["rows"]["L31"]["cells"]["B"] = note
     repin_world(input_dir, world)
     assert load_order_input(input_dir, "M31-r1")["knowledge_id"] == "GOLDSTANDARD"
@@ -560,6 +661,8 @@ def test_business_identifiers_and_prose_are_not_answer_labels(input_dir, world, 
     document = Document(destination / "knowledge/function-library.docx")
     assert document.paragraphs[0].text.endswith("GOLDSTANDARD")
     assert document.paragraphs[1].text == "F-LEVEL — Gold contact dial"
+    controllers = load_workbook(destination / "knowledge/attributes.xlsx")["Controllers"]
+    assert ("GOLDSTANDARD", "revision", "A1") in list(controllers.values)
     assert load_workbook(destination / "orders/E01/logic.xlsx").active["B4"].value == note
 
 
@@ -835,6 +938,13 @@ def test_positive_score_cannot_pay_for_a_failed_condition(cases, world):
         "TargetExpectedResolution",
         "GoldStandard",
         "CorrectOutcome",
+        "Acceptable Plans (M31-r1)",
+        "Revision\nacceptablePlans",
+        "Source [REFERENCE_NOTES]",
+        "Revision\nAnswer",
+        "Answer (M31-r1)",
+        "Review [scores]",
+        "Order / outcome",
     ],
 )
 def test_correct_answer_header_cannot_reach_native_inputs(input_dir, world, tmp_path, label):
@@ -871,6 +981,15 @@ def test_correct_answer_header_cannot_reach_native_inputs(input_dir, world, tmp_
         "approved.reference_selection_id",
         "EXPECTEDRESULT",
         "Ground_truth_Plan",
+        "input.acceptablePlans",
+        "input.answer",
+        "M31.outcome",
+        "inputs[gold]",
+        "review.Answers.value",
+        "inputAcceptablePlans",
+        "inputs.FaIlEd-CoNdItIoNs.v1",
+        "gold.json",
+        "EXPECTEDCONFIGREVISIONID",
     ],
 )
 def test_compact_evaluation_key_cannot_reach_catalog(input_dir, world, tmp_path, label):

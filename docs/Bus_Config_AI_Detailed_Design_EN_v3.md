@@ -1191,7 +1191,10 @@ Split by order/scenario family, not by spreadsheet row. Keep paraphrases and nea
 
 Keep the reference annotations out of field names and headings
 as well as the delivered files. Check mapping keys and values for
-evaluation paths. Validate the worksheet scope band separately
+evaluation paths, including ones embedded in text. Treat a
+qualified name or separate title line as a possible field. Check
+unambiguous assignments without inferring the intent of ordinary
+engineering language. Validate the worksheet scope band separately
 from free-form policy descriptions. Review authored prose and
 dynamic titles for implied answers. Check the known related order
 pairs independently of their family names and partitions.

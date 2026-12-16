@@ -5,6 +5,50 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## M0 · Authored annotation boundaries at 35f31c7
+
+**CHANGES_REQUESTED**. The reviewer checked cf36c81 through
+35f31c7 and repeated the M0-02R1 and R2 triggers with both
+entry points. All four were rejected. Re-rendering six rejected
+updates left the 29 files unchanged. The evaluator-free input
+copy reproduced all 29 files. Of the other checks 145 anchors
+and 196 related tests passed. Two additional database cases
+could not start without a test URL. The reviewer repeated the
+group without those two. They are included in the linked
+worktree regression. The reviewer verified M32–34 values,
+M38 submissions, M42 history, 13 DOCX headings and M0-PERF-01.
+IV512 and XFD1048576 allocated 262 and 16,390 cells respectively.
+Both reopened with their original coordinates and widths.
+
+- **M0-02R3 · P2 confirmed**. At `synthetic/inputs.py:101–128`,
+  adding whitespace to an evaluator path let it reach C7 in
+  ConfigAttributes and B4 in E01 logic. Check path segments
+  inside text in both keys and values.
+- **M0-02R4 · P2 confirmed**. At `synthetic/inputs.py:70–128`,
+  qualified keys, multi-line headings, bracketed suffixes and
+  tabbed assignments admitted a reserved field. It appeared
+  in D3 above a revision, in C7 beside it, or in the first
+  function heading. Check at field boundaries in both entry
+  points and keep ordinary instructions.
+- **M0-02R5 · P3 confirmed**. At `synthetic/inputs.py:73–98`,
+  the prefix plan inside planetary caused both entry points
+  to reject a ratio. Require a complete name.
+- **M0-TEST-01 · P3 confirmed test gap**. At
+  `tests/acceptance/test_anchor_integrity.py:348–365`, an
+  inherited import path allowed the child to see the outer
+  evaluator. The renderer worked without it. Make the test
+  exercise and verify the isolated environment directly.
+- **M0-02R6 · P2 confirmed in self-review**. In the first
+  R4 repair, `synthetic/inputs.py:102–112` recognized compound
+  names but missed a single field in `input.answer` and
+  `Revision` followed by an Answer line. C7 and D3 displayed
+  the labels alongside a revision. Cover structural delimiters,
+  preserve normal words in prose and compare both outputs.
+
+These were newly pinned synthetic mutations. No leak was observed
+in the committed pack. See the
+[reproductions and regression](../progress.md#m0-02r36--authored-annotation-boundaries).
+
 ## EG-06 · Formula outputs at cf36c81
 
 **CHANGES_REQUESTED**. The independent reviewer examined

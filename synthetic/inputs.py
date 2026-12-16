@@ -67,59 +67,80 @@ _REFERENCE_FIELDS = {
     "split_id",
     "tied_revisions",
 }
-_COMPACT_REFERENCE_FIELDS = {name.replace("_", "") for name in _REFERENCE_FIELDS}
-# Reserve combinations of an evaluator qualifier and an answer type. Require a
-# word boundary before the qualifier so "IncorrectConfiguration" stays valid.
-_ANSWER_LABEL = re.compile(
-    r"(?:^|_)(?:(?:gold|answer)_?(?:key|id|file|path|label)"
+# Match a complete name after normalizing punctuation and word boundaries.
+# In particular, "plan" inside "planetary" is not a field.
+_COMPOUND_NAMES = "|".join(
+    name.replace("_", "_?") for name in sorted(_REFERENCE_FIELDS) if "_" in name
+)
+_ANNOTATION = (
+    rf"(?:^|_)(?:{_COMPOUND_NAMES}"
+    r"|(?:gold|answer)_?(?:key|id|file|path|label)"
     r"|(?:correct|expected|gold|reference|ground_?truth)_?"
-    r"(?:answer|choice|config(?:uration)?|decision|issue|link|outcome|plan|rank|resolution|"
+    r"(?:answer|choice|config(?:uration)?(?:_?revision)?|decision|issue|link|outcome|"
+    r"plan|rank|resolution|"
     r"result|revision|score|selection)(?:s|_?id)?)"
 )
-# In prose, require an explicit assignment. A word such as "expected" alone
-# can describe an engineering value, even before a colon.
-_INLINE_FIELDS = {
-    name.replace("_", "")
-    for name in _REFERENCE_FIELDS
-    if "_" in name or name in {"answer", "answers"}
-}
+_FIELD = re.compile(_ANNOTATION + r"(?=_|$)")
+_ASSIGNMENT = re.compile(_ANNOTATION + r"$")
+# Single words need a distinct label position, unlike "Press to answer:".
+# "Expected: 3 V" can describe an ordinary engineering expectation.
+_SINGLE = r"(?:^|[^\w\s]|[\n\r])[^\S\r\n]*(?:answers?|gold|outcome|ranks|scores)"
+_SINGLE_ASSIGNMENT = re.compile(_SINGLE + r"$", re.IGNORECASE)
+# A title line or a qualified key may itself be a single field. Keep
+# ordinary words in e.g. "Press to answer" and "Gold-plated contact".
+_SINGLE_FIELD = re.compile(_SINGLE + r"(?=[^\S\r\n]*(?:$|[^\w\s-]|[\n\r]))", re.IGNORECASE)
+_EVALUATOR_PATH = re.compile(
+    r"(?<![\w.-])(?:evals|gold)[/\\]|[/\\](?:evals|gold)(?![\w.-])", re.IGNORECASE
+)
 
 
-def _check_label(name: str, *, field: bool = True) -> None:
-    label = re.sub(r"[\W_]+", "_", name).strip("_")
-    compact = label.casefold().replace("_", "")
-    # Engineering headers may legitimately describe expected use, voltage, etc.
-    if compact in _COMPACT_REFERENCE_FIELDS or _ANSWER_LABEL.match(compact):
+def _spellings(text: str) -> tuple[str, str]:
+    label = re.sub(r"[\W_]+", "_", text).strip("_")
+    # Keep mixed-case words intact as well as trying camelCase and acronym boundaries.
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", label)
+    return label.casefold(), words.casefold()
+
+
+def _check_label(name: str, *, mapping_key: bool = False) -> None:
+    label, words = _spellings(name)
+    if (
+        label in _REFERENCE_FIELDS
+        or _SINGLE_FIELD.search(name)
+        or _FIELD.search(label)
+        or _FIELD.search(words)
+    ):
         raise ValueError(f"evaluation field in input: {name}")
-    # Preserve the original case-insensitive checks as well as camelCase boundaries.
-    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", label)
-    for spelling in (label.casefold(), words.casefold()):
-        if (field and spelling.startswith(("answer_", "gold_"))) or _ANSWER_LABEL.search(spelling):
-            raise ValueError(f"evaluation field in input: {name}")
+    # Keep the existing GoldStandard heading and reserved key prefixes distinct
+    # from the opaque ID GOLDSTANDARD and ordinary titles like "Gold contact".
+    if words == "gold_standard" or (
+        mapping_key and name.casefold().startswith(("answer_", "gold_", "answer.", "gold."))
+    ):
+        raise ValueError(f"evaluation field in input: {name}")
 
 
 def _check_text(text: str) -> None:
-    path = text.replace("\\", "/").casefold()
-    if "/" in path and {"evals", "gold"}.intersection(path.split("/")):
+    if _EVALUATOR_PATH.search(text):
         raise ValueError("evaluation path in fixture content")
-    # Check explicit assignments, such as "Dial — Answer: ...", in titles and
-    # cell text alike. Ordinary engineering prose is not a field name.
-    for match in re.finditer(r"(?:^|[\n;|—])([\w .-]+)[:：=]", text):
-        label = re.sub(r"[\W_]+", "", match[1]).casefold()
-        if label in _INLINE_FIELDS or _ANSWER_LABEL.fullmatch(label):
-            raise ValueError(f"evaluation field in input: {match[1]}")
+    # Check only the name immediately before each assignment, including quoted
+    # keys. Scan disjoint fragments so a long list of assignments stays linear.
+    start = 0
+    for marker in re.finditer(r"[:：=]", text):
+        left = text[start : marker.start()].rstrip().rstrip("'\"’”").rstrip()
+        start = marker.end()
+        if _SINGLE_ASSIGNMENT.search(left) or any(_ASSIGNMENT.search(s) for s in _spellings(left)):
+            raise ValueError("evaluation field in input text")
 
 
 def _check_reference_fields(value):
     if isinstance(value, dict):
         for key, child in value.items():
             _check_text(str(key))
-            _check_label(str(key))
+            _check_label(str(key), mapping_key=True)
             # These values join mapping keys in native table and library headings.
             if key in ("header", "name", "knowledge_id"):
                 if not isinstance(child, str):
                     raise ValueError(f"expected text for fixture {key}")
-                _check_label(child, field=key == "header")
+                _check_label(child)
             _check_reference_fields(child)
     elif isinstance(value, list):
         for child in value:

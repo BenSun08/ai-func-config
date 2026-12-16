@@ -436,6 +436,11 @@ heading separately. Reject each in both loading and rendering.
 Keep ordinary engineering expectations, submissions and history.
 For M0-PERF-01 check a sparse sheet's allocated positions and
 compare all 29 delivered files byte for byte.
+For M0-02R3–6 try padded paths, explicit assignments, compound
+and single-word labels in qualified keys or multi-line titles.
+Retain planetary ratios, engineering expectations and normal
+instructions. For M0-TEST-01 make the render process prove
+that it cannot import the evaluator and uses the copied inputs.
 
 **Verification:** `uv run pytest tests/acceptance/test_anchor_integrity.py -q` and the fixture command. Expected: independent outcomes exist, the application bundle contains no answers, and native renderings match the authored values. **Evidence:** anchor review notes and fixture manifest.
 

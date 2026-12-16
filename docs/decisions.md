@@ -1,5 +1,21 @@
 # Implementation decisions
 
+## Earlier gate audit · Authored annotation boundaries — 2026-12-16
+
+M0-02R3–6. Validate evaluator paths on the authored text and
+compare complete names at word boundaries. A separate line or
+a qualified field in a catalog can be an answer label. Prose
+needs a recognizable assignment. Keep the original bytes for
+display. A fully general semantic classifier would also have
+to interpret ordinary facts and instructions. Continue to
+review authored content before repinning the bundle.
+
+M0-TEST-01. The render test copies the renderer, runtime and
+required files. Its child interpreter ignores inherited Python
+paths, site hooks and editable installs. It checks its own
+module origins and the absence of the evaluator before executing
+the CLI entry point.
+
 ## Earlier gate audit · Formula ownership and stored readings — 2026-12-16
 
 EG-06 W56. A scalar reader can see an empty Boolean in a cell

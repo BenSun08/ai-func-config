@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Recheck W56–58 and resolve RK05–06 before joint review. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | Original triggers verified. Resolve M0-02R3–6 and M0-TEST-01 before integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Resolve W59–60 and RK05–06 before joint review. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | Recheck M0-02R3–6 and M0-TEST-01 with the isolated renderer before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -6819,6 +6819,108 @@ the RK05 and RK06 changes. T16 must use the final source.
 
 Next, independently recheck W56–58. Complete M0-02R3–6 and
 RK05–06 before joint review. Do not register the study yet.
+
+### M0-02R3–6 · Authored annotation boundaries
+
+2026-12-16. I reviewed the two-file implementation diff against
+35f31c7 and reran both programs from the
+[independent review](reviews/findings.md#m0--authored-annotation-boundaries-at-35f31c7).
+They load the order, render native files, inspect the affected
+cell or heading and check that rejected inputs leave no partial
+pack. The load and render paths agreed in all 43 trials. The
+first repair rejected 34 mutations. Eight earlier positive
+controls still matched and the newly allowed planetary ratio
+also reopened.
+
+A separate implementation agent used a private archive. Its
+first red run had 34 failures. The new interpreter check detected
+the outer evaluation package through PYTHONPATH. The first pass
+fixed those cases but six more failures exposed false positives
+for identifiers and missed full configuration revision names.
+The agent's next focused run passed 118, followed by 185 anchors
+and 45 related checks. My rerun used the same two files in a
+combined scratch copy after inspecting their SHA-256 values.
+
+```sh
+cd $work/m0-r3-boundaries
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -BP -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py
+"$p" -BP -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_demo.py \
+  tests/integration/test_review_demo.py \
+  tests/integration/test_knowledge_release.py::test_render_then_compile_and_replay_in_fresh_directory \
+  tests/integration/test_native_profiles.py::test_rendered_profile_bundle_is_repeatable_and_can_be_loaded
+cd $work/release-preflight-37
+export PYTHONPATH="$PWD/src:$PWD"
+"$p" -BPu scratch/explicit.py
+"$p" -BPu scratch/markers.py
+```
+
+I added an 18-case probe on the implementation result. A
+multi-word qualified name was refused but a one-word field
+inside a path or heading could still reach a catalog or order.
+I added eight negative and four positive regression cases.
+Eight failed and 60 passed in 52.07 s. I applied the same
+single-label check at structural boundaries, preserving normal
+text including a hyphenated coating and a call timing field.
+
+```sh
+cd $work/m0-structured-fields
+export PYTHONPATH="$PWD/src:$PWD"
+"$p" -BPu scratch/structured.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'correct_answer_header or engineering_expectation or compact_evaluation_key'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py
+"$p" -BPu scratch/final.py
+"$p" -BPu scratch/explicit.py
+"$p" -BPu scratch/markers.py
+"$p" -BPu scratch/marker_matrix.py
+"$p" -B -m synthetic.renderers.fixtures --suite anchors --output scratch/complete
+diff -qr tests/fixtures/anchors scratch/complete
+```
+
+All 68 focused checks passed in 34.83 s and all 197 anchors in
+123.64 s. A requested lower scheduling priority was unavailable
+in the sandbox. The commands ran to completion at normal priority.
+The final 61 private probes agreed at both entry points, with 46
+refusals and 15 positive controls. A separate name check exercised
+504 registered forms, 1,260 qualified forms, 17 ordinary cases,
+six paths and text up to 32,767 characters. The pack matched
+all 29 files with manifest SHA-256
+`ef824c5a1beb265d9a33b6d9653957e2222f0230d9e2b732fd1c7d0749067aa7`.
+
+I copied only the two tested files to the feature worktree and
+repeated the checks there with a real database for the precision
+controls.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_identity_contracts.py \
+  tests/unit/test_settings.py \
+  tests/unit/test_selection_contracts.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_review_demo.py \
+  tests/integration/test_knowledge_release.py::test_render_then_compile_and_replay_in_fresh_directory tests/integration/test_native_profiles.py::test_rendered_profile_bundle_is_repeatable_and_can_be_loaded tests/integration/test_native_precision.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved || exit $?
+test ! -e $work/mr4-linked-anchors
+uv run --offline --frozen python -m synthetic.renderers.fixtures --suite anchors --output $work/mr4-linked-anchors
+diff -qr tests/fixtures/anchors $work/mr4-linked-anchors
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'M0-02R3 through R6 integrated source recheck complete'
+```
+
+Both groups passed, 197 in 95.73 s and 198 in 101.07 s.
+All 29 rendered files matched the checked-in packs byte for byte.
+Ruff, formatting, the diff and both artifact replays passed.
+There is no change to the packaged runtime or to the gold files.
+
+Next, obtain independent review of the input and renderer
+changes. I also reproduced the new W59–60 defects on empty
+array output positions (5 failures, 3 controls). Complete those
+fixes and RK05–06 verification before integration or registration.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

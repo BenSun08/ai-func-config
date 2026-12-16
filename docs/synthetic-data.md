@@ -51,9 +51,16 @@ Keep evaluator paths out of both property names and values.
 Keys, headers, knowledge and function titles are checked for
 reserved labels such as `acceptablePlans`, `CorrectAnswer` and
 `GroundTruthSelection`, including compact and mixed-case forms.
-Avoid explicit answer assignments in cells and headings.
-Engineering expectations such as `Expected input voltage` remain
-valid. Check prose and unusual names during author review.
+Keep paths such as `evals/splits.json` out of notes too.
+Adding spaces or quoting an assignment does not separate it
+from the input. A line in a title, a property such as
+`input.answer`, or a label such as `Acceptable plans (M31-r1)`
+still gives the evaluator a field. Remove that annotation from
+the source before generating the input pack.
+
+Engineering expectations such as `Expected input voltage` and
+`Expected planetary ratio` remain valid, as do instructions like
+`Press to answer`. Check prose and unusual names during author review.
 An automatic name check cannot tell whether a paragraph gives
 away the answer.
 
