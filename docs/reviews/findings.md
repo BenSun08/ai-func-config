@@ -371,6 +371,34 @@ reviews used K03 for different cases, identified below by review.
 See [the replay checks](../progress.md#eg-01-k01k03-r--original-claims-and-upgrades).
 Repeat independent review after the corrections.
 
+### EG-06 · Default format and the first cell style at 0ac772e
+
+Independent review of `8935b72..0ac772e`, 2026-12-16.
+**CHANGES_REQUESTED**. All 82 selected package, named style,
+dimension and inheritance checks passed. The reviewer also ran
+17 prior original-file and control cases through the application.
+All 1,434 fully obscured coordinates in the old 3,616-cell matrix
+were marked. In a second 315-coordinate matrix, all 38 obscured
+values were marked. Reopened the approved control and checked all
+five sheets. This establishes the local fixes for EG06-V12-01–03.
+
+Five further probe groups (9, 4, 4, 8 and 4 checks) reproduced
+the cases below. Those probes asserted the failures of the
+previous behavior. All files were synthetic. The reviewer used
+Calc PDF output, the original XLSX bytes and an isolated HTTP
+and PostgreSQL application.
+
+| ID | Trigger, location and impact | Correction and regression |
+| --- | --- | --- |
+| EG06-V13-01 P1 | `ingest/xlsx_native.py:241–259,278–281` skipped ordinary rules without a differential format. Built-in Normal could hide a position, count, rule confirmation or zero, or display 2 as 21. Three orders received signatures. The downloaded approval included LEVEL-A.1. Both external choices were accepted. Hidden knowledge was released. | Check each rule with the default ink, fill, strike and number format. Keep explicit contrasting and graphic formats as controls. Check multiple rules and the original background in `test_conditional_ink.py`. |
+| EG06-V13-02 P1 | `ingest/xlsx_native.py:375–409` and `ingest/xlsx_styles.py:672–676,707–721` missed the built-in style when neither the cell nor an active dimension specified one. Three signatures, two releases and both external selection imports succeeded on changed or obscured display values. | Follow built-in zero to the actual named base. Keep explicit zero and active row and column controls. Exercise a rename, changes to 0 and 2, added text, strike, ink and fill in `test_normal_style.py`. |
+| EG06-V13-03 P2 | `ingest/xlsx_native.py:656–657` and `knowledge/authoring.py:211–212` assumed that a missing cell reference always used zero. An unused dark style blocked readable row or column overrides. Two releases returned 409, two submissions returned 422 and a current order became incomplete. | Check the active readings at the occupied position. Preserve independent dimension and reference checks. Exercise readable row and column overrides in `test_normal_style.py`. |
+
+The [repair checks](../progress.md#eg-06-w3537--built-in-defaults)
+cover blocked and readable cases, existing receipts, unfinished
+work and corrected originals. Require independent review of the
+combined changes before local integration.
+
 ### EG-06 · Row defaults and named styles at 9e9297b
 
 The independent review of `8935b72..9e9297b` checked 121 focused

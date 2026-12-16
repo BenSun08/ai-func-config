@@ -8,7 +8,7 @@ from openpyxl import load_workbook
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.cell.text import InlineFont
 from openpyxl.formatting.rule import Rule
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Font, NamedStyle, PatternFill
 from openpyxl.styles.differential import DifferentialStyle
 
 from busconfig.ingest.file_guard import ArchiveGuardError
@@ -32,9 +32,12 @@ VISIBLE = {"explicit", "rich", "dark-base", "safe-ink", "original"}
 
 def _overlay(sheet, address, mode):
     cell = sheet[address]
-    dark = mode in {"dark-base", "unset", "front-only", "empty"}
+    dark = mode in {"dark-base", "unset", "front-only", "empty", "implicit"}
     cell.font = Font(color=LIGHT if dark else DARK)
     cell.fill = PatternFill("solid", fgColor=DARK if dark else LIGHT)
+    if mode == "implicit":
+        sheet.conditional_formatting.add(address, Rule(type="notContainsBlanks", stopIfTrue=True))
+        return
     if mode == "original":
         return
     if mode == "rich":
@@ -118,7 +121,88 @@ def test_review_status_and_zero_use_both_possible_backgrounds(tmp_path, title, c
         _blocked(folder, title, cell, "color")
 
 
-@pytest.mark.parametrize("mode", ["omitted", "front-only", "explicit"])
+@pytest.mark.parametrize(
+    ("mode", "visible"),
+    [
+        ("stop", False),
+        ("plain", False),
+        ("named", False),
+        ("mixed", False),
+        ("expression", False),
+        ("normal-ink", False),
+        ("normal-fill", False),
+        ("normal-format", False),
+        ("normal-strike", False),
+        ("light", True),
+        ("normal-visible", True),
+        ("bold", True),
+        ("clear", True),
+        ("outside", True),
+    ],
+)
+@pytest.mark.parametrize("value", ["北侧点位", 0, 2])
+def test_default_format_of_a_condition_without_a_dxf(tmp_path, mode, visible, value):
+    path = tmp_path / "pins.xlsx"
+    with closing(load_workbook(PINS)) as book:
+        sheet = book["pins"]
+        normal = book._named_styles["Normal"]
+        light = mode in {"light", "normal-fill", "normal-format", "normal-strike", "normal-visible"}
+        paper = LIGHT if light else DARK
+        ink = DARK if light else LIGHT
+        if mode == "normal-ink":
+            paper = "FF0000FF"
+            normal.font = Font(color=paper)
+        elif mode == "normal-visible":
+            normal.font = Font(color="FF0000FF")
+        elif mode == "normal-fill":
+            normal.fill = PatternFill("solid", fgColor=DARK)
+        elif mode == "normal-format":
+            normal.number_format = ";;;"
+        elif mode == "normal-strike":
+            normal.font = Font(strike=True, color=DARK)
+        cell = sheet["B6"]
+        cell.value = value
+        if mode == "named":
+            cell.style = NamedStyle(
+                name="Night", font=Font(color=ink), fill=PatternFill("solid", fgColor=paper)
+            )
+        else:
+            cell.font = Font(color=ink)
+            cell.fill = PatternFill("solid", fgColor=paper)
+        settings = (
+            dict(type="top10", rank=1) if type(value) is int else dict(type="notContainsBlanks")
+        )
+        if mode == "expression":
+            settings = dict(type="expression", formula=["1=1"])
+        if mode in {"bold", "clear", "mixed"}:
+            font = Font(bold=True) if mode == "bold" else Font(color=ink)
+            sheet.conditional_formatting.add(
+                "B6", Rule(**settings, dxf=DifferentialStyle(font=font))
+            )
+        if mode not in {"bold", "clear"}:
+            sheet.conditional_formatting.add(
+                "Z50" if mode == "outside" else "B6", Rule(**settings, stopIfTrue=mode != "plain")
+            )
+        book.save(path)
+    original = path.read_bytes()
+    result = parse(path, "pins")
+    [block] = [b for b in result.source_blocks if b.locator.cells == ("B6",)]
+    assert block.raw_text == str(value)
+    _stored(path, require_visible=False)
+    if visible:
+        assert result.completeness.complete
+        assert assertions_by_cell(result)["B6"].value == value
+        _stored(path)
+    else:
+        assert not result.completeness.complete
+        assert block.effective_status == "UNRESOLVED"
+        assert "conditional" in block.formatting["format_review"]
+        with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+            _stored(path)
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("mode", ["omitted", "front-only", "explicit", "implicit"])
 def test_original_paper_checked_at_order_signature(tmp_path, site, release, mode):
     trim = scoped_trial(tmp_path)[0]
     row = LOGIC | {"Control description": BASE, "Location": "roof"}
@@ -150,7 +234,7 @@ def test_original_paper_checked_at_order_signature(tmp_path, site, release, mode
         assert block.effective_status == "UNRESOLVED" and block.raw_text == "roof"
 
 
-@pytest.mark.parametrize("mode", ["omitted", "explicit", "rich"])
+@pytest.mark.parametrize("mode", ["omitted", "explicit", "rich", "implicit"])
 def test_original_paper_checked_at_knowledge_release(tmp_path, site, mode):
     folder = copytree(ANCHORS, tmp_path / "knowledge")
     with author(folder, "Rules") as sheet:
@@ -177,7 +261,7 @@ def test_original_paper_checked_at_knowledge_release(tmp_path, site, mode):
         ("M42-r2/parent-decision.xlsx", "Selections"),
     ],
 )
-@pytest.mark.parametrize("mode", ["omitted", "front-only", "explicit"])
+@pytest.mark.parametrize("mode", ["omitted", "front-only", "explicit", "implicit"])
 def test_signed_choices_keep_their_original_paper(tmp_path, relative, title, mode):
     path = tmp_path / "selection.xlsx"
     with closing(load_workbook(PINS.parents[1] / relative)) as book:

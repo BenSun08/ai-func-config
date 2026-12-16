@@ -251,6 +251,14 @@ class ConditionalStyle:
 
 
 @dataclass(frozen=True, slots=True)
+class WorkbookDefaults:
+    """Missing cell formatting and a condition without a differential use different papers."""
+
+    cell: CellStyle = CellStyle()
+    rule: str | ConditionalStyle = ConditionalStyle(ink=_BLACK, sections=_DEFAULT_FORMAT)
+
+
+@dataclass(frozen=True, slots=True)
 class _StyleRef:
     font: int
     fill: int
@@ -641,6 +649,7 @@ def style_markers(tables, count, colors):
     fills = []
     transparent = set()
     named = set()
+    normal = []
     bases = []
     cells = []
     differential = []
@@ -673,7 +682,11 @@ def style_markers(tables, count, colors):
             for style in _entries(table, "cellStyle"):
                 if style.find("{*}xfId") is not None:
                     raise ValueError("ambiguous named style reference")
-                named.add(int(style.get("xfId")))
+                index = int(style.get("xfId"))
+                named.add(index)
+                # A localized or renamed Normal style can still be built-in zero.
+                if int(style.get("builtinId", -1)) == 0:
+                    normal.append(index)
         elif table.tag == _NS + "dxfs":
             for dxf in _entries(table, "dxf"):
                 differential.append(differential_marker(dxf, colors))
@@ -699,9 +712,29 @@ def style_markers(tables, count, colors):
         reason = FORMAT if sections == _INVALID_FORMAT else color_marker((ink,), background)
         return CellStyle(reason, background, ink, sections)
 
+    def defaults():
+        if not normal:
+            return WorkbookDefaults()
+        if len(normal) != 1 or not 0 <= normal[0] < len(bases):
+            reason = "ambiguous default style"
+            return WorkbookDefaults(CellStyle(reason), reason)
+        base = bases[normal[0]]
+        reason = marker(base)
+        if not reason and ((base.inherit_font and base.font) or (base.inherit_fill and base.fill)):
+            reason = COLOR
+        if not reason and base.inherit_format and base.number_format:
+            reason = FORMAT
+        if reason:
+            return WorkbookDefaults(CellStyle(reason), reason)
+        style = resolve(base.font, base.fill, base.number_format)
+        # A rule can use the built-in font over the existing cell paper,
+        # even where an unstyled cell would start on a white background.
+        papers = () if not fills or base.fill in transparent else (None, style.background)
+        return WorkbookDefaults(style, ConditionalStyle(style.ink, papers, style.sections))
+
     if not cells:
         # A workbook without a style table uses the reader's default style.
-        return (DEFAULT_STYLES,) * count, tuple(differential)
+        return (DEFAULT_STYLES,) * count, tuple(differential), defaults()
     if len(cells) != count:
         raise ValueError("ambiguous workbook style references")
     inherited = [marker(base) for base in bases]
@@ -718,4 +751,4 @@ def style_markers(tables, count, colors):
             continue
         indexes = cell.readings(bases[base] if bases else None, base in named, transparent)
         markers.append(tuple(dict.fromkeys(resolve(*entry) for entry in indexes)))
-    return tuple(markers), tuple(differential)
+    return tuple(markers), tuple(differential), defaults()

@@ -474,7 +474,12 @@ styles and an explicit cell override as controls. Check partly specified rows, t
 parent styles with and without a name, and explicit overrides
 of unreadable defaults on knowledge sheets. Compare the original
 bytes with an independent rendering. Replay v8 through
-v12 package receipts and require a new check before signing.
+v13 package receipts and require a new check before signing.
+Compare the built-in style with cell style zero. Check unstyled
+values and ordinary conditional rules without a differential
+style, including a second rule, a renamed or relocated Normal,
+text and number substitution, and a strike. Keep an explicit
+zero, a readable dimension and a graphic rule as controls.
 Exercise v1 and mixed description
 scope, placeholders, corrected signal declarations and the separate
 statements in one corrected cell. Recheck changed interpreter versions

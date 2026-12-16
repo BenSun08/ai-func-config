@@ -130,7 +130,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v13` runs before worksheet
+The native package check `xlsx-package-v14` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -253,14 +253,36 @@ custom definition and an applicable conditional format.
 An explicit cell style including zero overrides a default on
 either kind of workbook. A row with an active `customFormat` and
 `s` supplies that default. Without the active flag use the column
-if present. Otherwise check index zero and any saved row index.
-If the flag is set but `s` is absent, check zero and any column
-default. An unknown flag requires both possible readings. Reject
-inconsistent overlapping column defaults and a column style
+if present. Otherwise check the built-in Normal style, index zero
+and any saved row index. If the flag is set but `s` is absent,
+check zero and any column default. An unknown flag requires all possible
+readings. Reject inconsistent overlapping column defaults and a column style
 appearing after row data. An unused row or column color or number
 format alone cannot invalidate a knowledge field with its own style.
 Hidden dimensions, strikes on authoring dimensions and invalid
 references keep their independent checks.
+
+Distinguish the built-in Normal style (`cellStyle` with
+`builtinId="0"`) from the first entry in `cellXfs`. Follow its
+`xfId` to the named base, even after a rename. An explicit cell
+index zero, a column set to zero or an enabled row with an index
+still supplies a style. An unreadable, unused zero cannot by
+itself block a different active style. Keep original cell values
+and addresses on blocked drafts.
+
+An ordinary condition without a differential format can activate
+Normal, even on an explicitly styled field. Inspect each rule
+without running its formula. Check the default font against the
+original paper and any solid default fill. A transparent default
+can preserve the original background. Check strikes and the actual
+number format for the value, including a zero or a text section.
+If the built-in style is missing, also check plain black on the
+original paper. A dark cell can therefore require review even when
+a particular viewer retains white text. Save an explicit, contrasting
+differential format or remove the condition. Competing effects or an
+ambiguous default require review. Preserve
+separate handling of explicit differential styles and graphics.
+Check affected fields under the same worksheet work limit.
 
 A required worksheet is an ordinary data sheet. A chart sheet cannot
 stand in for that table, even if the name matches. Data bars and icon

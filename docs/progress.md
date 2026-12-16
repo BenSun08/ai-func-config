@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | M01–02 checked locally. Recheck EG-01 and correct EG06-V13-01–03 before reader and joint review and verification of the exact candidate. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W35–37 checked locally. Resolve all cumulative review findings, run the joint review and verify the exact candidate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -3495,6 +3495,246 @@ requested changes on `0ac772e` (EG06-V13-01 through EG06-V13-03).
 Verify the built-in style and conditional corrections, repeat the
 reader and joint reviews and check the exact integrated version
 before local integration or T15 registration.
+
+### EG-06 W35–37 · Built-in defaults
+
+2026-12-16. I checked the [independent review of 0ac772e](reviews/findings.md#eg-06--default-format-and-the-first-cell-style-at-0ac772e).
+All 367 retained review inputs, observations and checksums agreed.
+In a separate archive of that commit the native detector left the
+hidden positions, counts and both external choices unmarked. The
+order request and the PDF used identical original bytes. The reviewer
+reopened the approved export beginning `f39b098b2642` and confirmed
+the signed selection and manifest.
+
+#### Independent display checks
+
+I inspected the font and paper at the rendered words. In an
+isolated local profile I also converted two new sets of invented
+workbooks. One varied Normal, numeric and text sections, paper,
+strike, rule kind and the presence of differential formatting. The
+other varied built-in identity, named indexes, cell indexes, row
+activation and column defaults. No macro, link or field expression
+was evaluated by the importer.
+
+```sh
+(cd "$work/reviews/eg06_v13_review" && shasum -a 256 -c local/sha256sums.txt)
+cd "$work/reviews/eg06_v13_review"
+"$pdfpython" -B local/check-bare.py
+set -eo pipefail
+cd $work/v13-colors
+$repo/.venv/bin/python -B make.py
+soffice -env:UserInstallation=file://$PWD/office --headless --convert-to pdf --outdir . *.xlsx
+ls -1 *.pdf|wc -l
+"$pdfpython" -Bu measure.py
+set -eo pipefail
+cd $work/v13-defaults
+$repo/.venv/bin/python -B make.py
+soffice -env:UserInstallation=file://$PWD/office --headless --convert-to pdf --outdir . standard.xlsx noid.xlsx renamed.xlsx alternate.xlsx noalias.xlsx
+ls -1 *.pdf|wc -l
+"$pdfpython" -Bu measure.py
+```
+
+`$pdfpython` uses the local PDF tooling. Fontconfig warned about
+cache paths. All 13 PDFs were created. The first extraction joined
+adjacent numbers and words, failing the coordinate count. Reducing
+the word tolerance to 0.75 points separated the columns. I checked
+the expected coordinates before comparing colors and displayed
+values. The inspector failed on the old default handling, missing
+all 108 substituted values in the 2,430-cell set.
+
+#### Failure and correction
+
+```sh
+cd "$work/eg06-v14"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_conditional_ink.py \
+  tests/integration/test_native_order_policy.py -k 'default_format_of_a_condition or implicit or separates_order_marker_policy'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_normal_style.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_conditional_ink.py \
+  tests/integration/test_normal_style.py \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_named_styles.py \
+  tests/integration/test_conditional_fill.py \
+  tests/integration/test_xf_visibility.py \
+  tests/integration/test_native_order_policy.py
+$p -Bu $work/v13-matrix.py 0
+$p -Bu $work/v13-defaults-read.py 0
+$p -Bu $work/v12-paper-check.py 0
+$p -Bu $work/v13-replay.py
+```
+
+The condition checks initially failed in 32 cases with 15 passing
+and 84 deselected (26.17 s). After the first repair all 47 passed
+in 45.60 s with 84 deselected. The default fixture originally lost
+two merged bands, invalidating 15 readable controls (35 failed, 10
+passed in 16.46 s). I preserved the original bands and added the
+unused-zero controls before testing again. Now 30 failed and 25
+passed in 15.67 s. Eighteen misread fields were current and two
+knowledge fields were accepted. An unused cell style blocked six
+readable orders and four valid knowledge releases.
+
+Resolve the built-in style by its identifier, including after a
+rename or relocation. Apply it when the cell and dimensions have
+no active format or a condition can use the built-in style. Keep
+explicit and implicit zero separate. Preserve the existing check
+of applicable sections, visibility of every run and worksheet work
+limit. Keep the value parser unchanged and increment the package
+policy to `xlsx-package-v14`. The 55 cases passed in 19.41 s.
+The combined tests passed (351 in 998.97 s). The two openpyxl
+warnings concern ignored conditional extensions. The original XML
+is inspected separately. I compared each original native coordinate
+against the local rendering, including the prior reviewer's matrices.
+
+| Local display evidence | Coordinates | Hidden or altered | Missed | Additional review |
+| --- | ---: | ---: | ---: | ---: |
+| Eight conditional workbooks | 640 | 90 same color and 40 omitted | 0 | 110 |
+| Five cell, row and column combinations | 2,430 | 108 altered | 0 | 0 |
+| Six prior style combinations | 3,616 | 1,434 same color | 0 | 896 |
+| Twenty-eight independent review sheets | 11,712 | 3,679 same color and 16 other changed values | 0 | 3,044 |
+
+These are separate synthetic probes, including deliberately poor
+contrast. Additional review includes colors below the required 3:1
+ratio and other plausible readings. The comparison did not use
+desktop Excel. It does not estimate any field rate.
+
+#### Original receipts and current behavior
+
+```sh
+cd "$work/eg06-v14"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/probe_v14.py -s
+$p -Bu $work/v13-knowledge.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/probe_v14_reasons.py -s
+$p -Bu $work/v13-v14-defaults.py
+$p -Bu $work/v13-v14-defaults-knowledge.py
+```
+
+The initial HTTP replay had 43 passes and three incorrect probe
+expectations (612.69 s). I compiled all 20 knowledge variations.
+Two dark-background inputs had no built-in ID and no differential
+style. The alternative default can leave black text on black.
+Neither proves that a reviewer can read the field across readers.
+The paired case obscured multiple cells on the row. The original
+probe demanded O2 but the documented row diagnostic named Q2.
+Five follow-up checks passed in 30.95 s. They confirmed the XML
+preconditions, both O2 and Q2 marked, the reported address, and
+two readable controls with explicit differential styles.
+
+```sh
+cd "$work/eg06-w37-combined"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/probe_w37.py -s
+```
+
+All 48 passed in 578.73 s on the combined sources with the
+corrected expectations and the two added controls. These were 21
+orders, 21 knowledge imports and six selection cases using original
+synthetic workbook bytes and PostgreSQL. Six obscured locations
+and four altered counts retained their original hash and text,
+required review and could not get an approved export. All eleven
+readable orders signed and replayed. Three approved workbooks
+reopened with five sheets, the recorded hash and `LEVEL-A.1`.
+A rejected upload did not advance the generation. Retried visible
+choices retained submitted versus historical scope.
+
+The separate-process upgrade checks used `0ac772e` and the new
+reader. The 14 order paths covered four signed and four unsigned
+decisions and six queued cases. Retained approvals and exact retries
+survived. The four changed drafts could not be signed. In both
+pending states each prior worker version failed with
+`VERSION_MISMATCH`. A fresh run flagged all four obscured inputs
+with `WORKBOOK_POLICY_CHANGED`. Clean replacements succeeded and
+the two readable controls remained usable. All 14 knowledge
+receipts, including draft and released versions of seven inputs,
+remained readable. A new release was refused for each of five
+unsafe variants. Explicit zero and a readable condition still
+allowed release.
+
+#### Combined application
+
+I compared the seven changed files with the tested copies and ran
+the following on top of the review changes at `fe8ef0e`.
+
+```sh
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_normal_style.py \
+  tests/integration/test_conditional_ink.py \
+  tests/integration/test_review_source_context.py \
+  tests/integration/test_row_issue_evidence.py \
+  tests/browser/test_row_issue_evidence_ui.py
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_knowledge_visibility.py \
+  tests/integration/test_native_format.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_competing_colors.py \
+  tests/integration/test_number_display.py \
+  tests/integration/test_graphic_visibility.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_xlsx_parser.py && uv run --offline --frozen python -m scripts.check_artifacts
+git diff --check
+printf '%s\n' 'v14 linked checks completed'
+```
+
+The first five test files passed (169 in 597.74 s). The next
+group had one failure, 680 passes and 23 warnings in 415.22 s.
+An `&&` list inside a shell group masked the failure with a later
+successful print. I used the test result and reran with explicit
+exit checks. No artifact check had run in that failed group.
+
+```sh
+cd "$work/eg06-w37-combined"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short \
+  'tests/unit/test_knowledge_visibility.py::test_header_and_dimension_review[row-2:2-strike]' -vv
+cd "$work/eg06-v14-loc"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/unit/test_knowledge_visibility.py \
+  tests/integration/test_normal_style.py -x
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/probe_w37.py -s -k test_release
+```
+
+The single test failed in 2.56 s. The inherited strike correctly
+blocked publication, but named G2 instead of the original row
+`Rules!2:2`. I retained the dimension locator when a row marker
+also applies to an individual cell. All 187 checks passed in
+98.11 s. The 21 HTTP knowledge cases passed again in 60.88 s
+(27 deselected). I transferred and compared the corrected files,
+then reran the following on the branch.
+
+```sh
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check || exit 1
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_normal_style.py \
+  tests/integration/test_conditional_ink.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_knowledge_visibility.py \
+  tests/integration/test_native_format.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_competing_colors.py \
+  tests/integration/test_number_display.py \
+  tests/integration/test_graphic_visibility.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_xlsx_parser.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check || exit $?
+printf '%s\n' 'v14 reviewed row locator and regression passed'
+```
+
+Ruff and formatting passed (299 files). All 150 focused cases
+passed in 104.33 s. The complete second group passed (681 in
+434.51 s). The same 23 openpyxl warnings referred to unsupported
+conditional extensions. Artifact verification reproduced the native
+draft, paired cases, signed scores and summary, checked all three
+model captures and replayed the offline controls. The diff check
+and explicit final marker both passed.
+
+Next, repeat independent review of the reader, verify the remaining
+validation source links, repeat the combined review and verify the
+candidate before integration. The evaluation is still unregistered.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

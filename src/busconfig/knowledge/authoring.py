@@ -184,16 +184,17 @@ class AuthoringBook(NativeMarkers):
 
     def _row(self, row, number, parser, problems, hide_zeros, styles):
         styles.row(number, row)
-        marker = None
+        row_marker = None
         height = _dimension(row.get("ht", 1))
         if height is None:
-            marker = (f"{number}:{number}", "invalid row height")
+            row_marker = (f"{number}:{number}", "invalid row height")
         elif _enabled(row.get("hidden", "0")) or height == 0:
-            marker = (f"{number}:{number}", "hidden row")
+            row_marker = (f"{number}:{number}", "hidden row")
         elif style := self._dimension_marker(row.get("s")):
-            marker = (f"{number}:{number}", f"row {style}")
+            row_marker = (f"{number}:{number}", f"row {style}")
         column = 0
         values = {}
+        marker = None
         unsafe_address = None
         for cell in row.iterchildren(_NS + "c"):
             ref = cell.get("r")
@@ -208,7 +209,7 @@ class AuthoringBook(NativeMarkers):
                 problems.setdefault(number, (address, "duplicate cell"))
                 continue
             values[column] = None
-            if style := self._style(cell.get("s", 0)):
+            if style := self._style(cell.get("s")):
                 marker = (address, f"cell {style}")
             if hidden := _hidden_zero(cell, hide_zeros):
                 marker = (address, hidden)
@@ -237,7 +238,9 @@ class AuthoringBook(NativeMarkers):
                 marker = (address, reason)
         if number == 1 and unsafe_address:
             problems.setdefault(1, (unsafe_address, "formula or error in header"))
-        return values, bool(unsafe_address), marker
+        # Inherited formatting can surface again on each cell. Keep the
+        # native dimension locator when the entire row needs review.
+        return values, bool(unsafe_address), row_marker or marker
 
 
 @contextmanager

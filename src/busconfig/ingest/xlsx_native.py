@@ -25,6 +25,7 @@ from busconfig.ingest.xlsx_styles import (
     CellStyle,
     ConditionalStyle,
     WorkbookColors,
+    WorkbookDefaults,
     color_marker,
     differential_marker,
     display_key,
@@ -190,7 +191,7 @@ def _shared_markers(reader, colors):
 def _style_markers(reader, colors):
     count = len(reader.wb._cell_styles)
     if ARC_STYLE not in reader.valid_files:
-        return (DEFAULT_STYLES,) * count, ()
+        return (DEFAULT_STYLES,) * count, (), WorkbookDefaults()
     with reader.archive.open(ARC_STYLE) as stream:
         # The scalar reader matches table names independently of namespace.
         # Nested extension metadata must not overwrite or truncate a root table.
@@ -214,6 +215,7 @@ class NativeMarkers:
     colors: WorkbookColors
     style_markers: tuple[tuple[CellStyle, ...], ...]
     differential_markers: tuple[str | ConditionalStyle | None, ...]
+    defaults: WorkbookDefaults
     shared_markers: dict[int, str]
     shared_colors: dict[int, frozenset]
     limits: ArchiveLimits
@@ -222,10 +224,21 @@ class NativeMarkers:
     @classmethod
     def from_reader(cls, reader, limits, **kwargs):
         colors = WorkbookColors(reader.wb)
-        cells, differential = _style_markers(reader, colors)
+        cells, differential, defaults = _style_markers(reader, colors)
         shared, inks = _shared_markers(reader, colors)
         tables = workbook_tables(reader, limits)
-        return cls(reader.wb, colors, cells, differential, shared, inks, limits, tables, **kwargs)
+        return cls(
+            reader.wb,
+            colors,
+            cells,
+            differential,
+            defaults,
+            shared,
+            inks,
+            limits,
+            tables,
+            **kwargs,
+        )
 
     def _style(self, value):
         if value is None:
@@ -238,6 +251,16 @@ class NativeMarkers:
                 return style.marker
         return None
 
+    @staticmethod
+    def _has_format(rule):
+        # A graphic carries its own formatting. Office 2010 can also
+        # supply a differential style directly, including a border alone.
+        prefix = _NS if rule.tag == _NS + "cfRule" else _X14
+        if prefix == _X14 and rule.find(_X14 + "dxf") is not None:
+            return True
+        kind = rule.get("type")
+        return kind in {"dataBar", "colorScale", "iconSet"} and rule.find(prefix + kind) is not None
+
     def _conditional_marker(self, item):
         # Inspect native standard and Office 2010 rules without evaluating any predicate.
         pending = None
@@ -248,6 +271,8 @@ class NativeMarkers:
                 if index is None:
                     return "invalid conditional style reference"
                 markers.append(self.differential_markers[index])
+            elif not self._has_format(rule):
+                markers.append(self.defaults.rule)
             for marker in markers:
                 if not marker:
                     continue
@@ -348,6 +373,10 @@ class SheetStyles:
 
     def __init__(self, markers):
         self.markers = markers
+        zero = markers.style_markers[0]
+        # A cell without a style can use built-in Normal even if the first
+        # cell style is explicitly General. Keep the two complete readings.
+        self.unstyled = tuple(dict.fromkeys((*zero, markers.defaults.cell)))
         self.cells = {}
         self.rich = {}
         self.budget = markers.limits.max_worksheet_cells
@@ -386,12 +415,11 @@ class SheetStyles:
         elif flag in {None, "0", "false"}:
             if column is not None:
                 return column
-            # A disabled or absent flag leaves zero in effect. Keep a
-            # saved row index as a second reading when no column applies.
-            first, other = zero, row
+            # A saved row index remains possible when no column applies.
+            first, other = self.unstyled, row
         else:
             # An unrecognized flag cannot establish either precedence.
-            first, other = row or zero, column or zero
+            first, other = row or zero, column or self.unstyled
         return first + other if other and other != first else first
 
     def cell(self, r, c, cell):
@@ -422,6 +450,8 @@ class SheetStyles:
     def _display(self, alternatives, key, runs, change=ConditionalStyle()):
         self._charge(len(runs) * len(alternatives))
         for style in alternatives:
+            if style.marker:
+                return style.marker
             if reason := display_marker(style, key, runs, change):
                 return reason
         return None
@@ -653,7 +683,7 @@ class OrderMarkers(NativeMarkers):
             if populated:
                 occupied.add(position)
                 marker = marker or styles.cell(number, column, cell)
-            style = cell.get("s", 0)
+            style = cell.get("s")
             marker = self._review_style(style) or marker or _hidden_zero(cell, hide_zeros)
             # An explicit reference to style zero also overrides the row.
             if "s" in cell.attrib:

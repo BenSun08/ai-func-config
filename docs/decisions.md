@@ -1,5 +1,22 @@
 # Implementation decisions
 
+## Earlier gate audit · Check the built-in style at the point of use — 2026-12-16
+
+Calc can display a saved 2 as 21 under a built-in format. A condition
+without a differential style can apply that format even when the
+cell has its own style. It can also use the default font on the original
+background. A check of the first cell style misses both cases.
+
+Resolve Normal using its built-in identifier. Check the alternatives
+at the affected value, including rich runs and hyperlink colors.
+Keep the direct, row and column readings distinct. A missing cell
+reference alone cannot apply an unused zero over another active
+style. Retain the restrictions on unresolved colors and conflicting
+effects. This policy can require a simpler source even if one viewer
+shows a readable field. Version the package policy separately from
+scalar identity. Use the ordinary full replacement and new approval
+path for a corrected order.
+
 ## Earlier gate audit · Bind recovery to the original reviewer and source — 2026-12-16
 
 Approval is attached to a decision and its evidence. A resumed run
