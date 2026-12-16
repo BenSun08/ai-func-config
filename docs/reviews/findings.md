@@ -1562,3 +1562,17 @@ on six input types. The expanded advice baseline was accepted at
 
 See [the local results](../progress.md#t152--count-planner-timeouts-in-the-denominator).
 Obtain independent acceptance before registration.
+
+### T15.2 · Rule conflict before the first witness at d7c090b
+
+The independent cumulative review of `862dde0..d7c090b` accepted
+IR11-01. Six focused tests passed. The reviewer checked the durable
+complete case and nine counterexamples. A separate development case
+confirmed a P2 defect and the review requested changes.
+
+| ID | Reproduction and consequence | Correction and regression |
+| --- | --- | --- |
+| IR12-01 P2 | `disposition.py:165–176` treated every blocker as an order issue. `search_evidence.py:146–161` compared only the code and target. After three visits to M41-r1, `planner.py:531–532` keeps a failure from `knowledge/rules.py:257–318`. Real evidence stopped publication, yet an order ID with zero references passed. | Reconstruct each visited conflict, including the scope, rule row, fact, failed checks and evidence. Only carry those failures when no witness was found. Test both identities, lost or added proof, visits before and after the rejection and written denominators. |
+
+See [the local checks](../progress.md#t152--preserve-rule-conflicts-on-timeout).
+Repeat independent review on the corrected evaluator.

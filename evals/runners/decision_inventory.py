@@ -1,8 +1,8 @@
 """Check the initial offline decision against the measured order and candidate ledger."""
 
-from evals.runners.records import _identifier, _indexed, equal, key, require
+from evals.runners.records import _indexed, equal, key, require
 from evals.runners.references import CATALOG, encode, read_json
-from evals.runners.search_evidence import reconcile_prefixes, triggered
+from evals.runners.search_evidence import reconcile_prefixes, rule_proof, triggered
 
 # Reviewed Mica v1 registry. All twenty layout-scoped aliases and five
 # fit policies are material even if a particular order does not use them.
@@ -189,13 +189,7 @@ def _active_rules(source, required):
         owner, target = action["parent"]["function_id"], action["function_id"]
         scope, ref = rule["scope"], rule["rule_revision_id"]
         assertion_ids = sorted(fact["assertion_ids"])
-        proof = sorted(
-            [
-                *assertion_ids,
-                rule["source_block_id"],
-                _identifier("RULE-FACT", scope, fact["fact_id"]),
-            ]
-        )
+        proof = rule_proof(rule, fact)
         edges.append(
             dict(
                 origin="RULE",

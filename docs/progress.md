@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR11-01 checked locally. Obtain independent approval, reconcile the application policies and recheck the integrated release before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR12-01 checked locally. Obtain independent approval, reconcile the application policies and recheck the integrated release before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -4170,6 +4170,97 @@ IR11-01 is locally FIXED_AND_VERIFIED.
 Repeat independent acceptance. Preserve the original release
 population and registration order. No model or evaluation of
 the validation or held-out population was used for these checks.
+
+### T15.2 · Preserve rule conflicts on timeout
+
+2026-12-16. See [independent review at d7c090b](reviews/findings.md#t152--rule-conflict-before-the-first-witness-at-d7c090b).
+On development M41-r1 the reviewer delayed the hybrid arm after
+its third visit by 30.05 s. The pipeline took 32.205 s and the
+process 35.135 s. It used 12 checks and no model. Row and function
+each found STORE.1 and DC.1 on the fourth visit. Hybrid had only
+rejected SEND.1 and DC.1. FOLLOW.1 required PULSE.1. All eight
+arms and 17 journal entries were present but the evaluator
+could not write the order score or summaries. Swapping the original
+eleven references and rule identity for an empty order issue was
+accepted. The reviewer independently recovered the exact proof.
+
+I reproduced the third-visit failure and simulated the planner
+deadline at each visited prefix on the original evaluator. These
+private scripts used only the development data. They wrapped the
+planner clock in a temporary capture process. The first saved the
+raw function audit and its pins before measurement, so I could
+grade the same bytes again. M38-r1 is blocked before search.
+The other 13 orders yielded 37 observations including timeouts
+before the first visit. Only M41-r1 at three visits raised
+`Wrong issue scope`.
+
+```sh
+cd $work/t15-ir12-old && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/ir12-prefixes.py
+cd "$work/t15-ir12"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_search_evidence.py -k 'only_conflicts_from_visited or failed_search_is_in_the_written'
+```
+
+Both the audit and publication tests failed there. One control
+passed in the 80.97 s run. The evaluator now checks the cause,
+scope, message and full evidence of each retained conflict against
+the visited choices. The tests also rekey altered evidence and
+exercise both the earlier prefix and the later witness. All three
+passed in 85.31 s, 42 deselected on each run. The eight-arm test
+checks persisted function 1/1, hybrid 0/1, the budget breach and
+the failed gate. All 37 original captures now reconcile.
+
+```sh
+cd $work/t15-ir12 && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/ir12-prefixes.py check
+cd $work/t15-ir12 && export PYTHONPATH="$PWD/src:$PWD"
+nice -n 10 $repo/.venv/bin/python -Bu $work/ir12-extra.py
+```
+
+The second script ran four complete development baselines in all
+eight arms. It substituted separate timeouts at the root boundary,
+the first visit, the penultimate visit and the final visit where
+distinct. I checked row, hybrid, fixed, both knowledge variants
+and matching function and audit clocks. All 77 cases reconciled
+with their other original arms and the affected reports stayed
+ineligible. The complete order's row and fixed runs had no visits
+to interrupt. The environment declined a lower CPU priority, so
+the process ran at its normal priority. These clock injections do
+not measure real latency.
+
+I compared all five code and test files with the tested copy.
+On the linked T15 branch I ran the following checks.
+
+```sh
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_search_evidence.py \
+  tests/acceptance/test_result_publication.py
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_experiment_size.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_knowledge_ablations.py \
+  tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_decision_inventory.py && uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+The 45 search and publication cases passed in 241.28 s.
+The 436 affected cases passed in 736.15 s. Ruff and formatting
+passed on 274 files. The artifact checks reproduced M1 and the
+offline M2 controls and checked all three recorded model arms.
+IR12-01 is FIXED_AND_VERIFIED locally.
+
+Repeat independent review and check the combined source policies
+before registration. No validation or held-out experiment or model
+call was used for this repair.
 
 ## Historical record through T07 implementation
 

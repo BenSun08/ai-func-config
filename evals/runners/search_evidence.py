@@ -8,8 +8,8 @@ are no resource claims, manual selections or rule exceptions in this study.
 from itertools import product
 
 from evals.runners.disposition import family_reasons
-from evals.runners.records import equal, require
-from evals.runners.references import encode
+from evals.runners.records import _identifier, equal, key, require
+from evals.runners.references import CATALOG, encode
 
 
 def triggered(source, choices, required):
@@ -40,6 +40,83 @@ def triggered(source, choices, required):
         yield rule, fact
 
 
+def rule_proof(rule, fact):
+    return sorted(
+        [
+            *fact["assertion_ids"],
+            rule["source_block_id"],
+            _identifier("RULE-FACT", rule["scope"], fact["fact_id"]),
+        ]
+    )
+
+
+def _failed_checks(source, checks):
+    """Use only witnessed failures. A revision omitted by retrieval has no proof."""
+    failed = {c["id"] for item in checks.values() for c in item["checks"] if c["proven_failure"]}
+    return {
+        a["config_revision_id"]: {
+            ref
+            for c in a["checks"]
+            if c["check_id"] in failed
+            for ref in (c["check_id"], *c["evidence_ids"])
+        }
+        for group in source["preparation"]["assessments"].values()
+        for a in group
+    }
+
+
+def _dependencies(source, chosen, roots, excluded, failures):
+    """Distinguish a rule's empty revision domain from an excluded root demand."""
+    demands = set(roots)
+    proof, allowed = {}, {}
+    for rule, fact in triggered(source, chosen, roots):
+        action = rule["action"]
+        child = action["function_id"]
+        demands.add(child)
+        proof.setdefault(child, set()).update(rule_proof(rule, fact))
+        options = allowed.setdefault(child, set(CATALOG[child]))
+        if action["allowed_configs"]:
+            options.intersection_update(action["allowed_configs"])
+
+    code = "DEPENDENCY_CONFLICT"
+    conflicts = []
+    order = source["order"]
+    scope = order["context"]["rule_scope"]
+    for owner, options in allowed.items():
+        if owner in chosen:
+            options.intersection_update([chosen[owner]])
+        if any(not failures.get(r) for r in options):
+            continue
+        refs = proof[owner].copy()
+        for revision in CATALOG[owner]:
+            refs.update(failures.get(revision, ()))
+        conflicts.append(
+            dict(
+                code=code,
+                scope=scope,
+                resolution_target=owner,
+                issue_id=key([code, scope, owner, sorted(refs)]),
+                evidence_ids=sorted(refs),
+                severity="BLOCKING",
+                message="Active hard constraints leave no compatible revision on this branch",
+            )
+        )
+    snapshot = order["order_snapshot_id"]
+    for owner in demands & excluded:
+        conflicts.append(
+            dict(
+                code=code,
+                scope=snapshot,
+                resolution_target=owner,
+                issue_id=_identifier(code, snapshot, owner, [owner]),
+                evidence_ids=[owner],
+                severity="BLOCKING",
+                message="A required function is explicitly excluded.",
+            )
+        )
+    return demands, conflicts
+
+
 def _prefixes(source, checks, roots, families):
     excluded = {
         r["function_id"]
@@ -48,26 +125,20 @@ def _prefixes(source, checks, roots, families):
     }
     # Include an empty option set once. An empty family stops only the
     # assignments on which that owner has actually become necessary.
-    prefixes = {}
+    prefixes, proofs = {}, {}
+    failures = _failed_checks(source, checks)
     options = [sorted(values) or [None] for values in families.values()]
     for group in product(*options):
         assignment = dict(zip(families, group, strict=True))
         path = ()
         while True:
             chosen = dict(path)
-            demands = set(roots)
-            conflicts = set()
-            for rule, _ in triggered(source, chosen, roots):
-                action = rule["action"]
-                child = action["function_id"]
-                demands.add(child)
-                if child in chosen and chosen[child] not in action["allowed_configs"]:
-                    conflicts.add(child)
-            conflicts.update(demands & excluded)
+            demands, conflicts = _dependencies(source, chosen, roots, excluded, failures)
             pending = demands - chosen.keys()
             empty = {f for f in pending if not families[f]}
             if conflicts:
-                prefixes[path] = {("DEPENDENCY_CONFLICT", f) for f in conflicts}
+                proofs[path] = conflicts
+                prefixes[path] = {(i["code"], i["resolution_target"]) for i in conflicts}
                 break
             if empty:
                 prefixes[path] = {
@@ -82,7 +153,7 @@ def _prefixes(source, checks, roots, families):
             prefixes[path] = None
             owner = min(pending, key=lambda f: (len(families[f]), f))
             path += ((owner, assignment[owner]),)
-    return prefixes
+    return prefixes, proofs
 
 
 def _preferences(path, checks):
@@ -107,10 +178,11 @@ def reconcile_prefixes(source, checks, roots, families):
     visits = search["nodes_visited"]
     # Preparation can prevent the search from starting. A completed
     # traversal of a partial fixed pool must still account for every visit.
-    tree = _prefixes(source, checks, roots, families) if visits else {}
+    tree, proofs = _prefixes(source, checks, roots, families) if visits else ({}, {})
     exhausted = search["budget_exhausted"]
     require(visits <= len(tree) and (exhausted or visits == len(tree)), "Unaccounted search node")
     rejected, findings, feasible = [], set(), {}
+    conflicts = {}
     # Lexicographic prefix order is depth-first, with ascending revisions
     # at the single branching owner of each node.
     for path in sorted(tree)[:visits]:
@@ -120,6 +192,7 @@ def reconcile_prefixes(source, checks, roots, families):
         if reasons:
             rejected.append(_rejection(path, reasons))
             findings.update(reasons)
+            conflicts.update((i["issue_id"], i) for i in proofs.get(path, []))
         else:
             feasible[path] = _preferences(path, checks)
     equal(plan["rejected_branches"], rejected, "Different rejection path or reason")
@@ -151,6 +224,11 @@ def reconcile_prefixes(source, checks, roots, families):
     }
     expected = set() if winners else findings
     for layer in (plan, source["report"]):
+        equal(
+            sorted([i for i in layer["issues"] if i["code"] == "DEPENDENCY_CONFLICT"], key=encode),
+            [] if winners else sorted(conflicts.values(), key=encode),
+            "Unsubstantiated dependency conflict",
+        )
         actual = {
             (i["code"], i["resolution_target"])
             for i in layer["issues"]

@@ -1205,6 +1205,15 @@ and empty references. The planner records
 and the validator records `Exhausted selection budget.` for that ID.
 The planner checks its deadline before the root visit. Zero visits
 are possible at that point. Count the result and fail the gate.
+A branch can leave a `DEPENDENCY_CONFLICT` in the plan and report
+when there is no feasible witness. Rebuild the set from the visited
+prefixes. For a rule with no compatible revision use the rule scope
+and the SHA-256 key over the canonical array of code, scope, owner
+and sorted distinct evidence IDs. Include the active rule rows, fact
+assertions and `RULE-FACT` IDs, plus every proven failing check on
+that owner and its evidence. An explicit exclusion conflicting with
+a demand uses the order snapshot, the order issue ID and that owner
+as evidence. Reject a substitution even if the code and target agree.
 
 Measured input, application, process and interpretation intervals are
 positive integer nanoseconds. The input, application and both sequential

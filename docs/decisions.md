@@ -33,6 +33,16 @@ stage. Preserve any visited prefix and witness. A selected
 revision is still ineligible when the budget ran out. Record
 the affected order, count the resource breach and fail the gate.
 
+## T15.2 · Keep the cause of a branch rejection — 2026-12-16
+
+A rejected alternative can be the last observation before expiry.
+Reconstruct its allowed revisions from the active reviewed rules,
+chosen revisions and proven check failures. A missing observation
+cannot remove a revision from a rule's domain. Keep the rule scope
+and the complete evidence for an empty domain. A conflict with a
+root exclusion has its own order identity. Neither issue survives
+as a branch failure when a feasible witness has been found.
+
 ## T15.2 · Column identity and durable grades — 2026-12-16
 
 Two columns can have identical scope text and different locations.

@@ -580,6 +580,13 @@ for the same selection issue. Verify all other issue fields exactly.
 Report `search_exhausted` even with a complete candidate inventory
 and a feasible witness. An exhausted search fails the resource gate.
 
+When a timeout follows a rejected leaf, compare the full set of
+dependency failures from the visited branches with both the plan
+and the report. Require the original scope, identity, message and
+proof. With a feasible witness retain the rejection history and
+omit those branch failures from the final blockers. In either case
+keep a measured timeout in the denominator and fail the resource gate.
+
 The optional advice arm uses a separate `attempt.jsonl`. It registers
 the deterministic input digests, software fingerprint and ordered names
 for both splits. Each response or error updates the compressed observations

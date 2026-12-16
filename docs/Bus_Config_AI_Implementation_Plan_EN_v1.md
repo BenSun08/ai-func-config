@@ -773,6 +773,9 @@ each study file before hashing. Check independent timeouts against the
 stages actually reached in ordinary and damaged observations.
 Verify that expiry before the first node and after a feasible leaf
 leaves the affected order in both summaries and fails the resource gate.
+Recheck the boundary between the first rejected revision and a later
+feasible witness. Preserve rule evidence in the first case and reject
+a substituted order issue or an unsupported conflict in either case.
 Test the first archive build with internally
 consistent summaries of contradictory records. Interrupt deterministic
 and optional advice runs independently. Retain completed observations

@@ -213,3 +213,103 @@ def test_advisory_replay_independently_checks_the_first_revision(draft):
     record["advisory_packet"] = key(packet)
     with pytest.raises(ValueError, match="candidate order"):
         _obligation(record)
+
+
+def test_only_conflicts_from_visited_paths_without_a_winner_reach_the_report(
+    development_bundle, tmp_path, monkeypatch
+):
+    from copy import deepcopy
+
+    from evals.runners.acquire import capture
+    from evals.runners.comparison import measure
+    from evals.runners.decision_inventory import verify_decision_inventory
+    from evals.runners.observations import inspect_audit
+    from evals.runners.references import scoring_references
+    from evals.runners.study import inputs, software
+    from tests.acceptance.test_native_clauses import _inject
+
+    name = "M41-r1"
+    pins = inputs("development", development_bundle, tmp_path, software("c" * 40))[name]
+    ref = scoring_references("development")[name]
+
+    def timeout(visits):
+        with monkeypatch.context() as fault:
+            _inject(
+                tmp_path,
+                fault,
+                f"""
+from busconfig.selection import planner
+ticks = iter([0.0] + [0.01] * {2 * visits - 1} + [30.01])
+planner.monotonic = lambda: next(ticks)
+""",
+            )
+            record = capture(development_bundle, name, "function", limit=pins["k"])
+        assert record["usage"]["nodes"] == visits and record["usage"]["search_exhausted"]
+        return record
+
+    record = timeout(3)
+    source = record["source"]
+    code = "DEPENDENCY_CONFLICT"
+    [conflict] = [i for i in source["plan"]["issues"] if i["code"] == code]
+    target = conflict["resolution_target"]
+    refs = conflict["evidence_ids"]
+    assert target == "F-LAMP" and len(refs) == 11 and conflict["scope"] == "mica"
+    assert conflict["issue_id"] == key([code, "mica", target, refs])
+    assert not measure(pins, record, "audit", ref)["correct"]
+    assert code in inspect_audit(record)[1]["codes"]
+
+    def altered(original, new):
+        wrong = deepcopy(original)
+        s = wrong["source"]
+        for layer in (s["plan"], s["decision"]["payload"], s["report"]):
+            layer["issues"] = [i for i in layer["issues"] if i["code"] != code]
+            if new:
+                layer["issues"].append(new)
+            layer["issues"].sort(key=lambda i: i["issue_id"])
+        wrong["targets"].pop(conflict["issue_id"], None)
+        if new:
+            wrong["targets"][new["issue_id"]] = [code, new["resolution_target"]]
+        wrong["observed"]["issues"] = [
+            dict(code=i["code"], target=i["resolution_target"], severity=i["severity"])
+            for i in s["report"]["issues"]
+        ]
+        inventory._reseal(wrong)
+        return wrong
+
+    snapshot = source["order"]["order_snapshot_id"]
+    for replacement in [
+        None,
+        dict(
+            conflict,
+            scope=snapshot,
+            evidence_ids=[],
+            issue_id=_identifier(code, snapshot, target, []),
+        ),
+        dict(conflict, issue_id=_identifier(code, "mica", target, refs)),
+        dict(conflict, resolution_target="F-TAG", issue_id=key([code, "mica", "F-TAG", refs])),
+        dict(conflict, message="Other conflict"),
+        *(
+            dict(conflict, evidence_ids=other, issue_id=key([code, "mica", target, other]))
+            for other in (
+                [],
+                refs[1:],
+                refs[:-1],
+                sorted([*refs, "F-TAG"]),
+                [x for x in refs if not x.startswith("CHECK-")],
+                [x for x in refs if not x.startswith("RULE-FACT-")],
+            )
+        ),
+    ]:
+        modified = altered(record, replacement)
+        with pytest.raises(ValueError, match="Unsubstantiated dependency conflict"):
+            verify_decision_inventory(modified)
+        with pytest.raises(ValueError):
+            verify_observations(modified)
+
+    # Before the failed branch, or with the STORE.1 witness, no final rule blocker.
+    for visits in (2, 4):
+        other = timeout(visits)
+        assert not measure(pins, other, "audit", ref)["correct"]
+        assert code not in inspect_audit(other)[1]["codes"]
+        with pytest.raises(ValueError, match="Unsubstantiated dependency conflict"):
+            verify_decision_inventory(altered(other, conflict))

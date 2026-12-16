@@ -135,7 +135,8 @@ order._Validation.candidates = omitted
         assert not (target / name).exists()
 
 
-def test_failed_search_is_in_the_written_denominator(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("case", "visits"), [("complete", 2), ("M41-r1", 3)])
+def test_failed_search_is_in_the_written_denominator(tmp_path, monkeypatch, case, visits):
     from evals.runners import acquire
     from evals.runners.references import digest
     from tests.acceptance.test_native_clauses import _inject
@@ -145,13 +146,13 @@ def test_failed_search_is_in_the_written_denominator(tmp_path, monkeypatch):
 
     def one_order(split):
         source = original(split)
-        return dict(source, orders={"complete": source["orders"]["complete"]})
+        return dict(source, orders={case: source["orders"][case]})
 
     monkeypatch.setattr(study, "frozen", one_order)
     monkeypatch.setattr(
         study,
         "scoring_references",
-        lambda split: {"complete": scoring_references(split)["complete"]},
+        lambda split: {case: scoring_references(split)[case]},
     )
 
     def run(folder, name, arm, **options):
@@ -161,9 +162,9 @@ def test_failed_search_is_in_the_written_denominator(tmp_path, monkeypatch):
             _inject(
                 tmp_path,
                 fault,
-                """
+                f"""
 from busconfig.selection import planner
-ticks = iter([0.0, 0.01, 0.02, 0.03, 30.01])
+ticks = iter([0.0] + [0.01] * {2 * visits - 1} + [30.01])
 planner.monotonic = lambda: next(ticks)
 """,
             )
@@ -172,16 +173,17 @@ planner.monotonic = lambda: next(ticks)
 
     out = tmp_path / "development"
     assert not study.execute("development", out, "d" * 40, runner=run)
-    saved = read_json(gzip.decompress((out / "complete.json.gz").read_bytes()))
+    saved = read_json(gzip.decompress((out / f"{case}.json.gz").read_bytes()))
     assert len(saved) == 8 and saved["hybrid"]["usage"]["search_exhausted"]
+    assert saved["hybrid"]["usage"]["nodes"] == visits
     ledger = read_json((out / "manifest.json").read_bytes())
-    assert not ledger["orders"]["complete"]["errors"] and ledger["gate"] is False
-    result = read_json((out / "complete.json").read_bytes())
+    assert not ledger["orders"][case]["errors"] and ledger["gate"] is False
+    result = read_json((out / f"{case}.json").read_bytes())
     assert not result["discovery"]["hybrid"]["correct"]
     summary = read_json((out / "summary.json").read_bytes())
     assert summary["gate"] is False and summary["orders"] == 1
     grades = summary["discovery"]
     assert grades["function"]["metrics"]["complete_order"] == [1, 1]
     assert grades["hybrid"]["metrics"]["complete_order"] == [0, 1]
-    assert "search_exhausted" in grades["hybrid"]["resources"]["breaches"]["complete"]
+    assert "search_exhausted" in grades["hybrid"]["resources"]["breaches"][case]
     assert "| hybrid | 0/1 |" in (out / "summary.md").read_text()

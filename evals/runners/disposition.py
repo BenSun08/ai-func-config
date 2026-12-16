@@ -164,14 +164,25 @@ def verify_disposition(receipt):
             equal(issues.get(ref), expected, "Source blocker lost or changed")
         for ref, i in issues.items():
             refs = sorted(set(i["evidence_ids"]))
+            # Rule failures retain the rule scope and canonical hash. The
+            # prefix ledger verifies their exact origin and all references.
+            scope = snapshot
+            if (
+                (layer is plan or layer is report)
+                and i["code"] == "DEPENDENCY_CONFLICT"
+                and i["scope"] == order["context"]["rule_scope"]
+            ):
+                scope = order["context"]["rule_scope"]
             equal(
                 [i["scope"], i["severity"], i["evidence_ids"]],
-                [snapshot, "BLOCKING", refs],
+                [scope, "BLOCKING", refs],
                 "Wrong issue scope",
             )
             equal(
                 ref,
-                _identifier(i["code"], snapshot, i["resolution_target"], refs),
+                _identifier(i["code"], snapshot, i["resolution_target"], refs)
+                if scope == snapshot
+                else key([i["code"], scope, i["resolution_target"], refs]),
                 "Wrong blocker identity",
             )
         equal(
