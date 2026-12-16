@@ -6,17 +6,30 @@
 <span class="status {{ value }}">{{ value|name }}</span>
 {%- endmacro %}
 
-{% macro issues(items, residual_targets=()) %}
+{% macro issues(items, source_links=none, page='') %}
 {% for issue in items %}
-<article class="issue">
+{% set origins=source_links.get(issue.issue_id, ()) if source_links else () %}
+<article class="issue"{% if origins %} id="issue-{{ issue.issue_id }}"{% endif %}>
   <div class="line">{{ mark(issue.severity) }} <code>{{ issue.code }}</code></div>
   <p>{{ issue|guidance }}</p>
-  {% if issue.resolution_target in residual_targets %}
-    <a href="#source-{{ issue.resolution_target|part }}">查看原始行</a>
-  {% endif %}
+  {% for target,blocks,clauses in origins %}
+    <div class="line">
+      <a href="{{ page }}#source-{{ target|part }}">查看原始行</a>
+      {% for block in blocks if block.locator.kind=='xlsx' %}
+        <small>{{ block.locator.sheet }} · {{ block.locator.cells|join(', ') }}
+          {% for clause in clauses if clause.source_span.block_id==block.block_id and clause.raw_text!=block.raw_text %}
+            {% set span=clause.source_span.text_span %}
+            第 {{ span.start+1 }}–{{ span.end }} 个字符
+          {% endfor %}
+        </small>
+      {% endfor %}
+    </div>
+  {% endfor %}
   <details><summary>定位与证据</summary>
     {% if issue|guidance != issue.message %}<p>{{ issue.message }}</p>{% endif %}
-    <dl class="meta"><dt>处理对象</dt><dd>{{ issue.resolution_target }}</dd>
+    <dl class="meta">
+    {% if origins %}<dt>问题编号</dt><dd>{{ issue.issue_id }}</dd>{% endif %}
+    <dt>处理对象</dt><dd>{{ issue.resolution_target }}</dd>
     <dt>适用范围</dt><dd>{{ issue.scope }}</dd>
     <dt>证据编号</dt><dd>{{ issue.evidence_ids|join(" · ") or '未提供' }}</dd></dl>
   </details>

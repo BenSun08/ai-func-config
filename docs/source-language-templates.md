@@ -245,7 +245,11 @@ original label and the contributing cells. Each row remains traceable
 when several rows have the same label. On the decision page follow
 **查看原始行** and expand **来源定位**. Compare the sheet and coordinates
 with the file revision. **原文范围与问题编号** separates multiple
-questions from the same cell. A historical connection or
+questions from the same cell. For missing baselines and descriptions
+use **查看原始行** on the decision or function page. Check the cell
+and character range beside the link, then expand **来源问题与引用范围**
+under **待核对的原始行**. The row can need correction even without
+a new demand. A historical connection or
 a future plan alone does not create a current requirement.
 
 ## Extended Mica workbooks

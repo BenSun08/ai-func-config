@@ -197,7 +197,7 @@ def decision_page(request: Request, rid: PublicId):
         decision=decision,
         inventory=p.inventory(decision),
         docs={doc.document_id: doc for doc in decision["documents"]},
-        residual_targets={r.clause_id for r in decision["residual_demands"]},
+        source_links=p.issue_sources(decision["residual_evidence"]),
         links=artifacts.evidence.plan.coverage_claims,
     )
 
@@ -213,5 +213,6 @@ def function_page(request: Request, rid: PublicId, fid: FunctionSegment):
         order=order,
         decision=decision,
         detail=detail,
+        source_links=p.issue_sources(decision["residual_evidence"]),
         **p.comparison(detail),
     )

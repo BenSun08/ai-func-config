@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W34 checked locally. Resolve M01–02, obtain cumulative and joint approval and verify the exact candidate before local integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | M01–02 checked locally. Recheck EG-01 and correct EG06-V13-01–03 before reader and joint review and verification of the exact candidate. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -3346,6 +3346,155 @@ Independent acceptance of the combined changes is still required.
 
 Next resolve M01 and M02 and repeat independent reviews before
 local integration. No evaluation split was acquired here.
+
+### EG-01 M01–M02 · Worker authority and row issues
+
+2026-12-16. The [review of d6463f2](reviews/findings.md#eg-01--checkpoint-authority-and-non-demand-rows-at-d6463f2)
+passed the original L01 and L02 paths but reproduced two problems.
+The original tests and my checks below use synthetic inputs,
+separate schemas in the project test database and local clients.
+
+#### Worker recovery
+
+I reproduced M01 on an isolated copy. Commands here and below
+span the failing and corrected versions.
+
+```sh
+cd "$work/eg01-m"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/eg01_independent.py::test_registry_change_after_checkpoint
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_source_context.py -k test_worker_cannot_replace
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_source_context.py \
+  tests/eg01_independent.py -k 'test_worker_cannot_replace or test_registry_change_after_checkpoint or test_full_refresh_signed_reviewer'
+```
+
+The independent probe failed in 34.88 s. After a change to the
+registered alias owner, a blocked draft displaced the approved
+decision. Five new cases failed in 129.36 s with nine deselected.
+Before ingestion, the old worker stopped with `INPUT_MISMATCH`.
+At three later checkpoints it replaced the current decision.
+After computation it accepted the attachment. Adding the registry
+hash to the existing worker version protected all five paths,
+including the write inside the publication transaction. Seven
+checks passed in 168.50 s with eleven deselected.
+
+#### Original rows and repeated references
+
+The M02 author used a separate copy of the same commit for the
+HTTP and Chromium checks. The private reviewer tests are in
+`tests/eg01_independent.py` in these copies only.
+
+```sh
+cd "$work/eg01-m2"
+export PYTHONPATH="$PWD/src:$PWD" TMPDIR="$PWD/checks" BUSCONFIG_UI_EVIDENCE_DIR="$PWD/checks/render"
+$p -B -m pytest -p no:cacheprovider --basetemp=checks/audit-red -q --tb=short tests/eg01_independent.py::test_residual_multiline_unreachable
+$p -B -m pytest -p no:cacheprovider --basetemp=checks/focused-red -q --tb=short tests/integration/test_row_issue_evidence.py \
+  tests/browser/test_row_issue_evidence_ui.py
+$p -B -m pytest -p no:cacheprovider --basetemp=checks/focus-green-1 -q --tb=short tests/integration/test_row_issue_evidence.py \
+  tests/browser/test_row_issue_evidence_ui.py
+$p -B -m pytest -p no:cacheprovider --basetemp=checks/span-red -q --tb=short tests/browser/test_row_issue_evidence_ui.py::test_repeated_baseline_spans_from_function_review
+$p -B -m pytest -p no:cacheprovider --basetemp=checks/span-green -q --tb=short tests/browser/test_row_issue_evidence_ui.py::test_repeated_baseline_spans_from_function_review
+$p -B -m pytest -p no:cacheprovider --basetemp=checks/focus-final -q --tb=short tests/integration/test_row_issue_evidence.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/eg01_independent.py::test_residual_multiline_unreachable tests/eg01_independent.py::test_residual_multiple_duplicate_clauses
+```
+
+The missing row probe failed in 39.96 s. The first four new
+cases failed in 77.87 s, then passed in 81.99 s. A separate
+function-page link check failed in 29.07 s and passed in 34.93 s.
+The final batch passed all seven checks in 159.61 s. A separate
+in-memory probe on intentionally inconsistent objects exposed a
+wrong join and an exception. The corrected view isolates a block
+with conflicting subjects and ignores references to absent blocks.
+This was a display check outside the accepted ledger contract.
+
+I reviewed the API, template and test diffs, verified the eight
+file hashes, and checked the desktop and narrow Chromium captures.
+The rows with the same name showed WATER-1 at under-seat and
+WATER-2 at ceiling, with the markup-like label shown literally.
+The function page displayed separate one-based ranges 3–11 and
+13–21 for repeated baseline references in E4. Links focused the
+original row. There were six located problems without a positive
+demand on the two out-of-catalog rows.
+
+#### Combined verification
+
+The private application copy included the seven W34 files plus
+both review changes. I first passed three HTML files explicitly
+to Ruff in error. I corrected the invocation to use the Python
+directories and parsed all 14 templates separately with Jinja.
+Lint, formatting across 290 Python files and the script syntax
+check passed.
+
+```sh
+cd "$work/eg01-m-review"
+export PYTHONPATH="$PWD/src:$PWD"
+unset TMPDIR BUSCONFIG_UI_EVIDENCE_DIR
+r="$repo/.venv/bin/ruff"
+$r check --no-cache src synthetic tests/{unit,integration,browser,acceptance} evals scripts
+$r format --check src synthetic tests/{unit,integration,browser,acceptance} evals scripts
+node --input-type=module --check < src/busconfig/ui/assets/app.js
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/eg01_independent.py -s
+$p -Bu $work/eg01-m-cross.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/unit/test_ui_values.py \
+  tests/unit/test_review_values.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_retired_review.py \
+  tests/integration/test_reader_upgrade.py \
+  tests/integration/test_legacy_context.py \
+  tests/integration/test_unassigned_rows.py \
+  tests/integration/test_function_labels.py \
+  tests/browser/test_reader_upgrade_ui.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/browser/test_review_eligibility.py \
+  tests/browser/test_review_flow.py \
+  tests/browser/test_typed_answers.py \
+  tests/browser/test_exclusion_trace.py \
+  tests/integration/test_worker_versions.py \
+  tests/integration/test_workflow_api.py \
+  tests/integration/test_workbook_policy.py \
+  tests/browser/test_recovery.py::test_no_packet_keeps_an_independent_evidence_scope
+```
+
+All six original reviewer probes passed in 115.20 s. They included
+a refreshed signature and a reopened download. The cross-process
+check kept the package and link versions fixed. A different
+reviewer on restart stopped the ASSESS and VALIDATE continuations
+with `VERSION_MISMATCH` and no new attempt or change to either
+pointer. The same reviewer resumed successfully. Original run and
+approval retries worked in all three cases. Both changed cases
+also completed after a full replacement.
+
+All 155 adjacent regression tests passed in 1,557.29 s. These
+included review eligibility and recovery in Chromium, revision
+handling on historical orders, worker compatibility and the
+PostgreSQL workflow API.
+
+I compared the ten reviewed files in the linked branch with the
+tested copy. I ran the following with the linked environment.
+
+```sh
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+node --input-type=module --check < src/busconfig/ui/assets/app.js
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_review_source_context.py \
+  tests/integration/test_row_issue_evidence.py \
+  tests/browser/test_review_source_context_ui.py \
+  tests/browser/test_row_issue_evidence_ui.py && uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+All 21 PostgreSQL and Chromium tests passed in 377.67 s. The
+artifact checker reproduced the native draft, paired cases and
+recorded model controls. Ruff, formatting on 298 files, JavaScript
+syntax and the whitespace check passed. M01 and M02 are
+FIXED_AND_VERIFIED locally.
+
+Seek independent EG-01 acceptance. The separate reader review has
+requested changes on `0ac772e` (EG06-V13-01 through EG06-V13-03).
+Verify the built-in style and conditional corrections, repeat the
+reader and joint reviews and check the exact integrated version
+before local integration or T15 registration.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

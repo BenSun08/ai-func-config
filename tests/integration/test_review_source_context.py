@@ -197,3 +197,63 @@ def test_multiline_residuals_share_their_original_cells_and_retain_spans(site, r
         assert set(record["issue_ids"]) == {
             i["issue_id"] for i in info["issues"] if i["resolution_target"] == clause["clause_id"]
         }
+
+
+@pytest.mark.parametrize(
+    "next_stage,signed,move",
+    [
+        ("INGEST", False, False),
+        ("ASSESS", True, True),
+        ("PLAN", False, True),
+        ("VALIDATE", True, False),
+        ("ATTACH", True, True),
+    ],
+)
+def test_worker_cannot_replace_review_evidence_after_registry_drift(
+    site, tmp_path, release, monkeypatch, next_stage, signed, move
+):
+    from busconfig.persistence.records import Conflict
+    from busconfig.workflow import jobs
+
+    docs = source_pair(tmp_path, explicit=True)
+    imported, _, info = run_sources(site, release, docs)
+    rid = info["decision_revision_id"]
+    receipt = approve_request(site, info) if signed else None
+    before = site.get("/orders/TRIAL")
+    assert before["working_revision_id"] == rid
+    version = jobs.execution_version()
+    command = dict(
+        expected_generation=1,
+        expected_decision_revision_id=rid,
+        knowledge_snapshot_id=release.snapshot_id,
+    )
+    path = "/orders/TRIAL/runs"
+    run = site.post(path, "again", command, 202)
+    endpoint = "/runs/" + run["run_id"]
+    for stage in ("INGEST", "ASSESS", "PLAN", "VALIDATE"):
+        assert site.get(endpoint)["stage"] == stage
+        if stage == next_stage:
+            break
+        if stage == "VALIDATE":
+            attempt = site.runner.claim()
+            output = site.runner.process(attempt)
+        else:
+            assert site.runner.run_once()
+
+    with changed_registry(monkeypatch, move=move):
+        if next_stage == "ATTACH":
+            with pytest.raises(Conflict, match="VERSION_MISMATCH"):
+                site.runner.finish(attempt, output)
+            site.runner.fail(attempt, "VERSION_MISMATCH")
+        result = site.drain(run["run_id"])
+        current = site.get("/orders/TRIAL")
+        assert current["working_revision_id"] == rid
+        assert current["current_approval"] == before["current_approval"]
+        assert result["status"] == "FAILED"
+        assert result["error_code"] == "VERSION_MISMATCH"
+        assert result["result_revision_id"] is None
+        assert jobs.execution_version() != version
+        assert site.get("/orders/TRIAL/imports/IN-1") == imported
+        if signed:
+            assert approve_request(site, info) == receipt
+    assert jobs.execution_version() == version

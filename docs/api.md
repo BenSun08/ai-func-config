@@ -42,6 +42,7 @@ The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
+the canonical SHA-256 of the reviewed Mica registry,
 workbook package policy and value parser (`xlsx-package-v13/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
@@ -531,6 +532,18 @@ findings addressed to that clause. Join the blocks by document ID
 to `documents` for the file and revision. Use the sheet and cells
 on the locator. Equal labels on different rows stay separate.
 Multiple questions about one cell share its original text.
+
+A row can also need review when `residual_demands` is empty.
+Each entry in `residual_evidence` includes a native `subject_id`
+(null for a block without one unambiguous subject) and an array
+of `source_issues`. Each item has `issue_id`, the cited `block_ids`
+on that row, and the original `clauses` cited directly. An empty
+inner `clauses` array means there is no clause citation, even
+when cells are cited. The row's own `clauses` array continues to
+describe only outstanding demands. Use the issue ID for the join.
+A baseline name can recur in more than one cell. In the source
+ledger spans start at zero and exclude the end. The screen displays
+one-based, inclusive character positions.
 
 `validation_outdated` compares the recorded validator with the running
 whole-order, candidate, behavior and connected trace versions. A change

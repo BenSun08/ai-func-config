@@ -152,6 +152,22 @@ The draft export retained all four original cells.
 See [the local correction](../progress.md#eg-01-l01l02--actions-and-unassigned-rows).
 Repeat independent review on the corrected branch.
 
+### EG-01 · Checkpoint authority and non-demand rows at d6463f2
+
+The `a8ca331..d6463f2` reviewer verified L01 and L02 on eleven
+HTTP and Chromium checks. Full replacement, old approval replay,
+new signature and download also worked. The reviewer isolated two
+further problems in ten additional synthetic checks. Overall 18
+passed and three failed. Verdict CHANGES_REQUESTED.
+
+| Confirmed ID | Evidence and impact | Required correction and verification |
+| --- | --- | --- |
+| M01 P2 | `workflow/jobs.py:25–46,215,278` omitted the registry. After INGEST or PLAN, changing the owner or reviewer left the version unchanged. `workflow/stages.py:219–229,288–323` reused the old order. `runner.py:113–128` replaced an approved decision with an unreviewable draft. Original approval replay still worked. | Pin the registry digest. Exercise each checkpoint, active attachment, retry, unchanged continuation and replacement. Keep both pointers on failure. |
+| M02 P2 | `domain/order_demands.py:290–303,336–345` correctly kept a baseline reference separate from a demand. `api/views.py:45–82` and `ui/templates/decision.html:23–37` could not locate six blocking issues on two unknown rows when there was no residual demand. | Resolve row and span citations by issue ID. Exercise identical baselines, absent descriptions, repeated clauses, working and historical scopes, keyboard links and desktop and narrow screens. |
+
+See [the corrections](../progress.md#eg-01-m01m02--worker-authority-and-row-issues).
+Repeat independent review on the combined changes.
+
 ### EG-01 · Extended native profiles
 
 Independent review of `a8ca331..8935b72` requested changes. The reviewer

@@ -153,6 +153,10 @@ See [database setup](database.md) for stopping the local database.
   If the decision says the alias or applicability policy changed,
   use the complete replacement procedure below. A prior approval
   remains readable. Review edits require the current interpretation.
+  If an earlier run stops with `VERSION_MISMATCH`, inspect its stage
+  and the current decision first. A new alias reviewer or ownership
+  rule can invalidate a run even after planning. The existing approval
+  remains attached until an actual update.
   If a partial update returns `UNSUPPORTED_ORDER_CONTEXT`, check the
   reader and reviewed aliases. To accept a new interpretation, open
   **更新订单工作簿**. Select every order workbook, including the original

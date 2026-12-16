@@ -996,6 +996,11 @@ Compare the recorded interpretation and reviewed registry before
 enabling a new review or acting on it. Even without a catalog owner,
 let the reviewer follow each unresolved clause to its own original
 row, label and contributing cells.
+Pin the alias registry for each worker attempt. A change during
+a run must leave the working pointer and any approval untouched.
+A missing baseline or description can also need row evidence
+without creating a demand. Link each such issue to its actual
+citations, including repeated references.
 New web approvals and final worker publication verify the retained
 order bytes and native workbook type. Unfinished runs require the same
 package and value reader versions, including after ingestion. The

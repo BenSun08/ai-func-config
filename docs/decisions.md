@@ -1,5 +1,18 @@
 # Implementation decisions
 
+## Earlier gate audit · Bind recovery to the original reviewer and source — 2026-12-16
+
+Approval is attached to a decision and its evidence. A resumed run
+can cross an upgrade even with unchanged workbook and link versions.
+Bind the registry to the existing execution check so that a change
+also rolls back an in-flight publication. The operator must import a
+fresh interpretation before continuing under the new authority.
+
+A missing baseline identifies a source problem without necessarily
+asking for a function. Group its citations by original subject and
+carry issue IDs separately from the unresolved demand inventory.
+This keeps two identical references independently navigable.
+
 ## Earlier gate audit · Verify the actual default and named background — 2026-12-16
 
 An absent row index can select style zero. A saved row index can

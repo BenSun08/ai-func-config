@@ -23,17 +23,20 @@
 {% if d.issues or d.residual_demands or d.clarifications %}
 <section class="panel">
   <h2>待处理问题与提示</h2>
-  {{ issues(d.issues, residual_targets) }}
-  {% if d.residual_demands %}
-    <h3>未覆盖的原始需求</h3>
+  {{ issues(d.issues, source_links) }}
+  {% if d.residual_evidence %}
+    <h3>待核对的原始行</h3>
     {% for row in d.residual_evidence %}
       <article class="residual item">
-        {% for entry in row.clauses %}<span id="source-{{ entry.clause.clause_id }}"></span>{% endfor %}
+        {% for entry in row.clauses %}<span tabindex="-1" id="source-{{ entry.clause.clause_id }}"></span>{% endfor %}
+        {% set doc=docs[row.blocks[0].document_id] %}
+        <p tabindex="-1" id="source-{{ row.blocks[0].block_id }}">{{ doc.role }} · {{ doc.original_path }} · {{ doc.business_revision }}</p>
         {% for block in row.blocks %}{{ excerpt(block,docs) }}{% endfor %}
-        {{ raw("原文范围与问题编号",row.clauses) }}
+        {% if row.clauses %}{{ raw("原文范围与问题编号",row.clauses) }}{% endif %}
+        {% if row.source_issues %}{{ raw("来源问题与引用范围",row.source_issues) }}{% endif %}
       </article>
     {% endfor %}
-    {{ raw("未覆盖需求记录",d.residual_demands) }}
+    {% if d.residual_demands %}{{ raw("未覆盖需求记录",d.residual_demands) }}{% endif %}
   {% endif %}
   {% for ask in d.clarifications %}<p>{{ ask.question }} · {{ ask.target }}</p>{% endfor %}
 </section>

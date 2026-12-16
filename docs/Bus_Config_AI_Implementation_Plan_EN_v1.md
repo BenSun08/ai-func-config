@@ -507,6 +507,10 @@ Change the reviewed alias and its owner without a version bump.
 Verify the decision screen, attempted edits and approval replay.
 Locate unmapped and unknown rows before signing, including a
 blank label, repeated names and multiple clauses in a single cell.
+Repeat the registry change after each durable stage and at final
+attachment. Check prior approvals and command retries. Locate
+a baseline-only row with no demand, including several references
+to the same revision across rows or inside a single cell.
 Reproduce catalog assignment after an unbound upload. Run the affected
 regressions and obtain independent review before local integration.
 

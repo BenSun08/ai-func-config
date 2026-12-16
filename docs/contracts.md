@@ -1242,8 +1242,19 @@ Expose unresolved clauses as `residual_evidence` grouped by native
 subject, falling back to the source block when there is no subject.
 Keep clause spans and related issue IDs. Include the original label
 and current supporting cells even when there is no catalog match.
+Keep each additional row issue in `source_issues` with its issue ID,
+cited block IDs and any explicitly cited clauses. Resolve the actual
+row from those references and the source assertions. A row issue
+does not imply a residual demand. A conflict in the subject of one
+block leaves that block separate. Keep the original statement scopes.
 The server rechecks at submission. A committed receipt can be recovered
 without access to the source filesystem.
+
+The run version includes the canonical hash of the reviewed Mica
+registry, including authority and completeness policies. Compare it
+at claim and during lease verification, including the final write.
+Return `VERSION_MISMATCH` on drift even if workbook and link versions
+agree. Preserve the prior decision, signature and completed receipts.
 
 The worker opens `PostgresRepository.publishing(...)` for the final
 decision, proof, report, pointer and audit entry. Failure of any later
