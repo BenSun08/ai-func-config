@@ -61,6 +61,9 @@ A rule revision and a function may both be called F-LAMP. Look
 at `entry_kind` and the workbook key. The RULE row points to its
 own RULE_SOURCE row. A signed exclusion may cite both the FUNCTION
 and the RULE. Count the links even when the two original IDs match.
+In `workbook-v5`, the same applies to the rule and a condition's
+ASSERTION or RULE_FACT. For example, ten original IDs can yield
+eleven keys. Follow each key to see which role it plays.
 For a missing condition, the resolution target can also be a
 rule revision. Follow its RULE_SOURCE key. The functions shown
 come from the rule effect. For example, an unresolved socket
@@ -106,7 +109,7 @@ When the planner and validator describe the same finding differently,
 read the two lines marked `DECISION` and `VALIDATION`. A search limit
 counts once and leaves the draft unresolved.
 
-In `workbook-v4`, 已拒绝的搜索分支 identifies a failure under a
+Since `workbook-v4`, 已拒绝的搜索分支 identifies a failure under a
 discarded choice. Its original message follows. For example, a
 lamp may be required independently. Only an ink tag would impose
 the extra DC driver restriction. The note can identify INK.2
@@ -116,6 +119,8 @@ the same text in `missing_conflicts`. Use the issue ID, severity
 and links to review all evidence. Only an approval grants authority.
 
 For older copies inspect Match Evidence for rejected branches.
+In `workbook-v4`, a rule and one of its conditions may share
+an ID but have just the rule link. Request a new file if needed.
 `workbook-v3` accepted either the rule ID or its source row as
 a match. Recheck the row before relying on an old explanation.
 `workbook-v2` could name parents from literal guard IDs and left

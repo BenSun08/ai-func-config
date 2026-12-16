@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## Earlier gate audit · Cite a rule separately from its operands — 2026-12-16
+
+EG-01 RK01–03. The immutable issue stores a set of business IDs.
+Looking up a rule by name alone loses its operand in one direction
+and adds an unrelated row in the other. The saved order conflict
+identifies the required function, the negative evidence and the
+source of each active rule. A projected condition fact and all
+its supporting assertions occur together. Use these records to
+recover the separate links in review and workbook v5. Keep
+questions and empty configuration domains distinct. No model or
+planner rerun is needed.
+
+Leave the 1.0 receipt unchanged. The v4 writer already separated
+rules from other entries. A file that needs both keys cannot
+have come from v1 through v3. Stop testing those older writers
+for that revision so that a rejected mutation retains its
+diagnostic. Preserve earlier projections for genuine receipts.
+
 ## Earlier gate audit · Synthetic source identity — 2026-12-16
 
 M0-02–04. A digest establishes which bytes the author chose.

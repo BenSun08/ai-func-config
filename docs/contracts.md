@@ -1603,7 +1603,7 @@ attached report can relabel the evidence. An unknown verifier fails
 closed. A partial draft with no complete joint selection requires no
 successful joint trace.
 
-New jobs pin `workbook-v4`. In Open Issues, Configuration Results
+New jobs pin `workbook-v5`. In Open Issues, Configuration Results
 and both review pages, preserve the decision, validation, severity,
 references and original messages. When the search found no feasible
 witness, identify a dependency failure from a rejected branch only
@@ -1631,6 +1631,15 @@ signed exclusion. Open Issues counts the distinct workbook
 keys in `link_count`. Repeated entries of the same identity and
 kind still fail export.
 
+In an order-level dependency conflict, match the saved issue ID
+and the cited rule source and target. For an active rule with a
+condition, recover a projected fact and its assertions only
+when the path belongs to that condition and the issue cites
+the whole group. Each such record has a link even if its ID
+also identifies the rule. Both review and export ignore a
+same-name row outside the evidence. An empty configuration
+domain can cite a rule's source without citing the rule ID.
+
 When an unknown condition cites its original rule row, use
 its revision as the resolution target and the effect for the
 function and configuration columns. An applicability question
@@ -1639,7 +1648,10 @@ Treat a missing rule context as an order-wide question.
 
 A receipt binds the file digest without a separate format field.
 For verification only, reproduce earlier copies at their original
-format. `workbook-v3` recognized either a rule ID or its source
+format. `workbook-v4` used the original negative evidence alone
+to identify a second role. Its link count may omit a supporting
+assertion or fact. When both roles need separate index keys, v4
+is the oldest possible writer. `workbook-v3` recognized either a rule ID or its source
 block and used one index for both roles. A collision could prevent
 export. `workbook-v2` used only rule identifiers and left a
 required target's message unchanged. `workbook-v1` had no added

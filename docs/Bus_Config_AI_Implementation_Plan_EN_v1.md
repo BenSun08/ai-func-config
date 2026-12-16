@@ -537,6 +537,12 @@ active dependency, two mutually exclusive failures and a signed
 order with an inactive rule. Verify queued and standalone output. For
 P05 leave a condition unknown. Confirm the same affected family
 for rule revisions F-CALL, WAX.1 and LIGHT.1.
+
+For EG-01 RK01–03 use the ID of a supporting assertion or fact as
+a rule name. Require both links from the same conflict. Then use
+an unrelated assertion or block. Check its absence in the browser,
+API and workbook. Replay v4 files and confirm that changed files
+still report the appropriate selection or content error.
 Keep historical knowledge releases immutable. Explain the check
 needed before using an older release in a new order.
 Exercise v1 and mixed description

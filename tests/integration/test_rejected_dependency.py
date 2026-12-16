@@ -63,7 +63,7 @@ def test_draft_keeps_conditional_failure_separate_from_final_demand(
     )
     targets = [r for r in results if r["function_id"] == "F-LAMP"]
     assert len(targets) == 2 and all(row["message"] in r["missing_conflicts"] for r in targets)
-    assert any(m["key"] == "workbook_version" and m["value"] == "workbook-v4" for m in manifest)
+    assert any(m["key"] == "workbook_version" and m["value"] == "workbook-v5" for m in manifest)
     assert problem in repo.report(rid).issues
 
 
@@ -118,7 +118,7 @@ def test_guard_source_explains_rejected_revision_even_for_required_child(
     assert len(children) == 2 and all(row["message"] in r["missing_conflicts"] for r in children)
 
 
-@pytest.mark.parametrize("version", ["workbook-v1", "workbook-v2", "workbook-v3"])
+@pytest.mark.parametrize("version", ["workbook-v1", "workbook-v2", "workbook-v3", "workbook-v4"])
 def test_original_draft_reopens_at_its_own_size_limit(
     site, tmp_path, native_bundle, monkeypatch, version
 ):
@@ -137,7 +137,7 @@ def test_original_draft_reopens_at_its_own_size_limit(
     snapshot = resolve(repo, decision, report, "DRAFT", "CURRENT")
     prior = Projection(snapshot, version=version).build()
     [row] = [i for i in prior.issues if i["issue_id"] == problem.issue_id]
-    if version == "workbook-v3":
+    if version in {"workbook-v3", "workbook-v4"}:
         assert "（INK.2）" in row["message"] and problem.message in row["message"]
     else:
         assert row["message"] == problem.message

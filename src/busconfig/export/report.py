@@ -83,9 +83,7 @@ class Projection:
             raise Conflict("VERSION_MISMATCH")
         self.version = version
         self.snapshot = snapshot
-        self.ev = Evidence(
-            snapshot, typed_rules=version not in {"workbook-v1", "workbook-v2", "workbook-v3"}
-        )
+        self.ev = Evidence(snapshot, version=version)
         self.data = snapshot.artifacts
         self.payload = self.data.decision.payload
         self.plan = self.ev.plan

@@ -19,6 +19,7 @@ from busconfig.review.clarifications import (
     correctable_facts,
     fact_corrections_blocked,
 )
+from busconfig.review.issue_references import IssueReferences
 from busconfig.validation import order as validator
 from busconfig.validation.candidate import may_verify
 from busconfig.workflow.stages import check_originals
@@ -42,17 +43,19 @@ def _source_problem(store, documents):
     return None
 
 
-def _issue_rows(order, issues, targets, row_keys):
+def _issue_rows(order, issues, targets, row_keys, rules):
     """Resolve citations from every decision stage against this revision alone."""
     clauses = {c.clause_id: c for c in order.clauses}
     assertions = {a.assertion_id: a.source_block_ids for a in order.assertions}
     questions, findings = defaultdict(list), defaultdict(list)
     cited = set()
+    citations = IssueReferences(order, rules)
     for issue in issues:
+        evidence = [ref for ref in citations.resolve(issue) if isinstance(ref, str)]
         target = issue.resolution_target
-        if target in targets and target in issue.evidence_ids:
+        if target in targets and target in evidence:
             questions[target].append(issue.issue_id)
-            cited.update(issue.evidence_ids)
+            cited.update(evidence)
             # The demand and its independent replay already link to the
             # exact clause. Neither adds another source finding on the row.
             if issue.code in {targets[target], "RESIDUAL_DEMAND"}:
@@ -60,7 +63,7 @@ def _issue_rows(order, issues, targets, row_keys):
         # A subject, configuration or baseline name alone cannot identify
         # a native row. Only a directly cited clause specifies a span.
         blocks, spans = defaultdict(set), defaultdict(list)
-        for ref in dict.fromkeys(issue.evidence_ids):
+        for ref in dict.fromkeys(evidence):
             if clause := clauses.get(ref):
                 block_id = clause.source_span.block_id
                 spans[row_keys[block_id]].append(clause)
@@ -81,7 +84,7 @@ def _issue_rows(order, issues, targets, row_keys):
     return questions, findings, cited
 
 
-def _residual_evidence(order, issues):
+def _residual_evidence(order, issues, rules=()):
     """Share native row context without turning source issues into demands."""
     targets = {r.clause_id: r.code for r in order.residual_demands}
     if not targets and not issues:
@@ -113,7 +116,7 @@ def _residual_evidence(order, issues):
     # A direct citation can refer to a block with no projected clauses.
     for ref in blocks:
         row_keys.setdefault(ref, ref)
-    questions, findings, cited = _issue_rows(order, issues, targets, row_keys)
+    questions, findings, cited = _issue_rows(order, issues, targets, row_keys, rules)
     residuals = defaultdict(list)
     for clause in order.clauses:
         if clause.clause_id in targets:
@@ -191,7 +194,9 @@ def decision_summary(a, store):
         created_at=a.event.occurred_at.isoformat(),
         issues=tuple(issues.values()),
         residual_demands=linked.residual_demands,
-        residual_evidence=_residual_evidence(linked, issues.values()),
+        residual_evidence=_residual_evidence(
+            linked, issues.values(), a.knowledge.contents.rules.rules
+        ),
         documents=a.source.documents,
         clarifications=linked.clarifications,
         review=linked.context.review,

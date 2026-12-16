@@ -98,16 +98,22 @@ def verify_workbook(
     # The original receipt binds the bytes, but has no format field. Never
     # trust a version supplied by the file. Match an exact canonical package.
     for version in READ_VERSIONS:
-        projection = Projection(snapshot, version=version).build()
+        view = Projection(snapshot, version=version)
+        projection = view.build()
+        # v1–3 used one key per spelling. No such writer could have
+        # issued this revision if v4 needed both roles for an ID.
+        last = version == READ_VERSIONS[-1] or (
+            version == "workbook-v4" and bool(view.ev.rules.keys() & view.ev.keys.keys())
+        )
         try:
             matrices = physical(projection)
             expected = package(projection, matrices)
         except Conflict as exc:
             # Extra display context can put a new projection over its size
             # budget even when the original file was within the same limit.
-            if version != READ_VERSIONS[-1] and str(exc) == "WORKBOOK_LIMIT":
+            if not last and str(exc) == "WORKBOOK_LIMIT":
                 continue
             raise
-        if data == expected:
+        if data == expected or last:
             break
     return reopen(data, expected, projection, matrices)

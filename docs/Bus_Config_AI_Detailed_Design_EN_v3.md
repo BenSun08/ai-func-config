@@ -1153,7 +1153,10 @@ both facts, retaining the source of the condition. A rule revision
 can have the same spelling as a function or other record. Attribute
 the condition by its cited source block and the saved choice. Retain
 the original identifiers and give each cited role its own local
-workbook key, including when two roles share one saved string. For an
+workbook key, including when two roles share one saved string.
+For an activated demand, match its source and target. Keep the
+fact and assertions that supplied each cited condition. An
+unrelated record with the rule's name contributes no evidence. For an
 unresolved hard rule, retain the rule as the question's target
 and identify the functions affected by its declared effect.
 

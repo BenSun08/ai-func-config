@@ -91,3 +91,20 @@ def test_a_function_id_cannot_imply_an_unrelated_guard(site, tab, tmp_path, nati
             assert rule.source_block_id in card.inner_text()
             other = "INK.2" if parent == "WAX.1" else "WAX.1"
             assert branches[other][1].source_block_id not in card.inner_text()
+
+
+def test_a_rule_named_like_an_unrelated_assertion_does_not_link_that_row(
+    site, tab, tmp_path, native_bundle, release
+):
+    from tests.integration.test_condition_citations import lamp_conflict
+
+    decision, issue, _ = lamp_conflict(site, tmp_path, native_bundle, release, "other")
+    login(tab, site)
+    path = "/app/decisions/" + decision["decision_revision_id"]
+    for suffix in ("", "/functions/F-LAMP", "/functions/F-TAG"):
+        tab.goto(site.url + path + suffix)
+        card = tab.locator(f'[id="issue-{issue.issue_id}"]')
+        expect(card).to_be_visible()
+        origin = card.locator(".line").filter(has_text="logic · B4")
+        expect(link(origin, "查看原始行")).to_have_count(1)
+        assert "trim · B6" not in card.inner_text()

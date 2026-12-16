@@ -5,6 +5,49 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## EG-01 · Condition citations at a8bd753
+
+**CHANGES_REQUESTED** for T13–14. A fresh reviewer compared
+a73cd7b with a8bd753. P03–05 passed. The two rejected parents
+remained separate with a common lamp target. Unknown applicability
+and a rule question could both name F-CALL. A paired exclusion
+identified both owners. The reviewer also checked a same-name
+composition, signed and pending exclusions, nine database and HTTP
+cases, and two Chrome cases on loopback after a sandbox launch
+failure. Original projections from 8daaf89, 0d310e3 and 40ef44c
+and the candidate yielded four signed files. All replayed after
+supersession, with 13 configuration rows and 354 evidence rows
+each. Drafts had 343 evidence rows and seven issues. Older queue
+and lease checks passed. These checks used the earlier projection
+modules with the test service. They did not run four complete
+historical deployments.
+
+- **RK01 · P2 confirmed**. In `export/evidence.py:122–145`,
+  `knowledge/rules.py:251–253` and `validation/constraints.py:197–213`,
+  a socket rule named after its own supporting assertion or
+  projected rule fact had one raw ID serving both purposes. E-313
+  survived but E-099 or E-315 did not appear in the issue links.
+  Ten raw IDs need eleven links here.
+- **RK02 · P3 confirmed**. In `export/workbook.py:100–113` and
+  `export/evidence.py:101–106`, the indicator rule named F-LAMP
+  allowed a valid WAX.1 file. Duplicating its selected row and
+  updating the file digest produced DUPLICATE_EVIDENCE when
+  checking the older format. The rejection should identify
+  multiple selections. An unrelated edit also lost its diagnostic.
+- **RK03 · P2 confirmed**. In `api/views.py:45–79,170–194`, a
+  rule named for another assertion or source block linked
+  trim!B6 in the API and browser alongside logic!B4. That claim
+  was unrelated. Signing remained blocked and direct and queued
+  draft bytes matched.
+
+The reviewer reproduced RK01 and RK02 with three failed controls
+and six passes, then RK03 and the missing link through HTTP and
+the browser. No evidence of changed business decisions. Resolve
+roles from the recorded conflict and its condition, test both
+directions of the collision, and stop legacy verification at the
+oldest possible writer. Recheck with the real queue and earlier
+receipts. See the [repair record](../progress.md#eg-01-rk0103--condition-citations).
+
 ## M0 · Independent foundation recheck at 40ef44c
 
 **CHANGES_REQUESTED** for T01, T02 and M0 on

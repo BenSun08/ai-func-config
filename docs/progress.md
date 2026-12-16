@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Repairs through W51 and P05. Complete the foundation and joint reviews. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | Identity, input isolation, pair membership and native positions checked locally. Await independent verification. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | P01–05 and RK01–03 repaired locally. Fix RK04, W52–55, then review. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | M0-01, 03 and 04 verified. Repair M0-02R1, R2 and the sparse sheet risk. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -6056,6 +6056,104 @@ The CLI comparison found no change to the 29 native files.
 Lint, formatting, the M1 and M2 artifacts and Git diff checks passed.
 Next, ask for independent M0 and cross-feature reviews before
 local integration. The validation and test orders remain unused.
+
+### EG-01 RK01–03 · Condition citations
+
+2026-12-16. The [independent review](reviews/findings.md#eg-01--condition-citations-at-a8bd753)
+confirmed the earlier fixes and found separate collisions involving
+a rule, its operands and unrelated order records. I replayed its
+probes on a private archive of 9ae0dd3. The two real operand
+cases failed in 32.75 s. One test for duplicate selection failed
+and its control passed in 53.66 s. Three HTTP and Chromium
+checks failed in 105.49 s.
+
+```sh
+cd $work/eg01-typed-conditions
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/key_controls.py::test_active_rule_named_after_triggering_evidence -s
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/key_controls.py::test_duplicate_selection_must_report_cardinality_first -s
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/key_http.py tests/browser/key_context.py -s
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_condition_citations.py tests/browser/test_rejected_dependency_ui.py::test_a_rule_named_like_an_unrelated_assertion_does_not_link_that_row
+```
+
+The new regression group initially had eight failures in
+172.35 s. The browser test had the wrong locator for the row
+caption. I corrected the locator to target its containing line
+and reproduced the unwanted trim!B6 link in 34.88 s. A shared
+resolver now identifies an active demand by the saved order
+conflict, rule source and effect. It preserves the projected
+fact and its supporting assertions separately from the rule.
+Both review and the v5 writer use those roles. I retained the
+v4 interpretation for reads. For changed files the verification
+loop stops at the oldest possible projection for the revision.
+
+I transferred the regression tests to a separate archive of
+8c67060, then exercised both the repository tests and the reviewer's
+private probes with a real local database and browser.
+
+```sh
+cd $work/eg01-rule-evidence-v5
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_condition_citations.py tests/browser/test_rejected_dependency_ui.py::test_a_rule_named_like_an_unrelated_assertion_does_not_link_that_row
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/key_controls.py tests/integration/key_http.py tests/browser/key_context.py -s
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/key_signed_history.py tests/integration/guard_versions.py -s
+```
+
+Eight tests passed in 120.70 s, then 12 in 239.90 s. The links
+now include E-099 or E-315 alongside E-313. The unrelated source
+was absent, the approval stayed blocked and direct and queued
+copies matched. Both edits to a signed-selection candidate
+retained their own rejection diagnostics.
+
+Nine compatibility cases passed in 767.54 s. The test used the
+original report, evidence and branch modules where applicable,
+and pinned each earlier queue version. With one superseded
+approval the five original downloads verified at 13 results,
+354 evidence rows and zero issues. For each of v1 through v4,
+the expired and queued instructions were refused while READY
+copies survived. The separate capped drafts had 13 results,
+337 evidence rows and seven issues. A new request used v5.
+
+I compared all nine application and test files by SHA-256
+in the linked fix checkout before running the affected suite.
+
+```sh
+set -eo pipefail
+test ! -e $work/eg01-v5-tables && test ! -L $work/eg01-v5-tables || exit 1
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest --basetemp=$work/eg01-v5-tables -q --tb=short tests/unit/test_export_text.py \
+  tests/integration/test_declared_export.py \
+  tests/integration/test_export_limits.py \
+  tests/integration/test_workbook_integrity.py \
+  tests/integration/test_workbook_explanations.py \
+  tests/integration/test_workbook_export.py \
+  tests/integration/test_workbook_proof.py \
+  tests/integration/test_export_versions.py \
+  tests/integration/test_export_api.py \
+  tests/integration/test_export_worker.py \
+  tests/browser/test_export_flow.py \
+  tests/browser/test_rejected_dependency_ui.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/integration/test_condition_citations.py \
+  tests/integration/test_row_issue_evidence.py \
+  tests/integration/test_rule_references.py \
+  tests/integration/test_rejected_dependency.py \
+  tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'RK01 through RK03 export and branch regression completed'
+```
+
+The branch passed all 141 in 2275.01 s. Ruff, formatting,
+whitespace and reproduction of the native draft and the three
+model records also passed. My additional probe then found a
+separate inventory problem. A rule named after an unused fact
+can add a RULE_FACT even when its issue correctly cites only
+the rule. Keep RK04 open. Next, integrate the linked-cell and
+M0 corrections on this branch and fix the inventory before the
+independent export review. No integration to main or measurement.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 
