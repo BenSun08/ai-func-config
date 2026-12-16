@@ -185,6 +185,19 @@ CHANGES_REQUESTED.
 See [the correction and real browser checks](../progress.md#eg-01-n01--locate-validation-evidence).
 Repeat independent review on the combined changes.
 
+### EG-01 · Diagnostic search before allocation
+
+**Q01 · P2 · Confirmed during development preflight.** In
+`selection/planner.py:481–504` at `c931f41`, fixed-pool search
+could visit the root and add coverage issues after a conflicting
+negative prevented composition allocation. The same row trace
+stopped normally in the application. Approval remained blocked.
+The observation check rejected the extra visit. Require the actual
+allocation result to be clear before exploring any pool. Test both
+source layouts and preserve search for omissions alone.
+The [ledger](../progress.md#eg-01-q01--fixed-pool-allocation)
+records the reproducer. Independent review is pending.
+
 ### EG-01 · Further citation checks at a23f44b
 
 The EG-01 reviewer approved the range from `a8ca331` to

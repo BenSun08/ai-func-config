@@ -1,5 +1,18 @@
 # Implementation decisions
 
+## Earlier gate audit · Composition before replay — 2026-12-16
+
+EG-01 Q01 distinguishes two reasons for incomplete preparation.
+Missing alternatives are what the diagnostic experiment measures.
+A disputed allocation means there is no justified problem to search.
+Check the independently reconstructed allocation result instead of
+maintaining another list of possible allocation error codes.
+A blanket ban on dependency conflicts would conflate preparation
+with a constraint that applies only under one choice. The normal
+application already requires complete preparation and excludes
+replay pools from workflow decisions. This change needs no new
+workflow or persisted decision version.
+
 ## Earlier gate audit · Rechecking the original workbook — 2026-12-16
 
 The native title row carries a literal A1 revision and role.

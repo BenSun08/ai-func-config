@@ -7,6 +7,9 @@ import pytest
 from busconfig.knowledge.snapshots import KnowledgeInputs, compile_knowledge
 from busconfig.orders.mica import INTERFACE
 from busconfig.pipeline import run_pipeline
+from busconfig.retrieval.candidates import discover_candidates
+from busconfig.retrieval.evidence import prepare_assessments
+from busconfig.selection.planner import plan_selection
 from busconfig.validation.composition import released_templates, verify_composition
 from busconfig.validation.constraints import OrderConstraints
 from busconfig.validation.order import validate_order
@@ -132,6 +135,27 @@ def test_required_participant_retains_prose_or_incomplete_schedule(
     _blocked(report.issues, refs)
     proof = verify_composition(template, JOINT, order, release)
     assert proof.behavior.outcome == "UNKNOWN" and refs <= set(proof.behavior.evidence_ids)
+
+
+@pytest.mark.parametrize("version,text", [("v1", ABSENT), ("v2", "功能 F-LAMP 缺席")])
+def test_fixed_pool_requires_resolved_composition_before_search(tmp_path, release, version, text):
+    # Unrelated trim exclusions would stop replay for a separate missing context.
+    _, pins, logic = _relay(tmp_path, text, version)
+    order = read(release, pins, logic)
+    refs = _pending(order)
+    trace = discover_candidates(order, release, policy="row", row_limit=2)
+    preparation = prepare_assessments(order, release, discovery=trace, freeze_row_pool=True)
+    assert trace.raw_revision_ids and preparation.candidate_pool == trace.raw_revision_ids
+    assert not preparation.completeness.complete
+    assert {i.code for i in preparation.issues} == {"DEPENDENCY_CONFLICT", "REPLAY_ONLY"}
+    _blocked(preparation.issues, refs)
+    plan = plan_selection(order, preparation, release)
+    assert plan.search.nodes_visited == 0
+    assert not plan.search.complete and not plan.selections
+    assert plan.candidate_pool == trace.raw_revision_ids
+    report = validate_order(order, plan, release)
+    _blocked(report.issues, refs)
+    assert not report.approval_eligible and any(i.code == "REPLAY_ONLY" for i in report.issues)
 
 
 @pytest.mark.parametrize("text", ["", "FUNCTION F-LAMP REQUIRED"])

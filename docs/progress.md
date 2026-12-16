@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_PROGRESS | S02–03 verified and W40–41 checked locally. Review W40–41 and finish Q01 and P01 before integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_PROGRESS | Fixed Q01 locally. Verify P01 actions and export, then repair W42 title overhang before final review. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -4363,6 +4363,61 @@ reproduced the offline controls. The final diff check passed.
 Next, verify the independent readback and combined reviews.
 Record the cumulative disposition and check the local merge
 before registering the evaluation.
+
+### EG-01 Q01 · Fixed-pool allocation
+
+2026-12-16. The T15 development check rejected one extra visit
+on a disputed participant. I reproduced the defect with a call
+request, a valid interface and an unsigned absence for the lamp.
+The row trace covered all four family members. The fixed path
+visited one node and reported uncovered requirements after
+preparation refused the allocation. Row, function and hybrid
+discovery stopped at zero. No path could authorize approval.
+
+```sh
+cd "$work/release-preflight-24"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_negative_activation.py \
+  tests/acceptance/test_m1_pipeline.py -k 'fixed_pool_requires_resolved or frozen_row_pool'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_negative_activation.py -s -k fixed_pool_requires_resolved
+$p -Bu ../p24-matrix.py full missing negative opposed repeated domain unallocated unexplained ambiguous
+```
+
+The first reproducer passed five checks (17.71 s). Tracing two
+cases (10.79 s) showed that unrelated trim exclusions had stopped
+search first with MISSING_ASSESSMENT_CONTEXT. Using only pins
+and logic, both v1 and v2 failed at the one-node assertion and
+three controls passed (13.36 s). After guarding allocation, all
+five passed (13.99 s). Each of nine development probes passed
+the score and four checked paths, including the omitted-family
+control. See the T15 integration entry for the isolated
+measurement code. The application tests below use no T15 imports.
+
+```sh
+set -eo pipefail
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_negative_activation.py \
+  tests/acceptance/test_m1_pipeline.py -k 'fixed_pool_requires_resolved or frozen_row_pool' || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_negative_activation.py \
+  tests/acceptance/test_m1_pipeline.py \
+  tests/unit/test_composition.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_planner.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_selection_contracts.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'Q01 linked checks completed'
+```
+
+In the linked checkout, Ruff passed with 302 files formatted.
+The five focused cases passed in 15.17 s. All 218 related
+tests passed in 304.18 s. M1 reproduced the draft, paired data
+and scores. M2 checked the three saved model captures and
+offline controls. No coefficient or approval logic changed.
+
+Next, verify P01 on the same branch and request independent review.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

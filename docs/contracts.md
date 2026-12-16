@@ -806,6 +806,12 @@ carries `REPLAY_ONLY` and cannot authorize approval. The CLI exposes only
 normal, family-completing discovery. Score-only choices live in the offline
 runner and never enter a decision payload.
 
+An incomplete pool does not waive the allocation checks. If a required
+participant has a pending negative, keep the raw hits, the assessed
+inventory and the blocking dependency evidence. Set `nodes_visited`
+to zero and leave the search incomplete. A missing family member
+alone still permits a diagnostic traversal.
+
 ### M1 draft binding
 
 `run_pipeline` returns a frozen `Draft` with the validated plan's digest.

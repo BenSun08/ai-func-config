@@ -489,6 +489,10 @@ Include an unrelated registration on the final block and assertion
 identifiers after reparsing. Verify the prior generation and current
 signature on rejection. Test row defaults and empty cells beside
 a literal title against merged, linked and mapped controls.
+Check the fixed-pool prerequisite separately (EG-01 Q01, T09/T15).
+Replay a pending negative opposed by a required participant under
+both native profiles. Require zero visits and retain the control
+where a partial pool alone permits diagnostic search.
 Keep historical knowledge releases immutable. Explain the check
 needed before using an older release in a new order.
 Exercise v1 and mixed description

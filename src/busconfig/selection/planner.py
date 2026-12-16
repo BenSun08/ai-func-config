@@ -483,6 +483,7 @@ def plan_selection(
     }
     if (
         not search.missing
+        and not problem.allocation_issues
         and (
             preparation.completeness.complete
             or (

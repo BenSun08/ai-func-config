@@ -1337,6 +1337,10 @@ bounded challenge must be complete before it certifies a unique best outcome.
 A separate diagnostic mode freezes preparation to IDs in the raw row trace for
 offline evaluation. Missing family members remain visible and every such replay
 blocks approval. See [the M1 protocol](evaluation-protocol.md).
+A partial pool may be explored to measure the effect of missing
+alternatives. A disputed allocation to a participant leaves the search
+problem undefined. Preserve the pool, comparison results and conflict
+evidence in that case and visit zero search nodes.
 
 ## 21. Implementation plan and acceptance gates
 
