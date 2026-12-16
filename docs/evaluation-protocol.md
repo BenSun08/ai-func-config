@@ -552,6 +552,20 @@ observations and check the journal, inventory and grade files
 before publishing either summary. A failed readback is a failed
 run even if all application calls returned successfully.
 
+The initial archive check and later readback bound each artifact,
+including the manifest and journal, to 64 MiB before hashing. Check
+compressed and expanded observations separately. A failed journal
+read stops publication and leaves the attempt for diagnosis.
+
+Check independent validation before assigning any credit for a
+refusal. Reconstruct the added blocker IDs and their supporting
+references from the verified proposal and its original requirements.
+A blocked proposal with contradictory replay results is a failed
+measurement. Keep the original capture and the measurement error.
+Only the deliberately damaged coverage control should report a
+coverage replay discrepancy. Genuine adverse measurements, including
+an independently exhausted verification budget, stay in the study.
+
 The optional advice arm uses a separate `attempt.jsonl`. It registers
 the deterministic input digests, software fingerprint and ordered names
 for both splits. Each response or error updates the compressed observations

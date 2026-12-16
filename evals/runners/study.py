@@ -230,6 +230,20 @@ def _write(path, raw):
     return digest(raw)
 
 
+MAX_ARTIFACT_BYTES = 64 * 1024**2
+
+
+def _artifact(path):
+    """Bound the first read as well as subsequent verification and decompression."""
+    require(not path.is_symlink() and path.is_file(), "Not a regular artifact")
+    size = path.stat().st_size
+    require(size <= MAX_ARTIFACT_BYTES, "Invalid artifact size")
+    with path.open("rb") as stream:
+        raw = stream.read(size + 1)
+    require(len(raw) == size, "Changed artifact size")
+    return raw
+
+
 def check_files(root, inventory, *, sealed=True):
     expected = set(inventory) | ({"manifest.json"} if sealed else set())
     require(
@@ -239,11 +253,11 @@ def check_files(root, inventory, *, sealed=True):
     for path in root.iterdir():
         require(path.is_file() and not path.is_symlink(), "Not a regular artifact")
         if path.name != "manifest.json":
-            require(digest(path.read_bytes()) == inventory[path.name], "Raw artifact drift")
+            require(digest(_artifact(path)) == inventory[path.name], "Raw artifact drift")
 
 
 def _mandatory():
-    raw = (REPORTS / "mandatory.json").read_bytes()
+    raw = _artifact(REPORTS / "mandatory.json")
     verify_receipt(read_json(raw))
     return digest(raw)
 
@@ -333,14 +347,14 @@ def _journal(output, ledger, rows):
                 expected.append(_event(name, arm, "STARTED"))
                 expected.append(_event(name, arm, "CAPTURED", sha256=rows[name]["artifacts"][arm]))
     require(
-        (output / "attempt.jsonl").read_bytes() == b"".join(encode(v) + b"\n" for v in expected),
+        _artifact(output / "attempt.jsonl") == b"".join(encode(v) + b"\n" for v in expected),
         "Acquisition journal drift",
     )
 
 
 def _observation(path, *, expected=None):
     """Read the durable snapshot. During acquisition require the captured bytes as well."""
-    limit = 64 * 1024**2
+    limit = MAX_ARTIFACT_BYTES
     require(
         path.is_file() and not path.is_symlink() and path.stat().st_size <= limit,
         "Invalid observation file",
@@ -362,14 +376,23 @@ def _observation(path, *, expected=None):
 def _report(split, ledger, data, output, refs):
     results = {}
     files = ledger["files"]
-    files["attempt.jsonl"] = digest((output / "attempt.jsonl").read_bytes())
+
+    def publication_failure(error):
+        ledger["publication_error"] = _error(error)
+        _write(output / "manifest.json", _pretty(ledger))
+        return False
+
+    try:
+        files["attempt.jsonl"] = digest(_artifact(output / "attempt.jsonl"))
+    except (OSError, ValueError) as exc:
+        return publication_failure(exc)
     for name, case in ledger["orders"].items():
         if not data[name]:
             _save(output, name, {})
         try:
             path = output / (name + ".json.gz")
             stored = _observation(path, expected=data[name])
-            files[path.name] = digest(path.read_bytes())
+            files[path.name] = digest(_artifact(path))
             if case["errors"]:
                 continue
             result = _record(case["pins"], stored, refs[name], ledger["policy"])
@@ -383,9 +406,7 @@ def _report(split, ledger, data, output, refs):
             _journal(output, ledger, results)
             check_files(output, files, sealed=False)
         except (OSError, ValueError) as exc:
-            ledger["publication_error"] = _error(exc)
-            _write(output / "manifest.json", _pretty(ledger))
-            return False
+            return publication_failure(exc)
         report = aggregate(split, results, expected=refs.keys(), policy=ledger["policy"])
         files["summary.json"] = _write(output / "summary.json", _pretty(report))
         files["summary.md"] = _write(output / "summary.md", markdown(report, results).encode())
@@ -417,7 +438,7 @@ def execute(split, output, commit, *, runner=capture, policy="function"):
 
 def verify(output, split, *, revision=None, expected_digest=None):
     """Read back actual results. No matcher, planner or model rerun."""
-    raw = (output / "manifest.json").read_bytes()
+    raw = _artifact(output / "manifest.json")
     ledger = read_json(raw)
     if expected_digest:
         require(digest(raw) == expected_digest, "Changed archived receipt")
@@ -445,16 +466,13 @@ def verify(output, split, *, revision=None, expected_digest=None):
     for name, c in cases.items():
         data = _observation(output / (name + ".json.gz"))
         result = _record(c, data, refs[name], policy)
-        equal(
-            result, read_json((output / (name + ".json")).read_bytes()), "Changed observation grade"
-        )
+        equal(result, read_json(_artifact(output / (name + ".json"))), "Changed observation grade")
         results[name] = result
     _journal(output, ledger, results)
     summary = aggregate(split, results, expected=refs.keys(), policy=policy)
-    equal(summary, read_json((output / "summary.json").read_bytes()), "Changed grade summary")
+    equal(summary, read_json(_artifact(output / "summary.json")), "Changed grade summary")
     require(
-        summary["gate"]
-        and markdown(summary, results).encode() == (output / "summary.md").read_bytes(),
+        summary["gate"] and markdown(summary, results).encode() == _artifact(output / "summary.md"),
         "Invalid human summary",
     )
     return summary
@@ -498,7 +516,7 @@ def protocol():
 
 
 def registration():
-    raw = (REPORTS / "protocol.json").read_bytes()
+    raw = _artifact(REPORTS / "protocol.json")
     equal(digest(raw), archive_pin("protocol"), "Wrong protocol seal")
     spec = read_json(raw)
     equal(spec["mandatory"], _mandatory(), "Mandatory evidence changed")
@@ -507,7 +525,7 @@ def registration():
 
 
 def _attest(split, spec):
-    raw = (REPORTS / split / "manifest.json").read_bytes()
+    raw = _artifact(REPORTS / split / "manifest.json")
     equal(digest(raw), archive_pin(split), "Unsealed experiment")
     ledger = read_json(raw)
     require(ledger["split"] == split and ledger["gate"] is True, "Not a passed experiment")
@@ -527,10 +545,8 @@ def authorize(split, commit, policy, runner, output):
     equal(spec, protocol(), "Pre-registration drift")
     if split == "test":
         require(output == REPORTS / "test", "One official test directory only")
-        require(
-            "test" not in read_json((REPORTS / "receipts.json").read_bytes()), "Test already seen"
-        )
-        raw = (REPORTS / "decision.json").read_bytes()
+        require("test" not in read_json(_artifact(REPORTS / "receipts.json")), "Test already seen")
+        raw = _artifact(REPORTS / "decision.json")
         equal(digest(raw), archive_pin("decision"), "Wrong decision seal")
         equal(read_json(raw), decision(), "Unbound candidate")
         summary = verify(
@@ -574,7 +590,7 @@ def run_paired(split, output=None):
 
 
 def archive_pin(split):
-    evidence = read_json((REPORTS / "receipts.json").read_bytes())
+    evidence = read_json(_artifact(REPORTS / "receipts.json"))
     pin = evidence.get(split)
     require(isinstance(pin, str) and re.fullmatch(r"[a-f0-9]{64}", pin), "Missing archive pin")
     return pin

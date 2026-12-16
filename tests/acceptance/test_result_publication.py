@@ -24,7 +24,9 @@ def measured(tmp_path_factory):
     return revision, case, refs, data
 
 
-@pytest.mark.parametrize("fault", ["none", "stale", "journal", "changed", "broken", "grade"])
+@pytest.mark.parametrize(
+    "fault", ["none", "stale", "journal", "changed", "broken", "grade", "oversize"]
+)
 def test_publish_only_after_readback(tmp_path, monkeypatch, measured, fault):
     revision, case, refs, records = measured
     target = tmp_path / "measurement"
@@ -51,6 +53,9 @@ def test_publish_only_after_readback(tmp_path, monkeypatch, measured, fault):
         if fault == "journal" and entry.get("arm") == "rules" and entry["event"] == "CAPTURED":
             return
         append(out, entry)
+        if fault == "oversize" and entry.get("arm") == "rules" and entry["event"] == "CAPTURED":
+            with (out / "attempt.jsonl").open("ab") as journal:
+                journal.truncate(study.MAX_ARTIFACT_BYTES + 1)
 
     def faulty_write(path, body):
         pin = write(path, body)
@@ -74,12 +79,13 @@ def test_publish_only_after_readback(tmp_path, monkeypatch, measured, fault):
         assert len(read_json(gzip.decompress((target / "E01.json.gz").read_bytes()))) == 7
     ledger = read_json((target / "manifest.json").read_bytes())
     assert ledger["gate"] is False
-    if fault in {"journal", "grade"}:
+    if fault in {"journal", "grade", "oversize"}:
         assert (
             ledger["publication_error"]["detail"]
             == {
                 "journal": "Acquisition journal drift",
                 "grade": "Raw artifact drift",
+                "oversize": "Invalid artifact size",
             }[fault]
         )
     else:
@@ -90,3 +96,40 @@ def test_publish_only_after_readback(tmp_path, monkeypatch, measured, fault):
     assert not (target / "summary.md").exists()
     with pytest.raises(FileExistsError):
         study.execute("development", target, revision["commit"])
+
+
+def test_one_contradictory_arm_blocks_a_passing_ledger(tmp_path, monkeypatch, measured):
+    from tests.acceptance.test_native_clauses import _inject
+
+    revision, case, refs, records = measured
+    folder = tmp_path / "inputs"
+    study.materialize("development", folder)
+    _inject(
+        tmp_path,
+        monkeypatch,
+        """
+from types import SimpleNamespace
+from busconfig.validation import order
+check = order._Validation.candidates
+def omitted(self):
+    self.preparation = SimpleNamespace(packets={})
+    return check(self)
+order._Validation.candidates = omitted
+""",
+    )
+    wrong = capture(folder, "E01", "row", limit=case["k"], audit=False)
+    assert wrong["decision_hash"] == records["row"]["decision_hash"]
+    assert any(i["code"] == "INELIGIBLE_SELECTION" for i in wrong["source"]["report"]["issues"])
+    arms = {**records, "row": wrong}
+    target = tmp_path / "trial"
+    monkeypatch.setattr(study, "inputs", lambda *args: {"E01": case})
+    monkeypatch.setattr(study, "scoring_references", lambda split: refs)
+    monkeypatch.setattr(study, "_execute_arm", lambda folder, pins, arm, *a: arms[arm])
+    assert not study.execute("development", target, revision["commit"])
+    saved = read_json(gzip.decompress((target / "E01.json.gz").read_bytes()))
+    assert len(saved) == 8 and saved["row"] == wrong
+    ledger = read_json((target / "manifest.json").read_bytes())
+    assert ledger["gate"] is False
+    assert "validation issue" in ledger["orders"]["E01"]["errors"]["measurement"]["detail"]
+    for name in ("E01.json", "summary.json", "summary.md"):
+        assert not (target / name).exists()

@@ -1186,6 +1186,17 @@ column and cell map. Derive the header from each original's first
 data row. Verify both vocabulary controls against the same receipt.
 A submitted table's blocker stays separate from the parser output.
 
+For automatic discovery and its paired controls, verify the additions
+to the ordinary validation report after checking the plan. Derive
+each issue ID from its code, snapshot, target and original references.
+Account for unresolved applicability, uncovered requirements, residual
+clauses, incomplete preparation and search, and missing participants.
+An incomplete joint trace cannot cite an unchecked interface. A
+mismatch with the measured snapshot, assessments, candidate eligibility,
+dependencies or coverage invalidates the comparison, including a
+comparison that was already blocked. Only the deliberate removal
+control expects a separate `COVERAGE_REPLAY_MISMATCH` report.
+
 Measured input, application, process and interpretation intervals are
 positive integer nanoseconds. The input, application and both sequential
 interpretations must fit within the enclosing audit process. The

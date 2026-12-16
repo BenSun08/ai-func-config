@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR8-01–02 checked locally. Obtain independent review and reconcile the input policies before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR9-01–02 checked locally. Obtain independent approval, reconcile the application policies and recheck the integrated release before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -3917,6 +3917,93 @@ and verified locally, pending independent acceptance.
 Next obtain independent review of this change and the integrated
 input policies before registering the study. No validation, held-out
 acquisition or model invocation occurred in this step.
+
+### T15.2 · Verify validation issues before crediting a refusal
+
+2026-12-16. The [independent review](reviews/findings.md#t152--independent-validation-and-bounded-readback-at-f94a70f)
+of `862dde0..f94a70f` verified IR8 and requested two further changes.
+The reviewer ran 65 checks plus separate fault probes. I used a
+clean archive of `f94a70f` and development input only. The probes
+substituted a single input to a real validator while preserving the
+plan, decision, source bytes and eligibility for scoring.
+
+```sh
+cd "$work/t15-ir9"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_validation_disposition.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_experiment_size.py \
+  tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_result_publication.py -k 'oversize or contradict'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_experiment_size.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_experiment_size.py \
+  tests/acceptance/test_result_publication.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_validation_disposition.py -k unfilled_assembly
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_result_publication.py -k oversize
+```
+
+Four validator discrepancies escaped detection initially. The first
+dependency probe was rejected by the type contract. Substituting
+a real but unrelated requirement reached the replay mismatch.
+All five escaped scoring, and an eight-arm E01 ledger passed with
+an ineligible selection. For the size probe I corrected an empty
+build argument. Four oversized files then reached the open trap.
+No memory exhaustion or real disk loss was required.
+
+The initial fix passed 16 checks in 91.08 seconds. Rechecking a
+development rehearsal exposed one false alarm on an unfilled
+assembly. Its trace stops before verification of the interface.
+The negative control failed in 10.62 seconds. Using the original
+request citations accounted for all 98 report inventories across
+14 development orders and seven report-producing arms in that
+rehearsal. This was a check of the added issue IDs only. An oversized
+journal stopped publication but raised before leaving the failure
+ledger. A new test reproduced that case in 36.41 seconds. After
+handling this read failure and correcting the assembly basis,
+all 18 tests passed in 94.59 seconds.
+
+```sh
+cd "$evaluation"
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_experiment_size.py \
+  tests/acceptance/test_result_publication.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_scope_inventory.py \
+  tests/acceptance/test_unparsed_evidence.py \
+  tests/acceptance/test_parse_inventory.py \
+  tests/acceptance/test_source_conflicts.py \
+  tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_demand_evidence.py \
+  tests/acceptance/test_search_evidence.py \
+  tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_decision_inventory.py \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_row_proofs.py \
+  tests/acceptance/test_native_values.py \
+  tests/acceptance/test_decision_sources.py \
+  tests/acceptance/test_observation_scope.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_m1_pipeline.py \
+  tests/acceptance/test_knowledge_ablations.py \
+  tests/acceptance/test_anchor_integrity.py \
+  tests/acceptance/test_interlock.py \
+  tests/unit/test_retrieval.py \
+  tests/integration/test_model_comparison_report.py -q --tb=short
+```
+
+Lint, format (274 files) and whitespace passed. The 18 focused
+checks passed in 101.35 seconds, the 583 evidence and scorer checks
+in 850.63 seconds and the 218 adjacent checks in 164.50 seconds.
+IR9-01 and IR9-02 are FIXED_AND_VERIFIED locally.
+
+The next step is independent acceptance, then verification with
+the application changes. No official validation or held-out
+acquisition, model call or business input was used.
 
 ## Historical record through T07 implementation
 

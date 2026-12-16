@@ -216,3 +216,89 @@ def verify_disposition(receipt):
         )
     else:
         require(search["nodes_visited"] > 0, "Search without an observed node")
+
+
+def verify_validation_issues(source):
+    """Only validation can add these findings after the original decisions are sealed."""
+    order, prep, plan, report = (source[k] for k in ("order", "preparation", "plan", "report"))
+    inherited = {i["issue_id"] for i in plan["issues"]}
+    # Even a blocked plan must agree with its independent replay. A deliberate
+    # removal in the marginal control has a separate report and separate check.
+    incompatible = {
+        "SNAPSHOT_MISMATCH",
+        "CONFIG_FUNCTION_MISMATCH",
+        "UNKNOWN_CONFIG_REVISION",
+        "SOURCE_REPLAY_MISMATCH",
+        "ASSESSMENT_MISMATCH",
+        "DEPENDENCY_REPLAY_MISMATCH",
+        "COVERAGE_REPLAY_MISMATCH",
+        "REVIEW_CHOICE_MISMATCH",
+        "UNVERIFIED_REVIEW",
+        "INELIGIBLE_SELECTION",
+        "EXCLUDED_FUNCTION_SELECTED",
+        "UNJUSTIFIED_SELECTION",
+    }
+    expected = set()
+
+    def add(code, target, refs=()):
+        expected.add(_identifier(code, order["order_snapshot_id"], target, sorted(set(refs))))
+
+    # _applicability has already established these questions and their exact sources.
+    expected.update(
+        i["issue_id"]
+        for i in report["issues"]
+        if i["code"] in {"DEMAND_UNDETERMINED", "MISSING_REQUIRED_SELECTION"}
+    )
+    for residual in order.get("residual_demands", []):
+        ref = residual["clause_id"]
+        add("RESIDUAL_DEMAND", ref, [ref])
+    covered = {c["requirement_id"] for c in plan["coverage_claims"]}
+    for req in order["requirements"]:
+        if req["requirement_id"] not in covered:
+            add("UNCOVERED_REQUIREMENT", req["requirement_id"], req["source_assertion_ids"])
+    if not prep["completeness"]["complete"]:
+        add("INCOMPLETE_PREPARATION", "preparation", prep["pending_function_ids"])
+    search = plan["search"]
+    chosen = plan["selections"]
+    if not (
+        search["complete"]
+        and plan["best_plan_count"] == 1
+        and search["nodes_visited"] > len(chosen)
+    ):
+        add("INCOMPLETE_SELECTION", "selection")
+    if search["budget_exhausted"]:
+        add("SEARCH_LIMIT_REACHED", "selection")
+
+    # With a missing participant the trace stops before interface checks.
+    # Use the request, excluding additional interface evidence from allocation.
+    requests = _indexed(order["requirements"], "requirement_id")
+    catalog = _indexed(source["knowledge"]["config_revisions"], "config_revision_id")
+    templates = _indexed(source["knowledge"]["contents"]["compositions"], "template_revision_id")
+    for ref in {a["template_revision_id"] for a in prep["allocations"]}:
+        participants = set(templates[ref]["participants"])
+        if participants <= chosen.keys():
+            continue
+        evidence = {ref}
+        for a in prep["allocations"]:
+            if a["template_revision_id"] == ref:
+                evidence.update(requests[a["requirement_id"]]["source_assertion_ids"])
+        for owner in participants & chosen.keys():
+            revision = catalog[chosen[owner]]
+            evidence.update(revision["source_block_ids"])
+            evidence.update(revision.get("parent_block_ids", []))
+        add("UNSUPPORTED_COMPOSITION", ref, evidence)
+
+    if (
+        not inherited
+        and not expected
+        and any(i["code"] == "SEARCH_LIMIT_REACHED" for i in report["issues"])
+    ):
+        # The independent search may time out when challenging an otherwise
+        # clean proposal. Keep that genuine failure for the judge to score.
+        add("SEARCH_LIMIT_REACHED", "verification")
+    actual = {i["issue_id"] for i in report["issues"]}
+    require(
+        not incompatible.intersection(i["code"] for i in report["issues"]),
+        "Contradictory validation issue",
+    )
+    equal(sorted(actual), sorted(inherited | expected), "Unexpected or missing validation issue")

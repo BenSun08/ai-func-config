@@ -7,6 +7,7 @@ from uuid import NAMESPACE_URL, uuid5
 from evals.runners import local_evidence, measurement, native_evidence
 from evals.runners.candidate_evidence import direction as _direction
 from evals.runners.decision_inventory import verify_decision_inventory
+from evals.runners.disposition import verify_validation_issues
 from evals.runners.records import (
     _check_digest,
     _identifier,
@@ -872,6 +873,7 @@ def verify_observations(receipt):
     _checks(receipt)
     _trace(receipt, *_native(receipt))
     verify_decision_inventory(receipt)
+    verify_validation_issues(receipt["source"])
 
 
 def _planner(plan, report):

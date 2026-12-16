@@ -1509,3 +1509,21 @@ complete. No validation, held-out, database or model execution.
 Paths refer to `evals/runners` and `tests/acceptance`. See
 [local checks](../progress.md#t152--verify-header-locations-and-saved-grades).
 Obtain independent acceptance before registering the experiment.
+
+## T15.2 · Independent validation and bounded readback at f94a70f
+
+2026-12-16. The independent reviewer requested changes on
+`862dde0..f94a70f` (53 files). IR8-01 and IR8-02 were verified,
+including 12 checks in 95.04 seconds, 30 gate and paired cases in
+46.70 seconds and 23 journal, preflight and isolation checks in
+27.53 seconds. The review used the development population and
+local stubs only. No ordinary capture was found to have a false
+validator finding.
+
+| ID | Evidence at the reviewed revision | Correction and regression |
+| --- | --- | --- |
+| IR9-01 P2 | `evals/runners/disposition.py:148–184`, `observations.py:444–471` and `judge.py:275–296,310–318,360–365`. In an E01 fault trial the validator alone received an empty candidate packet map. It flagged the selected LEVEL-A.1 as ineligible. All original input, plan and decision hashes matched the control. All eight arms, the persisted grade, manifest and summary still passed. A misread snapshot, missing assessments and a missed coverage claim produced the same false credit for a refusal. | Derive the ordinary report additions after verifying the selection, search and coverage. Retain contradictory records as failed measurements. Check dependency replay too. Preserve the separate removal control, proper refusals and an unfilled assembly. See `test_validation_disposition.py` and `test_result_publication.py`. |
+| IR9-02 P3 | `evals/runners/study.py:233–242,341–353,418–425`. Verification read the compressed file for hashing before checking the 64 MiB limit. A 67,108,865-byte sparse entry reached the read probe. Excess memory use was a risk, with no observed exhaustion. | Check the size before opening any study artifact, then bound readback and confirm length. Include the manifest, journal, summary and compressed evidence. See `test_experiment_size.py` and `test_result_publication.py`. |
+
+See [the author's checks](../progress.md#t152--verify-validation-issues-before-crediting-a-refusal).
+Both findings require independent re-review before registration.

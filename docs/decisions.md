@@ -1,5 +1,19 @@
 # Implementation decisions
 
+## T15.2 · Verification precedes credit for refusal — 2026-12-16
+
+An order can need clarification even when the verifier reads the
+wrong evidence. Its blocked status alone cannot distinguish those
+two conditions. Derive the ordinary report inventory from the
+verified decision before scoring. A contradictory observation keeps
+its raw evidence and fails the measurement. A genuine conservative
+answer remains a measured outcome. Deliberate removal of coverage
+has its own report and check.
+
+A limit applied only during decompression leaves earlier archive
+hashing unbounded. Check the size before opening a study artifact
+and read at most one byte beyond the expected length.
+
 ## T15.2 · Column identity and durable grades — 2026-12-16
 
 Two columns can have identical scope text and different locations.
