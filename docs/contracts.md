@@ -111,7 +111,17 @@ string and `/`. These contracts do not infer a value state by inspecting arbitra
 strings. T03 owns standalone-slash normalization; `0/1/2/3` is preserved.
 Numeric unit/decimal normalization belongs to the explicit typed producer contract,
 not to a heuristic inside the hash encoder. Schema 1.0 accepts finite JSON numbers,
-not arbitrary Python Decimal/custom objects, and never guesses unit equivalence.
+and requires the original decimal text to round trip in value.
+When calling `model_validate_json`, an integer remains exact.
+A decimal or exponent token must produce a finite float whose
+shortest round-trip decimal denotes the same number. Thus
+`125.00e-2` can represent `1.25`, while `1e-400` cannot stand
+for `0.0`. Python facts accept the native scalar types, lists,
+tuples, dictionaries, immutable maps and permitted nulls. They
+reject Decimal, Fraction and other objects offering numeric
+conversion. The check applies recursively. A caller that has
+already rounded a value must recover the original source.
+The encoder never guesses unit equivalence.
 
 `SourceAssertion` retains source block IDs, current/historical/planned scope,
 origin and review status. The default origin is `UNSPECIFIED`, not an invented

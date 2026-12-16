@@ -1,6 +1,8 @@
 """Synthetic identity, immutable decision and canonical serialization boundaries."""
 
 import json
+from decimal import Decimal
+from fractions import Fraction
 
 import pytest
 from pydantic import ValidationError
@@ -58,6 +60,63 @@ def revision(value=None, **changes):
     }
     payload.update(changes)
     return DecisionRevision(decision_revision_id="DEMO-REV1", payload=DecisionPayload(**payload))
+
+
+class _FloatLike:
+    def __float__(self):
+        return 0.0
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        Decimal("0.5"),
+        Decimal("1e-400"),
+        {"nested": [Decimal("1.00000000000000000001")]},
+        Fraction(1, 3),
+        _FloatLike(),
+    ],
+)
+def test_fact_values_reject_python_numeric_coercion(value):
+    with pytest.raises(ValidationError):
+        revision(value)
+    with pytest.raises(ValidationError):
+        source_assertion(0).model_copy(update={"value": value})
+
+
+@pytest.mark.parametrize(
+    "token",
+    ["1e-400", "-1e-400", "1.00000000000000001", "0.10000000000000001"],
+)
+def test_json_rounding_cannot_reuse_the_hash_of_a_different_fact(token):
+    from busconfig.domain.contracts import DecisionRevision
+
+    original = revision({"nested": [float(token)]})
+    encoded = original.model_dump(mode="json")
+    encoded["payload"]["facts"][0]["value"]["nested"][0] = "TOKEN"
+    changed = json.dumps(encoded).replace('"TOKEN"', token)
+    assert original.payload_hash in changed
+    with pytest.raises(ValueError, match="precision"):
+        DecisionRevision.model_validate_json(changed.encode())
+    with pytest.raises(ValueError, match="precision"):
+        SourceAssertion.model_validate_json(
+            source_assertion("TOKEN").model_dump_json().replace('"TOKEN"', token)
+        )
+
+
+def test_schema_one_numeric_types_keep_their_original_digest():
+    from busconfig.domain.contracts import DecisionRevision
+    from busconfig.domain.serialization import canonical_json
+
+    values = [False, 0, 0.0, -0.0, 1.25, 5e-324, 1.7976931348623157e308, 2**64 + 1]
+    record = revision({"numeric": values})
+    assert record.payload_hash == (
+        "sha256:aa1b62b8670ad9de30ead4896a91b4eac3b2285a75ced9b278236ae0f1caa682"
+    )
+    for data in (canonical_json(record), record.model_dump_json().replace("1.25,", "125.00e-2,")):
+        recovered = DecisionRevision.model_validate_json(data)
+        assert recovered.payload_hash == record.payload_hash
+        assert canonical_json(recovered.payload.facts[0].value["numeric"]) == canonical_json(values)
 
 
 def test_revision_hash_is_order_independent():

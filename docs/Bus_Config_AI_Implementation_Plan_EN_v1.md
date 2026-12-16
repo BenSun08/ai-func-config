@@ -393,6 +393,11 @@ All paths below are relative to the future repository root. “Common” means E
 - [x] **T01.2 — Freeze selection and value semantics.** Add `test_duplicate_function_rows_are_rejected`, `test_instances_do_not_change_selection_key`, and `test_false_zero_missing_are_distinct`. Input rows `(F,C1),(F,C2)` and repeated `(F,C1)` both raise `MULTIPLE_CONFIGS_FOR_FUNCTION` before conversion to a map. Arrays are rejected where a scalar ID is required; a draft may have no selected row. Deliver typed contracts and invariant checks.
 - [x] **T01.3 — Freeze identity and canonical serialization.** Add `test_revision_hash_is_order_independent`, `test_source_id_collision_is_rejected`, and `test_report_does_not_mutate_payload_hash`. Canonical key ordering gives the same hash; a changed fact changes it; validation reports are separate objects. Define stable IDs, source locators, value states, issues, and typed results from §20.2. Deliver `docs/contracts.md` with serialized examples and a schema version.
 
+For M0-01, replace a nested zero with a nonzero decimal that rounds
+to zero. Verify the old hash cannot authorize this input. Reject
+implicit number conversions in Python. Recheck the original digest
+for supported values and run `tests/unit/test_identity_contracts.py`.
+
 **Verification:** `uv run pytest tests/unit/test_selection_contracts.py tests/unit/test_settings.py -q`; `uv run ruff check .`. Expected: all named assertions pass; no list-valued selected field exists. **Evidence:** environment inventory, contract examples, actual test log, scoped commit.
 
 **Codex task prompt:**

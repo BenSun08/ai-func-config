@@ -20,16 +20,27 @@ def parse_representable_decimal(text):
     return number
 
 
-def reject_duplicate_json_keys(encoded) -> None:
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError("DUPLICATE_JSON_KEY")
-            result[key] = value
-        return result
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("DUPLICATE_JSON_KEY")
+        result[key] = value
+    return result
 
-    json.loads(encoded, object_pairs_hook=unique)
+
+def reject_duplicate_json_keys(encoded) -> None:
+    json.loads(encoded, object_pairs_hook=_unique_object)
+
+
+def validate_domain_json(encoded) -> None:
+    """Check the original numbers and keys before the typed JSON reader loses either."""
+    json.loads(
+        encoded,
+        object_pairs_hook=_unique_object,
+        parse_float=parse_representable_decimal,
+        parse_constant=parse_representable_decimal,
+    )
 
 
 def canonical_json(value) -> bytes:

@@ -15,7 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Through W51, P05 and UI01. Complete focused and joint rechecks before integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | M0-01 fixed locally. Complete T02 repairs, independent rechecks and joint review. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | CHANGES_REQUESTED | M0-01 regression completed locally. Recheck original input labels, native positioning and family grouping. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -5850,6 +5851,130 @@ Ruff checked the repository, 308 files passed formatting and
 M1 and M2 reproduced. The working diff passed whitespace checks.
 Next, request independent review of W49–51, complete the M0
 repairs and repeat the pre-integration review.
+
+### M0-01 · Preserve numeric facts before hashing
+
+2026-12-16. The [independent M0 check](reviews/findings.md#m0--independent-foundation-recheck-at-40ef44c)
+found a loss of precision before the decision hash check. At
+40ef44c a small Python probe substituted 1e-400 for zero in
+serialized decision JSON. The original zero digest still passed.
+The same happened with long decimals and their rounded values.
+Python Decimal and Fraction objects entered as floats.
+
+In an isolated archive I added four JSON substitutions, five
+Python coercions and a control with supported values. In this
+record `$work` denotes the private, ignored `runtime/m4-local`
+and `$repo` the project checkout. Only the named local synthetic
+test database was used.
+
+```sh
+cd $work/m0-number-types
+export PYTHONPATH="$PWD/src:$PWD"
+p=$repo/.venv/bin/python
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/unit/test_identity_contracts.py -k 'numeric_coercion or json_rounding or numeric_types_keep'
+```
+
+Before the change nine failed and the control passed in 1.14 s.
+I checked the original Python types recursively and applied
+the existing decimal round-trip check when reading JSON,
+before conversion. After formatting and lint, all ten passed
+in 0.70 s. I also encoded 24,999 finite values in a nested
+source assertion and decision using canonical JSON and Pydantic.
+With seed 1938115 the probe sampled 25,000 random bit patterns,
+kept finite ones and included signed zeros, subnormals and
+extremes. Both records read back every float bit in both formats.
+
+```sh
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/unit/test_identity_contracts.py \
+  tests/unit/test_selection_contracts.py \
+  tests/unit/test_settings.py \
+  tests/acceptance/test_anchor_integrity.py \
+  tests/integration/test_native_precision.py
+cd $work/eg-m4-foundation
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/unit
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_review_http.py::test_fact_false_is_distinct_from_zero_and_missing tests/integration/test_review_http.py::test_clarification_never_rounds_original_numbers tests/integration/test_revision_repository.py \
+  tests/integration/test_persistent_identity.py \
+  tests/integration/test_workflow_consistency.py \
+  tests/integration/test_model_adapter.py \
+  tests/integration/test_input_bindings.py \
+  tests/integration/test_export_worker.py::test_worker_download_receipt_and_idempotency
+```
+
+The first command initially passed 204 with two database setup
+errors in 48.25 s. I supplied the test database variable to
+the isolated process and repeated the command. All 206 passed
+in 60.38 s. I then combined the three changes with the eleven
+verified P03–05 and W49–51 files over 40ef44c. All 937 unit cases
+passed in 384.43 s. The integration selection passed 121 in
+416.22 s with PostgreSQL, application endpoints and local model
+doubles. I compared the three files by digest and byte before
+running the following on the repair branch.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_identity_contracts.py \
+  tests/unit/test_selection_contracts.py \
+  tests/unit/test_settings.py \
+  tests/integration/test_native_precision.py \
+  tests/integration/test_review_http.py::test_fact_false_is_distinct_from_zero_and_missing tests/integration/test_review_http.py::test_clarification_never_rounds_original_numbers tests/integration/test_revision_repository.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'M0-01 identity, old artifacts and precision checked'
+```
+
+The branch checks passed, 178 in 88.02 s. Ruff, formatting,
+artifact replay for M1 and M2, and the Git diff checks passed.
+
+For an installed-package check I repeated the v19 wheel procedure
+above from `$work/eg-m4-foundation` into two empty build trees
+under `$work/eg-v19-foundation-wheel`. Both offline builds had
+SHA-256 `a8acdb1603c3513e73cb2ae63a8a857fac8e201992484f90e4e62a8e6206c475`.
+I installed the identical file on macOS Python 3.12.1 and
+in the isolated x86_64 Linux test container, Python 3.12.16,
+UID 10001 with network disabled. The Linux input contained
+22 explicitly inventoried files. The package and dependencies
+passed `uv pip check --offline` on each platform. All 150
+application files matched, 14 templates loaded, six migrations
+and eight worksheet dispositions passed. Neither process
+could import synthetic, tests, scripts or evals.
+
+I added this check to each installed-wheel probe.
+
+```python
+from hashlib import sha256
+from busconfig.domain.contracts import SourceAssertion, ValueState
+from busconfig.domain.serialization import canonical_json
+from decimal import Decimal
+from fractions import Fraction
+a=SourceAssertion(assertion_id='DEMO-NUM',subject_id='DEMO-Z',property='cycle',source_block_ids=('DEMO-B2',),statement_scope='CURRENT_ORDER',value_state=ValueState.KNOWN,value={'values':[False,0,-0.0,0.0,"",1.25,5e-324,123456789012345678901234567890]})
+raw=canonical_json(a)
+assert raw.count(b',0.0,')==1
+assert canonical_json(SourceAssertion.model_validate_json(raw))==raw
+assert canonical_json(SourceAssertion.model_validate_json(raw.replace(b'1.25',b'125.00e-2')))==raw
+for token in [b'1e-400',b'-1e-401',b'0.99999999999999999']:
+    try:SourceAssertion.model_validate_json(raw.replace(b',0.0,',b','+token+b','))
+    except ValueError:pass
+    else:raise AssertionError(token)
+for bad in (Decimal('0.1'),Fraction(1,3)):
+    try:a.model_copy(update={'value':{'choice':[bad]}})
+    except ValueError:pass
+    else:raise AssertionError(bad)
+print("installed numeric round trips and five refusals verified",sha256(raw).hexdigest())
+```
+
+Both reported
+`dbce499c52f616638d88fdb576a04a3df8f72d646aaebd6aac7891387990e78a`.
+The Linux run refused a missing order inventory and left no output.
+With the original inventory the five knowledge files and eight
+E01 files matched their macOS digests. These were offline checks
+of this repair under development settings. No service deployment
+or recovery test was counted here.
+
+Next, complete the native fixture repairs. Recheck both T01
+and T02 independently before closing the M0 findings.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

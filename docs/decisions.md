@@ -1,5 +1,22 @@
 # Implementation decisions
 
+## Earlier gate audit · Numeric identity — 2026-12-16
+
+M0-01. A typed float cannot reveal that its input used to be
+a nonzero number below the supported range. The payload hash
+also cannot distinguish those two inputs after conversion.
+Validate the original decimal token during the existing JSON
+key check, before Pydantic reads the bytes. Use the native
+numeric precision check. Keep integer tokens as integers.
+Validate the accepted Python types at each fact value, including
+copies. This preserves the original canonical encoding and
+requires no rehashing of valid decisions.
+
+A decimal object or fraction needs an explicit producer decision
+before it can represent a schema 1.0 fact. A previously rounded
+float alone does not preserve the lost precision. Consult the
+original document when that distinction matters.
+
 ## Earlier gate audit · Caption anchors and linked blanks — 2026-12-16
 
 EG-06 W49–51. The first coordinate of a merged caption can sit

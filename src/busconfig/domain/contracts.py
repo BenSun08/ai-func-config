@@ -19,7 +19,7 @@ from busconfig.domain.immutable import FrozenMap, immutable_sequences
 from busconfig.domain.serialization import (
     canonical_hash,
     canonical_json,
-    reject_duplicate_json_keys,
+    validate_domain_json,
 )
 
 # Opaque IDs are validated, never split, trimmed or manufactured from device scope.
@@ -37,10 +37,28 @@ Digest = Annotated[str, StringConstraints(pattern=r"^sha256:[0-9a-f]{64}$")]
 Nonblank = Annotated[str, StringConstraints(pattern=r"\S")]
 SCHEMA_VERSION = "1.0"
 
+
+def _fact_input(value):
+    # Even strict float validation accepts objects with __float__ or __index__.
+    # Check each child before coercion so a changed value cannot inherit a hash.
+    if value is not None and type(value) not in (
+        bool,
+        int,
+        float,
+        str,
+        tuple,
+        list,
+        dict,
+        FrozenMap,
+    ):
+        raise ValueError("Expected a JSON fact value")
+    return immutable_sequences(value)
+
+
 # Typed JSON-compatible values include structured bindings, not only scalars.
 type FactValue = Annotated[
     bool | int | float | str | tuple[FactValue, ...] | FrozenMap[str, FactValue] | None,
-    BeforeValidator(immutable_sequences),
+    BeforeValidator(_fact_input),
 ]
 
 
@@ -63,7 +81,7 @@ class DomainModel(BaseModel):
 
     @classmethod
     def model_validate_json(cls, json_data, **kwargs):
-        reject_duplicate_json_keys(json_data)
+        validate_domain_json(json_data)
         return super().model_validate_json(json_data, **kwargs)
 
     def model_copy(self, *, update=None, deep=False):

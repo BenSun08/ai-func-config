@@ -5,6 +5,34 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## M0 · Independent foundation recheck at 40ef44c
+
+**CHANGES_REQUESTED** for T01, T02 and M0 on
+`107c8c9..556b6a9..40ef44c`. This review supplements the
+historical T01 self-reviews. The reviewer worked from Git
+objects with an isolated checkout and synthetic materials.
+All 115 T01 cases and all 56 T02 cases passed. The reviewer
+ran one of the latter in a smaller copy containing just its two
+development references. The same 28 file hashes were obtained
+with and without the evaluator package available. The reviewer
+also checked four contract examples, 1,000 finite decimal values,
+source identity, report binding, the 12 authored outcomes and
+a duplicate submission from the M38 workbook. No service, model,
+Office session, remote CI or held-out execution was part of this pass.
+
+| ID | Observation at the reviewed version | Correction and required regression |
+| --- | --- | --- |
+| M0-01 P2 | `domain/contracts.py:40–44,64–67,507–513`, `domain/serialization.py:23–32`. Replacing a known zero with 1e-400 still satisfied the zero's payload hash. A long decimal could also become 1.0. Decimal and Fraction objects could enter a fact as floats. | Check input types recursively before conversion and verify decimal text before discarding its precision. Test old hashes, nested input, Python copies and finite floats. |
+| M0-02 P2 | `synthetic/inputs.py:67–109`, `synthetic/renderers/fixtures.py:108–114`. An invented CorrectAnswer column in the development E01 source reached logic!D3:D4 after the author updated the input digest. ExpectedSelection, GoldAnswer and acceptablePlans also passed. | Reject reserved annotations as keys or headers before rendering. Preserve legitimate engineering labels and historical submissions. |
+| M0-03 P3 risk | `evals/types.py:97–111`. The loader accepted a renamed family for E01.three-table after the variant and the split file changed together. The committed test separately checks both original pairs. | Verify both known pairs on load and isolate the relabelling test to development references. |
+| M0-04 P2 | `synthetic/renderers/fixtures.py:90,108–114`. Adding a historical pins.b to pins.B overwrote current DIAL-A on M32 and reclassified the M36 column. | Check canonical native column coordinates and row references before writing. Reject aliases and out-of-sheet positions and keep legal multi-letter columns. |
+
+The source bundle as committed had none of these added columns
+or cross-family moves. These reproductions did not establish an
+incorrect downstream approval. Follow the
+[numeric checks](../progress.md#m0-01--preserve-numeric-facts-before-hashing)
+and the separate T02 checks before closing M0.
+
 ## Earlier gate audit before the M4 freeze
 
 Independent read-only trace at `452cc2a5ee7c019894a19951d3fcc38e4274b442`.

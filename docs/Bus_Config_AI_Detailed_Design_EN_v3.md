@@ -881,6 +881,12 @@ Each `DecisionRevision` has an immutable decision payload once created. A review
 
 Define `payload_hash` as SHA-256 over a versioned canonical UTF-8 JSON encoding of the decision content: pinned snapshots, input-generation token, assessments, ordered selection map, issue/evidence references and parent revision. Sort object keys and ID-indexed collections; preserve semantic sequences. Normalize decimals/units through typed contracts; exclude mutable lifecycle fields, validation reports, export timestamps and the hash itself. Each append-only validation report references `payload_hash` and has its own `report_hash` over its canonical findings, validator versions and verification evidence. Approval binds both hashes. There is no circular decision-hash/validation-hash definition.
 
+Validate the original JSON number before accepting a decision hash.
+Keep integers exact. A decimal or exponent token must remain finite
+and keep its decimal value when written back from the supported
+float. Apply the same restriction within lists and objects.
+Reject implicit conversion of other Python numeric types in facts.
+
 The order also holds `input_generation`, incremented atomically for a new current document upload, accepted clarification, or active context change. A run and decision pin that generation. Upload does not have to wait for a new run to finish before making an older decision stale for current-order approval. Approval requires the pinned generation to equal the order's current generation. A document upload and approval both lock the same order row: whichever commits first establishes the sequence. An approval preceding a later upload remains historical, while the new generation immediately requires a new decision before current-order approval/export.
 
 ### 14.2 Database-enforced selection ownership
