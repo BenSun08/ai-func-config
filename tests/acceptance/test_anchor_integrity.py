@@ -232,7 +232,9 @@ def test_render_uses_native_columns_and_literal_text(input_dir, world, tmp_path)
     fields = world["tables"]["pins"]
     # YAML mapping order has no bearing on the position of a spreadsheet column.
     world["tables"]["pins"] = {col: fields[col] for col in "ADBEC"}
+    world["tables"]["pins"]["AA"] = {"header": "Expected input voltage", "scope": "PLANNED_USE"}
     world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["C"] = "=1+2"
+    world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["AA"] = "3 V"
     repin_world(input_dir, world)
     dest = tmp_path / "out"
     render(dest, input_dir)
@@ -241,13 +243,61 @@ def test_render_uses_native_columns_and_literal_text(input_dir, world, tmp_path)
     assert pins["D4"].value == "HISTORICAL_REFERENCE"
     assert pins["E4"].value == "PLANNED_USE"
     assert (pins["C6"].value, pins["C6"].data_type) == ("=1+2", "s")
+    assert [pins[f"AA{row}"].value for row in (4, 5, 6)] == [
+        "PLANNED_USE",
+        "Expected input voltage",
+        "3 V",
+    ]
 
 
-@pytest.mark.parametrize("fault", ["duplicate_locator", "unscoped_cell"])
+def test_column_alias_cannot_replace_current_scope_or_value(input_dir, world, tmp_path):
+    world["tables"]["pins"]["b"] = {
+        "header": "Archive (prior order)",
+        "scope": "HISTORICAL_REFERENCE",
+    }
+    world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["b"] = "OLD"
+    repin_world(input_dir, world)
+    destination = tmp_path / "out"
+    with pytest.raises(ValueError, match="column"):
+        render(destination, input_dir)
+    assert not destination.exists()
+
+
+@pytest.mark.parametrize("column", ["b", "aB", "B6", "XFE", 2])
+def test_noncanonical_native_column_is_rejected_even_without_alias(
+    input_dir, world, tmp_path, column
+):
+    fields = world["tables"]["pins"]
+    fields[column] = fields.pop("B")
+    for order in world["orders"].values():
+        for row in order["rows"].values():
+            if row["table"] == "pins":
+                row["cells"][column] = row["cells"].pop("B")
+    repin_world(input_dir, world)
+    destination = tmp_path / "out"
+    with pytest.raises(ValueError, match="column"):
+        render(destination, input_dir)
+    assert not destination.exists()
+
+
+@pytest.mark.parametrize("number", [6.0, "6", True, 1_048_577])
+def test_noncanonical_native_row_cannot_publish_an_order(input_dir, world, tmp_path, number):
+    world["orders"]["M32-r1"]["rows"]["P32"]["row"] = number
+    repin_world(input_dir, world)
+    destination = tmp_path / "out"
+    with pytest.raises(ValueError, match="(?i)row"):
+        render(destination, input_dir)
+    assert not destination.exists()
+
+
+@pytest.mark.parametrize("fault", ["duplicate_locator", "unscoped_cell", "lowercase_cell"])
 def test_untraceable_rows_cannot_publish_an_order(input_dir, world, tmp_path, fault):
     rows = world["orders"]["M37-r1"]["rows"]
     if fault == "duplicate_locator":
         rows["S37b"]["row"] = rows["S37a"]["row"]
+    elif fault == "lowercase_cell":
+        cells = rows["S37a"]["cells"]
+        cells["b"] = cells.pop("B")
     else:
         rows["S37a"]["cells"]["J"] = "unmapped note"
     repin_world(input_dir, world)
@@ -402,8 +452,12 @@ def test_repinning_world_does_not_admit_answer_metadata(input_dir, world, keys, 
         load_order_input(input_dir, "M31-r1")
 
 
-def test_engineering_expectation_in_a_source_header_is_preserved(input_dir, world):
-    world["tables"]["pins"]["F"] = {"header": "Expected input voltage", "scope": "PLANNED_USE"}
+@pytest.mark.parametrize(
+    "label",
+    ["Expected input voltage", "expectedInputVoltage", "Golden ratio", "IncorrectConfiguration"],
+)
+def test_engineering_expectation_in_a_source_header_is_preserved(input_dir, world, label):
+    world["tables"]["pins"]["F"] = {"header": label, "scope": "PLANNED_USE"}
     world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["F"] = "3 V"
     repin_world(input_dir, world)
     result = load_order_input(input_dir, "M32-r1")
@@ -660,7 +714,21 @@ def test_positive_score_cannot_pay_for_a_failed_condition(cases, world):
     assert dict(probe.scores) == {"GLINT.1": 2, "SHADE.1": 0}
 
 
-@pytest.mark.parametrize("label", ["Correct answer", "Reference answer", "Correct configuration"])
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Correct answer",
+        "Reference answer",
+        "Correct configuration",
+        "CorrectAnswer",
+        "ExpectedSelection",
+        "GoldAnswer",
+        "acceptablePlans",
+        "referenceanswer",
+        "EXPECTEDISSUES",
+        "CaseID",
+    ],
+)
 def test_correct_answer_header_cannot_reach_native_inputs(input_dir, world, tmp_path, label):
     world["tables"]["logic"]["D"] = {"header": label, "scope": "CURRENT_ORDER"}
     world["orders"]["M31-r1"]["rows"]["L31"]["cells"]["D"] = "LEVEL-A.1"
@@ -669,10 +737,44 @@ def test_correct_answer_header_cannot_reach_native_inputs(input_dir, world, tmp_
     with pytest.raises(ValueError, match="evaluation field"):
         render(destination, input_dir)
     assert not destination.exists()
+    with pytest.raises(ValueError, match="evaluation field"):
+        load_order_input(input_dir, "M31-r1")
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "correctAnswer",
+        "ExpectedSelection",
+        "GOLDANSWER",
+        "acceptableplans",
+        "groundTruth",
+        "evidenceLinks",
+        "familyID",
+        "scoreProbe",
+        "referenceNotes",
+        "answerKey",
+        "targetCorrectConfigurationID",
+        "CorrectConfig",
+        "CORRECTANSWERID",
+        "CoRRecT aNsweR",
+        "GOLDPATH",
+    ],
+)
+def test_compact_evaluation_key_cannot_reach_catalog(input_dir, world, tmp_path, label):
+    world["functions"]["F-LEVEL"]["revisions"]["LEVEL-A.1"][label] = "LEVEL-A.1"
+    repin_world(input_dir, world)
+    with pytest.raises(ValueError, match="evaluation field"):
+        load_order_input(input_dir, "M31-r1")
+    destination = tmp_path / "native"
+    with pytest.raises(ValueError, match="evaluation field"):
+        render(destination, input_dir)
+    assert not destination.exists()
 
 
 def test_pinned_order_cannot_be_relabelled_into_a_holdout_split(tmp_path):
-    evaluation = shutil.copytree(ROOT / "evals", tmp_path / "evals")
+    evaluation = tmp_path / "evals"
+    (evaluation / "gold").mkdir(parents=True)
     answers = json.loads(GOLD.read_bytes())
     original = next(case for case in answers["cases"] if case["case_id"] == "E01")
     answers["cases"].append(
@@ -684,6 +786,21 @@ def test_pinned_order_cannot_be_relabelled_into_a_holdout_split(tmp_path):
     (evaluation / "splits.json").write_text(json.dumps(partitions))
     with pytest.raises(ValueError, match="family|split"):
         build_anchor_suite(evaluation_dir=evaluation)
+
+
+@pytest.mark.parametrize("variant", ["E01.three-table", "E04.positive"])
+@pytest.mark.parametrize("split", ["development", "validation"])
+def test_near_duplicate_cannot_be_relabelled_with_its_manifest(tmp_path, variant, split):
+    answers = json.loads(GOLD.read_bytes())
+    case = next(case for case in answers["cases"] if case["case_id"] == variant)
+    case.update(family_id="renamed-variant", split_id=split)
+    partitions = json.loads(SPLITS.read_bytes())
+    partitions[split].append("renamed-variant")
+    (tmp_path / "gold").mkdir()
+    (tmp_path / "gold/anchors.json").write_text(json.dumps(answers))
+    (tmp_path / "splits.json").write_text(json.dumps(partitions))
+    with pytest.raises(ValueError, match="family|split"):
+        build_anchor_suite(evaluation_dir=tmp_path)
 
 
 @pytest.mark.parametrize(

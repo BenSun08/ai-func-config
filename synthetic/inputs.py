@@ -62,35 +62,27 @@ _REFERENCE_FIELDS = {
     "split_id",
     "tied_revisions",
 }
+_COMPACT_REFERENCE_FIELDS = {name.replace("_", "") for name in _REFERENCE_FIELDS}
 
 
 def _check_label(name: str) -> None:
-    label = re.sub(r"[\W_]+", "_", name.casefold()).strip("_")
+    label = re.sub(r"[\W_]+", "_", name).strip("_")
+    compact = label.casefold().replace("_", "")
     # Engineering headers may legitimately describe expected use, voltage, etc.
-    answer_prefixes = (
-        "answer_",
-        "gold_",
-        "expected_answer",
-        "expected_choice",
-        "expected_config",
-        "expected_issue",
-        "expected_link",
-        "expected_outcome",
-        "expected_plan",
-        "expected_rank",
-        "expected_score",
-        "expected_selection",
-    )
-    if (
-        label in _REFERENCE_FIELDS
-        or label.startswith(answer_prefixes)
-        or re.search(
-            r"(?:^|_)(?:(?:reference|correct)_answers?"
-            r"|correct_(?:choice|configuration|selection)s?)(?:_|$)",
-            label,
-        )
+    if compact in _COMPACT_REFERENCE_FIELDS or re.match(
+        r"(?:expected|gold)(?:answer|choice|config|issue|link|outcome|plan|rank|score|selection)"
+        r"|(?:gold|answer)(?:key|id|file|path|label)",
+        compact,
     ):
         raise ValueError(f"evaluation field in input: {name}")
+    # Preserve the original case-insensitive checks as well as camelCase boundaries.
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", label)
+    for spelling in (label.casefold(), words.casefold()):
+        if spelling.startswith(("answer_", "gold_")) or re.search(
+            r"(?:^|_)(?:(?:reference|gold)_?answer|correct_?(?:answer|choice|config|selection))",
+            spelling,
+        ):
+            raise ValueError(f"evaluation field in input: {name}")
 
 
 def _check_reference_fields(value):

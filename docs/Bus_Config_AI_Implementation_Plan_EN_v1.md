@@ -425,6 +425,12 @@ Include the E01/E04 variants from §2.1. Record the expected evidence relationsh
 - [x] **T02.2 — Separate answers from application input.** `test_gold_is_not_application_input` rejects gold paths/answer labels in runtime bundles and runtime imports of `evals`; `test_near_duplicates_share_split` keeps variants of one world family together. Keep evaluation answers outside model context and later application images. Deliver split manifest and input-only fixture manifest.
 - [x] **T02.3 — Render representative native files.** Implement the fixture command from §5.5. Produce pin, logic, switch, attributes, experience XLSX files and a structured function-library DOCX. `test_fixture_manifest_hashes` verifies each generated file hash and deterministic semantic content. Open one order in a spreadsheet/Word viewer and compare the visible cells/headings to the world definition. Deliver a small inspectable fixture bundle; do not claim DOCX/XLSX byte-for-byte determinism if ZIP timestamps vary.
 
+Recheck M0-02–04 with new digests for invented inputs. Try
+reserved camel-case names in a header and a catalog key. Rename
+a variant and move its family in the manifest at the same time.
+Attempt an alias of a historical column over a current one.
+Inspect a valid multi-letter column and compare the original pack.
+
 **Verification:** `uv run pytest tests/acceptance/test_anchor_integrity.py -q` and the fixture command. Expected: independent outcomes exist, the application bundle contains no answers, and native renderings match the authored values. **Evidence:** anchor review notes and fixture manifest.
 
 **Codex task prompt:**

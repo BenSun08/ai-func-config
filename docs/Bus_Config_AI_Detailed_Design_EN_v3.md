@@ -1179,6 +1179,12 @@ The reference checker is separate from runtime rule and selection implementation
 
 Split by order/scenario family, not by spreadsheet row. Keep paraphrases and near-duplicate variants together. Use development, validation, and untouched test partitions; calibration uses a validation subset, never the final test partition.
 
+Keep the reference annotations out of field names and headings
+as well as the delivered files. Check the known related order
+pairs independently of their family names and partitions.
+Validate native coordinates before writing a value so that one
+spelling cannot silently change another cell's historical scope.
+
 ### 18.3 Mandatory scenario matrix
 
 | ID | Scenario | Expected result |

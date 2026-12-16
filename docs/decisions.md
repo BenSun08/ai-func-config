@@ -1,5 +1,25 @@
 # Implementation decisions
 
+## Earlier gate audit · Synthetic source identity — 2026-12-16
+
+M0-02–04. A digest establishes which bytes the author chose.
+It cannot tell whether a field contains a reference result.
+Keep the loader's ordinary engineering fields. Recognize the
+reserved names before constructing either a single order or
+the full native pack. Review free text separately.
+
+The two Mica comparison pairs have different order IDs. Bind
+each pair in the offline suite check so that editing the family
+name and the split manifest together cannot separate the two.
+This is a small author-maintained inventory of known equivalents.
+No runtime code needs the answers or this relationship.
+
+Use one validated physical column map to emit scopes, titles
+and values. Reject invalid or lowercase cell names. A worksheet
+library can resolve B and b to the same position, allowing a
+later historical entry to replace a current value. Preserve
+the existing physical layout of all valid fixture files.
+
 ## Earlier gate audit · Numeric identity — 2026-12-16
 
 M0-01. A typed float cannot reveal that its input used to be

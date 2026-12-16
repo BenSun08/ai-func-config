@@ -109,6 +109,12 @@ class _FamilySplits(DomainModel):
                 raise ValueError(f"case disagrees with its family split: {case.case_id}")
             if family_by_order.setdefault(case.order_id, case.family_id) != case.family_id:
                 raise ValueError(f"order assigned to more than one family: {case.order_id}")
+        # E01.three-table and E04.positive have distinct inputs from their base cases.
+        # Bind the reviewed pairs by order, independently of editable case and family names.
+        for base, variant in (("M31-r1", "M32-r1"), ("M35-r1", "M36-r1")):
+            if base in family_by_order and variant in family_by_order:
+                if family_by_order[base] != family_by_order[variant]:
+                    raise ValueError(f"near-duplicate family mismatch: {base}, {variant}")
 
 
 def build_anchor_suite(*, evaluation_dir: Path = Path(__file__).parent) -> AnchorSuite:

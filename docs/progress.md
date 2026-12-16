@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | M0-01 fixed locally. Complete T02 repairs, independent rechecks and joint review. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | CHANGES_REQUESTED | M0-01 regression completed locally. Recheck original input labels, native positioning and family grouping. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Repairs through W51 and P05. Complete the foundation and joint reviews. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | Identity, input isolation, pair membership and native positions checked locally. Await independent verification. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -5975,6 +5975,87 @@ or recovery test was counted here.
 
 Next, complete the native fixture repairs. Recheck both T01
 and T02 independently before closing the M0 findings.
+
+### M0-02–04 · Anchor identity and input isolation
+
+2026-12-16. The [foundation review](reviews/findings.md#m0--independent-foundation-recheck-at-40ef44c)
+found three additional issues in the synthetic fixture path.
+I assigned the repair to an isolated development copy of 40ef44c.
+The source author and the reviewer were different agents.
+No changes to authored inputs, manifest, reference outcomes,
+family assignments or native files were needed.
+
+With freshly pinned inputs, four reserved headings reached
+logic D3:G3. The M32 historical alias wrote OLD over DIAL-A,
+and on M36 the same heading reclassified BEACON-PAIR. Editing
+the family and manifest together moved a known variant. The
+developer observed 22 failures and eight passes for labels and
+families. The column and row cases initially had eight failures,
+including a case-sensitive assertion on the word row. With
+the assertion corrected, seven failed and seven passed.
+Four additional mixed spelling cases failed during self-review.
+
+The fix checks compact field names, including the original
+case-insensitive forms, before rendering. Known near duplicates
+remain bound by order. A single mapping controls scope, header
+and authored cell position. Separate development checks covered
+49 targeted cases and 96 anchor cases. The latter passed in
+58.40 s. With no importable `evals` the CLI generated 29 files
+identical by SHA-256 to the repository pack. A separate in-memory
+reopen verified scope, heading and DIAL-A in XFD2:XFD4.
+
+I read the diff, verified four file digests and copied just the
+test to a separate clean archive. On the unmodified source 32
+failed and 17 passed in 39.99 s. One mixed-case form was already
+caught by the old code. After applying the same three implementation
+files I repeated the focused command and checked all 29 native
+file hashes again. All 49 tests passed in 29.04 s. All names
+and bytes matched the pack.
+
+```sh
+set -eo pipefail
+cd $work/m0-red-green
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'correct_answer_header or compact_evaluation_key or engineering_expectation or near_duplicate or relabelled or column_alias or noncanonical_native or render_uses_native_columns or untraceable_rows'
+$p -PB -m synthetic.renderers.fixtures --suite anchors --output native
+$p -PB - <<'PY'
+from hashlib import sha256
+from pathlib import Path
+def inventory(path):
+    return {p.relative_to(path):sha256(p.read_bytes()).hexdigest() for p in Path(path).rglob('*') if p.is_file() and not p.is_symlink()}
+a,b=inventory('native'),inventory('tests/fixtures/anchors')
+assert len(a)==29 and a==b
+print("29 native files unchanged")
+PY
+```
+
+On the local repair branch I combined these changes with M0-01.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_identity_contracts.py \
+  tests/unit/test_settings.py \
+  tests/unit/test_selection_contracts.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_native_precision.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved || exit $?
+test ! -e $work/ma-linked-anchors
+uv run --offline --frozen python -m synthetic.renderers.fixtures --suite anchors --output $work/ma-linked-anchors
+diff -qr tests/fixtures/anchors $work/ma-linked-anchors
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'M0-02 through 04 recheck complete'
+```
+
+Both groups passed, 96 in 53.69 s and 195 in 68.24 s.
+The CLI comparison found no change to the 29 native files.
+Lint, formatting, the M1 and M2 artifacts and Git diff checks passed.
+Next, ask for independent M0 and cross-feature reviews before
+local integration. The validation and test orders remain unused.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

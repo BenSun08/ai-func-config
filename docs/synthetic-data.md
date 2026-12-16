@@ -45,6 +45,13 @@ rejects extra files, symlinks, digest or inventory mismatches, duplicate YAML
 keys, evaluator annotations and gold paths. When editing engineering inputs, review the source
 change before repinning its digest. The renderer iterates over the scoped inputs
 from a single verified read and gives each order its own copy of the catalog.
+The key and header checks include compact and mixed-case names
+such as `acceptablePlans`, `CorrectAnswer` and `ExpectedSelection`.
+Engineering expectations such as `Expected input voltage` remain
+valid. Check prose and unusual names during author review.
+An automatic name check cannot tell whether a paragraph gives
+away the answer.
+
 The evaluator, tests and this answer-bearing guide
 live outside the application distribution. T16 owns the application image and
 its build-context exclusions.
@@ -69,6 +76,12 @@ before publication so a trailing condition or exception cannot disappear.
 The manifest pins each file's SHA-256, role, business revision and layout profile.
 For an order table it also maps authored row IDs to native rows and locates the
 column headers. The scope band sits immediately above those headers.
+Use uppercase physical columns A through XFD, including for the
+keys in each row's cells. For example, the renderer rejects
+`b` even if there is no other `B`. Enter whole row numbers
+from 4 through 1,048,576, leaving space for a title, a scope
+band and the headers. Row numbers within a sheet must be unique.
+Every cell needs a declared column.
 
 | Open | What to inspect |
 | --- | --- |
@@ -88,6 +101,11 @@ current change request. Keep answer lookups in the offline evaluator.
 The offline [split manifest](../evals/splits.json) assigns whole families to
 partitions. The suite loader checks every case's declared split against that
 assignment. Reusing a pinned order under a new family ID fails validation.
+It also compares M31-r1 with M32-r1 and M35-r1 with M36-r1
+when both members of a pair are present. Keep the same family ID
+within each pair even in development. When adding an equivalent
+variant, declare the relationship in the family check and add
+a test that changes the family and the split together.
 All four current families are public development examples. The
 validation and test partitions are empty until independent families are authored.
 Add a paraphrase or related order to its existing family.

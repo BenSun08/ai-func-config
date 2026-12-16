@@ -31,7 +31,8 @@ The source bundle as committed had none of these added columns
 or cross-family moves. These reproductions did not establish an
 incorrect downstream approval. Follow the
 [numeric checks](../progress.md#m0-01--preserve-numeric-facts-before-hashing)
-and the separate T02 checks before closing M0.
+and the [T02 checks](../progress.md#m0-0204--anchor-identity-and-input-isolation)
+before closing M0.
 
 ## Earlier gate audit before the M4 freeze
 

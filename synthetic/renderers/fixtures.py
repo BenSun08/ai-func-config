@@ -79,15 +79,31 @@ def workbook():
 
 
 def order_table(order_id, name, columns, rows):
-    book = workbook()
-    sheet = book.create_sheet(name)
     locations = {row_id: row["row"] for row_id, row in rows.items()}
+    if any(type(row) is not int or not 1 <= row <= 1_048_576 for row in locations.values()):
+        raise ValueError(f"invalid native row in {order_id}/{name}")
     if len(set(locations.values())) != len(locations):
         raise ValueError(f"overlapping source rows in {order_id}/{name}")
     header_row = min(locations.values()) - 1
     if header_row < 3:
         raise ValueError("source rows overlap the title or column headers")
-    scopes = {column_index_from_string(col): field["scope"] for col, field in columns.items()}
+    # openpyxl accepts both B and b as column 2, and columns beyond Excel's XFD.
+    # Validate one physical mapping for scopes, headers and every authored cell.
+    positions = {}
+    scopes = {}
+    for column, field in columns.items():
+        if not isinstance(column, str) or not re.fullmatch(r"[A-Z]{1,3}", column):
+            raise ValueError(f"invalid native column {column!r} in {order_id}/{name}")
+        index = column_index_from_string(column)
+        if index > 16_384 or index in scopes:
+            raise ValueError(f"invalid native column {column!r} in {order_id}/{name}")
+        positions[column] = index
+        scopes[index] = field["scope"]
+    for row in rows.values():
+        if row["cells"].keys() - positions.keys():
+            raise ValueError(f"source cells without column definitions in {order_id}/{name}")
+    book = workbook()
+    sheet = book.create_sheet(name)
     last = max(scopes)
     sheet.merge_cells(start_row=1, start_column=1, end_row=1, end_column=last)
     write_cell(sheet, 1, 1, f"{order_id}  ·  {name}").font = Font(bold=True, size=14)
@@ -106,12 +122,10 @@ def order_table(order_id, name, columns, rows):
             )
         write_cell(sheet, scope_row, indexes[0], scope)
     for column, field in columns.items():
-        header(write_cell(sheet, header_row, column_index_from_string(column), field["header"]))
+        header(write_cell(sheet, header_row, positions[column], field["header"]))
     for row in rows.values():
-        if row["cells"].keys() - columns.keys():
-            raise ValueError(f"source cells without column definitions in {order_id}/{name}")
         for column, value in row["cells"].items():
-            write_cell(sheet, row["row"], column_index_from_string(column), value)
+            write_cell(sheet, row["row"], positions[column], value)
     fit_sheet(sheet)
     for row in rows.values():
         # Leave space for wrapped parent conditions and their dependent clauses.
