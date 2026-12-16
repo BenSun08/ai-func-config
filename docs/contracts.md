@@ -140,7 +140,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v22` runs before worksheet
+The native package check `xlsx-package-v23` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -205,8 +205,10 @@ To detect a second table, use the cells with content. An empty
 cell, whitespace or a slash cannot bridge a separator or disprove
 a new row of scope names or headers. Zero and Boolean false are
 content. When detecting a later scope or header, compare its
-words without case distinctions or leading, trailing and repeated
-whitespace. This can only stop extraction. The first scope and
+entire text without whitespace or case distinctions. A manual
+line break can split a word or fall next to a scope underscore.
+Keep punctuation and reject partial matches as boundary evidence.
+This comparison can only stop extraction. The first scope and
 its header still require an exact match. Preserve the original
 text. Keep a later table as
 unresolved blocks without field assertions. Recheck the profiled

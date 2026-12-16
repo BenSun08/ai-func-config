@@ -564,6 +564,9 @@ signature refusal, exact replay, identity collision and a clean
 replacement. Keep real false and zero distinct.
 Repeat with padded and wrapped captions or field names.
 Verify that no new field mapping is authorized.
+For W63 split a token either side of an underscore and inside
+a field name. Recheck pending and signed v22 readings. Verify
+that an ordinary sentence containing the field survives.
 
 Check the fixed-pool prerequisite separately (EG-01 Q01, T09/T15).
 Replay a pending negative opposed by a required participant under

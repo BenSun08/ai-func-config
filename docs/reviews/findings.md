@@ -5,6 +5,37 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## EG-06 · Wrapped tokens at 76f0e33
+
+**CHANGES_REQUESTED**. Independent `eg06_boundary_v22_review`
+reviewed `8e207a7..76f0e33` against T03, T11–T14 and the native
+workbook contract. An isolated PostgreSQL replay of the three
+padded v21 records passed, including both pending signatures,
+three identity conflicts and three corrected generations. The
+reviewer confirmed W59–61. In separate groups, 16 output and
+scope controls, 36 focused checks and eight adjacent cases passed.
+A sparse D5 appeared in a draft with 22 issues and zero choices.
+The first placement of the upgrade probe triggered its own path
+guard. The reviewer moved the driver into a separate directory
+and checked the origin of both imports before the replay.
+
+**EG06-V22-01 (W63, P1, confirmed)**. In
+`src/busconfig/ingest/xlsx_parser.py:377–380,395–418` the
+second caption check used a space at each line break. D9
+`HISTORICAL_\nREFERENCE` no longer matched. With a blank link in
+C8, D11 became current evidence for `Signed by`. PostgreSQL and
+HTTP accepted the signature and its replay, validation hash
+`614e485c60678216cf8c1f20d9f3b720ffa4facc32717d43275c80acb4972eff`.
+A pending v21 order could also receive its first signature under
+v22. The reviewer's `test_review22.py` had four failures and five
+passes in 13.96 s. This included a second planned table without
+a link and a word split inside a header. Three first-table
+controls retained strict mapping. Ignore whitespace in the
+whole-cell comparison used to stop extraction, preserve source
+spans and verify both the current and historical API paths.
+
+See [the regression and upgrade results](../progress.md#eg-06-w63--recognize-wrapped-words-in-later-tables).
+
 ## EG-01 · Altered file after a partial summary at 8e207a7
 
 **CHANGES_REQUESTED**. Independent review of 8e207a7 confirmed

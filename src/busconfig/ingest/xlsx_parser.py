@@ -45,7 +45,7 @@ from busconfig.ingest.xlsx_tables import TABLE_REVIEW
 _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # Version admission and evidence checks independently of the scalar reader.
-PACKAGE_VERSION = "xlsx-package-v22"
+PACKAGE_VERSION = "xlsx-package-v23"
 
 _NS = f"{{{SHEET_MAIN_NS}}}"
 _RANGE_GROUPS = {_NS + "mergeCells": _NS + "mergeCell", _NS + "hyperlinks": _NS + "hyperlink"}
@@ -375,9 +375,10 @@ def _source_rows(sheet, profile, owners):
 
 
 def _boundary_label(text):
-    # Presentation differences can hide a second table. This comparison
-    # can only stop extraction. Header mapping still requires exact text.
-    return " ".join(text.split()).casefold()
+    # A line break may split a word or fall beside the underscore in a
+    # scope name. Ignore spacing only for whole-cell boundary detection.
+    # This key must never authorize a scope, a header or a field value.
+    return "".join(text.split()).casefold()
 
 
 def _table_rows(sheet, rows, header_row, profile):

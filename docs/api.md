@@ -43,7 +43,7 @@ row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
 the canonical SHA-256 of the reviewed Mica registry,
-workbook package policy and value parser (`xlsx-package-v22/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v23/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -55,7 +55,7 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v22 checks that the workbook, sheets, styles, theme, tables and shared strings
+Package v23 checks that the workbook, sheets, styles, theme, tables and shared strings
 used by the reader agree with the file's declarations and relationships.
 Each worksheet has one grid. A disagreement returns 422 on order intake
 and leaves the generation unchanged. The same applies when a title
@@ -76,7 +76,8 @@ An empty row of outputs remains visible in the review.
 Keep a single table per order worksheet. An empty link between
 tables or beside a caption cannot attach a later table to the
 first. Extra spaces, wrapping and changed case do not make the
-second set of headers safe to use. A later signatory remains unresolved and
+second set of headers safe to use. This includes line breaks
+within a word or beside an underscore. A later signatory remains unresolved and
 cannot supply current evidence. The first approval of an affected
 old draft returns HTTP 409 `WORKBOOK_POLICY_CHANGED`. A previously
 signed receipt can still be replayed. Check any such approval

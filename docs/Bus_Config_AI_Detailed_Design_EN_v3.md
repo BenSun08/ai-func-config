@@ -291,6 +291,8 @@ grid membership from table continuity. A blank or link alone
 does not join a later scope band to the first table. Recheck
 this boundary before allowing a first signature. Compare possible later
 captions and field names across changes in whitespace and case.
+Compare the whole label, including when a line break splits
+one word. Preserve the exact original text and span.
 Map a scope and field only on exact text.
 
 ### 6.2 Pin-definition source

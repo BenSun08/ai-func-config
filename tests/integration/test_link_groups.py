@@ -464,6 +464,12 @@ def test_false_and_zero_can_separate_ordinary_scope_words_from_a_new_band(tmp_pa
         ("HISTORICAL_REFERENCE\n", "Other"),
         ("\u3000PLANNED_USE\u3000", "Future"),
         ("historical_reference", "Earlier"),
+        ("HISTORICAL_\nREFERENCE", "Other"),
+        ("HISTORICAL\n_ REFERENCE", "Archive"),
+        (" PLaN\u3000NED_\tUSE ", "Future"),
+        ("CU\nRRENT_ORD\nER", "Second sheet"),
+        ("Prior table", "Prior ord\ner connection"),
+        ("Prior table", "PriOr OrDeRCoNNECTion"),
         ("Prior table", " Prior order connection "),
         ("Prior table", "Prior order\nconnection"),
     ],
@@ -481,6 +487,8 @@ def test_presentation_whitespace_cannot_hide_a_second_table(tmp_path, caption, h
     assert not result.completeness.complete
     assert blocks["B8"].raw_text == caption
     assert blocks["B9"].raw_text == header
+    assert blocks["B8"].locator.text_span.end == len(caption)
+    assert blocks["B9"].locator.text_span.end == len(header)
     assert blocks["B10"].effective_status == "UNRESOLVED"
     assert "B10" not in assertions_by_cell(result)
     assert assertions_by_cell(result)["B6"].value == "DIAL-A"
@@ -488,7 +496,41 @@ def test_presentation_whitespace_cannot_hide_a_second_table(tmp_path, caption, h
         check_stored_workbook(path.read_bytes(), ArchiveLimits(), profile=mica_layout("pins"))
 
 
-@pytest.mark.parametrize("caption", ["HISTORICAL_REFERENCE", "HISTORICAL_REFERENCE "])
+@pytest.mark.parametrize(
+    ("cell", "caption", "field"),
+    [
+        ("A2", "CURRENT_\nORDER", "scope_text"),
+        ("D3", "Signe\nd by", "header"),
+        ("D3", "Signedby", "header"),
+    ],
+)
+def test_only_exact_labels_can_authorize_the_first_table(tmp_path, cell, caption, field):
+    doc = scoped_trial(tmp_path)[0]
+    path = Path(doc.original_path)
+    with _edit(path, path) as (sheet, _):
+        _cell(sheet, cell).find(f"{NS}is/{NS}t").text = caption
+    result = _preview(_repin(doc))
+    assert not result.completeness.complete
+    [block] = [b for b in result.source_blocks if b.locator.cells == ("D4",)]
+    assert block.formatting[field] == caption
+    assert "D4" not in assertions_by_cell(result)
+
+
+def test_wrapped_body_text_does_not_end_a_table_on_a_partial_match(tmp_path):
+    doc = scoped_trial(tmp_path)[0]
+    path = Path(doc.original_path)
+    label = "Signe\nd by the trim desk"
+    with _edit(path, path) as (sheet, _):
+        _cell(sheet, "D4").find(f"{NS}is/{NS}t").text = label
+    result = _preview(_repin(doc))
+    assert result.completeness.complete
+    assert assertions_by_cell(result)["D4"].raw_text == label
+    check_stored_workbook(path.read_bytes(), ArchiveLimits(), profile=mica_layout("trim"))
+
+
+@pytest.mark.parametrize(
+    "caption", ["HISTORICAL_REFERENCE", "HISTORICAL_REFERENCE ", "HISTORICAL_\nREFERENCE"]
+)
 def test_link_only_gap_is_rechecked_before_the_first_signature(
     site, release, tmp_path, monkeypatch, caption
 ):

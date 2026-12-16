@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Resolve W63 and review RK07 before joint review. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | RK07 approved. Review W63 before joint review. |
 | M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R7–8 confirmed. Resolve R9–10 before joint review. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
@@ -7667,6 +7667,134 @@ Next, independently review RK07. Two parallel reviews on this
 branch have identified a wrapped scope token (EG06-V22-01) and
 two synthetic input issues (M0-02R9–10). Close these and check
 the cumulative candidate before local integration.
+
+### EG-06 W63 · Recognize wrapped words in later tables
+
+2026-12-16. I reproduced the
+[review finding](reviews/findings.md#eg-06--wrapped-tokens-at-76f0e33)
+in an isolated copy of 6ae5a3c with the three tested RK07 files.
+I used a second identical copy for the old reader, separate
+processes and a marked PostgreSQL schema. The initial red
+tests included the following commands.
+
+```sh
+set -eo pipefail
+cd $work/eg06-inner-wrap/candidate
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py -k 'presentation_whitespace or link_only_gap_is'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short test_review22.py -s
+```
+
+Seven failed and eight passed in 27.45 s. The reviewer's
+original probe had four failures and five passes in 14.74 s.
+D11 reached the real approval as current evidence. My synthetic
+signature's validation digest was
+`57e356ff1d6002ef70c3166411e0905c714955ee6702fdbf670451dca04fbfdc`.
+I advanced the package policy to v23, compared the full token
+without spacing only when checking for a later table, preserved
+spans and repeated the check for each profiled original.
+
+```sh
+"$p" -B -m ruff check --no-cache src/busconfig/ingest/xlsx_parser.py \
+  tests/integration/test_link_groups.py \
+  tests/integration/test_native_order_policy.py
+"$p" -B -m ruff format --check --no-cache src/busconfig/ingest/xlsx_parser.py \
+  tests/integration/test_link_groups.py \
+  tests/integration/test_native_order_policy.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_native_order_policy.py -k 'presentation_whitespace or link_only_gap_is or only_exact_labels or wrapped_body or run_version_separates_order' || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short test_review22_refined.py -s || exit $?
+"$p" -PBu $work/eg06-inner-wrap/upgrade/run23.py $work/eg06-inner-wrap/upgrade/first-check
+echo 'Verified W63 replay and scope boundaries'
+```
+
+All 20 focused tests passed in 33.52 s. The refined review
+module checked the real refusal (ten passed in 24.31 s).
+Two new requests returned `WORKBOOK_POLICY_CHANGED` and
+neither created an approval. The v22 to v23 process replay
+also rejected both old pending signatures. The three changed
+readings produced identity conflicts before replacement.
+After correction all reached generation two. The first
+signature still replayed and its v5 download kept hash
+`92394f036e077699e03bc82543d31dc7735434b71fe2ef2d4f1cbf3fdd6e6609`.
+Ten altered initial labels did not authorize a field in a
+separate `"$p" -BP -` M32-r1 probe. All nine body controls
+retained the exact value, scope and next line. I then used
+`"$p" -BP -` with an in-memory worksheet, all seven supported
+profiles and each internal split of every declared caption or
+header. For each position I inserted LF, CRLF, a tab, an ideographic
+space or a space plus a nonbreaking space and varied case on
+both sides. The table boundary stopped all 1,435 scope and 2,800
+header cases. All 4,235 longer sentences remained ordinary rows.
+This was a direct check of `_table_rows`. The stored document
+and HTTP results above are separate.
+
+```sh
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_normal_style.py || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_profiles_http.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_native_tables.py \
+  tests/integration/test_visibility_upgrade.py || exit $?
+"$p" -B -m scripts.check_artifacts || exit $?
+echo 'Inner wrap regression checks complete'
+```
+
+The parser checks had 658 passed in 222.28 s with 1 warning.
+Intake and upgrade had 138 passed in 702.59 s with 2 warnings.
+The x14 conditional formatting controls produced the warnings.
+Historical artifact checks passed.
+
+I built twice with the offline commands from W59–62. The
+source had RK07 and W63, and `cmp` matched both wheels, SHA-256
+`a6bc91f97acdef144db2b76a324df719b04c18ef129836cf8e3b67a439ccaeab`.
+I checked the 361-file Linux transfer against digest
+`0af21fa9743573ad94c005e5fb382164db06ecb4b11632989c9bbb5368db5049`.
+On macOS and in Linux with the network disabled I ran
+`python -IB inspect41.py w43-new ai_func_config-0.1.0-py3-none-any.whl`.
+Both verified the 151 installed sources and assets, 280 input
+projections and 560 readbacks, plus 45 additional raw checks
+and 90 stored checks. The E01 and knowledge files matched.
+An earlier diagnostic line in the first build script still
+said v20. Both installed version assertions checked v23.
+
+I compared the three files with the tested copy on 13d4856
+and repeated the checks on the branch.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_indexed_colors.py::test_extended_title_rechecked_before_first_signature tests/integration/test_indexed_colors.py::test_title_grid_can_extend_beyond_data_columns tests/integration/test_native_grid.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_xlsx_parser.py::test_second_table_cannot_inherit_first_tables_scopes tests/integration/test_xlsx_parser.py::test_scope_word_in_data_does_not_start_a_header_band tests/integration/test_xlsx_parser.py::test_archived_section_without_scope_token_stays_unresolved tests/browser/test_workbook_policy_ui.py::test_old_knowledge_shows_review_and_recovery tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'W63 integrated checks completed'
+```
+
+The two groups passed, 171 in 234.76 s and 120 in 68.47 s.
+Ruff, formatting, staged checks and artifact replay passed.
+
+Next, independently review W63 and finish M0-02R9–10. Require
+cumulative review before local integration.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

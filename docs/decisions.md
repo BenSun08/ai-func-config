@@ -1,5 +1,20 @@
 # Implementation decisions
 
+## Earlier gate audit · Wrapped captions — 2026-12-16
+
+EG-06 W63. A manual line break can occur anywhere in a token.
+In the later-table check, compare the whole caption or header
+without whitespace or case distinctions. Preserve punctuation,
+including the underscore. A field spelled with different spacing
+could now stop a table. Leave that ambiguity for review. Partial
+matches in body text do not count. Neither mapping nor evidence
+storage may use the comparison key.
+
+Advance the package check to v23 so a worker cannot complete
+a v22 lease under the new interpretation. Retain the scalar,
+link and export versions. A conflicting reading still requires
+replacement. The original bytes and signed history remain available.
+
 ## Earlier gate audit · Mismatch after an incomplete summary — 2026-12-16
 
 EG-01 RK07. Once a writer has constructed the canonical file
