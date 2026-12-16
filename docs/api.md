@@ -42,7 +42,7 @@ The version on a new run starts with `workflow-v2`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
-workbook package policy and value parser (`xlsx-package-v10/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v11/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -54,7 +54,7 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v10 checks that the workbook, sheets, styles, theme, tables and shared strings
+Package v11 checks that the workbook, sheets, styles, theme, tables and shared strings
 used by the reader agree with the file's declarations and relationships.
 Each worksheet has one grid. A disagreement returns 422 on order intake
 and leaves the generation unchanged. The same applies when a title
@@ -78,7 +78,11 @@ the source and its declared digest before importing it again.
 Flag hidden data bar and icon values, low contrast between text
 and its fill, and date codes that modify text. Check saved tints,
 rich text and conditional fills. A conditional font can retain the
-original background if its fill is incomplete. Check the saved colors
+original background if its fill is incomplete. A workbook can contain
+two competing colors in a single font or fill. Inspect the named
+cell, including rich text, and save it with one unambiguous style.
+A previously accepted import remains available for audit. A new
+signature or release requires a readable original. Check the saved colors
 or remove the uncertain formatting, then inspect the values before
 resubmitting. Flag formats that round, scale or
 add digits to a physical count or time. Keep the source locator. A chart in place of a required table gives an invalid

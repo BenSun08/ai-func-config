@@ -1,5 +1,16 @@
 # Implementation decisions
 
+## Earlier gate audit · Saved workbook colors — 2026-12-16
+
+Two color declarations can be individually valid while the native
+reader, scalar reader and viewer disagree about the result. Reject
+the ambiguity at the original cell. Preserve readable static fills
+that include a single unused system color. Requiring the viewer to
+resolve it would reject ordinary inputs without changing the visible
+cell. Apply package v11 to new reads and resumed work. Keep the v2
+value parser and the original receipts. Recheck the stored bytes
+before a new signature or knowledge release.
+
 ## Earlier gate audit · Owner claims and source replay — 2026-12-16
 
 Compare every native owner claim before resolving an instance.

@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Original row claims and replay corrections checked locally. Integrate the workbook fix and repeat independent and joint review. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | K01–K03-R and W30 checked locally. Obtain cumulative and joint approval and verify the exact candidate before local integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -2668,6 +2668,176 @@ The original claims, source and label repairs are locally verified.
 The next step is to apply the workbook correction, exercise both
 upgrades on the combined tree and repeat the independent reviews.
 Keep T15 unregistered until those checks and integration pass.
+
+### EG-06 W30 · Saved color sources
+
+2026-12-16. See [W30](reviews/findings.md#eg-06--conflicting-saved-colors-at-7de6d37).
+The independent reviewer confirmed two false approvals and two
+incorrect releases on synthetic inputs. I reviewed the worker's
+five-file change against `7de6d37` and checked the SHA-256 digest of
+each file before transfer. The author used this isolated archive
+and its own synthetic workbooks. These are the focused and adjacent
+commands, with no database or external viewer involved.
+
+```sh
+cd "$work/eg06-w30"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo"/.venv/bin/python
+r="$repo"/.venv/bin/ruff
+"$p" -B -m pytest -p no:cacheprovider --basetemp="$PWD/check-w30" -q --tb=short \
+  tests/integration/test_competing_colors.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity -k 'not service'
+"$p" -B -m pytest -p no:cacheprovider --basetemp="$PWD/check-w30" -q --tb=short \
+  tests/integration/test_competing_colors.py -k 'paint_sources or style_indexes or both_orders or end_of_review'
+"$p" -B -m pytest -p no:cacheprovider --basetemp="$PWD/check-w30" -q --tb=short \
+  tests/integration/test_competing_colors.py -k 'static_pattern_requires or unused_static_paints'
+"$p" -B -m pytest -p no:cacheprovider --basetemp="$PWD/check-w30" -q --tb=short \
+  tests/integration/test_conditional_ink.py tests/integration/test_conditional_fill.py \
+  tests/integration/test_native_link_colors.py tests/integration/test_visible_values.py \
+  tests/integration/test_number_display.py::test_saved_tint_can_hide_a_value_or_its_last_characters \
+  tests/integration/test_xlsx_parts.py::test_literal_colors_need_no_theme \
+  tests/integration/test_native_format.py::test_authoring_style_without_a_reference_does_not_block_publication \
+  -k 'not checked_at and not original_delay_must and not signature_requires_a_legible and not publish_checks_the_review_status'
+```
+
+After fixing fixture setup 35 failed and nine passed. The first
+repair passed all 44. Additional style and rich-run cases left nine
+failures and 16 passes before the fix. Six of twelve static controls
+identified a remaining ambiguity on an unused field. On the final
+candidate 76 focused cases passed in 18.37 s, with two deferred
+service cases. All 178 selected adjacent checks passed in 61.97 s.
+The warnings concern an editable reader dropping x14 formatting.
+The caller checks the native XML. Separate author probes blocked
+duplicates on Rules!O2 and ConfigAttributes!G6. A single unused
+indexed background succeeded on both.
+
+I ran the service cases against real local PostgreSQL, then ran
+two disposable upgrade probes using the earlier process on an
+unchanged `7de6d37` and v11 on the worker copy. Each case used
+a separate test schema and store.
+
+```sh
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_competing_colors.py \
+  tests/integration/test_native_order_policy.py -k 'test_service_ or duplicate-font or duplicate-fill'
+cd $work/eg06-w30 && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v10-v11-knowledge.py
+cd $work/eg06-w30 && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v10-v11.py
+```
+
+All 16 selected tests passed in 58.03 s. Six knowledge upgrades
+passed. Draft and released inputs preserved the old receipts.
+New imports rejected both hidden versions of the review status
+with PARSE_INCOMPLETE. Existing valid inputs were still releasable.
+Seven order upgrades passed. Committed signatures remained readable
+and exactly replayable. New signature attempts returned
+WORKBOOK_POLICY_CHANGED. Resuming either pending stage stopped
+with VERSION_MISMATCH. Fresh runs on the ambiguous inputs stopped
+on the workbook policy. Each corrected upload produced an
+approvable revision, as did the unchanged readable control.
+
+The existing joint review probe for the v2 Location cell stopped
+at the helper's former `preview.complete` assumption after the fix.
+In the combined copy its unedited mixed-owner and both knowledge
+checks passed. Both order probes failed inside that helper before
+checking the signature. I left the probe untouched and wrote an
+additional service test on logic!D4. It exercises the actual POST
+for an incomplete draft as well as the readable, signed control.
+
+```sh
+cd "$work/joint-upgrade"
+export PYTHONPATH="$PWD/src:$PWD"
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/probe_joint.py -k 'competing or literal_label' -s
+cd "$work/w30-signature-red"
+export PYTHONPATH="$PWD/src:$PWD"
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_competing_colors.py -k original_location_before_signature
+cd "$work/joint-upgrade"
+export PYTHONPATH="$PWD/src:$PWD"
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_competing_colors.py -k original_location_before_signature
+```
+
+On the old commit two failed and the readable control passed in
+45.39 s. All three passed on the combined implementation in 54.36 s.
+Both affected orders retained the location text and unresolved
+locator, waited for review and returned HTTP 409 on signature.
+The control returned the original validation hash on approval.
+
+On the combined branch I repeated the checks with the owner and
+replay changes.
+
+```sh
+cd "$replay"
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_competing_colors.py \
+  tests/integration/test_native_order_policy.py
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_conditional_ink.py \
+  tests/integration/test_conditional_fill.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_visible_values.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_number_display.py \
+  tests/unit/test_knowledge_visibility.py
+uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+All 115 focused tests passed in 610.98 s. Six warnings came from
+openpyxl dropping conditional extensions in its editable view.
+The native checks still read the original XML. All 466 related tests passed in 374.30 s with two more warnings
+of the same kind. The artifact checker reproduced the draft, paired
+scores and summaries and checked the three model observations and
+offline controls.
+Ruff, formatting on 291 files and the diff check passed.
+
+I ran all three upgrade probes again using the linked checkout for
+the new process, with a separate store and schema per case.
+
+```sh
+cd "$replay"
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/eg01-k-cross.py &&
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v10-v11-knowledge.py &&
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/v10-v11.py
+```
+
+All 20 passed. The first seven covered order-link v8 to v9.
+The next six used knowledge drafts and published releases, where
+the new parser kept the previous import receipts and allowed
+only the clean knowledge control to be published again.
+In seven package v10 to v11 order tests, old signed decisions
+remained historical evidence, unsigned decisions with ambiguous
+colors returned `WORKBOOK_POLICY_CHANGED`, and queued and partly
+processed jobs stopped with `VERSION_MISMATCH`. After replacing
+both ambiguous workbooks in their respective runs, fresh jobs
+succeeded. Unchanged readable originals still ran successfully.
+
+I also examined the joint reviewer's stored LibreOffice renderings.
+In one logic workbook, D4 looks empty on a white background.
+In the other the cell is solid black. The two corresponding Rules
+sheets hide the first review status, while the original displays
+CONFIRMED. I used those original workbook bytes again, without
+saving them through a spreadsheet reader. Their SHA-256 prefixes
+are `7b7cdf5e`, `e06f2810`, `5d8da2d8` and `7c28acb3`. The control
+was byte-identical to the anchor's reviewed experience workbook.
+
+```sh
+cd "$work/replay-w30-visual"
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/probe_visual.py -s
+```
+
+The private probe reused the service tests with the saved inputs
+in place of fixture construction. Five passed in 51.75 s. Both D4
+values retained `roof` as unresolved evidence with a refused
+signature. Both Rules!O2 imports failed publication. The clean
+control passed in its own disposable schema. The corresponding
+fixture builders and checks are in `test_competing_colors.py`.
+
+W30 is locally verified. Next check the combined candidate
+independently and run the complete local regression. Do not
+register the T15 experiment until the source gate closes.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

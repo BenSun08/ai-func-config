@@ -11,7 +11,7 @@ from math import isclose
 from lxml import etree
 from openpyxl.styles.numbers import BUILTIN_FORMATS
 from openpyxl.utils.datetime import from_excel, from_ISO8601, to_excel
-from openpyxl.xml.constants import SHEET_MAIN_NS
+from openpyxl.xml.constants import DRAWING_NS, SHEET_MAIN_NS
 
 _NS = f"{{{SHEET_MAIN_NS}}}"
 _X14 = "{http://schemas.microsoft.com/office/spreadsheetml/2009/9/main}"
@@ -25,24 +25,35 @@ _UNRESOLVED_COLOR = ("", 0.0)
 _FALSE = {"0", "false", "False"}
 
 
+def _only(parent, tag=etree.Element):
+    """Return one required child. Both absence and competition leave it unresolved."""
+    if parent is None:
+        return None
+    children = parent.iterchildren(tag)
+    child = next(children, None)
+    return child if next(children, None) is None else None
+
+
 def _theme_colors(theme):
     """Only use literal RGB or the saved system color. Never consult the host."""
     if not theme:
         return {}
-    drawing = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    drawing = f"{{{DRAWING_NS}}}"
     root = etree.fromstring(theme, parser=etree.XMLParser(resolve_entities=False, no_network=True))
-    scheme = root.find(f"{drawing}themeElements/{drawing}clrScheme")
+    scheme = _only(_only(root, drawing + "themeElements"), drawing + "clrScheme")
     if scheme is None:
         return {}
     slots = ("lt1", "dk1", "lt2", "dk2", *(f"accent{i}" for i in range(1, 7)), "hlink", "folHlink")
     colors = {}
     for index, slot in enumerate(slots):
-        rgb = scheme.find(f"{drawing}{slot}/{drawing}srgbClr")
-        system = scheme.find(f"{drawing}{slot}/{drawing}sysClr")
-        if rgb is not None:
-            colors[str(index)] = rgb.get("val")
-        elif system is not None:
-            colors[str(index)] = system.get("lastClr")
+        paint = _only(_only(scheme, drawing + slot))
+        # A slot is one color choice. A transform can change even a literal RGB.
+        if paint is None or next(paint.iterchildren(etree.Element), None) is not None:
+            continue
+        if paint.tag == drawing + "srgbClr":
+            colors[str(index)] = paint.get("val")
+        elif paint.tag == drawing + "sysClr":
+            colors[str(index)] = paint.get("lastClr")
     return colors
 
 
@@ -53,8 +64,17 @@ class WorkbookColors:
         self.indexed = workbook._colors
         self.theme = _theme_colors(workbook.loaded_theme)
 
-    def color(self, node):
+    def color(self, node, *, active=True):
         if node is None:
+            return None
+        # Do not let the XML reader and the scalar reader choose different
+        # channels. In particular, openpyxl prioritizes indexed over theme.
+        if (
+            set(node.attrib) - {"tint"} not in ({"rgb"}, {"theme"}, {"indexed"}, {"auto"})
+            or next(node.iterchildren(etree.Element), None) is not None
+        ):
+            return _UNRESOLVED_COLOR
+        if not active:
             return None
         rgb = node.get("rgb")
         if "theme" in node.attrib:
@@ -81,57 +101,63 @@ class WorkbookColors:
             *(self._rgb(self.theme.get(slot)) for slot in ("10", "11")),
         )
 
-    def background(self, fill, *, differential=False):
-        if fill is None:
-            return _WHITE
-        pattern = fill.find(_NS + "patternFill")
-        if pattern is None:
-            return _UNRESOLVED_COLOR  # No single paper color for a gradient.
-        kind = pattern.get("patternType", "none")
-        if differential and kind == "none" and pattern.find(_NS + "bgColor") is not None:
-            return self.color(pattern.find(_NS + "bgColor"))
-        if kind == "none":
-            return _WHITE
-        if kind == "solid":
-            # openpyxl omits the default 00000000 foreground for solid black.
-            foreground = pattern.find(_NS + "fgColor")
-            return _BLACK if foreground is None else self.color(foreground)
-        # Only a constant pattern has a single known background for every run.
-        front = self.color(pattern.find(_NS + "fgColor"))
-        back = self.color(pattern.find(_NS + "bgColor"))
-        return front if front and front == back else _UNRESOLVED_COLOR
+    def saved_color(self, parent, *path, active=True):
+        # A missing optional color inherits its normal default. A second
+        # declaration cannot disappear into that default or a reader's last
+        # value. The scalar reader also recognizes children by local name.
+        for field in path:
+            if field in parent.attrib:
+                return _UNRESOLVED_COLOR
+            nodes = parent.iterchildren("{*}" + field)
+            parent = next(nodes, None)
+            if parent is None:
+                return None
+            if parent.tag != _NS + field or next(nodes, None) is not None:
+                return _UNRESOLVED_COLOR
+        return self.color(parent, active=active)
 
-    def conditional_papers(self, fill):
-        # A differential fill can display its background color even when
-        # marked solid. Check each saved possibility separately. They are
-        # alternative paints, not a scale interpolating between them.
-        primary = self.background(fill, differential=True)
-        pattern = fill.find(_NS + "patternFill")
-        if pattern is None or pattern.get("patternType", "none") not in {"none", "solid"}:
-            return (primary,)
-        paints = [primary]
-        # A differential can apply its font while leaving the original
-        # paper in place. A solid without any saved paint and a bare
-        # foreground with no pattern both do this in the offline viewer.
-        # Resolve this alternative at each use of the shared style.
-        if pattern.find(_NS + "bgColor") is None and (
-            pattern.get("patternType") != "solid" or pattern.find(_NS + "fgColor") is None
+    def papers(self, fill, *, differential=False):
+        pattern = _only(fill)
+        if pattern is None or pattern.tag != _NS + "patternFill":
+            return (_UNRESOLVED_COLOR,)  # No single pattern or a competing gradient.
+        # The reader also accepts constructor aliases such as start_color
+        # that could replace a valid fgColor before anyone sees the cell.
+        if set(pattern.attrib) - {"patternType"} or any(
+            child.tag not in {_NS + "fgColor", _NS + "bgColor"}
+            for child in pattern.iterchildren(etree.Element)
         ):
+            return (_UNRESOLVED_COLOR,)
+        kind = pattern.get("patternType", "none")
+        # Require unique declarations even for unused fields. A single
+        # unused system background need not resolve to a literal RGB.
+        front = self.saved_color(pattern, "fgColor", active=differential or kind != "none")
+        back = self.saved_color(
+            pattern, "bgColor", active=differential or kind not in {"none", "solid"}
+        )
+        if _UNRESOLVED_COLOR in (front, back):
+            return (_UNRESOLVED_COLOR,)
+        if kind not in {"none", "solid"}:
+            # Only a constant pattern has a single known background for every run.
+            return (front if front and front == back else _UNRESOLVED_COLOR,)
+        # openpyxl omits the default 00000000 foreground for solid black.
+        primary = (front or _BLACK) if kind == "solid" else _WHITE
+        if not differential:
+            return (primary,)
+
+        # Differential fills can display either saved color. An empty solid
+        # or a bare foreground without a pattern can also leave the original
+        # paper in place. Resolve that alternative at the cell using the style.
+        paints = [back if kind == "none" and back else primary]
+        if back is None and (kind != "solid" or front is None):
             paints.append(None)
-        for name in ("fgColor", "bgColor"):
-            nodes = pattern.findall(_NS + name)
-            if len(nodes) > 1:
-                return (_UNRESOLVED_COLOR,)
-            if nodes:
-                paints.append(self.color(nodes[0]))
+        paints.extend(color for color in (front, back) if color is not None)
         return tuple(dict.fromkeys(paints))
 
     def run_colors(self, value):
         return frozenset(
-            self.color(color)
+            ink
             for run in value.iterchildren(_NS + "r")
-            if run.findtext(_NS + "t")
-            for color in run.iterfind(f"{_NS}rPr/{_NS}color")
+            if run.findtext(_NS + "t") and (ink := self.saved_color(run, "rPr", "color"))
         )
 
 
@@ -233,6 +259,10 @@ class _StyleRef:
 
     @classmethod
     def from_xf(cls, xf):
+        # These references are attributes. A same-named child can overwrite
+        # an attribute during decoding and point at an unrelated style.
+        if next(xf.iterchildren("{*}fontId", "{*}fillId", "{*}xfId"), None) is not None:
+            raise ValueError("ambiguous workbook style references")
         return cls(
             font=int(xf.get("fontId", 0)),
             fill=int(xf.get("fillId", 0)),
@@ -519,16 +549,39 @@ def differential_marker(node, colors):
     for style in node.iter(_NS + "dxf", _X14 + "dxf"):
         if ink or papers:
             return COLOR
-        ink = colors.color(style.find(f"{_NS}font/{_NS}color"))
-        fills = style.findall(_NS + "fill")
-        if len(fills) > 1:
+        ink = colors.saved_color(style, "font", "color")
+        fills = style.findall("{*}fill")
+        if len(fills) > 1 or (fills and fills[0].tag != _NS + "fill"):
             return COLOR
         if fills:
-            papers = colors.conditional_papers(fills[0])
+            papers = colors.papers(fills[0], differential=True)
     paints = _graphic_colors(node, colors)
     if ink or papers or sections is not None or paints:
         return ConditionalStyle(ink, papers, sections, paints)
     return None
+
+
+def _entries(table, name):
+    # Some reader collections consume every child by position, including
+    # foreign entries that the native namespace filter would skip.
+    for entry in table.iterchildren(etree.Element):
+        if entry.tag != _NS + name:
+            raise ValueError("ambiguous workbook style references")
+        yield entry
+
+
+def _check_palette(table):
+    palettes = table.findall("{*}indexedColors")
+    if not palettes:
+        return
+    if len(palettes) != 1 or palettes[0].tag != _NS + "indexedColors":
+        raise ValueError("ambiguous workbook palette")
+    for entry in _entries(palettes[0], "rgbColor"):
+        if (
+            set(entry.attrib) != {"rgb"}
+            or next(entry.iterchildren(etree.Element), None) is not None
+        ):
+            raise ValueError("ambiguous workbook palette")
 
 
 def style_markers(tables, count, colors):
@@ -541,30 +594,29 @@ def style_markers(tables, count, colors):
     differential = []
     seen = set()
     for table in tables:
-        if table.getparent().tag != _NS + "styleSheet":
-            continue
-        if table.tag in seen:
+        if not table.tag.startswith(_NS) or table.tag in seen:
             raise ValueError("ambiguous workbook style table")
         seen.add(table.tag)
-        if table.tag == _NS + "numFmts":
-            for fmt in table.iterchildren(_NS + "numFmt"):
+        if table.tag == _NS + "colors":
+            _check_palette(table)
+        elif table.tag == _NS + "numFmts":
+            for fmt in _entries(table, "numFmt"):
                 index = int(fmt.get("numFmtId"))
                 formats[index] = (
                     _INVALID_FORMAT if index in formats else _format_marker(fmt.get("formatCode"))
                 )
         elif table.tag == _NS + "fonts":
-            for font in table.iterchildren(_NS + "font"):
-                native = font.find(_NS + "color")
-                ink = _BLACK if native is None else colors.color(native)
+            for font in _entries(table, "font"):
+                ink = colors.saved_color(font, "color") or _BLACK
                 fonts.append((struck(font), ink))
         elif table.tag == _NS + "fills":
-            fills.extend(colors.background(fill) for fill in table.iterchildren(_NS + "fill"))
+            fills.extend(colors.papers(fill)[0] for fill in _entries(table, "fill"))
         elif table.tag == _NS + "dxfs":
-            for dxf in table.iterchildren(_NS + "dxf"):
+            for dxf in _entries(table, "dxf"):
                 differential.append(differential_marker(dxf, colors))
         else:
             target = bases if table.tag == _NS + "cellStyleXfs" else cells
-            target.extend(_StyleRef.from_xf(xf) for xf in table.iterchildren(_NS + "xf"))
+            target.extend(_StyleRef.from_xf(xf) for xf in _entries(table, "xf"))
 
     def marker(style):
         if not 0 <= style.font < len(fonts):

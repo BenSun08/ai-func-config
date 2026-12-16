@@ -340,6 +340,20 @@ reviews used K03 for different cases, identified below by review.
 See [the replay checks](../progress.md#eg-01-k01k03-r--original-claims-and-upgrades).
 Repeat independent review after the corrections.
 
+### EG-06 · Conflicting saved colors at 7de6d37
+
+The independent joint review requested changes. It used real
+PostgreSQL requests and reopened the generated synthetic workbooks
+in LibreOffice Calc. The earlier display checks missed repeated
+fields within a single style.
+
+| ID | Evidence and effect | Correction and regression |
+| --- | --- | --- |
+| W30 P1 | `ingest/xlsx_styles.py:84–101,522,557` used the first color in a font or fill. A later competing declaration rendered text indistinguishable from the background. Both variants permitted a signature on the logic sheet and a release using Rules!O2. | Inspect all declarations before scalar normalization. Reject ambiguous sources and indexes. Recheck native orders, authoring tables, submitted and historical selections, rich runs and conditional colors. Include inactive static fields and readable controls. |
+
+See [the tests and v10 migration](../progress.md#eg-06-w30--saved-color-sources).
+Repeat independent and joint review on the final candidate.
+
 ### EG-06 · Literal titles and conditional backgrounds on 7bc2090
 
 The independent `8935b72..7bc2090` review requested changes.

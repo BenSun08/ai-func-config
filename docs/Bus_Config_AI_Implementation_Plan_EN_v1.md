@@ -464,7 +464,10 @@ Check active table styles, ordinary and visited link colors, and
 unaffected ranges through import, review, signature and knowledge
 release. Test conditional fonts with incomplete fills over light and
 dark originals. Include submitted and historical selection cells.
-Replay v8 and v9 receipts and require a new check before signing.
+Check competing color channels, repeated font and fill colors,
+theme slots, rich text and conditional styles. Retain readable
+controls with an unused static background. Replay v8, v9 and v10
+package receipts and require a new check before signing.
 Exercise v1 and mixed description
 scope, placeholders, corrected signal declarations and the separate
 statements in one corrected cell. Recheck changed interpreter versions

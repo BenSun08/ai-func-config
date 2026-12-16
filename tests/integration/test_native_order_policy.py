@@ -21,7 +21,7 @@ from tests.integration.test_xlsx_parser import source_for
 
 
 def test_run_version_separates_order_marker_policy_from_legacy_value_identity():
-    assert jobs.execution_version().endswith("/xlsx-package-v10/xlsx-values-v2")
+    assert jobs.execution_version().endswith("/xlsx-package-v11/xlsx-values-v2")
 
 
 def test_error_typed_revision_cannot_pin_an_order_even_if_the_text_matches(tmp_path, release):
@@ -60,6 +60,10 @@ def altered_form(bundle, tmp_path, defect):
             original = title.findtext(NS + "is/" + NS + "t")
             title.getparent().remove(title)
             _link(root, "A1", original)
+        elif defect in {"duplicate-font", "duplicate-fill"}:
+            from tests.integration.test_competing_colors import _duplicate
+
+            _duplicate(root, parts, "B4", defect)
         elif defect == "theme":
             from tests.integration.test_xlsx_parts import _move_theme
 
@@ -210,6 +214,8 @@ def test_escaped_location_cannot_hide_a_reserved_marker(site, release, tmp_path,
         "hide",
         "literal",
         "double-strike",
+        "duplicate-font",
+        "duplicate-fill",
         "x14-strike",
         "same",
         "mixed-date",

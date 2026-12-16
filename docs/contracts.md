@@ -130,7 +130,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v10` runs before worksheet
+The native package check `xlsx-package-v11` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -224,6 +224,19 @@ background can still require review because the other possible
 rendering uses the default black. The offline viewer alone cannot
 resolve that ambiguity. Keep ordinary static solid fills on the
 normal foreground rule.
+
+Check color declarations in the saved XML. Reject ambiguous style
+tables or palette indexes before assigning styles to cells.
+A color must select a single source. Repeated font colors, repeated
+fill foregrounds or backgrounds, incompatible color channels and
+ambiguous referenced theme slots cannot establish readable contrast.
+Inspect rich text and conditional styles at their original addresses.
+For a static solid use the foreground. For no pattern use the default
+white paper. Check uniqueness even for unused static colors, without
+applying them or requiring the host to resolve an unused system color.
+An affected ordinary input remains blocked for review. A strict
+source, selection table or new knowledge release cannot proceed on
+that evidence.
 Apply these checks to both order and authoring inputs.
 
 A required worksheet is an ordinary data sheet. A chart sheet cannot

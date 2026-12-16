@@ -44,9 +44,11 @@ _ESCAPE = re.compile(r"_[xX][0-9a-fA-F]{4}_")
 _STRUCK = "rich text strikethrough"
 
 
-def _elements(stream, *names):
+def _elements(stream, *names, top_level=False):
     tags = tuple(name if name.startswith("{") else _NS + name for name in names)
     for _, item in etree.iterparse(stream, tag=tags, resolve_entities=False, no_network=True):
+        if top_level and item.getparent().getparent() is not None:
+            continue
         yield item
         item.clear()
         while item.getprevious() is not None:
@@ -187,7 +189,10 @@ def _style_markers(reader, colors):
     if ARC_STYLE not in reader.valid_files:
         return (CellStyle(),) * count, ()
     with reader.archive.open(ARC_STYLE) as stream:
-        tables = _elements(stream, "fonts", "fills", "numFmts", "cellStyleXfs", "cellXfs", "dxfs")
+        # The scalar reader matches table names independently of namespace.
+        # Nested extension metadata must not overwrite or truncate a root table.
+        names = ("fonts", "fills", "numFmts", "cellStyleXfs", "cellXfs", "dxfs", "colors")
+        tables = _elements(stream, *("{*}" + n for n in names), top_level=True)
         return style_markers(tables, count, colors)
 
 
