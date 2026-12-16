@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR9-01–02 checked locally. Obtain independent approval, reconcile the application policies and recheck the integrated release before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR10-01–02 checked locally. Obtain independent approval, reconcile the application policies and recheck the integrated release before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -4004,6 +4004,89 @@ IR9-01 and IR9-02 are FIXED_AND_VERIFIED locally.
 The next step is independent acceptance, then verification with
 the application changes. No official validation or held-out
 acquisition, model call or business input was used.
+
+### T15.2 · Account for independent search timeouts
+
+2026-12-16. See the [independent review](reviews/findings.md#t152--independent-verification-limits-at-bb4d8c5).
+On the development order complete the reviewer measured a
+31.939 s pipeline and 35.468 s enclosing process. The order,
+knowledge, plan and decision digests matched the ordinary path.
+The single `SEARCH_LIMIT_REACHED` targeted verification.
+Removing coverage caused the expected early stop.
+
+I repeated this case against an archive of `bb4d8c5` by advancing
+only the challenge clock in an isolated worker. The negative
+controls used small synthetic receipt directories.
+
+```sh
+cd "$work/t15-ir10"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_experiment_size.py -k 'verification_timeout or sealed_command or advice_bounds'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_experiment_size.py -k "sealed_command or advice_bounds"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_experiment_size.py -k 'verification_timeout or sealed_command or advice_bounds'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_experiment_size.py \
+  tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_knowledge_ablations.py \
+  tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_search_evidence.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_experiment_size.py -k 'verification_timeout or sealed_command or advice_bounds'
+```
+
+Initially three failed and one passed in 25.73 s. The first read
+of the receipts already passed through a size check during pin
+lookup. The decision was decoded before the size check. Splitting
+the advice tests showed that both a large manifest and a small gzip
+with excessive expanded bytes were accepted on reread. Three of four
+size checks failed in 3.50 s. The advice caller normally verifies
+its inputs first. Applying the same bounds on every read also
+protects the separate audit path.
+
+After repair the five checks passed in 27.25 s and the related 372
+in 549.36 s. I extended the test to compare two timed-out arms,
+the unchanged decision and the deliberately damaged report,
+and used real 64 MiB plus one byte sparse files with a guard
+against opening them. All five passed in 27.05 s.
+
+```sh
+cd "$evaluation"
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_experiment_size.py \
+  tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_result_publication.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_knowledge_ablations.py \
+  tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_search_evidence.py -q --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts
+```
+
+The five files matched the tested copy. Lint, formatting on 274 files
+and the whitespace check passed. On the branch 23 focused tests passed
+in 90.97 s, then 349 related tests passed in 358.97 s. The recorded
+native draft, paired cases, scores, summary, three model captures
+and offline controls reproduced. IR10-01 and IR10-02 are locally
+FIXED_AND_VERIFIED.
+
+Repeat independent acceptance before integrating the original-source
+policy changes and registering the candidate. Only development data
+and simulated file failures were used.
 
 ## Historical record through T07 implementation
 

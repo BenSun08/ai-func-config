@@ -14,6 +14,15 @@ A limit applied only during decompression leaves earlier archive
 hashing unbounded. Check the size before opening a study artifact
 and read at most one byte beyond the expected length.
 
+## T15.2 · Distinguish two search limits — 2026-12-16
+
+The planner and the independent challenge can each exhaust a
+budget. The damaged order fails the coverage check before it
+can reach the challenge. Expect no challenge timeout there.
+Keep the planner verdict, the actual independent timeout and the
+resulting loss of eligibility in the ordinary observation.
+A different result on the paired audit still fails comparability.
+
 ## T15.2 · Column identity and durable grades — 2026-12-16
 
 Two columns can have identical scope text and different locations.

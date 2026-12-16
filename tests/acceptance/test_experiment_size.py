@@ -25,3 +25,52 @@ def test_reject_oversize_before_read_or_hash(tmp_path, monkeypatch, name):
     monkeypatch.setattr(Path, "open", guarded)
     with pytest.raises(ValueError, match="artifact size"):
         study.verify(tmp_path, "development", revision={"commit": "a" * 40})
+
+
+@pytest.mark.parametrize("name", ["decision.json", "receipts.json"])
+def test_sealed_command_bounds_files_before_decoding(tmp_path, monkeypatch, name):
+    from tests.acceptance.test_release_gates import _sealed_decision
+
+    command, verifier = _sealed_decision(tmp_path, monkeypatch)
+    target = tmp_path / name
+    with target.open("ab") as stream:
+        stream.truncate(study.MAX_ARTIFACT_BYTES + 1)
+    original = Path.open
+
+    def guard(path, *args, **kwargs):
+        if path == target:
+            pytest.fail("Opened oversized file before checking seal")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", guard)
+    with pytest.raises(ValueError, match="artifact size"):
+        command.run()
+    verifier.assert_not_called()
+
+
+def test_advice_bounds_manifest(tmp_path, monkeypatch):
+    from evals.runners import advisory
+
+    monkeypatch.setattr(advisory, "REPORTS", tmp_path)
+    monkeypatch.setattr(study, "MAX_ARTIFACT_BYTES", 256)
+    root = tmp_path / "development"
+    root.mkdir()
+    (root / "manifest.json").write_bytes(encode({"orders": {"record": "x" * 512}}))
+    with pytest.raises(ValueError, match="artifact size"):
+        advisory._orders("development")
+
+
+def test_advice_bounds_expanded_baseline(tmp_path, monkeypatch):
+    import gzip
+
+    from evals.runners import advisory
+
+    monkeypatch.setattr(advisory, "REPORTS", tmp_path)
+    monkeypatch.setattr(study, "MAX_ARTIFACT_BYTES", 256)
+    root = tmp_path / "development"
+    root.mkdir()
+    path = root / "record.json.gz"
+    path.write_bytes(gzip.compress(encode({"function": "x" * 512})))
+    assert path.stat().st_size < study.MAX_ARTIFACT_BYTES
+    with pytest.raises(ValueError, match="Large observation"):
+        advisory._baseline("development", "record")

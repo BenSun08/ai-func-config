@@ -1196,6 +1196,9 @@ mismatch with the measured snapshot, assessments, candidate eligibility,
 dependencies or coverage invalidates the comparison, including a
 comparison that was already blocked. Only the deliberate removal
 control expects a separate `COVERAGE_REPLAY_MISMATCH` report.
+That discrepancy prevents the final independent search. An
+otherwise valid report's sole verification timeout stays on
+the original. All earlier blockers must survive the control.
 
 Measured input, application, process and interpretation intervals are
 positive integer nanoseconds. The input, application and both sequential

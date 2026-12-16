@@ -22,6 +22,8 @@ from evals.runners.references import digest, encode, read_json
 from evals.runners.study import (
     REPORTS,
     _append,
+    _artifact,
+    _observation,
     _pretty,
     _save,
     _write,
@@ -217,8 +219,7 @@ def _total(pairs):
 
 
 def _baseline(split, name):
-    with gzip.open(REPORTS / split / (name + ".json.gz"), "rb") as raw:
-        return read_json(raw.read())["function"]
+    return _observation(REPORTS / split / (name + ".json.gz"))["function"]
 
 
 def audit(document, pins, *, revision):
@@ -238,7 +239,7 @@ def audit(document, pins, *, revision):
 
 
 def _orders(split):
-    return read_json((REPORTS / split / "manifest.json").read_bytes())["orders"]
+    return read_json(_artifact(REPORTS / split / "manifest.json"))["orders"]
 
 
 def _registration(data):
@@ -313,7 +314,7 @@ def run(out):
     for split in SPLITS:
         previous = REPORTS / split
         verify(previous, split, expected_digest=pins[split])
-        source = read_json((previous / "manifest.json").read_bytes())["software"]
+        source = read_json(_artifact(previous / "manifest.json"))["software"]
         equal(
             {k: v for k, v in source.items() if k != "commit"},
             {k: v for k, v in revision.items() if k != "commit"},

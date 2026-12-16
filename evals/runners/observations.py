@@ -901,8 +901,15 @@ def _removal(source, damaged, gap):
     require(gap["approval_eligible"] is False, "Approved despite missing coverage")
     code = "COVERAGE_REPLAY_MISMATCH"
     remaining = [i for i in gap["issues"] if i["code"] != code]
-    equal(remaining, original["issues"], "Changed original issues after coverage removal")
     scope = order["order_snapshot_id"]
+    prior = original["issues"]
+    # The coverage mismatch blocks the independent challenge before it starts.
+    # A previously verified challenge timeout therefore belongs only to the
+    # original arm. Never discard a planner limit or any other original issue.
+    timeout = _identifier("SEARCH_LIMIT_REACHED", scope, "verification", [])
+    if not source["plan"]["issues"] and [i["issue_id"] for i in prior] == [timeout]:
+        prior = []
+    equal(remaining, prior, "Changed original issues after coverage removal")
     verified = sorted({c["requirement_id"] for c in source["plan"]["coverage_claims"]})
     mismatch = [i for i in gap["issues"] if i["code"] == code]
     require(len(mismatch) == 1, "Missing or repeated coverage finding")

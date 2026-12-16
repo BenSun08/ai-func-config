@@ -769,7 +769,8 @@ Require no passing summary after a journal or case grade changes.
 Exercise contradictory validator findings on an otherwise correct
 refusal. Keep the original observations and fail measurement. Verify
 the separate coverage removal control and limit the first read of
-each study file before hashing.
+each study file before hashing. Check independent timeouts against the
+stages actually reached in ordinary and damaged observations.
 Test the first archive build with internally
 consistent summaries of contradictory records. Interrupt deterministic
 and optional advice runs independently. Retain completed observations

@@ -565,6 +565,13 @@ measurement. Keep the original capture and the measurement error.
 Only the deliberately damaged coverage control should report a
 coverage replay discrepancy. Genuine adverse measurements, including
 an independently exhausted verification budget, stay in the study.
+Require the ordinary and audit runs to agree. If the only issue
+was a timeout in the independent challenge on an otherwise clean
+proposal, keep it in the original grade. The missing coverage
+blocks that search in the damaged control. Reject a claim that
+the challenge ran there. Retain any limit from the planner in
+both reports. Apply size limits to the command's first read of
+the policy decision and to advice baseline readback as well.
 
 The optional advice arm uses a separate `attempt.jsonl`. It registers
 the deterministic input digests, software fingerprint and ordered names

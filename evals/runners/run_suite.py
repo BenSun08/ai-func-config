@@ -4,18 +4,18 @@ import argparse
 
 from evals.runners.comparison import equal, require
 from evals.runners.references import digest, read_json
-from evals.runners.study import REPORTS, archive_pin, decision, execute, git_head, verify
+from evals.runners.study import REPORTS, _artifact, archive_pin, decision, execute, git_head, verify
 
 
 def run():
     path = REPORTS / "decision.json"
     require(path.is_file() and not path.is_symlink(), "Missing validation decision")
-    raw = path.read_bytes()
+    raw = _artifact(path)
     choice = read_json(raw)
     equal(digest(raw), archive_pin("decision"), "Wrong decision seal")
     equal(choice, decision(), "Decision differs from validation record")
     output = REPORTS / "test"
-    if output.exists() or "test" in read_json((REPORTS / "receipts.json").read_bytes()):
+    if output.exists() or "test" in read_json(_artifact(REPORTS / "receipts.json")):
         require(
             choice.get("split") == "test" and choice.get("policy") == "function",
             "Inconsistent test decision",

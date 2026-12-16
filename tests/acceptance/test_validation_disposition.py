@@ -100,3 +100,54 @@ def test_unfilled_assembly_keeps_only_original_request_refs(tmp_path):
     [req] = source["order"]["requirements"]
     assert set(missing["evidence_ids"]) == {"RELAY.1", *req["source_assertion_ids"]}
     verify_validation_issues(source)
+
+
+def test_independent_verification_timeout_survives_coverage_control(tmp_path, monkeypatch):
+    from evals.runners.comparison import FACTORS, controls
+    from evals.runners.observations import inspect_audit
+    from tests.acceptance.test_observed_integrity import _seal_report
+
+    folder = tmp_path / "native"
+    materialize("development", folder)
+    pins = inputs("development", folder, tmp_path, software("c" * 40))["complete"]
+    ref = scoring_references("development")["complete"]
+    baseline = acquire.capture(folder, "complete", "function", limit=pins["k"])
+    assert measure(pins, baseline, "audit", ref)["correct"]
+    assert inspect_audit(baseline)[1]["validated"]
+    other = {
+        arm: acquire.capture(
+            folder, "complete", "function", limit=pins["k"], audit=False, knowledge=tmp_path / arm
+        )
+        for arm in FACTORS
+    }
+    # The challenge has its own clock. Leave the planner and pipeline clocks intact.
+    _inject(
+        tmp_path,
+        monkeypatch,
+        """
+from busconfig.validation import order
+ticks = iter((0.0, 30.01))
+order.monotonic = lambda: next(ticks)
+""",
+    )
+    receipt = acquire.capture(folder, "complete", "function", limit=pins["k"])
+    for field in ("order_hash", "knowledge_hash", "plan_hash", "decision_hash"):
+        assert receipt[field] == baseline[field]
+    assert not measure(pins, receipt, "audit", ref)["correct"]
+    [limit] = receipt["source"]["report"]["issues"]
+    assert limit["code"] == "SEARCH_LIMIT_REACHED" and limit["resolution_target"] == "verification"
+    gap = receipt["order_check"]["removed_report"]
+    assert [i["code"] for i in gap["issues"]] == ["COVERAGE_REPLAY_MISMATCH"]
+    ordinary = acquire.capture(folder, "complete", "function", limit=pins["k"], audit=False)
+    assert not measure(pins, ordinary, "function", ref)["correct"]
+    assert ordinary["report_hash"] == receipt["report_hash"]
+    result = controls(pins, ordinary, dict(audit=receipt, **other), ref)
+    marginal = result["order_check"]
+    assert marginal["planner_only"] and not marginal["validated"]
+    assert marginal["codes"] == ["SEARCH_LIMIT_REACHED"]
+    assert marginal["coverage_removed"]["codes"] == ["COVERAGE_REPLAY_MISMATCH"]
+    # The damaged report never entered the independent search.
+    gap["issues"].append(limit)
+    _seal_report(gap)
+    with pytest.raises(ValueError, match="Changed original issues"):
+        inspect_audit(receipt)

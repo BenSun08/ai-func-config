@@ -1526,4 +1526,24 @@ validator finding.
 | IR9-02 P3 | `evals/runners/study.py:233–242,341–353,418–425`. Verification read the compressed file for hashing before checking the 64 MiB limit. A 67,108,865-byte sparse entry reached the read probe. Excess memory use was a risk, with no observed exhaustion. | Check the size before opening any study artifact, then bound readback and confirm length. Include the manifest, journal, summary and compressed evidence. See `test_experiment_size.py` and `test_result_publication.py`. |
 
 See [the author's checks](../progress.md#t152--verify-validation-issues-before-crediting-a-refusal).
-Both findings require independent re-review before registration.
+Independent review of the next revision verified both corrections.
+
+## T15.2 · Independent verification limits at bb4d8c5
+
+2026-12-16. A separate reviewer checked the 55 changed files in
+`862dde0..bb4d8c5`. IR9-01 and IR9-02 are FIXED_AND_VERIFIED.
+All 18 related cases and 42 selected paired, journal and entry
+checks passed. The reviewer also disabled those fixes in an isolated
+copy and observed all five expected failures. Exactly 64 MiB passed
+the read boundary. Changes in length during reading failed.
+
+The review requested two more changes. The ordinary captures did
+not exhibit the timeout. An isolated delay showed the problem.
+
+| ID | Evidence at the reviewed revision | Correction and regression |
+| --- | --- | --- |
+| IR10-01 P2 | `observations.py:894–904` required the coverage-removal experiment to retain a verification timeout. On development case complete a 30.05 s delay in the challenge yielded that single timeout. `validation/order.py:470–475` never entered the challenge after coverage removal. The evaluator rejected a genuine adverse result. | Compare all other issues exactly. Test matched ordinary and audit failures and reject a fabricated timeout in the damaged report in `test_validation_disposition.py`. |
+| IR10-02 P3 | `run_suite.py:13` opened a 67,108,865 byte synthetic decision before checking its size. The probe stopped at open and prohibited all acquisition. | Use the bounded study reader for both seals. Test with sparse files and an open trap in `test_experiment_size.py`. Reuse bounded reads for advice baselines even after preflight. |
+
+See the [local results](../progress.md#t152--account-for-independent-search-timeouts).
+Repeat independent review before registration.
