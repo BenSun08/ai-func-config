@@ -1175,7 +1175,15 @@ comparison and keep identical contexts consistent across arms.
 Derive complete demand support from the current native rows, including
 the owner, signed policy and original evidence. Reject missing,
 extra and foreign support. Reconcile every packet's issues, pending
-questions and signal scope before crediting a candidate.
+questions and signal scope before crediting a candidate. Reconstruct
+each native dispute and its exact citations. Check the order,
+preparation, plan and report for missing, extra or retargeted disputes.
+A raw input blocker must come from the original interpretation.
+
+Measured input, application, process and interpretation intervals are
+positive integer nanoseconds. The input, application and both sequential
+interpretations must fit within the enclosing audit process. The
+ordinary run has no interpretation controls.
 
 Only the audit capture includes `normalization`, `native_receipts`
 and `order_check`. A comparison packet with no recorded attempt

@@ -1,5 +1,15 @@
 # Implementation decisions
 
+## T15.2 · Disputes and elapsed time — 2026-12-16
+
+The list of source conflicts changes which comparisons exist. Checking
+that its citations are real cannot establish the conflict. Reconstruct
+fact disagreements, disputed coverage and uncertain links from
+verified native rows. Compare the resulting exact set at every stage.
+Keep timing evidence separate. Each sequential interpretation consumes
+part of the audit process duration, so check their sum along with
+the input and application work before reporting it.
+
 ## T15.2 · Demand support and comparison scope — 2026-12-16
 
 A complete plan can cite the wrong current instruction. Start from

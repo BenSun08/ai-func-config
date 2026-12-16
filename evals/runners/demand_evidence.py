@@ -3,7 +3,8 @@
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from evals.runners.records import _indexed, equal, require
+from evals.runners.disposition import _source_rejections
+from evals.runners.records import _identifier, _indexed, equal, require
 from evals.runners.references import CATALOG
 
 
@@ -73,7 +74,28 @@ def _assessment(owner, basis, covered):
     )
 
 
-def verify_demands(order, cells, entities, rows, layouts):
+def _interpretation_complete(order):
+    # Fully mapped Mica workbooks can have unparsed clauses or raw decision
+    # blockers. A later join or fact dispute cannot change source completeness.
+    issues = _source_rejections(order)
+    for clause in order["clauses"]:
+        if clause["disposition"] == "UNRESOLVED":
+            ref = clause["clause_id"]
+            refs = sorted([ref, clause["source_span"]["block_id"]])
+            issues.append(("UNPARSED_REQUIREMENT", ref, refs))
+    snapshot = order["order_snapshot_id"]
+    expected = sorted(_identifier(code, snapshot, target, refs) for code, target, refs in issues)
+    reported = order.get("source_issue_ids", [])
+    equal(sorted(reported), expected, "Wrong interpretation blockers")
+    equal(
+        [i["issue_id"] for i in order["issues"][: len(expected)]],
+        reported,
+        "Missing interpretation blockers",
+    )
+    return not expected
+
+
+def verify_demands(order, cells, entities, rows, layouts, ambiguous):
     """Bind the complete proof before its references can expand any candidate packet."""
     owners = {i["instance_id"]: i["function_id"] for i in order["instances"]}
     support = defaultdict(_Support)
@@ -95,11 +117,7 @@ def verify_demands(order, cells, entities, rows, layouts):
             [clause["clause_id"], clause["source_span"]["block_id"], *clause["assertion_ids"]]
         )
 
-    uncertain = {
-        i["resolution_target"]
-        for i in order["issues"]
-        if i["code"] in {"AMBIGUOUS_JOIN", "SOURCE_CONFLICT"}
-    }
+    uncertain = set(ambiguous)
     for fact in order["facts"]:
         device = fact["subject_id"]
         basis = support[owners[device]]
@@ -118,7 +136,8 @@ def verify_demands(order, cells, entities, rows, layouts):
     roots = _indexed(order["root_demands"], "function_id")
     equal(sorted(roots), sorted(CATALOG), "Missing root assessment")
     expected = []
-    complete = not order.get("source_issue_ids")
+    conflicts = {}
+    complete = _interpretation_complete(order)
     for owner in sorted(CATALOG):
         basis = support[owner]
         if basis.refs:
@@ -137,5 +156,9 @@ def verify_demands(order, cells, entities, rows, layouts):
             and devices.isdisjoint(uncertain)
             and complete
         )
-        equal(roots[owner], _assessment(owner, basis, covered), f"Contradictory root for {owner}")
+        assessment = _assessment(owner, basis, covered)
+        equal(roots[owner], assessment, f"Contradictory root for {owner}")
+        if assessment["resolution"] == "CONFLICT":
+            conflicts[owner] = basis.refs
     equal(order.get("demand_evidence", []), expected, "Wrong demand evidence or signed fitment row")
+    return conflicts

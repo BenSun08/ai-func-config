@@ -165,14 +165,60 @@ def test_audit_outcomes_must_follow_the_original_records(captures, field):
         inspect_audit(record)
 
 
-@pytest.mark.parametrize("mutation", ["wrong coverage", "wrong target", "negative time"])
-def test_advice_summary_must_describe_the_compared_revision(captures, mutation):
+@pytest.fixture(scope="module")
+def audit_sample(native_bundle):
+    return capture(native_bundle, "E01", "function", limit=1, audit=True)
+
+
+@pytest.mark.parametrize("arm", ["with", "without"])
+@pytest.mark.parametrize("elapsed", [0, -1, True, 1.0, None])
+def test_normalization_needs_positive_integer_nanoseconds(audit_sample, arm, elapsed):
+    import copy
+
+    from evals.runners.observations import inspect_audit
+
+    record = copy.deepcopy(audit_sample)
+    record["normalization"][arm]["elapsed_ns"] = elapsed
+    with pytest.raises(ValueError, match="Invalid normalization clock"):
+        inspect_audit(record)
+
+
+def test_normalization_and_pipeline_share_one_process_clock(audit_sample):
+    import copy
+
+    from evals.runners.observations import inspect_audit
+
+    record = copy.deepcopy(audit_sample)
+    usage = record["usage"]
+    samples = record["normalization"]
+    elapsed = sum(samples[k]["elapsed_ns"] for k in ("with", "without"))
+    usage["process_ns"] = usage["input_ns"] + usage["elapsed_ns"] + elapsed
+    inspect_audit(record)
+    usage["process_ns"] -= 1
+    with pytest.raises(ValueError, match="Clock disagreement"):
+        inspect_audit(record)
+
+
+@pytest.fixture(scope="module")
+def advice_baseline(native_bundle):
+    return capture(native_bundle, "complete", "function", limit=20, audit=False)
+
+
+@pytest.mark.parametrize(
+    ("mutation", "reason"),
+    [
+        ("wrong coverage", "Wrong candidate coverage"),
+        ("wrong target", "Unsupported proposal"),
+        ("negative time", "Invalid paired clocks"),
+    ],
+)
+def test_advice_summary_must_describe_the_compared_revision(advice_baseline, mutation, reason):
     # Deliberate negative control. No server, transport, or inference.
     import copy
 
     from evals.runners.advisory import COMPARE, SETTINGS, ModelClient, key, pin, verify_pair
 
-    base = captures["complete"]
+    base = advice_baseline
     record = copy.deepcopy(base)
     usage = ModelClient(SETTINGS).report()
     req = record["source"]["preparation"]["packets"]["F-LEVEL"]["context"]["requirements"][0]
@@ -215,11 +261,12 @@ def test_advice_summary_must_describe_the_compared_revision(captures, mutation):
         suggestion=["LEVEL-A.1", "SUPPORT"],
         elapsed_ns=5_000_000,
     )
+    assert verify_pair(base, record)["changed"] is False
     if mutation == "wrong coverage":
         event["coverage"] = ["irrelevant"]
     elif mutation == "wrong target":
         record["advice"]["suggestion"][0] = "LEVEL-D.1"
     else:
         record["usage"]["process_ns"] = -1
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=f"^{reason}$"):
         verify_pair(base, record)

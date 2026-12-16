@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR5-01–04 checked locally. Require independent re-review and reconciliation with the input, version and model changes before experiment registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR6-01–03 checked locally. Obtain independent review and reconcile source, version and advice changes before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -3668,6 +3668,85 @@ FIXED_AND_VERIFIED locally. Independent acceptance pending.
 Next obtain a fresh review and reconcile the outstanding input and
 version changes before registration. No validation or test split
 was measured.
+
+### T15.2 · Check native disputes and sequential controls
+
+2026-12-16. The [review of 06c35c8](reviews/findings.md#t152--verify-native-disputes-and-measured-controls-at-06c35c8)
+requested changes. A fabricated dispute on M36-r1 changed its
+advisory packet without changing the reported score. A second
+probe changed 8,507,610 ns to 920,226,053,900 ns in E01. Five
+controls were passing on earlier unrelated rejections. I traced
+the review probes, reconciled the separate claims and controls
+changes and verified the combined evaluator. No frozen source,
+gold answer, metric threshold or application file changed.
+
+```sh
+cd "$work/t15-ir6-claims"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_source_conflicts.py \
+  tests/acceptance/test_demand_evidence.py::test_each_demand_cites_exactly_its_own_native_support tests/acceptance/test_demand_evidence.py::test_candidate_questions_and_issues_come_from_the_parent_order tests/acceptance/test_native_values.py::test_conflicting_typed_inputs_need_their_original_blocker tests/acceptance/test_decision_sources.py::test_native_revision_is_checked_even_if_the_inventory_disagrees
+cd "$work/t15-ir6"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_release_gates.py -k 'normalization_needs or normalization_and_pipeline or normalization_totals or advice_summary_must or existing_test_inventory or sealed_test_never or test_inventory_missing'
+$p -Bu preflight.py
+```
+
+Eight negative controls initially accepted unsupported changes.
+The isolated claims checks passed 27 cases in 118.21 seconds.
+The added identity conflict was rejected on each recorded arm
+without model calls. The time and control selection had 17 failures
+and one pass in 25.30 seconds. After the repair and a further
+unsealed-directory case, 19 passed in 18.23 seconds. Each altered
+comparison now starts from a valid pair and reaches its own
+rejection. A sealed destination must invoke verification even
+if the archive directory has disappeared.
+
+Rechecked the 14 development cases and 112 observations in the
+earlier scratch preflight
+`4bba23f1ec8bc9a15ccd704c48351996ae0f20e2956ee37634de97f86275c26b`.
+The retained runtime and acquisition script matched. Case records
+and summary were byte-identical. The respective row, function
+and hybrid complete-order counts were 12, 13 and 13 out of 14.
+This was a consistency check on a previous build, outside registration.
+
+From the linked T15 tree after comparing all nine files with
+the tested copy, ran the following.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_source_conflicts.py \
+  tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_demand_evidence.py \
+  tests/acceptance/test_search_evidence.py \
+  tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_decision_inventory.py \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_row_proofs.py \
+  tests/acceptance/test_native_values.py \
+  tests/acceptance/test_decision_sources.py \
+  tests/acceptance/test_observation_scope.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_m1_pipeline.py \
+  tests/acceptance/test_knowledge_ablations.py \
+  tests/acceptance/test_anchor_integrity.py \
+  tests/acceptance/test_interlock.py \
+  tests/unit/test_retrieval.py \
+  tests/integration/test_model_comparison_report.py -q --tb=short
+```
+
+The focused selection passed 547 tests in 702.83 seconds and the
+related regression selection passed 218 in 176.11 seconds. Lint,
+format on 267 files and whitespace checks passed. IR6-01–03
+FIXED_AND_VERIFIED locally. Independent acceptance pending.
+
+Next re-review the complete observation boundary and reconcile
+the newer source policies, then verify the actual integrated
+candidate before registration. The held-out run has not started.
 
 ## Historical record through T07 implementation
 

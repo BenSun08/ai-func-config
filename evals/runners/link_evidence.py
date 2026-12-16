@@ -98,10 +98,12 @@ def verify_links(order, cells, entities):
         pairs.update(combinations(rows, 2))
     links = _indexed(order["links"], "link_id")
     require(len(links) == len(pairs), "Missing or extraneous native join")
+    ambiguous = defaultdict(set)
     for left, right in pairs:
         a, b = origins[left], origins[right]
         ref = _identifier("LINK", order["order_snapshot_id"], left, right)
         status, method = _relation(a, b)
+        evidence = a[-1] | b[-1]
         equal(
             links.get(ref),
             dict(
@@ -112,8 +114,11 @@ def verify_links(order, cells, entities):
                 method=method,
                 disposition=status,
                 review_state="UNREVIEWED",
-                evidence_ids=sorted(a[-1] | b[-1]),
+                evidence_ids=sorted(evidence),
             ),
             "Different current row proof for link",
         )
-    return by_row, layouts
+        if status == "UNCERTAIN":
+            for row in (left, right):
+                ambiguous[entities[row]].update(evidence, [ref])
+    return by_row, layouts, ambiguous

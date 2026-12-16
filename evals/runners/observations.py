@@ -914,7 +914,27 @@ def _removal(source, damaged, gap):
     equal({k: mismatch[0][k] for k in expected}, expected, "Unbound coverage finding")
 
 
+def verify_clocks(usage, normalization=None):
+    """The audit runs both interpretations sequentially after the timed pipeline."""
+    for name in ("input_ns", "elapsed_ns", "process_ns"):
+        require(type(usage.get(name)) is int and usage[name] > 0, "Missing clock")
+    measured = usage["input_ns"] + usage["elapsed_ns"]
+    if normalization is not None:
+        require(
+            type(normalization) is dict and set(normalization) == {"with", "without"},
+            "Invalid normalization arms",
+        )
+        for sample in normalization.values():
+            require(type(sample) is dict, "Invalid normalization sample")
+            elapsed = sample.get("elapsed_ns")
+            require(type(elapsed) is int and elapsed > 0, "Invalid normalization clock")
+            measured += elapsed
+    require(measured <= usage["process_ns"], "Clock disagreement")
+
+
 def inspect_audit(audit):
+    require(audit.get("normalization") is not None, "Missing normalization controls")
+    verify_clocks(audit["usage"], audit["normalization"])
     order = audit["source"]["order"]
     measurement.normalization(audit)
     interpretation = {}

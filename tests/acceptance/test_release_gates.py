@@ -1,6 +1,7 @@
 """Release gates must fail even when a bad record looks internally consistent."""
 
 import copy
+from unittest.mock import Mock
 
 import pytest
 
@@ -741,6 +742,46 @@ def test_skip_a_pair_is_not_a_smaller_denominator():
         aggregate("validation", {"one": {}}, expected=["one", "two"])
 
 
+def test_normalization_totals_must_fit_the_audit_process_before_aggregation():
+    from evals.runners.comparison import DISCOVERY, FACTORS
+    from evals.runners.experiment_report import COUNTERS, aggregate
+
+    grade = observe(*example())
+    usage = dict.fromkeys(COUNTERS, 0)
+    usage.update(
+        peak_input_tokens=0, search_exhausted=False, input_ns=3, elapsed_ns=7, process_ns=10
+    )
+    audit = dict(usage, process_ns=20)
+    sample = dict(clauses=1, unparsed=0, requirements=1, assertions=1)
+    samples = {"with": dict(sample, elapsed_ns=6), "without": dict(sample, elapsed_ns=4)}
+    selected = dict(matches_plan=True, selections={}, wrong={}, missed=[])
+    case = dict(
+        discovery=dict.fromkeys(DISCOVERY, grade),
+        resources=dict(dict.fromkeys((*DISCOVERY, *FACTORS), usage), audit=audit),
+        unresolved=[],
+        diagnostic=dict(
+            score=dict(selected, duplicate_owners=[], raw_proposals={}),
+            checked=selected,
+            complete=True,
+            missing=[],
+            missing_dependency=False,
+            score_ns=1,
+            checked_ns=7,
+        ),
+        controls=dict(
+            dict.fromkeys(FACTORS, grade),
+            normalization=samples,
+            order_check=dict(planner_only=True, validated=True),
+        ),
+    )
+    cases = {grade["case_id"]: case}
+    summary = aggregate("development", cases, expected=cases.keys())
+    assert summary["gate"] and summary["controls"]["normalization"] == samples
+    samples["with"]["elapsed_ns"] = audit["process_ns"] * 100
+    with pytest.raises(ValueError, match="Clock disagreement"):
+        aggregate("development", cases, expected=cases.keys())
+
+
 def test_altered_raw_bytes_and_missing_paired_files_are_rejected(tmp_path):
     from evals.runners.references import digest
     from evals.runners.study import check_files
@@ -798,18 +839,41 @@ def test_test_inventory_missing_a_policy_never_executes(tmp_path, monkeypatch):
     assert called == []
 
 
-def test_existing_test_inventory_will_not_relaunch(tmp_path, monkeypatch):
-    from evals.runners import run_suite
+def _sealed_decision(tmp_path, monkeypatch, *, sealed=True):
+    from evals.runners import run_suite, study
+    from evals.runners.references import digest, encode
 
-    (tmp_path / "test").mkdir()
-    (tmp_path / "decision.json").write_text("{}")
-    called = []
+    choice = dict(policy="function", split="test")
+    raw = encode(choice)
+    pins = {"decision": digest(raw)}
+    if sealed:
+        pins["test"] = "0" * 64
+    (tmp_path / "decision.json").write_bytes(raw)
+    (tmp_path / "receipts.json").write_bytes(encode(pins))
     monkeypatch.setattr(run_suite, "REPORTS", tmp_path)
-    monkeypatch.setattr(run_suite, "execute", lambda *a, **k: called.append(a))
-    monkeypatch.setattr(run_suite, "archive_pin", lambda _: "0" * 64)
-    with pytest.raises((ValueError, FileNotFoundError)):
-        run_suite.run()
-    assert called == []
+    monkeypatch.setattr(study, "REPORTS", tmp_path)
+    monkeypatch.setattr(run_suite, "decision", lambda: choice)
+    monkeypatch.setattr(run_suite, "git_head", lambda: "f" * 40)
+    monkeypatch.setattr(run_suite, "execute", lambda *args, **kwargs: pytest.fail("reopened"))
+    verify = Mock(side_effect=ValueError("Invalid synthetic archive"))
+    monkeypatch.setattr(run_suite, "verify", verify)
+    return run_suite, verify
+
+
+def test_existing_test_inventory_will_not_relaunch(tmp_path, monkeypatch):
+    runner, verify = _sealed_decision(tmp_path, monkeypatch)
+    (tmp_path / "test").mkdir()
+    with pytest.raises(ValueError, match="^Invalid synthetic archive$"):
+        runner.run()
+    verify.assert_called_once_with(tmp_path / "test", "test", expected_digest="0" * 64)
+
+
+def test_existing_test_inventory_without_a_seal_still_blocks_relaunch(tmp_path, monkeypatch):
+    runner, verify = _sealed_decision(tmp_path, monkeypatch, sealed=False)
+    (tmp_path / "test").mkdir()
+    with pytest.raises(ValueError, match="^Missing archive pin$"):
+        runner.run()
+    verify.assert_not_called()
 
 
 def test_pinned_limits_and_equal_adoption_rules():
@@ -925,13 +989,8 @@ def test_registered_attempt_survives_interruption(tmp_path):
 
 
 def test_sealed_test_never_reopens_when_artifact_directory_is_missing(tmp_path, monkeypatch):
-    from evals.runners import run_suite as runner
-
-    (tmp_path / "decision.json").write_text('{"policy":"function","split":"test"}')
-    (tmp_path / "receipts.json").write_text('{"test":"missing"}')
-    monkeypatch.setattr(runner, "REPORTS", tmp_path)
-    monkeypatch.setattr(runner, "decision", lambda: dict(policy="function", split="test"))
-    monkeypatch.setattr(runner, "git_head", lambda: "f" * 40)
-    monkeypatch.setattr(runner, "execute", lambda *args, **kwargs: pytest.fail("reopened"))
-    with pytest.raises((ValueError, FileNotFoundError)):
+    runner, verify = _sealed_decision(tmp_path, monkeypatch)
+    assert not (tmp_path / "test").exists()
+    with pytest.raises(ValueError, match="^Invalid synthetic archive$"):
         runner.run()
+    verify.assert_called_once_with(tmp_path / "test", "test", expected_digest="0" * 64)

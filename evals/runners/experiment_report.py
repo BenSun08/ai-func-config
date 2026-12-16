@@ -2,6 +2,7 @@
 
 from evals.runners.comparison import DISCOVERY, FACTORS, require
 from evals.runners.judge import summarize
+from evals.runners.observations import verify_clocks
 
 RESOURCE_LIMITS = dict(
     process_ns=300_000_000_000,
@@ -123,6 +124,8 @@ def _diagnostic(cases):
 
 def _controls(cases):
     tests = {n: c["controls"] for n, c in cases.items()}
+    for name, control in tests.items():
+        verify_clocks(cases[name]["resources"]["audit"], control["normalization"])
     normalization = {
         arm: {
             k: sum(v["normalization"][arm][k] for v in tests.values())

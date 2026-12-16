@@ -12,6 +12,7 @@ from evals.runners.observations import (
     inspect_audit,
     key,
     require,
+    verify_clocks,
     verify_observations,
 )
 from evals.runners.references import CATALOG, digest, encode, read_json
@@ -174,15 +175,13 @@ def _resources(receipt):
         review_seconds=None,
     )
     equal({k: used[k] for k in expected}, expected, "Usage mismatch")
-    for k in ("input_ns", "elapsed_ns", "process_ns"):
-        require(type(used[k]) is int and used[k] > 0, "Missing clock")
+    verify_clocks(used, receipt.get("normalization"))
     require(
         type(used["nodes"]) is int
         and 0 <= used["nodes"] <= receipt["budget"]["max_nodes"]
         and type(used["search_exhausted"]) is bool,
         "Invalid search measurement",
     )
-    require(used["input_ns"] + used["elapsed_ns"] <= used["process_ns"], "Clock disagreement")
 
 
 def _trace_sources(receipt):
@@ -423,7 +422,7 @@ def controls(pins, base, arms, ref):
             all(checksum(sample[k]) for k in ("native", "control", "interpretation"))
             and all(
                 type(sample[k]) is int and sample[k] >= 0
-                for k in ("clauses", "unparsed", "assertions", "requirements", "elapsed_ns")
+                for k in ("clauses", "unparsed", "assertions", "requirements")
             ),
             "Incomplete interpretation",
         )

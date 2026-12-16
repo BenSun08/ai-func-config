@@ -412,7 +412,7 @@ def _bindings(order, cells, representatives):
     assertions = _claims(order, cells, enabled=True)
     reserved = {a["assertion_id"] for a in cells.values()}
     snapshot = order["order_snapshot_id"]
-    conflicts = []
+    conflicts = {}
     groups = defaultdict(list)
     for ref, a in assertions.items():
         field = a["property"]
@@ -439,19 +439,33 @@ def _bindings(order, cells, representatives):
         )
         equal(fact, expected, "Wrong fact inputs or typed agreement")
         if state == "CONFLICT":
-            evidence = set(refs) | {b for ref in refs for b in assertions[ref]["source_block_ids"]}
-            conflicts.append(
-                _identifier("SOURCE_CONFLICT", snapshot, fact["fact_id"], sorted(evidence))
-            )
+            conflicts[fact["fact_id"]] = set(refs) | {
+                b for ref in refs for b in assertions[ref]["source_block_ids"]
+            }
     require(not groups, "Missing native fact")
-    reported = [
-        i["issue_id"]
-        for i in order["issues"]
-        if i["code"] == "SOURCE_CONFLICT" and i["resolution_target"].startswith("FACT-")
-    ]
-    equal(sorted(reported), sorted(conflicts), "Missing or misdirected fact conflict")
-    require(set(conflicts) <= set(order["unresolved_items"]), "Unreported fact conflict")
-    return assertions
+    return assertions, conflicts
+
+
+def _disputes(source, conflicts, ambiguous):
+    """Only verified native disagreements may change retrieval or comparison scope."""
+    # These four fully mapped layouts have consistent reviewed row identities
+    # and bounded link groups (verify_links). The registered clauses project
+    # properties and compositions, with no signal registry or formal output
+    # actions (verify_clause). Competing projected values dispute the fact.
+    codes = {"SOURCE_CONFLICT", "AMBIGUOUS_JOIN", "LINK_SCOPE_LIMIT", "PARSE_INCOMPLETE"}
+    expected = [("SOURCE_CONFLICT", target, sorted(refs)) for target, refs in conflicts.items()]
+    expected.extend(("AMBIGUOUS_JOIN", target, sorted(refs)) for target, refs in ambiguous.items())
+    for stage in ("order", "preparation", "plan", "report"):
+        reported = [
+            (i["code"], i["resolution_target"], i["evidence_ids"])
+            for i in source[stage]["issues"]
+            if i["code"] in codes
+        ]
+        equal(
+            sorted(reported),
+            sorted(expected),
+            f"Wrong native dispute in {stage} (fact conflict, applicability or join)",
+        )
 
 
 def _contrary(order, assertions):
@@ -585,12 +599,13 @@ def verify(receipt, rows, representatives, lineages, owners, sources, uncertain)
     order = source["order"]
     cells = _cells(receipt)
     blocks = _indexed(order["source_blocks"], "block_id")
-    assertions = _bindings(order, cells, representatives)
-    disputed = _contrary(order, assertions)
+    assertions, conflicts = _bindings(order, cells, representatives)
     entities = {row: representatives.get(row, row) for row in rows}
     instances = _indexed(order["instances"], "instance_id")
-    by_row, layouts = verify_links(order, cells, entities)
-    verify_demands(order, cells, entities, by_row, layouts)
+    by_row, layouts, ambiguous = verify_links(order, cells, entities)
+    applicability = verify_demands(order, cells, entities, by_row, layouts, ambiguous)
+    _disputes(source, conflicts | applicability, ambiguous)
+    disputed = _contrary(order, assertions)
     assemblies = set()
     for owner, packet in source["preparation"]["packets"].items():
         demand = {

@@ -1461,3 +1461,18 @@ Paths below are relative to `evals/runners`.
 
 See [author verification](../progress.md#t152--verify-the-basis-for-each-demand-and-comparison).
 Recheck the cumulative evaluation feature before registration.
+
+## T15.2 · Verify native disputes and measured controls at 06c35c8
+
+Independent review of `862dde0..06c35c8` confirmed IR5-01–04,
+inspected 46 changed files and ran 30 tests. Changes requested.
+Only development orders, control fixtures and local replays were used.
+
+| ID | Observed condition and impact | Correction and regression |
+| --- | --- | --- |
+| IR6-01 P2 | `evals/runners/native_evidence.py:446–453,562–578` checked disputed facts but accepted a fabricated identity conflict using a real alias and two blocks. M36-r1 gained GLINT.1, SHADE.1 and a comparison for advice despite its reviewed joins. All eight arms still received full credit. | Derive the complete set of disputes from native facts, joins and applicability claims. Compare the exact targets and evidence at each stage. Check injected and missing conflicts and real abstentions in `test_source_conflicts.py`. |
+| IR6-02 P3 | `observations.py:917–940`, `comparison.py:416–432` and `experiment_report.py:123–130` accepted an E01 interpretation time of 920,226,053,900 ns inside a 9,202,260,539 ns process. | Require positive integer times and bound both sequential controls plus input and execution by the observed process. Check single and combined overruns during capture review and aggregation. |
+| IR6-03 P3 | `tests/acceptance/test_evaluation_capture.py:169–225` and `test_release_gates.py:801–812,927–937` stopped at an unrelated invalid audit or seal. Five negative tests passed without reaching the claimed guard. | Start with a valid comparison, check the exact rejection and verify which archive checks ran. Refuse relaunch for a missing sealed archive and a present directory without a seal. |
+
+See [verification](../progress.md#t152--check-native-disputes-and-sequential-controls).
+Require fresh independent review before experiment registration.

@@ -420,6 +420,20 @@ the same frame-construction failure locally. The replay checks the
 measured transport boundary only. It consumes no tokens and cannot
 substitute for a live response.
 
+Rebuild the entire set of native disputes. Derive the targets and
+evidence from typed disagreements, uncertain joins and conflicting
+applicability votes. Reject invented identity disputes even when all
+cited cells and aliases exist. Check these findings again in preparation,
+planning and validation. Require raw blockers to match the original
+parse failures and decision rows.
+
+Check elapsed time on the original receipt and before adding the two
+vocabulary samples to the report. In the audit process, input and
+execution precede the sequential interpretations with and without
+normalization. Require positive integer nanoseconds for every interval
+and at least that sum for the enclosing process. This establishes a
+bound. It cannot reconstruct wall time at a later date.
+
 Both normalization controls preserve the parse receipts as
 `native_receipts`. Reconcile their documents, cells and primary
 assertions with the source. The enabled arm must agree with the order.
