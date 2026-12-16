@@ -194,33 +194,23 @@ class OrderConstraints:
             visited.add(active)
             active = required
         issues.extend(result.issues)
-        for owner in sorted(required & self.pending_negatives.keys()):
-            evidence = set(self.pending_negatives[owner])
+        for owner in sorted(required & (self.pending_negatives.keys() | self.excluded)):
+            if owner in self.excluded:
+                evidence = {owner}
+                for demand in self.order.demand_evidence:
+                    if demand.function_id == owner:
+                        evidence.update(demand.evidence_ids)
+                message = "A required function is explicitly excluded."
+            else:
+                evidence = set(self.pending_negatives[owner])
+                message = "Resolve the negative claim against this active rule requirement."
             for effect in result.effects:
                 if (
                     isinstance(effect.action, (Demand, Dependency))
                     and effect.action.function_id == owner
                 ):
                     evidence.update((effect.rule_revision_id, *effect.evidence_ids))
-            issues.append(
-                issue(
-                    "DEPENDENCY_CONFLICT",
-                    self.scope,
-                    owner,
-                    evidence,
-                    "Resolve the negative claim against this active rule requirement.",
-                )
-            )
-        for owner in sorted(required & self.excluded):
-            issues.append(
-                issue(
-                    "DEPENDENCY_CONFLICT",
-                    self.scope,
-                    owner,
-                    (owner,),
-                    "A required function is explicitly excluded.",
-                )
-            )
+            issues.append(issue("DEPENDENCY_CONFLICT", self.scope, owner, evidence, message))
         edges = []
         for effect in result.effects:
             action = effect.action

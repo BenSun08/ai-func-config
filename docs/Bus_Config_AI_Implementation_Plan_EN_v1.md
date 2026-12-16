@@ -528,7 +528,10 @@ Test multiple actions in reverse citation order, bilingual rows with
 identical labels, an assertion alone, evidence without a source and
 a superseded decision. Verify keyboard focus on the original row.
 Repeat with a signed exclusion and a composition request that
-needs the excluded participant. Test a known native label, a
+needs the excluded participant. Check the same exclusion against
+a hard rule, an active dependency and its inactive branch. Resolve
+the issue keys from a downloaded draft and inspect both page links.
+Test a known native label, a
 missing dedicated ID and a contrary current declaration under all
 three discovery policies. Check older work, fresh runs, known
 candidate families, the absence of exact-owner hits on disputed

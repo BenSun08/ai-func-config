@@ -537,6 +537,10 @@ typed projection on the same device. Keep all original cells and
 distinguish an unreachable trigger from a demonstrable disagreement.
 Keep a negative claim visible even when it cannot exclude a function.
 Check it again when a rule or composition requires that function.
+When an active rule contradicts a signed exclusion, retain the
+function, original exclusion and the rule's activation evidence
+together. Preserve the negative evidence on a direct diagnostic
+check of an excluded composition participant as well.
 Apply a signed schedule to its instance and an explicit absence to
 the function. Count original labels by layout, including other rows
 with the same owner. A property projected from prose cannot rename

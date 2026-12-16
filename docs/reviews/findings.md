@@ -185,6 +185,34 @@ CHANGES_REQUESTED.
 See [the correction and real browser checks](../progress.md#eg-01-n01--locate-validation-evidence).
 Repeat independent review on the combined changes.
 
+### EG-01 · Further citation checks at a23f44b
+
+The EG-01 reviewer approved the range from `a8ca331` to
+`a23f44b` after 24 checks and 19 synthetic native scenarios.
+The earlier counterexamples including O01 and S01 passed. Two
+additional assertions exposed missing citations. The combined
+review against `452cc2a` also approved this candidate, with one
+overlapping suggestion. The [separate workbook review](#earlier-gate-audit-before-the-m4-freeze)
+still requires corrective work before integration.
+
+| ID | Trigger and impact | Correction and check |
+| --- | --- | --- |
+| S02 including JOINT-O-S02 P3 | `validation/constraints.py:197–223` cited only F-LAMP when a signed exclusion met LIGHT.1. The decision and function issue cards had no source links. The draft carried one key. Approval was correctly denied. | Keep the owner and cite the signed demand evidence, active rule and its proof. Exercise guarded and inactive choices, both review pages and draft index resolution. |
+| S03 P3 | `validation/composition.py:634,649–655` returned UNKNOWN with none of six exclusion references when asked directly to check a joint selection. The application already rejected the allocation with citations. | Attach the exclusion to the joint observation and all related obligations. Test both layouts, the connected trace replay and unaffected allocations. |
+
+The joint reviewer ran 341 checks including 13 Chromium cases.
+The 54 native dispute scenarios across three retrieval policies
+produced 162 observations. There were no false exact matches or
+lost disputed families. A simulated prior reading followed by
+current HTTP, PostgreSQL and export checks retained three readable
+five-sheet workbooks and verified their hashes. Older knowledge
+still requires operator review. Simulated queue versions v8–14
+failed closed. The Calc comparison found 4,493 low-contrast
+positions among 9,930. The marker pass caught all 4,493.
+The reviewer used an endpoint double for retry telemetry and
+reproduced the eight E01 files with the model disabled.
+E01 remained ineligible. The complete example chose LEVEL-A.1.
+
 ### EG-01 · Incomplete identity and signed exclusions at 6a28fb2
 
 Independent review of `a8ca331..6a28fb2`, 2026-12-16.

@@ -280,3 +280,34 @@ def test_excluded_composition_links_source_of_exclusion_and_request(site, releas
         (b.locator.sheet, b.locator.cells[0]) for b in order.source_blocks if b.block_id in refs
     }
     assert {("logic", "E4"), ("logic", "E5"), ("trim", "B7")} <= locations
+
+
+def test_signed_exclusion_and_rule_trigger_have_original_rows(site, tmp_path, native_bundle):
+    from synthetic.renderers.review import render_lamp_demand
+    from tests.integration.test_negative_activation import _indicator, _rule, _trim
+
+    release = _rule(tmp_path, native_bundle, render_lamp_demand)
+    docs = _indicator(tmp_path, "slate", ABSENT)
+    docs[0] = _trim(tmp_path, "Stop request", "Call lamp")
+    _, _, info = run_sources(site, release, docs)
+    deny_signature(site, info)
+    order = site.runner.repo.evidence(info["decision_revision_id"]).order
+    [conflict] = [
+        i
+        for i in info["issues"]
+        if i["code"] == "DEPENDENCY_CONFLICT"
+        and i["resolution_target"] == "F-LAMP"
+        and i["scope"] == order.order_snapshot_id
+    ]
+    assert "LIGHT.1" in conflict["evidence_ids"]
+    refs = {
+        ref
+        for row in info["residual_evidence"]
+        for item in row["source_issues"]
+        if item["issue_id"] == conflict["issue_id"]
+        for ref in item["block_ids"]
+    }
+    locations = {
+        (b.locator.sheet, b.locator.cells[0]) for b in order.source_blocks if b.block_id in refs
+    }
+    assert {("logic", "B4"), ("logic", "B5"), ("trim", "B7"), ("trim", "D7")} <= locations

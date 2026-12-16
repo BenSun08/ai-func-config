@@ -1,5 +1,22 @@
 # Implementation decisions
 
+## Earlier gate audit · Active rule evidence — 2026-12-16
+
+A signed negative and an unresolved negative have different
+meanings. When an active rule contradicts either, the reviewer
+needs both sources. Keep the existing issue code and function
+target. Preserve the owner reference on an explicit exclusion.
+Use the effects of the current branch so that exploring a
+different choice cannot leave stale links in the final report.
+
+The added references change issue IDs and report hashes. Advance
+the durable runner to `workflow-v4`. The connected event trace and
+its replay format are unchanged. A request with an excluded
+participant cannot allocate that template. A direct diagnostic
+call can still ask why the combination is unknown. It now receives
+the demand evidence on each affected result. Retain existing
+receipts and original decisions without rewriting them.
+
 ## Earlier gate audit · Independent label claims and exclusions — 2026-12-16
 
 The linker can leave the device unassigned because a dedicated

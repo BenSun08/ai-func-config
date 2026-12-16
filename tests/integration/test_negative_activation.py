@@ -202,6 +202,83 @@ def test_derived_component_cannot_extend_coverage_for_a_hard_demand(
         )
 
 
+@pytest.mark.parametrize("socket", ["slate", "chalk"])
+def test_rule_demand_cites_a_signed_exclusion_only_when_active(tmp_path, native_bundle, socket):
+    release = _rule(tmp_path, native_bundle, render_lamp_demand)
+    docs = _indicator(tmp_path, socket, ABSENT)
+    docs[0] = _trim(tmp_path, "Stop request", "Call lamp")
+    order = read(release, *docs)
+    [lamp] = [a for a in order.root_demands if a.function_id == "F-LAMP"]
+    assert lamp.demand_state == "NOT_REQUIRED"
+    problem = OrderConstraints(order, release)
+    state = problem.branch({})
+    run = run_pipeline(order, release)
+    if socket == "chalk":
+        assert "F-LAMP" not in state.required
+        assert not any(
+            i.code == "DEPENDENCY_CONFLICT" for i in (*state.issues, *run.validation.issues)
+        )
+        return
+    [effect] = [e for e in state.rules.effects if e.rule_revision_id == "LIGHT.1"]
+    [exclusion] = [c for c in order.demand_evidence if c.function_id == "F-LAMP"]
+    expected = {"F-LAMP", "LIGHT.1", *effect.evidence_ids, *exclusion.evidence_ids}
+    _blocked(state.issues, expected)
+    _blocked(run.validation.issues, expected)
+    assert not run.validation.approval_eligible
+
+
+def test_signed_exclusion_against_a_guarded_dependency_remains_branch_local(
+    tmp_path, native_bundle
+):
+    release = _rule(tmp_path, native_bundle, render_indicator_rules)
+    docs = _indicator(tmp_path, "chalk", ABSENT)
+    docs[0] = _trim(tmp_path, "Stop request", "Call lamp")
+    order = read(release, *docs)
+    problem = OrderConstraints(order, release)
+    assert "F-LAMP" in problem.excluded
+    [negative] = [c for c in order.demand_evidence if c.function_id == "F-LAMP"]
+    for choices in ({}, {"F-TAG": "WAX.1"}):
+        assert not problem.branch(choices).issues
+    forced = {"F-TAG": "INK.2"}
+    branch = problem.branch(forced)
+    [effect] = [e for e in branch.rules.effects if e.rule_revision_id == "INDICATOR.1"]
+    expected = {"F-LAMP", "INDICATOR.1", *effect.evidence_ids, *negative.evidence_ids}
+    _blocked(branch.issues, expected)
+    plan = run_pipeline(order, release).plan.model_copy(update={"issues": (), "selections": forced})
+    report = validate_order(order, plan, release)
+    assert not report.approval_eligible
+    _blocked(report.issues, expected)
+    assert not problem.branch({"F-TAG": "WAX.1"}).issues
+
+
+@pytest.mark.parametrize("version,text", [("v1", ABSENT), ("v2", "功能 F-LAMP 缺席")])
+def test_signed_exclusion_is_cited_in_standalone_composition_checks(
+    tmp_path, release, version, text
+):
+    docs = _relay(tmp_path, text, version)
+    docs[0] = _trim(tmp_path, "Route tag", "Call lamp")
+    order = read(release, *docs)
+    [request] = [r for r in order.requirements if r.composition]
+    [template] = [
+        t
+        for t in released_templates(release)
+        if t.requirement_pattern == request.composition.pattern
+    ]
+    [negative] = [c for c in order.demand_evidence if c.function_id == "F-LAMP"]
+    assert negative.evidence_ids
+    expected = {
+        *request.source_assertion_ids,
+        template.template_revision_id,
+        *negative.evidence_ids,
+    }
+    verified = verify_composition(template, JOINT, order, release)
+    assert verified.behavior.unknowns == ("Excluded composition participant",)
+    assert verified.obligation_results
+    for result in [verified.behavior, *(o.result for o in verified.obligation_results)]:
+        assert result.outcome == "UNKNOWN"
+        assert expected <= set(result.evidence_ids)
+
+
 def test_guarded_dependency_conflict_is_branch_local(tmp_path, native_bundle):
     release = _rule(tmp_path, native_bundle, render_indicator_rules)
     order = read(release, *_indicator(tmp_path, "chalk", ABSENT))

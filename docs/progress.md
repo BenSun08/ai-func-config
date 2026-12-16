@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | O01 and S01 checked locally. Repeat feature and combined review, then validate the exact candidate before integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_PROGRESS | S02–03 fixed locally. Repair W40–41, then repeat focused and combined review before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -4187,6 +4187,70 @@ captures and deterministic controls verified. Whitespace passed.
 Next, obtain independent EG-01, EG-06 and cross-feature reviews
 of the combined commit, check the complete local verification
 run and disposition every finding before integrating.
+
+### EG-01 S02 and S03 · Signed exclusions in conflict records
+
+2026-12-16. [Two independent reviews](reviews/findings.md#eg-01--further-citation-checks-at-a23f44b)
+of `a23f44b` confirmed the active-rule omission. The EG-01
+reviewer also found a standalone diagnostic without its source.
+The original branch remained on the reviewed commit for a full
+verification run. Created `codex/fix-source-readback` from that
+commit. The shell variables below refer to the repository and
+its private, ignored verification directory. All examples are
+synthetic. The browser and HTTP tests use isolated schemas.
+
+```sh
+cd "$work/eg01-signed-rule"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_negative_activation.py tests/integration/test_row_issue_evidence.py -k 'rule_demand_cites or signed_exclusion_against or signed_exclusion_and_rule'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_negative_activation.py -k signed_exclusion_is_cited_in_standalone
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_negative_activation.py tests/integration/test_row_issue_evidence.py -k 'rule_demand_cites or signed_exclusion_against or signed_exclusion_and_rule or signed_exclusion_is_cited_in_standalone'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/eg01_independent_o.py::test_rule_facing_a_signed_exclusion tests/browser/eg01_independent_o.py::test_direct_replay_of_signed_composition_exclusion -s
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_negative_activation.py tests/integration/test_row_issue_evidence.py tests/unit/test_composition.py tests/unit/test_order_validation.py tests/unit/test_candidate_validation.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_worker_versions.py -k source_evidence_upgrade
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_worker_versions.py joint_o_probe.py::test_already_excluded_activated -s -k 'source_evidence_upgrade or already_excluded_activated'
+```
+
+The active-rule tests first had three failures and one passing
+control (38.77 s). Both standalone checks failed (10.35 s).
+The combined group passed all six (34.36 s) after the change.
+Both original reviewer probes passed (28.10 s). Chrome showed
+three links per issue on both pages. The diagnostic retained
+six of six exclusion references. The related suite passed
+188 checks in 359.96 s, including versioned trace replay.
+
+The two unfinished-run controls failed before changing the
+worker version (16.17 s). Both and an adapted joint-review
+probe passed in 46.88 s. The downloaded draft resolved eight
+keys to exactly the owner, rule, exclusion and activation
+references. The old approval path still denied the conflict.
+The probe files stay in the private verification directory.
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_negative_activation.py \
+  tests/integration/test_row_issue_evidence.py \
+  tests/integration/test_worker_versions.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_composition.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_preparation.py \
+  tests/integration/test_workbook_export.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/browser/test_negative_activation_ui.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'S02 and S03 linked checks completed'
+```
+
+All six tested files matched the reviewed edits. Ruff passed
+and all 302 files were formatted. The two groups passed 60 tests
+in 306.64 s and 93 in 329.50 s. The M1 native and paired replay,
+the three M2 capture checks, offline controls and whitespace
+checks passed.
+
+Next, resolve W40 and W41 and have independent reviewers check
+the combined behavior before integration.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

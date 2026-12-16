@@ -1142,8 +1142,9 @@ plan, decision, independent validation or export.
 
 ### Queue and lease protocol
 
-`workflow-v3` separates the corrected mixed-row retrieval and
-composition evidence from work in flight at v2. A completed run
+The v3 worker separated mixed-row retrieval and composition
+evidence from work in flight at v2. The `workflow-v4` worker also
+separates citations on active rule conflicts. A completed run
 retains its original evidence. A fresh run uses the current policy,
 including when the original imports have not changed.
 
@@ -1282,12 +1283,17 @@ Where an undisputed, undetermined root cites such evidence,
 an active dependency, hard demand or required composition must
 return `DEPENDENCY_CONFLICT` with the negative and activating
 evidence. A missing mention has no such basis. A guarded rule
-that did not fire cannot impose a conflict.
+that did not fire cannot impose a conflict. If a rule requires
+an already excluded function, the same code cites the function
+ID, the signed demand evidence, and the revision and evidence
+of each active rule requiring that function.
 
 When a known composition instead encounters an already excluded
 participant, preserve `UNSUPPORTED_COMPOSITION`. Include the source
 of the request and the recorded demand evidence for the excluded
 participants. The issue does not activate another function.
+Direct verification retains the excluded participants' evidence
+on the unknown behavior and its obligation results.
 
 Earlier v2 through v8 link snapshots remain readable. The immutable
 input snapshot binds the version. Direct validation returns a blocking

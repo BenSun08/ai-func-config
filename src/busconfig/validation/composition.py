@@ -647,6 +647,8 @@ def _trace_v1(template, selections, order, knowledge, version):
     except _Mismatch as mismatch:
         status, example = "FAIL", mismatch.example
     except _Unknown as problem:
+        if isinstance(problem, _ExcludedParticipant):
+            refs.update(problem.evidence)
         status, unknowns = "UNKNOWN", (str(problem),)
     result = BehaviorCheck(
         outcome=status,
