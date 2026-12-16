@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W52–55 and RK01–03 repaired locally. Complete RK04 and the repair reviews. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | Verify M0-02R1, R2 and sparse sheets independently before integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | RK01–04 ready for review. W52–55 rechecked. Resolve W56–58 before joint review. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | Original triggers verified. Resolve M0-02R3–5 and M0-TEST-01 before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -6406,6 +6406,220 @@ artifact checks and whitespace passed. The lexical checks cover
 reserved fields and explicit annotations. Author review still has
 to catch disguised or free-form information. Next, obtain the
 independent M0 recheck and complete RK04 before joint review.
+
+### EG-01 RK04 · Inventory of condition operands
+
+2026-12-16. I extended RK01 with an adjacent case on the private
+v5 candidate. A rule used the projected ID of an unused fact.
+Only socket was registered but the workbook listed steady_supply
+as a rule fact. The issue had 11 correct links. Adding that path
+to an `any` group with a negated operand gave 13 correct links
+for 12 original IDs and did warrant a rule fact. The first probe
+failed and the control passed in 61.01 s. I repeated the pair
+in the repository regression before the fix. The same case failed
+and the control passed in 59.16 s with seven deselected.
+
+```sh
+cd $work/eg01-rule-evidence-v5
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/role_adjacent.py -s
+cd $work/eg01-condition-inventory
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_condition_citations.py -k 'unused or nested'
+```
+
+I now use the predicate paths and complete assertion groups for
+the [report-wide inventory](reviews/findings.md#eg-01--inventory-of-condition-operands).
+Earlier workbooks retain the original interpretation. No change
+to validation, signing, rule evaluation or the saved raw IDs.
+
+```sh
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/role_adjacent.py \
+  tests/integration/test_condition_citations.py \
+  tests/integration/key_controls.py \
+  tests/integration/key_http.py \
+  tests/browser/key_context.py -s
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/key_signed_history.py \
+  tests/integration/guard_versions.py -s
+```
+
+All 23 focused checks passed in 453.93 s. The unused case had
+only RULE and 11 links. The nested case had both entries and
+13 links. A same-name RELAY.1 composition and rule kept their
+own edges. Both HTTP controls and the browser retained the
+correct source links and still blocked approval.
+
+The nine history checks passed in 425.06 s. The five signed
+workbooks each had 13 results, 354 evidence rows and no issues.
+The capped drafts had 337 evidence rows and seven issues.
+All earlier pending and expired requests failed with their
+original versions. Their READY downloads were preserved.
+I compared the 15 historical files with `git show` on 8daaf89,
+0d310e3, 40ef44c and 8c67060. These were the real earlier writer
+modules loaded in the test service, not four complete deployments.
+
+From `git archive 3567cbc` I prepared an isolated checkout
+with all three subsequent repairs. I compared the 13 input
+files against the combined T15 rehearsal and recorded SHA-256
+for all 428 regular files outside docs. I checked the two
+directory links to the prompt and migration packages separately.
+
+```sh
+set -eo pipefail
+cd $work/eg01-rk4-verified
+export PYTHONPATH="$PWD/src:$PWD" PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -B -P -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd());print(busconfig.__file__)'
+test ! -e $work/eg01-v5-final-tables && test ! -L $work/eg01-v5-final-tables || exit 1
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+"$p" -B -m ruff check --no-cache . && "$p" -B -m ruff format --check --no-cache src synthetic evals tests scripts || exit $?
+"$p" -B -m pytest -p no:cacheprovider --basetemp=$work/eg01-v5-final-tables -q --tb=short tests/unit/test_export_text.py \
+  tests/integration/test_declared_export.py \
+  tests/integration/test_export_limits.py \
+  tests/integration/test_workbook_integrity.py \
+  tests/integration/test_workbook_explanations.py \
+  tests/integration/test_workbook_export.py \
+  tests/integration/test_workbook_proof.py \
+  tests/integration/test_export_versions.py \
+  tests/integration/test_export_api.py \
+  tests/integration/test_export_worker.py \
+  tests/browser/test_export_flow.py \
+  tests/browser/test_rejected_dependency_ui.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/integration/test_condition_citations.py \
+  tests/integration/test_row_issue_evidence.py \
+  tests/integration/test_rule_references.py \
+  tests/integration/test_rejected_dependency.py \
+  tests/acceptance/test_workbook_examples.py || exit $?
+"$p" -B -m scripts.check_artifacts || exit $?
+```
+
+All 143 export, worker, browser, reference and example checks
+passed in 1,608.67 s. Ruff passed and all 311 files were formatted.
+The artifact replay succeeded. A second SHA-256 inventory matched
+all 428 files. I checked the same 428 files in the linked feature
+worktree, then repeated these integration checks there.
+
+```sh
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_condition_citations.py \
+  tests/integration/test_rule_references.py \
+  tests/integration/test_rejected_dependency.py \
+  tests/browser/test_rejected_dependency_ui.py \
+  tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'RK04 integrated operand check complete'
+```
+
+All 33 passed in 505.55 s with Ruff, format, diff and artifact
+checks clean. I copied the exact workbook bytes from the first
+run after checking all five sheet names, column keys, manifest
+versions and membership and uniqueness of every issue's evidence
+keys. No formulas, error cells, hyperlinks or external relationships
+were present. Each book had 13 results. The same-name rule and
+fact used E-315 and E-313 in one case, E-316 and E-313 in the
+nested case. Both roles appeared exactly once for I-001. The
+question linked F-LAMP to its issue and F-CALL to its resolution
+target. The signed copy selected only WAX.1.
+
+| Private copy | Evidence | Issues | SHA-256 |
+| --- | ---: | ---: | --- |
+| signed | 354 | 0 | `6741909f0708b59d85b736c78d92d39ea516620484b58c527a98b631ce95beb4` |
+| rejected | 357 | 5 | `3ec3cbd57561278ea1f20ee06bb5ca55a6fad22ffcdec6e692cb44948bc2d37b` |
+| question | 337 | 4 | `aa48990b46982f1e47972cf236de00830f39cf4742912c78e8f7d6ef2427ccc2` |
+| operand | 356 | 5 | `69e561b3351da710c008f97b112a9fbeb38e46fbb8972a1ec10fb7c4f20d83ae` |
+| nested | 357 | 5 | `de428d05832db65dbcd4cdd555379eecbbebca89b470f5cc5c838e3fc354040a` |
+
+I used a private font cache and Calc profile. The conversion and
+inspection commands below used the private copies in the table.
+
+```sh
+set -eo pipefail
+cd $work/eg01-v5-final-display
+$repo/.venv/bin/python -B verify.py $work/eg01-v5-final-tables
+shasum -a 256 *.xlsx
+export FONTCONFIG_FILE=$PWD/zh/font.conf
+export XDG_CACHE_HOME=$PWD/zh/cache
+fc-match :lang=zh-cn
+soffice -env:UserInstallation=file://$PWD/zh/office --headless --convert-to pdf --outdir zh rejected.xlsx signed.xlsx question.xlsx operand.xlsx nested.xlsx
+cd zh
+for f in signed question operand nested rejected; do pdfinfo "$f.pdf" | grep 'Pages:'; done
+for f in operand nested rejected; do
+  pdftoppm -singlefile -f 7 -l 7 -scale-to 1480 -y 90 -H 495 -png "$f.pdf" "$f-issues"
+done
+```
+
+Calc printed 10 signed pages, 11 question pages and 12 per
+remaining draft. The pypdf check found the correct approval
+status and electronic-workbook notice on all 57 pages. I used
+pypdf for page selection as pdftotext was unavailable. I visually
+checked the signed result, the four drafts on page six and the
+three further issue tables on page seven. The counts of 11 and
+13 and their keys are legible. The two rejected alternatives
+have distinct Chinese explanations and the drafts are marked
+unresolved. The printout is a summary. The workbooks carry all
+links. No Microsoft Excel desktop check was made here.
+
+I also built two wheels from clean source copies of the combined
+candidate in the T15 development rehearsal. The private output
+directory and test inputs below were new or hash-pinned. The
+input bundle has a source inventory, no evaluation labels.
+
+```sh
+set -eo pipefail
+export UV_CACHE_DIR=$work/uv-cache UV_OFFLINE=1 UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy PYTHONDONTWRITEBYTECODE=1
+base=$work/release-preflight-36
+out=$work/eg-v20-rk-wheel
+test ! -e "$out" && test ! -L "$out" || exit 1
+mkdir "$out"
+for build in one two;do
+    mkdir "$out/$build"
+    ( cd "$base"; tar --exclude='__pycache__' --exclude='.DS_Store' -cf - src pyproject.toml uv.lock README.md .python-version ) |tar -xf - -C "$out/$build"
+    cd "$out/$build"
+    uv build --offline --wheel --out-dir "$out/$build/artifact"
+done
+cmp "$out/one/artifact/"*.whl "$out/two/artifact/"*.whl
+shasum -a 256 "$out/one/artifact/"*.whl
+UV_PROJECT_ENVIRONMENT="$out/env" uv sync --offline --frozen --no-dev --no-install-project
+uv pip install --offline --python "$out/env/bin/python" --no-deps "$out/one/artifact/"*.whl
+uv pip check --offline --python "$out/env/bin/python"
+cd "$out"
+mkdir empty
+cd empty
+export BUSCONFIG_DATA_DIR="$out/data" BUSCONFIG_MODEL_MODE=disabled PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+unset PYTHONPATH
+input="$work/w43-new/signed15/bundle"
+"$out/env/bin/busconfig" knowledge compile --input "$input/knowledge" --output "$out/demo-release" --publish
+"$out/env/bin/busconfig" run --order "$input/orders/E01" --knowledge "$out/demo-release" --model disabled --output "$out/demo-run"
+ls "$out/demo-run";head -n 20 "$out/demo-run/draft.md"
+diff -qr "$out/demo-run" $work/release-preflight-36/docs/examples/m1/E01
+
+```
+
+The SHA-256 for both wheels was
+`db670a9b014de97df86f45c893f205e36eff91f1fbd50f2a9cd74fabebe0fba1`.
+The local installation and a separate Linux x86_64 installation
+each matched 151 runtime files, including 14 templates and six
+migrations. Both passed the v15–v17 original and repaired pairs,
+numeric controls, the six v19 linked files and all three missing
+cache types. On the project VM I verified a 30-file archive
+(`c26821b1ef35f6b2eac123427ddfc22ca991a963585eebd3a992aa16443e7ad9`)
+before installing the same wheel with `uv pip install --offline
+--no-index --no-deps` in an isolated copy of the locked environment.
+The local container used `--pull never --network none --read-only
+--cap-drop ALL`, UID 10001, Python 3.12.16 and 33 compatible
+packages. Removing the order inventory gave exit 2 and no output.
+With the inventory, the five knowledge files and eight draft files
+matched the macOS run byte for byte. E01 selected LEVEL-A.1 only
+and made zero model calls. This check covers the package. The
+complete deployment and restore drill still belongs to T16.
+
+Next, have an independent reviewer verify RK01–04. Resolve the
+new W56–58 and M0-02R3–5 findings and test isolation before
+joint review or registration.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

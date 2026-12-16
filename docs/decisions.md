@@ -1,5 +1,15 @@
 # Implementation decisions
 
+## Earlier gate audit · Index only cited rule facts — 2026-12-16
+
+EG-01 RK04. A report-wide ID has no type. Using it directly to
+populate the RULE_FACT inventory can imply use of an unrelated
+order fact, even when an individual issue links correctly. Apply
+the same predicate and support check here. Keep the separate
+row references, including those from earlier steps. This changes
+the unreleased v5 candidate only. Read earlier files with their
+own interpretation.
+
 ## Earlier gate audit · Input roles and sparse order sheets — 2026-12-16
 
 M0-02R1, R2. An input key can become a displayed property.

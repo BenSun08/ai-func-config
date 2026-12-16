@@ -5,6 +5,20 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## EG-01 · Inventory of condition operands
+
+**RK04 · P2 confirmed in self-review** of the RK01–03 candidate.
+In `export/evidence.py:519–530`, a rule named after the projected
+ID of steady_supply added a RULE_FACT to Match Evidence. Only
+socket was registered. The issue linked just the rule and had
+the correct source cells. The extra row falsely implied that
+the supply was evaluated in that scope. A nested condition on
+both paths supplied a positive control. A blanket removal of
+projected facts would lose a real citation there.
+
+Check the complete inventory as well as the issue links and the
+browser. See [the repair and compatibility tests](../progress.md#eg-01-rk04--inventory-of-condition-operands).
+
 ## M0 · Input isolation at 8c67060
 
 **CHANGES_REQUESTED** for T02 and M0. The independent reviewer

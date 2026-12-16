@@ -52,6 +52,12 @@ class IssueReferences:
                 if group <= evidence:
                     yield from group
 
+    def report_operands(self, ids):
+        """An untyped report may name a rule without using its namesake fact."""
+        evidence = set(ids)
+        active = (r for r in self.rules.values() if r.source_block_id in evidence)
+        return self._predicate_sources(active, evidence)
+
     def resolve(self, issue, *, legacy=False):
         ids = issue.evidence_ids
         if issue.code == "MISSING_RULE_CONTEXT":

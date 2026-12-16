@@ -517,7 +517,12 @@ class Evidence:
                 excerpt=item.requirement_pattern,
             )
         cited = {ref for row in self.rows for ref in row["refs"]}
-        cited.update(self.data.report.evidence_ids)
+        if self.typed_rules and self.version != "workbook-v4":
+            # A condition contributes the whole operand group. A rule ID on
+            # its own cannot create a projected fact in the evidence table.
+            cited.update(self.citations.report_operands(self.data.report.evidence_ids))
+        else:
+            cited.update(self.data.report.evidence_ids)
         for fact in self.order.facts:
             key = order_id("RULE-FACT", self.order.context.rule_scope, fact.fact_id)
             if key in cited:

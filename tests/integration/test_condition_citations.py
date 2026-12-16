@@ -1,6 +1,10 @@
 """A saved conflict may cite the same identifier in two independent roles."""
 
+import json
+from contextlib import closing
+
 import pytest
+from openpyxl import load_workbook
 
 from busconfig.domain.order_sources import order_id
 from busconfig.export.integrity import package
@@ -25,6 +29,21 @@ from tests.integration.test_workbook_integrity import index_of, verify_mutation
 from tests.review_cases import start_order
 
 
+def _nested_demand(path):
+    # Even a decisive first operand retains evidence from its sibling.
+    inputs = json.loads(path.read_bytes())
+    inputs["fact_paths"]["steady_supply"] = "BOOLEAN"
+    path.write_text(json.dumps(inputs))
+    target = path.parent / inputs["experience"]["original_path"]
+    with closing(load_workbook(target)) as book:
+        predicate = book["Rules"]["H2"]
+        other = {"op": "eq", "path": "steady_supply", "value": False}
+        predicate.value = json.dumps(
+            {"op": "any", "args": [json.loads(predicate.value), {"op": "not", "arg": other}]}
+        )
+        book.save(target)
+
+
 def lamp_conflict(site, tmp_path, native_bundle, release, name, *, signed=True):
     docs = _indicator(tmp_path, "slate", ABSENT)
     if signed:
@@ -43,15 +62,24 @@ def lamp_conflict(site, tmp_path, native_bundle, release, name, *, signed=True):
         if a.property == "Fitted" and fitted.block_id in a.source_block_ids
     ]
     projected = order_id("RULE-FACT", original.context.rule_scope, socket.fact_id)
+    [supply] = [f for f in original.facts if f.property == "steady_supply"]
+    supply_id = order_id("RULE-FACT", original.context.rule_scope, supply.fact_id)
     identifier = {
         "assertion": support,
         "fact": projected,
         "other": other.assertion_id,
         "block": fitted.block_id,
+        "unused": supply_id,
+        "nested": supply_id,
     }[name]
-    knowledge = _rule(
-        tmp_path, native_bundle, lambda f: _rename_rule(render_lamp_demand(f), identifier)
-    )
+
+    def render(folder):
+        path = render_lamp_demand(folder)
+        if name == "nested":
+            _nested_demand(path)
+        return _rename_rule(path, identifier)
+
+    knowledge = _rule(tmp_path, native_bundle, render)
     _, _, decision = run_sources(site, knowledge, docs)
     deny_signature(site, decision)
     repo = site.runner.repo
@@ -65,6 +93,8 @@ def lamp_conflict(site, tmp_path, native_bundle, release, name, *, signed=True):
     ]
     assert conflict in repo.report(rid).issues
     assert {support, projected, identifier} <= set(conflict.evidence_ids)
+    if name in {"unused", "nested"}:
+        assert (set(supply.assertion_ids) <= set(conflict.evidence_ids)) == (name == "nested")
     return decision, conflict, identifier
 
 
@@ -88,6 +118,8 @@ def source_cells(decision, problem):
         ("assertion", False, "ASSERTION"),
         ("other", True, None),
         ("block", True, None),
+        ("unused", True, None),
+        ("nested", True, "RULE_FACT"),
     ],
 )
 def test_only_real_condition_evidence_shares_a_rule_key(
@@ -113,6 +145,10 @@ def test_only_real_condition_evidence_shares_a_rule_key(
     )
     assert issue["link_count"] == len(set(keys)) == len(keys)
     assert len(keys) == len(conflict.evidence_ids) + bool(extra)
+    if name in {"unused", "nested"}:
+        assert {r["entry_kind"] for r in evidence if r["record_id"] == ident} == (
+            {"RULE", "RULE_FACT"} if name == "nested" else {"RULE"}
+        )
     if name == "fact":
         endpoint = job_for(site, decision)
         assert ExportWorker(repo, site.runner.store).run_once().status == "READY"

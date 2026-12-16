@@ -558,6 +558,9 @@ a rule name. Require both links from the same conflict. Then use
 an unrelated assertion or block. Check its absence in the browser,
 API and workbook. Replay v4 files and confirm that changed files
 still report the appropriate selection or content error.
+Also inspect the entire evidence table when a rule takes its ID
+from an unused projected fact. Only a real condition operand,
+including one in a nested group, earns the extra row (RK04).
 Keep historical knowledge releases immutable. Explain the check
 needed before using an older release in a new order.
 Exercise v1 and mixed description

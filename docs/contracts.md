@@ -1651,6 +1651,12 @@ also identifies the rule. Both review and export ignore a
 same-name row outside the evidence. An empty configuration
 domain can cite a rule's source without citing the rule ID.
 
+For the v5 evidence table the untyped report alone cannot establish
+that a projected rule fact was used. Require a rule source, a
+matching path and the cited fact with its supporting assertions.
+Visit every branch of the stored predicate, including negated
+operands. Continue to honor direct row references.
+
 When an unknown condition cites its original rule row, use
 its revision as the resolution target and the effect for the
 function and configuration columns. An applicability question

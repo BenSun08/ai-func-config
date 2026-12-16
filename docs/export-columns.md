@@ -64,6 +64,8 @@ and the RULE. Count the links even when the two original IDs match.
 In `workbook-v5`, the same applies to the rule and a condition's
 ASSERTION or RULE_FACT. For example, ten original IDs can yield
 eleven keys. Follow each key to see which role it plays.
+A rule named after an unused fact has a RULE entry alone. The
+underlying order evidence is still available in its own right.
 For a missing condition, the resolution target can also be a
 rule revision. Follow its RULE_SOURCE key. The functions shown
 come from the rule effect. For example, an unresolved socket
