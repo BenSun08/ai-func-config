@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | P01–05 and RK01–03 repaired locally. Fix RK04, W52–55, then review. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W52–55 and RK01–03 repaired locally. Complete RK04 and the repair reviews. |
 | M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | M0-01, 03 and 04 verified. Repair M0-02R1, R2 and the sparse sheet risk. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
@@ -6154,6 +6154,174 @@ can add a RULE_FACT even when its issue correctly cites only
 the rule. Keep RK04 open. Next, integrate the linked-cell and
 M0 corrections on this branch and fix the inventory before the
 independent export review. No integration to main or measurement.
+
+### EG-06 W52–55 · Links and inherited display
+
+2026-12-16. The [independent v19 review](reviews/findings.md#eg-06--linked-native-ranges-at-9ae0dd3)
+found an approval error. I held integration and T15 registration.
+In an archive of 8c67060 I reproduced W54 with both D4 and D4:D4
+links. Only the split merges with a link allowed HTTP signature.
+With a single link collection the trim sheet had 20 blocks.
+Separate link collections lost four. Marking C8 still yielded
+a complete preview, followed by WORKBOOK_POLICY_CHANGED and
+no revision. The unmarked copy could be approved. Four linked
+missing caches all appeared numeric.
+
+```sh
+set -eo pipefail
+cd $work/eg06-v20-proof/old
+export PYTHONPATH="$PWD/src:$PWD:$PWD/.." BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -PBu ../merge_inventory.py ../merge-native-19
+"$p" -PBu ../merge_public.py ../merge-service-19 split single split-range split-no-link combined
+"$p" -PBu ../related.py ../links-19
+"$p" -PBu ../split_public.py ../split-service-19 split split-marked group group-marked
+```
+
+The first inventory run outside the test package failed collection.
+Inside the isolated integration package the reviewer's 16 examples
+gave eight failures on v19 and all passed on v20. The implementation
+agent worked from 9ae0dd3 in a separate archive. Its final new
+tests and version check showed 27 failures and 11 passes before
+the change, then 38 passes. I reviewed the four file diffs and
+matched the hashes before testing the combined candidate.
+Package v20 rejects conflicting inventories before the editable
+reader can supply text as a value. It retains the original type
+when clearing link text from a missing formula result.
+
+In PostgreSQL, a stored v19 cache then prevented a complete
+replacement of identical bytes. The new service regression failed
+with IDENTITY_CONFLICT in 27.22 s. A first correction tried to
+merge a FrozenMap with a dictionary and failed in 23.55 s. After
+comparing canonical records with only the cache type restored, the
+test passed in 45.35 s. A cache repair cannot justify a changed
+assertion, value, formula anchor or hyperlink.
+
+My first cross-version cache script used the prior archive's
+relative path from a different directory. After copying the
+unmodified probes with their relative paths, all 63 outcomes
+were accounted for. Extra tests found two more failures in four
+cases. A link record can have an empty target or omit its
+location. Check for the record itself. An unlinked cache with
+altered metadata still fails. In the final native check all
+57 tests passed in 17.20 s. The same 63 files yielded 29 identical
+readings, 18 identical refusals and 16 proven type restorations.
+Three additional links with ordinary, empty and absent locations
+all supported the correction.
+
+```sh
+set -eo pipefail
+p=$repo/.venv/bin/python
+cd $work/eg06-v20-proof/integrated
+export PYTHONPATH="$PWD/src:$PWD"
+"$p" -PB -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_visibility_upgrade.py::test_cache_type_upgrade_requires_an_original_link_record tests/integration/check_inventory.py \
+  tests/integration/test_link_groups.py
+"$p" -BPu ../cache.py notes/probe-types
+```
+
+W55 surfaced during the broader run. Of the first 595 cases,
+all passed with one existing x14 warning in 256.48 s. The
+second group passed 257 cases with 14 warnings in 1,307.38 s.
+The default and column variants of the obscured-cell test failed. I repeated both against 8c67060 and
+the isolated v20 checkout. The column expectation already failed
+at 8daaf89 and both failed from e245d59 through 40ef44c. The
+native XML has merged A1:E1 and A4:C4. An inherited format on
+B1 obscures the revision for every field, even when D6 and E6
+remain individually legible. I isolated the original B6 test
+by assigning readable styles to the relevant title and scope
+followers. Its previous assertions remain. Two additional cases
+retain the original unmodified inheritance with all five raw
+blocks, historical and planned metadata, exact unsupported
+positions and no usable assertions. The parser did not change
+for this test correction.
+
+```sh
+set -eo pipefail
+p=$repo/.venv/bin/python
+cd $work/eg06-v20-proof/integrated
+export PYTHONPATH="$PWD/src:$PWD"
+"$p" -PB -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_format.py -k 'merged_revision_title or obscured_native_value'
+```
+
+The 14 targeted cases passed with two existing warnings in 5.94 s.
+I used two actual service processes in succession with one marked
+test schema and content store. For the earlier signature, both
+its original receipt and the v4 approved download survived a
+complete replacement. Both unsigned orders refused a first
+signature. Re-importing malformed originals returned 422 without
+a generation change. With corrected sources all three orders
+reached generation 2, selected only LEVEL-A.1 and received a
+fresh signature. The fourth order retained three missing caches
+with their Boolean, string and date types. The new identity had
+the same file hash and stayed in WAITING_REVIEW. I compared every
+old evidence hash and preview after replacement. I repeated
+this exercise on the final candidate before the larger regression.
+
+```sh
+set -eo pipefail
+cd $work/eg06-v20-proof/integrated
+export PYTHONPATH="$PWD/src:$PWD:$PWD/.." BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -PBu ../run20.py ../lifecycle-final
+set -eo pipefail
+cd $work/eg06-v20-proof/integrated
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_normal_style.py || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_tables.py \
+  tests/integration/test_native_precision.py \
+  tests/integration/test_native_format.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_native_profiles_http.py || exit $?
+"$p" -B -m scripts.check_artifacts
+printf "%s\n" "v20 native regression complete"
+```
+
+The two groups now passed 595 cases in 289.44 s and 265 in
+937.32 s. Openpyxl issued one and 14 warnings respectively about
+the unsupported conditional format extension. The new source
+checks do not rely on the editable library retaining it. I also
+reproduced the draft, paired cases, offline controls and recorded
+results. Then I verified the seven code and test files by SHA-256
+and tested them with the condition repairs at 3567cbc.
+
+```sh
+set -eo pipefail
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_link_groups.py \
+  tests/integration/test_native_format.py \
+  tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved tests/integration/test_normal_style.py::test_style_on_blank_title_band_and_mapped_cells tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_indexed_colors.py::test_extended_title_rechecked_before_first_signature tests/integration/test_indexed_colors.py::test_title_grid_can_extend_beyond_data_columns tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_condition_citations.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_row_issue_evidence.py::test_signed_exclusion_and_rule_trigger_have_original_rows tests/integration/test_rule_references.py \
+  tests/browser/test_rejected_dependency_ui.py::test_a_function_id_cannot_imply_an_unrelated_guard tests/browser/test_recovery.py::test_no_packet_keeps_an_independent_evidence_scope tests/browser/test_row_issue_evidence_ui.py::test_uncovered_requirement_keeps_the_order_link_outside_its_function tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'W52 through W55 current application checks completed'
+```
+
+The linked branch passed 192 in 44.12 s with 12 warnings and
+68 in 402.71 s. Lint, formatting, artifact and whitespace checks
+passed. Keep integration and registration on hold until the
+independent review has cleared the approval defect. Next, review
+this commit and verify the M0 heading and sparse-sheet correction.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

@@ -40,6 +40,28 @@ def _display_change(earlier, current):
     return stable(earlier) == stable(current)
 
 
+def _restored_cache_type(earlier, current):
+    """v19 and earlier lost the type when clearing an inserted hyperlink target."""
+    before = earlier.formatting
+    kind = current.formatting.get("cached_data_type")
+    if (
+        earlier.locator.kind != "xlsx"
+        or earlier.effective_status != "UNRESOLVED"
+        or not before.get("formula_cell")
+        # Even an empty link resets the editable cell on earlier readers.
+        or "hyperlink" not in before
+        or "cached_value" not in before
+        or before["cached_value"] is not None
+        or before.get("cached_data_type") != "n"
+        or kind not in ("b", "str", "d", "e", "inlineStr")
+        or (kind == "inlineStr" and before["formula_cell"] in earlier.locator.cells)
+    ):
+        return False
+    expected = earlier.model_dump()
+    expected["formatting"]["cached_data_type"] = kind
+    return canonical_json(current) == canonical_json(expected)
+
+
 def _receipt_conflicts(connection, receipt):
     """Compare bounded groups with the same SQL function used at registration."""
     width = 1024
@@ -71,11 +93,11 @@ def _changed_evidence(prior, receipt, conflicts):
     old = {b.block_id: b for b in prior.source_blocks if b.document_id == source}
     blocks = {b.block_id: b for b in receipt.source_blocks}
     changed = conflicts.intersection(old)
-    if (
-        not changed
-        or old.keys() != blocks.keys()
-        or any(not _display_change(old[ref], blocks[ref]) for ref in changed)
-    ):
+    if not changed or old.keys() != blocks.keys():
+        return False
+    # A cache type correction does not authorize any change to an assertion.
+    display = {ref for ref in changed if _display_change(old[ref], blocks[ref])}
+    if any(not _restored_cache_type(old[ref], blocks[ref]) for ref in changed - display):
         return False
 
     # A blank controlled by a false cell can gain or lose that secondary
@@ -88,7 +110,7 @@ def _changed_evidence(prior, receipt, conflicts):
         before, after = registered[ref], fresh[ref]
         variable = {"value", "value_state", "source_block_ids"}
         if (
-            changed.isdisjoint((*before.source_block_ids, *after.source_block_ids))
+            display.isdisjoint((*before.source_block_ids, *after.source_block_ids))
             or before.source_block_ids[0] != after.source_block_ids[0]
             or before.model_dump(exclude=variable) != after.model_dump(exclude=variable)
             or (
@@ -190,7 +212,7 @@ class History:
         if not conflicts:
             return False
         # Only a collision needs the historical record. A fingerprint by itself
-        # cannot establish that the changed field was a display observation.
+        # cannot establish an allowed change to the same native reading.
         source = receipt.document
         stable = source.model_dump(exclude={"original_path"})
         row = self.connection.execute(

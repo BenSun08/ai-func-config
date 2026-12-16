@@ -1,5 +1,31 @@
 # Implementation decisions
 
+## Earlier gate audit · Merge and link collections — 2026-12-16
+
+EG-06 W52–54. Reading every range in the native pass and only
+the last collection in the editable view gave incompatible
+coordinates. A link target could then supply a missing sign-off.
+Enforce one collection of each kind per order sheet before either
+pass. Reject inconsistent counts, misplaced or duplicate members
+and nonlocal references. Compare the effective set of linked
+positions after merge handling in the scalar and saved-result
+views. Continue to use the limits on the original ranges.
+
+The v20 package retains the v2 scalar reader. Clearing an inserted
+link value can reset its type. Restore the original type of a
+missing cache, even for a follower in an array or data table.
+This observation never supplies a value. An earlier registration
+can be reconciled through the existing alternate reading mechanism
+only when the old block proves a linked, unresolved and uncached
+formula output and this is the sole difference on that block.
+A change in an assertion still requires its own display evidence.
+
+W55. A default affecting B6 can also obscure a merged member of
+the revision title at B1. Verify both situations. When only the
+data and scope are affected, independent columns still supply
+assertions. When the revision is obscured, keep all five blocks
+and withhold the whole row from interpretation.
+
 ## Earlier gate audit · Cite a rule separately from its operands — 2026-12-16
 
 EG-01 RK01–03. The immutable issue stores a set of business IDs.

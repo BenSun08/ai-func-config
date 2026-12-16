@@ -44,9 +44,13 @@ from busconfig.ingest.xlsx_tables import TABLE_REVIEW
 
 _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
-# A stricter intake rule changes which bytes may proceed even when the
-# extracted values for accepted documents do not change.
-PACKAGE_VERSION = "xlsx-package-v19"
+# Version admission and evidence checks independently of the scalar reader.
+PACKAGE_VERSION = "xlsx-package-v20"
+
+_NS = f"{{{SHEET_MAIN_NS}}}"
+_RANGE_GROUPS = {_NS + "mergeCells": _NS + "mergeCell", _NS + "hyperlinks": _NS + "hyperlink"}
+_RANGE_MEMBERS = frozenset(_RANGE_GROUPS.values())
+_WORK_RANGES = _RANGE_MEMBERS | {_NS + "f"}
 
 
 class _UniqueProfileLoader(yaml.SafeLoader):
@@ -131,6 +135,23 @@ def _complete_date(raw):
     return ISO_DURATION.fullmatch(raw) is not None
 
 
+def _check_range_owner(item, groups):
+    # The editable reader keeps only the last collection, matches its children
+    # by local name and can replace a ref attribute with a nested element.
+    parent = item.getparent()
+    if parent is None:
+        return
+    if item.tag in _RANGE_GROUPS:
+        if item.tag in groups or parent.getparent() is not None:
+            raise ValueError("ambiguous worksheet range collection")
+        groups[item.tag] = set()
+    elif item.tag in _RANGE_MEMBERS or parent.tag in _RANGE_GROUPS:
+        if _RANGE_GROUPS.get(parent.tag) != item.tag or not item.get("ref"):
+            raise ValueError("invalid worksheet range member")
+    elif parent.tag in _RANGE_MEMBERS:
+        raise ValueError("nested worksheet range property")
+
+
 def _preflight(data, limits, *, dense_rows, order):
     owners = {}
     reader = ExcelReader(BytesIO(data), read_only=True, keep_links=False)
@@ -141,7 +162,7 @@ def _preflight(data, limits, *, dense_rows, order):
             rows = set()
             columns = set()
             link_bounds = None
-            sheet_ns = f"{{{SHEET_MAIN_NS}}}"
+            groups = {}
             row_index = column_index = last_row = 0
             grid_seen = False
             with _decode_errors(limits, target), archive.open(target) as stream:
@@ -151,16 +172,18 @@ def _preflight(data, limits, *, dense_rows, order):
                 for event, item in elements:
                     tag = item.tag
                     if event == "start":
-                        if item.getparent() is None and tag != sheet_ns + "worksheet":
+                        if item.getparent() is None and tag != _NS + "worksheet":
                             raise ArchiveGuardError("INVALID_XLSX", limits, target)
-                        if tag == sheet_ns + "sheetData":
+                        if order:
+                            _check_range_owner(item, groups)
+                        if tag == _NS + "sheetData":
                             # The scalar reader can concatenate rows from two independent
                             # grids. A source coordinate must belong to exactly one grid.
                             if grid_seen or item.getparent().getparent() is not None:
                                 raise ArchiveGuardError("INVALID_XLSX", limits, target)
                             grid_seen = True
-                        if tag == sheet_ns + "row":
-                            if item.getparent().tag != sheet_ns + "sheetData":
+                        if tag == _NS + "row":
+                            if item.getparent().tag != _NS + "sheetData":
                                 raise ArchiveGuardError("INVALID_XLSX", limits, target)
                             row_index = int(item.get("r", row_index + 1))
                             if order and not 1 <= row_index <= 1048576:
@@ -169,19 +192,27 @@ def _preflight(data, limits, *, dense_rows, order):
                             column_index = 0
                             work += 1
                         continue
-                    if tag == sheet_ns + "col":
+                    if order and tag == _NS + "mergeCells" and "count" in item.attrib:
+                        count = item.get("count")
+                        if (
+                            not count.isascii()
+                            or not count.isdecimal()
+                            or int(count) != len(groups[tag])
+                        ):
+                            raise ValueError("inconsistent merged range count")
+                    elif tag == _NS + "col":
                         start, end = int(item.get("min", "0")), int(item.get("max", "0"))
                         if not 1 <= start <= end <= MAX_COLUMN:
                             raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, target)
                         work += end - start + 1
-                    elif tag == sheet_ns + "c":
+                    elif tag == _NS + "c":
                         work += 1
                         if ref := item.get("r"):
                             row, column_index = coordinate_to_tuple(ref)
                         else:
                             row, column_index = row_index, column_index + 1
                         if order and (
-                            item.getparent().tag != sheet_ns + "row"
+                            item.getparent().tag != _NS + "row"
                             or row != row_index
                             or not 1 <= column_index <= MAX_COLUMN
                         ):
@@ -189,21 +220,24 @@ def _preflight(data, limits, *, dense_rows, order):
                         rows.add(row)
                         columns.add(column_index)
                         if order:
-                            if item.get("t") == "d" and (raw := item.findtext(sheet_ns + "v")):
+                            if item.get("t") == "d" and (raw := item.findtext(_NS + "v")):
                                 if not _complete_date(raw):
                                     raise ArchiveGuardError("INVALID_XLSX", limits, target)
                             formulas.inspect(item, row, column_index)
-                    elif tag in {sheet_ns + name for name in ("mergeCell", "hyperlink", "f")} and (
-                        ref := item.get("ref")
-                    ):
+                    elif tag in _WORK_RANGES and (ref := item.get("ref")):
                         bounds = CellRange(ref)
+                        if order and tag in _RANGE_MEMBERS:
+                            references = groups[item.getparent().tag]
+                            if "!" in ref or bounds.bounds in references:
+                                raise ValueError("nonlocal or duplicate worksheet range")
+                            references.add(bounds.bounds)
                         # CellRange accepts columns through ZZZ, beyond Excel's XFD.
                         if order and bounds.max_col > MAX_COLUMN:
                             raise ArchiveGuardError("INVALID_XLSX", limits, target)
                         work += (bounds.max_row - bounds.min_row + 1) * (
                             bounds.max_col - bounds.min_col + 1
                         )
-                        if tag == sheet_ns + "hyperlink":
+                        if tag == _NS + "hyperlink":
                             if link_bounds is None:
                                 link_bounds = bounds
                             else:
@@ -211,11 +245,7 @@ def _preflight(data, limits, *, dense_rows, order):
                     if work > limits.max_worksheet_cells:
                         raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, target)
                     # Retain formula and scalar payloads through the enclosing cell's end event.
-                    if (
-                        order
-                        and item.getparent() is not None
-                        and item.getparent().tag == sheet_ns + "c"
-                    ):
+                    if order and item.getparent() is not None and item.getparent().tag == _NS + "c":
                         continue
                     item.clear()
                     while item.getprevious() is not None:
@@ -460,15 +490,18 @@ def _data_block(cell, source, metadata, unresolved):
 
 
 def _restore_link_blanks(sheet, markers, *, data_only=False):
-    # openpyxl fills a blank with its target. A single link may redirect to
-    # a distant merge anchor, so use the original positions directly.
-    blanks = markers.blank_links
-    if data_only:
-        blanks = blanks | markers.uncached_links
-    for position in blanks:
-        cell = sheet.cell(*position)
-        if cell.hyperlink:
+    # Match the effective addresses before accepting anything the editable
+    # reader filled in. A single link may redirect to a distant merge anchor.
+    linked = {position for position, cell in sheet._cells.items() if cell.hyperlink}
+    if linked != markers.linked:
+        raise ValueError("hyperlink positions changed during decoding")
+    for position in linked:
+        if position in markers.blank_links or (data_only and position in markers.uncached_links):
+            cell = sheet.cell(*position)
             cell.value = None
+            if data_only:
+                # Assigning None also resets the type to numeric in openpyxl.
+                cell.data_type = markers.uncached_links.get(position, "n")
 
 
 def _formula_caches(sheet, data, rows, columns, owners, markers):

@@ -140,7 +140,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v19` runs before worksheet
+The native package check `xlsx-package-v20` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -221,6 +221,17 @@ For a single link redirected by a merge, restore missing values
 only at effective linked positions. Distinguish a linked blank,
 explicit empty text, zero, false, an absent cache and literal text
 matching the target. The reader never follows a link.
+
+An order worksheet may have at most one direct `mergeCells`
+element and one direct `hyperlinks` element. Require the correct
+member, a unique local range and no nested properties. Check
+a declared merge count against the distinct members. Reconcile
+the resulting effective link positions with the editable view,
+and with the saved-result view when reading formula outputs.
+A range skips merged followers. A single link on a follower
+can move to the anchor. The original formula cache type survives
+even when the cache is absent and the decoder filled in link
+text. Keep the assertion missing and the formula unresolved.
 
 For linked content, include both saved theme link colors and the
 navy ink observed in the offline viewer. Compare each to the base
@@ -1253,7 +1264,7 @@ IDs remain supported. The caller must not reuse an opaque ID for
 different evidence.
 
 The web importer reserves `DOC-READ1-` plus 64 lowercase hexadecimal
-digits for a [proven display-policy change](database.md#durable-identity-registration).
+digits for a [proven change to the native reading](database.md#durable-identity-registration).
 Hash the source metadata excluding the path and ID, and all native
 blocks in parser order excluding their generated block and document
 IDs. The resulting document ID also changes row, block, assertion

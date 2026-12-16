@@ -535,8 +535,9 @@ class OrderSheet:
     title_cells: set[int] = field(default_factory=set)
     table_regions: tuple[str, ...] = ()
     scope_extensions: dict[int, int] = field(default_factory=dict)
+    linked: set[tuple[int, int]] = field(default_factory=set)
     blank_links: set[tuple[int, int]] = field(default_factory=set)
-    uncached_links: set[tuple[int, int]] = field(default_factory=set)
+    uncached_links: dict[tuple[int, int], str] = field(default_factory=dict)
 
     def source_grids(self, title, occupied, linked, merged):
         """Separate row-local merges from columns that define order fields."""
@@ -740,8 +741,9 @@ class OrderMarkers(NativeMarkers):
             if require_visible and cell.get("t") == "e":
                 raise ValueError("spreadsheet error in stored workbook")
             populated, marker, missing_cache = self._cell(cell, len(sheet._shared_strings))
-            if missing_cache:
-                result.uncached_links.add(position)
+            # Array and data-table outputs need not have their own formula node.
+            if missing_cache or not populated:
+                result.uncached_links[position] = cell.get("t", "n")
             if position == (1, 1):
                 result.literal_a1 = _literal_text(cell, sheet._shared_strings)
             if populated:
@@ -840,8 +842,11 @@ class OrderMarkers(NativeMarkers):
                         else:
                             regions.setdefault(marker, []).append((left, top, right, bottom))
         linked = _check_links(sheet, links, merged, result.literal_a1)
+        result.linked = linked
         result.blank_links = linked - occupied
-        result.uncached_links.intersection_update(linked)
+        result.uncached_links = {
+            pos: kind for pos, kind in result.uncached_links.items() if pos in linked
+        }
         grids = result.source_grids(sheet.title, occupied, linked, merged)
         # Independently bound the actual cross product across worksheets.
         # A narrow link range can create many rows under wide headers.

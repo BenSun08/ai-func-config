@@ -5,6 +5,50 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## EG-06 · Linked native ranges at 9ae0dd3
+
+**CHANGES_REQUESTED** after an independent review of 8935b72
+through 9ae0dd3. W49–51 passed. The reviewer saw six failures
+among the 15 earlier boundary cases, and three failures among
+six coordinate cases. Fifty v19 checks passed. With a shared
+test database, an earlier draft with 17 issues retained its
+evidence. First approval and partial replacement were refused.
+Full replacement gave the seven real fields, a new generation
+and a signed LEVEL-A.1 decision without issues. Three of five
+nearby approval controls passed the gate as intended. The other
+two remained blocked. Twelve title and scope checks and 14
+coordinate checks passed.
+
+New probe results on v19 were eight passes and eight failures.
+
+- **W54 · EG06-V19-01 · P1 confirmed**. In
+  `ingest/xlsx_native.py:625–661,820–845` and
+  `ingest/xlsx_parser.py:462–471`, split the C4:D4 merge
+  from A2:D2 into two merge collections. A link on the blank
+  trim!D4 pointed to “trim desk”. On identical bytes, v18 found
+  a missing value and F-BEACON needed evidence. v19 recorded a
+  known signature and excluded F-BEACON. HTTP approval succeeded.
+  The original SHA-256 was
+  `ef85cef491e492605aaaf75263572003d2628fe42d7d60685b7394cf69ab29b4`.
+  Hold integration and measurement until this is fixed.
+- **W52 · EG06-V19-02 · P2 confirmed**. In
+  `ingest/xlsx_native.py:822–845` and
+  `ingest/xlsx_parser.py:551–554`, a separate hyperlink group
+  for A4 hid the earlier C8 link. The trim evidence lost four
+  cells. With a conditional color at C8, preview was complete
+  with no issues, then validation refused the workbook. Without
+  the mark, the incomplete inventory could pass approval.
+- **W53 · EG06-V19-03 · P3 confirmed**. In
+  `ingest/xlsx_parser.py:462–493`, removing a link target with
+  a null assignment also reset the stored type of an uncached
+  formula. Boolean, string and date caches looked numeric.
+  The value remained missing.
+
+Validate collection ownership before interpreting links, reconcile
+the effective positions, and keep absent caches typed. Recheck
+the prior reader, historical evidence, the new generation and both
+approval paths. See the [repair evidence](../progress.md#eg-06-w5255--links-and-inherited-display).
+
 ## EG-01 · Condition citations at a8bd753
 
 **CHANGES_REQUESTED** for T13–14. A fresh reviewer compared

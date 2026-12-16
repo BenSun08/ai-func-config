@@ -276,6 +276,12 @@ the left of the first field. For example, A2:H2 may label B3:H3.
 Leave A3 and the cells under it unused in that case. A zero, a
 written empty string or a link can make A a real column.
 
+Keep all merged ranges together and all links together on each
+sheet. If the generator repeats either collection, rebuild it
+from the source. Check the actual `Signed by` field in particular.
+A hyperlink target or a formula with no saved result cannot supply
+a sign-off.
+
 All three sheets include `Component ID`, `Function ID` and `Location`
 under `CURRENT_ORDER`. Use exact identifiers made of ASCII letters,
 digits, hyphens and underscores. Repeating `UNKNOWN` cannot link a

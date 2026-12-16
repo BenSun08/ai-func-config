@@ -277,7 +277,11 @@ caption may start before its first field. An empty position below
 the start of the caption adds no field by itself. Reject an orphan
 scope or an unknown field. Count link work using the original
 range. Preserve the original cell and formula cache independently
-of any text the viewer supplies for a link.
+of any text the viewer supplies for a link. Require a single
+unambiguous inventory of merge and link ranges per worksheet.
+Check effective link positions in both value views. A missing
+formula result retains its declared cache type, including on a
+linked follower. A type correction cannot authorize a value.
 
 ### 6.2 Pin-definition source
 

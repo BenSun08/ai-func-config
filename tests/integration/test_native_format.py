@@ -130,6 +130,16 @@ def test_obscured_native_value_stays_in_the_draft_with_its_locator(tmp_path, kin
     path = tmp_path / "pins.xlsx"
     with _edit(path) as (sheet, parts):
         _mark(sheet, parts, kind, "B6")
+        # Isolate B6 and, for a column default, B4. Otherwise the title
+        # followers inherit the same obscuring format as the data cell.
+        if kind in {"default", "column"}:
+            for anchor, followers in (
+                ("A1", ("E1", "D1", "C1", "B1") if kind == "default" else ("B1",)),
+                ("A4", ("C4", "B4") if kind == "default" else ()),
+            ):
+                first = _cell(sheet, anchor)
+                for position in followers:
+                    first.addnext(etree.Element(NS + "c", r=position, s=first.get("s")))
     result, target = _unresolved(path)
     assert ("strike" if "strike" in kind else "format") in target.formatting["format_review"]
     # The column style also reaches the unstyled B4 in the merged scope band.
@@ -139,6 +149,35 @@ def test_obscured_native_value_stays_in_the_draft_with_its_locator(tmp_path, kin
     assert observed["D6"].statement_scope == "HISTORICAL_REFERENCE"
     assert observed["D6"].value == "DIAL-B"
     assert observed["E6"].value == "spare input"
+
+
+@pytest.mark.parametrize(
+    "kind,affected,unmapped",
+    [
+        ("column", {"B1", "B4", "B6"}, {"B"}),
+        ("default", {"B1", "C1", "D1", "E1", "B4", "C4", "B6"}, {"B", "C"}),
+    ],
+)
+def test_inherited_format_also_reaches_the_merged_revision_title(
+    tmp_path, kind, affected, unmapped
+):
+    path = tmp_path / "pins.xlsx"
+    with _edit(path) as (sheet, parts):
+        _mark(sheet, parts, kind, "B6")
+    result, target = _unresolved(path)
+    assert set(result.completeness.unsupported_regions) == {f"pins!{a}" for a in affected}
+    assert set(result.completeness.unmapped_columns) == {f"pins!{c}" for c in unmapped}
+    assert target.formatting["scope_text"] == "CURRENT_ORDER"
+    assert target.formatting["statement_scope"] is None
+    assert "inherited number format" in target.formatting["format_review"]
+    assert not result.assertions
+    blocks = {b.locator.cells[0]: b for b in result.source_blocks}
+    assert set(blocks) == {"A6", "B6", "C6", "D6", "E6"}
+    assert all(b.effective_status == "UNRESOLVED" for b in blocks.values())
+    assert blocks["D6"].formatting["statement_scope"] == "HISTORICAL_REFERENCE"
+    assert blocks["D6"].raw_text == "DIAL-B"
+    assert blocks["E6"].formatting["statement_scope"] == "PLANNED_USE"
+    assert blocks["E6"].raw_text == "spare input"
 
 
 @pytest.mark.parametrize(

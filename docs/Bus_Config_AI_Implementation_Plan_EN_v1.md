@@ -517,6 +517,15 @@ obscured A2. Reopen an earlier draft after explicit replacement.
 Verify a single redirected link without scanning the intervening
 rectangle. Keep the original range limit. Test the XFD column
 boundary on both merge and link references.
+
+For EG-06 W52–55, split the order merge and link collections.
+Check trim!D4 against a real sign-off and a linked blank, and
+keep a linked row at C8 in the evidence. Reject malformed ranges
+at preview and on a first signature. Replay an earlier approval.
+Reimport unchanged linked formula cells, preserving cache types,
+missing values and prior readings. Reject an altered claim. For
+a default that also obscures the merged title, verify the whole
+row stays unresolved. Isolate the data-cell effect separately.
 Check the fixed-pool prerequisite separately (EG-01 Q01, T09/T15).
 Replay a pending negative opposed by a required participant under
 both native profiles. Require zero visits and retain the control

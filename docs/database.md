@@ -148,7 +148,7 @@ ID for the same original bytes. The registry still checks the new ID.
 A renamed file alone gives no new identity. This exceptional legacy
 path can require a scan of historical order snapshots.
 
-A display policy can also change a cell without changing the value
+A package policy can also change a cell without changing the value
 parser. For each incoming order role, compare native block and
 assertion IDs with the global registry. Check in batches of up to
 1,024 of each kind. For a possible collision, the original SQL
@@ -158,10 +158,18 @@ its parser, hash, revision and layout. This exceptional path can
 scan snapshot metadata and read a full evidence record.
 
 An alternate reading requires the same native positions, text and
-physical source identity. Only visibility metadata, effective
-status and associated scope or controlling-field availability can
-change. A conflicting assertion must reference an affected block in
-one of the readings. A conflict on another assertion, differing
+physical source identity. For a visibility change, allow differences
+in display metadata, effective status and associated scope or
+controlling-field availability. A conflicting assertion must cite
+a block with that display change in one of the readings.
+
+There is one independent correction for an earlier linked formula
+output. The old block must be unresolved and contain a link record,
+formula coordinate and an explicitly null cache with type `n`.
+Require the exact same block except for a restored type of `b`,
+`str`, `d`, `e` or, on a follower, `inlineStr`. A link can have
+an empty target. This correction alone permits no change in any
+assertion. A conflict on another assertion, differing
 original text or missing historical proof fails with HTTP 409
 `IDENTITY_CONFLICT`. The importer reparses the affected role with
 its [alternate document ID](contracts.md#native-workbook-identities).

@@ -305,3 +305,133 @@ def test_one_display_change_cannot_mask_an_unrelated_source_conflict(
                     }
                 )
             )
+
+
+def test_linked_missing_formula_type_upgrade_cannot_change_the_assertion(
+    site, release, tmp_path, monkeypatch
+):
+    from busconfig.domain.contracts import ValueState
+    from busconfig.orders.native import inspect_order_sources
+    from busconfig.persistence.records import Conflict
+    from tests.integration.test_native_formulas import _write_cell
+    from tests.integration.test_native_order_markers import _edit
+    from tests.integration.test_native_strings import _link
+    from tests.integration.test_scope_anchors import _repin
+
+    repo = site.runner.repo
+    repo.install(release)
+    create(site, release.snapshot_id)
+    docs = scoped_trial(tmp_path)
+    path = Path(docs[1].original_path)
+    with _edit(path, path) as (sheet, _):
+        _write_cell(sheet, "D4", "", kind="b", expression="1-1")
+        _link(sheet, "D4", "logic!A4")
+    docs[1] = _repin(docs[1])
+    raw = path.read_bytes()
+    restore = xlsx_parser._restore_link_blanks
+
+    def prior_decode(sheet, markers, *, data_only=False):
+        restore(sheet, markers, data_only=data_only)
+        if data_only and sheet.title == "logic":
+            assert sheet["D4"].value is None
+            sheet["D4"].value = None  # v19 reset the type when removing the link target.
+            assert sheet["D4"].data_type == "n"
+
+    def missing(blocks, kind):
+        [block] = [b for b in blocks if b.locator.sheet == "logic" and b.locator.cells == ("D4",)]
+        assert block.formatting["cached_data_type"] == kind
+        assert block.formatting["cached_value"] is None
+        assert block.formatting["formula_cell"] == "D4"
+        assert block.effective_status == "UNRESOLVED"
+        return block
+
+    with monkeypatch.context() as prior:
+        prior.setattr(xlsx_parser, "_restore_link_blanks", prior_decode)
+        receipt = _upload(site, docs, "old")
+        first = _run(site, release, 1)
+    assert not first["can_approve"]
+    rid = first["decision_revision_id"]
+    original = repo.evidence(rid)
+    before = missing(original.order.source_blocks, "n")
+    _, receipts = inspect_order_sources(docs, release)
+    [logic] = [r for r in receipts if r.document.role == "logic"]
+    fresh = missing(logic.source_blocks, "b")
+    assert before.block_id == fresh.block_id
+    [claim] = [a for a in logic.assertions if fresh.block_id in a.source_block_ids]
+    assert claim.value_state == "MISSING" and claim.value is None
+    with repo.history() as history:
+        assert history.changed_reading(logic)
+        # Restoring cache metadata cannot grant permission to invent an assertion.
+        changed = claim.model_copy(update={"value_state": ValueState.KNOWN, "value": False})
+        with pytest.raises(Conflict, match="IDENTITY_CONFLICT"):
+            history.changed_reading(
+                logic.model_copy(
+                    update={
+                        "assertions": tuple(changed if a == claim else a for a in logic.assertions)
+                    }
+                )
+            )
+        for difference in (
+            {"cached_value": False},
+            {"hyperlink": "logic!B4"},
+            {"formula_cell": "C4"},
+            {"cached_data_type": "s"},
+            {"cached_data_type": "inlineStr"},
+        ):
+            other = fresh.model_copy(update={"formatting": dict(fresh.formatting) | difference})
+            blocks = tuple(other if b == fresh else b for b in logic.source_blocks)
+            with pytest.raises(Conflict, match="IDENTITY_CONFLICT"):
+                history.changed_reading(logic.model_copy(update={"source_blocks": blocks}))
+
+    assert _upload(site, docs, "old") == receipt
+    assert _upload(site, docs, "implicit", 1, rid, status=409)["code"] == "UNCHANGED_INPUT"
+    assert _upload(site, docs, "refresh", 1, rid, full=True)["input_generation"] == 2
+    latest = _run(site, release, 2, rid)
+    assert not latest["can_approve"]
+    new_order = repo.evidence(latest["decision_revision_id"]).order
+    after = missing(new_order.source_blocks, "b")
+    assert before.document_hash == after.document_hash and before.document_id != after.document_id
+    assert before.block_id != after.block_id
+    [updated] = [a for a in new_order.assertions if after.block_id in a.source_block_ids]
+    assert updated.value_state == "MISSING" and updated.value is None
+    assert updated.assertion_id != claim.assertion_id
+    assert repo.evidence(rid) == original
+    assert path.read_bytes() == raw
+
+
+@pytest.mark.parametrize("link", ["absent", "empty", "none", "target"])
+def test_cache_type_upgrade_requires_an_original_link_record(tmp_path, link):
+    from busconfig.persistence.history import _changed_evidence
+    from tests.integration.test_native_formulas import _write_cell
+    from tests.integration.test_native_grid import _preview
+    from tests.integration.test_native_order_markers import NS, _edit
+    from tests.integration.test_native_strings import _link
+    from tests.integration.test_scope_anchors import _repin
+
+    doc = scoped_trial(tmp_path)[1]
+    path = Path(doc.original_path)
+    with _edit(path, path) as (sheet, _):
+        _write_cell(sheet, "D4", "", kind="b", expression="1-1")
+        if link != "none":
+            _link(sheet, "D4", "logic!A4" if link == "target" else "")
+            if link == "absent":
+                del sheet.find(NS + "hyperlinks")[0].attrib["location"]
+    current = _preview(_repin(doc))
+    [block] = [b for b in current.source_blocks if b.locator.cells == ("D4",)]
+    assert block.formatting["cached_data_type"] == "b" and block.formatting["cached_value"] is None
+    if link == "none":
+        assert "hyperlink" not in block.formatting
+    else:
+        assert (
+            block.formatting["hyperlink"]
+            == {
+                "absent": None,
+                "empty": "",
+                "target": "logic!A4",
+            }[link]
+        )
+    old = block.model_copy(update={"formatting": dict(block.formatting, cached_data_type="n")})
+    prior = current.model_copy(
+        update={"source_blocks": tuple(old if b == block else b for b in current.source_blocks)}
+    )
+    assert _changed_evidence(prior, current, {old.block_id}) is (link != "none")
