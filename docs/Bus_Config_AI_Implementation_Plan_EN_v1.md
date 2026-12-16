@@ -274,8 +274,8 @@ Do not repeat completed tasks or treat a prior summary as test output.
 | Path | Application | Model | Use |
 |---|---|---|---|
 | A — Local baseline | Laptop Python environment | None / fake client | M0, M1, most tests |
-| B — Local application with remote inference | Laptop Python + local PostgreSQL | Private Linux model server | M2 and personal review |
-| C — Server application | Linux containers + persistent PostgreSQL/files | Separate private endpoint | M3/M4 shared deployment |
+| B — Optional inference on loopback | Laptop Python + local PostgreSQL | Pinned llama.cpp CPU service | M2 comparison and private experiments |
+| C — Isolated deployment | Linux containers + persistent PostgreSQL/files | Disabled | M4 startup and recovery rehearsal |
 
 Record actual OS/version, CPU architecture, RAM, free disk, Python, Git, uv, Docker/Compose, and any GPU/driver in `docs/environment.md`. Do not assume an Intel Mac supports a chosen GPU-serving stack. If the laptop cannot run supported Docker/Python versions, use a Linux development VM/server and keep the same repository and commands there. Windows users can run the Bash deployment examples under WSL2; native PowerShell needs its own quoting and path adaptations.
 
@@ -882,32 +882,24 @@ user's explicit deployment instruction.
 
 ### 7.1 Connect to an existing endpoint first
 
-M0/M1 use `BUSCONFIG_MODEL_MODE=disabled`; unit tests use a fake `ModelClient`. At T10, prefer a model endpoint you already control. Record its protocol, model name, weight revision, tokenizer/chat template, maximum input size, authentication, structured-output support, and timeout behavior. A compatible HTTP shape does not guarantee identical semantics across providers.
-
-Set the application base URL to the endpoint’s `/v1` root and use the **served** model name returned by its model-list route. Test connectivity, then one short synthetic JSON request, then schema failure and timeout behavior. Only after these pass should you run full evidence packets. Do not claim a GPU model is configured merely because an HTTP health check succeeds.
+M0/M1 use `BUSCONFIG_MODEL_MODE=disabled`. Keep it disabled for ordinary
+reviews and deployment. For the T10 comparison follow the
+[measured local setup](model-endpoint.md#reproduce-the-local-endpoint).
+Use the documented server build, weights, template, served name and
+loopback address. The launcher checks the weight digest. The client
+checks the exact model identity, server properties, tokenizer and
+context size. Run the positive probe and deliberate failure cases
+before sending any synthetic evidence packet.
 
 ### 7.2 Self-hosted inference option
 
-Use a separate Linux environment supported by the chosen serving engine and GPU driver. The inference package version, model weights, quantization, context window, and device memory must be tested together. This plan does not guarantee that an unspecified Qwen model fits any particular GPU or laptop.
-
-For vLLM, consult [online serving](https://docs.vllm.ai/en/latest/serving/online_serving/) and the installation instructions for the selected release. Install the compatible version in a dedicated environment/container; do not add vLLM or CUDA dependencies to the application lockfile. Download an exact approved model revision into a local directory and record its hash/revision, license, and tokenizer configuration.
-
-The following is a launch pattern to adapt after checking that release’s `vllm serve --help`:
-
-```bash
-vllm serve "$BUSCONFIG_MODEL_PATH" \
-  --served-model-name busconfig-qwen \
-  --host 127.0.0.1 \
-  --port 8001
-```
-
-This loopback example assumes no public route to the model process. For a remote Linux server, an SSH tunnel can keep it private:
-
-```bash
-ssh -N -L 8001:127.0.0.1:8001 your-user@your-model-server
-```
-
-Then use `http://127.0.0.1:8001/v1` from the laptop application. For container-to-model traffic, use an explicitly configured private network/address instead: container loopback refers to that container, not the host. Shared-network model access needs authentication and network restrictions. Verify the serving release’s authentication option rather than assuming an undocumented flag.
+A different service, including [vLLM](https://docs.vllm.ai/en/latest/serving/online_serving/),
+is a future integration. It needs a separate adapter, isolated environment
+and independent verification of the model, request and response contracts.
+The current client rejects a generic served name such as
+`busconfig-qwen` even at a local `/v1` address. Keep GPU services and
+their dependencies outside the application lockfile. No GPU or remote
+inference path was verified for this release.
 
 Measure peak memory, context truncation, request latency, and malformed-output frequency using the largest development evidence packet. If capacity is insufficient, reduce packet size by preserving required evidence plus explicit missing-context markers, use a tested smaller model/quantization, or move inference to a larger server. Never silently drop contradictory evidence to make a request fit.
 

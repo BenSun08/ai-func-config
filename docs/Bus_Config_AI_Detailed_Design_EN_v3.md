@@ -984,9 +984,14 @@ Selection request shape:
 `config_revision_id` may be null to clear the selection. Arrays are rejected. Schema validation must not coerce an array or comma-separated string into a scalar ID. The function is identified by the route; the server verifies ownership against the pinned knowledge snapshot. Strict validation reduces unintended coercion, but domain checks still need explicit implementation [R05].
 
 The [application contract](api.md) specifies reversible function paths,
-unchanged input rejection and exact release receipts. Resubmitting
-identical documents under a new key or rebinding identical knowledge
-must preserve answers, approval state and pending clarification recovery.
+unchanged input rejection and exact release receipts. An equivalent
+inventory whose interpretation still reproduces, or a repeated binding
+of identical knowledge, preserves answers, current approval and pending
+clarification recovery. A reader upgrade or a retired correction can
+require a complete new import. If an alias change prevents replay,
+an explicit full replacement under a new key can start another input
+generation even from identical bytes. Keep the original answers and
+approvals in history. Review and sign the new generation separately.
 New web approvals and final worker publication verify the retained
 order bytes and native workbook type. Unfinished runs require the same
 package and value reader versions, including after ingestion. The
@@ -1563,6 +1568,13 @@ Start each task with its named behavior test, observe the intended failure, impl
 ### Learning checkpoints
 
 After M0, explain why single-choice selection and many-to-many coverage are compatible. After M1, trace one wrong candidate from source fact to failing check without a model. After M2, demonstrate a measured improvement attributable to model assistance. After M3, reproduce a stale-edit rejection and an invalidated approval. After M4, explain what synthetic evaluation does and does not establish.
+
+The M2 learning target of demonstrating a live gain remains unmet.
+The [paired comparison](../evals/reports/m2-comparison.md) shows
+successful scripted proposals and no useful gains from the tested
+model. The M2 acceptance gate requires a measured comparison and
+safe decisions. Keep the negative result and explain the distinction
+between an accepted proposal and a decision eligible for approval.
 
 Do not set a calendar deadline from this document alone. Estimate task effort after M0 and the native parsing spike reveal actual document variability and available development time. The previous learning roadmap remains useful for concepts, but its task order and cardinality assumptions must be read through this revision.
 

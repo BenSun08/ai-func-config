@@ -523,6 +523,23 @@ sequence, Python examples and dependency instructions. See the
 [clean command rehearsal](../progress.md#eg-05--verify-local-guide-commands-in-a-new-checkout).
 Cumulative integration review is still pending.
 
+EG-05-R P3. A read-only check at `6643288` found that the
+rehearsal described seven scripted proposals as seven orders eligible
+for approval. Only one decision in each group was eligible. The
+[recheck](../progress.md#eg-05--reconcile-decision-eligibility-and-advice-counts)
+separates these counts and preserves the original observations.
+
+EG-01 K03-D P3. The same audit found an unconditional promise that
+identical bytes would keep approval current. The [service contract](../api.md)
+allows an explicit full import when an alias upgrade prevents replay.
+Align the design and the [recovery steps](../review-demo.md#check-recovery-and-historical-views)
+with the tested new generation and retained signature history.
+
+EG-05-M P3. The plan's earlier vLLM example used a name and server
+outside the supported adapter. An offline constructor check rejected
+the name before dispatch. The plan now points to the pinned local
+service and explicitly defers other backends.
+
 ## T07 · Retrieval
 
 Independent read-only review of `e9c0a3d..7e6fbbc` on 2026-12-15. The candidate

@@ -720,8 +720,9 @@ Doctor, import, lint and formatting passed. The three test groups
 passed 68, 77 and 141 checks. Both knowledge checksums verified.
 All eight E01 output files matched the retained example. Both
 reviewed authoring snippets ran successfully. Offline disabled and
-scripted controls each retained all nine decisions, with seven
-eligible and two blocked orders. No live requests were made. This
+scripted controls each retained all nine decisions. Only `complete`
+was eligible for approval. Seven scripted responses passed their
+checks and two were blocked before dispatch. No live requests were made. This
 rehearsal does not replace T10's local endpoint evidence. The fresh
 live destination is documented separately. Include these paths in
 the cumulative review.
@@ -2838,6 +2839,98 @@ fixture builders and checks are in `test_competing_colors.py`.
 W30 is locally verified. Next check the combined candidate
 independently and run the complete local regression. Do not
 register the T15 experiment until the source gate closes.
+
+### EG-05 · Reconcile decision eligibility and advice counts
+
+2026-12-16. A separate documentation audit at `6643288` found that
+the rehearsal notes confused scripted proposal status with eligibility
+for approval. I checked the original 18 offline observations against
+all 27 [M2 records](../evals/reports/m2/records.json). The command
+below reads the original rehearsal folder and the committed capture.
+
+```sh
+python3 -B - "$work/eg05-cli.JXHGizFL/runtime/model-controls" evals/reports/m2 <<'PY'
+import json, sys
+from collections import Counter
+from pathlib import Path
+for root in map(Path, sys.argv[1:]):
+    data=json.loads((root/"records.json").read_bytes())
+    print(root.name,len(data))
+    for mode in sorted({r["mode"] for r in data}):
+        rows=[r for r in data if r["mode"]==mode]
+        print(mode, [r["case"] for r in rows if r["decision"]["eligible"]],Counter(r["validity"] for r in rows), sum(r["telemetry"]["calls"] for r in rows))
+        assert len(rows)==9 and [r["case"] for r in rows if r["decision"]["eligible"]]==["complete"]
+        assert sum(r["telemetry"]["calls"] for r in rows)==(0 if mode=="disabled" else 7)
+        if mode=="fake":
+            assert Counter(r["validity"] for r in rows)=={"VALID":7,"BLOCKED":2}
+PY
+```
+
+Only `complete` was eligible in each arm. All nine decisions were
+unchanged. The scripted client had seven valid responses and two
+blocked requests. The disabled arm made zero calls. In the separate
+M2 live arm all seven dispatched replies were invalid or incomplete
+and two requests were blocked. There was no measured live benefit.
+I corrected the rehearsal notes, preserving all measured records.
+The audit also found a missing distinction in the design. With a
+changed registry, the same bytes can require a complete new import.
+I checked the source form, the partial update alert and the signed
+order recovery tests against the service contract. They are covered
+by `prior_alias_refresh`, `reinterpret_same_inventory` and
+`partial_update_explains` in the [45-test replay](#eg-01-k01k03-r--original-claims-and-upgrades).
+The same reviewer flagged an incompatible served name in the plan.
+I reproduced the failure offline and checked the loopback, server
+identity, template, context, tokenizer and launcher cases.
+
+```sh
+uv run --offline --frozen python - <<'PY'
+from busconfig.models.client import ModelClient, ModelFailure
+from busconfig.settings import Settings
+try:
+    ModelClient(Settings(model_mode="http", model_name="busconfig-qwen",
+                         model_base_url="http://127.0.0.1:8001/v1"))
+except ModelFailure as failure:
+    assert failure.code=="ENDPOINT_UNSUPPORTED"
+    print(failure.code)
+else:
+    raise AssertionError("Unexpected backend accepted")
+PY
+uv run --offline --frozen pytest -q tests/integration/test_model_adapter.py -k 'endpoint_drift or only_explicit_loopback or launcher_refuses'
+```
+
+The constructor returned `ENDPOINT_UNSUPPORTED` before dispatch.
+All 12 selected controls passed in 2.28 s with 30 deselected. Use
+the [tested local service](model-endpoint.md#reproduce-the-local-endpoint)
+for model experiments. Repeat the guide checks during joint review.
+
+### M3 · Repeat the migration and export checks on 452cc2a
+
+2026-12-16. The original post-integration ledger gives a 29-test
+total without the command details. I ran a fresh broader check
+in a clean archive of the same local main. This supplements the
+historical count. It does not reconstruct that earlier command.
+The database fixtures used temporary schemas in the dedicated
+PostgreSQL environment and browser checks used local Chromium.
+
+```sh
+set -eo pipefail
+test "$(git rev-parse main)" = "452cc2a5ee7c019894a19951d3fcc38e4274b442"
+mkdir $work/m3-evidence-repeat-452cc2a
+git archive 452cc2a5ee7c019894a19951d3fcc38e4274b442 -- . ':!tests/training_set' ':!docs/.DS_Store' | tar -x -f - -C $work/m3-evidence-repeat-452cc2a
+cd $work/m3-evidence-repeat-452cc2a && export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+$p -B -c 'from pathlib import Path;import busconfig;assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_revision_repository.py \
+  tests/integration/test_workbook_export.py \
+  tests/browser/test_export_flow.py &&
+$p -B -m scripts.check_artifacts
+```
+
+The 46 tests passed in 344.22 s. They included checksum and repeat
+migration, concurrent migration, transaction rollback, source and
+revision binding, approved and draft exports, historical downloads
+and retries. The original draft, paired scores and report were reproduced.
+All three model captures and the offline controls passed readback.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 
