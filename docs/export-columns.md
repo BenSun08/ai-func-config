@@ -66,6 +66,10 @@ ASSERTION or RULE_FACT. For example, ten original IDs can yield
 eleven keys. Follow each key to see which role it plays.
 A rule named after an unused fact has a RULE entry alone. The
 underlying order evidence is still available in its own right.
+For example, four devices can have a Fitted value. A condition
+that needs one scalar Fitted value cannot use all four. Another
+condition can still activate the rule. An exclusion on one device
+retains the original assertion for that exclusion.
 For a missing condition, the resolution target can also be a
 rule revision. Follow its RULE_SOURCE key. The functions shown
 come from the rule effect. For example, an unresolved socket
@@ -84,7 +88,13 @@ The affected family in that case is F-LAMP.
 Start with `CHECK` for an assessment and `EXCLUSION` for a prefilter
 mismatch. `CANDIDATE_ISSUE` and `OPEN_COMPARISON` remain local.
 `SOURCE`, `CLAUSE`, `ASSERTION`, `FACT`, `LINK` and `DEMAND` explain
-the order. `DEFINITION`, `LIBRARY_SOURCE` and `ATTRIBUTE` explain a
+the order. An ASSERTION keeps its original subject even when two
+rows refer to one device. A blank function on this row does not
+rule out a link. Look up the subject in the LINK row's `subject_id`
+or `detail`. For an ACCEPTED SAME_ORDER_ENTITY link, check both
+SUBJECT records for the function on the shared instance.
+
+`DEFINITION`, `LIBRARY_SOURCE` and `ATTRIBUTE` explain a
 candidate. `DEPENDENCY`, `OBLIGATION`, `COMPOSITION`, `RULE` and
 `COVERAGE` connect participants. `HUMAN` identifies an active review
 with its original request hash. `INPUT_SELECTION` keeps every submitted

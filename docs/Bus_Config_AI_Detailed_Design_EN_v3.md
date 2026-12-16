@@ -1162,8 +1162,14 @@ the condition by its cited source block and the saved choice. Retain
 the original identifiers and give each cited role its own local
 workbook key, including when two roles share one saved string.
 For an activated demand, match its source and target. Keep the
-fact and assertions that supplied each cited condition. An
-unrelated record with the rule's name contributes no evidence. For an
+fact and assertions that supplied each cited condition. Use the
+same scalar projection as validation on the saved order and
+knowledge. A path with several subjects, an ineligible owner or
+insufficient native support cannot supply another role merely
+because its identifiers are present. A complete issue citation
+stands on its own even if a supplementary report has a partial
+summary. An unrelated record with the rule's name contributes
+no evidence. For an
 unresolved hard rule, retain the rule as the question's target
 and identify the functions affected by its declared effect.
 

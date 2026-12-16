@@ -24,10 +24,11 @@ from busconfig.validation.composition import applicable_compositions, verify_com
 from busconfig.validation.drives import drive_signature
 
 
-def _rule_facts(index, knowledge, rules):
+def project_rule_facts(index, knowledge):
     """Only one replayed, unambiguous subject may supply a scalar rule path."""
     order = index.order
     scope = order.context.rule_scope
+    rules = knowledge.contents.rules
     subjects = defaultdict(list)
     for fact in order.facts:
         if fact.property in rules.fact_paths:
@@ -114,7 +115,7 @@ class RuleContext:
                 order_snapshot_id=order.order_snapshot_id,
                 scope=order.context.rule_scope,
                 as_of=order.context.rule_as_of,
-                facts=tuple(_rule_facts(index, knowledge, self.rule_set)),
+                facts=tuple(project_rule_facts(index, knowledge)),
                 assessments=tuple(assessments),
             )
 

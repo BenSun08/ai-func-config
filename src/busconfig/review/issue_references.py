@@ -1,11 +1,15 @@
 """Resolve the roles of issue citations in one saved order, without rerunning rules."""
 
+from collections import defaultdict
 from dataclasses import dataclass
+from functools import cached_property
 
 from busconfig.domain.contracts import Demand, Dependency
 from busconfig.domain.order_demands import pending_negatives
 from busconfig.domain.order_sources import order_id
 from busconfig.knowledge.rule_contracts import Group, Negation
+from busconfig.retrieval.evidence import OrderIndex
+from busconfig.validation.constraints import project_rule_facts
 
 
 @dataclass(frozen=True)
@@ -29,8 +33,10 @@ def _paths(node):
 class IssueReferences:
     """Recover roles before interpreting an untyped identifier as a source citation."""
 
-    def __init__(self, order, rules):
+    def __init__(self, order, knowledge):
         self.order = order
+        self.knowledge = knowledge
+        rules = knowledge.contents.rules.rules if knowledge is not None else ()
         self.rules = {r.rule_revision_id: r for r in rules}
         self.negatives = {k: set(v) for k, v in pending_negatives(order).items()}
         for root in order.root_demands:
@@ -40,22 +46,35 @@ class IssueReferences:
             if item.function_id in self.negatives:
                 self.negatives[item.function_id].update(item.evidence_ids)
 
+    @cached_property
+    def _operands(self):
+        # Share the validator's scalar projection for this saved revision.
+        # This reads neither current inventory nor current rule outcomes.
+        facts = project_rule_facts(OrderIndex(self.order), self.knowledge)
+        return {f.property: {f.fact_id, *f.assertion_ids} for f in facts}
+
     def _predicate_sources(self, triggers, evidence):
-        # A scalar path contributes its projected fact AND its assertions.
-        # Their joint citation distinguishes a real operand from a spelling
-        # shared by an unrelated assertion, source cell or clause.
         paths = {path for rule in triggers for path in _paths(rule.condition)}
-        for fact in self.order.facts:
-            if fact.property in paths:
-                key = order_id("RULE-FACT", self.order.context.rule_scope, fact.fact_id)
-                group = {key, *fact.assertion_ids}
-                if group <= evidence:
-                    yield from group
+        if not paths:
+            return
+        # Exclusions and rule IDs can supply every ID of an ineligible
+        # operand. Only a projected scalar can justify that second role.
+        for path in paths:
+            group = self._operands.get(path)
+            if group and group <= evidence:
+                yield from group
+
+    @cached_property
+    def _by_source(self):
+        grouped = defaultdict(list)
+        for rule in self.rules.values():
+            grouped[rule.source_block_id].append(rule)
+        return grouped
 
     def report_operands(self, ids):
-        """An untyped report may name a rule without using its namesake fact."""
+        """Resolve one evidence set without borrowing missing IDs from another."""
         evidence = set(ids)
-        active = (r for r in self.rules.values() if r.source_block_id in evidence)
+        active = (r for key in evidence for r in self._by_source.get(key, ()))
         return self._predicate_sources(active, evidence)
 
     def resolve(self, issue, *, legacy=False):

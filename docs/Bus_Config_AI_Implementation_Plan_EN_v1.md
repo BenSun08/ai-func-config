@@ -576,6 +576,12 @@ still report the appropriate selection or content error.
 Also inspect the entire evidence table when a rule takes its ID
 from an unused projected fact. Only a real condition operand,
 including one in a nested group, earns the extra row (RK04).
+For RK05 supply the apparent evidence through a different
+exclusion and a second rule. Check a repeated property and a
+single value with the wrong owner. For RK06 omit a rule source
+from a supplementary report's summary. Check independent issue
+support, refusal without support, v4 receipt verification and
+rejection of modified files.
 Keep historical knowledge releases immutable. Explain the check
 needed before using an older release in a new order.
 Exercise v1 and mixed description

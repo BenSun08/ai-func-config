@@ -59,7 +59,7 @@ class Evidence:
         self.content = self.knowledge.contents
         self.version = version
         self.typed_rules = version not in {"workbook-v1", "workbook-v2", "workbook-v3"}
-        self.citations = IssueReferences(self.order, self.content.rules.rules)
+        self.citations = IssueReferences(self.order, self.knowledge)
         self.rules = self.citations.rules
         self.rows = []
         self.keys = {}
@@ -518,9 +518,14 @@ class Evidence:
             )
         cited = {ref for row in self.rows for ref in row["refs"]}
         if self.typed_rules and self.version != "workbook-v4":
-            # A condition contributes the whole operand group. A rule ID on
-            # its own cannot create a projected fact in the evidence table.
-            cited.update(self.citations.report_operands(self.data.report.evidence_ids))
+            # A supplementary report can have a partial summary. A complete
+            # citation on either retained issue still stands on its own.
+            for record in (
+                self.data.report,
+                *self.data.decision.payload.issues,
+                *self.data.report.issues,
+            ):
+                cited.update(self.citations.report_operands(record.evidence_ids))
         else:
             cited.update(self.data.report.evidence_ids)
         for fact in self.order.facts:

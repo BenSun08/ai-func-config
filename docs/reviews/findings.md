@@ -5,6 +5,52 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## EG-01 · Scalar eligibility and legacy reports at 53861b2
+
+**CHANGES_REQUESTED**. The reviewer checked a8bd753 through
+53861b2, in particular 8c67060 to 3567cbc and 35f31c7 to 53861b2.
+P03–05, RK01 and RK02 passed their probes. RK03 and RK04 passed
+the original triggers but had the following adjacent failure.
+
+**RK05 · P2 confirmed**. At `review/issue_references.py:43–59,92–99`,
+`api/views.py:52–75` and `export/evidence.py:519–537`, a condition
+mentioned Fitted. Four devices had that property. Its sibling
+socket caused activation. Only socket was projected. Naming the
+rule after the apparent projection at trim B7 turned 11 IDs into
+12 links on a signed exclusion. The B6 version linked correctly
+but the report still added a fact. Naming a second rule after
+the B6 assertion produced 15 links for 13 IDs. The API and
+three browser pages displayed the unrelated B6. A single
+count_once on F-TAG also failed the review because only F-CALL
+can supply it. Apply the same native support and scope checks
+as `validation/constraints.py:27–63` to both the issue and the
+full evidence table. Preserve the signed exclusion. Verify
+the linked rows, counts and same-name positive controls.
+
+**RK06 · P2 confirmed**. A supplementary draft omitted one rule
+source from its summary, retaining 26 of 27 IDs and complete
+issue support. The original v4 writer produced a readable
+83,634-byte workbook. In `export/workbook.py:100–108` the v5
+constructor failed with UNKNOWN_EVIDENCE before trying v4.
+The failure came through `export/report.py:86` and
+`export/evidence.py:86,124`. Check the original issues and
+allow exact earlier reconstructions. Reject unsupported new
+claims and modified files even with an updated digest.
+
+The reviewer used real PostgreSQL, HTTP, Chromium and queued
+and direct exports. Signatures stayed blocked for the three
+counterexamples. Positive and negative role controls included
+403, 409 and preview matching commit. Signed v1–5 books each
+had 13 configurations, 354 evidence rows, no issues and only
+WAX.1 selected. The reviewer compared 15 historical modules
+with Git and ran them in a current service. Legacy queues and
+retained downloads behaved as expected. The two review groups
+had four passes and five new failures, then eight passes and
+two new failures. The initial browser sandbox limitation was
+resolved by repeating that group with local Chromium access.
+No full historical deployments or held-out measurements.
+See [the follow-up](../progress.md#eg-01-rk0506--eligible-rule-inputs-and-partial-reports).
+
 ## M0 · Authored annotation boundaries at 35f31c7
 
 **CHANGES_REQUESTED**. The reviewer checked cf36c81 through

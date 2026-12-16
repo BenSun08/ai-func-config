@@ -1,5 +1,26 @@
 # Implementation decisions
 
+## Earlier gate audit · Eligibility and partial reports — 2026-12-16
+
+EG-01 RK05. Independent links can supply all the strings in
+a purported condition without the condition ever receiving the
+value. Use the validation projection on the saved order and
+knowledge. Cache eligible groups and the rule source index for
+this one view. This recovers evidence without evaluating branch
+choices again. The projection constraints and recorded rule
+results are unchanged.
+
+EG-01 RK06. The immutable issue, a check row and the report
+summary can each carry their own references. Keep a complete
+citation even when a supplementary summary omits a source. Keep
+new exports strict when that independent evidence is missing.
+When a saved workbook cannot be represented by v5, still try
+a canonical earlier reconstruction on UNKNOWN_EVIDENCE.
+This exception applies only to readback. A version in the
+uploaded bytes cannot select the verifier. These repairs are
+confined to the unreleased v5 interpretation and its readback
+of earlier receipts. They introduce no new queued version.
+
 ## Earlier gate audit · Authored annotation boundaries — 2026-12-16
 
 M0-02R3–6. Validate evaluator paths on the authored text and

@@ -43,13 +43,13 @@ def _source_problem(store, documents):
     return None
 
 
-def _issue_rows(order, issues, targets, row_keys, rules):
+def _issue_rows(order, issues, targets, row_keys, knowledge):
     """Resolve citations from every decision stage against this revision alone."""
     clauses = {c.clause_id: c for c in order.clauses}
     assertions = {a.assertion_id: a.source_block_ids for a in order.assertions}
     questions, findings = defaultdict(list), defaultdict(list)
     cited = set()
-    citations = IssueReferences(order, rules)
+    citations = IssueReferences(order, knowledge)
     for issue in issues:
         evidence = [ref for ref in citations.resolve(issue) if isinstance(ref, str)]
         target = issue.resolution_target
@@ -84,7 +84,7 @@ def _issue_rows(order, issues, targets, row_keys, rules):
     return questions, findings, cited
 
 
-def _residual_evidence(order, issues, rules=()):
+def _residual_evidence(order, issues, knowledge=None):
     """Share native row context without turning source issues into demands."""
     targets = {r.clause_id: r.code for r in order.residual_demands}
     if not targets and not issues:
@@ -116,7 +116,7 @@ def _residual_evidence(order, issues, rules=()):
     # A direct citation can refer to a block with no projected clauses.
     for ref in blocks:
         row_keys.setdefault(ref, ref)
-    questions, findings, cited = _issue_rows(order, issues, targets, row_keys, rules)
+    questions, findings, cited = _issue_rows(order, issues, targets, row_keys, knowledge)
     residuals = defaultdict(list)
     for clause in order.clauses:
         if clause.clause_id in targets:
@@ -194,9 +194,7 @@ def decision_summary(a, store):
         created_at=a.event.occurred_at.isoformat(),
         issues=tuple(issues.values()),
         residual_demands=linked.residual_demands,
-        residual_evidence=_residual_evidence(
-            linked, issues.values(), a.knowledge.contents.rules.rules
-        ),
+        residual_evidence=_residual_evidence(linked, issues.values(), a.knowledge),
         documents=a.source.documents,
         clarifications=linked.clarifications,
         review=linked.context.review,

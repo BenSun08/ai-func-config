@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Resolve W59–60 and RK05–06 before joint review. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | Recheck M0-02R3–6 and M0-TEST-01 with the isolated renderer before integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Resolve W59–61 and review RK05–06 independently before joint review. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R3–6 and M0-TEST-01 confirmed. Resolve M0-02R7–8 before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -6921,6 +6921,209 @@ Next, obtain independent review of the input and renderer
 changes. I also reproduced the new W59–60 defects on empty
 array output positions (5 failures, 3 controls). Complete those
 fixes and RK05–06 verification before integration or registration.
+
+### EG-01 RK05–06 · Eligible rule inputs and partial reports
+
+2026-12-16. I reproduced the
+[reviewer's two findings](reviews/findings.md#eg-01--scalar-eligibility-and-legacy-reports-at-53861b2)
+on an archive of 53861b2. The probes use invented native
+workbooks and pinned knowledge, with PostgreSQL and Chromium
+for the public paths. I ran the following groups as separate
+checks while adding the regression cases.
+
+```sh
+set -eo pipefail
+cd $work/eg01-scalar-eligibility
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/operand_ambiguity.py::test_native -s
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_condition_citations.py -k 'ambiguous_operand'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_condition_citations.py -k unambiguous_operand
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_condition_citations.py \
+  tests/integration/operand_legacy_review.py -k 'partial_report' -s
+```
+
+For RK05 the first native probe gave two failures and one
+passing issue-only control in 22.99 s. All three repository
+cases failed in 87.85 s. The third one displayed an unrelated
+B6 in the service. I added the single-owner case to distinguish
+a scope error from a repeated property. This also failed in
+13.05 s. All three RK06 cases failed with UNKNOWN_EVIDENCE in
+47.00 s. One had no conflict to supply the missing source.
+The other two did, including the v4 writer's actual projection.
+
+I reviewed scalar eligibility, added a per-view lookup and
+reused the validator's projection on immutable inputs. Each
+issue can supply a group independently. The saved-file check
+now reaches earlier versions if v5 lacks the required support.
+I adapted the private callers to the new internal constructor.
+Their expectations stayed unchanged. Ruff caught a missing
+Conflict import in the new test before I ran the following
+groups. I added it and repeated both code checks.
+
+```sh
+set -eo pipefail
+cd $work/eg01-scalar-eligibility
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+"$p" -B -m ruff check --no-cache src/busconfig/validation/constraints.py src/busconfig/review/issue_references.py src/busconfig/export/evidence.py src/busconfig/api/views.py \
+  tests/integration/test_condition_citations.py src/busconfig/export/workbook.py
+"$p" -B -m ruff format --no-cache --check src/busconfig/validation/constraints.py src/busconfig/review/issue_references.py src/busconfig/export/evidence.py src/busconfig/api/views.py \
+  tests/integration/test_condition_citations.py src/busconfig/export/workbook.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/operand_ambiguity.py::test_native tests/integration/operand_scope_review.py -s || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_condition_citations.py \
+  tests/integration/operand_legacy_review.py -k 'ambiguous_operand or partial_report' -s || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/browser/operand_ambiguity.py::test_end_to_end -s || exit $?
+```
+
+All four native checks passed in 18.62 s, seven eligibility
+and workbook checks in 150.57 s and three live service and
+browser cases in 122.80 s. HTTP intake and publishing each
+returned 201 and approval remained blocked. Direct and queue
+files agreed exactly. Two rule names now have 13 distinct
+links for 13 IDs. The other cases have 11 each. The signed
+exclusion retains E-089 while the unrelated B6 remains absent
+from the response and all three browser pages. The old v4 writer
+produced an 83,978-byte file which reopened against the bound
+report. The tests also rejected new writes with insufficient
+support and modifications to old files with a changed digest.
+
+I compared the 15 saved historical Python modules byte for
+byte to 8daaf89, 0d310e3, 40ef44c and a8bd753 before repeating
+the history and preview probes. These modules use today's test
+service. They do not reproduce every earlier installation.
+
+```sh
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/role_adjacent.py \
+  tests/integration/key_controls.py \
+  tests/integration/key_http.py \
+  tests/browser/key_context.py \
+  tests/integration/operand_preview_review.py -s || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/key_signed_history.py \
+  tests/integration/guard_versions.py -s || exit $?
+```
+
+The first group passed 15 in 333.68 s, the second 9 in
+763.33 s. I retained a second intact v4 output with
+`"$p" -B -m pytest -p no:cacheprovider --basetemp=$work/rk6-intact -q --tb=short tests/integration/operand_legacy_review.py -s`
+(one pass, 25.46 s, 83,969 bytes). Digests apply to the
+individual runs. Their generated IDs and dates can differ.
+
+I moved the changes onto d8eb549 in a fresh archive and
+ran the following regression before checking the branch.
+
+```sh
+set -eo pipefail
+cd $work/eg01-private-replay-v5
+export PYTHONPATH="$PWD/src:$PWD" PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -B -P -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd());print(busconfig.__file__)'
+test ! -e $work/eg01-scalar-replay-tables && test ! -L $work/eg01-scalar-replay-tables || exit 1
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+"$p" -B -m ruff check --no-cache . && "$p" -B -m ruff format --check --no-cache src synthetic evals tests scripts || exit $?
+"$p" -B -m pytest -p no:cacheprovider --basetemp=$work/eg01-scalar-replay-tables -q --tb=short tests/unit/test_export_text.py \
+  tests/integration/test_declared_export.py \
+  tests/integration/test_export_limits.py \
+  tests/integration/test_workbook_integrity.py \
+  tests/integration/test_workbook_explanations.py \
+  tests/integration/test_workbook_export.py \
+  tests/integration/test_workbook_proof.py \
+  tests/integration/test_export_versions.py \
+  tests/integration/test_export_api.py \
+  tests/integration/test_export_worker.py \
+  tests/browser/test_export_flow.py \
+  tests/browser/test_rejected_dependency_ui.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/integration/test_condition_citations.py \
+  tests/integration/test_row_issue_evidence.py \
+  tests/integration/test_rule_references.py \
+  tests/integration/test_rejected_dependency.py \
+  tests/acceptance/test_workbook_examples.py || exit $?
+"$p" -B -m scripts.check_artifacts || exit $?
+```
+
+Ruff passed, 149 passed in 2,563.07 s and the reference
+artifacts reproduced. I hashed the 428 regular files outside
+docs before and after and verified the two internal aliases.
+All matched the linked checkout. There I ran the following.
+
+```sh
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_rules.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_planner.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_condition_citations.py \
+  tests/integration/test_row_issue_evidence.py \
+  tests/browser/test_row_issue_evidence_ui.py \
+  tests/integration/test_rule_references.py \
+  tests/integration/test_rejected_dependency.py \
+  tests/browser/test_rejected_dependency_ui.py \
+  tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'RK05 and RK06 integrated evidence checks complete'
+```
+
+101 passed in 133.83 s and 52 in 1,028.24 s. Both Ruff checks,
+the diff check and artifact replay passed. I used openpyxl and
+zipfile to reopen five previews and five additional outputs
+including the intact v4 and its v5 counterpart. The latter pair
+each had 356 evidence rows, five issues and 11 lamp citations.
+The other three had 11, 11 and 13 lamp citations with unique
+keys, all accounted for. I checked the separate two damaged
+copies for the deliberate A6 change. I excluded those from the
+ten intact documents.
+
+The five previews had 13 result rows each. Their evidence totals
+were 357 rejected, 354 signed, 337 question, 356 operand and 357
+nested. A first comparison to the prior previews found changes
+in locator order and the raw row carrying the function. I
+checked the two SUBJECT records and the accepted entity LINK.
+Each linked pair still resolved to one F-LAMP instance. After
+following the link and sorting locator lists, all selected
+business fields agreed (11 result columns, 13 evidence, 9 issue
+and 11 coverage, comparing multisets and masking digests and
+whitespace). This is a semantic sample, separate from the exact
+download and history checks.
+
+```sh
+# Private copies in two separate display directories with fresh office profiles
+soffice -env:UserInstallation=file://$PWD/zh/office --headless --convert-to pdf --outdir zh rejected.xlsx signed.xlsx question.xlsx operand.xlsx nested.xlsx
+soffice -env:UserInstallation=file://$PWD/zh/office --headless --convert-to pdf --outdir zh counter1.xlsx counter2.xlsx twin.xlsx earlier.xlsx corrected.xlsx
+pdftoppm -singlefile -f 7 -l 7 -scale-to 1440 -y 80 -H 501 -png nested.pdf nested-issues
+pdftoppm -singlefile -f 6 -l 6 -scale-to 1440 -y 80 -H 501 -png rejected.pdf rejected-p6
+```
+
+pypdf checked the draft or approval label and the electronic
+workbook notice on 56 plus 60 pages. I inspected the issue
+areas on nested, rejected, twin and counter1. I could read
+the 11 and 13 references and distinguish the two rejected
+branches. This exercised LibreOffice, without an Excel run.
+
+For the private preflight 38 wheel I ran
+`uv build --offline --wheel` in two clean inputs, compared
+the files with cmp and installed offline with uv. The wheel
+SHA-256 was
+`3081df9ed75cc524a4b76b4eb12142c457f5b13862049c679c801dce81b0f9b7`.
+The Linux transfer included 315 checked files in
+`checked.tgz` (SHA-256
+`e7e4364a79c7637cc49e8619c4af2dc9021c110cc94fcd7ea000e9e54da84de6`).
+On macOS and isolated Linux I ran
+`python -IB inspect38.py w43-new ai_func_config-0.1.0-py3-none-any.whl`.
+The installed distribution had 151 files. All 280 projections
+and 560 readbacks matched the v21 expectations. With the rule
+evaluator replaced by a failing sentinel, the three negative
+controls kept 11, 13 and 11 links and the valid nested case
+kept 13 links for 12 distinct IDs. Knowledge and the E01 draft
+agreed across systems. These were private checks of the combined
+tree, without freezing T15.
+
+Next, submit RK05–06 for independent review, finish W59–61
+and M0-02R7–8 and review the combined branch before integration.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

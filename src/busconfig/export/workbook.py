@@ -98,8 +98,16 @@ def verify_workbook(
     # The original receipt binds the bytes, but has no format field. Never
     # trust a version supplied by the file. Match an exact canonical package.
     for version in READ_VERSIONS:
-        view = Projection(snapshot, version=version)
-        projection = view.build()
+        try:
+            view = Projection(snapshot, version=version)
+            projection = view.build()
+        except Conflict as exc:
+            # A partial supplementary report could name a projected fact
+            # without its supporting group before v5. Still require an
+            # exact reconstruction at an earlier version for a saved file.
+            if version == "workbook-v5" and str(exc) == "UNKNOWN_EVIDENCE":
+                continue
+            raise
         # v1–3 used one key per spelling. No such writer could have
         # issued this revision if v4 needed both roles for an ID.
         last = version == READ_VERSIONS[-1] or (

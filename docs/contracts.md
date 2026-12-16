@@ -1661,7 +1661,18 @@ For the v5 evidence table the untyped report alone cannot establish
 that a projected rule fact was used. Require a rule source, a
 matching path and the cited fact with its supporting assertions.
 Visit every branch of the stored predicate, including negated
-operands. Continue to honor direct row references.
+operands. Continue to honor direct row references. Resolve only
+the scalar facts that validation can project from this saved
+order and knowledge. Multiple subjects, disputed ownership,
+scope limits and missing native support can disqualify a path.
+An independently cited exclusion keeps its own links.
+
+For a supplementary report, consider each decision and validation
+issue separately as well as the summary. A complete citation on
+an issue can establish the link without a full summary. A
+summary-only reference to a projected fact without its source
+and assertion group cannot establish that fact for a new v5
+workbook.
 
 When an unknown condition cites its original rule row, use
 its revision as the resolution target and the effect for the
@@ -1679,7 +1690,10 @@ block and used one index for both roles. A collision could prevent
 export. `workbook-v2` used only rule identifiers and left a
 required target's message unchanged. `workbook-v1` had no added
 branch explanation. Check each older format even if a newer
-projection exceeds the output limit. No file-provided version
+projection exceeds the output limit. A v5 UNKNOWN_EVIDENCE
+while constructing a view can also leave an exact v4 or earlier
+copy verifiable at its own version. Preserve the original hash,
+scope, evidence and byte checks. No file-provided version
 chooses the reader. Unfinished old requests follow the
 [queue upgrade rule](api.md#export-requests).
 

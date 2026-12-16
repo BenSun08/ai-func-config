@@ -841,6 +841,9 @@ a rule and a function with the same identifier. Preserve the
 original decision and approval. Request a fresh copy to see both
 links if an earlier rule's name was also a condition fact or
 assertion ID. The original issue ID and hashes remain unchanged.
+The review pages and export both use the scalar inputs eligible
+at that revision. The name of a rule cannot associate a source
+row with an issue by itself.
 
 On READY the response includes the [workbook receipt](contracts.md#reload-publish-and-replay),
 `file_hash` and `manifest_hash`. Verify the downloaded SHA-256 against
