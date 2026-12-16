@@ -1590,3 +1590,18 @@ development counterexample led to CHANGES_REQUESTED.
 
 See [local evidence](../progress.md#t152--verify-where-a-blocker-originated).
 Repeat independent review on the corrected branch.
+
+### T15.2 · Incorrect reason for coverage rejection at dc7fd0d
+
+The independent review of `862dde0..dc7fd0d` confirmed the fixes
+for IR11–13. Nine targeted checks and 23 adjacent checks passed.
+The reviewer recovered the eleven rule references, rejected five
+substitutions and retained a genuine four-visit timeout. A faulty
+coverage control on a first acquisition required another correction.
+
+| ID | Reproduction and consequence | Correction and regression |
+| --- | --- | --- |
+| IR14-01 P2 | `observations.py:914–923` compared only five fields after removing coverage. In the M41-r1 audit the worker substituted a verification timeout message. The unchanged source was already blocked and verification did not run. The archive still verified and hybrid earned 1/1. | Reconstruct the entire mismatch issue. Reject an untrue reason or an unrecognized field even when the report has the right digest. Exercise the real worker, first measurement and replay. |
+
+See [local evidence](../progress.md#t152--check-the-reason-for-a-coverage-refusal).
+Repeat independent review on the corrected branch.

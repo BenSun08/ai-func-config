@@ -592,6 +592,10 @@ produce it. A claimed verification timeout in the plan, a resource
 conflict in this study, an unsupported tie or an extra selection
 timeout invalidates measurement. Keep the raw attempt and the error,
 without issuing a score or a successful summary.
+Check the complete finding for the coverage removal control even
+on an already blocked order. Replacing its explanation with a
+verification timeout or adding a second reason invalidates the
+measurement before scoring.
 
 The optional advice arm uses a separate `attempt.jsonl`. It registers
 the deterministic input digests, software fingerprint and ordered names

@@ -239,10 +239,7 @@ def order_before_false_blocker(tmp_path_factory):
 def test_planner_cannot_supply_spurious_inherited_blockers(
     tmp_path, monkeypatch, order_before_false_blocker, case
 ):
-    from evals.runners import study
-    from evals.runners.references import read_json
-
-    folder, build, pin, refs, records = order_before_false_blocker
+    folder, _, pin, refs, _ = order_before_false_blocker
     name = pin["case_id"]
     ref = refs[name]
     # The faulty worker generates its own decision revision, validation
@@ -300,11 +297,58 @@ planner._inventory=spurious
         assert plan["selections"] == {"F-LAMP": "DC.1", "F-CALL": "STORE.1"}
     with pytest.raises(ValueError):
         measure(pin, record, "hybrid", ref)
+    _reject_and_retain(tmp_path, monkeypatch, order_before_false_blocker, hybrid=record)
+
+
+def test_coverage_removal_cannot_report_an_independent_timeout(
+    tmp_path, monkeypatch, order_before_false_blocker
+):
+    from evals.runners.observations import inspect_audit
+
+    folder, _, pin, _, records = order_before_false_blocker
+    original = records["audit"]
+    control = inspect_audit(original)[1]
+    assert control["codes"] == ["DEMAND_UNDETERMINED"]
+    assert not control["validated"]
+    assert control["coverage_removed"]["codes"] == [
+        "COVERAGE_REPLAY_MISMATCH",
+        "DEMAND_UNDETERMINED",
+    ]
+    _inject(
+        tmp_path,
+        monkeypatch,
+        """
+from busconfig.validation import order
+add=order._Validation.add
+def misleading(self, code, target, refs, message):
+    if code == "COVERAGE_REPLAY_MISMATCH":
+        message="Independent verification exceeded its time budget."
+    return add(self,code,target,refs,message)
+order._Validation.add=misleading
+""",
+    )
+    damaged = acquire.capture(folder, pin["case_id"], "function", limit=pin["k"], audit=True)
+    assert damaged["source"] == original["source"]
+    issues = damaged["order_check"]["removed_report"]["issues"]
+    [issue] = [item for item in issues if item["code"] == "COVERAGE_REPLAY_MISMATCH"]
+    assert [i for i in issues if i is not issue] == original["source"]["report"]["issues"]
+    assert issue["message"] == "Independent verification exceeded its time budget."
+    with pytest.raises(ValueError, match="Unbound coverage finding"):
+        inspect_audit(damaged)
+    _reject_and_retain(tmp_path, monkeypatch, order_before_false_blocker, audit=damaged)
+
+
+def _reject_and_retain(tmp_path, monkeypatch, baseline, **changes):
+    from evals.runners import study
+    from evals.runners.references import read_json
+
+    _, build, pin, refs, records = baseline
+    name = pin["case_id"]
     # Check that a rejected first measurement leaves all original records,
     # a measurement error and no score or successful summary.
     monkeypatch.setattr(study, "inputs", lambda *a: {name: pin})
     monkeypatch.setattr(study, "scoring_references", lambda split: refs)
-    attempts = dict(records, hybrid=record)
+    attempts = dict(records, **changes)
     monkeypatch.setattr(study, "_execute_arm", lambda folder, pins, arm, *a: attempts[arm])
     out = tmp_path / "result"
     assert not study.execute("development", out, build["commit"])

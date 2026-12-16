@@ -53,6 +53,14 @@ choices are differences across equally preferred feasible leaves.
 There are no manual selections or resource claims. Revisit these
 conditions before registering a different catalog.
 
+## T15.2 · Check the reason given by the coverage control — 2026-12-16
+
+An order can be scored correctly and still need human review. Removing
+coverage must add the expected reason even in this case. Compare the
+entire new finding against the independent expectation. Preserve the
+original issues and evidence. A valid hash records what the worker
+observed but cannot establish the cause.
+
 ## T15.2 · Column identity and durable grades — 2026-12-16
 
 Two columns can have identical scope text and different locations.

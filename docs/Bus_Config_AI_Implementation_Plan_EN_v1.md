@@ -779,6 +779,8 @@ a substituted order issue or an unsupported conflict in either case.
 Exercise spurious inherited failures and misdirected timeouts on
 a first acquisition. Verify that invalid measurement preserves
 all observations without issuing a score.
+Reject a false explanation of the coverage removal control on the
+first measurement and while replaying the saved report.
 Test the first archive build with internally
 consistent summaries of contradictory records. Interrupt deterministic
 and optional advice runs independently. Retain completed observations

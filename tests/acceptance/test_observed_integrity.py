@@ -165,7 +165,9 @@ def test_same_row_replay_is_bound_to_native_queries_and_match_provenance(records
         compare(pins, pair, ref)
 
 
-@pytest.mark.parametrize("change", ["order", "checks", "scope", "evidence", "revision", "payload"])
+@pytest.mark.parametrize(
+    "change", ["order", "checks", "scope", "evidence", "revision", "payload", "message", "extra"]
+)
 def test_coverage_removal_is_the_same_order_with_only_the_claims_removed(records, change):
     _, record, _ = deepcopy(records["E01"])
     marginal = record["order_check"]
@@ -181,6 +183,10 @@ def test_coverage_removal_is_the_same_order_with_only_the_claims_removed(records
         mismatch["scope"] = "unrelated"
     elif change == "evidence":
         mismatch["evidence_ids"].clear()
+    elif change == "message":
+        mismatch["message"] = "No mismatch."
+    elif change == "extra":
+        mismatch["other_reason"] = "Independent timeout."
     elif change == "revision":
         gap["decision_revision_id"] = other["decision_revision_id"]
     else:

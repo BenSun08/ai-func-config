@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR13-01 checked locally. Obtain independent approval, reconcile the application policies and recheck the integrated release before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR14-01 checked locally. Obtain independent approval, reconcile the application policies and recheck the integrated release before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -4332,6 +4332,103 @@ recorded model captures. IR13-01 is FIXED_AND_VERIFIED locally.
 
 Repeat independent review on the corrected commit. No held-out
 orders, model calls or validation runs were used in this repair.
+
+### T15.2 · Check the reason for a coverage refusal
+
+2026-12-16. [IR14-01](reviews/findings.md#t152--incorrect-reason-for-coverage-rejection-at-dc7fd0d)
+was reproduced on the reviewer's original eight development arms.
+Only the audit differed from the control. The worker rebuilt the
+report and its digest. Both audit inspection and first measurement
+accepted the new explanation. The compressed capture has SHA-256
+prefix `0f43236821ce2877`.
+
+```sh
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/ir14-origin.py before
+unset PYTHONPATH
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_observed_integrity.py -k 'test_coverage_removal_cannot or (test_coverage_removal_is_the_same and (message or extra))'
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_validation_disposition.py -k test_coverage_removal_cannot
+```
+
+The first selection failed three cases in 97.05 s. Two cases
+accepted a false message or an extra field. My first worker test
+also assumed that M41-r1 could be approved. Its 1/1 score coexists
+with three unresolved demands. After preserving those original
+issues, the worker test failed for the intended missing refusal
+in 38.85 s. The evaluator now checks the complete additional issue.
+A rejected first measurement retains eight captures, 17 events
+and the error without a score or a successful summary.
+
+```sh
+export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu $work/ir14-origin.py after
+unset PYTHONPATH
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_observed_integrity.py -k 'test_coverage_removal_cannot or (test_coverage_removal_is_the_same and (message or extra))'
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_experiment_archive.py \
+  tests/acceptance/test_release_gates.py && uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_release_gates.py && uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+```
+
+Both entry points now reject the saved substitution. The original
+still scores 1/1. The three focused cases passed in 82.58 s.
+The first regression command selected an archive test that exists
+only in the private integration rehearsal. It collected no tests.
+The corrected selection passed 259 cases in 768.11 s. The
+artifact checks, lint, formatting and whitespace checks passed.
+I repeated the omitted file on a separate combined copy. The
+only changes from the preceding rehearsal were the three files
+in this correction. The original development report was generated
+with the preceding package policy and protocol. This was a replay
+of those saved observations, without re-registering that report.
+
+```sh
+set -e -o pipefail
+cd $work/release-preflight-16 && export PYTHONPATH="$PWD/src:$PWD"
+$repo/.venv/bin/python -Bu - <<'PY'
+from pathlib import Path
+from evals.runners import study
+from evals.runners.references import read_json,digest,scoring_references
+old = Path('../release-preflight-15/preflight-development')
+assert Path(study.__file__).resolve().is_relative_to(Path.cwd())
+raw = (old/'manifest.json').read_bytes()
+assert digest(raw)=="3cb981048f0898f6fac13e8f10589f723252465485ddce3b5bfc791b114c31ef"
+m = read_json(raw)
+refs = scoring_references("development")
+assert m["split"]=="development" and set(m["orders"])==set(refs) and len(refs)==14
+results={}
+for name, case in m["orders"].items():
+    path=old/(name+'.json.gz')
+    assert digest(path.read_bytes()) == m['files'][path.name]
+    data=study._observation(path)
+    assert len(data)==8 and not case["errors"]
+    result=study._record(case["pins"],data,refs[name],m["policy"])
+    results[name]=result
+    assert study._pretty(result)==(old/(name+'.json')).read_bytes(),name
+study._journal(old,m,results)
+print("14 x 8 arms, identical full results and verified journal")
+PY
+$repo/.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_experiment_archive.py
+```
+
+All 14 development orders, each with eight arms, reproduced
+byte-identical case results and the original journal. The archive
+tests passed 18 cases in 3.80 s.
+
+Repeat independent review before integration. No model call or
+business evaluation on validation or test orders was made.
 
 ## Historical record through T07 implementation
 

@@ -7,7 +7,7 @@ from uuid import NAMESPACE_URL, uuid5
 from evals.runners import local_evidence, measurement, native_evidence
 from evals.runners.candidate_evidence import direction as _direction
 from evals.runners.decision_inventory import verify_decision_inventory
-from evals.runners.disposition import verify_validation_issues
+from evals.runners.disposition import blocker, verify_validation_issues
 from evals.runners.records import (
     _check_digest,
     _identifier,
@@ -913,14 +913,14 @@ def _removal(source, damaged, gap):
     verified = sorted({c["requirement_id"] for c in source["plan"]["coverage_claims"]})
     mismatch = [i for i in gap["issues"] if i["code"] == code]
     require(len(mismatch) == 1, "Missing or repeated coverage finding")
-    expected = dict(
-        issue_id=_identifier(code, scope, "coverage", verified),
-        scope=scope,
-        resolution_target="coverage",
-        evidence_ids=verified,
-        severity="BLOCKING",
+    expected = blocker(
+        scope,
+        code,
+        "coverage",
+        verified,
+        "Claimed coverage differs from current independently verified evidence.",
     )
-    equal({k: mismatch[0][k] for k in expected}, expected, "Unbound coverage finding")
+    equal(mismatch[0], expected, "Unbound coverage finding")
 
 
 def verify_clocks(usage, normalization=None):

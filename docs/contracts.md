@@ -1223,6 +1223,10 @@ disputed function. Only an exhausted planner can add a selection
 timeout, once and without evidence IDs. Independent verification may
 add only its own timeout on an otherwise clean report. Require a
 canonical message as well as the ID, scope, target, severity and proof.
+The coverage removal control requires exactly one additional
+`COVERAGE_REPLAY_MISMATCH` when verified claims were removed.
+Compare its entire record, including the canonical message. Reject
+unknown fields and preserve unrelated blockers on that order.
 
 Measured input, application, process and interpretation intervals are
 positive integer nanoseconds. The input, application and both sequential
