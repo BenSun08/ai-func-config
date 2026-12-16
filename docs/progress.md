@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | EG-02/04 and EG-03 approved. EG-05 rehearsal passed. Review EG-01 I01–05 and EG-06 W29 independently before joint verification. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | EG-02/03/04 and W29 approved. J02 checked locally. Resolve J01 and J03–05, clarify partial upload recovery and repeat independent and joint verification. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -2310,6 +2310,50 @@ clean inputs to complete. W29 is FIXED_AND_VERIFIED locally.
 Independent acceptance is pending.
 
 Next obtain an independent cumulative review before joint verification.
+
+### EG-01 J02 · Reopen exports with an unassigned instance
+
+2026-12-16. [Independent review](reviews/findings.md#eg-01--native-ownership-and-exports-on-e0ace95)
+requested changes on `a8ca331..e0ace95`. The reviewer observed a
+failed approved job, including a blank label and an unknown label in
+logic!A5. The declaration in B5 requires F-LEVEL. I reproduced both
+failures at the first draft export. The named control passed.
+A null owner is not a function. Skip it when indexing instances,
+leaving the declaration and its evidence intact. There is no change
+to successful rows, serialized columns, policy or workbook version.
+
+```sh
+cd "$work/eg01-j-dev"
+export PYTHONPATH="$PWD/src:$PWD"
+"$repo/.venv/bin/python" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_declared_export.py
+cd "$work/eg01-j-export"
+export PYTHONPATH="$PWD/src:$PWD"
+"$repo/.venv/bin/python" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_declared_export.py
+```
+
+Isolated archives of `2421d70`, local PostgreSQL and synthetic
+documents only. Two failed, one passed in 54.88 seconds, then
+all three passed in 88.84 seconds. In the linked repair checkout
+I checked both files against the second archive and ran
+
+```sh
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/integration/test_declared_export.py -q --tb=short
+uv run --offline --frozen pytest tests/integration/test_workbook_export.py \
+  tests/integration/test_export_api.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_export_versions.py \
+  tests/integration/test_export_limits.py \
+  tests/acceptance/test_workbook_examples.py -q --tb=short
+```
+
+Lint, format (287 files) and whitespace passed. Three focused
+cases passed in 106.02 seconds and 43 export regressions in
+618.05 seconds. The HTTP client downloaded both labels for all
+three instances as viewer. Each reopened file retained LEVEL-A.1,
+the original B5 declaration and its evidence key. J02 is locally
+verified. Next address J01 and J03–05, improve guidance on partial
+updates and repeat independent review before integration.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

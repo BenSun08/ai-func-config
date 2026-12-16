@@ -110,6 +110,10 @@ behavioral coverage claim. Its coverage remains UNKNOWN. Inspect
 `method`, `source_locator`, `evidence_keys` and `issue_keys`. A residual
 clause links its exact issues even when no function can be attributed.
 A known owner also links those issues from its configuration rows.
+An instance with no assigned function contributes no owner. A separate
+explicit declaration on the row still identifies its own function,
+configuration and source. An unnamed instance never supplies an extra
+configuration slot.
 
 ## Run Manifest
 

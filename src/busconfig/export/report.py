@@ -101,7 +101,8 @@ class Projection:
                 if residual.requirement_id:
                     self.mapping[residual.requirement_id].add(residual.function_id)
         for instance in self.order.instances:
-            self.mapping[instance.instance_id].add(instance.function_id)
+            if instance.function_id is not None:
+                self.mapping[instance.instance_id].add(instance.function_id)
         for row in self.ev.rows:
             if row["record_id"] and row.get("function_id") in self.states:
                 self.mapping[row["record_id"]].add(row["function_id"])

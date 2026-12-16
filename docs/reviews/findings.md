@@ -293,6 +293,26 @@ and requested changes. The 1,400 predicate combinations agreed.
 See [the verification record](../progress.md#eg-01-i0104--negative-claims-and-native-blank-fields).
 Repeat cumulative feature review before integration.
 
+### EG-01 · Native ownership and exports on e0ace95
+
+An independent review of `a8ca331..e0ace95` requested changes.
+I02–04 held. I01 and I05 had further counterexamples. The reviewer
+ran 136 existing checks and five further HTTP and PostgreSQL checks,
+then observed four failures in eight independent probes and one
+failure in two scope checks. The reviewer did not run the full suite,
+browser or load tests, a live model or the evaluation splits.
+
+| ID | Reproduced trigger and impact | Correction and regression |
+| --- | --- | --- |
+| J01 P2 | `orders/mica_v2.py:503–514` and `domain/order_demands.py:302–316`. A native F-TAG row declaring F-LEVEL exposed only a row-level dispute. A false clarification returned 200 and excluded F-TAG. The order remained blocked. | Require a source correction on both sides of the dispute. Check the attempted exclusion, generation and current decision. |
+| J02 P1 | `export/report.py:103–112,359–360`. A missing or unassigned label next to a valid F-LEVEL declaration added a null owner. Sorting it with F-LEVEL failed even after approval. The worker returned EXPORT_ERROR. | Skip unassigned instance owners, retain the declaration and reopen draft and approved downloads in `test_declared_export.py`. |
+| J03 P2 | `retrieval/evidence.py:189–229,302–314` and `api/views.py:192`. The F-TAG detail omitted the opposing declaration in B4 or E4, including on v1. | Show the counterevidence with its original locator. Keep the declaration with its actual owner. |
+| J04 P2 | `retrieval/candidates.py:623,639–653,694–696`. Intersecting with the catalog made a mixed F-WATER and F-LEVEL row look exact in four hits. F-TAG with F-WATER produced three. | Check uniqueness before filtering and cover every ranking policy. |
+| J05 P1 | `domain/order_sources.py:193–229` and `domain/order_demands.py:175–193`. A derived LAMP value masked a row labelled F-LAMP. A separate current absence disappeared during activation. The reviewer signed SEND.1 with PULSE.1 and a verified composition. | Recover the original label independently of derived attributes. Exercise activation, a real compiled knowledge release and approvals. |
+
+J02 has passed the author's local checks. J01 and J03–05 remain
+open pending repair and verification. Repeat independent review.
+
 ### EG-06 · Literal titles and conditional backgrounds on 7bc2090
 
 The independent `8935b72..7bc2090` review requested changes.
