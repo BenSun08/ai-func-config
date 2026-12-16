@@ -18,7 +18,7 @@ from openpyxl.utils import coordinate_to_tuple, get_column_letter
 from openpyxl.utils.datetime import ISO_DURATION, ISO_REGEX
 from openpyxl.worksheet.cell_range import CellRange
 from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
-from openpyxl.xml.constants import SHEET_MAIN_NS
+from openpyxl.xml.constants import MAX_COLUMN, SHEET_MAIN_NS
 
 from busconfig.domain.contracts import (
     ArchiveLimits,
@@ -46,7 +46,7 @@ _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # A stricter intake rule changes which bytes may proceed even when the
 # extracted values for accepted documents do not change.
-PACKAGE_VERSION = "xlsx-package-v18"
+PACKAGE_VERSION = "xlsx-package-v19"
 
 
 class _UniqueProfileLoader(yaml.SafeLoader):
@@ -171,7 +171,7 @@ def _preflight(data, limits, *, dense_rows, order):
                         continue
                     if tag == sheet_ns + "col":
                         start, end = int(item.get("min", "0")), int(item.get("max", "0"))
-                        if not 1 <= start <= end <= 16384:
+                        if not 1 <= start <= end <= MAX_COLUMN:
                             raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, target)
                         work += end - start + 1
                     elif tag == sheet_ns + "c":
@@ -183,7 +183,7 @@ def _preflight(data, limits, *, dense_rows, order):
                         if order and (
                             item.getparent().tag != sheet_ns + "row"
                             or row != row_index
-                            or not 1 <= column_index <= 16384
+                            or not 1 <= column_index <= MAX_COLUMN
                         ):
                             raise ArchiveGuardError("INVALID_XLSX", limits, target)
                         rows.add(row)
@@ -197,6 +197,9 @@ def _preflight(data, limits, *, dense_rows, order):
                         ref := item.get("ref")
                     ):
                         bounds = CellRange(ref)
+                        # CellRange accepts columns through ZZZ, beyond Excel's XFD.
+                        if order and bounds.max_col > MAX_COLUMN:
+                            raise ArchiveGuardError("INVALID_XLSX", limits, target)
                         work += (bounds.max_row - bounds.min_row + 1) * (
                             bounds.max_col - bounds.min_col + 1
                         )
@@ -456,38 +459,26 @@ def _data_block(cell, source, metadata, unresolved):
     )
 
 
-def _restore_link_blanks(sheet, data, *, data_only=False):
-    # The editable openpyxl view binds hyperlinks by filling an empty cell with
-    # the target. Its streaming view reads the original value without that substitution.
-    ambiguous = {cell.coordinate: cell for cell in sheet._cells.values() if cell.hyperlink}
-    if not ambiguous:
-        return
-    with closing(
-        load_workbook(BytesIO(data), read_only=True, data_only=data_only, keep_links=False)
-    ) as raw_book:
-        linked = ambiguous.values()
-        region = raw_book[sheet.title].iter_rows(
-            min_row=min(c.row for c in linked),
-            max_row=max(c.row for c in linked),
-            min_col=min(c.column for c in linked),
-            max_col=max(c.column for c in linked),
-        )
-        for row in region:
-            for cell in row:
-                if cell.value is not None:
-                    ambiguous.pop(cell.coordinate, None)
-    for cell in ambiguous.values():
-        cell.value = None
+def _restore_link_blanks(sheet, markers, *, data_only=False):
+    # openpyxl fills a blank with its target. A single link may redirect to
+    # a distant merge anchor, so use the original positions directly.
+    blanks = markers.blank_links
+    if data_only:
+        blanks = blanks | markers.uncached_links
+    for position in blanks:
+        cell = sheet.cell(*position)
+        if cell.hyperlink:
+            cell.value = None
 
 
-def _formula_caches(sheet, data, rows, columns, owners):
+def _formula_caches(sheet, data, rows, columns, owners, markers):
     """Pair each validated formula output with the cached view of the same bytes."""
     if not owners:
         return {}
     caches = {}
     with closing(load_workbook(BytesIO(data), data_only=True, keep_links=False)) as saved:
         cached_sheet = saved[sheet.title]
-        _restore_link_blanks(cached_sheet, data, data_only=True)
+        _restore_link_blanks(cached_sheet, markers, data_only=True)
         for (row, column), owner in owners.items():
             if row not in rows or column not in columns:
                 continue
@@ -567,12 +558,15 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, own
     band_row = min(rows)
     header_row = band_row + 1
     data_rows, unresolved_rows = _table_rows(sheet, rows, header_row, profile, extracted)
-    columns = sorted(set.union(rows[band_row], rows[header_row], *(rows[r] for r in data_rows)))
+    band_columns = rows[band_row].difference(markers.scope_extensions)
+    columns = sorted(set.union(band_columns, rows[header_row], *(rows[r] for r in data_rows)))
     if len(data_rows) * len(columns) > limits.max_worksheet_cells:
         raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, sheet.title)
     emit_values = source.parser_version == PARSER_VERSION
     caches = (
-        _formula_caches(sheet, data, rows, set.union(*rows.values()), owners) if emit_values else {}
+        _formula_caches(sheet, data, rows, set.union(*rows.values()), owners, markers)
+        if emit_values
+        else {}
     )
     trailing_blocks = []
     for row in unresolved_rows:
@@ -709,7 +703,7 @@ def parse_xlsx(
                     extracted.unsupported_region(name, "no sheet mapping in this layout")
             if profile.sheet in {sheet.title for sheet in book.worksheets}:
                 sheet = book[profile.sheet]
-                _restore_link_blanks(sheet, data)
+                _restore_link_blanks(sheet, markers[sheet.title])
                 _extract_sheet(
                     sheet,
                     source,

@@ -535,6 +535,8 @@ class OrderSheet:
     title_cells: set[int] = field(default_factory=set)
     table_regions: tuple[str, ...] = ()
     scope_extensions: dict[int, int] = field(default_factory=dict)
+    blank_links: set[tuple[int, int]] = field(default_factory=set)
+    uncached_links: set[tuple[int, int]] = field(default_factory=set)
 
     def source_grids(self, title, occupied, linked, merged):
         """Separate row-local merges from columns that define order fields."""
@@ -547,17 +549,22 @@ class OrderSheet:
         self.title_cells.update(c for r, c in positions if r == 1)
         self.title_cells.update(c for r, c in merged if r == 1)
         rows = {r for r, _ in positions if r != 1}
-        columns = {c for r, c in positions if r != 1}
-        grids = [({1}, self.title_cells), (rows, columns)]
-        if rows:
-            # The first source row after the title is the scope band.
-            # A merged caption can span positions without field headers.
-            band = min(rows)
-            for (r, c), anchor in merged.items():
-                if r == band and anchor[0] == band and c not in columns and anchor in positions:
-                    self.scope_extensions[c] = anchor[1]
-            if self.scope_extensions:
-                grids.append(({band}, set(self.scope_extensions)))
+        grids = [({1}, self.title_cells)]
+        if not rows:
+            return grids
+
+        # A merged scope can start before its first field. Exclude only
+        # the caption itself when a header inherits it. Orphan captions
+        # and every value or link below the band still define columns.
+        band = min(rows)
+        captions = {merged[band, c] for r, c in positions if r == band + 1 and (band, c) in merged}
+        columns = {c for r, c in positions if r != 1 and (r, c) not in captions}
+        grids.append((rows, columns))
+        for (r, c), anchor in merged.items():
+            if r == band and anchor[0] == band and c not in columns and anchor in positions:
+                self.scope_extensions[c] = anchor[1]
+        if self.scope_extensions:
+            grids.append(({band}, set(self.scope_extensions)))
         return grids
 
     def mark_tables(self, tables, rows, columns, styles):
@@ -696,7 +703,7 @@ class OrderMarkers(NativeMarkers):
         if raw and kind == "d":
             from_ISO8601(raw)
         populated = formula is not None or inline is not None or bool(raw)
-        return populated, marker
+        return populated, marker, formula is not None and not raw
 
     def _row(
         self,
@@ -732,7 +739,9 @@ class OrderMarkers(NativeMarkers):
             position = (number, column)
             if require_visible and cell.get("t") == "e":
                 raise ValueError("spreadsheet error in stored workbook")
-            populated, marker = self._cell(cell, len(sheet._shared_strings))
+            populated, marker, missing_cache = self._cell(cell, len(sheet._shared_strings))
+            if missing_cache:
+                result.uncached_links.add(position)
             if position == (1, 1):
                 result.literal_a1 = _literal_text(cell, sheet._shared_strings)
             if populated:
@@ -831,6 +840,8 @@ class OrderMarkers(NativeMarkers):
                         else:
                             regions.setdefault(marker, []).append((left, top, right, bottom))
         linked = _check_links(sheet, links, merged, result.literal_a1)
+        result.blank_links = linked - occupied
+        result.uncached_links.intersection_update(linked)
         grids = result.source_grids(sheet.title, occupied, linked, merged)
         # Independently bound the actual cross product across worksheets.
         # A narrow link range can create many rows under wide headers.

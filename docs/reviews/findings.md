@@ -185,6 +185,38 @@ CHANGES_REQUESTED.
 See [the correction and real browser checks](../progress.md#eg-01-n01--locate-validation-evidence).
 Repeat independent review on the combined changes.
 
+### EG-06 · Scope anchors and redirected links at 40ef44c
+
+**CHANGES_REQUESTED** on `8935b72..40ef44c`. The reviewer
+verified W45–48, including the 16 earlier counterexamples.
+The review covered 46 passing cases and exercised two v17 to
+v18 upgrades with fresh schemas. Original K2 and C8 decisions,
+fresh signatures, explicit replacement, new drafts, historical
+approvals, corrections and ten independent file checks passed.
+The next 15 boundary probes had six failures and nine passes.
+
+**W49 · EG06-V18-01 · P2.** In `ingest/xlsx_native.py:543–558`
+and `ingest/xlsx_parser.py:570` a merge at A2:H2 labelled B3:H3
+but added an empty A4. The unmapped A3 stopped an otherwise
+valid selection. HTTP approval returned 409. Moving only the
+caption to B2:H2 allowed LEVEL-A.1. Check the whole caption on
+its own row while preserving actual column data and orphans.
+
+**W50 · EG06-V18-02 · P2.** In `ingest/xlsx_parser.py:203–207,
+228–231,468–478` and `ingest/xlsx_native.py:647–654`, the
+work estimate for Z1 and Z20 did not cover a second read after
+Z1 redirected to A1 in A1:Z1. Both A:D and W:Z fixtures visited
+520 positions under a limit of 320. Keep the original bound and
+restore only actual linked blanks, including absent caches.
+
+**W51 · P2.** During the repair the implementer also found
+that `ingest/xlsx_parser.py:197–206` allowed a merge or link
+past XFD. In the old order path a single XFE1 reference, a
+range link and a merge ending in XFE passed. Check the last
+column in preflight and retain the original member on refusal.
+
+See [the v19 verification](../progress.md#eg-06-w4951--scope-anchors-and-redirected-links).
+
 ### EG-06 · Three worksheet boundaries at e245d59
 
 **CHANGES_REQUESTED** on `8935b72..e245d59`. The reviewer confirmed

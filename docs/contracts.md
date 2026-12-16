@@ -130,7 +130,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v18` runs before worksheet
+The native package check `xlsx-package-v19` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -197,6 +197,20 @@ fields. In addition to archive preflight, limit the total number
 of projected positions across worksheets to `max_worksheet_cells`
 before visiting the expanded grid. Count the title and additional
 scope positions on their own rows only.
+
+If a header inherits a merged caption, the caption's first cell
+can itself be one of those additional positions. A real header,
+value or effective link below it still contributes a column. An
+orphan caption still needs mapping. Keep historical, planned and
+current groups separate.
+
+For order links and merges check the original reference through
+column XFD. Refuse an out-of-bounds range with `INVALID_XLSX`.
+Charge the original link coordinates before expanding the grid.
+For a single link redirected by a merge, restore missing values
+only at effective linked positions. Distinguish a linked blank,
+explicit empty text, zero, false, an absent cache and literal text
+matching the target. The reader never follows a link.
 
 For linked content, include both saved theme link colors and the
 navy ink observed in the offline viewer. Compare each to the base

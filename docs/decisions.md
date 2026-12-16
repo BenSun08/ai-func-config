@@ -1,5 +1,27 @@
 # Implementation decisions
 
+## Earlier gate audit · Caption anchors and linked blanks — 2026-12-16
+
+EG-06 W49–51. The first coordinate of a merged caption can sit
+over an unused margin. Exclude that coordinate from the field
+grid only when a header inherits the caption. A field or link
+below it keeps its own position. Keep the caption in the checks
+on its own row. Do not hide an orphaned label.
+
+An editable worksheet can bind a link on a merged member to its
+anchor. Recovering blank values by streaming the rectangle between
+the adjusted addresses can exceed the preflight allowance. The
+native pass already knows each original value, formula and link.
+Use its coordinates to restore missing values in both views.
+Keep the original range and projected grid limits. Apply the
+order cell column limit to the entire merge or link reference.
+
+Package v19 keeps the value reader at v2. Removing a spurious
+blank does not alter the remaining registered cells. In that
+case a new input generation and changed linked ledger preserve
+both interpretations of the same inventory. A conflict on an
+existing registered cell still requires its historical proof.
+
 ## Earlier gate audit · Preserve both meanings of a shared ID — 2026-12-16
 
 EG-01 P03–05. The knowledge format admits a rule revision

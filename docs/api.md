@@ -43,7 +43,7 @@ row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
 the canonical SHA-256 of the reviewed Mica registry,
-workbook package policy and value parser (`xlsx-package-v18/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v19/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -55,7 +55,7 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v18 checks that the workbook, sheets, styles, theme, tables and shared strings
+Package v19 checks that the workbook, sheets, styles, theme, tables and shared strings
 used by the reader agree with the file's declarations and relationships.
 Each worksheet has one grid. A disagreement returns 422 on order intake
 and leaves the generation unchanged. The same applies when a title
@@ -136,6 +136,14 @@ A link in an otherwise empty row can create missing fields under
 all the headers. Check the cited cell and its row and column
 styles. Keep the link inert. Correct the source and replace the
 order explicitly when a previous interpretation is already saved.
+
+A caption from A2 to H2 also works with fields in B through H.
+Check A2 and the seven field headers. Only the caption uses A
+unless a value, field or link occurs below it. Keep order link
+and merge references within the worksheet through XFD. When
+replacing the same files, use the returned input generation.
+The source inventory ID can stay the same even if the interpretation
+and its recorded hash change.
 
 Before attaching a checkpoint the worker verifies that inherited
 content matches the previous successful output and that the actual

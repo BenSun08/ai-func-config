@@ -271,7 +271,10 @@ An extended merge is part of the scope caption, including positions
 past the last header. Make the full range visible. An internal link
 in an otherwise empty row gives that row missing fields. It does
 not supply an answer. Use actual source cells for the business
-values and remove unintended trailing links.
+values and remove unintended trailing links. A scope may start to
+the left of the first field. For example, A2:H2 may label B3:H3.
+Leave A3 and the cells under it unused in that case. A zero, a
+written empty string or a link can make A a real column.
 
 All three sheets include `Component ID`, `Function ID` and `Location`
 under `CURRENT_ORDER`. Use exact identifiers made of ASCII letters,

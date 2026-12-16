@@ -21,7 +21,7 @@ from tests.integration.test_xlsx_parser import source_for
 
 
 def test_run_version_separates_order_marker_policy_from_legacy_value_identity():
-    assert jobs.execution_version().endswith("/xlsx-package-v18/xlsx-values-v2")
+    assert jobs.execution_version().endswith("/xlsx-package-v19/xlsx-values-v2")
 
 
 def test_error_typed_revision_cannot_pin_an_order_even_if_the_text_matches(tmp_path, release):

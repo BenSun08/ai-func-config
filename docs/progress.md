@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | P03–05 fixed locally. Review rule references, address W49–51 and repeat joint review. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | Through W51, P05 and UI01. Complete focused and joint rechecks before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -5589,6 +5589,267 @@ This did not test Excel on Windows.
 
 Next, request an independent review of P03–05 and finish the
 separate worksheet repairs. No local integration or registration yet.
+
+### EG-06 W49–51 · Scope anchors and redirected links
+
+2026-12-16. I repeated the [two independent findings at
+40ef44c](reviews/findings.md#eg-06--scope-anchors-and-redirected-links-at-40ef44c)
+on an isolated copy. This work used only invented Mica workbooks
+and separate schemas on the marked PostgreSQL test database.
+
+```sh
+set -eo pipefail
+cd $work/w50-upgrade/version18
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -B -m pytest -p no:cacheprovider --tb=short -q -c "$PWD/pyproject.toml" --rootdir="$PWD" --basetemp="$PWD/../v18-red" ../test_v18_boundaries.py
+set -eo pipefail
+cd $work/w50-upgrade/version18
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -Bu ../near_public.py ../http-v18 left offset left-a4 left-a2 left-b4
+```
+
+Six failed and nine passed in 5.93 s. W49 added a nonexistent
+A4 and stopped approval. The otherwise equivalent B2:H2 control
+approved LEVEL-A.1. W50 visited 520 positions for each redirected
+link example, over the 320 limit. The independent implementer
+also confirmed W51 with two link forms and a merged range
+past XFD. A preflight test on v18 failed all three invalid cases
+and passed the three controls.
+
+In the isolated implementation directory the owner ran the
+following. The baseline helper loaded the two original reader
+modules from 40ef44c. The comparison scripts and synthetic scratch
+files remained outside Git.
+
+```sh
+cd $work/eg06-band-anchor
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -B -m pytest -p no:cacheprovider -p local.use_v18 -q --tb=short tests/integration/test_scope_anchors.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity
+$p -B -m pytest -p no:cacheprovider -q --tb=short local/test_v18_boundaries.py local/test_anchor_adjacent.py
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_grid.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_strings.py::test_link_metadata_cannot_introduce_a_value_into_a_blank_cell tests/integration/test_native_strings.py::test_hyperlink_cannot_create_the_revision_title tests/integration/test_native_strings.py::test_link_target_cannot_become_a_truncated_order_value tests/integration/test_native_order_markers.py::test_formula_with_empty_cache_remains_unknown -k 'not validation_and_approval and not signed_trim'
+shasum -a 256 -c local/hashes-v19.txt
+```
+
+The first tests reproduced 12 failures and 13 passes on v18.
+With all added cases the v18 baseline had 16 failures and 18 passes.
+On v19 the three groups passed 35, 36 and 151 checks. The last
+group excluded three service cases for the database run.
+I reviewed the patch and matched all four file digests.
+
+V19 covers the full caption without inventing a column below
+an unused anchor. It records the original blanks and absent caches
+for effective links and uses those positions in the two views.
+Both examples used zero cells in a streaming rectangle. It checks
+order links and merges through XFD. The value parser stays at v2.
+I tested the four files with the P03 and P04 candidate.
+
+```sh
+set -eo pipefail
+cd $work/eg06-band-clean
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -B -m ruff check --no-cache .
+"$p" -B -m ruff format --check --no-cache src tests evals scripts synthetic
+"$p" -B -m pytest -p no:cacheprovider --tb=short -q -c "$PWD/pyproject.toml" --rootdir="$PWD" --basetemp="$PWD/../w50-upgrade/v19-regression" ../w50-upgrade/test_v18_boundaries.py
+"$p" -B -m pytest -p no:cacheprovider --tb=short -q tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity
+set -eo pipefail
+cd $work/eg06-band-clean
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -Bu ../w50-upgrade/near19.py ../w50-upgrade/http-v19 left offset left-a4 left-a2 left-b4
+```
+
+Ruff passed on 308 files. All 15 independent probes passed in
+9.39 s and 35 tests passed in 8.37 s. The two caption positions
+and A4 decoration produced seven fields and approved LEVEL-A.1.
+A2 and B4 interference blocked approval with HTTP 409
+WORKBOOK_POLICY_CHANGED. The former invalidated its own group,
+the latter the affected field. No formulas were evaluated.
+
+For an upgrade trial I used v18 and v19 processes on one
+private file store and database. The first probes had incorrect
+expectations about document and inventory IDs. I repeated the
+flow in a fresh schema after checking the registry and input
+generation contracts.
+
+```sh
+set -eo pipefail
+cd $work/eg06-band-clean
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -Bu ../w50-upgrade/run.py ../band-19-readback 2>&1 |tee ../band-19-stage.log
+"$p" -Bu ../w50-upgrade/check.py ../band-19-readback ../band-19-stage.log
+set -eo pipefail
+cd $work/eg06-band-clean
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -Bu ../w50-upgrade/run2.py ../band-19-replay 2>&1 |tee ../band-19-replay-stage.log
+"$p" -Bu ../w50-upgrade/check2.py ../band-19-replay ../band-19-replay-stage.log
+set -eo pipefail
+cd $work/eg06-band-clean
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -Bu ../w50-upgrade/run3.py ../band-19-evidence 2>&1 |tee ../band-19-evidence-stage.log
+"$p" -Bu ../w50-upgrade/check2.py ../band-19-evidence ../band-19-evidence-stage.log
+```
+
+The v18 input included a conditional format on A4 in the
+unused margin. The old preview and upload replayed. The v19
+reader denied signature of the old unresolved decision. A partial
+retry failed with UNSUPPORTED_ORDER_CONTEXT. A complete explicit
+replacement retained the inventory and original hashes. The
+seven real blocks compared equal. Only the synthetic A4 block
+was absent. Input generations one and two had distinct
+`linked_order_v1` hashes. An identical repeat returned
+UNCHANGED_INPUT. The writer, API and an independent reopen
+verified the historical draft with 17 issues and the new signed
+LEVEL-A.1 approval with none. Both had the five expected sheets,
+correct scope, original hashes and execution versions.
+
+I built the v19 plus P03–04 wheel twice in
+`$work/eg06-scope-v19-wheel` as in the preceding run.
+SHA-256 was
+`ad411ab7048a2dead280460844842a8b6c3fee8753e58fd76a7138d11fd22f8f`.
+The 150 application files, 14 templates, six migrations and 33
+installed distributions passed. The earlier four obscured
+originals and four repairs had the expected dispositions and
+the E01 draft matched the recorded files.
+
+I compared all 11 affected application and test files in the two
+isolated copies, combined copy and development preflight with
+`cmp` and `shasum -a 256`. I built and installed the combined
+wheel again with P05 and v19, using `$work/eg-v19-rule-wheel`
+for both builds. Both yielded
+`f75e7143338a2148dfac08260080dd1a140895da4e30d177ce29a297cde965b5`.
+The same package inventory, compatibility checks, eight file
+dispositions, offline doctor and E01 draft passed.
+
+```sh
+set -eo pipefail
+cd $work/eg-m4-integration-v19
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+nice -n 10 "$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_normal_style.py || exit $?
+nice -n 10 "$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_tables.py \
+  tests/integration/test_native_link_colors.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_native_profiles_http.py || exit $?
+nice -n 10 "$p" -B -m scripts.check_artifacts
+printf "%s\n" "v19 native regression complete"
+```
+
+The two groups passed 558 cases in 215.46 s and 151 cases in
+1031.89 s. The three warnings were from openpyxl reading x14
+conditional formatting. Both affected cases retained the original
+and blocked signature. M1 and M2 artifact checks passed.
+
+I repeated the upgrade with the combined files. I also started
+with a signed v18 order whose caption started at B2. I retained
+its v3 file and compared the v4 reissue in both current and
+historical scope. The following probes used the actual services,
+export worker and separate PostgreSQL schemas.
+
+```sh
+set -eo pipefail
+cd $work/eg-m4-integration-v19
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=$repo/.venv/bin/python
+"$p" -Bu ../w50-upgrade/run3.py ../band-19-owner 2>&1 |tee ../band-19-owner-stage.log
+"$p" -Bu ../w50-upgrade/check2.py ../band-19-owner ../band-19-owner-stage.log
+"$p" -Bu ../w50-upgrade/run4.py ../band-19-signed 2>&1 |tee ../band-19-signed-stage.log
+"$p" -Bu ../w50-upgrade/run5.py ../band-19-approved 2>&1 |tee ../band-19-approved-stage.log
+"$p" -Bu ../w50-upgrade/run6.py ../band-19-both 2>&1 |tee ../band-19-both-stage.log
+"$p" -Bu ../w50-upgrade/run7.py ../band-19-retain 2>&1 |tee ../band-19-retain-stage.log
+"$p" -Bu ../w50-upgrade/check4.py ../band-19-retain ../band-19-retain-stage.log
+```
+
+The old unsigned order again yielded a 17-issue historical draft
+and a new approval with no issues. For the signed case I initially
+expected STALE_REVISION and then STALE_GENERATION on the stale
+current export. Generation takes precedence and the HTTP boundary
+returns STALE_INPUT_GENERATION. The next run correctly refused
+the original approval key for the second decision with
+IDEMPOTENCY_CONFLICT. I retained these refusals as assertions.
+With a fresh key, both approvals replayed by their own keys and
+only the second was current. The original download remained
+byte-identical. I reopened all four signed exports and compared
+the first three with openpyxl using `$repo/.venv/bin/python -B`.
+All 13 results, 358 evidence rows, zero open issues and one
+coverage row agreed. Of 75 manifest entries only the writer
+version changed on reissue. Historical scope changed one more.
+The new input kept LEVEL-A.1 but changed source, payload
+and validation hashes.
+
+I also ran the wheel on Linux x86_64, Python 3.12.16, as UID
+10001. The local tool image had the locked dependencies.
+I sent a checked archive to a disposable container with network
+disabled, a read-only root and a temporary working directory.
+
+```sh
+sudo docker run --rm -i --pull never --network none --read-only \
+  --cap-drop ALL --tmpfs /tmp:rw,exec,nosuid,size=512m -w /tmp \
+  sha256:e4c460bc6f8f8aede5a1411bce400972c3782d842507260858009b8a07fcfe93 \
+  /bin/sh -euc 'cat > input.tgz; echo 1804052d5360af1611d2b92999292bb06136b2b16d7bd4a889dde6451aa74408  input.tgz |sha256sum -c -;tar -xzf input.tgz;sh check.sh'
+```
+
+Inside it I used `uv pip install --offline --no-index --no-deps`,
+`uv pip check --offline`, `python -IB inspect19.py`,
+`busconfig doctor`, `busconfig knowledge compile --input
+bundle/knowledge --output work/release --publish` and
+`busconfig run --order bundle/orders/E01 --knowledge work/release
+--model disabled --output work/draft`. The first 21-file archive
+omitted the inventory for E01. The command exited 2. In the
+22-file archive I retained that refusal on a separate incomplete
+directory with no output and included the original
+`bundle/manifest.json` in the complete case. All 150 installed
+package files, 14 templates, six migrations, 33 distributions
+and eight reader decisions passed. I verified SHA-256 for the
+five new knowledge files and all eight E01 outputs against macOS.
+The two sets matched exactly. This was an offline package check
+with development settings. The T16 service exercise still follows
+evaluation.
+
+On the linked branch after a8bd753 I checked the four files
+against the isolated copy and ran both groups again.
+
+```sh
+set -eo pipefail
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved tests/integration/test_normal_style.py::test_style_on_blank_title_band_and_mapped_cells tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_indexed_colors.py::test_extended_title_rechecked_before_first_signature tests/integration/test_indexed_colors.py::test_title_grid_can_extend_beyond_data_columns tests/integration/test_visibility_upgrade.py::test_same_bytes_reimport_preserves_old_reading_and_runs_new_one tests/integration/test_row_issue_evidence.py::test_signed_exclusion_and_rule_trigger_have_original_rows tests/integration/test_rule_references.py \
+  tests/browser/test_rejected_dependency_ui.py::test_a_function_id_cannot_imply_an_unrelated_guard tests/browser/test_recovery.py::test_no_packet_keeps_an_independent_evidence_scope tests/browser/test_row_issue_evidence_ui.py::test_uncovered_requirement_keeps_the_order_link_outside_its_function tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'W49 through W51 current application checks completed'
+```
+
+Both groups passed, 91 in 29.52 s and 45 in 303.47 s.
+Ruff checked the repository, 308 files passed formatting and
+M1 and M2 reproduced. The working diff passed whitespace checks.
+Next, request independent review of W49–51, complete the M0
+repairs and repeat the pre-integration review.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

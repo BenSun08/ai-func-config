@@ -272,7 +272,12 @@ columns independently of the title. Apply the same principle to a
 scope caption that extends beyond the headers. Inspect its merged
 members on that row only. A problem there affects the fields under
 that caption. Include a row created by an inert link and bound the
-number of resulting field positions across the workbook.
+number of resulting field positions across the workbook. A merged
+caption may start before its first field. An empty position below
+the start of the caption adds no field by itself. Reject an orphan
+scope or an unknown field. Count link work using the original
+range. Preserve the original cell and formula cache independently
+of any text the viewer supplies for a link.
 
 ### 6.2 Pin-definition source
 

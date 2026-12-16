@@ -500,6 +500,12 @@ headers and preserve the other group's interpretation. Verify the
 exact follower and header when a column is also hidden. Cover links
 on otherwise empty v1 and v2 rows, the work limit, real worker
 completion, refusal of first signatures and earlier signed copies.
+For EG-06 W49–51 put the headers in B3:H3 and the scope in A2:H2.
+Check a marked A4, an actual extra value, an orphan scope and an
+obscured A2. Reopen an earlier draft after explicit replacement.
+Verify a single redirected link without scanning the intervening
+rectangle. Keep the original range limit. Test the XFD column
+boundary on both merge and link references.
 Check the fixed-pool prerequisite separately (EG-01 Q01, T09/T15).
 Replay a pending negative opposed by a required participant under
 both native profiles. Require zero visits and retain the control
