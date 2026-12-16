@@ -1199,6 +1199,12 @@ control expects a separate `COVERAGE_REPLAY_MISMATCH` report.
 That discrepancy prevents the final independent search. An
 otherwise valid report's sole verification timeout stays on
 the original. All earlier blockers must survive the control.
+For an exhausted selection, preserve its blocking issue ID, scope
+and empty references. The planner records
+`The search limit was reached. Preference optimality is unproven.`
+and the validator records `Exhausted selection budget.` for that ID.
+The planner checks its deadline before the root visit. Zero visits
+are possible at that point. Count the result and fail the gate.
 
 Measured input, application, process and interpretation intervals are
 positive integer nanoseconds. The input, application and both sequential

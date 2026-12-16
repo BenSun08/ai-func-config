@@ -573,6 +573,13 @@ the challenge ran there. Retain any limit from the planner in
 both reports. Apply size limits to the command's first read of
 the policy decision and to advice baseline readback as well.
 
+A selection timeout can occur before the first visit or immediately
+after a feasible leaf. Keep the order in the denominator in both
+cases. Check the planner and validator's respective fixed messages
+for the same selection issue. Verify all other issue fields exactly.
+Report `search_exhausted` even with a complete candidate inventory
+and a feasible witness. An exhausted search fails the resource gate.
+
 The optional advice arm uses a separate `attempt.jsonl`. It registers
 the deterministic input digests, software fingerprint and ordered names
 for both splits. Each response or error updates the compressed observations

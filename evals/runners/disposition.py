@@ -145,11 +145,23 @@ def verify_disposition(receipt):
     )
     raw = _source_rejections(order)
     retrieval = _retrieval_rejections(receipt)
+    search = plan["search"]
+    timeout = _identifier("SEARCH_LIMIT_REACHED", snapshot, "selection", [])
     prior = {}
     for layer in (order, prep, plan, report):
         issues = _indexed(layer["issues"], "issue_id")
         for ref, old in prior.items():
-            equal(issues.get(ref), old, "Source blocker lost or changed")
+            expected = old
+            if layer is report and ref == timeout and search["budget_exhausted"]:
+                # The validator emits its own finding under the same selection ID.
+                # All other fields must match, including the empty evidence list.
+                equal(
+                    old["message"],
+                    "The search limit was reached. Preference optimality is unproven.",
+                    "Unexpected selection timeout",
+                )
+                expected = dict(old, message="Exhausted selection budget.")
+            equal(issues.get(ref), expected, "Source blocker lost or changed")
         for ref, i in issues.items():
             refs = sorted(set(i["evidence_ids"]))
             equal(
@@ -207,7 +219,6 @@ def verify_disposition(receipt):
         not (blocked or receipt["missing"]),
         "Unsupported preparation status",
     )
-    search = plan["search"]
     if blocked:
         equal(
             [search["nodes_visited"], search["budget_exhausted"], search["complete"]],
@@ -215,7 +226,15 @@ def verify_disposition(receipt):
             "Searched despite an unresolved prerequisite",
         )
     else:
-        require(search["nodes_visited"] > 0, "Search without an observed node")
+        # The deadline is checked before entering the root as well as after visiting it.
+        require(
+            search["nodes_visited"] > 0
+            or (
+                search["budget_exhausted"]
+                and any(finding["issue_id"] == timeout for finding in plan["issues"])
+            ),
+            "Search without an observed node",
+        )
 
 
 def verify_validation_issues(source):

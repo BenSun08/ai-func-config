@@ -133,3 +133,55 @@ order._Validation.candidates = omitted
     assert "validation issue" in ledger["orders"]["E01"]["errors"]["measurement"]["detail"]
     for name in ("E01.json", "summary.json", "summary.md"):
         assert not (target / name).exists()
+
+
+def test_failed_search_is_in_the_written_denominator(tmp_path, monkeypatch):
+    from evals.runners import acquire
+    from evals.runners.references import digest
+    from tests.acceptance.test_native_clauses import _inject
+
+    # Use the actual development acquisition, journal and controls for one order.
+    original = study.frozen
+
+    def one_order(split):
+        source = original(split)
+        return dict(source, orders={"complete": source["orders"]["complete"]})
+
+    monkeypatch.setattr(study, "frozen", one_order)
+    monkeypatch.setattr(
+        study,
+        "scoring_references",
+        lambda split: {"complete": scoring_references(split)["complete"]},
+    )
+
+    def run(folder, name, arm, **options):
+        if arm != "hybrid":
+            return capture(folder, name, arm, **options)
+        with monkeypatch.context() as fault:
+            _inject(
+                tmp_path,
+                fault,
+                """
+from busconfig.selection import planner
+ticks = iter([0.0, 0.01, 0.02, 0.03, 30.01])
+planner.monotonic = lambda: next(ticks)
+""",
+            )
+            options["dispatch_digest"] = digest(acquire.DISPATCH.read_bytes())
+            return capture(folder, name, arm, **options)
+
+    out = tmp_path / "development"
+    assert not study.execute("development", out, "d" * 40, runner=run)
+    saved = read_json(gzip.decompress((out / "complete.json.gz").read_bytes()))
+    assert len(saved) == 8 and saved["hybrid"]["usage"]["search_exhausted"]
+    ledger = read_json((out / "manifest.json").read_bytes())
+    assert not ledger["orders"]["complete"]["errors"] and ledger["gate"] is False
+    result = read_json((out / "complete.json").read_bytes())
+    assert not result["discovery"]["hybrid"]["correct"]
+    summary = read_json((out / "summary.json").read_bytes())
+    assert summary["gate"] is False and summary["orders"] == 1
+    grades = summary["discovery"]
+    assert grades["function"]["metrics"]["complete_order"] == [1, 1]
+    assert grades["hybrid"]["metrics"]["complete_order"] == [0, 1]
+    assert "search_exhausted" in grades["hybrid"]["resources"]["breaches"]["complete"]
+    assert "| hybrid | 0/1 |" in (out / "summary.md").read_text()

@@ -1547,3 +1547,18 @@ not exhibit the timeout. An isolated delay showed the problem.
 
 See the [local results](../progress.md#t152--account-for-independent-search-timeouts).
 Repeat independent review before registration.
+
+### T15.2 · Planner timeout at 28066b3
+
+The cumulative read-only review of `862dde0..28066b3` found
+IR10-01 and IR10-02 FIXED_AND_VERIFIED. The reviewer passed 23
+focused and 37 related checks and confirmed the first-read bound
+on six input types. The expanded advice baseline was accepted at
+64 MiB and rejected one byte over. Changes requested for IR11-01.
+
+| ID | Reproduction and consequence | Correction and regression |
+| --- | --- | --- |
+| IR11-01 P2 | `disposition.py:149–152,210–218` compared the original and verified selection timeout word for word. `planner.py:278–292,515–523` can stop before visiting the first node or after a feasible leaf. `validation/order.py:38–41,215–216` replaces that message. On a genuine 30.05 s delay the measured order and summaries were lost at `study.py:398–414`. | Accept only the two specified messages for an exhausted selection with matching identity and evidence. Test 0, 1 and 2 visits and preserve the timeout in the damaged control. Check both written summaries and reject changed evidence. |
+
+See [the local results](../progress.md#t152--count-planner-timeouts-in-the-denominator).
+Obtain independent acceptance before registration.

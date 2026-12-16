@@ -151,3 +151,60 @@ order.monotonic = lambda: next(ticks)
     _seal_report(gap)
     with pytest.raises(ValueError, match="Changed original issues"):
         inspect_audit(receipt)
+
+
+@pytest.mark.parametrize("within,visits", [(0, 0), (1, 1), (2, 1), (3, 2)])
+def test_planner_timeout_counts_as_a_failed_order(tmp_path, monkeypatch, within, visits):
+    from evals.runners.disposition import verify_disposition
+    from evals.runners.experiment_report import _resources
+    from evals.runners.observations import inspect_audit
+
+    folder = tmp_path / "native"
+    materialize("development", folder)
+    pins = inputs("development", folder, tmp_path, software("c" * 40))["complete"]
+    ref = scoring_references("development")["complete"]
+    # Expire before the first visit, around expansion or after the last leaf.
+    _inject(
+        tmp_path,
+        monkeypatch,
+        f"""
+from busconfig.selection import planner
+ticks = iter([0.0] + [0.01] * {within} + [30.01])
+planner.monotonic = lambda: next(ticks)
+""",
+    )
+    receipt = acquire.capture(folder, "complete", "function", limit=pins["k"])
+    plan = receipt["source"]["plan"]
+    report = receipt["source"]["report"]
+    assert receipt["usage"]["nodes"] == visits and receipt["usage"]["search_exhausted"]
+    assert not plan["search"]["complete"] and not report["approval_eligible"]
+    assert bool(plan["coverage_claims"]) is (visits == 2)
+    a, b = (
+        next(i for i in layer["issues"] if i["code"] == "SEARCH_LIMIT_REACHED")
+        for layer in (plan, report)
+    )
+    assert a["issue_id"] == b["issue_id"] and a["resolution_target"] == "selection"
+    assert a["message"] != b["message"]
+    grade = measure(pins, receipt, "audit", ref)
+    assert not grade["correct"]
+    audit = inspect_audit(receipt)[1]
+    assert not audit["validated"] and "SEARCH_LIMIT_REACHED" in audit["codes"]
+
+    cases = {"complete": {"resources": {"audit": receipt["usage"]}}}
+    assert "search_exhausted" in _resources(cases, "audit")["breaches"]["complete"]
+    if visits == 2:
+        assert "SEARCH_LIMIT_REACHED" in audit["coverage_removed"]["codes"]
+    # Check these mutations inside the issue comparison, after hash checks.
+    for issue in (a, b):
+        with monkeypatch.context() as bad:
+            bad.setitem(issue, "message", "Different limit")
+            with pytest.raises(ValueError, match="selection timeout|blocker lost"):
+                verify_disposition(receipt)
+    with monkeypatch.context() as bad:
+        bad.setitem(b, "evidence_ids", ["Unrelated"])
+        with pytest.raises(ValueError, match="blocker lost"):
+            verify_disposition(receipt)
+    if visits == 0:
+        plan["issues"].remove(a)
+        with pytest.raises(ValueError, match="search limit|observed node"):
+            verify_disposition(receipt)

@@ -771,6 +771,8 @@ refusal. Keep the original observations and fail measurement. Verify
 the separate coverage removal control and limit the first read of
 each study file before hashing. Check independent timeouts against the
 stages actually reached in ordinary and damaged observations.
+Verify that expiry before the first node and after a feasible leaf
+leaves the affected order in both summaries and fails the resource gate.
 Test the first archive build with internally
 consistent summaries of contradictory records. Interrupt deterministic
 and optional advice runs independently. Retain completed observations

@@ -23,7 +23,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR10-01–02 checked locally. Obtain independent approval, reconcile the application policies and recheck the integrated release before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | IR11-01 checked locally. Obtain independent approval, reconcile the application policies and recheck the integrated release before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -4087,6 +4087,89 @@ FIXED_AND_VERIFIED.
 Repeat independent acceptance before integrating the original-source
 policy changes and registering the candidate. Only development data
 and simulated file failures were used.
+
+### T15.2 · Count planner timeouts in the denominator
+
+2026-12-16. See [independent review at 28066b3](reviews/findings.md#t152--planner-timeout-at-28066b3).
+The reviewer delayed the last visit by 30.05 seconds on development
+order complete. The pipeline took 32.049 s, the process 36.062 s.
+It visited two nodes, checked 20 definitions, retained LEVEL-A.1
+and one coverage claim, with no inference. The report had the same
+selection timeout ID as the plan and a different message. The judge
+would not score it. Before the first visit the deadline can also
+expire with zero nodes.
+
+I replayed both sides of each visit in the development worker.
+Only the planner clock changed. The test requires an ineligible
+result, counted failed order and `search_exhausted` breach. When
+the witness has coverage, the independent removal control must
+retain the selection timeout. I also changed one message at a time,
+changed the report references and removed the zero-visit plan issue.
+
+```sh
+cd "$work/t15-ir11"
+export PYTHONPATH="$PWD/src:$PWD"
+p="$repo/.venv/bin/python"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_validation_disposition.py -k 'planner_timeout_counts'
+```
+
+All four failed on the original in 39.82 s. After the correction
+all four passed in 29.61 s. The missing-issue control showed that
+the local check alone still accepted a zero-visit plan without
+its own timeout, even though the later inventory check would
+reject it. One failed and three passed in 34.92 s. Checking for
+the plan's own issue passed all four in 34.14 s.
+
+```sh
+cd "$work/ir11-before"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_result_publication.py -k failed_search_is_in_the_written_denominator
+cd "$work/t15-ir11"
+export PYTHONPATH="$PWD/src:$PWD"
+$p -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_result_publication.py -k failed_search_is_in_the_written_denominator
+```
+
+I first narrowed just the references in the test harness, which
+failed during input binding. Restricting both the in-memory
+development inventory and references to complete reached all eight
+arms. The original evaluator failed in 53.10 s with `Source blocker
+lost or changed`. The new one passed in 43.66 s. A timeout only on
+hybrid yielded 0/1 against the function result of 1/1, including
+the case file, both summaries and an unsuccessful gate.
+
+```sh
+cd "$evaluation"
+unset PYTHONPATH
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_validation_disposition.py -q --tb=short
+uv run --offline --frozen pytest tests/acceptance/test_experiment_size.py \
+  tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_advisory_status.py \
+  tests/acceptance/test_advisory_journal.py \
+  tests/acceptance/test_evaluation_capture.py \
+  tests/acceptance/test_capture_origin.py \
+  tests/acceptance/test_knowledge_ablations.py \
+  tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_search_evidence.py -q --tb=short
+uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_validation_disposition.py -q --tb=short
+```
+
+The linked tree matched the tested files. Lint, formatting on
+274 files and the whitespace check passed. All 11 disposition
+cases passed in 102.90 s and the related 365 passed in 523.69 s.
+The recorded examples, scores, model captures and offline controls
+reproduced. After adding the written denominator check I repeated
+both test modules on the final files. All 20 passed in 209.55 s.
+IR11-01 is locally FIXED_AND_VERIFIED.
+
+Repeat independent acceptance. Preserve the original release
+population and registration order. No model or evaluation of
+the validation or held-out population was used for these checks.
 
 ## Historical record through T07 implementation
 

@@ -23,6 +23,16 @@ Keep the planner verdict, the actual independent timeout and the
 resulting loss of eligibility in the ordinary observation.
 A different result on the paired audit still fails comparability.
 
+## T15.2 · Count failed planning attempts — 2026-12-16
+
+A recorded planner timeout is an outcome, even when the clock
+expired before the first visit. The independent validator uses
+a different fixed message for that same problem. Require the
+canonical selection target, ID, evidence and message at each
+stage. Preserve any visited prefix and witness. A selected
+revision is still ineligible when the budget ran out. Record
+the affected order, count the resource breach and fail the gate.
+
 ## T15.2 · Column identity and durable grades — 2026-12-16
 
 Two columns can have identical scope text and different locations.
