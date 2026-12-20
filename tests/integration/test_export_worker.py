@@ -23,7 +23,7 @@ def job_for(site, info, *, kind="DRAFT", scope="CURRENT", key="file"):
 def expire(db, attempt):
     with db.connect() as c:
         count = c.execute(
-            """UPDATE export_job SET lease_until=clock_timestamp()-interval '1 second'
+            """UPDATE export_job SET lease_until=timestamptz 'epoch'
                 WHERE id=%s AND lease_token=%s""",
             (attempt.export_id, attempt.token),
         ).rowcount

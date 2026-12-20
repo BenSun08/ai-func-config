@@ -69,12 +69,14 @@ def test_crash_after_stage_commit_does_not_duplicate_effect(db, work):
 
 
 def expire(db, attempt):
+    # A one-second offset can become a future lease after VM clock synchronization.
     with db.connect() as connection:
-        connection.execute(
-            """UPDATE workflow_run SET lease_until=clock_timestamp()-interval '1 second'
+        changed = connection.execute(
+            """UPDATE workflow_run SET lease_until=timestamptz 'epoch'
                         WHERE id=%s AND lease_token=%s""",
             (attempt.run_id, attempt.token),
-        )
+        ).rowcount
+        assert changed == 1
 
 
 def test_lease_recovery_ignores_old_attempt(db, work):
@@ -201,7 +203,7 @@ def test_expired_final_attempt_rolls_back_decision(db, work, monkeypatch):
     def interrupt(connection, *args):
         original(connection, *args)
         connection.execute(
-            """UPDATE workflow_run SET lease_until=clock_timestamp()-interval '1 second'
+            """UPDATE workflow_run SET lease_until=timestamptz 'epoch'
                            WHERE id=%s""",
             (attempt.run_id,),
         )

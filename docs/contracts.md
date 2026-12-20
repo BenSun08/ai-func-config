@@ -1817,6 +1817,34 @@ versioned file. Existing development and disposable test environments
 continue to use their own configuration. The release profile does
 not inherit these connection strings.
 
+### Read-only diagnostic report
+
+Run `python -m busconfig.operations.monitor`, optionally with
+`--run-id RUN-<32 lowercase hex characters>`, in the same environment
+as the worker. Use stdout as JSON. Exit 0 means the report was read.
+Exits 2, 3 and 4 indicate invalid arguments, unavailable diagnostics
+and an unknown run respectively.
+
+`workflow` and `exports` give queue counts in one read-only
+repeatable-read snapshot. Expired leases are included in running
+jobs. Queue depth adds expired leases to queued jobs.
+Workflow retries count attempts after the first for each
+stage. See `recent_runs` and `recent_exports` for up to 20 jobs each.
+`checks` covers the prepared candidates of completed runs including
+excluded candidates. Unknown and conflicting counts may overlap.
+With a run ID, `run` includes the stage attempts, their hashes,
+the original verdict and up to 100 checks with a truncation flag.
+Compare stable hashes to correlate private order, function and
+configuration labels. The working scope can change after review.
+Keep these reports private. Preserve original attempt timestamps.
+A negative wall-clock interval has null elapsed milliseconds.
+
+`model` is sampled after closing the database snapshot. HTTP mode
+allows at most two seconds for the served-name check. A verified
+identity does not establish inference availability. Disabled mode
+does not open a connection. Use the health endpoints for regular
+polling. Historical aggregation here scales with stored evidence.
+
 ## T15 · Offline evaluation
 
 The independent [protocol](evaluation-protocol.md) and frozen inventories

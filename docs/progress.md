@@ -32,6 +32,149 @@ each evidence commit. Local integration is distinct from remote CI or release.
 
 ## Current execution
 
+### T16.1 · Read-only diagnostics
+
+2026-12-20 UTC. Based on `9343a1ef4a9c270c574e58e243d1bbf1a145e745`.
+I read the complete three-file patch from the telemetry worktree.
+The operator uses a read-only repeatable-read snapshot. Checks count
+the prepared assessments once, including rejected candidates.
+Unknown and conflicting operands can overlap. Recent jobs are capped
+at 20 per queue and the selected run shows at most 100 check details.
+Unknown status strings are not copied. Sensitive user labels are
+represented by stable hashes. The two-second model check sends at
+most a GET for the served name after the same exact loopback
+validation as the adapter. This shows identity, not inference.
+The historical check scan grows with evidence volume. Keep it out
+of liveness and readiness. The export queue exposes retries and
+current expired leases, not a history of late client replies.
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 bash "$work/t16-private-pytest.sh" -q --tb=short -p no:cacheprovider \
+  tests/unit/test_release_monitor_codes.py tests/integration/test_release_monitor.py
+.venv/bin/python -B -m busconfig.operations.monitor --invalid
+.venv/bin/python -B -m pytest -q --tb=short -p no:cacheprovider \
+  tests/unit/test_settings.py tests/integration/test_model_adapter.py::test_only_explicit_loopback_root_can_receive_data \
+  tests/integration/test_model_adapter.py::test_endpoint_drift_prevents_inference \
+  tests/unit/test_model_contracts.py::test_disabled_mode_never_contacts_a_provider
+```
+
+The wrapper supplies only the private test connection to pytest.
+The implementer observed four integration and 11 unit failures
+before the module existed. All 15 then passed. Four long lines
+failed the first lint check. Additional tests included two failures
+for scope and truncation. The final 16 checks passed in 28.58 s
+and 36 related checks passed in 14.83 s. A malformed CLI returned
+2 with INVALID_ARGUMENTS. Ruff and the Git whitespace check passed.
+
+I compared the original file digests before and after copying the
+three files to `codex/t16-release-readiness`. Ran the following with
+the private test database and a fresh schema per database test.
+
+```sh
+uv run --offline --frozen ruff check --no-cache src/busconfig/operations/monitor.py tests/unit/test_release_monitor_codes.py tests/integration/test_release_monitor.py
+uv run --offline --frozen ruff format --check --no-cache src/busconfig/operations/monitor.py tests/unit/test_release_monitor_codes.py tests/integration/test_release_monitor.py
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_monitor_codes.py \
+  tests/integration/test_release_monitor.py --junitxml=$work/zmon-focus.xml || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_settings.py \
+  tests/unit/test_release_settings.py \
+  tests/integration/test_workflow_api.py \
+  tests/integration/test_worker_advice.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_model_adapter.py --junitxml=$work/zmon-reg.xml || exit $?
+git diff --check
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q -x --tb=short tests/integration/test_workflow_api.py::test_expired_final_attempt_rolls_back_decision tests/integration/test_workflow_api.py::test_exhausted_attempts_fail_durably tests/integration/test_workflow_api.py::test_corrupt_input_is_not_processed --junitxml=$work/zmon-queue.xml
+```
+
+Both lint checks passed. All 16 focused checks passed in 23.48 s.
+The regression failed on test_exhausted_attempts_fail_durably
+with 127 passes in 233.67 s. Claim returned no work, but the third
+attempt remained RUNNING. The adjacent three passed by themselves
+in 9.93 s. This was insufficient to close the failure.
+
+In the dedicated VM, `journalctl -o json` showed recurring clock
+adjustments during that interval. I sampled both clocks at 20 ms
+intervals for 1,250 samples. Wall time stepped backwards by 2.296,
+2.281 and 2.348 seconds. I reproduced the failure condition against
+PostgreSQL using this probe. A simulated expired lease became a
+future lease twice in 328 comparisons, by 1.236 s and 1.280 s.
+The epoch remained past in all 328 samples. The probe is a
+one-time diagnosis, not a requirement for stable hosts.
+
+```sh
+uv run --offline --frozen python -B - <<'PROBE'
+from tests.postgres import isolated_schema
+import time
+with isolated_schema(apply=False) as db:
+    with db.connect() as c:
+        backsteps=[]
+        limit=time.monotonic()+27
+        samples=0
+        while time.monotonic()<limit:
+            old=c.execute("SELECT clock_timestamp()-interval '1 second' as expiry").fetchone()["expiry"]
+            time.sleep(.07)
+            state=c.execute("SELECT clock_timestamp() as sample, %s <= clock_timestamp() as eligible, timestamptz 'epoch' <= clock_timestamp() as expired",(old,)).fetchone()
+            assert state["expired"]
+            if not state["eligible"]:backsteps.append(round((old-state["sample"]).total_seconds(),3))
+            samples+=1
+        print("lease comparison samples",samples,"one second became future by", backsteps)
+        assert backsteps
+PROBE
+```
+
+Clock-01 · FIXED_AND_VERIFIED in test fixtures. Set the simulated
+lease in workflow, export and monitoring tests to the epoch. Check
+one affected row in the workflow fixture. Keep the actual worker
+deadline and database clock comparison unchanged. The new three
+checks passed in 10.24 s. The next 16 reported 15 passes and one
+failure in 24.68 s. The monitor correctly reported null for an
+interval with an end before its start. Its assertion expected a
+number in all cases. Assert both original timestamps and the exact
+interval or null for every attempt. Also inject two known readings
+into the diagnostic view only and check both directions.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen ruff check --no-cache tests/integration/test_workflow_api.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_release_monitor.py
+uv run --offline --frozen ruff format --check --no-cache tests/integration/test_workflow_api.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_release_monitor.py
+uv run --offline --frozen pytest -q -x --tb=short tests/integration/test_workflow_api.py::test_expired_final_attempt_rolls_back_decision tests/integration/test_workflow_api.py::test_exhausted_attempts_fail_durably tests/integration/test_workflow_api.py::test_corrupt_input_is_not_processed --junitxml=$work/zmon-requeue.xml || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_monitor_codes.py \
+  tests/integration/test_release_monitor.py --junitxml=$work/zmon-refocus.xml || exit $?
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen ruff check --no-cache tests/integration/test_workflow_api.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_release_monitor.py
+uv run --offline --frozen ruff format --check --no-cache tests/integration/test_workflow_api.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_release_monitor.py
+uv run --offline --frozen pytest -q -x --tb=short tests/integration/test_workflow_api.py::test_expired_final_attempt_rolls_back_decision tests/integration/test_workflow_api.py::test_exhausted_attempts_fail_durably tests/integration/test_workflow_api.py::test_corrupt_input_is_not_processed --junitxml=$work/zmon-okqueue.xml || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_monitor_codes.py \
+  tests/integration/test_release_monitor.py --junitxml=$work/zmon-okfocus.xml || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_settings.py \
+  tests/unit/test_release_settings.py \
+  tests/integration/test_workflow_api.py \
+  tests/integration/test_workflow_consistency.py \
+  tests/integration/test_worker_advice.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_model_adapter.py --junitxml=$work/zmon-okreg.xml || exit $?
+git diff --check
+```
+
+After the correction, the three queue checks passed in 10.03 s.
+All 16 diagnostics passed in 25.79 s. The regression including
+workflow consistency passed 148 in 333.29 s with no skips or errors.
+Ruff and Git whitespace passed. Next integrate the smoke procedure
+on the same branch. Independent review will use the whole feature.
+
 ### T16.1 · Build the isolated operations package
 
 2026-12-20 UTC. Start from verified main
