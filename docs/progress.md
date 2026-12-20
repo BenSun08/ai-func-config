@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W64 confirmed. Review W65 and the combined repair. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R11–13 confirmed. Review R14–16, then the combined repair. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W65 confirmed. Recover first-band formula evidence at W66. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R14–16 confirmed. Review R17–18 and the combined repair. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -8347,6 +8347,94 @@ Ruff, format, diff and artifact checks passed. Next recheck
 W65 independently, address the M0 reviewer’s decimal and
 quoted field examples and verify the combined repair. No
 registration, validation or held-out acquisition in this step.
+
+### M0-02R17–18 · Keep readings and check complete quoted keys
+
+2026-12-20. In a private archive of 2e9d68e I reproduced
+[the two findings](reviews/findings.md#m0--decimal-readings-and-whole-keys-at-2e9d68e)
+from m0_interval_check. I reran the same focused selector
+after each addition to the native tests.
+
+```sh
+set -eo pipefail
+cd $work/m0-decimal-readings
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import synthetic.inputs;assert Path(synthetic.inputs.__file__).resolve().is_relative_to(Path.cwd())'
+
+export PYTHONPATH="$PWD/scratch:$PYTHONPATH"
+"$p" -BPu scratch/public_decimal.py
+"$p" -BPu scratch/combined.py
+"$p" -BPu scratch/qualified_json.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'engineering_units_survive or explicit_annotation'
+```
+
+The decimal controls gave two failures and 84 passes in
+23.89 s. Bracketed readings and quoted keys gave ten failures
+and 84 passes in 21.12 s. JSON keys with escaped quotes raised
+the total to 13 failures and 85 passes in 17.29 s. Both
+loading and native rendering admitted reserved fields.
+
+The initial correction passed 98 in 19.82 s. An adjacent
+check found curly quotes and prose before a compact reading
+still needed coverage (four failed and 97 passed in 20.31 s).
+I recognized the matching quotation marks, retained path
+prefixes and checked the decimal at the end of the sentence.
+
+```sh
+"$p" -B -m ruff format --no-cache synthetic/inputs.py
+"$p" -B -m ruff check --no-cache synthetic/inputs.py \
+  tests/acceptance/test_anchor_integrity.py
+"$p" -BPu scratch/unique_matrix.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'engineering_units_survive or explicit_annotation'
+mkdir scratch/final
+for f in public_decimal combined qualified_json interval_cases;do
+ sed "s@'scratch/@'scratch/final/@g" scratch/"$f".py >scratch/final/"$f".py
+ "$p" -BPu scratch/final/"$f".py | tee scratch/final/"$f".log
+ if grep -q MISMATCH scratch/final/"$f".log;then exit 5;fi
+done
+"$p" -BPu scratch/boundary_matrix.py
+```
+
+The revised selector passed 101 in 22.37 s. All 15,092 key,
+5,145 whitespace and 432 measurement combinations matched.
+The public probes reloaded the original text from the native
+files for ordinary readings, rejected the marked keys at both
+entry points and found no new output on rejection. I repeated
+the R14–16 product check in the same Python process invocation
+format as before. It blocked all 13,464 qualified paths and
+kept all 993 ordinary inputs.
+
+I compared both changed files byte for byte in the linked
+tree at a1e149e and ran with a disposable PostgreSQL schema.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_identity_contracts.py \
+  tests/unit/test_settings.py \
+  tests/unit/test_selection_contracts.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_review_demo.py \
+  tests/integration/test_knowledge_release.py::test_render_then_compile_and_replay_in_fresh_directory tests/integration/test_native_profiles.py::test_rendered_profile_bundle_is_repeatable_and_can_be_loaded tests/integration/test_native_precision.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved || exit $?
+test ! -e $work/mr9-linked-anchors
+uv run --offline --frozen python -m synthetic.renderers.fixtures --suite anchors --output $work/mr9-linked-anchors
+diff -qr tests/fixtures/anchors $work/mr9-linked-anchors
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'M0-02R17 integrated source recheck complete'
+```
+
+The 329 anchor tests passed in 64.29 s, then 198 related
+checks passed in 42.18 s including both PostgreSQL cases.
+All 29 files were identical. Ruff, format, diff and the
+offline artifact checks passed. Next independently review
+R17–18, repair the first scope and field header evidence
+and review the combined changes before integration. No
+registration or validation or test acquisition took place.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

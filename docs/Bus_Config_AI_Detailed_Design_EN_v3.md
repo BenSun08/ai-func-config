@@ -1230,7 +1230,10 @@ interpreting delimiters, including a half-open time interval.
 Apply the same check to assignments within brackets. Preserve
 horizontal spacing within standalone measurement labels.
 A spaced dot between an indexed field and its member is still
-part of the path. A standalone expectation may use a temperature
+part of the path. Inspect a complete quoted key as a label,
+including escaped subscripts in a JSON string. A decimal or
+bracketed reading can precede a new measurement sentence.
+A standalone expectation may use a temperature
 symbol or a signed superscript power. A unit on a qualified
 field cannot exempt the field from inspection. Preserve the
 original spelling. Validate the worksheet scope band separately

@@ -5,6 +5,42 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## M0 · Decimal readings and whole keys at 2e9d68e
+
+**CHANGES_REQUESTED** by independent `m0_interval_check`
+on e3d2c17..2e9d68e. T01 had no new blocking finding. The
+original R14–16 probes passed. The following cases still
+blocked acceptance of T02.
+
+**M0-02R17 (P2)**. At `synthetic/inputs.py:167–197,217–221`
+the decimal in `Measured (V): 3.5. Expected (V): 3.5.`
+resembled a field path. A square-bracketed reading also caused
+a false refusal. Both entry points refused the M31-r1 note.
+At e3d2c17 the exact text survived at E01 logic!B4.
+The reviewer counted 192 refusals among 432 positive cases.
+Test signed, compact and bracketed readings alongside qualified
+numeric field paths.
+
+**M0-02R18 (P2)**. At lines 97–102, 178–179, 217–229 and
+249–258 a quote or opening brace before a path resembled prose.
+A spaced dot in `{"CorrectAnswer[0] . value": "LEVEL-A.1"}`
+hid the field. Both loading and rendering admitted the label.
+Escaped subscripts in JSON also reached the workbook. Check
+the whole key, including its decoded string quotes. The reviewer's
+15,092 combinations had 1,400 errors. The 7,392 unquoted
+controls and 5,145 horizontal spacing checks passed.
+
+In an isolated copy the reviewer used `python -B -m pytest -p
+no:cacheprovider --tb=short -q` on test_anchor_integrity
+(309 passed in 83.90 s) and related tests (196 passed in
+59.03 s, two PostgreSQL cases excluded). The fixtures command
+and `diff -qr` matched all 29 files. The review checked 54
+source locations, 13 revision headings, both M38 submissions,
+M42 history, 63 rejected retries, long paths and the earlier
+interval controls. Ruff, format and diff passed. The reviewer
+did not run Office, a database, a model or split evaluation.
+See [the reproductions and repair](../progress.md#m0-02r1718--keep-readings-and-check-complete-quoted-keys).
+
 ## EG-06 · Structural formula ownership at e3d2c17
 
 **CHANGES_REQUESTED** by independent `eg06_formula_check`

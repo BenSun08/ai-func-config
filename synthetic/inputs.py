@@ -1,6 +1,7 @@
 """Read one order and its catalog from the authored input-only fixture directory."""
 
 import hashlib
+import json
 import re
 from copy import deepcopy
 from pathlib import Path
@@ -93,18 +94,24 @@ _FIELD_PART = re.compile(r"[^\r\n./\\|—\[\]()]+")
 # Quoted members may contain their own brackets and assignment marks.
 # Match the same whole qualifier when locating an assignment and when
 # walking the adjacent field. A quote escape consumes one more character.
-_QUOTED = r"""(?:"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')"""
+_QUOTED = (
+    r"""(?:"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*'"""
+    r"|“[^“”\r\n]*”|‘[^‘’\r\n]*’)"
+)
 _GAP = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]*"
 _QUOTED_MEMBER = re.compile(rf"\[{_GAP}{_QUOTED}{_GAP}\]|\({_GAP}{_QUOTED}{_GAP}\)")
 _QUALIFIER = r"\[[^\[\]\r\n]*\]|\([^()\r\n]*\)"
-_ASSIGNMENT_PART = re.compile(rf"{_QUALIFIER}|[\[(.,;，；|—\r\n]")
+_ASSIGNMENT_PART = re.compile(rf"{_QUALIFIER}|[\[({{.,;，；|—\r\n]")
 _MARKER = r"[:：=]"
+_QUOTED_KEY = re.compile(rf"(?<!\\)({_QUOTED}){_GAP}{_MARKER}")
+_AFTER_UNIT = re.compile(rf"{_GAP}{_MARKER}")
 _ASSIGNMENT_TOKEN = re.compile(rf"{_QUALIFIER}|{_MARKER}")
 # Recognize a unit shape, not an order ID (M31-r1) or a numbered subscript.
 _POWER = r"(?:\^[+−-]?\d+|[⁺⁻][⁰¹²³⁴⁵⁶⁷⁸⁹]+)"
 _UNIT_ATOM = rf"(?:[^\W\d_]|[°℃℉%‰‱])+(?:{_POWER})?"
 _UNIT = rf"\({_GAP}{_UNIT_ATOM}(?:{_GAP}[/·⋅×*]{_GAP}{_UNIT_ATOM})*{_GAP}\)"
 _UNIT_SUFFIX = re.compile(_UNIT)
+_DECIMAL_READING = re.compile(rf"(?:^|\s)[+−-]?\d*\.\d+(?:[Ee][+−-]?\d+)?(?:{_UNIT_ATOM})?\Z")
 # Permit a reading or descriptive text after the unit. A following path
 # separator, with or without intervening spaces, still qualifies the field.
 _EXPECTATION = re.compile(
@@ -148,7 +155,18 @@ def _check_label(name: str, *, mapping_key: bool = False, qualified: bool = Fals
         # The exception belongs to a complete, standalone measurement.
         # An indexed member keeps its context even after removing the brackets.
         line_start = not part.start() or name[part.start() - 1] in "\r\n"
-        standalone = not qualified and line_start and _EXPECTATION.match(name, part.start())
+        unit = _EXPECTATION.match(name, part.start())
+        # In a title, the assignment scan also checks the next sentence.
+        # A complete quoted key is always a single label.
+        next_reading = (
+            unit
+            and not mapping_key
+            and part.start()
+            and name[part.start() - 1] == "."
+            and part[0][0].isspace()
+            and _AFTER_UNIT.match(name, unit.end())
+        )
+        standalone = not qualified and unit and (line_start or next_reading)
         if _reference_name(*_spellings(part[0]), allow_expected=bool(standalone)):
             raise ValueError(f"evaluation field in input: {name}")
 
@@ -168,6 +186,15 @@ def _ends_sentence(parts: list[str], *, measurement: bool) -> bool:
     # A spaced dot can follow a field (input[0]. value) or prose
     # (Print input[0]. Voltage: ...). Look back over adjacent subscripts
     # and numeric suffixes such as the 6 in "See LOAM/J3.6. Expected: ...".
+    # A complete decimal reading has one internal dot and no path prefix.
+    if (
+        measurement
+        and len(parts) >= 3
+        and parts[-2] == "."
+        and (len(parts) == 3 or len(parts[-3].split()) > 1)
+        and _DECIMAL_READING.search("".join(parts[-3:]))
+    ):
+        return True
     index = len(parts) - 1
     while index >= 2:
         separator, member = parts[index - 1], parts[index]
@@ -177,13 +204,13 @@ def _ends_sentence(parts: list[str], *, measurement: bool) -> bool:
         index -= 2
     if re.fullmatch(r"[\w-]*", parts[index].strip()) is None:
         return True
-    # A complete parenthesized reading can precede a new measurement.
+    # A complete bracketed reading can precede a new measurement.
     # An actual field before a qualifier still belongs to the path.
     if (
         measurement
         and not parts[index].strip()
         and index + 2 < len(parts)
-        and parts[index + 1].startswith("(")
+        and parts[index + 1].startswith(("(", "["))
         and re.search(_MARKER, parts[index + 1])
     ):
         return True
@@ -240,6 +267,18 @@ def _member_layout(match: re.Match[str]) -> str:
 def _check_text(text: str) -> None:
     if _EVALUATOR_PATH.search(text):
         raise ValueError("evaluation path in fixture content")
+    # Check the whole key before a dot and a space can look like a
+    # sentence break. Decode only a single quoted JSON string, never a
+    # document or expression. Preserve ordinary non-JSON quotes as text.
+    for key in _QUOTED_KEY.finditer(text):
+        quoted = key[1]
+        name = quoted[1:-1]
+        if quoted.startswith('"'):
+            try:
+                name = json.loads(quoted)
+            except json.JSONDecodeError:
+                pass
+        _check_label(name, mapping_key=True)
     # An inner assignment has the same grammar as the outer one.
     # Scan each disjoint qualifier body with its own assignment boundary.
     # Only a whole quoted member can contain brackets of the same kind.

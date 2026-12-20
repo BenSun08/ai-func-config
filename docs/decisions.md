@@ -1,5 +1,21 @@
 # Implementation decisions
 
+## Earlier gate audit · Quoted fields and measured decimals — 2026-12-20
+
+M0-02R17–18. Apply the existing key rules to an entire quoted
+field before interpreting periods as sentence endings. Decode
+a well-formed double-quoted JSON string for this comparison only.
+Keep literal content on invalid JSON and for other paired quotes.
+Do not evaluate expressions or construct objects from the text.
+
+Recognize a decimal reading, with optional sign, exponent and
+unit, before a sentence beginning with an engineering expectation.
+Treat a complete reading in square brackets like one in parentheses.
+An explicit title assignment gets the same sentence check. An
+indexed or dotted field still needs its full path inspected.
+Preserve the original text and leave ambiguous prose for author
+review. No fixture, gold, partition or runtime data changed.
+
 ## Earlier gate audit · Structural range ownership — 2026-12-20
 
 EG-06 W65. Separate the map of owned cells from the details

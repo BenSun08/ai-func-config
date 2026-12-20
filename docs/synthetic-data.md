@@ -79,6 +79,12 @@ For example `input [ 0 ] . Expected (℃)` still names a field.
 Spaces in a standalone measurement can include nonbreaking
 spaces. An interval in a quoted subscript such as
 `channel["[09:00,10:00)"]` stays intact inside parentheses.
+Treat a complete quoted key before an assignment as a label.
+For example, `{"input['answer'] . value": "LEVEL-A.1"}`
+would still insert an answer field. Quoting a whole key or
+escaping its inner quotes does not make that field acceptable.
+A measurement can follow a decimal or bracketed reading, as
+in `Measured (V): 3.5. Expected (V): 3.5.`.
 Choose unambiguous wording in notes. The automated check
 does not interpret arbitrary prose or expressions.
 
