@@ -85,6 +85,11 @@ would still insert an answer field. Quoting a whole key or
 escaping its inner quotes does not make that field acceptable.
 A measurement can follow a decimal or bracketed reading, as
 in `Measured (V): 3.5. Expected (V): 3.5.`.
+For a JSON key, spacing and line endings before the colon
+do not change the name. The literal ℃ and its JSON escape
+in a quoted key have the same meaning. The native input keeps
+the exact characters supplied. A reading may consist of a
+bracketed range or several decimals separated by commas.
 Choose unambiguous wording in notes. The automated check
 does not interpret arbitrary prose or expressions.
 

@@ -635,6 +635,20 @@ def test_repinning_world_does_not_admit_answer_metadata(
         (json.dumps({"CorrectAnswer[0] . value": "LEVEL-A.1"}), "evaluation field"),
         (json.dumps({"input['answer'] . value": "LEVEL-A.1"}), "evaluation field"),
         ("“input[0] . Expected (V)” = LEVEL-A.1", "evaluation field"),
+        (
+            json.dumps({'input["answer"] . value': "LEVEL-A.1"}, separators=(",", "\n: ")),
+            "evaluation field",
+        ),
+        (
+            json.dumps({"CorrectAnswer[0] . value": "LEVEL-A.1"}, separators=(",", "\r\n: ")),
+            "evaluation field",
+        ),
+        (
+            json.dumps({"input[0] . Expected (℃)": "LEVEL-A.1"}, separators=(",", " \n: ")),
+            "evaluation field",
+        ),
+        ("input[3.5, 4.5] . Expected (V) = LEVEL-A.1", "evaluation field"),
+        ("input[3.5]. Expected (V) = LEVEL-A.1", "evaluation field"),
         ("‘input[0] . Expected (℃)’ = LEVEL-A.1", "evaluation field"),
         ("“input[‘answer’] . value” = LEVEL-A.1", "evaluation field"),
         (json.dumps({'input["answer"]["[09:00,10:00)"].value': "LEVEL-A.1"}), "evaluation field"),
@@ -796,6 +810,26 @@ def test_business_identifiers_and_prose_are_not_answer_labels(input_dir, world, 
     "title, header, note",
     [
         ("Expected (%): 30 %", "Expected (°C)", 'channel["09:00"] = 3 V. Expected (m/s): 3 m/s'),
+        (
+            "Measured (V): [3.5]. Expected (V): 3.5.",
+            "Measured (V): 3.5, 4.5. Expected (V): 3.5.",
+            "Measured (V): [3.5, 4.5]. Expected (V): 3.5.",
+        ),
+        (
+            "Current: -3.5mA, +4.5mA. Expected (mA): 0.",
+            "Measured (V): (3.5). Expected (V): 3.5.",
+            "Measured (V): 3.5, 4.5. Expected (V): 3.5.",
+        ),
+        (
+            json.dumps({"Expected (℃)": 3}),
+            json.dumps({"Expected (℃)": 3}, ensure_ascii=False),
+            json.dumps({"Expected (s⁻¹)": 3}),
+        ),
+        (
+            json.dumps({"Expected (s⁻¹)": 3}, separators=(",", "\n: ")),
+            json.dumps({"Expected (V)": 3}, separators=(",", " \n: ")),
+            json.dumps({"Expected (℃)": 3}, separators=(",", "\r\n: ")),
+        ),
         (
             "[Measured: 3 V]. Expected (℃): 20 ℃.",
             "[channel (09:00): 3 V]. Expected (V): 5 V.",

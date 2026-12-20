@@ -5,6 +5,42 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## M0 · Key boundaries and successive readings at 63415a7
+
+**CHANGES_REQUESTED** by independent `m0_decimal_check` on
+a1e149e..63415a7. T01 and M0-01, 03 and 04 retained approval.
+The reviewer repeated 74 public R17–18 cases (20 accepted
+and 54 refused), including a readback of the original text
+and unchanged files on rejected retries.
+
+**M0-02R19 (P2)**. At `synthetic/inputs.py:101–106,244–248,
+273–297` a line break between a JSON key and its colon hid a
+spaced path. Both entry points admitted a quoted answer
+index or CorrectAnswer[0] followed by a spaced dot and value.
+The text reached E01 logic!B4. Treat JSON whitespace
+consistently and test LF and CRLF as well as a single line.
+
+**M0-02R20 (P2)**. At lines 112–114, 249–257 and 273–297 a
+temperature or superscript power in an escaped JSON key
+failed after its decoded form had already passed. The same
+literal key passed in the source cell. Inspect the key once
+and retain the original spelling.
+
+**M0-02R21 (P2)**. At lines 185–224 and 244–248 a measured
+value of [3.5] or 3.5, 4.5 before another measurement failed
+as a note, a heading and a function name. Check both value
+shapes against numeric path members, including input[3.5].
+
+The reviewer ran `python -B -m pytest -p no:cacheprovider
+-q --tb=short` for 101 focused, 329 anchor and 196 related
+checks, excluding two PostgreSQL tests. The new adjacent.py
+had 17 differences across 37 cases including four observations
+on titles containing JSON. The review reopened 29 files, 54
+source cells, 13 headings and the M38 and M42 history. Nine
+timing samples reached 32,767 characters. Ruff, format and
+diff passed. No Office, model, database or business evaluation.
+See [the repair checks](../progress.md#m0-02r1921--inspect-each-quoted-key-once).
+
 ## EG-06 · Evidence for first-table headings at a1e149e
 
 **CHANGES_REQUESTED** by independent `eg06_structural_check`

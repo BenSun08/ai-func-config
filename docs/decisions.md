@@ -1,5 +1,22 @@
 # Implementation decisions
 
+## Earlier gate audit · Consistent field checks — 2026-12-20
+
+M0-02R19–21. Read whitespace before the assignment marker
+as part of the quoted key boundary. An ordinary title still
+has distinct lines. Check the decoded key and replace it
+with a neutral field for the rest of the inspection. This
+prevents treating an escaped unit as a second field path.
+The surrounding path is still checked. Use the same text
+inspection in notes, authored keys, headings and names.
+Retain the exact authored text for loading and rendering.
+
+A comma can separate two decimal readings, and a bracketed
+number can occupy the entire value. A new sentence may
+begin after either. Keep the numeric member of a named
+path with its parent field. No unit or expression evaluation
+is involved. No fixture or reference changed.
+
 ## Earlier gate audit · Evidence for formula headings — 2026-12-20
 
 EG-06 W66. Rejecting a field mapping prevented a claim but

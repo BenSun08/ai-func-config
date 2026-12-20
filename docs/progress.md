@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W65 confirmed. Review W66 and the combined repair. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R17–18 reproduced. Resolve R19–21 before integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W66 approved. Complete the combined repair review. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R17–18 confirmed. Review R19–21 and the integrated repair. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -8550,6 +8550,99 @@ diff and artifact checks passed. Next independently recheck
 W66, finish R19–21 and review the combined candidate before
 local integration. Formal registration and both reserved
 acquisitions remain pending.
+
+### M0-02R19–21 · Inspect each quoted key once
+
+2026-12-20. I repeated [the three findings](reviews/findings.md#m0--key-boundaries-and-successive-readings-at-63415a7)
+in an isolated copy of 63415a7 with the reviewer's probes.
+The 37 public cases had 17 differences. The enlarged
+repository selector failed seven and passed 103 in 34.66 s.
+
+```sh
+set -eo pipefail
+cd $work/m0-field-reading
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import synthetic.inputs;assert Path(synthetic.inputs.__file__).resolve().is_relative_to(Path.cwd())'
+
+export PYTHONPATH="$PWD/scratch:$PYTHONPATH"
+"$p" -B -m ruff format --no-cache tests/acceptance/test_anchor_integrity.py
+"$p" -BPu scratch/adjacent.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'engineering_units_survive or explicit_annotation'
+```
+
+I applied the same check to the decoded key in all entry
+points. Only the temporary inspection string changes. I
+preserved the enclosing path, identified complete bracketed
+readings and treated commas between readings as separators.
+
+```sh
+"$p" -B -m ruff format --no-cache synthetic/inputs.py
+"$p" -B -m ruff check --no-cache synthetic/inputs.py \
+  tests/acceptance/test_anchor_integrity.py
+"$p" -BPu scratch/unique_matrix.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'engineering_units_survive or explicit_annotation'
+sed "s@'scratch/adjacent'@'scratch/verified'@g" scratch/adjacent.py >scratch/fixed.py
+"$p" -BPu scratch/fixed.py | tee scratch/fixed.log
+if grep -q MISMATCH scratch/fixed.log;then exit 5;fi
+```
+
+The revised selector passed 110 in 32.05 s and all 37 probes
+agreed at both entry points. The earlier 15,092 field, 5,145
+spacing and 432 measurement checks still agreed. I also varied
+escaped and literal JSON names, key separators, surrounding
+assignments, field paths, signed ranges, notes and headings
+in an independent Python product check. The 3,648 field,
+864 measurement and 1,152 path outcomes all matched.
+
+```sh
+for f in public_decimal combined qualified_json interval_cases;do
+ "$p" -BPu scratch/"$f".py | tee scratch/"$f".log
+ if grep -q MISMATCH scratch/"$f".log;then exit 5;fi
+done
+"$p" -B -m synthetic.renderers.fixtures --suite anchors --output scratch/complete
+diff -qr tests/fixtures/anchors scratch/complete
+cp $work/reviews/m0_decimal_check/scratch/retries.py scratch/retries.py
+"$p" -BPu scratch/retries.py
+"$p" -BPu scratch/boundary_matrix.py
+```
+
+The four public probes again matched on all 74 cases. The
+29 native files matched and 54 refused retries left contents,
+modification times and file identities unchanged. The nine
+paired timing samples at 4,096, 16,384 and 32,767 characters
+had a maximum median of 155.28 ms. This is a local observation.
+The earlier checks for 13,464 reserved paths and 993 valid
+inputs again had zero discrepancies.
+
+With both files compared to the linked tree at 642b4a4 I ran
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_identity_contracts.py \
+  tests/unit/test_settings.py \
+  tests/unit/test_selection_contracts.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_review_demo.py \
+  tests/integration/test_knowledge_release.py::test_render_then_compile_and_replay_in_fresh_directory tests/integration/test_native_profiles.py::test_rendered_profile_bundle_is_repeatable_and_can_be_loaded tests/integration/test_native_precision.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved || exit $?
+test ! -e $work/mr10-linked-anchors
+uv run --offline --frozen python -m synthetic.renderers.fixtures --suite anchors --output $work/mr10-linked-anchors
+diff -qr tests/fixtures/anchors $work/mr10-linked-anchors
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'Measurement and key integrated source recheck complete'
+```
+
+The complete anchor checks passed 338 in 85.98 s. The
+related suite, including both database controls, passed
+198 in 66.92 s. The native files, offline artifact checks,
+Ruff, format and diff all passed. Next recheck R19–21 and
+the combined EG and M0 candidate independently. Registration,
+validation and held-out execution remain pending.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

@@ -1236,8 +1236,11 @@ Apply the same check to assignments within brackets. Preserve
 horizontal spacing within standalone measurement labels.
 A spaced dot between an indexed field and its member is still
 part of the path. Inspect a complete quoted key as a label,
-including escaped subscripts in a JSON string. A decimal or
-bracketed reading can precede a new measurement sentence.
+including escaped subscripts in a JSON string. Whitespace
+before the colon may span lines. Inspect each complete key
+once under its decoded spelling and retain the enclosing path.
+A list of decimals or a bracketed reading can precede a new
+measurement sentence.
 A standalone expectation may use a temperature
 symbol or a signed superscript power. A unit on a qualified
 field cannot exempt the field from inspection. Preserve the

@@ -465,6 +465,11 @@ For R17–18 keep a second measurement after a signed decimal,
 a compact unit and a bracketed reading. Try a reserved path as
 a complete quoted key, including JSON string escapes and spaces
 beside a dot. Reopen ordinary inputs and compare original text.
+For R19–21 vary the whitespace between a quoted key and
+its colon, including LF and CRLF. Compare literal and escaped
+temperature and power units. Reopen bracketed and repeated
+decimal readings in source cells and headings. Retain the
+checks on named fields with numeric subscripts.
 
 **Verification:** `uv run pytest tests/acceptance/test_anchor_integrity.py -q` and the fixture command. Expected: independent outcomes exist, the application bundle contains no answers, and native renderings match the authored values. **Evidence:** anchor review notes and fixture manifest.
 

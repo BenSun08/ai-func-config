@@ -103,7 +103,7 @@ _QUOTED_MEMBER = re.compile(rf"\[{_GAP}{_QUOTED}{_GAP}\]|\({_GAP}{_QUOTED}{_GAP}
 _QUALIFIER = r"\[[^\[\]\r\n]*\]|\([^()\r\n]*\)"
 _ASSIGNMENT_PART = re.compile(rf"{_QUALIFIER}|[\[({{.,;，；|—\r\n]")
 _MARKER = r"[:：=]"
-_QUOTED_KEY = re.compile(rf"(?<!\\)({_QUOTED}){_GAP}{_MARKER}")
+_QUOTED_KEY = re.compile(rf"(?<!\\)({_QUOTED})\s*(?={_MARKER})")
 _AFTER_UNIT = re.compile(rf"{_GAP}{_MARKER}")
 _ASSIGNMENT_TOKEN = re.compile(rf"{_QUALIFIER}|{_MARKER}")
 # Recognize a unit shape, not an order ID (M31-r1) or a numbered subscript.
@@ -191,7 +191,7 @@ def _ends_sentence(parts: list[str], *, measurement: bool) -> bool:
         measurement
         and len(parts) >= 3
         and parts[-2] == "."
-        and (len(parts) == 3 or len(parts[-3].split()) > 1)
+        and (len(parts) == 3 or parts[-4] in ",;，；|—\r\n" or len(parts[-3].split()) > 1)
         and _DECIMAL_READING.search("".join(parts[-3:]))
     ):
         return True
@@ -211,7 +211,10 @@ def _ends_sentence(parts: list[str], *, measurement: bool) -> bool:
         and not parts[index].strip()
         and index + 2 < len(parts)
         and parts[index + 1].startswith(("(", "["))
-        and re.search(_MARKER, parts[index + 1])
+        and (
+            re.search(_MARKER, parts[index + 1])
+            or re.match(r"\s*[+−-]?(?:\d|\.\d)", parts[index + 1][1:])
+        )
     ):
         return True
     # A short reply can end in "now. Expected (V): ...". An adjacent
@@ -264,21 +267,34 @@ def _member_layout(match: re.Match[str]) -> str:
     return member[0] + " " * (len(member) - 2) + member[-1]
 
 
-def _check_text(text: str) -> None:
+def _checked_key(match: re.Match[str]) -> str:
+    # Decode only the single string that names the field. Other quoting
+    # styles and non-JSON strings keep the literal text between quotes.
+    quoted = match[1]
+    name = quoted[1:-1]
+    if quoted.startswith('"'):
+        try:
+            name = json.loads(quoted)
+        except json.JSONDecodeError:
+            pass
+    if _EVALUATOR_PATH.search(name):
+        raise ValueError("evaluation path in fixture content")
+    start = match.start()
+    while start and match.string[start - 1].isspace():
+        start -= 1
+    qualified = start > 0 and match.string[start - 1] in "./\\|—"
+    _check_label(name, mapping_key=True, qualified=qualified)
+    # A checked key occupies one field in the surrounding path. Retain the
+    # assignment marker and its context, without rescanning JSON escapes.
+    return "field"
+
+
+def _check_text(text: str, *, mapping_key: bool = False, heading: bool = False) -> None:
     if _EVALUATOR_PATH.search(text):
         raise ValueError("evaluation path in fixture content")
-    # Check the whole key before a dot and a space can look like a
-    # sentence break. Decode only a single quoted JSON string, never a
-    # document or expression. Preserve ordinary non-JSON quotes as text.
-    for key in _QUOTED_KEY.finditer(text):
-        quoted = key[1]
-        name = quoted[1:-1]
-        if quoted.startswith('"'):
-            try:
-                name = json.loads(quoted)
-            except json.JSONDecodeError:
-                pass
-        _check_label(name, mapping_key=True)
+    text = _QUOTED_KEY.sub(_checked_key, text)
+    if mapping_key or heading:
+        _check_label(text, mapping_key=mapping_key)
     # An inner assignment has the same grammar as the outer one.
     # Scan each disjoint qualifier body with its own assignment boundary.
     # Only a whole quoted member can contain brackets of the same kind.
@@ -300,14 +316,14 @@ def _check_text(text: str) -> None:
 def _check_reference_fields(value):
     if isinstance(value, dict):
         for key, child in value.items():
-            _check_text(str(key))
-            _check_label(str(key), mapping_key=True)
+            _check_text(str(key), mapping_key=True)
             # These values join mapping keys in native table and library headings.
             if key in ("header", "name", "knowledge_id"):
                 if not isinstance(child, str):
                     raise ValueError(f"expected text for fixture {key}")
-                _check_label(child)
-            _check_reference_fields(child)
+                _check_text(child, heading=True)
+            else:
+                _check_reference_fields(child)
     elif isinstance(value, list):
         for child in value:
             _check_reference_fields(child)
