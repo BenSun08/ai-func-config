@@ -25,7 +25,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Captured 14 development orders. Run validation on the frozen build and limits. |
+| M4 | T15 evaluation after application and T02 | CHANGES_REQUESTED | First validation failed measurement. Preserve all nine records and review the evaluator before a new registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -13954,6 +13954,40 @@ six apparent planner successes, all six rejected by validation.
 The separate calculations agreed on all 57 metrics, 117 resource
 figures, 38 ablation metrics and 28 replays. Next use registration
 without changes for the nine validation orders.
+
+### T15.2 · First validation attempt failed measurement
+
+2026-12-20. On clean commit
+`d0c167e394da1deccc92cb8fd3430007c16ca6b4`, the Git history audit
+passed and the validation command exited 1. All 72 captures
+completed but the scorer could not establish a result. No
+summary or release decision was issued.
+
+```sh
+python3 -B "$work/audit-study-history-v2.py" b0c6d8ffc76fc1fafe23c27c4c3130c15c855c8a 8836ccb1abb7390532c8e0dfd9d9c6824b34f94f d0c167e394da1deccc92cb8fd3430007c16ca6b4
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split validation
+# Preserve the failed run and compare a private copy.
+cp -Rp evals/reports/v0.1/validation "$work/mr1-failed/validation"
+diff -qr evals/reports/v0.1/validation "$work/mr1-failed/validation"
+python3 -B "$work/prove-failed-study.py" "$work/mr1-failed/validation"
+PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled .venv/bin/python -BPu "$work/diagnose-val-first.py" "$work/mr1-failed/validation"
+```
+
+The [failed manifest](../evals/reports/v0.1/validation/manifest.json)
+has SHA-256
+`e6b7714ee0923487241a1338376278a56bb8b3a1c18d2c036c6a355a0e8c14b9`.
+The 11 files total 14,931,530 bytes. Independent reconstruction
+matched 145 journal entries, nine compressed records and each
+arm hash. Regrading the same bytes reproduced eight
+`KeyError: 'required_issues'` exceptions and one
+`Excluded without the cited failure` on alder-32. The latter
+involves PULSE.1 when a supply input meets a joint requirement.
+
+Registration, criteria, orders and references remain unchanged.
+No model or held-out run started. Next isolate the faults on
+synthetic controls, check the existing observations, obtain
+independent review and register the corrected measuring code
+before a disclosed validation reuse.
 
 ## Historical record through T07 implementation
 
