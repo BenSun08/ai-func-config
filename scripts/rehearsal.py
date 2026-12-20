@@ -1,0 +1,214 @@
+"""Build and exercise new disposable projects. Existing instance paths are never accepted."""
+
+import argparse
+import http.client
+import json
+import os
+import socket
+import subprocess
+import sys
+from pathlib import Path
+from time import monotonic
+
+from scripts.release import ensure_unused
+from scripts.release_engine import ENV, Docker
+from scripts.release_files import (
+    ROOT,
+    ReleaseError,
+    digest,
+    encoded,
+    read_json,
+    require,
+    verify_bundle,
+    write_json,
+)
+from scripts.release_host import Target, _location, request
+
+
+def port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def invoke(sudo, action, *args):
+    options = ["--sudo"] if sudo else []
+    p = subprocess.run(
+        [sys.executable, "-B", "-m", "scripts.release", *options, action, *args],
+        env={**ENV, "HOME": str(Path.home())},
+        cwd=ROOT,
+        timeout=1500,
+        capture_output=True,
+    )
+    if p.returncode:
+        # The operator CLI returns fixed diagnostics. Do not emit raw subprocess logs.
+        print(f"Linux operator step failed ({action})", file=sys.stderr)
+        raise ReleaseError("Cannot complete rehearsal")
+    return json.loads(p.stdout)
+
+
+def readback(target, report):
+    rid = report["revision_id"]
+    view = request(target, "/decisions/" + rid, authenticated=True)
+    detail = request(target, f"/decisions/{rid}/functions/F-TAG", authenticated=True)
+    workbook = request(
+        target,
+        "/exports/" + report["export_id"] + "?download=true",
+        authenticated=True,
+        binary=True,
+    )
+    result = dict(
+        revision_id=view["decision_revision_id"],
+        approval=view["approval"],
+        payload_hash=view["payload_hash"],
+        file_hash="sha256:" + digest(workbook),
+        evidence_count=len(detail["evidence"]),
+    )
+    require(
+        view["current"]
+        and view["state"] == "APPROVED"
+        and result["evidence_count"]
+        and all(
+            result[k] == report[k] for k in ("approval", "revision_id", "payload_hash", "file_hash")
+        ),
+        "Approval, evidence or original download changed",
+    )
+    return result
+
+
+def discard(engine, target):
+    # Only called for instances allocated by this rehearsal inside a fresh private parent.
+    require(Target.load(target.root) == target, "Instance changed before teardown")
+    credentials = [target.private / name for name in ("database", "bootstrap", "reviewer")]
+
+    def fingerprint():
+        return [(s.st_dev, s.st_ino, s.st_ctime_ns) for s in (p.stat() for p in credentials)]
+
+    before = fingerprint()
+    target.compose(engine, "down", "--volumes", "--timeout", "20", step="Disposable teardown")
+    ensure_unused(engine, target, check_port=False)
+    require(
+        Target.load(target.root) == target and before == fingerprint(),
+        "Instance changed during teardown",
+    )
+    for path in credentials:
+        path.unlink()
+
+
+def credentials(targets, report):
+    markers = {
+        (t.private / key).read_bytes().strip()
+        for t in targets
+        for key in ("database", "bootstrap", "reviewer")
+    }
+    require(len(markers) == len(targets) * 3, "Unexpected credential reuse")
+    evidence = encoded(report)
+    require(not any(key in evidence for key in markers), "Private credential in report")
+    return dict(credentials_found=0, credentials_checked=len(markers))
+
+
+class Exercise:
+    def __init__(self, directory, sudo):
+        self.directory = directory
+        self.engine = Docker(sudo=sudo)
+        self.sudo = sudo
+        self.targets = []
+        self.build = directory / "build.json"
+
+    def run(self, target, command, *args):
+        return invoke(self.sudo, command, "--state", target.root, *args)
+
+    def create(self, name):
+        root = self.directory / name
+        require(not root.exists(), "Choose a new rehearsal path")
+        try:
+            install = invoke(
+                self.sudo,
+                "create",
+                "--state",
+                root,
+                "--purpose",
+                name,
+                "--build",
+                self.build,
+                "--port",
+                str(port()),
+            )
+        finally:
+            if (root / "build.json").is_file():
+                self.targets.append(Target.load(root))
+        return self.targets[-1], install
+
+    def demonstrate(self, wheels):
+        build = invoke(
+            self.sudo, "build", "--wheelhouse", wheels, "--output", self.build, "--repeat"
+        )
+        t, install = self.create("active")
+        first = self.run(t, "up")
+        dest = self.directory / "demo"
+        self.run(t, "smoke", "--output", dest)
+        demo = read_json(dest / "report.json")
+        observation = self.run(t, "monitor", "--run-id", demo["scenarios"]["E19"]["run_id"])
+        self.run(t, "stop")
+        restart = self.run(t, "up")
+        readback(t, demo)
+        health = self.run(t, "up", "--local-model")
+        state = self.run(t, "monitor")
+        require(state["model"]["status"] == "unavailable", "Expected absent optional model")
+        outage = dict(health=health, model=state["model"], **readback(t, demo))
+        self.run(t, "up")
+        return dict(
+            build=build,
+            install=install,
+            first=first,
+            demo=demo,
+            observation=observation,
+            restart=restart,
+            outage=outage,
+        )
+
+
+def rehearse(folder, wheels, sudo):
+    started = monotonic()
+    verify_bundle()
+    _location(folder)
+    folder.mkdir(mode=0o700)
+    trial = Exercise(folder, sudo)
+    try:
+        result = trial.demonstrate(wheels)
+        result.update(credentials(trial.targets, result))
+    finally:
+        for target in reversed(trial.targets):
+            discard(trial.engine, target)
+    result.update(cleaned=True, elapsed_s=round(monotonic() - started, 3))
+    write_json(folder / "rehearsal.json", result)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sudo", action="store_true")
+    parser.add_argument("--wheelhouse", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    os.umask(0o077)
+    try:
+        result = rehearse(args.output, args.wheelhouse, args.sudo)
+        print(json.dumps(result, allow_nan=False, sort_keys=True))
+        return 0
+    except ReleaseError as error:
+        print(error, file=sys.stderr)
+    except (
+        ValueError,
+        OSError,
+        KeyError,
+        TypeError,
+        subprocess.TimeoutExpired,
+        http.client.HTTPException,
+    ):
+        print("Check the isolated rehearsal environment and operator steps.", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

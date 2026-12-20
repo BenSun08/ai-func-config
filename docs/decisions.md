@@ -1,5 +1,24 @@
 # Implementation decisions
 
+## T16.1 · Separate build and instance identities
+
+Compose adds the project name to the final image labels. Two cold
+builds with identical layers produced different IDs when we used a
+random project name. Derive a stable build name from the installed
+source inventory. Keep temporary tags unique and compare full image
+IDs, layers and installed file hashes twice. Pin the tested engine,
+Compose, base images, platform and wheel inventory in the evidence.
+A different engine or Compose version may produce a different ID.
+
+Use a separate, random name for each running installation. Each
+private state directory fixes the database marker, three file
+credentials, image, port and purpose. A host operator runs commands
+under an exclusive instance lock. Application containers never
+receive the Docker socket. The external smoke client shares only
+the API network namespace. Check the published port on the host
+as well. This accommodates local Linux Docker with a regular
+operator account and no shared users.
+
 ## T16.1 · A pinned single-user installation
 
 Use the same local image ID for schema migration, API, worker and

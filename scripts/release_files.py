@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -18,6 +19,10 @@ FIXED = (
     "deploy/runtime-wheels.sha256",
     "scripts/__init__.py",
     "scripts/release_files.py",
+    "scripts/release_engine.py",
+    "scripts/release_host.py",
+    "scripts/release.py",
+    "scripts/rehearsal.py",
     "scripts/release_wheels.py",
     "scripts/smoke.py",
     "scripts/demo_api.py",
@@ -41,6 +46,14 @@ def digest(data):
 
 def encoded(value):
     return json.dumps(value, allow_nan=False, sort_keys=True, indent=2).encode() + b"\n"
+
+
+def write_json(path, value):
+    with path.open("xb") as f:
+        os.fchmod(f.fileno(), 0o600)
+        f.write(encoded(value))
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def unique(pairs):

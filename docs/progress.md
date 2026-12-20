@@ -32,6 +32,297 @@ each evidence commit. Local integration is distinct from remote CI or release.
 
 ## Current execution
 
+### T16.1 · Install and exercise an isolated Linux project
+
+2026-12-20 UTC. Continue from `e7dbb384107370bfdeab6ee29a81ffc2ea39c5d4`.
+A fresh private state directory gets a random project name and
+non-overlapping credentials. The operator uses the local Docker
+socket and fixed Compose inputs. It requires the same installed
+application bytes as the transfer. The database initializes first.
+The one-shot application must report every expected migration as
+new before the API and worker may start. A recovery project stops
+short of schema creation. Reopening requires the original storage
+and a positive readiness receipt. This release allows one local
+reviewer and keeps model mode disabled by default.
+
+The first host module suite followed the 26 red checks reported
+under the transfer bundle. All 33 passed in 6.78 s. An early kit
+from the working inputs, marked candidate, installed 156 matching
+files in `sha256:1b35c82fb975086a541292694d31a94a03500db228c53f3e9a1d6aaee98fd718`.
+The four Linux acceptance tests had fixture errors in 0.20 s
+before the Linux exercise driver existed.
+
+```sh
+set -eo pipefail
+uv run --offline --frozen ruff format scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py
+uv run --offline --frozen ruff check --no-cache scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_host.py \
+  tests/unit/test_release_bundle.py --junitxml=$work/zhost-first.xml || exit $?
+git diff --check
+test ! -e $work/zhost.tgz
+uv run --offline --frozen python -B - <<'KIT'
+from pathlib import Path
+from scripts.package_release import package
+print(package(Path.cwd(),Path('$work/zhost.tgz'),candidate=True))
+KIT
+uv run --offline --frozen pytest tests/acceptance/test_deployment.py -q --tb=short --junitxml=$work/zdep-red.xml
+uv run --offline --frozen ruff format scripts/release.py scripts/release_files.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+uv run --offline --frozen ruff check scripts/release.py scripts/release_files.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+git diff --check
+test ! -e $work/zrl1.tgz
+uv run --offline --frozen python -B - <<'KIT'
+from pathlib import Path
+from scripts.package_release import package
+print(package(Path.cwd(),Path('$work/zrl1.tgz'),candidate=True))
+KIT
+```
+
+The private transfer checked the archive hash on each host and
+extracted into a fresh directory. Here and below `WHEELHOUSE`
+refers to the verified 32 Linux dependency wheels. The application
+container and host diagnostics check different boundaries.
+
+```sh
+cd kit
+find . -type d -exec chmod 0755 {} +
+find . -type f -exec chmod 0444 {} +
+test -d "$WHEELHOUSE"
+
+python3 -B - <<'BUILD'
+import json,os
+from pathlib import Path
+from scripts.release_engine import Docker, build
+from scripts.release_files import write_json
+receipt=build(Docker(sudo=True),Path(os.environ['WHEELHOUSE']))
+write_json(Path('../build.json'),receipt)
+print(receipt['image'],receipt['software']['installed_files'],receipt['candidate'])
+BUILD
+cd kit
+find . -type d -exec chmod 0755 {} +
+find . -type f -exec chmod 0444 {} +
+test -d "$WHEELHOUSE"
+host=$(dirname "$PWD")
+live="$host/active"
+go=(python3 -B -m scripts.release --sudo)
+"${go[@]}" build --wheelhouse "$WHEELHOUSE" --output "$host/build.json" > "$host/verified.json"
+echo 'cold build passed'
+"${go[@]}" create --state "$live" --purpose active --port 18109 --build "$host/build.json" > "$host/installed.json"
+echo 'migrated'
+"${go[@]}" up --state "$live" > "$host/started.json"
+echo 'services healthy'
+"${go[@]}" smoke --state "$live" --output "$host/demo"
+echo 'demo complete'
+"${go[@]}" monitor --state "$live" > "$host/monitor.json"
+"${go[@]}" stop --state "$live"
+"${go[@]}" up --state "$live" > "$host/restart.json"
+echo 'restart passed'
+"${go[@]}" up --local-model --state "$live" > "$host/local.json"
+"${go[@]}" monitor --state "$live" > "$host/outage.json"
+python3 -B - <<'OUTAGE'
+import json
+for path in ['monitor','outage']:
+    print(path,json.load(open('../'+path+'.json'))['model'])
+OUTAGE
+"${go[@]}" stop --state "$live"
+
+```
+
+The second transfer SHA-256 was `139b1809c5b2c0679a3ec2195392d702dee61e7858d9780905f878db392e00cd`.
+It produced a development image with ID
+`sha256:ad94019030207fc1ffeb5c6a7a513443d36736f4096eb76cf8daf98fe6580d97`.
+Six new migrations. HTTP live and ready both 200. Session 401 then
+200. Application UID and GID 10001 and mode 0700. The volume had
+7,417,028,608 bytes free. In 37.984 s the demo verified native
+evidence, four blocked approvals, the INK.2 to WAX.1 replacement,
+STALE_REVISION, STALE_VALIDATION and five typed sheets. A separate
+readback of the host file agreed on
+`sha256:d5d70d8bfea85250df8b67f4efdec340281c5174a82149f8f4a7e0a0c7eb1f09`.
+After a full stop and restart the database still reported four
+reviews and two exports. The model mode change gave unavailable
+instead of disabled. In both snapshots, 60 comparisons included
+28 unknown, six failing and four conflicting checks.
+
+The first double build caused four fixture errors in 68.05 s before
+service startup. The reported diagnostic was `Linux rehearsal failed at
+build`. I inspected the two local images with
+`docker image inspect 988d1edecf87 02bb25c94b61`. Each had six
+identical layers and the same size, 72,919,232 bytes. Both installed
+the full 156-file runtime. The only difference in Config was
+`com.docker.compose.project`. A fresh random project name per build
+had entered the image label. Use the runtime tree hash for the
+build project only. Keep each build tag unique and each runtime
+instance private. The executable checks still compare the entire
+image ID, layer sequence and installed contents.
+
+```sh
+uv run --offline --frozen ruff format scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py scripts/release.py scripts/rehearsal.py \
+  tests/release_cases.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+uv run --offline --frozen ruff check --no-cache scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py scripts/release.py scripts/rehearsal.py \
+  tests/release_cases.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+git diff --check
+set -eo pipefail
+export PATH="$work/lima/bin:$PATH"
+export LIMA_HOME=$work/vm
+export BUSCONFIG_RELEASE_LIMA_HOME=$work/home
+export XDG_CACHE_HOME=$work/cache
+export BUSCONFIG_RELEASE_LIMA=bc
+export BUSCONFIG_RELEASE_WHEELS=$WHEELHOUSE
+export BUSCONFIG_RELEASE_SUDO=1
+uv run --offline --frozen pytest tests/acceptance/test_deployment.py -q -s --tb=short  --junitxml=$work/zdep1.xml || exit $?
+git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_deployment.py -q -s --tb=short  --junitxml=$work/zdep2.xml || exit $?
+git diff --check
+set -eo pipefail
+uv run --offline --frozen ruff format --check scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py scripts/release.py scripts/rehearsal.py \
+  tests/release_cases.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+uv run --offline --frozen ruff check --no-cache scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py scripts/release.py scripts/rehearsal.py \
+  tests/release_cases.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_host.py \
+  tests/unit/test_release_bundle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_release_settings.py \
+  tests/unit/test_release_monitor_codes.py \
+  tests/unit/test_settings.py --junitxml=$work/zhost-reg.xml || exit $?
+git diff --check
+```
+
+All 100 related unit checks passed in 15.92 s after the label fix.
+Both the format check and Ruff passed.
+
+The repeated Linux acceptance command passed four in 270.66 s.
+Transfer `5c14a11b3f5dc797e20ddc43dab8344b359716e58d23a5445e30f8d4d87f3eda`.
+Build-02 · FIXED_AND_VERIFIED. Both image IDs were
+`sha256:592ae470f61964c52220a5b1bbcf13ccb159d4bcf5b6bc90e72f0c6dc82e0e46`.
+Linux time including teardown was 267.703 s. The outage readback
+matched the prior approval and file hash and showed seven evidence
+blocks. After both projects were down I verified their exact
+installation IDs and checked the absence of resources before
+retiring their three generated credentials each. Earlier teardown
+had left them inside their mode 0700 parent directories.
+
+```sh
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_host.py -k credentials_retire --junitxml=$work/zret-red.xml
+set -eo pipefail
+uv run --offline --frozen ruff format scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py scripts/release.py scripts/rehearsal.py \
+  tests/release_cases.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+uv run --offline --frozen ruff check --no-cache scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py scripts/release.py scripts/rehearsal.py \
+  tests/release_cases.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_host.py -k credentials_retire --junitxml=$work/zret-green.xml || exit $?
+set -eo pipefail
+uv run --offline --frozen ruff format --check scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py scripts/release.py scripts/rehearsal.py \
+  tests/release_cases.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+uv run --offline --frozen ruff check --no-cache scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py scripts/release.py scripts/rehearsal.py \
+  tests/release_cases.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_host.py \
+  tests/unit/test_release_bundle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_release_settings.py \
+  tests/unit/test_release_monitor_codes.py \
+  tests/unit/test_settings.py --junitxml=$work/zhost-reg2.xml || exit $?
+git diff --check
+set -eo pipefail
+uv run --offline --frozen ruff format scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py scripts/release.py scripts/rehearsal.py \
+  tests/release_cases.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+uv run --offline --frozen ruff check --no-cache scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py scripts/release.py scripts/rehearsal.py \
+  tests/release_cases.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_host.py -k "credentials_retire or keeps_replaced" --junitxml=$work/zret-ok.xml || exit $?
+set -eo pipefail
+uv run --offline --frozen ruff format --check scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py scripts/release.py scripts/rehearsal.py \
+  tests/release_cases.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+uv run --offline --frozen ruff check --no-cache scripts/release_engine.py scripts/release_host.py \
+  tests/unit/test_release_host.py scripts/release_files.py scripts/release.py scripts/rehearsal.py \
+  tests/release_cases.py \
+  tests/acceptance/test_deployment.py \
+  tests/acceptance/conftest.py
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_host.py \
+  tests/unit/test_release_bundle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_release_settings.py \
+  tests/unit/test_release_monitor_codes.py \
+  tests/unit/test_settings.py --junitxml=$work/zhost-reg3.xml || exit $?
+git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_deployment.py -q -s --tb=short  --junitxml=$work/zdep3.xml || exit $?
+git diff --check
+```
+
+Cleanup-01 · The first test observed leftover private files
+(1 failed, 26 deselected in 0.19 s). The repair passed one with
+26 deselected in 0.13 s and the regression passed 101 in 15.99 s.
+Check identity by device, inode and change time independently
+of reads. A replaced file or an incomplete teardown must preserve
+the credentials. Both controls passed in 0.14 s and the regression
+passed 102 in 14.50 s. Ruff and whitespace passed.
+
+Cleanup-01 · FIXED_AND_VERIFIED. A new double build gave the same
+image ID. Transfer
+`cf0efc6006d0612b1523fb78d803c5b71f4d57a2569a3cac4b0f324dd1ecf9ae`.
+All four acceptance tests passed in 261.66 s. The Linux exercise
+took 258.797 s. I checked the empty private directory and recomputed
+the downloaded file digest from the operator account.
+
+```sh
+python3 -B - <<'CHECK'
+from pathlib import Path
+import json,hashlib
+r=json.loads(Path('result/rehearsal.json').read_bytes())
+assert r['cleaned'] and not list(Path('result/active/private').iterdir())
+assert r['demo']['file_hash'] == 'sha256:'+hashlib.sha256(Path('result/demo/approved.xlsx').read_bytes()).hexdigest()
+print('No credentials. Workbook and receipt agree.',r['demo']['file_hash'],r['demo']['manifest_hash'],r['outage']['evidence_count'],r['elapsed_s'])
+CHECK
+```
+
+The receipt matched
+`sha256:7721ee12e0d4f27d0b2c6c10efd9e32a7d825162c3f5af62f7ca574862fb6e77`.
+The original manifest hash was
+`sha256:88553d1caa963e5da65197951b8d54d3d86cd270011559aba488fdfc3cf38d06`.
+Next exercise a killed worker in ASSESS and after checkpoint
+creation, then the backup and recovery boundary. These are
+development transfers. The final evidence needs a clean commit.
+
 ### T16.1 · Private transfer bundle
 
 The kit includes tracked application files, a fixed list of operator

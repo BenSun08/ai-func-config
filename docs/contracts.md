@@ -1879,6 +1879,38 @@ Only an exact match with committed application and operator files
 can use `candidate: false`. An unpublished acceptance candidate
 records the base commit and the actual input hashes.
 
+### Local installation and deployment checks
+
+Run `python3 -B -m scripts.release` from the verified kit on Linux.
+Use the optional global flag `--sudo` for noninteractive Docker
+access. Every action targets the local Unix socket. Use absolute
+paths in a private directory outside the kit. The CLI never evaluates
+a shell environment file. Use `build --wheelhouse DIR --output FILE
+--repeat` to require two identical image IDs, layer sequences and
+installed software records, with independent temporary tags.
+Keep the resulting `busconfig-build-v1` JSON with the exact kit.
+
+Use `create --state DIR --purpose active --build FILE --port PORT`
+once. The directory must be new. Retain the state directory, private
+credentials, database volume and artifact volume. A `recovery`
+instance omits migrations. It cannot serve the application before
+successful recovery. `up`, `stop`, `health`, `monitor` and `smoke`
+all take `--state DIR`. Stop keeps the persistent data. A successful
+`up` checks the mounted volume, loopback-only API mapping and
+authenticated responses. The default configuration disables the
+model. `up --local-model` pins the optional local endpoint at
+127.0.0.1:18193 inside each service's own network namespace.
+No model, model port, host bridge to a provider or credentials for
+inference are supplied. Start again without the flag to switch back.
+
+`smoke --output DIR` creates a new directory and verifies the
+download as the operator. `--previous FILE` selects reproduction.
+`monitor --run-id RUN-ID` reads durable state in the worker container.
+The separate `scripts.rehearsal` command owns only new temporary
+instances. It checks the generated credentials against the reports.
+Only after tearing down the project and confirming its resources
+are gone may it retire those generated files.
+
 ## T15 · Offline evaluation
 
 The independent [protocol](evaluation-protocol.md) and frozen inventories
