@@ -25,7 +25,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Registered the frozen protocol. Run the paired 14-order development comparison. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Captured 14 development orders. Run validation on the frozen build and limits. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -13900,6 +13900,60 @@ in advance.
 No validation or held-out order ran in this step. Use the registration
 commit for development next. Check the Git parent and all 44 file
 identities independently before each subsequent run.
+
+### T15.2 · Run the paired development orders
+
+2026-12-20. I started on clean local commit
+`8836ccb1abb7390532c8e0dfd9d9c6824b34f94f`.
+
+```sh
+test "$(git rev-parse HEAD)" = 8836ccb1abb7390532c8e0dfd9d9c6824b34f94f
+test -z "$(git status --porcelain)"
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split study-dev
+uv run --offline --frozen python -Bu - development 8836ccb1abb7390532c8e0dfd9d9c6824b34f94f < "$work/pin-v01.py"
+python3 -B "$work/independent-archive.py" evals/reports/v0.1/development
+git diff --check
+```
+
+The [saved record](../evals/reports/v0.1/development/manifest.json) had SHA-256
+`e5729efbafa91f2fd46c3187a3001ef634b04b7d46588a11c770a8b4de508e62`.
+The receipt inventory after this step had SHA-256
+`e9459a9a39f350508fd7b9b4a0e968e1a7e5d71e5e092f658084652a31e7bb34`.
+
+I also checked the records without importing application code.
+
+```sh
+python3 -B "$work/compare-published-cases.py" evals/reports/v0.1/development
+python3 -B "$work/verify-comparable.py" development
+python3 -B "$work/compare-rehearsal-49.py" "$work/release-preflight-49/preflight-development" evals/reports/v0.1/development
+```
+
+All 112 measurements were present, including 98 isolated application
+processes with zero model calls. The first local comparison with
+rehearsal 49 caught the temporary build ID inside each order as well
+as in the header. I checked both expected IDs and every other build
+field at both levels. With a private copy of the rehearsal, running
+`python3 -B compare-rehearsal-control.py` allowed a one-nanosecond
+change and rejected a substituted order snapshot. In the official
+measurements only timings differed from rehearsal 49. This covered
+350 grade fields and 336 raw observation fields.
+
+The [development results](../evals/reports/v0.1/development/summary.md)
+passed the gate. Function and hybrid each completed 13/14 orders and
+matched 6/6 useful maps. Row completed 12/14 and matched 5/6 maps.
+All three kept the 13 required abstentions. None marked a disqualified
+order ready (0/13, including 0/5 critical). The duplicate F-TAG on
+M38-r1 stopped every search from completing. The row path also
+lacked assessment context on `complete` and omitted F-LEVEL.
+
+With identical row hits, score replay matched 8/14 maps and got
+two choices wrong out of five. Hard checks matched 12/14 maps and
+got none wrong out of six. Removing typed attributes cost ten
+complete orders. Removing the rule cost two. Removing coverage left
+six apparent planner successes, all six rejected by validation.
+The separate calculations agreed on all 57 metrics, 117 resource
+figures, 38 ablation metrics and 28 replays. Next use registration
+without changes for the nine validation orders.
 
 ## Historical record through T07 implementation
 

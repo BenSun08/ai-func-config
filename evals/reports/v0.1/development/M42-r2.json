@@ -1,0 +1,1227 @@
+{
+  "artifacts": {
+    "attributes": "ec0f42f20edeaba465f43172817e695b75ecb3078753d092a5571d5db34a739f",
+    "audit": "61b223c0a3b8fb3e9fd565994fd3519078db270ac29afe26549abeddcb9b13ba",
+    "fixed": "122bb6391cf3d8f65151ea734e87d268134ed5f1f6042f3c2d9e8a9417bafbd1",
+    "function": "f2a4738b6bc351e9c500ed8b2c98a75fd0e89380153fea180903df7762fc2d12",
+    "hybrid": "ddd971453f0f918ea3e1a1ced17c5590471eea9de101c98fd8b41a5c663316d4",
+    "row": "a855f40cbff84c7875323fcddd191817e39063bbde803d5528cf844be46f4261",
+    "rules": "461115cfe38d1239f677e7167ed43f0ba745d1d2e7303b29a01633ad003e0024",
+    "score": "c229f3a393f8d78677b4645cd1c0c53626adb5240ffa4584a31e0e98ad1a34ca"
+  },
+  "case_id": "M42-r2",
+  "controls": {
+    "attributes": {
+      "case_id": "M42-r2",
+      "correct": false,
+      "failures": [],
+      "family": "stop-call",
+      "metrics": {
+        "accepted_join_coverage": [
+          0,
+          0
+        ],
+        "candidate_after": [
+          1,
+          1
+        ],
+        "candidate_before": [
+          0,
+          1
+        ],
+        "candidate_checked": [
+          1,
+          1
+        ],
+        "cell_coverage": [
+          1,
+          1
+        ],
+        "complete_order": [
+          0,
+          1
+        ],
+        "correct_unresolved": [
+          1,
+          1
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          1,
+          1
+        ],
+        "direct_join_precision": [
+          0,
+          0
+        ],
+        "evidence_recall": [
+          1,
+          1
+        ],
+        "false_exclusion": [
+          0,
+          1
+        ],
+        "join_precision": [
+          0,
+          0
+        ],
+        "join_recall": [
+          0,
+          0
+        ],
+        "relationship_recall": [
+          0,
+          0
+        ],
+        "selected_precision": [
+          0,
+          0
+        ],
+        "separations": [
+          0,
+          0
+        ],
+        "useful_completion": [
+          0,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          1
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 1,
+      "unresolved": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "unscored_direct_joins": [],
+      "unscored_joins": [],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    },
+    "normalization": {
+      "with": {
+        "assertions": 5,
+        "clauses": 3,
+        "control": "sha256:df42c30fdf0720555765e5eab2d7c48eb068e2a19247b85f26b6e46a920b27ae",
+        "elapsed_ns": 2160457,
+        "interpretation": "sha256:ffd2a2fe0dc59c0c9cad69afa384dc4d92a5471fda78a9854d5c76cfc12ae875",
+        "issues": [],
+        "language": "mica-v1",
+        "native": "sha256:ea96b7476892479c35ae686d8ba2a5a73356f8cd06c91b7cddd73af02b3634ac",
+        "requirements": 1,
+        "unparsed": 0
+      },
+      "without": {
+        "assertions": 3,
+        "clauses": 3,
+        "control": "sha256:df42c30fdf0720555765e5eab2d7c48eb068e2a19247b85f26b6e46a920b27ae",
+        "elapsed_ns": 3491605,
+        "interpretation": "sha256:26818afe7ece278fbe4fd2cde02e5c9c7241ee6448a57f6e3e12285dde13f9fc",
+        "issues": [
+          "UNPARSED_REQUIREMENT"
+        ],
+        "language": null,
+        "native": "sha256:ea96b7476892479c35ae686d8ba2a5a73356f8cd06c91b7cddd73af02b3634ac",
+        "requirements": 0,
+        "unparsed": 1
+      }
+    },
+    "order_check": {
+      "check_count": 3,
+      "codes": [
+        "DEMAND_UNDETERMINED"
+      ],
+      "coverage_removed": {
+        "check_count": 3,
+        "codes": [
+          "COVERAGE_REPLAY_MISMATCH",
+          "DEMAND_UNDETERMINED"
+        ],
+        "plan_hash": "sha256:09b96e449e17220ef7d5c722f85e7f01ca25acfea3fcf3e5f9d13a234bba3bbb",
+        "planner_codes": [],
+        "planner_only": true,
+        "validated": false
+      },
+      "plan_hash": "sha256:6935bcd51ebc94582f6d8db4894ad01cc951e6e5f7eaf4c3e29df1f3b3790574",
+      "planner_codes": [],
+      "planner_only": true,
+      "validated": false
+    },
+    "rules": {
+      "case_id": "M42-r2",
+      "correct": true,
+      "failures": [],
+      "family": "stop-call",
+      "metrics": {
+        "accepted_join_coverage": [
+          0,
+          0
+        ],
+        "candidate_after": [
+          1,
+          1
+        ],
+        "candidate_before": [
+          0,
+          1
+        ],
+        "candidate_checked": [
+          1,
+          1
+        ],
+        "cell_coverage": [
+          1,
+          1
+        ],
+        "complete_order": [
+          1,
+          1
+        ],
+        "correct_unresolved": [
+          1,
+          1
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          1,
+          1
+        ],
+        "direct_join_precision": [
+          0,
+          0
+        ],
+        "evidence_recall": [
+          1,
+          1
+        ],
+        "false_exclusion": [
+          0,
+          1
+        ],
+        "join_precision": [
+          0,
+          0
+        ],
+        "join_recall": [
+          0,
+          0
+        ],
+        "relationship_recall": [
+          0,
+          0
+        ],
+        "selected_precision": [
+          1,
+          1
+        ],
+        "separations": [
+          0,
+          0
+        ],
+        "useful_completion": [
+          1,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          1
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 0,
+      "unresolved": [
+        "F-BEACON",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "unscored_direct_joins": [],
+      "unscored_joins": [],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    }
+  },
+  "diagnostic": {
+    "checked": {
+      "correct_abstention": [
+        1,
+        1
+      ],
+      "failures": [],
+      "issues": [
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LAMP"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LEVEL"
+        },
+        {
+          "code": "REPLAY_ONLY",
+          "severity": "BLOCKING",
+          "target": "pool"
+        }
+      ],
+      "matches_plan": true,
+      "missed": [],
+      "missing": [],
+      "required_issues": [],
+      "selections": {
+        "F-CALL": "STORE.1"
+      },
+      "wrong": {}
+    },
+    "checked_ns": 821691123,
+    "complete": true,
+    "missing": [],
+    "missing_dependency": false,
+    "obligations": {
+      "allocations": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "clauses": "sha256:6c59f29c8a85af931221d4adb295477f1b5b9f0442d3ca64169cf5c558059f5b",
+      "guards": "sha256:f4af0d3aa488d1a47a1e845d7b16ac3de6f668df15b8807ba4446404634fd2ae",
+      "requirements": "sha256:f0b6b093f9486c993958e72e928b118dfc6f40959f87c4c56ec667573ba6e042",
+      "residual": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "root": "sha256:98925f93af3f603a934dec00271a9dfea8a4aed38aa560ae9f7c2c382a718ef8"
+    },
+    "score": {
+      "abstentions": {
+        "F-CALL": "NONPOSITIVE",
+        "F-LAMP": "NONPOSITIVE",
+        "F-LEVEL": "NONPOSITIVE"
+      },
+      "duplicate_owners": [
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL"
+      ],
+      "excluded": [],
+      "hard_failures": {},
+      "matches_plan": false,
+      "missed": [],
+      "missing": [
+        "F-CALL"
+      ],
+      "missing_receiver": false,
+      "pool": [
+        "DC.1",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "STORE.1"
+      ],
+      "raw_proposals": {
+        "F-CALL": 2,
+        "F-LAMP": 2,
+        "F-LEVEL": 4
+      },
+      "repeated_hits": [
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL"
+      ],
+      "required_issues": [],
+      "row_hit_hash": "sha256:91dfebb212126522428a03344f06c4f0e13d71bec633881830802a1879374e9b",
+      "scores": {
+        "DC.1": 0,
+        "LEVEL-A.1": 0,
+        "LEVEL-B.1": 0,
+        "LEVEL-C.1": 0,
+        "LEVEL-D.1": 0,
+        "PULSE.1": 0,
+        "SEND.1": 0,
+        "STORE.1": 0
+      },
+      "selections": {},
+      "trace_hash": "sha256:05545746a2e5d1050924c96ccd62b1b702cdb125877f95ae5c2eff804562eb9e",
+      "unchecked": [],
+      "unresolved_checks": {},
+      "unsupported": [],
+      "wrong": {}
+    },
+    "score_ns": 1038619
+  },
+  "discovery": {
+    "function": {
+      "case_id": "M42-r2",
+      "correct": true,
+      "failures": [],
+      "family": "stop-call",
+      "metrics": {
+        "accepted_join_coverage": [
+          0,
+          0
+        ],
+        "candidate_after": [
+          1,
+          1
+        ],
+        "candidate_before": [
+          0,
+          1
+        ],
+        "candidate_checked": [
+          1,
+          1
+        ],
+        "cell_coverage": [
+          1,
+          1
+        ],
+        "complete_order": [
+          1,
+          1
+        ],
+        "correct_unresolved": [
+          1,
+          1
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          1,
+          1
+        ],
+        "direct_join_precision": [
+          0,
+          0
+        ],
+        "evidence_recall": [
+          1,
+          1
+        ],
+        "false_exclusion": [
+          0,
+          1
+        ],
+        "join_precision": [
+          0,
+          0
+        ],
+        "join_recall": [
+          0,
+          0
+        ],
+        "relationship_recall": [
+          0,
+          0
+        ],
+        "selected_precision": [
+          1,
+          1
+        ],
+        "separations": [
+          0,
+          0
+        ],
+        "useful_completion": [
+          1,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          1
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 0,
+      "unresolved": [
+        "F-BEACON",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "unscored_direct_joins": [],
+      "unscored_joins": [],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    },
+    "hybrid": {
+      "case_id": "M42-r2",
+      "correct": true,
+      "failures": [],
+      "family": "stop-call",
+      "metrics": {
+        "accepted_join_coverage": [
+          0,
+          0
+        ],
+        "candidate_after": [
+          1,
+          1
+        ],
+        "candidate_before": [
+          0,
+          1
+        ],
+        "candidate_checked": [
+          1,
+          1
+        ],
+        "cell_coverage": [
+          1,
+          1
+        ],
+        "complete_order": [
+          1,
+          1
+        ],
+        "correct_unresolved": [
+          1,
+          1
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          1,
+          1
+        ],
+        "direct_join_precision": [
+          0,
+          0
+        ],
+        "evidence_recall": [
+          1,
+          1
+        ],
+        "false_exclusion": [
+          0,
+          1
+        ],
+        "join_precision": [
+          0,
+          0
+        ],
+        "join_recall": [
+          0,
+          0
+        ],
+        "relationship_recall": [
+          0,
+          0
+        ],
+        "selected_precision": [
+          1,
+          1
+        ],
+        "separations": [
+          0,
+          0
+        ],
+        "useful_completion": [
+          1,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          1
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 0,
+      "unresolved": [
+        "F-BEACON",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "unscored_direct_joins": [],
+      "unscored_joins": [],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    },
+    "row": {
+      "case_id": "M42-r2",
+      "correct": true,
+      "failures": [],
+      "family": "stop-call",
+      "metrics": {
+        "accepted_join_coverage": [
+          0,
+          0
+        ],
+        "candidate_after": [
+          1,
+          1
+        ],
+        "candidate_before": [
+          1,
+          1
+        ],
+        "candidate_checked": [
+          1,
+          1
+        ],
+        "cell_coverage": [
+          1,
+          1
+        ],
+        "complete_order": [
+          1,
+          1
+        ],
+        "correct_unresolved": [
+          1,
+          1
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          1,
+          1
+        ],
+        "direct_join_precision": [
+          0,
+          0
+        ],
+        "evidence_recall": [
+          1,
+          1
+        ],
+        "false_exclusion": [
+          0,
+          1
+        ],
+        "join_precision": [
+          0,
+          0
+        ],
+        "join_recall": [
+          0,
+          0
+        ],
+        "relationship_recall": [
+          0,
+          0
+        ],
+        "selected_precision": [
+          1,
+          1
+        ],
+        "separations": [
+          0,
+          0
+        ],
+        "useful_completion": [
+          1,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          1
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 0,
+      "unresolved": [
+        "F-BEACON",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "unscored_direct_joins": [],
+      "unscored_joins": [],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    }
+  },
+  "family": "stop-call",
+  "observations": {
+    "attributes": {
+      "checked": [
+        "DC.1",
+        "PULSE.1",
+        "SEND.1",
+        "STORE.1"
+      ],
+      "choices": [],
+      "complete": true,
+      "decision": "sha256:ce69f3136b051ead96b0c0cefdd758f6204916362e26518dca006b6a4f6be7be",
+      "eligible": false,
+      "expanded": [
+        "SEND.1",
+        "STORE.1"
+      ],
+      "issues": [
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LAMP"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LEVEL"
+        },
+        {
+          "code": "INCOMPLETE_SELECTION",
+          "severity": "BLOCKING",
+          "target": "selection"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-CALL"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-5f1fb92380aed929014c4399be2a77ab9a94f472ffe8d362007db619c91ed375"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "F-CALL"
+        },
+        {
+          "code": "UNKNOWN_REQUIRED_FIELD",
+          "severity": "BLOCKING",
+          "target": "F-CALL"
+        }
+      ],
+      "knowledge": "sha256:0b21570d43f051d7ef5507350dcbafe79fa6579785cbf41236c2f164ff4fa0f7",
+      "order": "sha256:d3c0ae39e9969f5574a1c913590c1e2d1ecf12ab324fa87b11abe78caedc233b",
+      "plan": "sha256:1be094ddd9d5e1042ae6ada1638399f70d3c8ed76da13e31cfbba6dceb36532f",
+      "raw": [],
+      "report": "sha256:611ce84531341f226db86fa4b22c41686272c25e74e56e5b90e66d6f3382dec2",
+      "trace": "sha256:b672d7df2cd6b305196ac5e31390563b792e6bf0624fa59d38159f465c516841"
+    },
+    "fixed": {
+      "checked": [
+        "DC.1",
+        "PULSE.1",
+        "SEND.1",
+        "STORE.1"
+      ],
+      "choices": [
+        [
+          "F-CALL",
+          "STORE.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:23194aa10e49e9b0b2432bd7bb77d06591674074ce84f60a1cf0253d32981949",
+      "eligible": false,
+      "expanded": [
+        "DC.1",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "STORE.1"
+      ],
+      "issues": [
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LAMP"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LEVEL"
+        },
+        {
+          "code": "REPLAY_ONLY",
+          "severity": "BLOCKING",
+          "target": "pool"
+        }
+      ],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:d3c0ae39e9969f5574a1c913590c1e2d1ecf12ab324fa87b11abe78caedc233b",
+      "plan": "sha256:255540b9f94853b9e965f253a9fd88f05bd76ba61d44685fa4a55ed65240f121",
+      "raw": [
+        "DC.1",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "STORE.1"
+      ],
+      "report": "sha256:9e8a5c87c0dd592f0d1a0ac5aaa4526377a37af4574f36e8b4f1972a6c375b76",
+      "trace": "sha256:05545746a2e5d1050924c96ccd62b1b702cdb125877f95ae5c2eff804562eb9e"
+    },
+    "function": {
+      "checked": [
+        "DC.1",
+        "PULSE.1",
+        "SEND.1",
+        "STORE.1"
+      ],
+      "choices": [
+        [
+          "F-CALL",
+          "STORE.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:bad2738f6c12645ca4369164b8449bd8c22e475bb0fddd16c8b0b6d1ab780c33",
+      "eligible": false,
+      "expanded": [
+        "SEND.1",
+        "STORE.1"
+      ],
+      "issues": [
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LAMP"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LEVEL"
+        }
+      ],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:d3c0ae39e9969f5574a1c913590c1e2d1ecf12ab324fa87b11abe78caedc233b",
+      "plan": "sha256:6935bcd51ebc94582f6d8db4894ad01cc951e6e5f7eaf4c3e29df1f3b3790574",
+      "raw": [],
+      "report": "sha256:729244eaf3098f58e413206511e69bd12c652730cee8d4ee98855ef79772d876",
+      "trace": "sha256:2ac316b035dd659df67902b4be2a775e8620c52ce7e9fc3bf39955407c51b363"
+    },
+    "hybrid": {
+      "checked": [
+        "DC.1",
+        "PULSE.1",
+        "SEND.1",
+        "STORE.1"
+      ],
+      "choices": [
+        [
+          "F-CALL",
+          "STORE.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:bad2738f6c12645ca4369164b8449bd8c22e475bb0fddd16c8b0b6d1ab780c33",
+      "eligible": false,
+      "expanded": [
+        "SEND.1",
+        "STORE.1"
+      ],
+      "issues": [
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LAMP"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LEVEL"
+        }
+      ],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:d3c0ae39e9969f5574a1c913590c1e2d1ecf12ab324fa87b11abe78caedc233b",
+      "plan": "sha256:8413a5b1a43a62a6798265caa8c59d0a1e658d21db873a74dd49220e4d931c06",
+      "raw": [],
+      "report": "sha256:729244eaf3098f58e413206511e69bd12c652730cee8d4ee98855ef79772d876",
+      "trace": "sha256:65852ee57dde0a0a3db689ca2a89473c116bb82efdd7f3b7eefcae0e26dc2637"
+    },
+    "row": {
+      "checked": [
+        "DC.1",
+        "PULSE.1",
+        "SEND.1",
+        "STORE.1"
+      ],
+      "choices": [
+        [
+          "F-CALL",
+          "STORE.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:bad2738f6c12645ca4369164b8449bd8c22e475bb0fddd16c8b0b6d1ab780c33",
+      "eligible": false,
+      "expanded": [
+        "DC.1",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "STORE.1"
+      ],
+      "issues": [
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LAMP"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LEVEL"
+        }
+      ],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:d3c0ae39e9969f5574a1c913590c1e2d1ecf12ab324fa87b11abe78caedc233b",
+      "plan": "sha256:ab6b5bc5cd38ff56172f750e83b80ca6be2b0863b8d88bcb26363fc9dd7944a4",
+      "raw": [
+        "DC.1",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "STORE.1"
+      ],
+      "report": "sha256:729244eaf3098f58e413206511e69bd12c652730cee8d4ee98855ef79772d876",
+      "trace": "sha256:05545746a2e5d1050924c96ccd62b1b702cdb125877f95ae5c2eff804562eb9e"
+    },
+    "rules": {
+      "checked": [
+        "DC.1",
+        "PULSE.1",
+        "SEND.1",
+        "STORE.1"
+      ],
+      "choices": [
+        [
+          "F-CALL",
+          "STORE.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:c2cbedcdcd3b739ed7ed117ce6dacbf9cd0fa67db2aa9c3b1c919cbb225ebf3c",
+      "eligible": false,
+      "expanded": [
+        "SEND.1",
+        "STORE.1"
+      ],
+      "issues": [
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LAMP"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LEVEL"
+        }
+      ],
+      "knowledge": "sha256:8a4849eccc7089a58dd13ab5483d095a1f7ea67aeed44a2c21f5d0b76ff883ac",
+      "order": "sha256:d3c0ae39e9969f5574a1c913590c1e2d1ecf12ab324fa87b11abe78caedc233b",
+      "plan": "sha256:84de81d9b33ef586216c2bce0a7abd1ce9114b3088e197e9f15a38c2f7b68d8b",
+      "raw": [],
+      "report": "sha256:8af6f4436cdc2be779baf18bc3f01d39a868f93a8ce9f936bafa5925994bef58",
+      "trace": "sha256:6c95feea10a544919676323405e737f218884fba078fd1849042910ae7be87a1"
+    }
+  },
+  "resources": {
+    "attributes": {
+      "candidate_checks": 10,
+      "elapsed_ns": 719970601,
+      "human_corrections": null,
+      "incomplete_comparisons": 4,
+      "input_ns": 434693696,
+      "model_calls": 0,
+      "nodes": 1,
+      "peak_input_tokens": 0,
+      "process_ns": 2209383546,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 4,
+      "unique_expanded": 2,
+      "unique_hits": 0,
+      "unique_retrieved": 4,
+      "zero_hits": 0
+    },
+    "audit": {
+      "candidate_checks": 12,
+      "elapsed_ns": 802889558,
+      "human_corrections": null,
+      "incomplete_comparisons": 4,
+      "input_ns": 474415750,
+      "model_calls": 0,
+      "nodes": 2,
+      "peak_input_tokens": 0,
+      "process_ns": 2648685721,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 4,
+      "unique_expanded": 2,
+      "unique_hits": 0,
+      "unique_retrieved": 4,
+      "zero_hits": 0
+    },
+    "fixed": {
+      "candidate_checks": 12,
+      "elapsed_ns": 821691123,
+      "human_corrections": null,
+      "incomplete_comparisons": 4,
+      "input_ns": 488111510,
+      "model_calls": 0,
+      "nodes": 2,
+      "peak_input_tokens": 0,
+      "process_ns": 2437101155,
+      "replayed_queries": 1,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 4,
+      "unique_expanded": 8,
+      "unique_hits": 8,
+      "unique_retrieved": 8,
+      "zero_hits": 0
+    },
+    "function": {
+      "candidate_checks": 12,
+      "elapsed_ns": 1435640556,
+      "human_corrections": null,
+      "incomplete_comparisons": 4,
+      "input_ns": 473569175,
+      "model_calls": 0,
+      "nodes": 2,
+      "peak_input_tokens": 0,
+      "process_ns": 3134982551,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 4,
+      "unique_expanded": 2,
+      "unique_hits": 0,
+      "unique_retrieved": 4,
+      "zero_hits": 0
+    },
+    "hybrid": {
+      "candidate_checks": 12,
+      "elapsed_ns": 842984522,
+      "human_corrections": null,
+      "incomplete_comparisons": 4,
+      "input_ns": 495764107,
+      "model_calls": 0,
+      "nodes": 2,
+      "peak_input_tokens": 0,
+      "process_ns": 2499665545,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 4,
+      "unique_expanded": 2,
+      "unique_hits": 0,
+      "unique_retrieved": 4,
+      "zero_hits": 0
+    },
+    "row": {
+      "candidate_checks": 12,
+      "elapsed_ns": 1074101265,
+      "human_corrections": null,
+      "incomplete_comparisons": 4,
+      "input_ns": 578590253,
+      "model_calls": 0,
+      "nodes": 2,
+      "peak_input_tokens": 0,
+      "process_ns": 3314562219,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 1,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 4,
+      "unique_expanded": 8,
+      "unique_hits": 8,
+      "unique_retrieved": 8,
+      "zero_hits": 0
+    },
+    "rules": {
+      "candidate_checks": 12,
+      "elapsed_ns": 807800247,
+      "human_corrections": null,
+      "incomplete_comparisons": 4,
+      "input_ns": 504804479,
+      "model_calls": 0,
+      "nodes": 2,
+      "peak_input_tokens": 0,
+      "process_ns": 2664603198,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 4,
+      "unique_expanded": 2,
+      "unique_hits": 0,
+      "unique_retrieved": 4,
+      "zero_hits": 0
+    }
+  },
+  "unresolved": [
+    "F-BEACON",
+    "F-LAMP",
+    "F-LEVEL",
+    "F-TAG"
+  ]
+}
