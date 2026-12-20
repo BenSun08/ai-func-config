@@ -26,7 +26,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | VERIFIED | Integrate only the approved commits, then repeat the receipt, artifacts and selected regressions on local main. |
+| M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -15529,6 +15529,59 @@ T15.1–3 verified, awaiting local integration. No unresolved feature
 blockers. Keep the measured misses and unknown human effort visible.
 Next, verify the original base and approved tip, integrate locally and
 repeat the gate checks on the resulting main.
+
+### T15 · Verify the local integration
+
+2026-12-20 UTC. Verified the clean worktrees, branch names,
+base `fc9c38d7e91138d20d2dcfcc845d0757403ca628`,
+approved tip `ae4352028f9872c8272471c5c51babb808b43875`,
+ancestry, complete diff and unchanged user paths. Integrated
+`codex/t15-evaluation` with a local fast-forward only. Ran the
+checks below on the actual main commit with disposable PostgreSQL
+schemas and Chromium. The ordinary commands use the same disabled
+model and the same previously recorded inputs.
+
+```sh
+git merge --ff-only --no-edit --no-stat ae4352028f9872c8272471c5c51babb808b43875
+export BUSCONFIG_MODEL_MODE=disabled
+python3 -B $work/audit-study-history-v4.py 1c4b9e33f2c0d7a68d2fe42e0858524b0db4bfd7 31f6be06747bd1c67c955ff64dbeeb8402098222 0bead8848e2602e11c4fcc090d3fd5247e60bacb 355273ffafa791ffb342d69d830ddcda004f6348 bef488f3fc26d3d9f667e9441271664565397f47 252822fffe319cd0d80c763bcac67564b460221d dd43192381a261dd457006b5a24f4cbb4a7240bf
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_experiment_archive.py \
+  tests/acceptance/test_joint_clarifications.py \
+  tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py \
+  tests/integration/test_allocation_clarification.py \
+  tests/browser/test_allocation_clarification_ui.py --junitxml=$work/t15-main.xml || exit $?
+uv run --offline --frozen python -m evals.runners.mandatory --output $work/t15-main-mandatory.json || exit $?
+cmp $work/t15-main-mandatory.json evals/reports/v0.1/mandatory.json || exit $?
+uv run --offline --frozen python -m scripts.release_report |cmp - evals/reports/release-v0.1.md
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split study-dev || exit $?
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split validation || exit $?
+uv run --offline --frozen python -m evals.runners.run_suite --split test || exit $?
+python3 -B $work/independent-matrix.py $work/t15-main-mandatory.json
+```
+
+The selected regression passed 207 tests in 157.87 s, including
+194 acceptance, 10 integration and 3 browser tests. All unique,
+no errors, failures or skips. The mandatory run passed 127 tests
+in 130.57 s. The new receipt matched byte for byte. Rechecked 52
+scenario groups, 134 assignments, 127 nodes and 381 phases.
+The recorded software history, lint, formatting, Git, evidence
+and all three population readbacks passed. The working tree and
+HEAD remained unchanged. No new observations or policy changes.
+
+**T15 gate passed locally.** The [registered decision](../evals/reports/v0.1/decision.json)
+retains function discovery at 20 with the model disabled. The
+[report](../evals/reports/release-v0.1.md) retains the 3/9 validation
+and 5/6 test results, the incomplete first measurement, failed
+controls and missing human measurements. The test orders have
+been seen. Give the operational package its own version and keep
+these measurements tied to their original builds. Next, T16.1
+from this verified integration. The M4 deployment, recovery and
+final system gates remain open.
 
 ## Historical record through T07 implementation
 
