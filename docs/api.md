@@ -43,7 +43,7 @@ row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
 the canonical SHA-256 of the reviewed Mica registry,
-workbook package policy and value parser (`xlsx-package-v23/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v24/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -55,7 +55,7 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v23 checks that the workbook, sheets, styles, theme, tables and shared strings
+Package v24 checks that the workbook, sheets, styles, theme, tables and shared strings
 used by the reader agree with the file's declarations and relationships.
 Each worksheet has one grid. A disagreement returns 422 on order intake
 and leaves the generation unchanged. The same applies when a title
@@ -72,6 +72,12 @@ can now enter the order preview. It still requires review and
 blocks signing. Do not substitute false or the text of a link. A merge
 that would discard an output returns HTTP 422 `INVALID_DOCUMENT`.
 An empty row of outputs remains visible in the review.
+In v24 an expression or unverified result cannot connect
+two tables. A cached caption may put the second table into
+review. The order draft retains the original cells, including
+the unresolved context of any historical signer. A Boolean
+position with no value element is blank. Outside a formula,
+an explicit empty Boolean value element is invalid.
 
 Keep a single table per order worksheet. An empty link between
 tables or beside a caption cannot attach a later table to the

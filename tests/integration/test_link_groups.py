@@ -565,7 +565,7 @@ def test_link_only_gap_is_rechecked_before_the_first_signature(
     create(site, release.snapshot_id)
     with monkeypatch.context() as earlier:
 
-        def original(sheet, rows, header_row, profile):
+        def original(sheet, rows, header_row, profile, caches):
             return sorted(r for r in rows if r > header_row), []
 
         earlier.setattr(xlsx_parser, "_table_rows", original)

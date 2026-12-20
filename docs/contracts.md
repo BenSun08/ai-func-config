@@ -140,7 +140,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v23` runs before worksheet
+The native package check `xlsx-package-v24` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -204,7 +204,12 @@ Retain empty rows contributed by links and formula outputs.
 To detect a second table, use the cells with content. An empty
 cell, whitespace or a slash cannot bridge a separator or disprove
 a new row of scope names or headers. Zero and Boolean false are
-content. When detecting a later scope or header, compare its
+content. Only literal content can establish continuity.
+For formula outputs, a cached scope or header can warn of a
+second table. No expression or unverified result can overrule
+that boundary or authorize a field. Keep the cache as evidence.
+Use this rule in structural extraction, value extraction and
+the strict original check. When detecting a later scope or header, compare its
 entire text without whitespace or case distinctions. A manual
 line break can split a word or fall next to a scope underscore.
 Keep punctuation and reject partial matches as boundary evidence.
@@ -442,6 +447,9 @@ than the presence of a local expression, determines which cells
 are formula outputs. An empty `<v/>` in a Boolean output has
 the same meaning as an absent cache. This exception never applies
 to an ordinary Boolean cell or a nonempty invalid Boolean value.
+An ordinary `<c t="b"/>` has no value element and is blank.
+An ordinary `<c t="b"><v/></c>` explicitly supplies an empty
+Boolean payload and is invalid. Neither encodes false.
 A shared-string cell still requires a valid index into its table.
 Reject a merge whose follower would replace a formula output.
 A declared position without its own cell still receives the

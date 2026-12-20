@@ -1,5 +1,24 @@
 # Implementation decisions
 
+## Earlier gate audit · Formula outputs at a separator — 2026-12-20
+
+EG-06 W64. Separate literal continuity from clues that can stop
+extraction. Treat both a formula anchor and any owned position
+as unverified. Counting the expression could promote a historical
+signer. Counting a stale nonempty result could do the same.
+A cached label may support a stop, never a field assignment.
+Literal zero and false remain distinct content. Keep every
+cache and unresolved source span for review.
+
+Use the same bounded data-only view for both structural and
+value reads, and on strict checks of profiled originals. Load
+it only when formula ownership exists. Advance the package
+policy to v24. Retain the scalar and workbook versions, old
+records and receipts. Conflicting identities still require
+corrected sources. An absent Boolean payload and an invalid
+explicit value element have different source representations.
+Clarify the docs and cover both without changing that behavior.
+
 ## Earlier gate audit · Enclosed assignments — 2026-12-20
 
 M0-02R11–13. Use the same qualifier and assignment rules for

@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W63 approved. Resolve joint EG06-JW-01/02 at W64 next. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R9–10 confirmed. Review R11–13, then the combined repair. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W63 approved. Recheck W64 and both joint findings. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R11–13 confirmed. Resolve R14–16 before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -7990,6 +7990,127 @@ cross-feature review also found a historical signer on a
 current draft and ambiguous documentation of an absent value
 element (EG06-JW-01 and 02). Resolve both at W64 and repeat
 the joint review before integration or evaluation registration.
+
+### EG-06 W64 · Keep formula outputs from joining tables
+
+2026-12-20. After the goal resumed, the linked repair branch
+was at cd41456 with the two tested M0 files. The retained local
+test database was running. I restored only its loopback forward
+and verified the disposable database marker. I used the archive of
+cd41456 for [the two joint findings](reviews/findings.md#eg-06--joint-review-of-formula-boundaries-at-cd41456).
+In a separate PostgreSQL schema the original review probe on
+December 16 had six failures and one pass. The exported draft
+had 464 evidence rows, including a CURRENT signer and a fact.
+
+```sh
+set -eo pipefail
+cd $work/eg06-cache-boundary/candidate
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short local/test_joint.py -s
+"$p" -B -m ruff format --no-cache tests/integration/test_formula_boundaries.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_formula_boundaries.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity
+```
+
+The new tests failed 13 and passed two in 19.91 s before
+the change. The first repair passed 14 and failed one, and
+passed six of seven private controls. My export test omitted
+the required unresolved context. The old probe expected
+APPROVAL_BLOCKED when the strict check now correctly returns
+WORKBOOK_POLICY_CHANGED first. I retained both the negative
+signature test and the unresolved context, checked the precise
+409, and required no current assertion or fact for D11.
+
+```sh
+"$p" -B -m ruff format --no-cache src/busconfig/ingest/xlsx_parser.py \
+  tests/integration/test_link_groups.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_formula_boundaries.py
+"$p" -B -m ruff check --no-cache src/busconfig/ingest/xlsx_parser.py \
+  tests/integration/test_link_groups.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_formula_boundaries.py
+first=0
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_formula_boundaries.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity || first=$?
+second=0
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short local/test_rechecked.py -s || second=$?
+printf 'Status %s %s\n' "$first" "$second"
+test "$first" = 0 && test "$second" = 0
+"$p" -PBu $work/eg06-cache-boundary/upgrade/run24.py $work/eg06-cache-boundary/upgrade/first-check
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_formula_boundaries.py \
+  tests/integration/test_link_groups.py \
+  tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_order_markers.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_dimension_styles.py \
+  tests/integration/test_normal_style.py || exit $?
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_profiles_http.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_native_tables.py \
+  tests/integration/test_visibility_upgrade.py || exit $?
+"$p" -B -m scripts.check_artifacts || exit $?
+echo 'Formula boundary regression checks complete'
+```
+
+The 15 focused tests passed in 22.06 s, the seven private
+controls in 34.73 s. The 448 evidence rows retained the
+original signer and unscoped context with the exact span.
+Separate v23 and v24 processes on the same temporary service
+data verified the old draft, first-signature refusal and
+IDENTITY_CONFLICT for an unchanged replacement. A corrected
+replacement signed in generation two. Both the old draft and
+a signed control remained byte identical. The signed v5 digest
+was `d19f9da8299d413d57e2f01ba46a4a2e76704fd60e84560d03c762c9f2038858`.
+The related groups passed 672 in 224.96 s and 138 in 621.54 s.
+The three reader warnings included the deliberately unsupported
+conditional formatting extension. Both artifact checks passed.
+
+Private `"$p" -BP -` probes across seven profiles confirmed
+4,235 literal and 4,235 cached label boundaries, 4,235 ordinary
+controls, 21,175 unverified outputs, 10 strict first labels and
+nine retained ordinary strings. Two clean `uv build --offline
+--wheel` runs in preflight 42 matched
+`fd0d08c188db983a27e16641470c361c50563d0a070091c884347782131ae0c9`.
+I installed the wheel in empty, locked runtime environments
+on macOS and in the network-disabled Linux test container.
+The installed probes checked 151 files, 56 originals and
+112 stored checks on each system. All five knowledge outputs
+and eight E01 outputs matched. No release was published.
+
+I copied the four tested files onto 0a0fc04 and ran
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_formula_boundaries.py \
+  tests/integration/test_link_groups.py \
+  tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_indexed_colors.py::test_extended_title_rechecked_before_first_signature tests/integration/test_indexed_colors.py::test_title_grid_can_extend_beyond_data_columns tests/integration/test_native_grid.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_xlsx_parser.py::test_second_table_cannot_inherit_first_tables_scopes tests/integration/test_xlsx_parser.py::test_scope_word_in_data_does_not_start_a_header_band tests/integration/test_xlsx_parser.py::test_archived_section_without_scope_token_stays_unresolved tests/browser/test_workbook_policy_ui.py::test_old_knowledge_shows_review_and_recovery tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'W64 integrated checks completed'
+```
+
+The focused suite passed 185 in 189.95 s, related tests
+120 in 50.04 s, including Chromium. Ruff, formatting, diff
+and artifact checks passed. Next independently review W64,
+finish M0-02R14–16 and repeat the joint review. Registration,
+validation and the held-out business run are still pending.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

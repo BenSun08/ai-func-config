@@ -293,6 +293,11 @@ this boundary before allowing a first signature. Compare possible later
 captions and field names across changes in whitespace and case.
 Compare the whole label, including when a line break splits
 one word. Preserve the exact original text and span.
+A formula expression or its unverified output cannot establish
+continuity or contradict a later caption. A cached scope or field
+name can warn of another table. Use this information only to
+stop extraction. Preserve literal false and zero as content,
+and retain the original types of both cached values for review.
 Map a scope and field only on exact text.
 
 ### 6.2 Pin-definition source

@@ -5,6 +5,71 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## EG-06 · Joint review of formula boundaries at cd41456
+
+Independent `eg_joint_wrapped_review` compared the branch with
+452cc2a. Nine repository controls, one Chromium keyboard check
+and four mixed PostgreSQL and HTTP probes passed. Those probes
+included prior interpretation replay, shared assertion and fact
+keys, v1–v5 evidence checks and corrected knowledge publication.
+The review was interrupted before its final disposition.
+These confirmed findings require a new review.
+
+**EG06-JW-01 (W64, P2)**. At `ingest/xlsx_parser.py:384–414`,
+a formula in trim!C8 with an empty result could join a later
+table. The same formula at C9 could disprove its caption.
+In five originals the historical signer in D11 became current.
+The stored draft and downloaded workbook showed a current
+source, fact and assertion for that signer. The formula blocked
+approval. No incorrect signature was observed. Test ownership,
+cached and uncached values, preview and strict recheck. Require
+the original signer as unresolved evidence only.
+
+**EG06-JW-02 (W64, P3)**. `ingest/xlsx_native.py:330–365`
+distinguishes an explicitly empty Boolean from an absent
+value element. Plan T03 omitted that distinction. A trim!C4
+without a value element remained MISSING and an otherwise
+valid order could sign. The empty element was rejected.
+Clarify and test both, preserving false and zero as literals.
+
+Reproductions from `local/nativecheck.py` and `local/test_joint.py`
+used the real loopback service and a temporary PostgreSQL schema.
+See the [repair evidence](../progress.md#eg-06-w64--keep-formula-outputs-from-joining-tables).
+
+### EG-06 · W62 and W63 approval at 9de7e5a
+
+**APPROVED** by independent `eg06_inner_wrap_review`. W62
+and EG06-V22-01 (W63), both P1, are fixed and verified.
+In `ingest/xlsx_parser.py:377–420` normalization applies to
+detecting another table. The first table at lines 495–511
+still needs the exact label. Source text and unresolved
+spans survive at 526–541 and 640–669. First signatures
+check originals at 110–138 and `workflow/stages.py:181–193`.
+Replay at `api/review.py:206–219` keeps the terminal receipt.
+
+In a fresh archive with isolated PostgreSQL the reviewer ran
+`python -B -m pytest -p no:cacheprovider -q --tb=short
+test_review22_refined.py test_output_adjacent.py -s` (18 passed).
+Two new uploads got 409 WORKBOOK_POLICY_CHANGED.
+`python -PBu upgrade/run23.py "$PWD/replay"` ran both
+versions in sequence. Both old pending decisions refused
+signature. Three unchanged replacements gave IDENTITY_CONFLICT.
+Corrections signed in generation two. Old evidence, receipt
+and v5 bytes matched, including file digest
+`10a32273aed30dc7c12369a7ecfdcb7693745d039b5f1fa13bf9e1b0dedd16d6`.
+
+The independent `test_independent_innerwrap.py` covered adjacent
+tables, mixed labels, whitespace, punctuation, long cells, zero,
+false, scopes, spans, HTTP signature and a stale ingest version.
+The first run (18 pass, one failure) overwrote a mandatory
+signer in a positive control. Keeping that rejection and adding
+prose after the intact signer gave 19 passes and exact replay.
+Focused tests in test_link_groups, test_native_order_policy and
+test_xlsx_parser had 23 passes (168 deselected). The diff check
+passed. Isolated scope words without supporting layout still
+need author judgment. This review did not cover full regression,
+browser, performance or concurrent load.
+
 ## M0 · Enclosed assignments and unit context at cd41456
 
 **CHANGES_REQUESTED** by `m0_index_units_review` for

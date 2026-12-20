@@ -555,8 +555,9 @@ row stays unresolved. Isolate the data-cell effect separately.
 For W56–58 test both representations of an empty Boolean cache
 on array and data-table followers, with and without links. A
 valid upload with a missing cache must reach review with its formula anchor and
-remain ineligible for signature. An unowned empty Boolean or
-invalid value still fails intake. At the history boundary check
+remain ineligible for signature. Reject an ordinary Boolean
+with an empty value element or invalid payload. An ordinary
+typed cell without any value element is a blank. At the history boundary check
 that a different display change cannot mask a replaced, added
 or missing claim on a cache corrected for type alone. Check that
 a missing shared-string index still blocks the file.
@@ -576,6 +577,12 @@ Verify that no new field mapping is authorized.
 For W63 split a token either side of an underscore and inside
 a field name. Recheck pending and signed v22 readings. Verify
 that an ordinary sentence containing the field survives.
+For W64 test a formula in the gap and beside a later caption,
+with and without a cache, including a link, a range, an empty
+result, a slash, a cached zero, a cached false and a cached
+caption. Verify both parser versions and first-signature
+revalidation. Compare the retained draft with the corrected
+reading, and replay a signed v23 control.
 
 Check the fixed-pool prerequisite separately (EG-01 Q01, T09/T15).
 Replay a pending negative opposed by a required participant under

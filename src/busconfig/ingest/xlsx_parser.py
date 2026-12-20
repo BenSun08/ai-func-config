@@ -45,7 +45,7 @@ from busconfig.ingest.xlsx_tables import TABLE_REVIEW
 _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # Version admission and evidence checks independently of the scalar reader.
-PACKAGE_VERSION = "xlsx-package-v23"
+PACKAGE_VERSION = "xlsx-package-v24"
 
 _NS = f"{{{SHEET_MAIN_NS}}}"
 _RANGE_GROUPS = {_NS + "mergeCells": _NS + "mergeCell", _NS + "hyperlinks": _NS + "hyperlink"}
@@ -133,7 +133,8 @@ def check_stored_workbook(
         _restore_link_blanks(sheet, markers[sheet.title])
         rows = _source_rows(sheet, profile, owners[sheet.title])
         if rows:
-            _, trailing = _table_rows(sheet, rows, min(rows) + 1, profile)
+            caches = _formula_caches(sheet, data, rows, owners[sheet.title], markers[sheet.title])
+            _, trailing = _table_rows(sheet, rows, min(rows) + 1, profile, caches)
             if trailing:
                 raise ValueError("unexpected scope band")
 
@@ -381,7 +382,25 @@ def _boundary_label(text):
     return "".join(text.split()).casefold()
 
 
-def _table_rows(sheet, rows, header_row, profile):
+def _boundary_values(sheet, row, columns, caches):
+    # A cache can warn of a second table, but cannot attest continuity
+    # or contradict a caption. Keep its type and value in the evidence.
+    literals = []
+    hints = []
+    for column in columns:
+        cell = sheet.cell(row, column)
+        if caches and (cache := caches.get(cell.coordinate)):
+            value = cache["cached_value"]
+            if isinstance(value, str):
+                hints.append(_boundary_label(value))
+        else:
+            label = _boundary_label(_raw_text(cell))
+            if label not in ("", "/"):
+                literals.append(label)
+    return literals, hints
+
+
+def _table_rows(sheet, rows, header_row, profile, caches):
     """Stop at a second scope band. The profile describes exactly one table."""
     data_rows = sorted(row for row in rows if row > header_row)
     scopes = {_boundary_label(s) for s in get_args(StatementScope)}
@@ -392,25 +411,21 @@ def _table_rows(sheet, rows, header_row, profile):
     # adjacent records or disprove a row of scope or header labels.
     content_rows = {header_row}
     for index, row in enumerate(data_rows):
-        # A slash is a Mica blank. The text of false and zero remains content.
-        values = [
-            value
-            for col in rows[row]
-            if (value := _boundary_label(_raw_text(sheet.cell(row, col)))) not in ("", "/")
-        ]
-        if not values:
-            continue
-        content_rows.add(row)
-        scope_present = any(value in scopes for value in values)
+        values, hints = _boundary_values(sheet, row, rows[row], caches)
+        if values:
+            content_rows.add(row)
+        scope_count = sum(value in scopes for value in values + hints)
         separate_band = all(value in scopes for value in values) and (
-            row - 1 not in content_rows or len(values) > 1
+            row - 1 not in content_rows or scope_count > 1
         )
-        known_header = any(
-            _boundary_label(_raw_text(sheet.cell(row + 1, col))) in labels
-            for col in rows.get(row + 1, ())
+        known_header = False
+        if scope_count and not separate_band and row + 1 in rows:
+            next_values, next_hints = _boundary_values(sheet, row + 1, rows[row + 1], caches)
+            known_header = any(value in labels for value in next_values + next_hints)
+        repeated_headers = all(value in labels for value in values) and (
+            bool(values) or any(value in labels for value in hints)
         )
-        repeated_headers = all(value in labels for value in values)
-        if repeated_headers or (scope_present and (separate_band or known_header)):
+        if repeated_headers or (scope_count and (separate_band or known_header)):
             start_index = index
             if repeated_headers and index > 0 and data_rows[index - 1] == row - 1:
                 preceding = data_rows[index - 1]
@@ -556,7 +571,7 @@ def _restore_link_blanks(sheet, markers, *, data_only=False):
                 cell.data_type = markers.uncached_links.get(position, "n")
 
 
-def _formula_caches(sheet, data, rows, columns, owners, markers):
+def _formula_caches(sheet, data, rows, owners, markers):
     """Pair each validated formula output with the cached view of the same bytes."""
     if not owners:
         return {}
@@ -565,7 +580,7 @@ def _formula_caches(sheet, data, rows, columns, owners, markers):
         cached_sheet = saved[sheet.title]
         _restore_link_blanks(cached_sheet, markers, data_only=True)
         for (row, column), owner in owners.items():
-            if row not in rows or column not in columns:
+            if row not in rows or column not in rows[row]:
                 continue
             cached = cached_sheet.cell(row, column)
             value = cached.value
@@ -637,7 +652,8 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, own
         return
     band_row = min(rows)
     header_row = band_row + 1
-    data_rows, unresolved_rows = _table_rows(sheet, rows, header_row, profile)
+    caches = _formula_caches(sheet, data, rows, owners, markers)
+    data_rows, unresolved_rows = _table_rows(sheet, rows, header_row, profile, caches)
     if unresolved_rows:
         remainder = set.union(*(rows[r] for r in unresolved_rows))
         start = sheet.cell(unresolved_rows[0], min(remainder)).coordinate
@@ -648,11 +664,8 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, own
     if len(data_rows) * len(columns) > limits.max_worksheet_cells:
         raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, sheet.title)
     emit_values = source.parser_version == PARSER_VERSION
-    caches = (
-        _formula_caches(sheet, data, rows, set.union(*rows.values()), owners, markers)
-        if emit_values
-        else {}
-    )
+    if not emit_values:
+        caches = {}
     trailing_blocks = []
     for row in unresolved_rows:
         for column in sorted(rows[row]):
