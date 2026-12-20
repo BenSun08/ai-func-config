@@ -39,8 +39,12 @@ uv run --offline --frozen python -B -m scripts.package_release --output "$assemb
 Use `uv sync --offline --locked` when the locked development
 dependencies are already cached. Save the packaging command's final 64-hex
 SHA-256 separately. The kit binds the tracked runtime files, lock,
-build files, operator scripts and exact synthetic demo bytes. On
-the same locked assembly toolchain, package a second time with
+build files, operator scripts and exact synthetic demo bytes.
+Use the checkout's own renderer, layout, source world, templates and
+editable application install. A staged change can fail verification
+even if the working file has since been restored. Preserve other
+work and retry from a fresh detached checkout.
+On the same locked assembly toolchain, package a second time with
 a different filename and use `cmp` to compare the bytes. A change
 of compression or document library can change the digest. Keep the original kit,
 digest and build receipt together with the release inventory.

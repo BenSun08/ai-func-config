@@ -1883,9 +1883,14 @@ demo inputs. The native files, tar entries and gzip header use
 fixed timestamps. Gzip omits the output path. Compare bytes on
 the same locked assembly toolchain. A different native file or
 compression library can change the archive. Only a match with
-committed application, operator, packager, demo inputs, templates
-and renderer files can use `candidate: false`. An unpublished acceptance candidate
-records the base commit and the actual input hashes.
+committed application, operator, packager, demo inputs, templates,
+library layout and renderer files can use `candidate: false`. The
+Git index and disk must both agree with the named tree. Run from
+that same checkout with its own application and renderers. Assembly
+inputs are checked before and after rendering, but the original
+renderer sources and templates stay outside the kit. An unpublished
+acceptance candidate records the base commit and the digests of
+the included files. A candidate still requires tracked inputs.
 
 ### Local installation and deployment checks
 

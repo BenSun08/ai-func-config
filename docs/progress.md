@@ -27,13 +27,50 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Diagnostics verified. Check assembly inputs and resolve remaining preflight findings before the clean deployment and review. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Packaging checks passed. Verify incomplete storage writes and outstanding preflight recovery paths before clean handoff. |
+| M4 | T16-PF-01 · Assembly provenance | VERIFIED_LOCAL | 131 checks. Pin the library layout and verify the index, checkout and inputs across rendering. |
 | M4 | T16-W04 · First workflow verdict | VERIFIED_LOCAL | 28 checks passed including the later-report and redaction controls. |
 | M4 | T16 Preflight after 3c7c977 | IN_PROGRESS | Resolve R01–06, PF-01–04 and W01–05 before final clean handoff. See [findings](reviews/findings.md#t16-preflight). |
 | M4 | T16.3-UI1 · workbook picker during script startup, after 3c7c977 | VERIFIED_LOCAL | Delayed-module import and role updates passed. Repeat against the packaged application during T16.3. |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-PF-01 · Verify the actual rendering inputs
+
+2026-12-20 UTC at `764dfb0599068f81ec06c49c40c0dbab93b1dc36` on the T16 branch.
+The isolated developer on `codex/t16-assembly-inputs` at
+`3b847408f0b64ee87813865ebd503ea1bcccdcdd` ran
+`.venv/bin/python -B -m pytest -p no:cacheprovider tests/unit/test_release_bundle.py -q --tb=short`.
+Six cases failed and ten passed on the earlier code. A further
+five-case probe for missing or untracked inputs and changes
+during assembly had four failures. All 20 package tests then passed.
+Reviewed and applied the two-file change and rechecked the combined
+worktree with these commands.
+
+```bash
+uv run --offline --frozen pytest tests/unit/test_release_bundle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_release_host.py \
+  tests/unit/test_release_settings.py \
+  tests/unit/test_release_monitor_codes.py \
+  tests/unit/test_maintenance.py \
+  tests/unit/test_recovery_commands.py \
+  tests/unit/test_recovery_drill.py \
+  tests/unit/test_restart_drill.py -q --tb=short --junitxml=$work/zfix-assembly.xml || exit $?
+uv run --offline --frozen ruff check --no-cache scripts/package_release.py tests/unit/test_release_bundle.py
+uv run --offline --frozen ruff format --check scripts/package_release.py tests/unit/test_release_bundle.py
+git diff --check
+```
+
+131 unit tests passed, no skips or errors in 43.395 s. Lint,
+format and whitespace passed. Verified clean identical CLI and
+acceptance kits, a one-byte layout change in both staged and
+unstaged states, index-only drift, cross-checkout assembly and
+missing inputs. The candidate-only escape for a modified tracked
+file still records the actual demo digest. PF-01 is
+FIXED_AND_VERIFIED locally. Clean handoff and independent recheck
+remain due. Next check interruption during native parsing and publication.
 
 ### T16-W04 · Keep operational blockers identifiable
 

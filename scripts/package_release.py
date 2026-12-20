@@ -10,7 +10,6 @@ import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from scripts.demo_api import read_demo
 from scripts.release_files import (
     FIXED,
     ROOT,
@@ -22,10 +21,10 @@ from scripts.release_files import (
     require,
     runtime_name,
 )
-from synthetic.renderers.review import export_review
 
 # These files generate the native demonstration but never enter the Linux kit.
 ASSEMBLY = (
+    "config/layouts/mica-function-library-v1.json",
     "scripts/package_release.py",
     "synthetic/__init__.py",
     "synthetic/inputs.py",
@@ -43,6 +42,17 @@ ASSEMBLY = (
 
 
 def demo_files():
+    # Verify the source inventory before importing the application and renderers.
+    import busconfig
+    from scripts.demo_api import read_demo
+    from synthetic.renderers import fixtures
+    from synthetic.renderers.review import export_review
+
+    require(
+        Path(busconfig.__file__).resolve() == ROOT / "src/busconfig/__init__.py"
+        and Path(fixtures.__file__).resolve() == ROOT / "synthetic/renderers/fixtures.py",
+        "Load the application and renderer from the packager checkout",
+    )
     with TemporaryDirectory() as temp:
         folder = Path(temp).resolve() / "demo"
         manifest = json.loads(export_review(folder).read_bytes())
@@ -67,7 +77,16 @@ def sources(root, candidate):
         return subprocess.check_output(["git", *args], cwd=root, text=True)
 
     commit = git("rev-parse", "HEAD").strip()
-    tracked = git("ls-files", "-z", "--", "src/busconfig").split("\0")[:-1]
+    paths = (*FIXED, *ASSEMBLY, "src/busconfig")
+    indexed = {}
+    for row in git("ls-files", "--stage", "-z", "--", *paths).split("\0")[:-1]:
+        attrs, path = row.split("\t", 1)
+        mode, oid, stage = attrs.split()
+        require(mode == "100644" and stage == "0", "Unexpected Git index entry")
+        indexed[path] = oid
+    required = set(FIXED) | set(ASSEMBLY)
+    require(required <= indexed.keys(), "Use tracked assembly and operator files only")
+    tracked = sorted(indexed.keys() - required)
     require(
         "src/busconfig/__init__.py" in tracked
         and all(map(runtime_name, tracked))
@@ -78,7 +97,6 @@ def sources(root, candidate):
     # Check the bytes entering the archive and the code and inputs used for rendering.
     assembly = {name: regular(root / name).read_bytes() for name in ASSEMBLY}
     recorded = {}
-    paths = (*FIXED, *ASSEMBLY, "src/busconfig")
     for row in git("ls-tree", "-rz", commit, "--", *paths).split("\0")[:-1]:
         attrs, path = row.split("\t", 1)
         mode, kind, oid = attrs.split()
@@ -88,23 +106,29 @@ def sources(root, candidate):
         name: hashlib.sha1(f"blob {len(body)}\0".encode() + body, usedforsecurity=False).hexdigest()
         for name, body in (data | assembly).items()
     }
-    dirty = actual != recorded
+    dirty = actual != recorded or indexed != recorded
     require(candidate or not dirty, "Deployment inputs differ from the named commit")
-    return data, dict(
+    receipt = dict(
         schema=SCHEMA,
         commit=commit,
         candidate=dirty,
         runtime={name: digest(data[name]) for name in tracked},
         operator={name: digest(data[name]) for name in FIXED},
     )
+    # A candidate can change between reads while its dirty flag stays true.
+    return data, receipt, (assembly, indexed)
 
 
 def package(root, output, *, candidate=False):
     if output.exists() or output.is_symlink():
         raise FileExistsError("Use a new archive path")
-    data, receipt = sources(root, candidate)
+    require(
+        root.resolve() == ROOT and Path(__file__).resolve() == ROOT / "scripts/package_release.py",
+        "Run the packager from the requested source checkout",
+    )
+    data, receipt, inputs = sources(root, candidate)
     demo = demo_files()
-    require(sources(root, candidate) == (data, receipt), "Inputs changed during assembly")
+    require(sources(root, candidate) == (data, receipt, inputs), "Inputs changed during assembly")
     receipt["demo"] = {name: digest(content) for name, content in demo.items()}
     data.update(demo)
     data["origin.json"] = encoded(receipt)
