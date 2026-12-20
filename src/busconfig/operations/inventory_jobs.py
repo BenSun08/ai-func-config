@@ -7,8 +7,43 @@ from busconfig.operations.inventory_sources import require
 from busconfig.persistence import exports
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.evidence import RevisionEvidence, input_snapshot
-from busconfig.workflow import jobs, stages
-from busconfig.workflow.records import STAGES, Checkpoint, StartRun
+from busconfig.workflow import jobs, stages, telemetry
+from busconfig.workflow.records import STAGES, Attempt, Checkpoint, StartRun
+
+
+def _check_advice(c, row, attempt, prior_digest, request, output):
+    result = output.advice
+    if result.attempt_binding is None:
+        # Binding and telemetry arrived together during v2. Only earlier
+        # checkpoints without either field can use the original format.
+        require(
+            row["version"].split("/", 1)[0] in {"workflow-v1", "workflow-v2"}
+            and result.telemetry is None
+        )
+        return
+    completed = tx.require(
+        c.execute(
+            """SELECT token FROM workflow_attempt WHERE run_id=%s AND attempt_id=%s
+               AND stage='ASSESS' AND outcome='SUCCEEDED' AND output_hash=%s""",
+            (row["id"], attempt.attempt_id, attempt.output_hash),
+        )
+    )
+    # Use the finished attempt only for this check. Its lease never enters
+    # the returned inventory or the serialized checkpoint.
+    recorded = Attempt(
+        run_id=row["id"],
+        stage=attempt.stage,
+        token=completed["token"],
+        attempt_id=attempt.attempt_id,
+        number=attempt.number,
+        input_hash=attempt.input_hash,
+        snapshot_hash=row["snapshot_hash"],
+        previous=prior_digest,
+        deadline=attempt.lease_until,
+        request=request,
+        model_pin=row["model_pin"],
+    )
+    require(telemetry.matches(recorded, output.preparation, result))
 
 
 def _checkpoint(repo, objects, row, attempt, previous, revisions, request):
@@ -140,6 +175,8 @@ def runs(repo, history, objects, orders, revisions):
             )
             if attempt.outcome == "SUCCEEDED":
                 previous = _checkpoint(repo, objects, row, attempt, previous, revisions, request)
+                if attempt.stage == "ASSESS" and previous.advice is not None:
+                    _check_advice(c, row, attempt, digest, request, previous)
                 if attempt.stage == "INGEST":
                     # The input snapshot omits decision-only choices and gaps.
                     # A rerun inherits them only from its own generation.

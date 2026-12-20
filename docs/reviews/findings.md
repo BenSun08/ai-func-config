@@ -33,6 +33,39 @@ owner confirmation. Each resolution is tracked separately below or in the follow
 | T16-W04 | P2 | `preflight_workers` | `operations/monitor.py:35–63,335–349` | Known blockers, including ALLOCATION_FIELD_CONFLICT and RESIDUAL_DEMAND, collapse to OTHER. Check the first report through the CLI and preserve unknown-text redaction. |
 | T16-W05 | P2 | `preflight_workers` | `scripts/release.py:198–201,310–312` | An outstanding provider reply can outlast the 20-second stop even after cancellation. Checking only that no task is running can conceal forced loss. Verify exit status and allow in-flight work to finish. Test late completion and exit 137. |
 
+### Targeted recheck at 9b27e4a
+
+Three independent reviewers read the pinned checkout
+`9b27e4a231d4dbc678693829c7684e18cc8a5b3c` against the two
+bases above, the design, plan, contracts, implementation and
+regressions. All three requested changes. They used Git objects
+and source inspection. The engine and loss reviewers also ran
+isolated in-memory probes. No reviewer operated a service, ran
+pytest or changed the checkout. The operator rehearsals and
+their receipts were outside this pass.
+
+- `t16_lineage_recheck` confirmed R01's historical-only read and
+  the original R02–04 paths. Three narrower data issues remained.
+- `t16_engine_recheck` found the original PF-01–04, R05, W02 and
+  W05 paths covered. The reviewer checked 32 wheels, the staged
+  transfer, cleanup failures, running maintenance, startup refusal
+  and forced exit controls, and found a new admission gap.
+- `t16_loss_recheck` confirmed the W01/R06, W04 and UI1 repairs
+  in code. W03's original forwarding and confirmation checks were
+  present. A partial HTTP response could still yield a false
+  successful outage receipt. No loss during a real deployment
+  or normal application write was inferred from injected states.
+
+| ID | At the reviewed commit | Correction and verification |
+|---|---|---|
+| T16.2-R02b · P2 | `operations/inventory_sources.py:144–174` used Python equality where migration 003 compares JSON text. It could omit a registered old document for a numeric or Boolean header or reject a document with extra metadata. | Compare only the legacy header's text projection. Keep the typed source and full metadata hash. Check columns recognized by the migration, typed nulls, nested values and missing originals against real registrations. |
+| T16.2-R03b · P2 | `operations/inventory_lineage.py:37–83` accepted a matching pending answer on a hard failure, or a number in place of a Boolean. Resume would reject it. | Check the stored condition, demand state and eligible manual subject. Exercise low-level writes, real resume refusals and legitimate historical answers. |
+| T16.2-R04b · P2 | `operations/inventory_jobs.py:28–36,141–156` missed ASSESS advice from another attempt with the same profile. Cancellation left the wrong origin in the audit. | Verify against the original completed attempt, including bound v2 output. Test absent, swapped, current and pre-binding results. Keep lease material out of reports. |
+| T16-W03a · P2 | `scripts/drill_relay.py:52–69` recorded a disconnect after an HTTP 100 or partial response as no answer. Confirmed with an in-memory stream. | Count the first byte before parsing, without consuming or recording it. Test the real HTTP reader on a local socket pair, simulated reset and no response. |
+| T16.3-B1-R1 · P2 | `scripts/release_engine.py:137,166–167,185–197` accepted a single build or missing layers. `scripts/drill_worker.py:401` actually used that path. Confirmed with an engine substitute. | Require two builds and compare the installed layer sequence on admission. Include the interruption drill. Check missing, changed and reordered layers, changed software and image, and repeat cold builds on Linux. |
+| T16.3-UI1a · P3 risk | `tests/browser/test_native_profiles_ui.py:19–27` could inspect the intercepted route before the browser requested the module. No failing run was observed at this point. | Wait for the request, verify the held route, select both files before continuing and check the result with Chromium. |
+| T16-W02a · P3 guidance | `docs/contracts.md:1855–1868` describes an internal client that expects its callers to have checked the model profile. | Direct operators to the checked host command. Bound the lower-level invocation to the client container. |
+
 ## T15.2 · First validation measurement at 630cd00
 
 Independent reviewer `validation_citations` returned

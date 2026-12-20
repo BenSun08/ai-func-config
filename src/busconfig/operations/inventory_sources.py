@@ -146,8 +146,13 @@ def _legacy_baselines(item, objects):
     # identifiable baseline snapshots. A field name alone is not a source.
     context = item.context
     candidates = context.get("baselines")
+    # Migration 003 compares the text projection of the stored JSON (->>).
+    # JSON null has no projection. Preserve the typed value in the snapshot.
+    header = context.get("order_snapshot_id")
+    if header is not None and not isinstance(header, str):
+        header = canonical_json(header).decode("utf-8")
     if (
-        context.get("order_snapshot_id") != item.snapshot_id
+        header != item.snapshot_id
         or not isinstance(context.get("catalog_function_ids"), tuple)
         or not isinstance(candidates, tuple)
     ):
@@ -169,9 +174,9 @@ def _legacy_baselines(item, objects):
                         and isinstance(doc.get("document_id"), str)
                         and _DOCUMENT_KEYS <= doc.keys()
                     ):
-                        objects.check(
-                            SourceDocument.model_validate_json(canonical_json(doc)).byte_hash
-                        )
+                        fields = {k: v for k, v in doc.items() if k in SourceDocument.model_fields}
+                        source = SourceDocument.model_validate_json(canonical_json(fields))
+                        objects.check(source.byte_hash)
             else:
                 yield baseline
 

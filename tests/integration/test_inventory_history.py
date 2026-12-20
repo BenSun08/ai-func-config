@@ -120,17 +120,33 @@ def test_legacy_typed_baseline_still_requires_all_originals(db, load_case, nativ
     assert {d.byte_hash for d in baseline.documents} <= set(found["referenced_objects"])
 
 
+@pytest.mark.parametrize(
+    ("header", "identity", "extras"),
+    [
+        ("S0", "S0", {}),
+        (0, "0", {}),
+        (False, "false", {}),
+        ([0], "[0]", {}),
+        ({"old": False}, '{"old":false}', {}),
+        ("S0", "S0", {"operator_note": "Prior documented observation"}),
+    ],
+)
 def test_mixed_legacy_list_checks_every_document_recognized_by_migration_003(
-    db, load_case, native_bundle, tmp_path
+    db, load_case, native_bundle, tmp_path, header, identity, extras
 ):
     repo = PostgresRepository(db)
     store = BlobStore(tmp_path)
     doc = load_case("E01").source_documents[0]
     before = snapshot(order="old").model_dump(mode="json")
-    before["documents"] = [{"other": "metadata"}, doc.model_dump(mode="json")]
-    data = {"order_snapshot_id": "S0", "catalog_function_ids": (), "baselines": [before]}
-    source = snapshot().model_copy(update={"context": data})
+    before["documents"] = [{"other": "metadata"}, doc.model_dump(mode="json") | extras]
+    data = {"order_snapshot_id": header, "catalog_function_ids": (), "baselines": [before]}
+    source = snapshot(identity=identity).model_copy(update={"context": data})
     repo.create(source, "operator", "register")
+    with db.connect() as connection:
+        assert connection.execute(
+            "SELECT 1 FROM identity_binding WHERE namespace='source' AND identifier=%s",
+            (doc.document_id,),
+        ).fetchone()
     with pytest.raises(ValueError, match="^INVENTORY_MISMATCH$"):
         inventory(db, store.root)
     assert (
@@ -142,6 +158,29 @@ def test_mixed_legacy_list_checks_every_document_recognized_by_migration_003(
     current = result["orders"][source.order_id]["snapshots"][0]
     assert current["snapshot_hash"] == canonical_hash(source)
     assert not current["baselines"]
+
+
+@pytest.mark.parametrize(("header", "identity"), [(None, "null"), (False, "0"), (0, "false")])
+def test_legacy_header_comparison_does_not_coerce_unrelated_metadata(
+    db, load_case, tmp_path, header, identity
+):
+    store = BlobStore(tmp_path)
+    doc = load_case("E01").source_documents[0]
+    old = snapshot(order="old").model_dump(mode="json")
+    old["documents"] = [doc.model_dump(mode="json")]
+    data = {"order_snapshot_id": header, "catalog_function_ids": (), "baselines": [old]}
+    source = snapshot(identity=identity).model_copy(update={"context": data})
+    PostgresRepository(db).create(source, "operator", "register")
+    with db.connect() as connection:
+        assert not connection.execute(
+            "SELECT 1 FROM identity_binding WHERE namespace='source' AND identifier=%s",
+            (doc.document_id,),
+        ).fetchone()
+    result = inventory(db, store.root)
+    assert not result["referenced_objects"]
+    assert result["orders"][source.order_id]["snapshots"][0]["snapshot_hash"] == canonical_hash(
+        source
+    )
 
 
 def test_corrupt_typed_baselines_cannot_fall_back_to_opaque_metadata(db, tmp_path):

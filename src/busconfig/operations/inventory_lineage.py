@@ -17,8 +17,10 @@ from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.operations.inventory_sources import require
 from busconfig.orders.mica_v2 import effective_source_issues
 from busconfig.persistence.evidence import input_snapshot
+from busconfig.review.clarifications import fact_corrections_blocked
 from busconfig.review.commands import ClarifyFactCommand, ConfirmDemandCommand
 from busconfig.review.lineage import recorded_answer
+from busconfig.validation.candidate import valid_order_value
 
 
 def _identity(request):
@@ -48,6 +50,15 @@ def _answer(request, parent):
         key = fact.property
         if fact.value_state == ValueState.MISSING and order.context.language_profile == "mica-v1":
             key = MISSING_MICA.get(key, key)
+        packet = parent.preparation.packets[owner]
+        conditions = [s for s in packet.context.conditions if s.target == key]
+        require(
+            fact.assertion_ids
+            and fact.value_state != ValueState.NOT_APPLICABLE
+            and not fact_corrections_blocked(packet)
+            and conditions
+            and all(valid_order_value(s, cmd.value) for s in conditions)
+        )
         record = ReviewedFact(
             **identity,
             source_fact_id=source_id,
@@ -61,17 +72,43 @@ def _answer(request, parent):
         )
         update = dict(facts=_replace(state.facts, record, "fact_id"), manual=())
     elif isinstance(cmd, ConfirmDemandCommand):
+        root = next(d for d in order.root_demands if d.function_id == cmd.function_id)
+        require(
+            root.resolution != "CONFLICT"
+            and (
+                root.demand_state == "UNDETERMINED"
+                or any(d.function_id == cmd.function_id for d in state.demands)
+            )
+        )
         record = ReviewedDemand(**identity, **request.inputs)
         update = dict(demands=_replace(state.demands, record, "function_id"), manual=())
     else:
         prep = parent.preparation
-        owner = next(
-            owner
+        owner, context, assessment, check = next(
+            (owner, packet.context, assessment, check)
             for owner, packet in prep.packets.items()
             for assessment in prep.assessments[packet.context.context_hash]
             if assessment.config_revision_id == cmd.config_revision_id
             for check in assessment.checks
             if check.check_id == cmd.check_id and canonical_hash(check) == cmd.expected_check_hash
+        )
+        # Check the stored scope and verdict. Re-parsing the native clause
+        # under today's reader could reject a legitimate historical check.
+        require(
+            check.method == "MANUAL_REVIEW"
+            and check.outcome == "UNKNOWN"
+            and check.reason == "UNVERIFIED_BEHAVIOR"
+            and check.instance_id
+            and check.applicable is not False
+            and len(check.requirement_ids) == 1
+            and any(
+                r.requirement_id == check.requirement_ids[0]
+                and r.behavior
+                and r.extraction_status == "CONFIRMED"
+                for r in context.requirements
+            )
+            and not any(c.proven_failure for c in assessment.checks)
+            and not any(i.severity == "BLOCKING" for i in context.issues)
         )
         record = ManualVerification(
             **identity,

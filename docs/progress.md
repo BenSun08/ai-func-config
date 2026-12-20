@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Reassemble from a clean source commit, exercise the handoff and obtain independent rechecks. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Integrate the reviewed command and browser test changes, repeat the clean deployment and worker drill, then recheck independently. |
+| M4 | T16.2-R02b–04b · Historical bindings | VERIFIED_LOCAL | 101 combined integration and 98 unit checks. Match registered originals, valid answers and attempt provenance. |
 | M4 | T16.3-B1 · Cold builds | IN_PROGRESS | Two experimental builds agree on every image layer and 1,636 RECORD hashes. Rehearse the corrected kit. |
 | M4 | T16.2-R03 and R04 · Interrupted lineage | VERIFIED_LOCAL | 34 targeted and 52 adjacent PostgreSQL checks with 114 domain checks. Validate evidence at the historical generation. |
 | M4 | T16-W03 · Provider exit | IN_PROGRESS | 19 focused and 180 unit checks. Require operator exit confirmation on the real drill. |
@@ -41,6 +42,64 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16.2-R02b–04b · Reconcile the backup with the recorded generation
+
+2026-12-20 UTC at `9b27e4a`. The [targeted independent recheck](reviews/findings.md#targeted-recheck-at-9b27e4a)
+found three cases where original database records could survive
+but an expected source or binding could go unchecked.
+
+I compared synthetic registrations with `identity_binding` in
+PostgreSQL. The original code missed four absent objects when a
+numeric, Boolean, array or object header projected to the saved
+identifier. It refused an intact document with an extra note.
+Ten focused cases produced five failures, then all 13 history
+cases and 32 inventory and migration regressions passed.
+A missing or null header still cannot authorize a source.
+
+I injected matching low-level writes for a supposed verification
+of a hard failure and two incorrect Boolean representations.
+Real resume rejected all three, while inventory accepted them.
+Three further tests found missing or swapped model-attempt
+bindings on cancelled runs. The test comparison was scripted.
+No external provider was used. Six of nine checks failed before
+the repair. All nine passed afterward. A tenth checked a first
+confirmation on an already excluded function. A legacy comparison
+without telemetry or a binding remains readable. The repository's
+worker history places both new fields at `ff3d726` during v2.
+No comparison, binding or lease is returned by inventory.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_inventory_history.py -k legacy -q --tb=short --junitxml=$work/zlegacy-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_inventory_history.py -q --tb=short --junitxml=$work/zlegacy-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_release_inventory.py \
+  tests/integration/test_input_bindings.py -q --tb=short --junitxml=$work/zlegacy-related.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_inventory_commands.py -q --tb=short --junitxml=$work/zcmds-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_inventory_commands.py -q --tb=short --junitxml=$work/zcmds-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_inventory_commands.py -k resolved_exclusion -q --tb=short --junitxml=$work/zcmds-demand.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_inventory_commands.py \
+  tests/integration/test_inventory_lineage.py \
+  tests/integration/test_inventory_history.py \
+  tests/integration/test_release_inventory.py \
+  tests/integration/test_worker_versions.py \
+  tests/integration/test_worker_advice.py \
+  tests/integration/test_review_evidence.py \
+  tests/integration/test_resume_clarification.py -q --tb=short --junitxml=$work/zcmds-pg.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_advice_telemetry.py \
+  tests/unit/test_review_values.py \
+  tests/unit/test_selection_contracts.py \
+  tests/unit/test_order_validation.py -q --tb=short --junitxml=$work/zcmds-unit.xml || exit $?
+uv run --offline --frozen ruff check --no-cache src/busconfig/operations/inventory_sources.py tests/integration/test_inventory_history.py src/busconfig/operations/inventory_lineage.py src/busconfig/operations/inventory_jobs.py tests/integration/test_inventory_commands.py
+uv run --offline --frozen ruff format --check src/busconfig/operations/inventory_sources.py tests/integration/test_inventory_history.py src/busconfig/operations/inventory_lineage.py src/busconfig/operations/inventory_jobs.py tests/integration/test_inventory_commands.py
+git diff --check
+```
+
+The combined branch passed 101 PostgreSQL cases in 576.768 s and
+98 unit cases in 32.418 s (JUnit). No errors or skips. Lint,
+format, whitespace and local link checks passed.
+Next, check the relay, installation receipt and UI regression
+changes on this combined code, repeat the clean handoff and
+seek independent rechecks.
 
 ### T16.3-B1 · Repeat a genuinely cold installation
 

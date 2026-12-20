@@ -2022,6 +2022,20 @@ values to missing execution settings. Require the original
 policy, preparation, budget, order and knowledge bindings even
 if the workflow subsequently failed or was cancelled.
 
+Verify the answer against the conditions and demand state of
+the parent. A manual result must refer to a scoped, unresolved
+behavior check with confirmed requirement evidence and no
+disqualifying parent failure. Do not reparse a historical
+document using a different current reader to grant authority.
+
+If the ASSESS result includes bound comparison advice, verify
+that binding using the original successful attempt, even if a
+later stage never finished. A shared model profile alone cannot
+identify the attempt. Binding and telemetry arrived together
+during `workflow-v2`. The original v1 and early v2 format may
+lack both. The private lease and binding stay out of the
+inventory. No model is called.
+
 #### Historical originals and pre-ledger sources
 
 An old approval can remain part of the audit history after a
@@ -2043,7 +2057,11 @@ Pre-ledger metadata can contain a field named `baselines` with
 another meaning. Preserve that metadata through the snapshot
 digest. Follow well-formed snapshots and every complete source
 identity recognized by migration 003, including a document in a
-mixed metadata list. Do not claim incomplete metadata as a file.
+mixed metadata list. For pre-ledger records, match the original
+JSON text projection used by migration 003. SQL null cannot
+match a text identifier. Keep unrelated fields in the snapshot
+hash and check the declared document fields and bytes separately.
+Do not claim incomplete metadata as a file.
 Missing or damaged referenced bytes still fail the inventory.
 
 ### Interrupted object publication
