@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## Earlier gate audit · Evidence for formula headings — 2026-12-20
+
+EG-06 W66. Rejecting a field mapping prevented a claim but
+left no way to identify a stale formula result from the
+report. In the value reader, record each owned heading once,
+in worksheet order, without expanding the header across data
+rows. Use the same unresolved source representation as for
+a later table. Retain typed cache details in the source and
+identify the anchor and unverified result in the issue. The
+existing draft writer can then cite the exact source.
+
+Advance the package version to v25 because the source ledger
+can grow. Retain xlsx-values-v2, the structural report and the
+workbook writer. Keep existing signed receipts, draft bytes
+and their source inventories. Upgrading the same affected
+input requires an explicit full re-import and produces a new
+generation. An additional source cannot make a formula fresh.
+
 ## Earlier gate audit · Quoted fields and measured decimals — 2026-12-20
 
 M0-02R17–18. Apply the existing key rules to an entire quoted

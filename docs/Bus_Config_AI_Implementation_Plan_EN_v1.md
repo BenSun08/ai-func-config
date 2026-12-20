@@ -597,6 +597,12 @@ For W65 put a cached string in a range follower in each of
 the scope, header and data rows. Use both an array and a data
 table. Check both readers, an unrelated literal, the original
 raw text and the retained structure and value reports.
+For W66 re-open a stale result in a first-table scope and
+header. Check each position once, the original formula range,
+its anchor, cached type and the issue's source ID. Distinguish
+zero, false and a missing linked result. Follow the issue into
+the HTTP preview, saved evidence and downloaded draft. Recheck
+an old draft and an approved control across v24 and v25.
 
 Check the fixed-pool prerequisite separately (EG-01 Q01, T09/T15).
 Replay a pending negative opposed by a required participant under

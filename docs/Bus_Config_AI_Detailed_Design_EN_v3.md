@@ -302,6 +302,11 @@ Apply formula ownership throughout each declared range, even
 where a result cell has no expression of its own. Both parsers
 must withhold scope, field and data authority at those positions.
 The structure report still omits cached value metadata and claims.
+In the value report, give each formula output in the first
+scope or field row one unresolved source block. Retain the
+original span, anchor, type and cache there, even when a title
+is missing or a column cannot be mapped. Attach a blocking
+issue to that block. Do not create assertions for titles.
 Map a scope and field only on exact text.
 
 ### 6.2 Pin-definition source

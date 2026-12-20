@@ -140,7 +140,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v24` runs before worksheet
+The native package check `xlsx-package-v25` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -213,6 +213,13 @@ A cached follower that looks like a literal can never supply
 a scope, a field name or current evidence. Structural reports
 retain the original text and mark the affected data unresolved.
 Only the value reader adds cache metadata and value assertions.
+For every owned first-table scope or field position, retain
+one UNRESOLVED value-reader block with its original text, span,
+formula owner and cached value and type. Scope and field
+positions have no value assertions. A cache issue points to
+the block. It also carries the anchor and the stored type and
+JSON value into the import preview and draft. This applies
+even when the affected column has no data.
 Use this rule in structural extraction, value extraction and
 the strict original check. When detecting a later scope or header, compare its
 entire text without whitespace or case distinctions. A manual

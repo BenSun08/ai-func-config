@@ -13,7 +13,7 @@ from tests.http_cases import create
 from tests.integration.test_native_formulas import _write_cell
 from tests.integration.test_native_grid import _preview
 from tests.integration.test_native_order_markers import NS, _edit
-from tests.integration.test_native_profiles_http import scoped_trial
+from tests.integration.test_native_profiles_http import deny_signature, scoped_trial
 from tests.integration.test_native_strings import _link
 from tests.integration.test_scope_anchors import _repin
 from tests.integration.test_visibility_upgrade import _run, _upload
@@ -141,8 +141,97 @@ def test_range_followers_never_supply_current_fields(tmp_path, version, method, 
         assert signer.formatting["formula_cell"] == "C4"
     else:
         assert "D4" not in claims
+        target = "D2" if region == "scope" else "D3"
+        for address, expected in (
+            (source, cached),
+            (target, "CURRENT_ORDER" if region == "scope" else "Signed by"),
+        ):
+            block = blocks[address]
+            assert block.effective_status == "UNRESOLVED"
+            assert block.formatting["formula_cell"] == source
+            assert block.formatting["cached_value"] == expected
+            assert block.formatting["cached_data_type"] == "s"
+            assert block.formatting["statement_scope"] is None
+            assert address not in claims
+            assert sum(b.block_id == block.block_id for b in result.source_blocks) == 1
+            assert any(
+                i.code == "FORMULA_CACHE_UNVERIFIED" and i.evidence_ids == (block.block_id,)
+                for i in result.issues
+            )
+        assert blocks[source].formatting["formula_attributes"]["ref"] == ref
     if region != "scope":
         assert blocks["A4"].effective_status == "CURRENT"
+
+
+@pytest.mark.parametrize(
+    "kind, stored, expected", [("b", None, None), ("b", "0", False), ("n", "0", 0)]
+)
+def test_header_formula_retains_its_type_without_assigning_a_field(
+    tmp_path, kind, stored, expected
+):
+    doc = scoped_trial(tmp_path)[0]
+    path = Path(doc.original_path)
+    with _edit(path, path) as (sheet, _):
+        _write_cell(sheet, "D3", stored, kind=kind, expression="1-1")
+        _link(sheet, "D3", "trim!A4")
+    doc = _repin(doc)
+    structure = _preview(doc.model_copy(update={"parser_version": "xlsx-structure-v1"}))
+    assert all(b.locator.cells != ("D3",) for b in structure.source_blocks)
+    result = _preview(doc)
+    [block] = [b for b in result.source_blocks if b.locator.cells == ("D3",)]
+    assert block.raw_text == "=1-1" and block.effective_status == "UNRESOLVED"
+    assert block.locator.text_span.end == len(block.raw_text)
+    assert block.formatting["formula_cell"] == "D3"
+    assert block.formatting["cached_value"] == expected
+    assert type(block.formatting["cached_value"]) is type(expected)
+    assert block.formatting["cached_data_type"] == kind
+    assert block.formatting["hyperlink"] == "trim!A4"
+    assert {"D3", "D4"}.isdisjoint(assertions_by_cell(result))
+    [issue] = [i for i in result.issues if i.evidence_ids == (block.block_id,)]
+    assert issue.code == ("FORMULA_CACHE_MISSING" if stored is None else "FORMULA_CACHE_UNVERIFIED")
+    assert issue.resolution_target == block.block_id
+
+
+def test_unverified_title_keeps_its_source_through_draft_export(site, release, tmp_path):
+    docs = scoped_trial(tmp_path)
+    path = Path(docs[0].original_path)
+    stored = "stale socket caption"
+    with _edit(path, path) as (sheet, _):
+        _write_cell(sheet, "C3", stored, kind="str", t="dataTable", ref="C3:D3", r1="A4")
+        _write_cell(sheet, "D3", "Signed by", kind="str")
+    docs[0] = _repin(docs[0])
+    repo = site.runner.repo
+    repo.install(release)
+    create(site, release.snapshot_id)
+    receipt = _upload(site, docs, "header")
+    assert _upload(site, docs, "header") == receipt
+    preview = site.get("/orders/TRIAL/imports/IN-1")
+    assert not preview["complete"]
+    view = _run(site, release, 1)
+    deny_signature(site, view)
+    rid = view["decision_revision_id"]
+    order = repo.evidence(rid).order
+    cells = {b.locator.cells[0]: b for b in order.source_blocks if b.locator.sheet == "trim"}
+    assert cells["D4"].effective_status == "UNRESOLVED"
+    assert cells["C3"].formatting["cached_value"] == stored
+    assert cells["D3"].formatting["formula_cell"] == "C3"
+    withheld = {cells[c].block_id for c in ("C3", "D3", "D4")}
+    assert all(withheld.isdisjoint(a.source_block_ids) for a in order.assertions)
+    issues = [i for i in preview["issues"] if i["code"] == "FORMULA_CACHE_UNVERIFIED"]
+    assert {tuple(i["evidence_ids"]) for i in issues} == {
+        (cells[c].block_id,) for c in ("C3", "D3")
+    }
+    assert any(stored in i["message"] for i in issues)
+    _, evidence, opened, _, _ = produce(repo, repo.revision(rid), tmp_path / "review.xlsx")
+    for pos in ("C3", "D3"):
+        [source] = [
+            row
+            for row in evidence
+            if row["entry_kind"] == "SOURCE"
+            and str(row["source_locator"]).startswith(f"trim!{pos} ")
+        ]
+        assert source["scope"] == "UNRESOLVED"
+    assert any(stored in str(i) and i["code"] == "FORMULA_CACHE_UNVERIFIED" for i in opened)
 
 
 def test_draft_keeps_only_the_original_unresolved_signer(site, release, tmp_path):

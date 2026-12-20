@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W65 confirmed. Recover first-band formula evidence at W66. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R14–16 confirmed. Review R17–18 and the combined repair. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W65 confirmed. Review W66 and the combined repair. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R17–18 reproduced. Resolve R19–21 before integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -8435,6 +8435,121 @@ offline artifact checks passed. Next independently review
 R17–18, repair the first scope and field header evidence
 and review the combined changes before integration. No
 registration or validation or test acquisition took place.
+
+### EG-06 W66 · Retain first-table formula evidence
+
+2026-12-20. I reproduced [EG06-SC-01](reviews/findings.md#eg-06--evidence-for-first-table-headings-at-a1e149e)
+in an isolated archive of a1e149e. The reviewer’s four
+historical and planned output cases and one HTTP draft
+case failed in 21.68 s. The independent cache token appeared
+in none of the report, preview, order or downloaded file.
+The new and extended repository checks failed nine and
+passed 22 in 28.59 s, including the expected version failure.
+
+```sh
+set -eo pipefail
+cd $work/eg06-band-source
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+
+"$p" -B -m pytest -p no:cacheprovider --tb=short -q -s local/test_first_band.py local/test_header_evidence.py
+"$p" -B -m ruff format --no-cache tests/integration/test_formula_boundaries.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_formula_boundaries.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity
+```
+
+I added one unresolved source per owned scope or field
+position. Each cache issue cites exactly that block. The
+issue carries the typed result for review. I retained v1
+and advanced the package to v25.
+
+```sh
+"$p" -B -m ruff format --no-cache src/busconfig/ingest/xlsx_parser.py
+"$p" -B -m ruff check --no-cache src/busconfig/ingest/xlsx_parser.py \
+  tests/integration/test_formula_boundaries.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_formula_boundaries.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity
+"$p" -B -m pytest -p no:cacheprovider --tb=short -q -s local/test_first_band.py local/test_header_evidence.py
+```
+
+The repository checks passed 31 in 30.50 s, the five
+review reproductions passed in 20.38 s and the cache was
+visible at all four stages. The reopened draft contained
+separate unresolved sources at trim!C3 [0,0), D3 [0,9)
+and D4 [0,9). Neither formula supplied a claim.
+
+In the adjacent probe I updated the expected version and
+required v2 bytes to change only in the affected heading
+cases. Its body controls still had to match W64 byte for
+byte. The v1, overlap and archive checks were retained.
+
+```sh
+sed -e 's@xlsx-package-v24@xlsx-package-v25@g' -e "s@assert canonical_json(out)==canonical_json(before)@assert (canonical_json(out)==canonical_json(before)) == (case=='body')@" local/test_structure_probe.py > local/test_v25.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short local/test_v25.py -s
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_formula_boundaries.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_link_groups.py \
+  tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_profiles.py || exit $?
+"$p" -B -m scripts.check_artifacts || exit $?
+printf 'Complete first header and parser checks.\n'
+```
+
+Eleven adjacent checks passed in 7.33 s. My first run of the
+parser suite omitted the test database environment. It had
+471 passes and nine setup errors in 53.65 s. Repeating that
+suite against the marked, isolated PostgreSQL database passed
+all 480 in 171.55 s. The artifact checks passed.
+
+I compared an archive of a1e149e against the pending reader.
+The private driver started each application in a separate
+process, verified imports and versions and used the same
+temporary PostgreSQL schema and local file store.
+
+```sh
+"$p" -PBu upgrade/run25.py "$PWD/upgrade/compare"
+```
+
+The v24 draft still refused signature under v25 and implicit
+replacement returned UNCHANGED_INPUT. Explicitly replacing all
+inputs created generation two with new C3/D3 evidence, 34
+open issues and no signature. A second identical replacement
+was refused. Corrected inputs signed in generation three.
+I downloaded and reopened both files. The original preview,
+evidence and draft still matched. The separate v24 signed
+control replayed the same receipt, evidence and v5 bytes
+(file digest `ab03d8dabed424c82f163a575313cd9082ed819afbcd62733284182ba1c34d3d`).
+
+I then compared the three edited files with the linked
+branch at 63415a7 and ran the following checks there.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_formula_boundaries.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_link_groups.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity tests/integration/test_native_profiles_http.py \
+  tests/browser/test_workbook_policy_ui.py::test_old_knowledge_shows_review_and_recovery tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'W66 integrated source checks complete'
+```
+
+The focused run passed 240 in 94.28 s. The second passed 24
+in 246.14 s including upgrade and Chromium checks. Ruff, format,
+diff and artifact checks passed. Next independently recheck
+W66, finish R19–21 and review the combined candidate before
+local integration. Formal registration and both reserved
+acquisitions remain pending.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

@@ -5,6 +5,35 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## EG-06 · Evidence for first-table headings at a1e149e
+
+**CHANGES_REQUESTED** by independent `eg06_structural_check`
+for 2e9d68e..a1e149e. **EG06-FC-01 is FIXED_AND_VERIFIED**.
+The reviewer ran 36 checks for the original failures, v1/v2
+reports, formula boundaries and version pins. Another 11
+independent probes covered vertical ranges, merges, missing
+caches, links, replay and budgets. Eight value reports matched
+the W64 reader byte for byte. Ruff, format and diff passed.
+
+**EG06-SC-01 (W66, P2)**. In `ingest/xlsx_parser.py:574–595`
+the value reader obtained results for the first headings.
+Lines 478–507 stopped the affected mappings. Lines 670–683
+and 730–768 recorded only the later table and body cells.
+A stale value in pins!J2:K2 or J3:K3 disappeared from the
+evidence. Four array and data table cases in
+`local/test_first_band.py` failed. The adjacent F4 connection
+retained its current scope.
+
+In `local/test_header_evidence.py` a data table at trim!C3:D3
+had an independently readable cache. The HTTP preview,
+PostgreSQL order and downloaded draft all omitted it and the
+two source blocks. D4 remained unresolved, approval returned
+409 APPROVAL_BLOCKED and the original bytes were intact.
+Preserve every affected source once in v2 and cite its cache
+issue. Keep v1 stable. The review did not repeat a database
+upgrade, browser, full regression or business evaluation.
+See [the repair and upgrade](../progress.md#eg-06-w66--retain-first-table-formula-evidence).
+
 ## M0 · Decimal readings and whole keys at 2e9d68e
 
 **CHANGES_REQUESTED** by independent `m0_interval_check`

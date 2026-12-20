@@ -35,7 +35,7 @@ from busconfig.domain.contracts import (
     XlsxLocator,
 )
 from busconfig.domain.invariants import source_block_id, validate_source_ids
-from busconfig.domain.serialization import canonical_hash
+from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
 from busconfig.ingest.xlsx_formulas import FormulaCells
 from busconfig.ingest.xlsx_native import OrderMarkers
@@ -45,7 +45,7 @@ from busconfig.ingest.xlsx_tables import TABLE_REVIEW
 _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # Version admission and evidence checks independently of the scalar reader.
-PACKAGE_VERSION = "xlsx-package-v24"
+PACKAGE_VERSION = "xlsx-package-v25"
 
 _NS = f"{{{SHEET_MAIN_NS}}}"
 _RANGE_GROUPS = {_NS + "mergeCells": _NS + "mergeCell", _NS + "hyperlinks": _NS + "hyperlink"}
@@ -304,12 +304,19 @@ class _Extraction:
         self.unsupported.append(region)
         self.messages.append(f"{region}: {reason}")
 
-    def formula_review(self, block: SourceBlock) -> None:
+    def formula_review(self, block: SourceBlock, *, heading: str | None = None) -> None:
         address = f"{block.locator.sheet}!{block.locator.cells[0]}"
         if block.formatting["cached_value"] is None:
             code, reason = "FORMULA_CACHE_MISSING", "no stored formula result"
         else:
             code, reason = "FORMULA_CACHE_UNVERIFIED", "stored formula result requires review"
+        if heading:
+            # These positions have no assertion. Carry the typed, unverified
+            # result with its source through import review and draft export.
+            owner = block.formatting["formula_cell"]
+            kind = block.formatting["cached_data_type"]
+            value = canonical_json(block.formatting["cached_value"]).decode()
+            reason += f" ({heading}, formula at {owner}, stored {kind} {value})"
         self.unsupported.append(address)
         self.formula_issues.append(
             Issue(
@@ -556,6 +563,20 @@ def _data_block(cell, source, metadata, unresolved):
     )
 
 
+def _unmapped_block(cell, source, caches, extracted, *, heading=None):
+    """Record an unresolved position without creating a row or a value claim."""
+    metadata = {"statement_scope": None, "data_type": cell.data_type}
+    if isinstance(cell.value, (ArrayFormula, DataTableFormula)):
+        metadata["formula_attributes"] = dict(cell.value)
+    if cell.hyperlink:
+        metadata["hyperlink"] = cell.hyperlink.target or cell.hyperlink.location
+    metadata.update(caches.get(cell.coordinate, {}))
+    block = _data_block(cell, source, metadata, True)
+    if cell.coordinate in caches:
+        extracted.formula_review(block, heading=heading)
+    return block
+
+
 def _restore_link_blanks(sheet, markers, *, data_only=False):
     # Match the effective addresses before accepting anything the editable
     # reader filled in. A single link may redirect to a distant merge anchor.
@@ -667,20 +688,21 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, own
     # Structural reports omit cache metadata and value assertions.
     # Both readers must withhold every owned cell, including followers.
     reported_caches = caches if emit_values else {}
-    trailing_blocks = []
-    for row in unresolved_rows:
-        for column in sorted(rows[row]):
-            cell = sheet.cell(row, column)
-            metadata = {"statement_scope": None, "data_type": cell.data_type}
-            if isinstance(cell.value, (ArrayFormula, DataTableFormula)):
-                metadata["formula_attributes"] = dict(cell.value)
-            if cell.hyperlink:
-                metadata["hyperlink"] = cell.hyperlink.target or cell.hyperlink.location
-            metadata.update(reported_caches.get(cell.coordinate, {}))
-            block = _data_block(cell, source, metadata, True)
-            if cell.coordinate in reported_caches:
-                extracted.formula_review(block)
-            trailing_blocks.append(block)
+    if reported_caches:
+        # Include each owned scope and header position exactly once, even
+        # when there is no data beneath it or the column cannot be mapped.
+        for row, heading in ((band_row, "scope"), (header_row, "header")):
+            for column in sorted(rows[row]):
+                cell = sheet.cell(row, column)
+                if cell.coordinate in reported_caches:
+                    extracted.blocks.append(
+                        _unmapped_block(cell, source, reported_caches, extracted, heading=heading)
+                    )
+    trailing_blocks = [
+        _unmapped_block(sheet.cell(row, column), source, reported_caches, extracted)
+        for row in unresolved_rows
+        for column in sorted(rows[row])
+    ]
     # These profiles declare no grouped data rows or merged field labels.
     unsupported_merges = sorted(
         (
