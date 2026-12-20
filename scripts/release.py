@@ -341,7 +341,9 @@ def parser():
     make = commands.add_parser("build")
     make.add_argument("--wheelhouse", required=True, type=Path)
     make.add_argument("--output", required=True, type=Path)
-    make.add_argument("--repeat", action="store_true", help="Require two identical cold builds")
+    make.add_argument(
+        "--repeat", action="store_true", help="Compare two cold builds (required for installation)"
+    )
     actions = {}
     for name in ("create", "up", "stop", "health", "monitor", "smoke"):
         p = commands.add_parser(name)

@@ -398,7 +398,7 @@ def drill(folder, wheels, provider, sudo):
     identity = _forward_identity(provider)
     folder.mkdir(mode=0o700)
     trial = Exercise(folder, sudo)
-    build = invoke(sudo, "build", "--wheelhouse", wheels, "--output", trial.build)
+    build = invoke(sudo, "build", "--wheelhouse", wheels, "--output", trial.build, "--repeat")
     name = "qwen-m2-" + build["software"]["model"]["weights"].removeprefix("sha256:")
     require(any(row["id"] == name for row in serving(provider)), "Model identity changed")
     results = {}
@@ -421,6 +421,7 @@ def drill(folder, wheels, provider, sudo):
         output = dict(
             schema="busconfig-restart-v1",
             commit=build["commit"],
+            builds=build["builds"],
             candidate=build["candidate"],
             image=build["image"],
             provider=name,

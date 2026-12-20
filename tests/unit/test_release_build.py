@@ -126,3 +126,86 @@ def test_build_uses_the_immutable_toolchain_without_network():
     assert "uv pip check" in dockerfile
     assert "USER 10001:10001" in dockerfile
     assert (ROOT / ".dockerignore").read_text().splitlines()[0] == "**"
+
+
+@pytest.fixture
+def cold_build(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    from scripts import release_engine as build
+
+    images = ["sha256:" + "a" * 64] * 2
+    layers = [["sha256:" + k * 64 for k in ("b", "c")] for _ in range(2)]
+    software = [{"installed_files": 160}, {"installed_files": 160}]
+    origin = dict(commit="synthetic", candidate=False, runtime={}, operator={})
+    monkeypatch.setattr(build, "verify_bundle", lambda: origin)
+    monkeypatch.setattr(build, "verify", lambda wheels, plan: None)
+    monkeypatch.setattr(build, "software", lambda *args: software[engine.index])
+
+    class Local:
+        index = -1
+
+        def host(self):
+            return {}
+
+        def image(self, name):
+            if name.startswith("busconfig-local:kit-"):
+                return images[self.index]
+            return "sha256:" + "f" * 64
+
+        def run(self, *args, **kwargs):
+            if args[0] == "compose":
+                if "build" in args:
+                    assert "--no-cache" in args and "--provenance=false" in args
+                    self.index += 1
+                else:
+                    assert "config" in args
+            else:
+                assert args[:2] == ("image", "inspect") and args[-1] == images[self.index]
+                return json.dumps(layers[self.index])
+
+    engine = Local()
+    return SimpleNamespace(
+        engine=engine, images=images, layers=layers, software=software, wheels=tmp_path.resolve()
+    )
+
+
+@pytest.mark.parametrize("difference", ["images", "layers", "software"])
+def test_a_second_cold_build_must_match_the_first(cold_build, difference):
+    from scripts.release_engine import build
+    from scripts.release_files import ReleaseError
+
+    trial = cold_build
+    if difference == "images":
+        trial.images[1] = "sha256:" + "d" * 64
+    elif difference == "layers":
+        trial.layers[1].reverse()
+    else:
+        trial.software[1]["installed_files"] += 1
+    with pytest.raises(ReleaseError, match="Cold builds disagree"):
+        build(trial.engine, trial.wheels, repeat=True)
+    assert trial.engine.index == 1
+
+
+@pytest.mark.parametrize("change", ["once", "number", "omitted", "empty", "order", "engine"])
+def test_installation_requires_two_matching_cold_builds_and_live_layers(cold_build, change):
+    from scripts.release_engine import build, verify_build
+    from scripts.release_files import ReleaseError
+
+    trial = cold_build
+    receipt = build(trial.engine, trial.wheels, repeat=change != "once")
+    if change != "once":
+        verify_build(trial.engine, receipt)
+    if change == "number":
+        receipt["builds"] = 2.0
+    elif change == "omitted":
+        del receipt["layers"]
+    elif change == "empty":
+        receipt["layers"] = []
+    elif change == "order":
+        receipt["layers"].reverse()
+    elif change == "engine":
+        trial.layers[1].reverse()
+    with pytest.raises(ReleaseError):
+        verify_build(trial.engine, receipt)

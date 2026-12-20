@@ -172,11 +172,19 @@ def relay_probe(monkeypatch, events, case):
     """A stopped upstream closes the accepted SSH stream before HTTP headers."""
     connection = Mock()
     unix = Mock()
+    unix.recv.return_value = b""
     if case == "tunnel":
         unix.connect.side_effect = ConnectionRefusedError
     elif case == "timeout":
+        unix.recv.side_effect = TimeoutError
         connection.getresponse.side_effect = TimeoutError
+    elif case in ("interim", "partial"):
+        unix.recv.return_value = b"H"
+        connection.getresponse.side_effect = (
+            RemoteDisconnected if case == "interim" else ConnectionResetError
+        )
     elif case in ("up", "busy"):
+        unix.recv.return_value = b"H"
         connection.getresponse.return_value.status = 200 if case == "up" else 503
         connection.getresponse.return_value.read.return_value = b'{"data":[{"id":"qwen-m2-abc"}]}'
     else:
@@ -191,6 +199,38 @@ def relay_probe(monkeypatch, events, case):
         handler.send_response.assert_called_once_with(200)
     elif case == "busy":
         handler.send_error.assert_called_once_with(502)
+
+
+@pytest.mark.parametrize(
+    "reply, expected",
+    [
+        (b"", b"closed\n"),
+        (b"HTTP/1.1 100 Continue\r\nServer: Example\r\n\r\n", b"response\n"),
+        (b"HTTP/1.1 503 Bu", b"response\n"),
+    ],
+)
+def test_disconnect_after_any_upstream_bytes_is_not_a_stopped_provider(
+    monkeypatch, tmp_path, reply, expected
+):
+    import socket
+
+    client, server = socket.socketpair()
+    with client, server:
+        server.sendall(reply)
+        server.shutdown(socket.SHUT_WR)
+        models = tmp_path / "models"
+        models.touch()
+        monkeypatch.setattr(drill_relay, "EVENTS", tmp_path)
+        # Use a connected pair for the forwarded stream and the real HTTP parser.
+        peer = Mock(wraps=client)
+        peer.connect = Mock()
+        monkeypatch.setattr(
+            drill_relay, "socket", Mock(socket=Mock(return_value=peer), MSG_PEEK=socket.MSG_PEEK)
+        )
+        handler = Mock(command="GET", path="/v1/models", headers={})
+        drill_relay.Handler.forward(handler)
+        assert models.read_bytes() == expected
+        assert server.recv(4096).startswith(b"GET /v1/models HTTP/1.1")
 
 
 @pytest.fixture
@@ -212,6 +252,7 @@ def simulated_drill(tmp_path, monkeypatch):
         software={"model": {"weights": "sha256:abc"}},
         commit="synthetic",
         candidate=True,
+        builds=2,
         image=target.image,
     )
     clock = 0
@@ -324,6 +365,8 @@ def simulated_drill(tmp_path, monkeypatch):
         "timeout",
         "tunnel",
         "busy",
+        "interim",
+        "partial",
         "recovered",
         "missing",
         "preset",
@@ -362,6 +405,8 @@ def test_stop_requires_operator_and_repeated_outage_on_the_same_forward(simulate
 def test_confirmed_exit_checks_worker_before_and_after_readback(simulated_drill, capsys):
     run, folder, trace = simulated_drill
     result = run("confirmed")
+    assert "--repeat" in drill_worker.invoke.call_args.args
+    assert result["builds"] == 2
     assert json.loads((folder / "restart.json").read_bytes()) == result
     assert "Stop the dedicated local model now" in capsys.readouterr().err
     assert result["operator_confirmed_exit"] is True

@@ -164,7 +164,10 @@ active="$work/active"
 
 The separate build definition uses no network for its build steps.
 The two cold builds must agree on full image ID, layers and installed
-software. `build.json` records the application commit, image,
+software. Use `--repeat` for every installation. A single build
+is useful for diagnosis only. The host compares the receipt with
+the local image, including the order of its layers, before
+creating a site. `build.json` records the application commit, image,
 dependency images, software inventory, prompt hashes, workflow,
 export and schema versions. Compose services use this immutable
 local ID with pulls disabled. The model identity describes an
@@ -461,11 +464,13 @@ with (folder / "provider-exited").open("xb") as out:
 PY
 ```
 
-Wait for the exercise to finish before closing the forward. Check
+Wait for the exercise to finish before closing the forward. The
+drill makes its own pair of cold builds. Check `builds` (2),
 `operator_confirmed_exit`, `before_stop.status` (`identity_verified`),
 `same_forward_socket`, `unavailable_probes` (3) and `stopped.status`
 (`unavailable`) in `interruption/restart.json`. A connection timeout
-or broken local listener is inconclusive. The VM can observe the
+or broken local listener is inconclusive. Even a partial response
+after confirmation invalidates the check. The VM can observe the
 forward and responses. Only the operator on the workstation can
 confirm that the dedicated server actually exited.
 

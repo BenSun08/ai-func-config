@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Integrate the reviewed command and browser test changes, repeat the clean deployment and worker drill, then recheck independently. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Rebuild and repeat the complete handoff and independent reviews. |
+| M4 | T16.3-B1-R1, W03a, W02a, UI1a · Installation and shutdown | VERIFIED_LOCAL | 194 unit and 11 browser checks. Require the matching second build and check for any response before inferring disconnection. |
 | M4 | T16.2-R02b–04b · Historical bindings | VERIFIED_LOCAL | 101 combined integration and 98 unit checks. Match registered originals, valid answers and attempt provenance. |
 | M4 | T16.3-B1 · Cold builds | IN_PROGRESS | Two experimental builds agree on every image layer and 1,636 RECORD hashes. Rehearse the corrected kit. |
 | M4 | T16.2-R03 and R04 · Interrupted lineage | VERIFIED_LOCAL | 34 targeted and 52 adjacent PostgreSQL checks with 114 domain checks. Validate evidence at the historical generation. |
@@ -42,6 +43,117 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16.3-B1-R1, W03a and follow-up operator checks
+
+2026-12-20 UTC. Intermediate verification used the runbook's
+clean checkout at `9b27e4a` with a fresh HOME, offline uv and
+a second archive built under `PYTHONHASHSEED=99`. Both copies
+matched byte for byte (df8cd4c9353819a20f5896aba076bfc9d71c295a02ca0318af9ec55d62335de9, 561,071 bytes).
+The README's disabled E01 demonstration produced the same eight
+files as the recorded draft. I ran the following with fresh
+paths and the unprivileged Linux account.
+
+```bash
+uv sync --offline --locked
+uv run --offline --frozen busconfig doctor
+uv run --offline --frozen python -B -m scripts.package_release --output "$assembly/kit.tgz"
+PYTHONHASHSEED=99 uv run --offline --frozen python -B -m scripts.package_release --output "$assembly/second.tgz"
+cmp "$assembly/kit.tgz" "$assembly/second.tgz"
+uv run --offline --frozen python -m synthetic.renderers.demo --output "$home/demo"
+uv run --offline --frozen busconfig knowledge compile --input "$home/demo/knowledge" --output "$home/demo-release" --publish
+uv run --offline --frozen busconfig run --order "$home/demo/orders/E01" --knowledge "$home/demo-release" --model disabled --output "$home/demo-run"
+diff -qr docs/examples/m1/E01 "$home/demo-run"
+# Inside the verified transfer on the disposable Linux VM
+python3 -B -m scripts.rehearsal --sudo --wheelhouse "$WHEELHOUSE" --output "$work/trial" > "$work/trial-result.json"
+```
+
+Two independent cold builds matched on
+`sha256:8026e9f81b6bd2cb689fb34b2e789784497678d38a0a5b1a559815acbc59b1da`.
+Four orders, four runs, six revisions, two approvals, two exports
+and 34 referenced objects survived restore from an independent
+copy. The corrupt archive, active site and occupied database and
+storage all failed safely. Maintenance took 55.486 s.
+Recovery to ready took 69.025 s and through export 126.271 s.
+Both approved workbooks had the same five typed sheets and byte
+hash `9165b16aa05478361a56327e0743127cf87e4f85994a7e194b6b3119e867793b`.
+No credential matched among 12 checked. All temporary sites were
+retired. These numbers belong only to this intermediate checkout.
+
+In a separate disposable installation I repeated the [lifecycle
+controls](#t16-pf-04-w02-and-w05--enforce-startup-smoke-and-shutdown-checks)
+through `python3 -B -m scripts.release --sudo`. During a running
+maintenance task, `up` returned 1 and no application started.
+After `up --local-model`, an ordinary `smoke` returned 1 with no
+output directory and zero imports, orders, runs or exports before
+and after. Suspended the verified worker with SIGSTOP, invoked
+`stop`, then sent SIGCONT after 29 s. Shutdown took 32.1 s,
+worker exit 0, no OOM. Confirmed the dedicated test project's
+removal. This controlled delay is separate from the live provider
+exercise.
+
+A second detached test checkout at `9b27e4a` kept the following
+changes isolated during the inventory regression. On the initial
+relay, a real socket pair showed that a complete HTTP 100 response
+followed by EOF was counted as no bytes. Three tests failed. All
+24 passed after checking the first byte before parsing. Six changed
+or single-build receipts and the worker's single build produced
+seven further failures. Both test modules passed all 43 cases
+after checking the receipt and requiring two builds in that drill.
+The expanded 194 unit tests and the real Chrome test with the
+module held before file selection passed. The latter now waits
+for that specific request and checks there are no roles until
+the browser receives its response.
+
+I reviewed the seven paths, checked the binary patch
+`f4f5979cdba3e7582b63eb451184f7641c88b3264c66060bac1632dde364a1e5`,
+applied it to the T16 branch and compared all seven file hashes.
+The combined branch at `394f282` plus that patch passed all
+194 unit cases in 58.646 s and 11 browser cases in 116.475 s with
+PostgreSQL and Chrome. Each line ending in `|| exit $?` ran
+separately. Only the two initial reproductions returned 1.
+Lint, formatting, whitespace and link checks passed.
+
+```bash
+uv run --offline --frozen pytest tests/unit/test_restart_drill.py -q --tb=short --junitxml=$work/zrelay-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_restart_drill.py -q --tb=short --junitxml=$work/zrelay-green.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_release_build.py \
+  tests/unit/test_restart_drill.py -q --tb=short --junitxml=$work/zcold-admit-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_release_build.py \
+  tests/unit/test_restart_drill.py -q --tb=short --junitxml=$work/zcold-admit-green.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_release_bundle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_release_host.py \
+  tests/unit/test_release_settings.py \
+  tests/unit/test_release_monitor_codes.py \
+  tests/unit/test_maintenance.py \
+  tests/unit/test_recovery_commands.py \
+  tests/unit/test_recovery_drill.py \
+  tests/unit/test_restart_drill.py \
+  tests/unit/test_release_lifecycle.py \
+  tests/unit/test_backup_copy.py -q --tb=short --junitxml=$work/zqaops-unit.xml || exit $?
+uv run --offline --frozen pytest tests/browser/test_native_profiles_ui.py -k workbooks_selected_before_module_startup -q --tb=short --junitxml=$work/zqa-ui.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_release_bundle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_release_host.py \
+  tests/unit/test_release_settings.py \
+  tests/unit/test_release_monitor_codes.py \
+  tests/unit/test_maintenance.py \
+  tests/unit/test_recovery_commands.py \
+  tests/unit/test_recovery_drill.py \
+  tests/unit/test_restart_drill.py \
+  tests/unit/test_release_lifecycle.py \
+  tests/unit/test_backup_copy.py -q --tb=short --junitxml=$work/zop-owner.xml || exit $?
+uv run --offline --frozen pytest tests/browser/test_native_profiles_ui.py \
+  tests/browser/test_review_source_context_ui.py \
+  tests/browser/test_other_review_paths.py -q --tb=short --junitxml=$work/zui-owner.xml || exit $?
+uv run --offline --frozen ruff check --no-cache scripts/drill_relay.py scripts/drill_worker.py scripts/release.py scripts/release_engine.py tests/browser/test_native_profiles_ui.py tests/unit/test_release_build.py tests/unit/test_restart_drill.py
+uv run --offline --frozen ruff format --check scripts/drill_relay.py scripts/drill_worker.py scripts/release.py scripts/release_engine.py tests/browser/test_native_profiles_ui.py tests/unit/test_release_build.py tests/unit/test_restart_drill.py
+git diff --check
+```
+
+The next checks require the new clean package, the actual
+Linux host and independent inspection of the corrections.
 
 ### T16.2-R02b–04b · Reconcile the backup with the recorded generation
 

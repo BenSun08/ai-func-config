@@ -16,17 +16,21 @@ def test_workbooks_selected_before_module_startup_keep_their_roles(
     login(tab, site)
     # HTML and the file picker can be ready before the imported module arrives.
     pending = []
-    tab.route("**/assets/inputs.js", pending.append)
-    tab.goto(site.url + "/app/orders/TRIAL/sources", wait_until="commit")
+    module = "**/assets/inputs.js"
+    tab.route(module, pending.append)
+    with tab.expect_request(module) as loading:
+        tab.goto(site.url + "/app/orders/TRIAL/sources", wait_until="commit")
     picker = tab.get_by_label("订单工作簿", exact=True)
     expect(picker).to_be_visible()
     folder = native_bundle / "orders" / "complete"
     picker.set_input_files([folder / "logic.xlsx", folder / "trim.xlsx"])
     assert picker.evaluate("input => input.files.length") == 2
-    [request] = pending
-    request.continue_()
+    expect(tab.locator("#roles select[name=role]")).to_have_count(0)
+    [route] = pending
+    assert route.request == loading.value
+    route.continue_()
     tab.wait_for_load_state("domcontentloaded")
-    tab.unroute("**/assets/inputs.js")
+    tab.unroute(module)
     roles = tab.locator("#roles select[name=role]")
     expect(roles).to_have_count(2, timeout=3000)
     expect(roles.first).to_have_value("logic")

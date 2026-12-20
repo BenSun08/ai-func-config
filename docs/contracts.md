@@ -1852,6 +1852,11 @@ polling. Historical aggregation here scales with stored evidence.
 
 ### Synthetic smoke receipt
 
+Operators use `scripts.release smoke` against the selected
+installation. The lower-level client below runs in its private
+client container **after** the host command has checked the
+profiles. Running it directly cannot verify the worker settings.
+
 `python -B -m scripts.smoke --url http://127.0.0.1:8000 --input /demo
 --token-file /run/secrets/reviewer --output /handoff/report.json`
 requires an existing private output directory and new report and
@@ -1902,6 +1907,12 @@ a shell environment file. Use `build --wheelhouse DIR --output FILE
 --repeat` to require two identical image IDs, layer sequences and
 installed software records, with independent temporary tags.
 Keep the resulting `busconfig-build-v1` JSON with the exact kit.
+Omitting `--repeat` gives a diagnostic build only. Before
+installation, require an integer build count of two. Recheck
+the ordered layers on the local engine together with the
+installed software and kit hashes. The worker interruption drill
+also builds twice. Stopping a site never depends on a build
+receipt passing a new installation check.
 Export the frozen production lock without the project. Install
 only the verified binary wheels with the pinned base Python's
 isolated pip, hash checking enabled and compilation disabled.
@@ -1971,7 +1982,10 @@ dedicated process, verify exit on the workstation and use the
 [one-time confirmation](runbook.md#optional-real-worker-interruption).
 Use the operator's own new, single-link, 0600 regular file.
 Three spaced probes must each connect to the same private forward
-and observe closure before receiving HTTP headers. Require a
+and observe closure without receiving a single response byte.
+A partial status line or interim HTTP reply counts as a response.
+The probe inspects the first byte without saving its contents.
+Require a
 healthy application, the approved revision and the same workbook
 between the second and third probes. A timeout, a missing or changed
 socket, any HTTP response after confirmation, or an invalid marker

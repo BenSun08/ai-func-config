@@ -13,12 +13,17 @@ ROUTES = {"GET": {"/v1/models", "/props"}, "POST": {"/apply-template", "/tokeniz
 LIMIT = 2_000_000
 
 
-def record_probe(path, event):
-    # Only the shutdown relay opts in. No request or response content is recorded.
+def record_probe(path, peer):
+    # Only the shutdown relay opts in. HTTP parsing can consume an interim
+    # response or partial headers before reporting a disconnect.
     probes = EVENTS / "models"
     if path == "/v1/models" and probes.exists():
+        try:
+            received = peer.recv(1, socket.MSG_PEEK)
+        except ConnectionResetError:
+            received = b""
         with probes.open("ab") as stream:
-            stream.write(event)
+            stream.write(b"response\n" if received else b"closed\n")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -49,24 +54,19 @@ class Handler(BaseHTTPRequestHandler):
             transport.sock = socket.socket(socket.AF_UNIX)
             transport.sock.settimeout(35)
             transport.sock.connect("/provider.sock")
-            try:
-                transport.request(
-                    self.command,
-                    self.path,
-                    data,
-                    {
-                        "Content-Type": "application/json",
-                        "Connection": "close",
-                    },
-                )
-                if self.path == CHAT:
-                    (EVENTS / "sent").touch(exist_ok=False)
-                response = transport.getresponse()
-            except (BrokenPipeError, ConnectionResetError):
-                # Includes RemoteDisconnected. A missing listener or timeout is inconclusive.
-                record_probe(self.path, b"closed\n")
-                raise
-            record_probe(self.path, b"response\n")
+            transport.request(
+                self.command,
+                self.path,
+                data,
+                {
+                    "Content-Type": "application/json",
+                    "Connection": "close",
+                },
+            )
+            if self.path == CHAT:
+                (EVENTS / "sent").touch(exist_ok=False)
+            record_probe(self.path, transport.sock)
+            response = transport.getresponse()
             raw = response.read(LIMIT + 1)
             if len(raw) > LIMIT or response.status != 200:
                 self.send_error(502)

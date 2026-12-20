@@ -118,6 +118,19 @@ def software(engine, image, origin):
     return installed
 
 
+def _layers(engine, image):
+    layers = json.loads(
+        engine.run("image", "inspect", "--format", "{{json .RootFS.Layers}}", image)
+    )
+    require(
+        isinstance(layers, list)
+        and len(layers) > 1
+        and all(isinstance(layer, str) and IMAGE.fullmatch(layer) for layer in layers),
+        "Expected an ordered image layer inventory",
+    )
+    return layers
+
+
 def build(engine, wheels, *, repeat=False):
     origin = verify_bundle()
     host = engine.host()
@@ -160,11 +173,10 @@ def build(engine, wheels, *, repeat=False):
                 step="Offline build",
             )
         image = engine.image(tag)
-        layers = json.loads(
-            engine.run("image", "inspect", "--format", "{{json .RootFS.Layers}}", image)
-        )
+        layers = _layers(engine, image)
         images.append(dict(image=image, layers=layers, software=software(engine, image, origin)))
-    require(images[0] == images[-1], "Cold builds disagree")
+    if repeat:
+        require(images[0] == images[1], "Cold builds disagree")
     verify(wheels, plan)
     require(origin == verify_bundle(), "Build inputs changed while packaging")
     return {
@@ -185,12 +197,17 @@ def build(engine, wheels, *, repeat=False):
 def verify_build(engine, receipt):
     origin = verify_bundle()
     require(
+        type(receipt.get("builds")) is int and receipt["builds"] == 2,
+        "Installation requires build --repeat",
+    )
+    require(
         receipt["schema"] == "busconfig-build-v1"
         and receipt["inputs"] == digest(encoded(origin))
         and receipt["commit"] == origin["commit"]
         and receipt["candidate"] is origin["candidate"]
         and receipt["operator"] == origin["operator"]
         and receipt["software"] == software(engine, receipt["image"], origin)
+        and receipt.get("layers") == _layers(engine, receipt["image"])
         and receipt["toolchain"]
         == {k: {"pin": v, "image": engine.image(v)} for k, v in pins(ROOT).items()},
         "Build and installation inputs differ",
