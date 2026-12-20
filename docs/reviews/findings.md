@@ -32,7 +32,37 @@ on a single branch. The review covered the freeze and registration
 inputs, without database, model, validation or test execution.
 
 See [the repair checks](../progress.md#t152--verify-competing-claims-before-registration).
-Independent recheck is required before registration.
+The [independent recheck](#t152--recheck-at-ae4ec67) follows.
+
+## T15.2 · Recheck at ae4ec67
+
+Independent reviewer `t15_merged_pre_registration` **APPROVED**
+`ae4ec671a44dcbc38cca70c6a15a3e912131c858` for registration
+and acquisition only. T15-MR01, T15-MR02 and T15-MR03 are
+**FIXED_AND_VERIFIED** with no new blocking finding. The result
+does not cover the formal study or release decision.
+
+The original reviewer rechecked the three corrections in an isolated
+archive. All 16 original probes, four new competing groups and
+23 additional development captures passed. In particular, removing
+FOLLOW.1 did not remove the port conflict. An allocated RELAY.1
+connection still worked. A pruned search retained its first failure
+without claiming to have checked a second port. Historical and
+planned fields did not authorize a current operand. The reviewer
+rejected 22 rehashed records and four rehashed substitutions of
+link methods and scope. Independent graph checks on 1,000 mixed
+groups and three 128-row groups agreed on 48,979 pairs.
+
+On this version see `link_evidence.py:65–101,137–161`,
+`search_evidence.py:16–129,171–184,264–295,317–352` and
+`disposition.py:185–204`. The reviewer verified import paths,
+cumulative `git diff --check`, the protocol, mandatory receipt and
+frozen inputs. With `python -B`, private scripts `static.py`,
+`recheck.py`, `cross.py`, `links.py` and `group.py` covered 45 native
+captures and four score replays. The related pytest selection
+passed 37 checks in 114.90 s with `-p no:cacheprovider -q --tb=short`.
+This recheck used development data only. It did not run a database,
+server, model or full CI. Restart protection used simulated archives.
 
 ## EG and M0 · Cross-feature review at b4a8d33
 

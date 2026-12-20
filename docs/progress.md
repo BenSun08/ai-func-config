@@ -25,7 +25,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_REVIEW | MR01–03 corrected on the evaluation branch. Obtain independent reapproval before registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Preregistration implementation approved. Register the agreed controls before running the synthetic study. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -13837,6 +13837,38 @@ repeated checks and no errors, skips or failures. The 127 mandatory
 nodes passed separately in 142.91 s. The mandatory receipt
 matched byte for byte. Both earlier artifact checks passed.
 Request independent recheck of T15-MR01–03 before registration.
+
+### T15.2 · Confirm the corrected reader on both systems
+
+On 2026-12-20 I checked clean local commit
+`ae4ec671a44dcbc38cca70c6a15a3e912131c858`. I compared the proposed
+registration with the Git objects and repeated the independent
+Linux check above against rehearsal 49. The v0.1 folder still
+contained only the mandatory receipt.
+
+```sh
+git diff --check cf0b87a30fda4dc7c8ef106461e6113fe0ae042d..HEAD
+python3 -B "$work/audit-study-history-v2.py" ae4ec671a44dcbc38cca70c6a15a3e912131c858
+.venv/bin/python -BP - # assert the 6,932-byte protocol digest and receipt inventory
+# On the isolated guest, using the same reader dependencies and restrictions
+sudo docker run --rm -i --pull never --network none --read-only --cap-drop ALL \
+  --tmpfs /tmp:rw,exec,nosuid,size=512m -w /tmp \
+  sha256:e4c460bc6f8f8aede5a1411bce400972c3782d842507260858009b8a07fcfe93 \
+  /bin/sh -euc 'cat > input.tgz; echo ae4d259e82ce6cce86cc878e40eafca4a4cb7c298ecb0c3a08fd58a50566f2f2  input.tgz |sha256sum -c -;tar -xzf input.tgz;sh check.sh' < read.tgz
+```
+
+The read-only container ran as UID 10001. The 44 harness inputs,
+runtime, protocol and lock matched. Python 3.12.16 on Linux x86_64
+verified all 14 development cases and independently counted 57
+discovery measures, 117 resource statistics, 38 ablation measures
+and 28 replay outcomes. They agree with the macOS readback. The
+input omitted validation and test papers and references. This
+check acquired no new observations.
+
+The reviewer checked T15-MR01–03 independently. See
+[the corrected measurement review](reviews/findings.md#t152--recheck-at-ae4ec67).
+The next action is to register the agreed protocol on this branch.
+The full paired runs and feature integration are still pending.
 
 ## Historical record through T07 implementation
 
