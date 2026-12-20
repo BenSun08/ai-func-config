@@ -12,7 +12,7 @@ from time import monotonic
 
 from scripts.recovery_drill import exercise
 from scripts.release import ensure_unused
-from scripts.release_engine import ENV, Docker
+from scripts.release_engine import BASE_ARGS, ENV, Docker
 from scripts.release_files import (
     ROOT,
     ReleaseError,
@@ -46,6 +46,32 @@ def invoke(sudo, action, *args):
         print(f"Linux operator step failed ({action})", file=sys.stderr)
         raise ReleaseError("Cannot complete rehearsal")
     return json.loads(p.stdout)
+
+
+def storage_interruption(engine, image):
+    # /demo is the verified synthetic input. This anonymous volume is never
+    # shared with an application, database, backup or recovery installation.
+    result = engine.run(
+        "run",
+        "--rm",
+        "-i",
+        *BASE_ARGS,
+        "--network",
+        "none",
+        "--tmpfs",
+        "/tmp:rw,nosuid,nodev,noexec,size=512m",
+        "--mount",
+        "type=volume,dst=/var/lib/busconfig",
+        "--mount",
+        f"type=bind,src={ROOT}/demo,dst=/demo,readonly",
+        image,
+        "python",
+        "-IB",
+        "-",
+        data=(ROOT / "scripts/drill_files.py").read_bytes(),
+        step="Interrupted file recovery",
+    )
+    return json.loads(result)
 
 
 def readback(target, report):
@@ -144,6 +170,7 @@ class Exercise:
         build = invoke(
             self.sudo, "build", "--wheelhouse", wheels, "--output", self.build, "--repeat"
         )
+        storage = storage_interruption(self.engine, build["image"])
         t, install = self.create("active")
         first = self.run(t, "up")
         dest = self.directory / "demo"
@@ -160,6 +187,7 @@ class Exercise:
         self.run(t, "up")
         return dict(
             build=build,
+            storage=storage,
             install=install,
             first=first,
             demo=demo,

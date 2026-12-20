@@ -1983,6 +1983,26 @@ identity recognized by migration 003, including a document in a
 mixed metadata list. Do not claim incomplete metadata as a file.
 Missing or damaged referenced bytes still fail the inventory.
 
+### Interrupted object publication
+
+In the Linux profile, the artifact volume must support
+`O_TMPFILE`, same-directory hard links from the process's
+`/proc/self/fd`, and directory synchronization. A parser uses
+private temporary directories on the container's separate
+`/tmp` filesystem. A writer fills an unnamed inode, flushes and
+syncs it, rereads its hash, then links it to the final digest.
+It syncs the directory and checks the winner's content, including
+when a concurrent writer already published it. The losing writer
+cannot replace the winner. No named temporary object survives a
+pre-publication process kill in this profile. A kill after linking
+can leave a complete unattached object, which is preserved on
+backup. Host power loss remains untested.
+
+Development systems without Linux anonymous file publication use
+a named temporary file and support normal exception cleanup only.
+On any platform, capture still refuses extra files, old temporary
+directories and multiple links. Never guess which files to delete.
+
 ### Locked storage boundary
 
 Stop admission and drain workflows and exports before taking the

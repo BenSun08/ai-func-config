@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Packaging checks passed. Verify incomplete storage writes and outstanding preflight recovery paths before clean handoff. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Storage interruption checks passed. Verify launch, shutdown, interrupted maintenance and review lineage before reassembly. |
+| M4 | T16-W01 and R06 · Storage loss | VERIFIED_LOCAL | Three SIGKILL probes, retry and two object readbacks. 142 integration checks after moving the disk-full injection. |
 | M4 | T16-PF-01 · Assembly provenance | VERIFIED_LOCAL | 131 checks. Pin the library layout and verify the index, checkout and inputs across rendering. |
 | M4 | T16-W04 · First workflow verdict | VERIFIED_LOCAL | 28 checks passed including the later-report and redaction controls. |
 | M4 | T16 Preflight after 3c7c977 | IN_PROGRESS | Resolve R01–06, PF-01–04 and W01–05 before final clean handoff. See [findings](reviews/findings.md#t16-preflight). |
@@ -35,6 +36,85 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-W01 and R06 · Survive hard process loss before publication
+
+2026-12-20 UTC on `codex/t16-release-readiness` at
+`24e1137e1d2b3b0d74a541abfc26e49c0b770c56`. Reproduced all three failure
+windows in the first clean Linux image. A child wrote four of
+eight bytes, then received SIGKILL. Two separate children died
+after writing order and library files but before parsing. On fresh
+folders the scans reported INVALID_OBJECT, INVALID_LAYOUT and
+INVALID_LAYOUT. A different fresh folder succeeded as a control.
+The early local test hooked linking. Repeating with a publication
+race triggered at file sync proved that the old rename replaced
+a competing file even when the competitor had different bytes.
+Both sets of four tests failed before the change.
+
+The [new storage contract](contracts.md#interrupted-object-publication)
+uses a private temporary filesystem for parsing, an anonymous
+Linux inode for pending data and a non-replacing link. The
+archive still rejects unknown entries. The installed-image drill
+is now part of `scripts.rehearsal` and precedes its database work.
+
+```bash
+uv run --offline --frozen pytest tests/unit/test_publication.py -q --tb=short --junitxml=$work/zcrash-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_publication.py -q --tb=short --junitxml=$work/zcrash-race-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_publication.py \
+  tests/unit/test_archive_files.py -q --tb=short --junitxml=$work/zcrash-first.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_archive_files.py \
+  tests/unit/test_publication.py \
+  tests/unit/test_release_bundle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_recovery_drill.py -q --tb=short --junitxml=$work/zcrash-kit.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_http_api.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_workflow_api.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_delivery_smoke.py -q --tb=short --junitxml=$work/zcrash-reg.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_workflow_api.py::test_disk_failure_keeps_previous_artifact -q --tb=short --junitxml=$work/zcrash-disk-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_workflow_api.py::test_disk_failure_keeps_previous_artifact -q --tb=short --junitxml=$work/zcrash-disk.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_http_api.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_workflow_api.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_delivery_smoke.py -q --tb=short --junitxml=$work/zcrash-reg2.xml || exit $?
+uv run --offline --frozen ruff check --no-cache src/busconfig/workflow/files.py src/busconfig/workflow/stages.py src/busconfig/api/knowledge.py scripts/release_files.py scripts/rehearsal.py tests/acceptance/test_deployment.py tests/unit/test_publication.py scripts/drill_files.py tests/integration/test_workflow_api.py
+uv run --offline --frozen ruff format --check src/busconfig/workflow/files.py src/busconfig/workflow/stages.py src/busconfig/api/knowledge.py scripts/release_files.py scripts/rehearsal.py tests/acceptance/test_deployment.py tests/unit/test_publication.py scripts/drill_files.py tests/integration/test_workflow_api.py
+git diff --check
+```
+
+The first Linux probe ran on the dedicated VM through
+`limactl shell --workdir=/tmp bc`, using the following command
+shape. The trusted synthetic demo was read-only. The old probe
+used the prior private compile signature and reported each scan
+separately. For the second probe, stdin included the three T16
+modules in temporary import paths before the drill, matching
+their on-disk SHA-256 prefixes `fdb413e4670e`, `a2abf0db89aa`
+and `c3a6fb65481b` (knowledge, files and stages).
+
+```bash
+d=(sudo -n docker --host unix:///var/run/docker.sock)
+img=sha256:6c1f2161365b68bf879c2ff5c91bde0097e01885f42eefc2e0c4b15c6bb0f3c3
+"${d[@]}" image inspect --format '{{.Id}} {{.Config.User}}' "$img"
+"${d[@]}" run --rm --pull never -i --read-only --user 10001:10001 --cpus=1 --memory=384m --network none --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m --mount type=volume,dst=/var/lib/busconfig --mount type=bind,src="$work/kit/demo",dst=/demo,readonly "$img" python -IB - < "$probe"
+```
+
+The second probe verified SIGKILL at all three boundaries, a
+successful retry on the **same** volume and two exact object
+readbacks after capture and restore. This tests the modules on
+the earlier image. Repeat the entire installation without any
+overlay on the final source. The 17 focused and 49 package and
+archive checks passed. The first integration run had 141 passes and one
+failure. Confirmed separately that the old disk-full test still
+patched `os.replace`, so the workflow queued its next step.
+Moved injection to the new link operation and checked that no
+object or revision was published and the prior bytes survived.
+The isolated retest passed, followed by all 142 integration
+checks in 372.122 s with zero skips or errors. Both Ruff checks and
+whitespace passed. W01 and R06 are FIXED_AND_VERIFIED for the
+local storage path, pending full deployment and independent
+recheck. Next verify the remaining worker and recovery findings.
 
 ### T16-PF-01 · Verify the actual rendering inputs
 

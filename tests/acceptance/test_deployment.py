@@ -37,6 +37,14 @@ def test_deployment_starts_from_clean_state(deployed):
         assert status["guest"] == 401
 
 
+def test_file_loss_recovers_in_the_same_volume(deployed):
+    assert deployed["storage"] == {
+        "interrupted": {"order": "SIGKILL", "knowledge": "SIGKILL", "object": "SIGKILL"},
+        "retried": True,
+        "restored": 2,
+    }
+
+
 def test_secrets_absent_from_manifest(deployed):
     # The host checks the exact generated values before sending the report here.
     assert deployed["credentials_checked"] >= 3

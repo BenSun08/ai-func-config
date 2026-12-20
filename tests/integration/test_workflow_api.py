@@ -130,15 +130,19 @@ def test_disk_failure_keeps_previous_artifact(work, monkeypatch):
     digest = runner.store.put(b"retained checkpoint")
     queued = runner.enqueue(request)
 
-    def fail(*args):
+    published = []
+
+    def fail(source, target, **options):
+        published.append(target)
         raise OSError("storage full")
 
-    monkeypatch.setattr(os, "replace", fail)
+    monkeypatch.setattr(os, "link", fail)
     assert runner.run_once()
     result = runner.status(queued.run_id)
     assert result.status == "FAILED" and result.error_code == "STORAGE_ERROR"
     assert not result.attempts[-1].output_hash
     assert runner.store.read(digest) == b"retained checkpoint"
+    assert len(published) == 1 and not (runner.store.directory / published[0]).exists()
     assert not list(runner.store.root.rglob("*.tmp"))
     assert runner.repo.state(request.order_id).working_revision_id is None
 

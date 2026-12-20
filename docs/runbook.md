@@ -132,9 +132,13 @@ python3 -B -m scripts.rehearsal "${access[@]}" --wheelhouse "$WHEELHOUSE" \
 python3 -B -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["cleaned"] and not r["credentials_found"]; print(r["build"]["image"], r["recovery"]["recovery_through_export_seconds"])' "$work/trial-result.json"
 ```
 
-The rehearsal builds twice, checks the actual application and
-workbook over HTTP, restarts the installation and exercises model
-outage, backup, refusal and restore. It creates and retires only
+The rehearsal builds twice. In a disposable volume it kills a
+child during object writing, order parsing and library parsing,
+then retries and verifies both objects after copying them out
+and back. Check the `storage` section for all three interruptions.
+It also checks the actual application and workbook over HTTP,
+restarts the installation and exercises model outage, backup,
+refusal and restore. It creates and retires only
 its own new Compose projects and generated login files. Retain the
 private receipts in `trial/`. The original and reproduced synthetic
 workbooks are `trial/demo/approved.xlsx` and `trial/replay/approved.xlsx`.
@@ -238,6 +242,10 @@ copy. Restrict access to the enclosing directory to the operator.
 The archive is unencrypted and contains synthetic native evidence,
 history and workbooks. Keep the original kit and build receipt
 for recovery. Keep `demo/report.json` separately for this drill.
+
+Use a local Linux volume with [anonymous file publication](contracts.md#interrupted-object-publication).
+Keep the private 512 MiB `/tmp` mount separate. Run the disposable
+exercise to check these facilities on the host before admitting work.
 
 The backup pairs a PostgreSQL custom dump with the complete object
 directory. The [maintenance contract](contracts.md#locked-storage-boundary)
@@ -421,6 +429,7 @@ can fail the semantic checks even when transport succeeds.
 | Login expired or rejected | Use the reviewer file belonging to this instance. A restart invalidates browser sessions. Sign in again and reopen the intended revision. |
 | Old decision or validation rejected | Reload the current version. Compare the change and sign only the new validation. Keep the earlier approval as history. |
 | Pending queue or expired lease | Watch the attempt ID, number and stage. Give the worker time to reclaim an expired lease. A cancellation can finish before a provider reply arrives. |
+| Unexpected object, extra link or old staging directory | Keep admission closed. Preserve a private copy of the entire stopped installation, including PostgreSQL and files. Investigate on a separate copy. Never delete or whitelist an unknown object on the original. Quarantine only proven unreferenced staging material outside the working copy, then require full inventory, capture and a separate verified restore before use. If uncertain, retain the affected site and recover the last trusted backup into a fresh installation. |
 | Drain timeout or capture failed | Inspect the original project and capacity. If the API stopped, use `up` with the original profile after resolving the fault. Check queue progress and retry with a new backup path. |
 | `TARGET_NOT_EMPTY` or wrong digest | Leave the original and rejected target unchanged. Verify the external checksum, then create an unused recovery instance. Never clear a volume to pass a check. |
 | Restore interrupted before readiness | Keep the replacement offline. Missing files and an imported database can coexist. Start again from the trusted backup and a fresh target. |

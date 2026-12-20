@@ -1417,7 +1417,11 @@ Identify each installation independently of the application image.
 Keep instance credentials in private mounts and check database
 identity before applying migrations or starting either process.
 Host access, container readiness and optional model availability
-are separate observations.
+are separate observations. Parse uploaded native files in the
+container's private temporary filesystem. Publish an object in the
+persistent volume only after a complete write and digest check.
+Losing a process before publication must leave no partial object.
+A completed, unattached object carries no decision authority.
 
 ### 19.3 Operations and observability
 

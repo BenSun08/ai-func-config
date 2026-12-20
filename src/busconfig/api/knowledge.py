@@ -37,7 +37,7 @@ class Release(DomainModel):
     reason: Nonblank
 
 
-def _compile(root, files):
+def _compile(files):
     inputs = KnowledgeInputs.model_validate_json(files[_MANIFEST])
     sources = (inputs.library, inputs.attributes, inputs.experience, inputs.compositions)
     expected = {s.original_path: s.byte_hash for s in sources}
@@ -48,7 +48,7 @@ def _compile(root, files):
         or any(digest(files[k]) != v for k, v in expected.items())
     ):
         raise ValueError("Knowledge inventory mismatch")
-    with TemporaryDirectory(dir=root) as tmp:
+    with TemporaryDirectory() as tmp:
         # KnowledgeInputs admits only distinct direct filenames with pinned suffixes.
         for name, data in files.items():
             with (Path(tmp) / name).open("xb") as out:
@@ -93,7 +93,7 @@ def _import(runner, actor, key, parts):
         if prior := _lookup(c, key, fingerprint):
             return prior
     with preflight():
-        compiled, sources = _compile(runner.store.root, files)
+        compiled, sources = _compile(files)
     draft = compiled.draft_snapshot
     library = draft.contents.library
     library_issues = {i.issue_id for i in library.issues} if library else set()
@@ -180,7 +180,7 @@ def reviewed_bytes(runner, recorded):
     files = {k: runner.store.read(v, limit=MAX_FILE) for k, v in recorded["inventory"].items()}
     try:
         with preflight():
-            compiled, _ = _compile(runner.store.root, files)
+            compiled, _ = _compile(files)
             snapshot = compiled.validated_snapshot()
     except Problem as exc:
         # A previous import remains a valid receipt even if today's rules

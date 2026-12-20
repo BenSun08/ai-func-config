@@ -103,7 +103,7 @@ def inspect_documents(
     prior = _prior_context(snapshot)
     # File labels are provenance, never filesystem destinations.
     names = {source.role: source.original_path for source in documents}
-    with TemporaryDirectory(dir=store.root) as temp:
+    with TemporaryDirectory() as temp:
         native = []
         for i, source in enumerate(documents):
             data = (incoming or {}).get(source.byte_hash)

@@ -4,7 +4,9 @@ import hashlib
 import os
 import re
 import stat
+import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from busconfig.persistence.records import Conflict
@@ -58,22 +60,37 @@ class BlobStore:
         if target.is_symlink() or target.exists():
             self.read(identity)
             return identity
-        fd, temp = tempfile.mkstemp(dir=self.directory, suffix=".tmp")
+        directory = os.open(self.directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
-            with os.fdopen(fd, "wb") as stream:
+            with _pending(directory, self.directory) as (stream, path):
                 if stream.write(data) != len(data):
                     raise OSError("Short write")
                 stream.flush()
                 os.fsync(stream.fileno())
-            if digest(Path(temp).read_bytes()) != identity:
-                raise OSError("Short write")
-            os.replace(temp, target)
-            directory = os.open(self.directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-            try:
-                os.fsync(directory)
-            finally:
-                os.close(directory)
-            self.read(identity)
-            return identity
+                stream.seek(0)
+                if "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest() != identity:
+                    raise OSError("Short write")
+                try:
+                    os.link(path, target.name, dst_dir_fd=directory, follow_symlinks=True)
+                except FileExistsError:
+                    # Another writer may have won. Do not replace or assume its bytes.
+                    pass
+            os.fsync(directory)
         finally:
-            Path(temp).unlink(missing_ok=True)
+            os.close(directory)
+        self.read(identity)
+        return identity
+
+
+@contextmanager
+def _pending(directory, folder):
+    if sys.platform == "linux":
+        # On the release volume the inode has no name until linkat succeeds.
+        # SIGKILL closes the descriptor and cannot leave a partial file to capture.
+        fd = os.open(".", os.O_TMPFILE | os.O_RDWR, 0o600, dir_fd=directory)
+        with os.fdopen(fd, "w+b") as stream:
+            yield stream, f"/proc/self/fd/{fd}"
+    else:
+        # Developer platforms without Linux anonymous inode publication.
+        with tempfile.NamedTemporaryFile(dir=folder, suffix=".tmp") as stream:
+            yield stream, stream.name
