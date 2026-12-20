@@ -141,6 +141,20 @@ def inventory(data):
     return sorted(data["assessments"], key=rank)
 
 
+def allocation_instances(decision):
+    """Identify the same device in the finding and in the correction menu."""
+    facts = {f["fact_id"]: f for f in decision["facts"]}
+    counts = Counter(f["property"] for f in facts.values())
+    labels = {}
+    for issue in decision["issues"]:
+        if issue.code != "ALLOCATION_FIELD_CONFLICT":
+            continue
+        matched = [facts[ref] for ref in issue.evidence_ids if ref in facts]
+        if len(matched) == 1 and counts[matched[0]["property"]] > 1:
+            labels[issue.issue_id] = matched[0]["subject_id"]
+    return labels
+
+
 def issue_sources(rows):
     """Link each finding to all its native rows and show the cells it cites."""
     links = defaultdict(list)

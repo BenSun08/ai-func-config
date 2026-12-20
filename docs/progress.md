@@ -20,7 +20,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
-| M4 | VB-01 · T09/T12–14 after the first T15 attempt | IN_REVIEW | Recheck field conflict diagnostics, evidence and workflow compatibility before integration. |
+| M4 | VB-01 · T09/T12–14 after the first T15 attempt | IN_REVIEW | Recheck instance labels and the workbook summary before local integration. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
@@ -143,6 +143,80 @@ Obtain an independent read-only recheck of VB-01. Only after
 review and local application integration, reconcile the observed
 issues and questions before a new T15 registration. Keep the
 original failure and all quality losses visible.
+
+### VB-01 · Identify the device and distinguish the prefilter
+
+2026-12-20 UTC. Independent review approved
+`1b3526641abeecd05f134c35a5a99465b3ae5d2c` and identified two
+[readability improvements](reviews/findings.md#vb-01--application-recheck-at-1b35266).
+I reproduced both with native workbooks, real Chromium and
+PostgreSQL in the same feature worktree.
+
+```sh
+uv run --offline --frozen ruff format tests/integration/test_allocation_clarification.py \
+  tests/browser/test_allocation_clarification_ui.py
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_allocation_clarification.py \
+  tests/browser/test_allocation_clarification_ui.py -k 'similar_questions or issued_draft' --junitxml=$work/vb1-red.xml
+```
+
+Both targeted checks failed in 40.99 s. The issue card lacked
+the short device ID, and the reopened workbook said that a
+required condition failed. The combined checks were inconclusive.
+
+```sh
+uv run --offline --frozen ruff format tests/integration/test_allocation_clarification.py src/busconfig/ui/presentation.py src/busconfig/ui/routes.py src/busconfig/export/report.py \
+  tests/browser/test_allocation_clarification_ui.py
+uv run --offline --frozen ruff check --no-cache tests/integration/test_allocation_clarification.py src/busconfig/ui/presentation.py src/busconfig/ui/routes.py src/busconfig/export/report.py \
+  tests/browser/test_allocation_clarification_ui.py
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_allocation_clarification.py \
+  tests/browser/test_allocation_clarification_ui.py -k 'similar_questions or issued_draft' --junitxml=$work/vb1-green.xml
+```
+
+Both passed in 34.46 s after changes to presentation only.
+I also corrected the assertion for `HARD_PREFILTER` to use
+the scope column. Chromium at 390 × 844 checked the same
+device in the question link, finding and correction menu,
+including the order and both participant pages. Four successive
+API corrections on two devices removed only their own findings
+and left one selection per function when both were resolved.
+The earlier draft remained unapprovable. The reopened workbook
+preserved both the prefilter failure and the unknown comparison.
+
+The new explanation is keyed to an actual check cited by the new
+field finding. Earlier workers never emitted this finding. The
+change leaves older exports and stored questions alone. There is
+no new check, projection column or workflow stage.
+
+```sh
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_export_text.py \
+  tests/integration/test_allocation_clarification.py \
+  tests/integration/test_workbook*.py \
+  tests/integration/test_declared_export.py \
+  tests/integration/test_export*.py \
+  tests/acceptance/test_workbook_examples.py --junitxml=$work/vb1-books.xml || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_ui_values.py \
+  tests/browser --junitxml=$work/vb1-ui.xml || exit $?
+git diff --check
+```
+
+The export group passed 111 checks in 871.57 s (two unit,
+108 integration and one acceptance). The UI group passed 113
+in 968.93 s (2 unit and 111 browser). Neither suite had
+skipped tests, errors or failures. Each group included its
+own targeted check above. The artifact check reproduced the draft and
+paired scores, then verified all three model captures offline.
+Ruff passed. All 314 files were formatted and the diff was clean.
+
+Independently recheck the two presentation improvements. After
+local integration, verify the actual main and supply that build
+to T15 before registering the next measurement.
 
 ### M4 prerequisites · Earlier gate audit
 

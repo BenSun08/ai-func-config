@@ -23,7 +23,7 @@
 {% if d.issues or d.residual_demands or d.clarifications %}
 <section class="panel">
   <h2>待处理问题与提示</h2>
-  {{ issues(d.issues, source_links, rejected=rejected) }}
+  {{ issues(d.issues, source_links, rejected=rejected, instances=joint_instances) }}
   {% if d.residual_evidence %}
     <h3>待核对的原始行</h3>
     {% for row in d.residual_evidence %}

@@ -47,6 +47,7 @@ def _page(request, template, title, *, order=None, decision=None, **data):
             user=user,
             order=order,
             d=decision,
+            joint_instances=p.allocation_instances(decision) if decision else {},
             editor=bool(user and user.role in {"editor", "reviewer"}),
             reviewer=bool(user and user.role == "reviewer"),
             **data,

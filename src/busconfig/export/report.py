@@ -40,7 +40,7 @@ def _status(item, selected, record, excluded):
     return "NOT_CHOSEN" if record.eligible else "INCONCLUSIVE"
 
 
-def _summary(status, checks, winner, questions, human, complete):
+def _summary(status, checks, winner, questions, human, complete, joint_refs):
     required = [c for c in checks if c.decision_role == "REQUIRED_CONDITION"]
     if status == "SELECTED":
         basis = "审核员选定" if human else "决策选定"
@@ -52,6 +52,8 @@ def _summary(status, checks, winner, questions, human, complete):
             for c in required
             if c.proven_failure
         )
+        if not failures and any(c.check_id in joint_refs for c in checks):
+            return "预筛排除，联合条件待核对"
         return lines(("必要条件不符", failures))
     if status == "OUT_OF_SCOPE":
         return "本订单无需此功能"
@@ -241,6 +243,12 @@ class Projection:
         return lines(reasons) or lines(state.unresolved_questions), refs
 
     def _results(self):
+        joint_refs = {
+            ref
+            for issue in self.payload.issues
+            if issue.code == "ALLOCATION_FIELD_CONFLICT"
+            for ref in issue.evidence_ids
+        }
         for config in sorted(
             self.ev.knowledge.config_revisions,
             key=lambda c: (
@@ -294,7 +302,13 @@ class Projection:
                 None,
             )
             reason = _summary(
-                status, checked, winner, assessment.unresolved_questions, choice, complete
+                status,
+                checked,
+                winner,
+                assessment.unresolved_questions,
+                choice,
+                complete,
+                joint_refs,
             )
             rejected = self.ev.rejected[cid]
             if rejected and not selected:

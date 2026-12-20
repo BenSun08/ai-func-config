@@ -132,6 +132,22 @@ def test_replay_cites_only_assessed_revisions(tmp_path, release):
     ).approval_eligible
 
 
+def two_lamps(folder):
+    from tests.integration.test_negative_activation import REQUEST, _logic
+
+    trim, pins, _ = _relay(folder, "", "v2")
+    logic = _logic(
+        folder,
+        [
+            ("Stop request", "F-CALL", "MICA-BUTTON", REQUEST),
+            ("Call lamp", "F-LAMP", "MICA-LIGHT", BOTH),
+            ("Other lamp", "F-LAMP", "OTHER", BOTH),
+        ],
+        "v2",
+    )
+    return [trim, pins, logic]
+
+
 def test_issued_draft_explains_the_allocation_and_blocks_signature(site, tmp_path, release):
     _, run, decision = run_sources(site, release, _relay(tmp_path, BOTH, "v1"))
     assert run["status"] == "WAITING_REVIEW"
@@ -141,6 +157,13 @@ def test_issued_draft_explains_the_allocation_and_blocks_signature(site, tmp_pat
     issues = disputes(repo.revision(rid).payload.issues)
     assert len(issues) == 2 and all(i in repo.report(rid).issues for i in issues)
     results, evidence, problems, _, _ = produce(repo, repo.revision(rid), tmp_path / "joint.xlsx")
+    [pulse] = [r for r in results if r["config_revision_id"] == "PULSE.1"]
+    assert pulse["candidate_status"] == "FAILED_CHECK"
+    assert pulse["decision_summary"] == "预筛排除，联合条件待核对"
+    assert "input · UNKNOWN" in pulse["critical_differences"]
+    proof = [r for r in evidence if r["config_revision_id"] == "PULSE.1"]
+    assert any(r["scope"] == "HARD_PREFILTER" and r["outcome"] == "FAIL" for r in proof)
+    assert any(r["method"] == "EXACT_FIELD" and r["outcome"] == "UNKNOWN" for r in proof)
     for problem in issues:
         [saved] = [i for i in problems if i["issue_id"] == problem.issue_id]
         assert saved["function_id"] == "F-LAMP" and saved["message"] == problem.message

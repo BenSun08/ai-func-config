@@ -620,7 +620,10 @@ Link the question to the current order clause, joint request,
 interface, template revision and actual field checks. Each affected
 participant needs the question even if the planner could not visit
 a branch. A clarification preserves the previous decision and
-requires a new assessment.
+requires a new assessment. When several instances share a field,
+identify each device in the question view and the correction menu.
+Distinguish a prefilter exclusion from a jointly verified failure
+in the workbook summary.
 
 ## 10. Retrieval and candidate comparison
 

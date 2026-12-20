@@ -6,12 +6,13 @@
 <span class="status {{ value }}">{{ value|name }}</span>
 {%- endmacro %}
 
-{% macro issues(items, source_links=none, page='', rejected=none, requirement_targets=none) %}
+{% macro issues(items, source_links=none, page='', rejected=none, requirement_targets=none, instances=none) %}
 {% for issue in items %}
 {% set origins=source_links.get(issue.issue_id, ()) if source_links else () %}
 <article class="issue"{% if origins %} id="issue-{{ issue.issue_id }}"{% endif %}>
   <div class="line">{{ mark(issue.severity) }} <code>{{ issue.code }}</code></div>
   {% set history=rejected.get(issue.issue_id) if rejected else none %}
+  {% if instances and issue.issue_id in instances %}<p>设备实例　{{ instances[issue.issue_id]|short }}</p>{% endif %}
   <p>{{ history or issue|guidance }}</p>
   {% for target,blocks,clauses in origins %}
     <div class="line">

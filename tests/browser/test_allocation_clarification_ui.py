@@ -62,3 +62,56 @@ def test_reconcile_allocated_input_and_typed_false_separately(tab, site, tmp_pat
     old = site.get("/decisions/" + original["decision_revision_id"])
     assert not old["can_approve"] and old["state"] == "SUPERSEDED"
     assert [i for i in old["issues"] if i["code"] == CODE] == issues
+
+
+def test_similar_questions_lead_to_the_right_instance(tab, site, tmp_path, release):
+    from tests.integration.test_allocation_clarification import two_lamps
+
+    _, _, decision = run_sources(site, release, two_lamps(tmp_path))
+    login(tab, site)
+    tab.set_viewport_size({"width": 390, "height": 844})
+    original = decision["decision_revision_id"]
+    issues = [i for i in decision["issues"] if i["code"] == CODE]
+    assert len(issues) == 4 and len({i["message"] for i in issues}) == 2
+    facts = {f["fact_id"]: f for f in decision["facts"]}
+    pending = {}
+    for issue in issues:
+        [identifier] = set(issue["evidence_ids"]) & facts.keys()
+        pending[issue["issue_id"]] = identifier
+    assert len(set(pending.values())) == 4
+    root = "/app/decisions/" + original
+    for suffix in ("", "/functions/F-CALL", "/functions/F-LAMP"):
+        tab.goto(site.url + root + suffix)
+        for issue, fact in pending.items():
+            key = facts[fact]["subject_id"]
+            short = key if len(key) <= 24 else key[:12] + "…" + key[-7:]
+            expect(tab.locator("#issue-" + issue)).to_contain_text(short)
+            if suffix:
+                expect(tab.locator(f'.comparison a[href="#issue-{issue}"]')).to_contain_text(short)
+            if suffix == "/functions/F-LAMP":
+                expect(tab.locator(f'option[value="{fact}"]')).to_contain_text(short)
+        assert tab.evaluate("document.body.scrollWidth <= innerWidth")
+    for generation, fact in enumerate(pending.values(), 1):
+        assert not decision["can_approve"] and not decision["selections"]
+        reply = site.post(
+            "/orders/TRIAL/clarifications",
+            f"lamp-{generation}",
+            dict(
+                expected_decision_revision_id=decision["decision_revision_id"],
+                expected_generation=generation,
+                kind="fact",
+                fact_id=fact,
+                value="CALL-EDGE" if facts[fact]["property"] == "input" else False,
+                basis="Independent synthetic instance",
+                reason="Recheck this lamp",
+            ),
+        )
+        decision = site.get("/decisions/" + reply["decision_revision_id"])
+        remaining = [i for i in decision["issues"] if i["code"] == CODE]
+        assert len(remaining) == 4 - generation
+        assert {ref for i in remaining for ref in i["evidence_ids"] if ref in facts} == set(
+            list(pending.values())[generation:]
+        )
+    assert decision["can_approve"] and decision["selections"] == JOINT
+    assert len([f for f in decision["facts"] if f["property"] == "input"]) >= 2
+    assert not site.get("/decisions/" + original)["can_approve"]

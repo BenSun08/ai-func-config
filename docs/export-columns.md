@@ -37,6 +37,14 @@ eligibility but has no selection. Whole-order compatibility still matters.
 `NOT_ASSESSED` has no completed assessment in the recorded preparation.
 `OUT_OF_SCOPE` records a not-required function.
 
+A hard exclusion may coexist with an unresolved joint field. The
+`FAILED_CHECK` status preserves the exclusion. If the revision
+has a check cited by `ALLOCATION_FIELD_CONFLICT` and no proven
+mandatory failure, its summary reads “预筛排除，联合条件待核对”.
+Check the `HARD_PREFILTER` row and the `UNKNOWN` field checks in
+Match Evidence. Follow the issue to the order value, allocated
+value and current interface before making any correction.
+
 Grades describe support for this disposition. `COMPLETE_SUPPORTED` can
 describe a supported exclusion from demand as well as a supported choice.
 `REVIEW_REQUIRED` keeps interpretation or alternatives open.

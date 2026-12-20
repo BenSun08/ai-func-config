@@ -868,6 +868,13 @@ any applicable reviewed edit, the template revision and the joint
 requirement with its interface assertions. The issue remains
 blocking. The planner carries its question to unresolved participants
 in the same request. The validator repeats the preparation.
+When several facts share a field, the review pages can identify
+the device using the unique fact reference in that finding. Show
+the same shortened subject identifier as the correction menu.
+Keep the full issue, fact ID and clause references intact.
+In the workbook, preserve the hard exclusion and distinguish its
+summary from an independent proven failure when an allocated
+field remains unresolved.
 A missing family and an exclusion that can no longer be established
 both prevent preparation completeness. The latter calls for
 reconciliation when allocated field conflicts are present.

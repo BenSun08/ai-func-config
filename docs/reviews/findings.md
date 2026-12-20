@@ -71,6 +71,38 @@ and preserve the refusal and any lost credit. Use independently
 authored native examples. Recheck actual approval, edits, worker
 compatibility, both views and workbook output before integration.
 
+## VB-01 · Application recheck at 1b35266
+
+Independent reviewer `validation_behavior_gate` approved
+`cf0b87a..1b35266`. **VB-01 and the application explanation
+in T15-VC03 · FIXED_AND_VERIFIED.** Eight tests passed in an
+isolated archive with two database cases excluded. Independent
+synthetic probes covered a second layout, historical and planned
+connections, zero and false, overlapping native disputes,
+two instances, limited preparation, a zero-node budget and
+a forced proposal. Four corrections left four, three, two,
+one and finally zero field questions. Only the fully corrected
+order yielded both choices. The reviewer checked the real workbook
+projection and the 35- and 430-test records. Those runs overlap.
+Database and browser behavior came from the implementation runs.
+No validation acquisition, held-out run or inference occurred.
+The original T15 refusal and loss of credit remain visible.
+
+**VB-R1-01 · P3 · improvement.** In
+`ui/templates/function.html:14–19` and
+`validation/composition.py:208–225`, two identical conflicts on
+different lamps had separate IDs and correct links but repeated
+wording. Identify each instance in the view using the same label
+as the correction menu. Verify both participant pages, the order
+and all four corrections.
+
+**VB-R1-02 · P3 · readability.** At
+`export/report.py:31–55,259–321` the documented hard exclusion
+label was correct, but its summary could suggest a conclusive
+joint failure. When the only failure is in the prefilter, cite
+the unresolved joint comparison explicitly. Reopen the draft
+and verify the status, summary and separate evidence rows.
+
 ## M0 · Native line endings at b4a8d33
 
 **APPROVED** for T01, T02 and M0 on 642b4a4..b4a8d33 and

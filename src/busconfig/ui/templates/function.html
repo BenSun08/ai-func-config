@@ -15,7 +15,9 @@
   {% if joint %}
     <p class="note">请核对联动要求与订单的字段取值，确认当前接线。更正事实后需重新校验。</p>
     {% for issue in joint %}
-      <p><a href="#issue-{{ issue.issue_id }}">{{ issue.message }}</a></p>
+      <p><a href="#issue-{{ issue.issue_id }}">
+        {% if issue.issue_id in joint_instances %}设备 {{ joint_instances[issue.issue_id]|short }} · {% endif %}{{ issue.message }}
+      </a></p>
     {% endfor %}
   {% elif detail.assessment.resolution=='AMBIGUOUS_CHOICE' %}
     <p class="note">存在多个可行配置。请对照原始需求，选择其中一个并说明理由。</p>
