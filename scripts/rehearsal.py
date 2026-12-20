@@ -8,6 +8,7 @@ import re
 import socket
 import subprocess
 import sys
+from contextlib import ExitStack
 from pathlib import Path
 from time import monotonic
 
@@ -269,8 +270,11 @@ def rehearse(folder, wheels, sudo):
         result["recovery"] = exercise(trial, trial.targets[0], result["demo"])
         result.update(credentials(trial.targets, result))
     finally:
-        for target in reversed(trial.targets):
-            discard(trial.engine, target)
+        # Still check and retire the other instances if an identity changed
+        # or one engine operation failed. No success report on any failure.
+        with ExitStack() as cleanup:
+            for target in trial.targets:
+                cleanup.callback(discard, trial.engine, target)
     result.update(cleaned=True, elapsed_s=round(monotonic() - started, 3))
     write_json(folder / "rehearsal.json", result)
     return result

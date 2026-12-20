@@ -19,6 +19,7 @@ def test_restore_preserves_approved_revision(deployed):
     assert backup["admission_stopped"] and backup["worker_stopped"] and backup["resumed"] == 200
     assert backup["drained"]["mode"] == "disabled" and backup["drained"]["samples"] >= 1
     assert backup["maintenance_seconds"] >= backup["capture_seconds"] > 0
+    assert drill["independent_copy"] is True
     assert original == restored["archive"]
     assert original["source"] == deployed["install"]["instance"] != restored["target"]
     assert drill["installation"]["purpose"] == "recovery"

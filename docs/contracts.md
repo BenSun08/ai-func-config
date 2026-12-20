@@ -1937,7 +1937,9 @@ an existing approval and never starts inference.
 The separate `scripts.rehearsal` command owns only new temporary
 instances. It checks the generated credentials against the reports.
 Only after tearing down the project and confirming its resources
-are gone may it retire those generated files.
+are gone may it retire those generated files. If one teardown
+fails, the rehearsal still checks and retires other verified
+targets independently and withholds the successful receipt.
 
 ### Optional worker interruption exercise
 
@@ -2106,6 +2108,18 @@ independently. Retain the complete `NEW` directory. Its owner
 is the operator, mode 0700. On the same Linux filesystem,
 `transfer/` shares the operator group with the one-shot service.
 The service stays UID 10001. Keep the outer directory private.
+
+For an independent recovery copy, `scripts.restore.stage_backup`
+takes the saved directory and a new separate directory, both
+absolute paths. The saved directory must belong to the operator
+with mode 0700. The helper accepts only the backup layout, refuses
+redirects and multiple links, and makes new files. It sets 0700
+on the new enclosing directory, 0600 on its operator receipt and
+0750/0640 on directories/files inside the transfer tree, including
+`transfer/` itself. The operator's effective group is added to the
+read-only maintenance mount's process. No original permission
+changes. Staging does not establish authenticity. Restore still
+requires the independent pin and checks every object and the dump.
 
 For recovery, first create a separate instance with purpose
 `recovery` using the same build. A changed manifest, an active

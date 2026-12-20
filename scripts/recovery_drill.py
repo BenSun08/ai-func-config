@@ -1,7 +1,6 @@
 """Check the full recovery path and refusal cases on new synthetic installations only."""
 
 import json
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -10,6 +9,7 @@ from time import monotonic
 from scripts.release_engine import ENV
 from scripts.release_files import ROOT, ReleaseError, digest, read_json, regular, require
 from scripts.release_host import request
+from scripts.restore import stage_backup
 
 
 def _invoke(trial, action, t, *params, refusal=None):
@@ -194,7 +194,7 @@ def _refusals(trial, source, folder, pin):
     active = expect(source, folder, "Use a new recovery installation")
     # Mutate a separate copy while keeping the independently retained manifest pin.
     changed = trial.directory / "altered-backup"
-    shutil.copytree(folder, changed)
+    stage_backup(folder, changed)
     dump = regular(changed / "transfer/archive/database.dump")
     with dump.open("r+b") as f:
         first = f.read(1)
@@ -249,9 +249,16 @@ def exercise(trial, source, demo):
     )
     require(inspect_order(source, demo) == before, "Backup changed the original")
     refusals = _refusals(trial, source, folder, pin)
+    staged = trial.directory / "private-copy"
+    stage_backup(folder, staged)
+    original = folder / "transfer/archive/database.dump"
+    require(
+        not original.samefile(staged / "transfer/archive/database.dump"),
+        "Recovery must read an independent copy",
+    )
     start = monotonic()
     fresh, installation = trial.create("recovery")
-    recovered = _invoke(trial, "restore", fresh, "--input", folder, "--manifest-sha256", pin)
+    recovered = _invoke(trial, "restore", fresh, "--input", staged, "--manifest-sha256", pin)
     ready = monotonic()
     require(
         archive == recovered["archive"] == read_json(regular(fresh.root / "restored.json"))
@@ -285,6 +292,7 @@ def exercise(trial, source, demo):
     )
     return dict(
         capture=capture,
+        independent_copy=True,
         refusals=refusals,
         installation=installation,
         recovered=recovered,

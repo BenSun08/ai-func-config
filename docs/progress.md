@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Check independent backup copies, cleanup, provider exit and earlier revisions. Repeat Linux operator checks on the clean source. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Verify model shutdown and prior lineage. Rebuild and prove recovery from the new staged copy before feature review. |
+| M4 | T16-PF-02, PF-03 and R05 · Recovery copy | IN_PROGRESS | 164 checks and Linux UID readback. Verify database import from staged bytes in the clean rehearsal. |
 | M4 | T16-PF-04, W02, W05 · Service lifecycle | IN_PROGRESS | Real Linux reproduction. 151 unit checks. Repeat the lifecycle probes on the clean build. |
 | M4 | T16-W01 and R06 · Storage loss | VERIFIED_LOCAL | Three SIGKILL probes, retry and two object readbacks. 142 integration checks after moving the disk-full injection. |
 | M4 | T16-PF-01 · Assembly provenance | VERIFIED_LOCAL | 131 checks. Pin the library layout and verify the index, checkout and inputs across rendering. |
@@ -37,6 +38,54 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-PF-02, PF-03 and R05 · Independent backup copy and teardown
+
+2026-12-20 UTC at `6074a0fde3f104e9c64de94e1bebc5f5013497e9`.
+Used the retained synthetic backup of the first Linux trial.
+With umask 077 an operator copy was readable by UID 501 but
+the isolated UID 10001 service with supplementary group 1000
+could not read the manifest. Confirmed separately in a new
+private tree with 0700 directories and 0600 files. After staging,
+verified all original and new file bytes and different file
+identities. The read-only service checked the independently
+recorded manifest SHA-256, dump and all 34 objects. See
+[the procedure](runbook.md#6-restore-beside-the-original).
+
+```bash
+# Private Linux trial. The staged copy used the proposed stage_backup
+# with source and target paths under a new operator-owned directory.
+"${engine[@]}" run --rm --pull never -i --network none --read-only \
+  --cap-drop ALL --security-opt no-new-privileges --group-add "$(id -g)" \
+  --mount type=bind,src="$saved/$kind/transfer",dst=/transfer,readonly \
+  sha256:6c1f2161365b68bf879c2ff5c91bde0097e01885f42eefc2e0c4b15c6bb0f3c3 python -IB - "$kind" < "$probe"
+# Owner tests
+uv run --offline --frozen pytest -c pyproject.toml $work/test_backup_copy.py -q --tb=short --junitxml=$work/zcopy-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_backup_copy.py \
+  tests/unit/test_release_bundle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_release_host.py \
+  tests/unit/test_release_settings.py \
+  tests/unit/test_release_monitor_codes.py \
+  tests/unit/test_maintenance.py \
+  tests/unit/test_recovery_commands.py \
+  tests/unit/test_recovery_drill.py \
+  tests/unit/test_restart_drill.py \
+  tests/unit/test_release_lifecycle.py -q --tb=short --junitxml=$work/zcopy-unit.xml || exit $?
+uv run --offline --frozen ruff check --no-cache scripts/restore.py scripts/rehearsal.py scripts/recovery_drill.py tests/acceptance/test_restore.py tests/unit/test_backup_copy.py
+uv run --offline --frozen ruff format --check scripts/restore.py scripts/rehearsal.py scripts/recovery_drill.py tests/acceptance/test_restore.py tests/unit/test_backup_copy.py
+git diff --check
+```
+
+Three teardown checks reproduced skipped targets after an
+exception and ten checks required the absent staging helper.
+All 13 passed on an isolated copy. 164 tests passed on the combined
+candidate in 43.16 s with no skips or errors. Lint, format and
+whitespace passed. PF-02 is FIXED_AND_VERIFIED locally. PF-03
+and R05 have a verified transfer path. Require the actual
+database restore and replay from this new copy on the final
+Linux installation. Recovery timing starts after staging. Next
+verify model shutdown evidence and remaining lineage checks.
 
 ### T16-PF-04, W02 and W05 · Enforce startup, smoke and shutdown checks
 

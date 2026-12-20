@@ -142,7 +142,10 @@ refusal and restore. It creates and retires only
 its own new Compose projects and generated login files. Retain the
 private receipts in `trial/`. The original and reproduced synthetic
 workbooks are `trial/demo/approved.xlsx` and `trial/replay/approved.xlsx`.
-A failed run needs inspection. Avoid a system-wide Docker prune.
+A failed run needs inspection. Cleanup attempts each verified
+installation even after a failure. Inspect all instances named
+by the failed rehearsal. A missing success receipt means cleanup
+or a preceding check is incomplete. Avoid a system-wide Docker prune.
 
 ## 3. Build and install
 
@@ -275,13 +278,26 @@ An arbitrary PostgreSQL dump can execute database definitions.
 Only use a known backup made by your operator. Never derive trust
 from a checksum arriving with an unknown archive.
 
+Set `backup` to the complete saved directory. It must be a private
+operator-owned directory (0700), with its receipt and transfer
+tree intact. Use an operator-owned location and group for the new
+copy. Keep the source still during this step. Copying under
+`umask 077` alone can leave the mounted files unreadable by UID
+10001. The following [staging step](contracts.md#operator-backup-and-recovery)
+preserves the source, creates a new private parent and grants group
+read access inside the read-only transfer mount. Allow space for a
+full independent copy. After any error, retain partial copies for
+inspection and retry to a different new path.
+
 ```bash
 : "$PIN"
 [[ "$PIN" =~ ^[0-9a-f]{64}$ ]]
+staged="$work/restore-copy"
+python3 -B -c 'import sys; from pathlib import Path; from scripts.restore import stage_backup; stage_backup(Path(sys.argv[1]), Path(sys.argv[2]))' "$backup" "$staged"
 recovery="$work/recovery"
 "${release[@]}" create --state "$recovery" --purpose recovery --build "$work/build.json" --port 8001
 python3 -B -m scripts.restore "${access[@]}" --state "$recovery" \
-  --input "$backup" --manifest-sha256 "$PIN" > "$work/recovered.json"
+  --input "$staged" --manifest-sha256 "$PIN" > "$work/recovered.json"
 "${release[@]}" health --state "$recovery"
 "${release[@]}" monitor --state "$recovery" > "$work/restored-before.json"
 "${release[@]}" smoke --state "$recovery" --previous "$work/demo/report.json" --output "$work/replay"
