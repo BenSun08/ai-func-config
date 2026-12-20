@@ -32,6 +32,37 @@ each evidence commit. Local integration is distinct from remote CI or release.
 
 ## Current execution
 
+### T16.2 · End a normal worker process after its current step
+
+2026-12-20 UTC. Recovery commands through `05222cfe597dee66967089c3518686dfc104f908`.
+Observed an idle continuous worker exiting with code 137 after
+the Compose grace interval. The application runs as PID 1.
+A continuous worker needs an explicit termination handler.
+Two real subprocess probes initially exited with signal 15
+on the development host, one after computing INGEST but before
+committing the stage and the other during idle polling.
+
+```sh
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_worker_shutdown.py --junitxml=$work/zterm-red.xml
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_worker_shutdown.py --junitxml=$work/zterm-focus.xml || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_workflow_consistency.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_recovery_boundary.py \
+  tests/unit/test_restart_drill.py --junitxml=$work/zterm-reg.xml || exit $?
+git diff --check
+```
+
+Both checks passed in 6.32 s after the change. The in-flight
+attempt committed once. The following stage remained queued.
+Both processes exited 0 and restored the previous signal
+handler. The four regression modules passed 44 tests in 220.03 s.
+Ruff check and format check passed. This normal stop is a
+cooperative request. The forced interruption protocol for
+abrupt failure is unchanged. Verify the actual container exit
+code in the next T16.2 maintenance exercise.
+
 ### T16.2 · Bind the PostgreSQL archive to an independent checksum
 
 2026-12-20 UTC. Storage boundary through `9b27056aeb34cfaf24bf736eb5036f78262eaafc`.

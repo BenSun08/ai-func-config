@@ -1,7 +1,9 @@
 """Consume one durable order stage or verified workbook export at a time."""
 
 import json
+import signal
 import sys
+import threading
 import time
 from dataclasses import asdict
 
@@ -64,14 +66,25 @@ def _step(runner, exporter):
 
 
 def run_worker(*, once=False, drain=False):
+    # As PID 1 the continuous worker must explicitly handle a normal Compose stop.
+    # Only set a flag here. The current lease still owns its final transaction.
+    stopping = False
+    previous = None
+
+    def finish_step(signum, frame):
+        nonlocal stopping
+        stopping = True
+
     try:
+        if not (once or drain) and threading.current_thread() is threading.main_thread():
+            previous = signal.signal(signal.SIGTERM, finish_step)
         db = Database.from_env()
         check_current(db)
         settings = load_settings()
         runner = Runner(PostgresRepository(db), BlobStore(settings.data_dir), settings=settings)
         exporter = ExportWorker(runner.repo, runner.store, lease_seconds=runner.lease_seconds)
         failed = False
-        while True:
+        while not stopping:
             result = _step(runner, exporter)
             if result is None:
                 if once or drain:
@@ -83,6 +96,7 @@ def run_worker(*, once=False, drain=False):
             failed |= result["status"] in ("FAILED", "EXPIRED")
             if once:
                 return 3 if failed else 0
+        return 0
     except KeyboardInterrupt:
         return 130
     except (psycopg.Error, SchemaError, OSError, ValueError) as exc:
@@ -91,3 +105,6 @@ def run_worker(*, once=False, drain=False):
             file=sys.stderr,
         )
         return 2 if isinstance(exc, ValueError) and not isinstance(exc, Conflict) else 3
+    finally:
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)

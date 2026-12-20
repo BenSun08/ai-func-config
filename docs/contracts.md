@@ -2002,6 +2002,17 @@ Do not activate a project until all post-import comparisons pass.
 An interrupted attempt can leave private files or a loaded
 database offline. Use a new target for the next attempt.
 
+### Normal stop and unexpected loss
+
+In continuous CLI mode SIGTERM requests an exit after the current
+worker step. The handler only sets a flag. The usual transaction
+and lease checks still determine whether publication succeeds.
+Never treat a stop request as queue completion. Stop API admission
+and wait until both queues have zero queued and zero running jobs
+before requesting this stop for backup. A forced termination or
+an expired lease still needs ordinary recovery. The single-step
+and drain commands retain their exit semantics.
+
 ## T15 · Offline evaluation
 
 The independent [protocol](evaluation-protocol.md) and frozen inventories
