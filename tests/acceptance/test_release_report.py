@@ -146,6 +146,7 @@ def frame(tmp_path, monkeypatch):
             policy="function",
             model="disabled",
             runtime=runtime,
+            k=20,
             protocol=pins["protocol"],
             freeze=spec["freeze"],
             mandatory=spec["mandatory"],
@@ -232,6 +233,7 @@ def test_report_inputs_reject_changed_bytes_even_with_the_same_meaning(frame, fi
     "file,field,reason",
     [
         ("decision.json", "runtime", "Unbound decision"),
+        ("decision.json", "k", "Unbound decision"),
         ("test/manifest.json", "runtime", "Unbound acquisition software"),
         ("development/manifest.json", "freeze", "Unbound split"),
     ],
@@ -251,6 +253,25 @@ def test_resealing_one_file_does_not_change_the_experiment(frame, file, field, r
     pins["decision" if file == "decision.json" else file.split("/")[0]] = digest(raw)
     receipts.write_bytes(encode(pins))
     with pytest.raises(ValueError, match=reason):
+        report.render()
+
+
+@pytest.mark.parametrize("replacement", [b"{", b"[[]]"])
+def test_check_external_matrix_before_decoding(frame, monkeypatch, replacement):
+    root, _, _ = frame
+    gold = root / "gold"
+    gold.mkdir()
+    (gold / "mandatory.json").write_bytes(replacement)
+    monkeypatch.setattr(report, "GOLD", gold)
+    with pytest.raises(ValueError, match="Changed mandatory.json seal"):
+        report.render()
+
+
+def test_do_not_drop_a_source_identity_from_all_manifests(frame):
+    _, spec, seal = frame
+    del spec["source"]["harness"]
+    seal()
+    with pytest.raises(ValueError, match="Changed source inventory"):
         report.render()
 
 

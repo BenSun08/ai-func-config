@@ -317,14 +317,9 @@ def replay(name, summary):
 
 
 def invariant_report(receipt):
-    raw = _artifact(GOLD / "mandatory.json")
-    matrix = read_json(raw)
+    matrix = _sealed(GOLD / "mandatory.json", receipt["manifest_sha256"])
     require(
         receipt["gate"] and set(receipt["scenarios"]) == set(matrix), "Mandatory group mismatch"
-    )
-    require(
-        receipt["manifest_sha256"] == sha256(raw).hexdigest(),
-        "Mandatory manifest drift",
     )
     require(len(receipt["nodes"]) == 127 and len(matrix) == 52, "Mandatory inventory changed")
     require(
@@ -472,6 +467,7 @@ def _controls(pins):
         {k: v for k, v in original.items() if k != "source"},
         "Changed measurement controls",
     )
+    equal(sorted(protocol["source"]), sorted(original["source"]), "Changed source inventory")
     equal(protocol["source"]["lock"], original["source"]["lock"], "Changed measurement controls")
     return protocol, original["source"]["runtime"]
 
@@ -481,6 +477,7 @@ def render():
     pins = read_json(receipts)
     protocol, prior_runtime = _controls(pins)
     decision = _sealed(OUT / "decision.json", pins["decision"])
+    equal(decision["k"], protocol["cutoffs"]["default"], "Unbound decision cutoff")
     require(
         decision["policy"] == "function" and decision["model"] == "disabled", "Unexpected policy"
     )

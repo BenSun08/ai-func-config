@@ -25,7 +25,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_REVIEW | Recheck T15-MR-REPORT01 and VB-01 independently before reconciling the new evidence. |
+| M4 | T15 evaluation after application and T02 | IN_REVIEW | Recheck matrix read order and the application presentation before integrating the observer. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -14221,6 +14221,45 @@ Recheck T15-MR-REPORT01 independently. Integrate the reviewed
 application fix after its own verification. Reconcile the actual
 combined evidence before a new registration. The six test orders
 remain reserved.
+
+### T15.2 · Close the report discrepancy and check the external matrix
+
+Independent reviewer `validation_citations` approved `3c36995` for
+T15-MR-REPORT01. The [recheck](reviews/findings.md#t152--standalone-report-recheck-at-3c36995)
+also identified an error-path improvement and two opportunities
+for earlier rejection in the standalone reader.
+
+```sh
+uv run --offline --frozen ruff format tests/acceptance/test_release_report.py
+uv run --offline --frozen pytest tests/acceptance/test_release_report.py -q --tb=short --junitxml=$work/tm-red.xml
+```
+
+Four tests failed and 27 passed in 4.12 s. An invalid matrix reached
+the decoder, and a nested list reached the set constructor. Neither
+produced a report. A newly sealed cutoff or an omitted harness
+identity was accepted in isolation. I moved the digest check ahead
+of decoding and checked both the source inventory and default cutoff.
+
+```sh
+uv run --offline --frozen ruff format scripts/release_report.py \
+  tests/acceptance/test_release_report.py
+uv run --offline --frozen ruff check --no-cache scripts/release_report.py \
+  tests/acceptance/test_release_report.py
+git diff --check
+uv run --offline --frozen pytest tests/acceptance/test_release_report.py -q --tb=short --junitxml=$work/tm-green.xml || exit $?
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+.venv/bin/python -BPu $work/trm-check.py
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_experiment_archive.py \
+  tests/acceptance/test_validation_measurement.py --junitxml=$work/tm-related.xml
+git diff --check
+```
+
+The 31 report checks passed in 3.71 s. The 24,401-byte
+development-only control and all negative controls passed again.
+The 54 archive and validation reader checks passed in 30.90 s.
+Lint, formatting and the diff check passed. Recheck these changes,
+finish the application review and exercise the combined observer.
+Keep the held-out run reserved.
 
 ## Historical record through T07 implementation
 

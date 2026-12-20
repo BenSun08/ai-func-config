@@ -152,6 +152,32 @@ fixed control with its first value and show both runtimes.
 Repeat the two mutations and check substitutions of each
 intermediate report input. Recheck the correction independently.
 
+## T15.2 · Standalone report recheck at 3c36995
+
+**T15-MR-REPORT01 · FIXED_AND_VERIFIED.** Independent reviewer
+`validation_citations` approved `b3ec1f2..3c36995`. On a full
+synthetic development frame both report paths rejected a stale
+threshold and a resealed change to that threshold. The corrected
+report showed both runtime identities, accepted the revised text
+and rejected the old copy. All 81 targeted tests passed. Each of
+53 current inputs was read once. All 52 child records were rejected
+before decoding when damaged. There were 115 expected refusals.
+This review covered standalone assembly. Final archive replay still
+requires the reviewed receipt root.
+
+**T15-MR-MATRIX01 · P3 · confirmed.** At
+`scripts/release_report.py:319–328`, invalid external matrix
+bytes triggered decoder or type errors before the digest check.
+Both prevented rendering. Verify that the matrix digest fails
+first with the same bounded read used for the other inputs.
+
+The review also found two controls delegated to the full archive
+check. Rebuilding all dependent seals with a different decision
+cutoff or dropping the harness field allowed standalone rendering.
+Neither path could validate the old text. Check the decision
+cutoff and source inventory directly and cover both in the same
+recheck. No test population, model or service ran.
+
 ## EG and M0 · Cross-feature review at b4a8d33
 
 **CHANGES_REQUESTED** for the combination, EG-01–06 checks
