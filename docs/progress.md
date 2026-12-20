@@ -26,7 +26,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Repeat 14 development orders and reconcile 112 observations with the first attempt. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Repeat nine validation orders, verify the joint explanations and compare all 184 observations. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -14962,6 +14962,76 @@ Use the reviewed runtime
 and all 44 registered measurement files. Repeat development first,
 with advice disabled and cutoffs 20, 1 and 2 as before. Do not open
 the single test execution until after the policy commit.
+
+### T15.2 · Repeat paired development on the corrected application
+
+2026-12-20 UTC. I started on clean local commit
+`31f6be06747bd1c67c955ff64dbeeb8402098222`.
+
+```sh
+test "$(git rev-parse HEAD)" = 31f6be06747bd1c67c955ff64dbeeb8402098222
+test -z "$(git status --porcelain)"
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split study-dev
+uv run --offline --frozen python -Bu - development 31f6be06747bd1c67c955ff64dbeeb8402098222 < "$work/pin-v01.py"
+python3 -B "$work/independent-archive.py" evals/reports/v0.1/development
+git diff --check
+```
+
+The [saved record](../evals/reports/v0.1/development/manifest.json) had SHA-256
+`c4f6ebd6ad6b453e4c4fa4fe9e1c4cd8c5657967e8eee0efb713ed16c60bdfb8`.
+The receipt inventory after this step had SHA-256
+`99509abb39d41b4c7890ce199db15af13d661828e5e52433a66e2f32cad5c1b4`.
+
+I also checked the records without importing application code.
+
+```sh
+python3 -B "$work/compare-published-cases.py" evals/reports/v0.1/development
+python3 -B "$work/verify-comparable.py" development
+python3 -B "$work/compare-attempts-v2.py" development
+```
+
+I read the compressed records and checked the budgets separately.
+
+```sh
+python3 -B $work/independent-budget.py v0.1-first development e5729efbafa91f2fd46c3187a3001ef634b04b7d46588a11c770a8b4de508e62
+python3 -B $work/independent-budget.py v0.1 development c4f6ebd6ad6b453e4c4fa4fe9e1c4cd8c5657967e8eee0efb713ed16c60bdfb8
+```
+
+The 225 journal entries reconcile with the raw observations.
+Across 98 isolated application processes I measured 213.464 s
+of process time including 76.361 s of pipeline time.
+The score-only control took another 0.021 s.
+The longest process took 4.227 s. The largest single pipeline
+time was 2.348 s. Each command stayed within the frozen caps.
+There were 1,236 candidate checks and 450 incomplete comparisons,
+zero model calls and no service charges.
+
+The non-timing totals matched the first registration. Its separate
+process cost was 246.106 s, including 82.358 s for the pipeline.
+The original score replay took 0.027 s. The repeat does not
+replace that work or restore unseen status.
+
+The [reused development set](../evals/reports/v0.1/development/summary.md)
+passed the gate. All 112 observations matched the earlier attempt
+outside the approved application identity and measured clocks.
+No new allocation question was expected or observed. Independent
+arithmetic covered four families, 42 case grades, 57 metrics,
+117 resource comparisons, 38 ablation checks and 28 replays.
+
+Function and hybrid each completed 13/14 and matched 6/6 nonempty
+reference maps. Row completed 12/14 with 5/6 such maps. All kept
+13/13 required refusals with zero wrong approvals in 13 disqualified
+orders including five critical cases. The duplicate submission on
+M38-r1 stopped all three from completing. Row also failed to assess
+F-LEVEL on `complete`. Evidence recall was 68/68 for each arm.
+
+The fixed row pool yielded 8/14 acceptable maps on signed scores
+alone, with two wrong choices in five proposals and two missed
+abstentions out of 57. The checked replay gave 12/14, 0/6 wrong
+choices and 0/57 missed abstentions. Removing attributes yielded
+3/14 complete orders and removing rules gave 11/14. The validator
+blocked all six deliberately damaged plans. Human time and human
+corrections remain UNKNOWN. Run validation next under the same pins.
 
 ## Historical record through T07 implementation
 
