@@ -157,15 +157,30 @@ def test_legacy_receipts_are_readable_but_unfinished_v1_cannot_resume(work, monk
     assert runner.repo.state(request.order_id).working_revision_id == completed.result_revision_id
 
 
-@pytest.mark.parametrize("old_version", ["workflow-v2", "workflow-v3"])
-def test_source_evidence_upgrade_does_not_resume_an_old_assessment(work, monkeypatch, old_version):
+@pytest.mark.parametrize(
+    "old_version,checkpoint",
+    [
+        ("workflow-v2", "ASSESS"),
+        ("workflow-v3", "ASSESS"),
+        ("workflow-v4", "ASSESS"),
+        ("workflow-v4", "PLAN"),
+        ("workflow-v4", "VALIDATE"),
+    ],
+)
+def test_source_evidence_upgrade_does_not_resume_an_old_assessment(
+    work, monkeypatch, old_version, checkpoint
+):
     runner, request = work
     with monkeypatch.context() as previous:
         previous.setattr(jobs, "VERSION", old_version)
         old = runner.enqueue(request)
         assert runner.run_once()
+        if checkpoint in {"PLAN", "VALIDATE"}:
+            assert runner.run_once()
+        if checkpoint == "VALIDATE":
+            assert runner.run_once()
         admitted = runner.status(old.run_id)
-        assert admitted.stage == "ASSESS"
+        assert admitted.stage == checkpoint
     assert runner.enqueue(request) == admitted
     assert runner.claim() is None
     failed = runner.status(old.run_id)
@@ -173,5 +188,5 @@ def test_source_evidence_upgrade_does_not_resume_an_old_assessment(work, monkeyp
     assert failed.attempts == admitted.attempts
     assert runner.enqueue(request) == failed
     fresh = runner.enqueue(request.model_copy(update={"key": "new-reading"}))
-    assert fresh.version.startswith("workflow-v4/")
-    assert fresh.version.removeprefix("workflow-v4/") == old.version.removeprefix(old_version + "/")
+    assert fresh.version.startswith("workflow-v5/")
+    assert fresh.version.removeprefix("workflow-v5/") == old.version.removeprefix(old_version + "/")

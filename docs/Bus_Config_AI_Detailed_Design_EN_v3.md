@@ -614,6 +614,14 @@ authorize decisions.
 
 Ask a concrete question linked to the blocked decision: for example, “Is the switch momentary or latching?” Include conflicting source excerpts when applicable. Human answers become reviewed assertions with their own IDs and timestamp; they do not overwrite original evidence. New answers invalidate affected facts, candidate checks, selection, and approval eligibility.
 
+When a confirmed order value disagrees with a reviewed joint
+requirement for the same participant field, show both typed values.
+Link the question to the current order clause, joint request,
+interface, template revision and actual field checks. Each affected
+participant needs the question even if the planner could not visit
+a branch. A clarification preserves the previous decision and
+requires a new assessment.
+
 ## 10. Retrieval and candidate comparison
 
 ### 10.1 Two retrieval tasks

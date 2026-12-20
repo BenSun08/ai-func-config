@@ -366,6 +366,13 @@ def _coverage(search, choices):
 def _inventory(search, choices, state, issues, complete):
     problem = search.problem
     prepared = search.preparation.packets
+    joint_questions = defaultdict(list)
+    for finding in search.preparation.issues:
+        if finding.code == "ALLOCATION_FIELD_CONFLICT":
+            local = problem.local.get(finding.resolution_target)
+            if local and local.requirement.requirement_id in finding.evidence_ids:
+                for participant in local.template.participants:
+                    joint_questions[participant].append(finding.message)
     for root in problem.order.root_demands:
         owner = root.function_id
         selected = choices.get(owner)
@@ -394,7 +401,9 @@ def _inventory(search, choices, state, issues, complete):
             questions = (f"Which globally feasible alternative should be used for {owner}?",)
             issues.append(issue("AMBIGUOUS_CHOICE", problem.scope, owner, candidates, questions[0]))
         elif demand == "REQUIRED":
-            questions = (f"Resolve the uncovered demand for {owner}.",)
+            questions = tuple(joint_questions[owner]) or (
+                f"Resolve the uncovered demand for {owner}.",
+            )
             if complete:
                 hard = bool(candidates) and all(
                     any(c.proven_failure for c in search.checked[k].checks) for k in candidates

@@ -18,6 +18,28 @@ zero and the difference between an integer and a Boolean.
 Existing originals, application readers, answers and the
 independent correct outcomes are unchanged.
 
+## VB-01 · Explain an allocation conflict at preparation — 2026-12-20
+
+A known current input can contradict a field allocated by a joint
+requirement. A direct retrieval exclusion can then lack a provable
+failure under the combined evidence. The search correctly stops
+if its inventory cannot be justified. Asking for missing library
+material alone does not tell an engineer what to reconcile.
+
+Use the checked field operands, the source fact and the reviewed
+allocation to produce one question per affected instance and field.
+Share the question among unresolved participants. Preserve the literal
+value type, current source spans, review references and the original
+exclusion. Issue the finding during preparation so a planner or a
+copied selection cannot suppress it during independent validation.
+
+Do not turn an unknown into a failed engineering condition or
+attribute a guard to an unvisited choice. Keep search, eligibility,
+coverage and the resolution policy unchanged. Advance the durable
+worker version because reusing earlier checkpoints could omit
+the explanation. Preserve historical reports and measure the new
+application against the original papers and scoring criteria.
+
 ## Earlier gate audit · Consistent field checks — 2026-12-20
 
 M0-02R19–21. Read whitespace before the assignment marker

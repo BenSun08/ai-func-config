@@ -1,0 +1,64 @@
+"""An unresolved joint obligation must point to both current requirements."""
+
+from playwright.sync_api import expect
+
+from tests.browser.pages import button, link, login
+from tests.integration.test_allocation_clarification import BOTH, CODE
+from tests.integration.test_native_profiles_http import run_sources
+from tests.integration.test_negative_activation import JOINT, _relay
+
+
+def test_reconcile_allocated_input_and_typed_false_separately(tab, site, tmp_path, release):
+    _, _, original = run_sources(site, release, _relay(tmp_path, BOTH, "v1"))
+    login(tab, site)
+    root = "/app/decisions/" + original["decision_revision_id"]
+    issues = [i for i in original["issues"] if i["code"] == CODE]
+    assert len(issues) == 2
+    for suffix in ("", "/functions/F-CALL", "/functions/F-LAMP"):
+        if suffix:
+            tab.set_viewport_size({"width": 390, "height": 844})
+        tab.goto(site.url + root + suffix)
+        for item in issues:
+            card = tab.locator("#issue-" + item["issue_id"])
+            expect(card).to_be_visible()
+            expect(card).to_contain_text(item["message"])
+            expect(link(card, "查看原始行")).to_have_count(3)
+            for locator in ("logic · B5", "logic · B4", "pins · B4"):
+                expect(card).to_contain_text(locator)
+            span = "1–18" if "F-LAMP.input" in item["message"] else "20–43"
+            expect(card).to_contain_text("第 " + span + " 个字符")
+            if suffix:
+                expect(tab.locator(".comparison")).to_contain_text("核对联动要求")
+            assert "已拒绝的搜索分支" not in card.inner_text()
+        assert tab.evaluate("document.body.scrollWidth <= innerWidth")
+    current = original
+    for generation, (field, value) in enumerate(
+        (("input", "CALL-EDGE"), ("steady_supply", "false")), 2
+    ):
+        tab.goto(
+            site.url + "/app/decisions/" + current["decision_revision_id"] + "/functions/F-LAMP"
+        )
+        tab.get_by_text("补充或更正事实", exact=True).click()
+        [fact] = [f for f in current["facts"] if f["property"] == field]
+        tab.get_by_label("需更正的字段").select_option(fact["fact_id"])
+        tab.get_by_label("更正值", exact=True).fill(value)
+        tab.get_by_label("事实依据").fill("当前合成接线与联动要求")
+        tab.get_by_label("更正理由").fill("复核接线方式和持续供电条件")
+        with tab.expect_response(lambda res: res.url.endswith("/clarifications")) as dispatch:
+            button(tab, "保存并重新校验").click()
+        assert dispatch.value.status == 200
+        expect(tab.get_by_role("status")).to_contain_text("已记录证据")
+        rid = site.get("/orders/TRIAL")["working_revision_id"]
+        current = site.get("/decisions/" + rid)
+        assert current["input_generation"] == generation
+        pending = [i for i in current["issues"] if i["code"] == CODE]
+        if generation == 2:
+            assert len(pending) == 1 and "steady_supply" in pending[0]["message"]
+            assert not current["can_approve"] and not current["selections"]
+        else:
+            assert not pending and current["selections"] == JOINT
+            assert current["can_approve"] and current["approval"] is None
+            assert any(item["value"] is False for item in current["review"]["facts"])
+    old = site.get("/decisions/" + original["decision_revision_id"])
+    assert not old["can_approve"] and old["state"] == "SUPERSEDED"
+    assert [i for i in old["issues"] if i["code"] == CODE] == issues

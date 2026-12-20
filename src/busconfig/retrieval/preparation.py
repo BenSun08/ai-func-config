@@ -11,7 +11,7 @@ from busconfig.retrieval.candidates import (
 )
 from busconfig.retrieval.evidence import OrderIndex, _build_order_evidence, build_comparison_packet
 from busconfig.validation.candidate import _check_candidate
-from busconfig.validation.composition import applicable_compositions
+from busconfig.validation.composition import allocation_conflicts, applicable_compositions
 from busconfig.validation.constraints import RuleContext
 
 
@@ -69,6 +69,7 @@ def prepare(order, knowledge, limit, discovery, freeze_row_pool):
     )
     missing = set(frontier.missing_knowledge_ids)
     issues = [*order.issues, *evaluator.issues, *allocation_issues]
+    disputed_exclusion = False
     packets, assessments = {}, {}
     for owner in sorted(frontier.candidate_sets):
         allocation = local.get(owner)
@@ -86,12 +87,19 @@ def prepare(order, knowledge, limit, discovery, freeze_row_pool):
             _check_candidate(context, revision, allocation)
             for revision in sorted(family, key=lambda r: r.config_revision_id)
         )
+        conflicts = ()
+        if allocation:
+            conflicts = tuple(
+                allocation_conflicts(context, allocation, checked, index.current_clause_ids)
+            )
+        issues.extend(conflicts)
         retained = {c.config_revision_id for c in candidates.candidates}
         if any(
             c.config_revision_id not in retained and not any(k.proven_failure for k in c.checks)
             for c in checked
         ):
             missing.add(owner)
+            disputed_exclusion |= bool(conflicts)
         packet = build_comparison_packet(
             context,
             candidates,
@@ -122,7 +130,12 @@ def prepare(order, knowledge, limit, discovery, freeze_row_pool):
                 scope,
                 "preparation",
                 missing,
-                "Restore the missing family, rule or search context.",
+                (
+                    "Resolve the allocated field conflicts, then recheck the exclusions "
+                    "and any incomplete retrieval."
+                    if disputed_exclusion
+                    else "Restore the missing family, rule or search context."
+                ),
             )
         )
     if pool is not None:

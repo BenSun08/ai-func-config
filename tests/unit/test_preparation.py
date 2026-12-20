@@ -151,7 +151,9 @@ def test_mismatched_or_incomplete_retrieval_cannot_create_a_complete_packet(tmp_
     empty = catalog([], "F-LAMP")
     result = prepared(order, empty)
     assert not result.completeness.complete
-    assert "MISSING_ASSESSMENT_CONTEXT" in {i.code for i in result.issues}
+    [missing] = [i for i in result.issues if i.code == "MISSING_ASSESSMENT_CONTEXT"]
+    assert missing.message == "Restore the missing family, rule or search context."
+    assert not any(i.code == "ALLOCATION_FIELD_CONFLICT" for i in result.issues)
     trace = discover_candidates(order, empty)
     with pytest.raises(ValueError):
         prepared(

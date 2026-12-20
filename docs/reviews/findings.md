@@ -48,6 +48,29 @@ the older Git readers with the candidate service. Full
 older installations, load, Office, model, held-out business
 evaluation and remote CI were outside this review.
 
+## VB-01 · Current fields against a joint requirement
+
+**CHANGES_REQUESTED** on the application from `cf0b87a`. Two
+independent read-only reviewers (`validation_citations` and
+`validation_behavior_gate`) examined the original T15 validation.
+The application tree was identical in the archived run. This
+application correction covers the diagnostic portion of T15-VC03.
+
+**VB-01 · P2.** A participant specified a supply input and steady
+power. The current joint request allocated an edge input and
+no steady power. The evidence survived in the comparisons. At
+`retrieval/preparation.py:89–127` and `selection/planner.py:396–417`,
+the sole explanation pointed to missing context. The Markdown and
+workbook consumed that incomplete explanation. The refusal blocked
+approval, but the reviewer could not identify the actionable facts
+from the seven reported issues.
+
+Verify the order and allocated values on the same instance. Retain
+the check and source IDs, ask the participants what needs correction,
+and preserve the refusal and any lost credit. Use independently
+authored native examples. Recheck actual approval, edits, worker
+compatibility, both views and workbook output before integration.
+
 ## M0 · Native line endings at b4a8d33
 
 **APPROVED** for T01, T02 and M0 on 642b4a4..b4a8d33 and
