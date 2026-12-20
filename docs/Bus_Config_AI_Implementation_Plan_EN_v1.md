@@ -871,6 +871,22 @@ demo bundle, project the full Mica field and behavior vocabulary, and verify
 native source replay before integrating preparation. Preserve the historical
 release, native anchors and independently written answers.
 
+**Additional M4 prerequisite, VB-01.** The first validation exposed
+a missing explanation on a refusal. Exercise T09.1–3 with a direct
+field that conflicts with a joint obligation. Verify both statements,
+the concrete question, the independent replay and unchanged limits
+on search and approval. Check T12–14 through a real correction,
+an invalidated signature and a reopened draft. See
+`test_allocation_clarification.py` and
+`test_allocation_clarification_ui.py`. Reconcile the new evidence
+with T15 before registering another experiment. Include two
+instances with identical questions. Follow the instance labels and
+verify that each correction clears only its own question. Also check
+a property shared across functions where only one correction option
+exists on the target page. Select by the full visible option label.
+Check both the prefilter result and the combined comparison in the
+workbook.
+
 **M1 review prerequisites.** Native probes at T09.3 exposed two earlier
 assumptions. Reject hidden and grouped columns and hidden scope headings
 as current evidence (T03). Retain a positive fitment even without a covered

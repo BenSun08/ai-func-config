@@ -40,6 +40,7 @@ router = APIRouter(prefix="/app")
 
 def _page(request, template, title, *, order=None, decision=None, **data):
     user = request.state.user
+    instances, labelled = p.allocation_instances(decision) if decision else ({}, set())
     return HTMLResponse(
         _TEMPLATES.get_template(template + ".html").render(
             title=title,
@@ -47,6 +48,8 @@ def _page(request, template, title, *, order=None, decision=None, **data):
             user=user,
             order=order,
             d=decision,
+            joint_instances=instances,
+            joint_facts=labelled,
             editor=bool(user and user.role in {"editor", "reviewer"}),
             reviewer=bool(user and user.role == "reviewer"),
             **data,

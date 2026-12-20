@@ -860,6 +860,28 @@ and order references travel with each allocation. The local check verifies
 a participant's own fields, inputs, outputs and port contract. Success is
 provisional until the independent joint trace passes with the actual pair.
 
+A checked participant with a known fact that conflicts with a
+single required field value receives `ALLOCATION_FIELD_CONFLICT`
+for that instance and field. Its target is the owner. It cites
+the actual field checks, fact, assertion IDs, current clause IDs,
+any applicable reviewed edit, the template revision and the joint
+requirement with its interface assertions. The issue remains
+blocking. The planner carries its question to unresolved participants
+in the same request. The validator repeats the preparation.
+When several facts share a field, the review pages can identify
+the device using the unique fact reference in that finding. Show
+the same shortened subject identifier as the correction menu.
+If the question identifies the device, retain its label on the
+exact fact in the menu, even when the other instance belongs to
+another function. Keep the full issue, fact ID and clause references
+intact.
+In the workbook, preserve the hard exclusion and distinguish its
+summary from an independent proven failure when an allocated
+field remains unresolved.
+A missing family and an exclusion that can no longer be established
+both prevent preparation completeness. The latter calls for
+reconciliation when allocated field conflicts are present.
+
 ### Single-choice planning
 
 `plan_selection(order, preparation, knowledge, budget)` accepts only the
@@ -1275,7 +1297,8 @@ plan, decision, independent validation or export.
 
 The v3 worker separated mixed-row retrieval and composition
 evidence from work in flight at v2. The `workflow-v4` worker also
-separates citations on active rule conflicts. A completed run
+separates citations on active rule conflicts. The `workflow-v5` worker
+requires the joint field explanations on new assessments. A completed run
 retains its original evidence. A fresh run uses the current policy,
 including when the original imports have not changed.
 

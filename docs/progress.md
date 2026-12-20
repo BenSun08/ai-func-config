@@ -20,6 +20,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
+| M4 | VB-01 · T09/T12–14 after the first T15 attempt | MERGED_LOCAL | 802ce45 approved. 46 checks and artifact replay on main. Use this application for the new registration. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
@@ -30,6 +31,306 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### VB-01 · Reconcile order values and joint requirements
+
+2026-12-20 UTC. From verified main `cf0b87a30fda4dc7c8ef106461e6113fe0ae042d`
+I used a separate worktree on `codex/fix-allocation-clarification`
+with the locked offline environment. The first validation on T15
+had failed. Its read-only investigations produced
+[VB-01 and T15-VC03](reviews/findings.md#vb-01--current-fields-against-a-joint-requirement).
+No validation or test case was executed here. All new controls use
+the independent synthetic demo, new native workbooks and ordinary
+application paths.
+
+```sh
+uv sync --locked --offline
+export PYTHONDONTWRITEBYTECODE=1 BUSCONFIG_MODEL_MODE=disabled PYTHONPATH="$PWD/src:$PWD"
+.venv/bin/python -BPu "$work/vb-direct.py"
+uv run --offline --frozen pytest -q --tb=short \
+  tests/integration/test_allocation_clarification.py
+uv run --offline --frozen pytest -q --tb=short \
+  tests/browser/test_allocation_clarification_ui.py
+uv run --offline --frozen pytest -q --tb=short \
+  tests/integration/test_worker_versions.py -k 'old_assessment and workflow-v4'
+uv run --offline --frozen pytest -q --tb=short \
+  tests/integration/test_allocation_clarification.py \
+  tests/browser/test_allocation_clarification_ui.py -k 'joint_field_questions or issued_draft or reconcile_allocated'
+```
+
+The private six-case probe confirmed zero visits when the original
+exclusion could no longer be established after allocation. A single
+contradictory steady supply field allowed one visit. Both outcomes
+were unresolved with generic guidance. Matching inputs produced
+SEND.1 with PULSE.1. A native dispute kept its own source issue.
+
+Before the repair, five tests failed and four passed in 28.63 s.
+After linking checked fields to the obligation, preparation and
+planner questions, all nine passed in 28.71 s. I also corrected the
+test lookup to use the actual `record_id` heading. The first browser
+case passed in 45.85 s. A v4 run could still be claimed by the new
+worker. This test failed in 6.04 s and passed in 6.91 s after the
+worker version changed. Five stronger tests failed in 52.14 s
+because different lines of the same cell had only a cell locator.
+
+```sh
+uv run --offline --frozen ruff format \
+  tests/integration/test_allocation_clarification.py \
+  tests/browser/test_allocation_clarification_ui.py \
+  tests/integration/test_worker_versions.py src/busconfig/retrieval/evidence.py \
+  src/busconfig/retrieval/preparation.py src/busconfig/validation/composition.py \
+  tests/unit/test_preparation.py
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+uv run --offline --frozen pytest -q --tb=short \
+  tests/integration/test_allocation_clarification.py \
+  tests/browser/test_allocation_clarification_ui.py \
+  tests/integration/test_worker_versions.py tests/unit/test_preparation.py \
+  --junitxml=$work/vb-focus.xml
+git diff --check
+```
+
+I added the cited current clauses, reviewed answer references and
+direct links to the field questions on both participant pages.
+All 35 checks passed in 97.57 s with lint and formatting clean.
+Real Chromium checked the full order and both mobile views,
+three current rows, separate character ranges and a two-step
+correction through the API. Resolving the input alone kept approval
+blocked. Correcting the boolean to false restored the joint choice
+and permitted a separate signature. Both blockers remained on the
+superseded draft. Older queues stopped before ASSESS, PLAN and
+VALIDATE, preserving the earlier attempts.
+
+```sh
+uv run --offline --frozen pytest -q --tb=short \
+  tests/integration/test_allocation_clarification.py -k new_reviewed
+```
+
+The reverse case passed in 15.94 s. A reviewed true value on an
+approved synthetic order invalidated its current approval. The
+signed revision survived. Its successor retained the correction
+hash, source fact and exact references in the reopened workbook.
+
+```sh
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_preparation.py \
+  tests/unit/test_candidate_validation.py tests/unit/test_composition.py \
+  tests/unit/test_planner.py tests/unit/test_order_validation.py \
+  tests/unit/test_retrieval.py tests/acceptance/test_m1_pipeline.py \
+  tests/integration/test_negative_activation.py \
+  tests/integration/test_rule_references.py \
+  tests/integration/test_rejected_dependency.py \
+  tests/integration/test_review_service.py tests/integration/test_workbook_export.py \
+  tests/integration/test_workflow_api.py tests/integration/test_workflow_consistency.py \
+  tests/integration/test_workflow_evidence.py tests/integration/test_worker_versions.py \
+  tests/integration/test_export_versions.py \
+  tests/integration/test_allocation_clarification.py \
+  tests/browser/test_allocation_clarification_ui.py \
+  tests/browser/test_rejected_dependency_ui.py --junitxml=$work/vb-affected.xml
+uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+```
+
+All 430 tests passed in 1,043.76 s with zero skips, including
+six real Chromium cases and the PostgreSQL transaction paths.
+The native draft, paired scores and offline controls reproduced
+with all three existing model captures. Lint, formatting for 314
+files and the diff check passed.
+
+Obtain an independent read-only recheck of VB-01. Only after
+review and local application integration, reconcile the observed
+issues and questions before a new T15 registration. Keep the
+original failure and all quality losses visible.
+
+### VB-01 · Identify the device and distinguish the prefilter
+
+2026-12-20 UTC. Independent review approved
+`1b3526641abeecd05f134c35a5a99465b3ae5d2c` and identified two
+[readability improvements](reviews/findings.md#vb-01--application-recheck-at-1b35266).
+I reproduced both with native workbooks, real Chromium and
+PostgreSQL in the same feature worktree.
+
+```sh
+uv run --offline --frozen ruff format tests/integration/test_allocation_clarification.py \
+  tests/browser/test_allocation_clarification_ui.py
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_allocation_clarification.py \
+  tests/browser/test_allocation_clarification_ui.py -k 'similar_questions or issued_draft' --junitxml=$work/vb1-red.xml
+```
+
+Both targeted checks failed in 40.99 s. The issue card lacked
+the short device ID, and the reopened workbook said that a
+required condition failed. The combined checks were inconclusive.
+
+```sh
+uv run --offline --frozen ruff format tests/integration/test_allocation_clarification.py src/busconfig/ui/presentation.py src/busconfig/ui/routes.py src/busconfig/export/report.py \
+  tests/browser/test_allocation_clarification_ui.py
+uv run --offline --frozen ruff check --no-cache tests/integration/test_allocation_clarification.py src/busconfig/ui/presentation.py src/busconfig/ui/routes.py src/busconfig/export/report.py \
+  tests/browser/test_allocation_clarification_ui.py
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_allocation_clarification.py \
+  tests/browser/test_allocation_clarification_ui.py -k 'similar_questions or issued_draft' --junitxml=$work/vb1-green.xml
+```
+
+Both passed in 34.46 s after changes to presentation only.
+I also corrected the assertion for `HARD_PREFILTER` to use
+the scope column. Chromium at 390 × 844 checked the same
+device in the question link, finding and correction menu,
+including the order and both participant pages. Four successive
+API corrections on two devices removed only their own findings
+and left one selection per function when both were resolved.
+The earlier draft remained unapprovable. The reopened workbook
+preserved both the prefilter failure and the unknown comparison.
+
+The new explanation is keyed to an actual check cited by the new
+field finding. Earlier workers never emitted this finding. The
+change leaves older exports and stored questions alone. There is
+no new check, projection column or workflow stage.
+
+```sh
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_export_text.py \
+  tests/integration/test_allocation_clarification.py \
+  tests/integration/test_workbook*.py \
+  tests/integration/test_declared_export.py \
+  tests/integration/test_export*.py \
+  tests/acceptance/test_workbook_examples.py --junitxml=$work/vb1-books.xml || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_ui_values.py \
+  tests/browser --junitxml=$work/vb1-ui.xml || exit $?
+git diff --check
+```
+
+The export group passed 111 checks in 871.57 s (two unit,
+108 integration and one acceptance). The UI group passed 113
+in 968.93 s (2 unit and 111 browser). Neither suite had
+skipped tests, errors or failures. Each group included its
+own targeted check above. The artifact check reproduced the draft and
+paired scores, then verified all three model captures offline.
+Ruff passed. All 314 files were formatted and the diff was clean.
+
+Independently recheck the two presentation improvements. After
+local integration, verify the actual main and supply that build
+to T15 before registering the next measurement.
+
+### VB-01 · Share the device label across functions
+
+2026-12-20 UTC. Independent review of `a266039` requested an
+additional correction. See [VB-R2-01 and the workbook boundary](reviews/findings.md#vb-01--corrections-and-workbook-recheck-at-a266039).
+The first correction identified both lamps on one function.
+The same field on two different functions produced a different
+set of visible menu options.
+
+```sh
+uv run --offline --frozen ruff format tests/browser/test_allocation_clarification_ui.py
+uv run --offline --frozen ruff check --no-cache tests/browser/test_allocation_clarification_ui.py
+git diff --check
+test "$(git rev-parse HEAD)" = a266039fcaf9bad601b4de833b1307aed4cea97c
+test -z "$(git diff --cached --name-only)"
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/browser/test_allocation_clarification_ui.py -k same_field_on_another_function --junitxml=$work/vb2-red.xml
+```
+
+The new Chromium check failed in 33.72 s, with the earlier two
+cases deselected. I found `input · supply` instead of the same
+label with the short instance ID shown in the question. Carry
+the labelled fact IDs into the correction menu. Keep the earlier
+disambiguation for local editable facts and the full ID as the
+submitted value.
+
+```sh
+uv run --offline --frozen ruff format src/busconfig/ui/presentation.py src/busconfig/ui/routes.py \
+  tests/browser/test_allocation_clarification_ui.py
+uv run --offline --frozen ruff check --no-cache src/busconfig/ui/presentation.py src/busconfig/ui/routes.py \
+  tests/browser/test_allocation_clarification_ui.py
+git diff --check
+test "$(git rev-parse HEAD)" = a266039fcaf9bad601b4de833b1307aed4cea97c
+test -z "$(git diff --cached --name-only)"
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/browser/test_allocation_clarification_ui.py --junitxml=$work/vb2-green.xml
+git diff --name-only cf0b87a..1b35266 -- tests/fixtures '*.xlsx' deploy evals/reports
+git ls-tree -r cf0b87a tests/fixtures/exports
+git ls-tree -r 1b35266 tests/fixtures/exports
+```
+
+All three browser cases passed in 48.63 s. The new case followed
+the problem on three pages at 390 × 844, selected the lamp using
+its displayed label and verified the ID. The other function's
+fact was absent from the lamp menu. The same workbook blobs
+and reload record remained in Git. The earlier feature draft was
+created at `tmp_path / "joint.xlsx"` with a disposable database
+schema. No supported export format was retired or relaxed.
+
+```sh
+test "$(git rev-parse HEAD)" = a266039fcaf9bad601b4de833b1307aed4cea97c
+test -z "$(git diff --cached --name-only)"
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_ui_values.py \
+  tests/browser --junitxml=$work/vb2-ui.xml || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+test "$(git rev-parse HEAD)" = a266039fcaf9bad601b4de833b1307aed4cea97c
+```
+
+All 114 passed in 1001.96 s including 112 Chromium tests
+and two unit checks. The JUnit IDs were distinct and there
+were no errors, failures or skips. This group includes the
+three focused cases. The artifact check reproduced the draft,
+paired scores and offline controls and verified all three
+model captures. Ruff and the diff checks passed. All 314
+files were formatted.
+
+Independently recheck the cross-function label. After
+local integration, verify the actual main and supply that build
+to T15 before registering the next measurement.
+
+### VB-01 · Independent approval of the display corrections
+
+The reviewer approved `ca34ae035cf44e9e662098c04251fea68c6df11a`
+after [checking the additional menu case and workbook history](reviews/findings.md#vb-01--label-recheck-at-ca34ae0).
+All three readability findings are verified. The compatibility
+observation concerns only an intermediate feature checkout.
+The cumulative change is ready for local integration. Recheck
+the resulting main before updating T15.
+
+### VB-01 · Verify the integrated application
+
+Local main advanced from `cf0b87a30fda4dc7c8ef106461e6113fe0ae042d`
+to `802ce45b6fc5907dac765328416f3c56d519ee2b`. I checked the
+reviewed branch, ancestry, cumulative diff and both clean working
+trees before the fast-forward. PostgreSQL and Chromium ran locally.
+
+```sh
+git merge --ff-only --no-edit --no-stat 802ce45b6fc5907dac765328416f3c56d519ee2b
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_worker_versions.py \
+  tests/integration/test_allocation_clarification.py \
+  tests/browser/test_allocation_clarification_ui.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_ui_values.py \
+  tests/integration/test_export_versions.py --junitxml=$work/vb-main.xml || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+```
+
+All 46 tests passed with zero skipped (13 unit, 30 integration,
+3 browser). Pytest reported 247.41 s. The native draft, paired
+cases, signed scores and all three offline model archives
+reproduced. Ruff reported no findings and 314 formatted files.
+The working tree remained clean at the verified commit.
+
+Bring this exact application into T15. Check the previously
+recorded observations and the new joint questions. Independently
+review the combination before preregistration.
 
 ### M4 prerequisites · Earlier gate audit
 

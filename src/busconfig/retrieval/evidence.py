@@ -2,6 +2,7 @@
 
 import re
 from collections import defaultdict
+from functools import cached_property
 
 from busconfig.domain.contracts import (
     AssessmentPreparation,
@@ -171,6 +172,16 @@ class OrderIndex:
                     for c in order.clauses
                     if c.source_span.block_id in issue.evidence_ids
                 )
+
+    @cached_property
+    def current_clause_ids(self):
+        """Locate each cited span even when another participant supplied the assertion."""
+        clauses = defaultdict(set)
+        for item in self.order.clauses:
+            if item.statement_scope == "CURRENT_ORDER":
+                for ref in item.assertion_ids:
+                    clauses[ref].add(item.clause_id)
+        return clauses
 
     def require_catalog(self, knowledge):
         if self.order.context.catalog_function_ids != knowledge.function_ids:

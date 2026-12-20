@@ -166,6 +166,65 @@ class LocalAllocation:
                 yield from item.required_fields.items()
 
 
+def allocation_conflicts(context, allocation: LocalAllocation, checked, clauses):
+    """Group the actual field checks by participant instance, including hard exclusions."""
+    owner = context.function_id
+    required = defaultdict(set)
+    for field, value in allocation.fields(owner):
+        required[field].add(canonical_json(value))
+
+    checks = defaultdict(list)
+    for assessment in checked:
+        for check in assessment.checks:
+            pair = check.operands
+            if (
+                check.method == "EXACT_FIELD"
+                and pair
+                and pair.order_state == "CONFLICT"
+                and pair.target in required
+            ):
+                checks[check.instance_id, pair.target].append(check.check_id)
+
+    participants = ", ".join(sorted(allocation.template.participants))
+    template = allocation.template.template_revision_id
+    for fact in context.facts:
+        field = fact.property
+        ids = checks.get((fact.subject_id, field))
+        # Native disputes already have their own findings. Only a known
+        # participant value can disagree with the allocated value here.
+        if not ids or fact.value_state != "KNOWN" or len(required[field]) != 1:
+            continue
+        [expected] = required[field]
+        current = canonical_json(fact.value)
+        if current == expected:
+            continue
+        assertions = (*fact.assertion_ids, *allocation.obligations[0].source_assertion_ids)
+        spans = {clause for ref in assertions for clause in clauses.get(ref, ())}
+        reviews = {
+            r.request_hash
+            for r in context.reviewed_facts
+            if r.fact_id == fact.fact_id and r.request_hash == fact.resolution_method
+        }
+        yield issue(
+            "ALLOCATION_FIELD_CONFLICT",
+            context.order_snapshot_id,
+            owner,
+            (
+                fact.fact_id,
+                *fact.assertion_ids,
+                allocation.requirement.requirement_id,
+                *allocation.evidence,
+                *spans,
+                *reviews,
+                *ids,
+            ),
+            f"Which value should {owner}.{field} use? The order specifies "
+            f"{current.decode()}. The joint request for {participants} requires "
+            f"{expected.decode()} under {template}. Check the current interface "
+            "and correct the order value or the joint request.",
+        )
+
+
 def applicable_compositions(order, knowledge):
     """Resolve each required allocation before inspecting the participants' choices."""
     by_owner = {}

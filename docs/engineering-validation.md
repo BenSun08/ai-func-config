@@ -96,6 +96,16 @@ and checks each selected port's identity, encoding, timing and reset contract.
 A changed template with a reused ID is rejected. One scalar revision per
 distinct participating function is mandatory.
 
+For example, a lamp may be specified with a supply input while a
+reviewed joint requirement calls for an edge signal. Check the
+`ALLOCATION_FIELD_CONFLICT` issue for the current connection,
+order statement, other participant's request and template. Compare
+the cited values, including the difference between true and false.
+If the order fact is wrong, provide a reviewed correction with its
+basis. If the joint request is wrong, correct the source and rerun.
+A local trace alone cannot settle the disagreement. The next
+revision must pass independent verification before approval.
+
 For this first verifier the template must include a finite, timestamped
 `trace` with typed external `inputs`, expected output `changes` and named
 clause `witnesses`. Step zero declares all initial levels. Simulator inputs

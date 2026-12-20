@@ -11,7 +11,15 @@
     <h2>配置对比</h2>
     <span>当前选择　<b>{{ detail.selected or '未选择' }}</b></span>
   </div>
-  {% if detail.assessment.resolution=='AMBIGUOUS_CHOICE' %}
+  {% set joint=d.issues|selectattr("code","equalto","ALLOCATION_FIELD_CONFLICT")|selectattr("message","in",detail.assessment.unresolved_questions)|list %}
+  {% if joint %}
+    <p class="note">请核对联动要求与订单的字段取值，确认当前接线。更正事实后需重新校验。</p>
+    {% for issue in joint %}
+      <p><a href="#issue-{{ issue.issue_id }}">
+        {% if issue.issue_id in joint_instances %}设备 {{ joint_instances[issue.issue_id]|short }} · {% endif %}{{ issue.message }}
+      </a></p>
+    {% endfor %}
+  {% elif detail.assessment.resolution=='AMBIGUOUS_CHOICE' %}
     <p class="note">存在多个可行配置。请对照原始需求，选择其中一个并说明理由。</p>
   {% elif detail.assessment.resolution=='NEEDS_EVIDENCE' %}
     <p class="note">现有依据不足，请核对原文与缺失字段，再补充证据。</p>

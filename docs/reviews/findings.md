@@ -239,6 +239,129 @@ the older Git readers with the candidate service. Full
 older installations, load, Office, model, held-out business
 evaluation and remote CI were outside this review.
 
+## VB-01 · Current fields against a joint requirement
+
+**CHANGES_REQUESTED** on the application from `cf0b87a`. Two
+independent read-only reviewers (`validation_citations` and
+`validation_behavior_gate`) examined the original T15 validation.
+The application tree was identical in the archived run. This
+application correction covers the diagnostic portion of T15-VC03.
+
+**VB-01 · P2.** A participant specified a supply input and steady
+power. The current joint request allocated an edge input and
+no steady power. The evidence survived in the comparisons. At
+`retrieval/preparation.py:89–127` and `selection/planner.py:396–417`,
+the sole explanation pointed to missing context. The Markdown and
+workbook consumed that incomplete explanation. The refusal blocked
+approval, but the reviewer could not identify the actionable facts
+from the seven reported issues.
+
+Verify the order and allocated values on the same instance. Retain
+the check and source IDs, ask the participants what needs correction,
+and preserve the refusal and any lost credit. Use independently
+authored native examples. Recheck actual approval, edits, worker
+compatibility, both views and workbook output before integration.
+
+## VB-01 · Application recheck at 1b35266
+
+Independent reviewer `validation_behavior_gate` approved
+`cf0b87a..1b35266`. **VB-01 and the application explanation
+in T15-VC03 · FIXED_AND_VERIFIED.** Eight tests passed in an
+isolated archive with two database cases excluded. Independent
+synthetic probes covered a second layout, historical and planned
+connections, zero and false, overlapping native disputes,
+two instances, limited preparation, a zero-node budget and
+a forced proposal. Four corrections left four, three, two,
+one and finally zero field questions. Only the fully corrected
+order yielded both choices. The reviewer checked the real workbook
+projection and the 35- and 430-test records. Those runs overlap.
+Database and browser behavior came from the implementation runs.
+No validation acquisition, held-out run or inference occurred.
+The original T15 refusal and loss of credit remain visible.
+
+**VB-R1-01 · P3 · improvement.** In
+`ui/templates/function.html:14–19` and
+`validation/composition.py:208–225`, two identical conflicts on
+different lamps had separate IDs and correct links but repeated
+wording. Identify each instance in the view using the same label
+as the correction menu. Verify both participant pages, the order
+and all four corrections.
+
+**VB-R1-02 · P3 · readability.** At
+`export/report.py:31–55,259–321` the documented hard exclusion
+label was correct, but its summary could suggest a conclusive
+joint failure. When the only failure is in the prefilter, cite
+the unresolved joint comparison explicitly. Reopen the draft
+and verify the status, summary and separate evidence rows.
+
+## VB-01 · Corrections and workbook recheck at a266039
+
+**CHANGES_REQUESTED.** Independent `validation_behavior_gate`
+reviewed `1b35266..a266039` and exercised the actual templates
+and five packaged workbooks. Eight tests passed without the two
+database cases. In two-lamp inputs four separate corrections
+removed one question apiece before any choice could be approved.
+The reviewer also checked the 111 export and 113 UI records.
+
+**VB-R1-01 · original two-lamp case verified.** The question links
+and menus now identify each lamp. Check the additional boundary
+below before closing the whole item.
+
+**VB-R1-02 · FIXED_AND_VERIFIED.** The hard prefilter still
+excludes the candidate. Only the absence of a proven failure
+together with an affected check permits the joint uncertainty
+label. Reopening the workbook preserved the marked evidence.
+
+**VB-R2-01 · P3 · confirmed.** In `ui/presentation.py:144–155,217–225`
+and `ui/templates/answers.html:15–16`, add `SET input = supply`
+to the button request in a v2 order with one lamp. The lamp
+question had its instance label. The menu counted only eligible
+options on this function and omitted it. The submitted ID was
+correct. Use the very same fact reference for the visible label
+and select the option by its text in a real browser.
+
+**VB-R2-02 · P3 · compatibility risk · REJECTED_WITH_RATIONALE**
+as a supported release regression. With `export/report.py:43–57,245–251`
+and `export/workbook.py:98–138`, a draft bearing this new issue
+and the intermediate summary from `1b35266` cannot be reproduced
+by the new reader. The reviewer reconstructed the prior projection.
+Only the unmerged feature could issue that combination. Local main
+`cf0b87a` had no such issue. The three tracked export fixtures are
+identical across the boundary. The feature tests used temporary
+files and disposable schemas. No retained deliverable, shared
+deployment or user migration relies on this intermediate output.
+For a development draft from that commit, use the issuing checkout
+to verify it. Preserve the receipt and exact reconstruction checks.
+Do not introduce a weaker readback or another supported version
+for this transient combination.
+
+## VB-01 · Label recheck at ca34ae0
+
+**APPROVED** for local integration. Independent reviewer
+`validation_behavior_gate` inspected `a266039..ca34ae0`. Eight
+focused cases passed in a separate archive with the two database
+cases excluded. Six native synthetic probes included single and
+double lamps, partial conflict, repeated fields across functions
+and typed Booleans. The reviewer rendered the actual templates
+and compared a correction with the original read-only revision.
+The reviewer also checked the failing browser record, three focused
+passes, the 114 UI results and 111 export results. Browser and
+database execution came from the implementation runs.
+
+**VB-R1-01, VB-R1-02 and VB-R2-01 · FIXED_AND_VERIFIED.**
+Three cards, two links and the correction menu agreed. Only the
+target fact changed. The other device retained its value. Further
+conflicts blocked approval. The reviewer packaged and reopened
+a draft. PULSE.1 kept the prefilter failure and an unknown joint
+comparison. STORE.1 retained a proven failure and its original text.
+
+**VB-R2-02 · REJECTED_WITH_RATIONALE** as a release regression.
+The reviewer confirmed the intermediate byte incompatibility,
+the absence of that issue on the prior main, identical tracked
+example receipts and the isolated test boundary. This does not
+establish the absence of private copies of the development build.
+Use its original reader for any such draft. No outstanding blocker.
+
 ## M0 · Native line endings at b4a8d33
 
 **APPROVED** for T01, T02 and M0 on 642b4a4..b4a8d33 and

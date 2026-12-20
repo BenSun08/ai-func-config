@@ -38,7 +38,9 @@ failed run and stage with a null attempt number. No new attempt was
 created. Both one-shot and drain modes return 3 after any such failure.
 Drain still processes other work.
 
-The version on a new run starts with `workflow-v4`. It includes the
+The version on a new run starts with `workflow-v5`. An older worker
+may lack a participant's field conflict and its correction question.
+Do not resume an old checkpoint with this worker. The version includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
