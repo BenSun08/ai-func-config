@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | VERIFIED | 58c4a89 approved. Repeat the combined checks on local main. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | VERIFIED | T01 identity and T02 isolation repairs independently verified. Repeat on main. |
+| M4 | EG-01–06 after T14, before T15 freeze | MERGED_LOCAL | 661951b, dual approval and 803 checks on main. Integrate this application on T15. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | MERGED_LOCAL | T01 identity and T02 isolation repairs independently verified. See the local main checks below. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -8869,6 +8869,30 @@ Next fast-forward local main from 452cc2a and repeat both
 groups from the b4a8d33 pre-merge check there. Keep T15
 registration, validation and held-out evaluation closed
 until the merged evaluator also passes review.
+
+### Earlier gates · Integration on local main
+
+2026-12-20. I checked the original main and the clean repair
+branch, their ancestry, the changed paths and whitespace. I
+ran `git merge --ff-only --no-edit --no-stat 661951bbe94174e12b649422b2cfe0a1668f2034`
+on local main, advancing from `452cc2a5ee7c019894a19951d3fcc38e4274b442`.
+Both worktrees had the expected branch and no outstanding edits.
+I repeated the two pytest commands from **Pre-merge verification
+at b4a8d33** above with the same offline settings. The actual
+main checkout passed 504 in 96.93 s and
+299 in 654.07 s with 2 warnings. This includes 16 additional checks
+for Word line breaks, numeric preservation and historical
+order evidence. The two x14 warnings are described above.
+The replay command `uv run --offline --frozen python -m scripts.check_artifacts`,
+Ruff check, format check and `git diff --check` also passed.
+The branch and HEAD stayed clean and pinned during the run.
+
+I kept the user checkout separate. No change here touches
+their Finder metadata or untracked training directory.
+Next reconcile this specific integrated application with
+`codex/t15-evaluation` at c5d361d. Check the integration and
+complete independent review before preregistering the study.
+There has been no publication, remote CI or external deployment.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 
