@@ -196,6 +196,7 @@ def build(engine, wheels, *, repeat=False):
 
 def verify_build(engine, receipt):
     origin = verify_bundle()
+    require(isinstance(receipt, dict), "Expected a build receipt object")
     require(
         type(receipt.get("builds")) is int and receipt["builds"] == 2,
         "Installation requires build --repeat",

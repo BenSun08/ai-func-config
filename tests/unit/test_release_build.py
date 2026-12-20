@@ -188,6 +188,28 @@ def test_a_second_cold_build_must_match_the_first(cold_build, difference):
     assert trial.engine.index == 1
 
 
+@pytest.mark.parametrize("value", [None, [], 2, "synthetic text", False])
+def test_create_reports_a_non_object_build_receipt(cold_build, monkeypatch, capsys, value):
+    from scripts import release
+    from scripts.release_files import write_json
+
+    receipt = cold_build.wheels / "invalid.json"
+    target = cold_build.wheels / "installation"
+    write_json(receipt, value)
+    monkeypatch.setattr(release, "verify_bundle", lambda: {})
+    monkeypatch.setattr(release, "Docker", lambda sudo: cold_build.engine)
+    args = ["release", "create", "--state", str(target), "--build", str(receipt)]
+    monkeypatch.setattr(sys, "argv", args + ["--purpose", "active"])
+    previous = os.umask(0o077)
+    try:
+        assert release.main() == 1
+    finally:
+        os.umask(previous)
+    out, err = capsys.readouterr()
+    assert not out and err == "Expected a build receipt object\n"
+    assert not target.exists()
+
+
 @pytest.mark.parametrize("change", ["once", "number", "omitted", "empty", "order", "engine"])
 def test_installation_requires_two_matching_cold_builds_and_live_layers(cold_build, change):
     from scripts.release_engine import build, verify_build

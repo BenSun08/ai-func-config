@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Rebuild and repeat the complete handoff and independent reviews. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Check the target of a repeated correction before rebuilding the operator kit. |
+| M4 | T16.3-B1-R1a · Malformed installation records | VERIFIED_LOCAL | Five CLI reproductions and 199 unit checks. Reject all non-object JSON roots without creating a site. |
 | M4 | T16.3-B1-R1, W03a, W02a, UI1a · Installation and shutdown | VERIFIED_LOCAL | 194 unit and 11 browser checks. Require the matching second build and check for any response before inferring disconnection. |
 | M4 | T16.2-R02b–04b · Historical bindings | VERIFIED_LOCAL | 101 combined integration and 98 unit checks. Match registered originals, valid answers and attempt provenance. |
 | M4 | T16.3-B1 · Cold builds | IN_PROGRESS | Two experimental builds agree on every image layer and 1,636 RECORD hashes. Rehearse the corrected kit. |
@@ -43,6 +44,46 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16.3-B1-R1a · Diagnose the receipt before reading fields
+
+2026-12-20 UTC. The engine reviewer approved B1-R1 and W02a
+at `7d965e2` and reported an additional P3. The public create
+entry point rejected a non-object JSON root by raising an
+unhandled AttributeError. Five initial cases failed. Each now
+returns 1 with the same fixed diagnostic, no stdout and no state
+directory. The tests exercise the CLI and real private JSON file
+with a substitute engine. The focused module passed 24 cases and
+the combined operational suite passed 199 in 44.433 s (JUnit).
+Both checks had zero skips. The commands ran separately.
+
+```bash
+uv run --offline --frozen pytest tests/unit/test_release_build.py -q --tb=short --junitxml=$work/zobj-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_release_build.py -q --tb=short --junitxml=$work/zobj-green.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_release_bundle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_release_host.py \
+  tests/unit/test_release_settings.py \
+  tests/unit/test_release_monitor_codes.py \
+  tests/unit/test_maintenance.py \
+  tests/unit/test_recovery_commands.py \
+  tests/unit/test_recovery_drill.py \
+  tests/unit/test_restart_drill.py \
+  tests/unit/test_release_lifecycle.py \
+  tests/unit/test_backup_copy.py -q --tb=short --junitxml=$work/zobj-reg.xml || exit $?
+uv run --offline --frozen ruff check --no-cache tests/unit/test_release_build.py scripts/release_engine.py
+uv run --offline --frozen ruff format --check tests/unit/test_release_build.py scripts/release_engine.py
+git diff --check
+```
+
+A clean checkout at `7d965e2` produced two matching 562,324-byte
+archives (SHA-256 `f5f7df6839b24e2c968b9ef026105fb66a92ed125d21045124af2ccba3d8d6e3`).
+The same offline commands as in the preceding build check gave
+eight exact README files and zero calls. Six Git acquisition
+links, both registration histories, the failed first validation,
+the report and pinned archives verified. No test split was run
+again. This intermediate build is superseded. Next, address
+R03c, recheck both fixes and run the handoff on the corrected kit.
 
 ### T16.3-B1-R1, W03a and follow-up operator checks
 
