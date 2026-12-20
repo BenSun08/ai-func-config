@@ -1,0 +1,154 @@
+{
+  "discovery": {
+    "function": {
+      "failures": {},
+      "gate": true,
+      "human_review_seconds": null,
+      "metrics": {
+        "accepted_join_coverage": [
+          48,
+          48
+        ],
+        "candidate_after": [
+          10,
+          10
+        ],
+        "candidate_before": [
+          0,
+          10
+        ],
+        "candidate_checked": [
+          10,
+          10
+        ],
+        "cell_coverage": [
+          170,
+          170
+        ],
+        "complete_order": [
+          5,
+          6
+        ],
+        "correct_unresolved": [
+          3,
+          3
+        ],
+        "critical_acceptance": [
+          0,
+          1
+        ],
+        "demand_recall": [
+          12,
+          12
+        ],
+        "direct_join_precision": [
+          48,
+          48
+        ],
+        "evidence_recall": [
+          198,
+          198
+        ],
+        "false_exclusion": [
+          0,
+          12
+        ],
+        "join_precision": [
+          28,
+          28
+        ],
+        "join_recall": [
+          28,
+          28
+        ],
+        "relationship_recall": [
+          28,
+          28
+        ],
+        "selected_precision": [
+          9,
+          9
+        ],
+        "separations": [
+          16,
+          16
+        ],
+        "useful_completion": [
+          5,
+          6
+        ],
+        "wrong_acceptance": [
+          0,
+          3
+        ]
+      },
+      "mismatches": [
+        "kite-62"
+      ],
+      "orders": 6,
+      "resources": {
+        "breaches": {},
+        "maxima": {
+          "candidate_checks": 42,
+          "elapsed_ns": 1463133579,
+          "incomplete_comparisons": 24,
+          "input_ns": 493978866,
+          "model_calls": 0,
+          "nodes": 5,
+          "peak_input_tokens": 0,
+          "process_ns": 2941108423,
+          "replayed_queries": 0,
+          "row_queries": 0,
+          "service_cost": 0,
+          "splits": 0,
+          "total_input_tokens": 0,
+          "total_output_tokens": 0,
+          "truncated_queries": 0,
+          "unique_definitions": 10,
+          "unique_expanded": 8,
+          "unique_hits": 0,
+          "unique_retrieved": 10,
+          "zero_hits": 0
+        },
+        "totals": {
+          "candidate_checks": 160,
+          "elapsed_ns": 7217412216,
+          "incomplete_comparisons": 36,
+          "input_ns": 2737631824,
+          "model_calls": 0,
+          "nodes": 19,
+          "process_ns": 15638798496,
+          "replayed_queries": 0,
+          "row_queries": 0,
+          "service_cost": 0,
+          "splits": 0,
+          "total_input_tokens": 0,
+          "total_output_tokens": 0,
+          "truncated_queries": 0,
+          "unique_definitions": 42,
+          "unique_expanded": 34,
+          "unique_hits": 0,
+          "unique_retrieved": 42,
+          "zero_hits": 0
+        }
+      },
+      "selection_corrections": 1,
+      "violations": 0
+    }
+  },
+  "gate": true,
+  "model": "disabled",
+  "orders": 6,
+  "policy": "function",
+  "resource_limits": {
+    "elapsed_ns": 120000000000,
+    "model_calls": 0,
+    "nodes": 10000,
+    "process_ns": 300000000000,
+    "row_queries": 1024,
+    "total_input_tokens": 0,
+    "total_output_tokens": 0,
+    "unique_definitions": 500
+  },
+  "split": "test"
+}

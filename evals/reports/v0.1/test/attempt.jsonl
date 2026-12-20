@@ -1,0 +1,13 @@
+{"build":"7ac57acd52e2851d841564ed4218d39e717a76a6c5a5f1a2813b8f11f48cf705","commit":"252822fffe319cd0d80c763bcac67564b460221d","event":"REGISTERED","freeze":"b72de19e2b39078f3f45ff955c84628c649ba34fd580885cb3072d602a545132","orders":["kite-17","kite-62","lark-49","lark-93","willow-36","willow-81"],"split":"test"}
+{"arm":"function","event":"STARTED","order":"kite-17"}
+{"arm":"function","event":"CAPTURED","order":"kite-17","sha256":"831514018f89e63402a3f4811dcd454a1dd153638a28ec03650770793c8ef37a"}
+{"arm":"function","event":"STARTED","order":"kite-62"}
+{"arm":"function","event":"CAPTURED","order":"kite-62","sha256":"9ad0457b74fbacb49419eacb7d768f165251edd6166f60068d8ed04817733b22"}
+{"arm":"function","event":"STARTED","order":"lark-49"}
+{"arm":"function","event":"CAPTURED","order":"lark-49","sha256":"9e78417731e3db607c988a8dcb702db46a01580316788b2edd55230dbea2c71f"}
+{"arm":"function","event":"STARTED","order":"lark-93"}
+{"arm":"function","event":"CAPTURED","order":"lark-93","sha256":"f7b8c68c0ebf564216810c58fa20c9f391a2f022fcb9288e40cfc3bed1f5d890"}
+{"arm":"function","event":"STARTED","order":"willow-36"}
+{"arm":"function","event":"CAPTURED","order":"willow-36","sha256":"de4460ad349f61d29fe25c19550d760d4eafaa050753947e92a9b9f80160317b"}
+{"arm":"function","event":"STARTED","order":"willow-81"}
+{"arm":"function","event":"CAPTURED","order":"willow-81","sha256":"7256528533c2f29684d978ea10d75aa5caf3d02596c5f2544a1cd574dc03f9ef"}

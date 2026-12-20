@@ -1,0 +1,195 @@
+{
+  "artifacts": {
+    "function": "7256528533c2f29684d978ea10d75aa5caf3d02596c5f2544a1cd574dc03f9ef"
+  },
+  "case_id": "willow-81",
+  "discovery": {
+    "function": {
+      "case_id": "willow-81",
+      "correct": true,
+      "failures": [],
+      "family": "mica-willow",
+      "metrics": {
+        "accepted_join_coverage": [
+          2,
+          2
+        ],
+        "candidate_after": [
+          1,
+          1
+        ],
+        "candidate_before": [
+          0,
+          1
+        ],
+        "candidate_checked": [
+          1,
+          1
+        ],
+        "cell_coverage": [
+          20,
+          20
+        ],
+        "complete_order": [
+          1,
+          1
+        ],
+        "correct_unresolved": [
+          1,
+          1
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          2,
+          2
+        ],
+        "evidence_recall": [
+          22,
+          22
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          2,
+          2
+        ],
+        "join_recall": [
+          2,
+          2
+        ],
+        "relationship_recall": [
+          2,
+          2
+        ],
+        "selected_precision": [
+          1,
+          1
+        ],
+        "separations": [
+          2,
+          2
+        ],
+        "useful_completion": [
+          1,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          1
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 0,
+      "unresolved": [
+        "F-TAG"
+      ],
+      "unscored_direct_joins": [],
+      "unscored_joins": [],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    }
+  },
+  "family": "mica-willow",
+  "observations": {
+    "function": {
+      "checked": [
+        "DC.1",
+        "INK.1",
+        "INK.2",
+        "PULSE.1",
+        "SEND.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "choices": [
+        [
+          "F-CALL",
+          "STORE.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:f56e3aa14813660ec831985004cdb8c71f66a223533f680d9a426e11e440ff6d",
+      "eligible": false,
+      "expanded": [
+        "INK.1",
+        "INK.2",
+        "SEND.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "issues": [
+        {
+          "code": "AMBIGUOUS_CHOICE",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "INCOMPLETE_SELECTION",
+          "severity": "BLOCKING",
+          "target": "selection"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-8484ec14458250f47b94f447d0f7a85ac32558c5b830040d46d59e018bbca544"
+        }
+      ],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:9510924f7e583a5cd1c54cd8df73dd2531e68602ab3db81f3b25ad6ab03cd4d0",
+      "plan": "sha256:98946debd53b72106c4dab13a85e70d46677b53be0a09f5b21419bff6f9b561b",
+      "raw": [],
+      "report": "sha256:1a7e88921a14a76e82fc3bb2dfecf5456be86caf9df9c95cc499f47b5bb536b4",
+      "trace": "sha256:5f006178b5229e462ee1ad86f15e75be7825a010edb7046ff3348035f224c21a"
+    }
+  },
+  "resources": {
+    "function": {
+      "candidate_checks": 18,
+      "elapsed_ns": 1089734246,
+      "human_corrections": null,
+      "incomplete_comparisons": 4,
+      "input_ns": 407802473,
+      "model_calls": 0,
+      "nodes": 5,
+      "peak_input_tokens": 0,
+      "process_ns": 2454156716,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 7,
+      "unique_expanded": 5,
+      "unique_hits": 0,
+      "unique_retrieved": 7,
+      "zero_hits": 0
+    }
+  },
+  "unresolved": [
+    "F-TAG"
+  ]
+}

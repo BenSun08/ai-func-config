@@ -1,0 +1,212 @@
+{
+  "artifacts": {
+    "function": "f7b8c68c0ebf564216810c58fa20c9f391a2f022fcb9288e40cfc3bed1f5d890"
+  },
+  "case_id": "lark-93",
+  "discovery": {
+    "function": {
+      "case_id": "lark-93",
+      "correct": true,
+      "failures": [],
+      "family": "mica-lark",
+      "metrics": {
+        "accepted_join_coverage": [
+          10,
+          10
+        ],
+        "candidate_after": [
+          2,
+          2
+        ],
+        "candidate_before": [
+          0,
+          2
+        ],
+        "candidate_checked": [
+          2,
+          2
+        ],
+        "cell_coverage": [
+          32,
+          32
+        ],
+        "complete_order": [
+          1,
+          1
+        ],
+        "correct_unresolved": [
+          1,
+          1
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          10,
+          10
+        ],
+        "evidence_recall": [
+          38,
+          38
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          6,
+          6
+        ],
+        "join_recall": [
+          6,
+          6
+        ],
+        "relationship_recall": [
+          6,
+          6
+        ],
+        "selected_precision": [
+          2,
+          2
+        ],
+        "separations": [
+          3,
+          3
+        ],
+        "useful_completion": [
+          1,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          1
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 0,
+      "unresolved": [
+        "F-LEVEL"
+      ],
+      "unscored_direct_joins": [],
+      "unscored_joins": [
+        [
+          "logic/logic/A6",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A6",
+          "trim/trim/A6"
+        ],
+        [
+          "pins/pins/A5",
+          "trim/trim/A8"
+        ],
+        [
+          "switches/switches/A4",
+          "trim/trim/A6"
+        ]
+      ],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    }
+  },
+  "family": "mica-lark",
+  "observations": {
+    "function": {
+      "checked": [
+        "DC.1",
+        "GLINT.1",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1"
+      ],
+      "choices": [
+        [
+          "F-BEACON",
+          "GLINT.1"
+        ],
+        [
+          "F-LAMP",
+          "DC.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:7e072d30b2219964a6366546302de554b10253007b38ea72b65d72ffc6116f5e",
+      "eligible": false,
+      "expanded": [
+        "DC.1",
+        "GLINT.1",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SHADE.1"
+      ],
+      "issues": [
+        {
+          "code": "DEMAND_UNDETERMINED",
+          "severity": "BLOCKING",
+          "target": "F-LEVEL"
+        },
+        {
+          "code": "UNKNOWN_REQUIRED_FIELD",
+          "severity": "BLOCKING",
+          "target": "F-LEVEL"
+        }
+      ],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:63ffc5051663dd71e20c28c53aeae0b89f2da9fcfa922525b62f4ef6cd95d05d",
+      "plan": "sha256:6fd86be049383d76371e1ca6d819990b3f7b11eab6833b8e1e2a754440b540f6",
+      "raw": [],
+      "report": "sha256:0335d9e9134c2866a1ec995bb7350884ac589c1139139435dbc02e1470f4be84",
+      "trace": "sha256:cbe09fad195076ba7f805db11943a355898797d019f10d887207b2395c0e67ab"
+    }
+  },
+  "resources": {
+    "function": {
+      "candidate_checks": 42,
+      "elapsed_ns": 1463133579,
+      "human_corrections": null,
+      "incomplete_comparisons": 24,
+      "input_ns": 493978866,
+      "model_calls": 0,
+      "nodes": 3,
+      "peak_input_tokens": 0,
+      "process_ns": 2941108423,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 10,
+      "unique_expanded": 8,
+      "unique_hits": 0,
+      "unique_retrieved": 10,
+      "zero_hits": 0
+    }
+  },
+  "unresolved": [
+    "F-LEVEL"
+  ]
+}

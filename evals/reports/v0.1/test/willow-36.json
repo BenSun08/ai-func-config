@@ -1,0 +1,174 @@
+{
+  "artifacts": {
+    "function": "de4460ad349f61d29fe25c19550d760d4eafaa050753947e92a9b9f80160317b"
+  },
+  "case_id": "willow-36",
+  "discovery": {
+    "function": {
+      "case_id": "willow-36",
+      "correct": true,
+      "failures": [],
+      "family": "mica-willow",
+      "metrics": {
+        "accepted_join_coverage": [
+          2,
+          2
+        ],
+        "candidate_after": [
+          2,
+          2
+        ],
+        "candidate_before": [
+          0,
+          2
+        ],
+        "candidate_checked": [
+          2,
+          2
+        ],
+        "cell_coverage": [
+          20,
+          20
+        ],
+        "complete_order": [
+          1,
+          1
+        ],
+        "correct_unresolved": [
+          0,
+          0
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          2,
+          2
+        ],
+        "evidence_recall": [
+          22,
+          22
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          2,
+          2
+        ],
+        "join_recall": [
+          2,
+          2
+        ],
+        "relationship_recall": [
+          2,
+          2
+        ],
+        "selected_precision": [
+          2,
+          2
+        ],
+        "separations": [
+          2,
+          2
+        ],
+        "useful_completion": [
+          1,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          0
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 0,
+      "unresolved": [],
+      "unscored_direct_joins": [],
+      "unscored_joins": [],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    }
+  },
+  "family": "mica-willow",
+  "observations": {
+    "function": {
+      "checked": [
+        "DC.1",
+        "INK.1",
+        "INK.2",
+        "PULSE.1",
+        "SEND.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "choices": [
+        [
+          "F-CALL",
+          "STORE.1"
+        ],
+        [
+          "F-TAG",
+          "INK.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:0c028d28705377d391aea1a3d6946a3d954075287da8575643e530519d7be1c6",
+      "eligible": true,
+      "expanded": [
+        "INK.1",
+        "INK.2",
+        "SEND.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "issues": [],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:2f822c2a6a0fe4a3fd3d3cd44ad8d0267a779dde8083deb14254fb5a2107bc1c",
+      "plan": "sha256:caee2f9b3f40e56247e3c152a7ef9e23a7db4beceecdfce20c46cf9579c93052",
+      "raw": [],
+      "report": "sha256:3cd86d1e69fb63f7afed64fe56cd2b9c914de3732e4302bd32148337118a6ae4",
+      "trace": "sha256:64162626402412995166e9e3669f244d1523b45b142fc9e7cd19baca29ae54b8"
+    }
+  },
+  "resources": {
+    "function": {
+      "candidate_checks": 18,
+      "elapsed_ns": 1067129509,
+      "human_corrections": null,
+      "incomplete_comparisons": 4,
+      "input_ns": 374591108,
+      "model_calls": 0,
+      "nodes": 4,
+      "peak_input_tokens": 0,
+      "process_ns": 2366302133,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 7,
+      "unique_expanded": 5,
+      "unique_hits": 0,
+      "unique_retrieved": 7,
+      "zero_hits": 0
+    }
+  },
+  "unresolved": []
+}

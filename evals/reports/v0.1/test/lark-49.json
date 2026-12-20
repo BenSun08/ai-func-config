@@ -1,0 +1,189 @@
+{
+  "artifacts": {
+    "function": "9e78417731e3db607c988a8dcb702db46a01580316788b2edd55230dbea2c71f"
+  },
+  "case_id": "lark-49",
+  "discovery": {
+    "function": {
+      "case_id": "lark-49",
+      "correct": true,
+      "failures": [],
+      "family": "mica-lark",
+      "metrics": {
+        "accepted_join_coverage": [
+          10,
+          10
+        ],
+        "candidate_after": [
+          2,
+          2
+        ],
+        "candidate_before": [
+          0,
+          2
+        ],
+        "candidate_checked": [
+          2,
+          2
+        ],
+        "cell_coverage": [
+          32,
+          32
+        ],
+        "complete_order": [
+          1,
+          1
+        ],
+        "correct_unresolved": [
+          0,
+          0
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          10,
+          10
+        ],
+        "evidence_recall": [
+          38,
+          38
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          6,
+          6
+        ],
+        "join_recall": [
+          6,
+          6
+        ],
+        "relationship_recall": [
+          6,
+          6
+        ],
+        "selected_precision": [
+          2,
+          2
+        ],
+        "separations": [
+          3,
+          3
+        ],
+        "useful_completion": [
+          1,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          0
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 0,
+      "unresolved": [],
+      "unscored_direct_joins": [],
+      "unscored_joins": [
+        [
+          "logic/logic/A6",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A6",
+          "trim/trim/A6"
+        ],
+        [
+          "pins/pins/A5",
+          "trim/trim/A8"
+        ],
+        [
+          "switches/switches/A4",
+          "trim/trim/A6"
+        ]
+      ],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    }
+  },
+  "family": "mica-lark",
+  "observations": {
+    "function": {
+      "checked": [
+        "DC.1",
+        "GLINT.1",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1"
+      ],
+      "choices": [
+        [
+          "F-BEACON",
+          "GLINT.1"
+        ],
+        [
+          "F-LAMP",
+          "DC.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:27d2713aec1cffee53b5cee3aec24b8e4c8cddf6a0a7db95bc38049c39171dfd",
+      "eligible": true,
+      "expanded": [
+        "DC.1",
+        "GLINT.1",
+        "PULSE.1",
+        "SHADE.1"
+      ],
+      "issues": [],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:595d6904dabcb89130604baad7341970351156bd9cb17f9bfbf10b93d4a53804",
+      "plan": "sha256:b4e3202d0d94c2f7d7713798fd9247a9dc3f5cfe6b4d5f8a0b3a7c2eed2565c4",
+      "raw": [],
+      "report": "sha256:ba06fabcd99396174b720ad47ea49c4241b5b305afa4081b497202a5226e46c7",
+      "trace": "sha256:7206ca911e04bfd8c576d8ad2bb04d0fbeedcd6dcc506b5f8dd4d0556084ea8b"
+    }
+  },
+  "resources": {
+    "function": {
+      "candidate_checks": 22,
+      "elapsed_ns": 1141091350,
+      "human_corrections": null,
+      "incomplete_comparisons": 4,
+      "input_ns": 477627746,
+      "model_calls": 0,
+      "nodes": 3,
+      "peak_input_tokens": 0,
+      "process_ns": 2534793116,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 6,
+      "unique_expanded": 4,
+      "unique_hits": 0,
+      "unique_retrieved": 6,
+      "zero_hits": 0
+    }
+  },
+  "unresolved": []
+}

@@ -1,0 +1,199 @@
+{
+  "artifacts": {
+    "function": "831514018f89e63402a3f4811dcd454a1dd153638a28ec03650770793c8ef37a"
+  },
+  "case_id": "kite-17",
+  "discovery": {
+    "function": {
+      "case_id": "kite-17",
+      "correct": true,
+      "failures": [],
+      "family": "mica-kite",
+      "metrics": {
+        "accepted_join_coverage": [
+          12,
+          12
+        ],
+        "candidate_after": [
+          2,
+          2
+        ],
+        "candidate_before": [
+          0,
+          2
+        ],
+        "candidate_checked": [
+          2,
+          2
+        ],
+        "cell_coverage": [
+          33,
+          33
+        ],
+        "complete_order": [
+          1,
+          1
+        ],
+        "correct_unresolved": [
+          0,
+          0
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          12,
+          12
+        ],
+        "evidence_recall": [
+          39,
+          39
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          6,
+          6
+        ],
+        "join_recall": [
+          6,
+          6
+        ],
+        "relationship_recall": [
+          6,
+          6
+        ],
+        "selected_precision": [
+          2,
+          2
+        ],
+        "separations": [
+          3,
+          3
+        ],
+        "useful_completion": [
+          1,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          0
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 0,
+      "unresolved": [],
+      "unscored_direct_joins": [],
+      "unscored_joins": [
+        [
+          "logic/logic/A4",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A4",
+          "trim/trim/A6"
+        ],
+        [
+          "logic/logic/A5",
+          "switches/switches/A5"
+        ],
+        [
+          "logic/logic/A5",
+          "trim/trim/A4"
+        ],
+        [
+          "switches/switches/A4",
+          "trim/trim/A6"
+        ],
+        [
+          "switches/switches/A5",
+          "trim/trim/A4"
+        ]
+      ],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    }
+  },
+  "family": "mica-kite",
+  "observations": {
+    "function": {
+      "checked": [
+        "GLINT.1",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "SHADE.1"
+      ],
+      "choices": [
+        [
+          "F-BEACON",
+          "SHADE.1"
+        ],
+        [
+          "F-LEVEL",
+          "LEVEL-C.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:ab669a8e959d4ffd3d0493b1d44ae46d0e82ea3cf7f666b21a7a992189b8a5f8",
+      "eligible": true,
+      "expanded": [
+        "GLINT.1",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "SHADE.1"
+      ],
+      "issues": [],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:b04c88b898a66aca3fc3c6c15f93114fd677eef5f8bb72f6466167c9bcea0715",
+      "plan": "sha256:b055d76582305a1ce9a1e8e610c4147cef9169e9778b0efa688bc88c980db985",
+      "raw": [],
+      "report": "sha256:db940900c6320a67203dd12ad4ad0eca901507aea2a6e98b9f11e3865605eea4",
+      "trace": "sha256:d48e2875d1c347aee42f292dcef79f90b57b2e37fb7d6456c47a7642771aebe5"
+    }
+  },
+  "resources": {
+    "function": {
+      "candidate_checks": 30,
+      "elapsed_ns": 1218219481,
+      "human_corrections": null,
+      "incomplete_comparisons": 0,
+      "input_ns": 491171401,
+      "model_calls": 0,
+      "nodes": 3,
+      "peak_input_tokens": 0,
+      "process_ns": 2674619351,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 6,
+      "unique_expanded": 6,
+      "unique_hits": 0,
+      "unique_retrieved": 6,
+      "zero_hits": 0
+    }
+  },
+  "unresolved": []
+}

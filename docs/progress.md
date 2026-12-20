@@ -26,7 +26,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Commit the decision, then execute only this policy once on six held-out orders. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Render the report from the sealed results and verify readback without another acquisition. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -15224,6 +15224,71 @@ No policy introduced a critical acceptance. The optional advice
 experiment yielded zero valid proposals. Use only the declared
 policy on the six remaining orders. Preserve any partial or failed
 outcome. Any future use of these families must disclose reuse.
+
+### T15.3 · Execute the held-out candidate once
+
+2026-12-20 UTC. I started on clean local commit
+`252822fffe319cd0d80c763bcac67564b460221d`.
+
+```sh
+test "$(git rev-parse HEAD)" = 252822fffe319cd0d80c763bcac67564b460221d
+test -z "$(git status --porcelain)"
+uv run --offline --frozen python -m evals.runners.run_suite --split test
+uv run --offline --frozen python -Bu - test 252822fffe319cd0d80c763bcac67564b460221d < "$work/pin-v01.py"
+python3 -B "$work/independent-archive.py" evals/reports/v0.1/test
+git diff --check
+```
+
+The [saved record](../evals/reports/v0.1/test/manifest.json) had SHA-256
+`c8281ce9c137ea525ddae2d7ec0920126a661b64e1ca87cc06f14e8e3e0dc380`.
+The receipt inventory after this step had SHA-256
+`083f401520c977af0e7fcb6759920fea4cc2cdd213432c8f5e5e91f9257a6e66`.
+
+I also checked the records without importing application code.
+
+```sh
+python3 -B "$work/compare-published-cases.py" evals/reports/v0.1/development evals/reports/v0.1/validation evals/reports/v0.1/test
+python3 -B "$work/verify-comparable.py" development validation test
+```
+
+I read the compressed records and checked the budgets separately.
+
+```sh
+python3 -B $work/independent-budget.py v0.1 test c8281ce9c137ea525ddae2d7ec0920126a661b64e1ca87cc06f14e8e3e0dc380
+```
+
+The 13 journal entries reconcile with the raw observations.
+Across 6 isolated application processes I measured 15.639 s
+of process time including 7.217 s of pipeline time.
+The longest process took 2.941 s. The largest single pipeline
+time was 1.463 s. Each command stayed within the frozen caps.
+There were 160 candidate checks and 36 incomplete comparisons,
+zero model calls and no service charges.
+
+The sole v0.1 execution used the [committed decision](../evals/reports/v0.1/decision.json).
+The [test result](../evals/reports/v0.1/test/summary.md) passed the
+predeclared gate. There were six orders from three new synthetic
+families. Five orders were fully correct, with 5/6 useful maps,
+3/3 correct refusals, 0/3 wrong acceptances and 0/1 on the critical
+subset. The evaluator recorded zero cardinality violations.
+Evidence recall was 198/198, demand recall 12/12, direct join
+precision 48/48 and selection precision 9/9. Function discovery
+recovered 10/10 resolvable targets after expansion. No row search
+was used. The six orders do not establish field performance.
+
+On [kite-62](../evals/reports/v0.1/test/kite-62.json) the application
+rightly refused a same-function composition on F-LEVEL. Its empty
+map also omitted the independent F-BEACON choice SHADE.1.
+A correct refusal alone did not earn whole-order credit. The
+minimum one selection edit is a map difference. Actual human
+corrections and review time are UNKNOWN.
+
+Across the second measurement I independently checked 29 orders
+from ten families, 75 discovery grades, 133 metrics, 273 resource
+comparisons, 76 ablation checks and 46 replays. Keep the test
+evidence sealed and use readback only. These families are now seen.
+Do not adjust the candidate based on this result. Next generate the
+release report and verify the ordinary artifact command.
 
 ## Historical record through T07 implementation
 
