@@ -16,7 +16,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
 | M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W66 approved. Complete the combined repair review. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R17–18 confirmed. Review R19–21 and the integrated repair. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R19–21 confirmed. Recheck native numbers, Word line breaks and integration. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -8643,6 +8643,128 @@ related suite, including both database controls, passed
 Ruff, format and diff all passed. Next recheck R19–21 and
 the combined EG and M0 candidate independently. Registration,
 validation and held-out execution remain pending.
+
+### Earlier gates · Pre-merge verification at b4a8d33
+
+2026-12-20. With the branch and clean HEAD pinned before and
+after the following commands I used a marked local PostgreSQL
+database, private test schemas and real Chromium. I disabled
+inference. The two extension warnings came from the x14
+strike and format fixtures. The original files retained
+the evidence and the application reported both issues.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_identity_contracts.py \
+  tests/unit/test_selection_contracts.py \
+  tests/unit/test_settings.py \
+  tests/acceptance/test_anchor_integrity.py \
+  tests/integration/test_native_precision.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_formula_boundaries.py \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_link_groups.py \
+  tests/integration/test_native_format.py::test_obscured_native_value_stays_in_the_draft_with_its_locator tests/integration/test_native_format.py::test_inherited_format_also_reaches_the_merged_revision_title tests/integration/test_visibility_upgrade.py::test_linked_missing_formula_type_upgrade_cannot_change_the_assertion tests/integration/test_visibility_upgrade.py::test_cache_type_upgrade_requires_an_original_link_record tests/integration/test_condition_citations.py \
+  tests/integration/test_scope_anchors.py \
+  tests/integration/test_visible_values.py::test_inherited_style_and_explicit_override tests/integration/test_indexed_colors.py::test_extended_title_rechecked_before_first_signature tests/integration/test_negative_activation.py::test_fixed_pool_requires_resolved_composition_before_search tests/integration/test_row_issue_evidence.py::test_signed_exclusion_and_rule_trigger_have_original_rows tests/integration/test_rejected_dependency.py \
+  tests/integration/test_rule_references.py \
+  tests/browser/test_rejected_dependency_ui.py \
+  tests/browser/test_recovery.py::test_no_packet_keeps_an_independent_evidence_scope tests/browser/test_row_issue_evidence_ui.py::test_uncovered_requirement_keeps_the_order_link_outside_its_function tests/integration/test_export_versions.py::test_signed_connection_replays_at_original_and_historical_scope tests/browser/test_workbook_policy_ui.py::test_old_knowledge_shows_review_and_recovery tests/acceptance/test_workbook_examples.py \
+  tests/acceptance/test_m1_pipeline.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+```
+
+The first group passed 488 in 107.90 s. The second passed
+299 in 926.41 s with two warnings. Ruff, formatting, replay
+of both artifact sets and the diff check passed. This run
+preceded the native fixture repair below. Repeat both groups
+with the additional tests after integration.
+
+### M0 · Preserve native numbers and line endings
+
+2026-12-20. Independent [M0 review](reviews/findings.md#m0--native-line-endings-at-b4a8d33)
+approved R19–21 and found an extra Word break. The
+[joint review](reviews/findings.md#eg-and-m0--cross-feature-review-at-b4a8d33)
+confirmed an additional numeric defect. I reproduced both
+in separate copies of b4a8d33. The numeric copy includes
+the isolated Word repair. Below, `$p` is the checkout's
+Python, with the copy first on the module path.
+
+```sh
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py::test_word_has_one_break_per_input_line_ending
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'word_has_one_break or engineering_units_survive'
+"$p" -BPu scratch/independent_keys.py
+"$p" -BPu local/fixture_reopen.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'numeric_fixture or yaml_precision'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_native_precision.py::test_distinct_historical_numbers_keep_separate_order_evidence
+```
+
+Before the Word fix, one CRLF produced two breaks. The new
+test failed in 4.16 s. Afterward 11 passed in 13.14 s and
+both reviewer readbacks and ten adjacent checks agreed.
+A preliminary archive run included the reviewer's temporary
+scripts in Ruff's input. It found 28 lint errors there. The
+two pytest groups still ran (339 and 198 passed). I checked
+the actual repository paths separately. The temporary scripts
+are outside Git.
+
+Before the numeric fix, ten failed and three passed in 12.22 s.
+The history test failed in 8.06 s at D6. For 9007199254740993
+the stored prior assertion was 9007199254740992. I used the
+domain decimal check on the original scalar and supplied a
+numeric XML cell with a round-trip spelling. I corrected an
+import ordering finding on the new test and reran
+
+```sh
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py tests/integration/test_native_precision.py -k 'numeric_fixture or yaml_precision or distinct_historical_numbers or word_has_one_break or engineering_units_survive'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'numeric_fixture_outside'
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short local/test_fixture_numeric.py
+"$p" -B -m ruff check --no-cache src synthetic evals tests scripts
+"$p" -B -m ruff format --no-cache --check src synthetic evals tests scripts
+"$p" -B -m synthetic.renderers.fixtures --suite anchors --output local/complete
+diff -qr tests/fixtures/anchors local/complete
+```
+
+25 passed in 28.53 s, one range and retry control in 3.57 s
+and nine reviewer cases in 9.75 s. I reran the independent
+reviewer probes for B6 and D6 with 12 inputs and five
+refusals each. All 12 historical results had different hashes
+and retained the current binding. Zero, negative floating zero,
+false and 5e-324 survived the applicable native paths. The 29
+standard files still matched. Ruff and formatting passed.
+I compared the four changed Python files to the tested copies
+and ran the following in the actual repair checkout.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . || exit $?
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_identity_contracts.py \
+  tests/unit/test_settings.py \
+  tests/unit/test_selection_contracts.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_review_demo.py \
+  tests/integration/test_knowledge_release.py::test_render_then_compile_and_replay_in_fresh_directory tests/integration/test_native_profiles.py::test_rendered_profile_bundle_is_repeatable_and_can_be_loaded tests/integration/test_native_precision.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved || exit $?
+test ! -e $work/mr12-linked-anchors
+uv run --offline --frozen python -m synthetic.renderers.fixtures --suite anchors --output $work/mr12-linked-anchors
+diff -qr tests/fixtures/anchors $work/mr12-linked-anchors
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'Word lines and Excel numbers integrated source recheck complete'
+```
+
+All anchors passed (353 in 79.26 s). The related suite passed
+199 in 46.67 s, including the database and new D6 control. The
+fixture comparison, artifact checks, Ruff, format and diff
+passed. Next request independent follow-up on both findings
+and the combined repair before integration. Registration and
+both unseen splits remain pending.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

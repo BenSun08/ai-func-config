@@ -87,8 +87,11 @@ A measurement can follow a decimal or bracketed reading, as
 in `Measured (V): 3.5. Expected (V): 3.5.`.
 For a JSON key, spacing and line endings before the colon
 do not change the name. The literal ℃ and its JSON escape
-in a quoted key have the same meaning. The native input keeps
-the exact characters supplied. A reading may consist of a
+in a quoted key have the same meaning. The source string and
+XLSX cells keep the supplied characters. Word stores a break
+for each line ending, whether written as CRLF, LF or CR.
+Two consecutive endings still give two breaks. A reading may
+consist of a
 bracketed range or several decimals separated by commas.
 Choose unambiguous wording in notes. The automated check
 does not interpret arbitrary prose or expressions.
@@ -120,6 +123,18 @@ file identities and timestamps before and after the comparison. For subsequent
 reads the manifest supplies the hashes. Each pinned order needs at least one
 native source and its own directory. Oversize Excel cell text stops the render
 before publication so a trailing condition or exception cannot disappear.
+
+Use decimal numbers with a point, for example `0.0`, `1.25` or
+`1.0e-27`, for floating readings. Use `0` for integer zero and
+`false` for a Boolean. A quoted number is text. The authored
+float must be finite and have a round-trip decimal of the same
+value. The loader rejects `1.0e-400`, `.nan` and `.inf` before
+writing any cells. Integers are written as integers. The writer
+also rejects magnitudes outside the finite range supported by
+the native reader. To verify a large number, reopen the original
+file with the reader. Editing and saving it in a spreadsheet
+application can change the stored number.
+
 The manifest pins each file's SHA-256, role, business revision and layout profile.
 For an order table it also maps authored row IDs to native rows and locates the
 column headers. The scope band sits immediately above those headers.

@@ -469,7 +469,15 @@ For R19–21 vary the whitespace between a quoted key and
 its colon, including LF and CRLF. Compare literal and escaped
 temperature and power units. Reopen bracketed and repeated
 decimal readings in source cells and headings. Retain the
-checks on named fields with numeric subscripts.
+checks on named fields with numeric subscripts. For
+M0-DOCX-CRLF-01 reopen a title, paragraph and table cells
+with mixed line endings. Verify one Word break per ending,
+including consecutive breaks, and unmodified cell strings.
+For EGJC-M0-N01 compare the YAML, numeric XLSX and linked
+historical assertions for two integers that differ by one
+above the binary64 precision limit. Keep the current binding.
+Check both signs of floating zero, Boolean false and explicit
+refusal of overflow, underflow and nonfinite values.
 
 **Verification:** `uv run pytest tests/acceptance/test_anchor_integrity.py -q` and the fixture command. Expected: independent outcomes exist, the application bundle contains no answers, and native renderings match the authored values. **Evidence:** anchor review notes and fixture manifest.
 

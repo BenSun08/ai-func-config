@@ -8,6 +8,7 @@ import stat
 from collections import defaultdict
 from io import BytesIO
 from itertools import chain, groupby
+from math import isfinite
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
@@ -34,8 +35,17 @@ def write_cell(sheet, row, column, value):
     value = native_value(value)
     if isinstance(value, str) and len(value) > 32767:
         raise ValueError(f"{sheet.title} row {row} column {column} exceeds 32767 characters")
+    numeric = type(value) in (int, float)
+    if numeric:
+        # openpyxl formats numbers with 16 significant digits, even integers.
+        # Give it the round-trip spelling and mark the OOXML cell as numeric.
+        value = str(value)
+        if not isfinite(float(value)):
+            raise ValueError(f"{sheet.title} row {row} column {column} outside numeric range")
     cell = sheet.cell(row, column, value)
-    if isinstance(cell.value, str):
+    if numeric:
+        cell.data_type = "n"
+    elif isinstance(cell.value, str):
         cell.data_type = "s"  # Source text beginning with '=' is still literal evidence.
     cell.alignment = Alignment(vertical="top", wrap_text=True)
     # Iterating sheet.columns creates every intervening cell in sparse orders.
@@ -227,25 +237,30 @@ def experience(world):
     return book
 
 
+def word_text(text: str) -> str:
+    """Word stores one break per line ending. python-docx splits CR and LF."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def library(world):
     document = Document()
     normal = document.styles["Normal"]
     normal.font.size = Pt(10)
     normal.paragraph_format.space_after = Pt(1)
-    document.add_heading(f"Mica function library  ·  {world['knowledge_id']}", 0)
+    document.add_heading(word_text(f"Mica function library  ·  {world['knowledge_id']}"), 0)
     for index, (key, function) in enumerate(world["functions"].items()):
-        heading = document.add_heading(f"{key} — {function['name']}", 1)
+        heading = document.add_heading(word_text(f"{key} — {function['name']}"), 1)
         heading.paragraph_format.page_break_before = index > 0
         if "behavior" in function:
-            document.add_paragraph(function["behavior"])
+            document.add_paragraph(word_text(function["behavior"]))
         for revision, fields in function["revisions"].items():
-            document.add_heading(revision, 2)
+            document.add_heading(word_text(revision), 2)
             grid = document.add_table(rows=0, cols=2)
             grid.style = "Light Shading Accent 1"
             for field, value in fields.items():
                 label, data = grid.add_row().cells
-                label.text = field
-                data.text = str(native_value(value))
+                label.text = word_text(field)
+                data.text = word_text(str(native_value(value)))
     return document
 
 

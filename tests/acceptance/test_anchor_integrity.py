@@ -880,6 +880,88 @@ def test_engineering_units_survive_the_native_handoff(
         book.close()
 
 
+@pytest.mark.parametrize(
+    "number", [9007199254740993, -9007199254740993, 1.0000000000000002, 0.0, -0.0, 0, False, 1.25]
+)
+def test_numeric_fixture_reopens_with_its_type_and_value(input_dir, world, tmp_path, number):
+    world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["B"] = number
+    world["functions"]["F-LEVEL"]["revisions"]["LEVEL-A.1"]["reading"] = number
+    repin_world(input_dir, world)
+    order = load_order_input(input_dir, "M32-r1")["orders"]["M32-r1"]
+    assert repr(order["rows"]["P32"]["cells"]["B"]) == repr(number)
+    out = tmp_path / "out"
+    render(out, input_dir)
+    for path, sheet, address in (
+        ("orders/M32-r1/pins.xlsx", "pins", "B6"),
+        ("knowledge/attributes.xlsx", "ConfigAttributes", "D7"),
+    ):
+        book = load_workbook(out / path)
+        try:
+            cell = book[sheet][address]
+            assert cell.data_type == ("b" if type(number) is bool else "n")
+            assert type(cell.value) is type(number)
+            assert repr(cell.value) == repr(number)
+        finally:
+            book.close()
+
+
+def test_numeric_fixture_outside_native_range_leaves_existing_bundle_intact(
+    input_dir, world, tmp_path
+):
+    out = tmp_path / "out"
+    render(out, input_dir)
+    originals = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["B"] = 10**309
+    repin_world(input_dir, world)
+    with pytest.raises(ValueError, match="pins row 6 column 2 outside numeric range"):
+        render(out, input_dir)
+    assert originals == {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+
+
+@pytest.mark.parametrize("raw", ["0.10000000000000001", "1.0e-400", "1.1e+400", ".nan", "-.inf"])
+def test_yaml_precision_checked_before_loading_or_rendering(input_dir, tmp_path, raw):
+    source = input_dir / "core.yaml"
+    text = source.read_text()
+    marker = "B: DIAL-A, C: Reed collar"
+    assert text.count(marker) == 1
+    source.write_text(text.replace(marker, f"B: {raw}, C: Reed collar"))
+    manifest = input_dir / "manifest.json"
+    data = json.loads(manifest.read_bytes())
+    data["sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
+    manifest.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="fixture decimal"):
+        load_order_input(input_dir, "M32-r1")
+    destination = tmp_path / "out"
+    with pytest.raises(ValueError, match="fixture decimal"):
+        render(destination, input_dir)
+    assert not destination.exists()
+
+
+def test_word_has_one_break_per_input_line_ending(input_dir, world, tmp_path):
+    name = json.dumps({"Expected (℃)": 3}, separators=(",", "\r\n: "))
+    note = "Supply\r\n\r\nPin A\nPin B\rPin C"
+    function = world["functions"]["F-LEVEL"]
+    function["name"] = name
+    function["behavior"] = note
+    function["revisions"]["LEVEL-A.1"][name] = note
+    repin_world(input_dir, world)
+    assert load_order_input(input_dir, "M31-r1")["functions"]["F-LEVEL"] == function
+    destination = tmp_path / "native"
+    render(destination, input_dir)
+
+    doc = Document(destination / "knowledge/function-library.docx")
+    label = json.dumps({"Expected (℃)": 3}, separators=(",", "\n: "))
+    assert doc.paragraphs[1].text == f"F-LEVEL — {label}"
+    assert doc.paragraphs[2].text == "Supply\n\nPin A\nPin B\nPin C"
+    key, value = doc.tables[0].rows[-1].cells
+    assert (key.text, value.text) == (label, doc.paragraphs[2].text)
+    book = load_workbook(destination / "knowledge/attributes.xlsx")
+    try:
+        assert (name, note) in [(row[2], row[3]) for row in book["ConfigAttributes"].values]
+    finally:
+        book.close()
+
+
 def test_near_duplicates_share_split(cases):
     assert SPLITS.is_file(), "missing family split manifest"
     partitions = json.loads(SPLITS.read_text(), object_pairs_hook=distinct_keys)

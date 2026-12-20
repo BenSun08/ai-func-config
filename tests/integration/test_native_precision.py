@@ -8,8 +8,11 @@ from shutil import copytree
 import pytest
 from docx import Document
 
+from busconfig.domain.serialization import canonical_hash
 from busconfig.ingest.file_guard import ArchiveGuardError
-from busconfig.knowledge.snapshots import compile_knowledge
+from busconfig.knowledge.snapshots import compile_knowledge, load_published_snapshot
+from busconfig.orders.native import load_native_order
+from synthetic.renderers.fixtures import WORLDS, render
 from tests.http_cases import knowledge_files
 from tests.integration.test_native_formulas import _write_cell
 from tests.integration.test_native_order_markers import _edit, _stored
@@ -46,6 +49,41 @@ def test_numbers_that_round_trip_keep_their_original_type(tmp_path, raw):
     a = assertions_by_cell(parsed)["B6"]
     assert type(a.value) is (float if "." in raw or "e" in raw else int)
     assert Decimal(str(a.value)) == Decimal(a.raw_text) == Decimal(raw)
+
+
+def test_distinct_historical_numbers_keep_separate_order_evidence(tmp_path):
+    pin = WORLDS.parents[1] / "docs/examples/mica-knowledge/snapshot.json"
+    knowledge = load_published_snapshot(
+        pin, expected_snapshot_id=json.loads(pin.read_bytes())["snapshot_id"]
+    )
+    snapshots = set()
+    linked = set()
+    files = set()
+    for previous in (9007199254740992, 9007199254740993):
+        base = tmp_path / str(previous)
+        source = copytree(WORLDS, base / "input")
+        yaml_file = source / "core.yaml"
+        text = yaml_file.read_text()
+        marker = "B: DIAL-A, C: Reed collar, D: DIAL-B, E: spare input"
+        assert text.count(marker) == 1
+        yaml_file.write_text(text.replace(marker, marker.replace("DIAL-B", str(previous))))
+        manifest = source / "manifest.json"
+        data = json.loads(manifest.read_bytes())
+        data["sha256"] = hashlib.sha256(yaml_file.read_bytes()).hexdigest()
+        manifest.write_text(json.dumps(data))
+        render(base / "native", source)
+        folder = base / "native/orders/M32-r1"
+        order = load_native_order(folder, knowledge)
+        assert not order.issues
+        [value] = [a for a in order.assertions if a.property == "Prior order connection"]
+        assert value.statement_scope == "HISTORICAL_REFERENCE"
+        assert type(value.value) is int and value.value == previous
+        assert [f.value for f in order.facts if f.property == "binding"] == ["DIAL-A"]
+        assert all(f.value != previous for f in order.facts)
+        files.add((folder / "pins.xlsx").read_bytes())
+        snapshots.add(order.order_snapshot_id)
+        linked.add(canonical_hash(order))
+    assert len(files) == len(snapshots) == len(linked) == 2
 
 
 def _decimal_order(tmp_path, raw):

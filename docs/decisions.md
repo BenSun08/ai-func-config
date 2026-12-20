@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## Earlier gate audit · Native fixture values — 2026-12-20
+
+The fixture writer passes each string to python-docx, which
+inserts separate breaks for CR and LF. Treat CRLF as one line
+ending at this boundary, including in table labels. Do not
+trim text, collapse blank lines, change stored input strings
+or normalize line endings in spreadsheet cells.
+
+Check YAML float nodes with the domain decimal parser. Once
+a scalar has underflowed, a later check sees an ordinary
+zero. Keep YAML resolution local to this fixture loader.
+Use a numeric cell with an explicit round-trip payload to
+avoid the spreadsheet writer's 16 digit conversion. This
+preserves large integers, the sign and type of a floating
+zero and the difference between an integer and a Boolean.
+Existing originals, application readers, answers and the
+independent correct outcomes are unchanged.
+
 ## Earlier gate audit · Consistent field checks — 2026-12-20
 
 M0-02R19–21. Read whitespace before the assignment marker

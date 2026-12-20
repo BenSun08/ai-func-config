@@ -5,6 +5,85 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## EG and M0 · Cross-feature review at b4a8d33
+
+**CHANGES_REQUESTED** for the combination, EG-01–06 checks
+passed. Independent `eg_joint_cache_check` examined
+452cc2a..b4a8d33 and followed up the joint findings after
+a23f44b. The review found one remaining data consistency
+defect in T02. It did not establish a regression or an
+incorrect current approval.
+
+**EGJC-M0-N01 (P2)**. At `synthetic/inputs.py:21–38,347–359`
+and `synthetic/renderers/fixtures.py:28–46,128–130,292–305`,
+change just M32-r1 pins D6 and repin the YAML digest.
+Loading 1.0e-400 gave zero. Writing 9007199254740993,
+1.0000000000000002 or 0.0 gave 9007199254740992, 1 and 0.
+The first two pairs had identical workbooks, order IDs
+and linked order hashes. Nonfinite inputs became missing
+with a complete parse and no issues. The reviewer recommends
+checking the original number and preserving native types
+or refusing before publication. Check the current and
+historical columns separately and keep the previous bundle.
+
+From a clean archive with local imports the reviewer used
+`python -B -m pytest -p no:cacheprovider` on test_joint,
+test_mixed and related cases (20 passed), test_upgrades
+and related cases (33 passed), test_cross_qualifiers (six
+passed) and test_fixture_numeric (five failed, four passed).
+The control rendering matched the original 29 files.
+Ruff and format checks covered 149 files.
+
+The HTTP, PostgreSQL and Chromium exercises reopened five
+export versions. In one order, 13 raw names identified 15
+distinct evidence keys. The correct links went to logic
+B4 and B5 and trim B7 and D7. D11 had only unresolved
+source and context. The v22 and v23 readers could not
+authorize a first signature after the upgrade. Repeating
+an upload without replacing the source failed. The v24
+to v25 replacement preserved 46 issues in generation two.
+A correction in generation three allowed signing. Old
+receipts and files survived unchanged. The reviewer used
+the older Git readers with the candidate service. Full
+older installations, load, Office, model, held-out business
+evaluation and remote CI were outside this review.
+
+## M0 · Native line endings at b4a8d33
+
+**APPROVED** for T01, T02 and M0 on 642b4a4..b4a8d33 and
+the cumulative changes from 40ef44c. Independent reviewer
+`m0_key_check` found **M0-02R19–21 FIXED_AND_VERIFIED**.
+At `synthetic/inputs.py:106,185–227,243–297,316–331`, both
+entry points inspect the full multiline key, distinguish a
+unit from an indexed path and accept a list of readings.
+
+In an archive of b4a8d33 the reviewer checked local imports
+and used `python -B -m pytest -p no:cacheprovider -q --tb=short`.
+The focused 110 checks, all 338 anchor checks and 196 related
+checks passed. Two database controls were outside this review.
+The reviewer ran adjacent.py (37), prior probes (74) and
+independent_keys.py (10) at both entry points. Rejected retries
+left content, file identity and modification time intact in
+54 cases. Across nine families, the highest median for a pair
+at 32,767 characters was 176.04 ms.
+
+The fixture command and the comparison with all 29 files
+passed, including the process without evals. The reviewer
+inspected 54 native cells, 13 titles, M38's two submissions,
+M42's historical scope and 12 single-order inputs. Ruff,
+format and diff checks passed. No Office GUI, model, held-out
+evaluation or external services were used.
+
+**M0-DOCX-CRLF-01 (P3, confirmed)**. In
+`synthetic/renderers/fixtures.py:237,247–248`, use the key in
+`json.dumps({"Expected (℃)": 3}, separators=(",", "\r\n: "))`
+in the function name and attribute label. The source and
+sheets preserve it, but reopening Word shows two breaks at
+one CRLF. JSON semantics and repository examples are unchanged.
+The wording at `docs/synthetic-data.md:88–91` needs to account
+for Word. Normalize line breaks only when writing Word and
+read back the title, body, label, value and spreadsheet.
+
 ## M0 · Key boundaries and successive readings at 63415a7
 
 **CHANGES_REQUESTED** by independent `m0_decimal_check` on

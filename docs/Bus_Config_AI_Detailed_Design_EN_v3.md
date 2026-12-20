@@ -1244,7 +1244,13 @@ measurement sentence.
 A standalone expectation may use a temperature
 symbol or a signed superscript power. A unit on a qualified
 field cannot exempt the field from inspection. Preserve the
-original spelling. Validate the worksheet scope band separately
+original spelling. For synthetic Word text, write one line
+break for each CRLF, LF or CR. Keep consecutive line breaks.
+Preserve the characters in source strings and spreadsheet cells.
+Check the original YAML decimal before conversion and keep
+the type and value of each numeric cell when the workbook is
+reopened. Stop the rendering if it cannot represent the value.
+Validate the worksheet scope band separately
 from free-form policy descriptions. Review authored prose and
 dynamic titles for implied answers. Check the known related order
 pairs independently of their family names and partitions.

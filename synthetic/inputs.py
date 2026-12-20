@@ -16,6 +16,7 @@ from busconfig.domain.contracts import (
     OrderSnapshotId,
     StatementScope,
 )
+from busconfig.domain.serialization import parse_representable_decimal
 
 
 class _WorldLoader(yaml.SafeLoader):
@@ -36,6 +37,17 @@ class _WorldLoader(yaml.SafeLoader):
                 raise ValueError(f"duplicate YAML mapping key {key.value!r} at {key.start_mark}")
             seen.add(name)
         return node
+
+
+def _fixture_decimal(loader, node):
+    # Check the scalar before YAML can round it, underflow to zero or emit infinity.
+    try:
+        return parse_representable_decimal(loader.construct_scalar(node))
+    except ValueError as error:
+        raise ValueError(f"invalid fixture decimal at {node.start_mark}") from error
+
+
+_WorldLoader.add_constructor("tag:yaml.org,2002:float", _fixture_decimal)
 
 
 class _InputManifest(DomainModel):

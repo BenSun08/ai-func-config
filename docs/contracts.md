@@ -123,6 +123,15 @@ conversion. The check applies recursively. A caller that has
 already rounded a value must recover the original source.
 The encoder never guesses unit equivalence.
 
+The synthetic fixture loader applies the same decimal check to
+YAML float nodes before conversion. The writer gives XLSX numeric
+cells the shortest round-trip spelling of the typed Python value.
+A whole-valued float keeps a decimal point or exponent. Booleans
+use their own cell type. The in-memory writer holds numeric XML
+payloads as strings with cell type `n`. Read typed values from
+the original input or the saved file. [Fixture authoring](synthetic-data.md#inspecting-the-native-files)
+describes the supported form.
+
 `SourceAssertion` retains source block IDs, current/historical/planned scope,
 origin and review status. The default origin is `UNSPECIFIED`, not an invented
 native/human origin. `ResolvedFact` pins the order snapshot, contributing assertion
