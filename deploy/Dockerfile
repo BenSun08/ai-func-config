@@ -19,12 +19,14 @@ ENV UV_OFFLINE=1 UV_PYTHON_DOWNLOADS=never UV_NO_CACHE=1 UV_LINK_MODE=copy
 RUN --network=none --mount=type=bind,from=wheels,target=/packages \
     uv export --frozen --no-dev --no-emit-project --no-annotate --no-header \
       --format requirements-txt > deps.txt && uv venv --python /usr/local/bin/python && \
-    uv pip install --no-index --find-links /packages --require-hashes -r deps.txt
+    /usr/local/bin/python -m pip --isolated --disable-pip-version-check \
+      --python .venv/bin/python install --no-cache-dir --no-index --no-compile \
+      --only-binary=:all: --find-links /packages --require-hashes -r deps.txt
 COPY README.md ./
 COPY src/busconfig/ src/busconfig/
 ARG SOURCE_DATE_EPOCH
 # Synchronize the locked environment and install the actual built wheel.
-# A local directory install stores machine-specific cache timestamps.
+# Install dependencies and the application with the same wheel installer.
 RUN --network=none uv sync --offline --frozen --no-dev --no-editable --no-index \
       --no-install-project && \
     uv build --offline --no-index --wheel --out-dir /wheels && \

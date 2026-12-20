@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Correct the dependency installation timestamp drift, then repeat the clean deployment and real worker interruptions. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Reassemble from a clean source commit, exercise the handoff and obtain independent rechecks. |
+| M4 | T16.3-B1 · Cold builds | IN_PROGRESS | Two experimental builds agree on every image layer and 1,636 RECORD hashes. Rehearse the corrected kit. |
 | M4 | T16.2-R03 and R04 · Interrupted lineage | VERIFIED_LOCAL | 34 targeted and 52 adjacent PostgreSQL checks with 114 domain checks. Validate evidence at the historical generation. |
 | M4 | T16-W03 · Provider exit | IN_PROGRESS | 19 focused and 180 unit checks. Require operator exit confirmation on the real drill. |
 | M4 | T16-PF-02, PF-03 and R05 · Recovery copy | IN_PROGRESS | 164 checks and Linux UID readback. Verify database import from staged bytes in the clean rehearsal. |
@@ -40,6 +41,61 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16.3-B1 · Repeat a genuinely cold installation
+
+2026-12-20 UTC. A new clean checkout of `43813e0` produced the
+same archive twice, SHA-256
+`a23bd7661530878f462f834d5bfced22c5095a9390f83b60b9e25afdf9b5eb02`.
+The runbook's Linux rehearsal exited 1 in the build step, before
+starting an installation. The two images were
+`sha256:0cb503b582959dcd9adc79677700ebb52f9ad477337f0bae514e4c522370d3a6`
+and
+`sha256:e947bb84516c446ed6ae5aec076acbc3bb688006f842cab47a55e17a7b0ee03a`.
+Both reproduced all 163 application files. Inspecting 1,990
+entries under `/opt` and `/var/lib/busconfig` in each image
+identified 32 differing installation timestamps in
+`*.dist-info/uv_cache.json` and the 32 corresponding RECORD
+changes. No other file difference was observed there.
+
+I tested a single Dockerfile change on copies of those same
+inputs with a dedicated experimental Compose project. I called
+`docker compose --env-file "$env" -p "$project" -f deploy/build.yaml --progress plain build --no-cache --provenance=false`
+twice with independent image tags and verified the wheel directory
+and original inputs. Both builds gave
+`sha256:aa06b3282cd07107e686df37b90f3dd926e0ea4e2ae88b2c992a2df571407f60`
+with identical layer lists. In each read-only container with
+`--network none`, `python -IB -` verified the 33 distributions'
+1,636 hashed RECORD entries for size and SHA-256, allowed only
+the RECORD file itself to omit a hash and found no installer
+cache timestamp. This is evidence for the isolated repair only.
+
+```bash
+uv run --offline --frozen pytest tests/unit/test_release_build.py -q --tb=short --junitxml=$work/zbuild-reg-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_release_build.py -q --tb=short --junitxml=$work/zbuild-focus.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_release_bundle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_release_host.py \
+  tests/unit/test_release_settings.py \
+  tests/unit/test_release_monitor_codes.py \
+  tests/unit/test_maintenance.py \
+  tests/unit/test_recovery_commands.py \
+  tests/unit/test_recovery_drill.py \
+  tests/unit/test_restart_drill.py \
+  tests/unit/test_release_lifecycle.py \
+  tests/unit/test_backup_copy.py -q --tb=short --junitxml=$work/zbuild-reg.xml || exit $?
+uv run --offline --frozen ruff check --no-cache tests/unit/test_release_build.py
+uv run --offline --frozen ruff format --check tests/unit/test_release_build.py
+git diff --check
+```
+
+The updated regression failed first at the wheel installer
+assertion. One failure and nine passes on the old installer
+became ten passes. The expanded 180 checks took 43.073 s (JUnit).
+No errors or skips. Lint, formatting and whitespace passed.
+The staged Dockerfile matches the bytes used in the cold experiment.
+Next, use a fresh checkout for the complete operator rehearsal
+and independent review.
 
 ### T16.2-R03 and R04 · Bind the review and interrupted stage history
 

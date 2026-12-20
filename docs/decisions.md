@@ -12,6 +12,22 @@ and a separate identifier for the sealed v0.1 study. Rechecking
 the study verifies the archived measurements. It cannot estimate
 new performance after operational changes.
 
+## T16.3 · Preserve deterministic wheel records
+
+A stable source tree, application wheel and filesystem times
+were insufficient. The installer also wrote a timestamp into each
+dependency's metadata. The wheel inventory then correctly recorded
+different hashes for that metadata. Use the installer already in
+the pinned Python image for both the locked binary dependencies
+and the built application wheel. Disable bytecode compilation
+during installation. This keeps each RECORD intact. Do not remove
+metadata, rewrite hashes or relax the cold build comparison.
+
+Keep uv for the frozen export, environment, offline synchronization,
+wheel build and installed dependency checks. Use only the approved
+wheel directory. Require a matching hash for every dependency and
+verify that directory before and after building.
+
 ## T16.2 · Bind a full PostgreSQL dump and the object volume
 
 Use one short maintenance window for the dedicated project.

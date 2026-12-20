@@ -119,6 +119,10 @@ def test_build_uses_the_immutable_toolchain_without_network():
         "RUN --network=none" in row for row in dockerfile.splitlines() if row.startswith("RUN ")
     )
     assert "uv sync --offline --frozen --no-dev --no-editable --no-index" in dockerfile
-    assert "uv pip install --no-index" in dockerfile and "--require-hashes" in dockerfile
+    assert dockerfile.count("python -m pip --isolated --disable-pip-version-check") == 2
+    assert "--only-binary=:all: --find-links /packages --require-hashes -r deps.txt" in dockerfile
+    assert "uv export --frozen --no-dev --no-emit-project" in dockerfile
+    assert dockerfile.count("--no-compile") == 2
+    assert "uv pip check" in dockerfile
     assert "USER 10001:10001" in dockerfile
     assert (ROOT / ".dockerignore").read_text().splitlines()[0] == "**"

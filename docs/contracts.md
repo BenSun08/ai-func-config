@@ -1902,6 +1902,12 @@ a shell environment file. Use `build --wheelhouse DIR --output FILE
 --repeat` to require two identical image IDs, layer sequences and
 installed software records, with independent temporary tags.
 Keep the resulting `busconfig-build-v1` JSON with the exact kit.
+Export the frozen production lock without the project. Install
+only the verified binary wheels with the pinned base Python's
+isolated pip, hash checking enabled and compilation disabled.
+Run offline frozen synchronization without installing the project,
+build the application wheel, install it without dependencies and
+check the installed environment. Preserve the RECORD files.
 
 Use `create --state DIR --purpose active --build FILE --port PORT`
 once. The directory must be new. Retain the state directory, private
