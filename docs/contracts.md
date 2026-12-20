@@ -1845,6 +1845,26 @@ identity does not establish inference availability. Disabled mode
 does not open a connection. Use the health endpoints for regular
 polling. Historical aggregation here scales with stored evidence.
 
+### Synthetic smoke receipt
+
+`python -B -m scripts.smoke --url http://127.0.0.1:8000 --input /demo
+--token-file /run/secrets/reviewer --output /handoff/report.json`
+requires an existing private output directory and new report and
+`approved.xlsx` paths. Exit 0 follows the workbook hash readback.
+Keep both outputs private. The `busconfig-smoke-v1` JSON receipt
+contains the order, knowledge, source and approval identities,
+the export manifest and the typed sheet digests. Demo mode includes
+a blocked approval for each unresolved example, two approvals of
+successive revisions on the tie case and rejection of stale requests.
+The earlier approval stays in history.
+
+Add `--reproduce /previous/report.json` to verify an existing approved
+revision, its original manifest and its workbook before asking for
+a new export. This requires the original to be current. The input
+directory is unused in this mode. Require a different export ID and
+identical typed contents across all five sheets. Each download must
+match its own file and manifest hashes. ZIP timestamps may differ.
+
 ## T15 · Offline evaluation
 
 The independent [protocol](evaluation-protocol.md) and frozen inventories

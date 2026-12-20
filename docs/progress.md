@@ -32,6 +32,55 @@ each evidence commit. Local integration is distinct from remote CI or release.
 
 ## Current execution
 
+### T16.1 · Authenticated smoke procedure
+
+2026-12-20 UTC. I reviewed all four files on `codex/t16-smoke`
+and copied only those files with SHA-256 comparisons. The demonstration
+uploads six knowledge files and four order folders. It follows facts
+to their native cells and checks both passing and rejected alternatives.
+It keeps E01 unresolved at the order level. A separate fully specified
+order supplies the replaceable approval. Reproduction verifies the old
+download before requesting a fresh job and compares the typed contents
+of five sheets. Demo values are assertions of this external client.
+Neither this client nor evaluation answers enter the service image.
+
+The implementer ran the following in the smoke worktree.
+
+```sh
+export PYTHONDONTWRITEBYTECODE=1
+bash "$work/t16-private-pytest.sh" -q --tb=short tests/integration/test_delivery_smoke.py
+bash "$work/t16-private-pytest.sh" -q --tb=short -p no:cacheprovider tests/integration/test_delivery_smoke.py
+.venv/bin/python -B -m pytest -p no:cacheprovider -q --tb=short tests/unit/test_export_text.py tests/integration/test_native_demo.py tests/acceptance/test_workbook_examples.py
+```
+
+The first check failed on the absent module. Further checks exposed
+14 failures with 12 passes during development. After 15 passed,
+a repeated catalog ID got through the client check. That test failed
+alongside 17 passes and one deselection. Explicit uniqueness checks
+fixed the omission. All 19 passed in 78.93 s. The related 45 checks
+passed in 26.23 s. I repeated the following on the release branch
+using real PostgreSQL and Uvicorn with a running worker.
+
+```sh
+uv run --offline --frozen ruff check --no-cache scripts/smoke.py scripts/demo_api.py scripts/demo_workbook.py tests/integration/test_delivery_smoke.py
+uv run --offline --frozen ruff format --check --no-cache scripts/smoke.py scripts/demo_api.py scripts/demo_workbook.py tests/integration/test_delivery_smoke.py
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_delivery_smoke.py --junitxml=$work/zsm-focus.xml || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_review_http.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_export_api.py \
+  tests/integration/test_native_demo.py \
+  tests/acceptance/test_workbook_examples.py --junitxml=$work/zsm-reg.xml || exit $?
+git diff --check
+```
+
+Ruff and whitespace passed. All 19 checks passed in 57.23 s and
+all 71 regressions passed in 229.52 s. This verifies the loopback
+client on an isolated development database. Repeat on the Linux
+image and compare the restored data in T16.2. Next verify release
+packaging and the Linux operator.
+
 ### T16.1 · Read-only diagnostics
 
 2026-12-20 UTC. Based on `9343a1ef4a9c270c574e58e243d1bbf1a145e745`.
