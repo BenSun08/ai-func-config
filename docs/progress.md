@@ -26,7 +26,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_REVIEW | Verify the report corrections independently on both platforms. Keep all measured outcomes and decisions sealed. |
+| M4 | T15 evaluation after application and T02 | VERIFIED | Integrate only the approved commits, then repeat the receipt, artifacts and selected regressions on local main. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -15498,6 +15498,37 @@ verification passed. The rebuilt report has 445 lines and 61 links,
 SHA-256 `821e77652de9a332b43fd9a13b7cf2eb4a802789c7dd5651ec875311c9a4efc5`.
 No changes to the study or application. Next, independent re-review
 of the named findings and offline verification on Linux.
+
+### T15.3 · Recheck the corrected report on two systems
+
+2026-12-20 UTC. Candidate `3aa1e18baad369050e6099136541d4f4226cfa60`
+on `codex/t15-evaluation`. The second Linux transfer had 822 files
+and SHA-256 `87de1c161d012265aa3098c19a30d31a15cac254a6006f438a9d63058e2a4e70`.
+The host and guest matched that digest. I repeated the command
+above using the same pinned tool image, no network, no subprocesses
+during the archive verification and the new report digest.
+Linux returned the same report bytes, 29 orders, ten families and
+all 184 raw comparison records with only the documented changes.
+The independent count again found 14 distinct dispatches.
+Neither readback started an inference or reran a held-out order.
+
+I also checked the full Git range from `fc9c38d` and the six paths
+modified since `7a37af4`. The only non-documentation edits are the
+report generator and its focused tests. Both original reviewers of
+the reported issues approved their repairs. See the
+[independent checks](reviews/findings.md#t15--report-corrections-at-3aa1e18).
+
+```sh
+git diff --check main..HEAD
+git diff --name-only 7a37af4..HEAD
+git diff --quiet dd43192 HEAD -- evals/reports/v0.1 evals/reports/v0.1-first \
+  evals/gold evals/runners synthetic src/busconfig uv.lock docs/evaluation-protocol.md
+```
+
+T15.1–3 verified, awaiting local integration. No unresolved feature
+blockers. Keep the measured misses and unknown human effort visible.
+Next, verify the original base and approved tip, integrate locally and
+repeat the gate checks on the resulting main.
 
 ## Historical record through T07 implementation
 

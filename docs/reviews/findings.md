@@ -341,6 +341,56 @@ Recheck the generator, Markdown and tests independently before
 closing these findings. No change to application code, registered
 scoring, decisions, model output, test seals or references is needed.
 
+## T15 · Report corrections at 3aa1e18
+
+Re-review from `7a37af404e33e69f35e1f58c7b65412f0457af21`
+to `3aa1e18baad369050e6099136541d4f4226cfa60` on
+`codex/t15-evaluation`. Separate private archives with the candidate
+interpreter and the archive's own packages. No collection, model,
+database or browser run. The application, registered inputs, grading
+and measurements are unchanged.
+
+**T15-MATH-01, T15-MATH-02 and T15-MATH-03 · FIXED_AND_VERIFIED.**
+The original independent reviewer `t15_math_final` returned **APPROVED**.
+The reviewer checked the Git range and unchanged seal paths, ran
+`python -BP -m pytest -q -p no:cacheprovider --tb=short tests/acceptance/test_release_report.py`
+(42 passed, 5.43 s), checked Ruff lint and formatting on both changed
+Python files and reproduced the report with
+`python -BP -m scripts.release_report | cmp - evals/reports/release-v0.1.md`.
+All 61 link targets and the case notes anchor were present.
+
+The independent `check_fix.py` script checked 75 discovery and 46
+knowledge control results against original observations and separate
+references. All 23 rows without full credit, both listed failed
+controls, the gate failures in all four arms and the advice partition
+matched. On alder-67 the dependency failure and wrong readiness are
+visible beside the narrower 0/6. On M40-r1 the explanation preserves
+the receiver check and the missing basis for adding PULSE.1.
+Seven timeouts count as dispatches with unknown cost in tokens.
+The reviewer exercised 12 further negative cases through `probes.py`.
+All were rejected. A positive control placed a blocked client
+attempt in its own column.
+
+**T15-FS-DISPLAY01 · FIXED_AND_VERIFIED.** The original reviewer
+`t15_semantics_final` returned **APPROVED** for all four IDs. After
+checking four import paths the reviewer ran the same 42 focused
+tests, regenerated and checked the 445 lines and 61 links and
+independently reconciled the six orders, 46 controls and 23 pairs.
+On kite-62 there was no best plan. F-LEVEL had no qualifying
+candidate. SHADE.1 qualified on F-BEACON, yet the draft contained
+no choices. The report retains the observed 5/6 whole-order result.
+The rule controls both selected PULSE.1 and kept RELAY.1 but lost
+FOLLOW.1. Only alder-67 already had PULSE.1 in its initial pool and
+was incorrectly ready. Separate in-memory tests rejected inserted
+and deleted attempts and six denominator errors. A genuinely blocked
+client was correctly counted.
+
+Both reviewers checked the repair against actual observations. No
+new confirmed finding. These are display and accounting repairs.
+The observed choice omissions and the deliberately weakened controls
+remain disclosed in the measured report. Neither reviewer claims
+another full end-to-end run or a Linux deployment.
+
 ## EG and M0 · Cross-feature review at b4a8d33
 
 **CHANGES_REQUESTED** for the combination, EG-01–06 checks
