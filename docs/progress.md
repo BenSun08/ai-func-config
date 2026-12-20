@@ -26,7 +26,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Record the validation decision and commit the single test policy before any test use. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Commit the decision, then execute only this policy once on six held-out orders. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -15188,6 +15188,42 @@ All 23 business records matched their deterministic baseline outside
 clock readings. No retries, schema repairs, follow-ups or cache hits
 were recorded. There was no inference on test orders. Commit the
 function default with advice disabled before the held-out run.
+
+### T15.3 · Declare the only test candidate
+
+2026-12-20 UTC. I started on clean local commit
+`bef488f3fc26d3d9f667e9441271664565397f47`.
+
+```sh
+test "$(git rev-parse HEAD)" = bef488f3fc26d3d9f667e9441271664565397f47
+test -z "$(git status --porcelain)"
+uv run --offline --frozen python -Bu - decision bef488f3fc26d3d9f667e9441271664565397f47 < "$work/pin-v01.py"
+git diff --check
+```
+
+The [saved record](../evals/reports/v0.1/decision.json) had SHA-256
+`febec90e1c6eb82d4e2308a1833586f0e1f74dedee74027850162dd613398306`.
+The receipt inventory after this step had SHA-256
+`3481e83299b8d88b1a63e94c550cff0a4dda7ea352eb0f7663a815477766f424`.
+
+Before the first test I checked both manifests, their executing
+commits and the validation comparison independently. There was no
+test seal, test directory or earlier test result at either path.
+
+```sh
+test ! -e evals/reports/v0.1/test
+test ! -L evals/reports/v0.1/test
+test -z "$(git log -1 --format=%H HEAD -- evals/reports/v0.1/test evals/reports/v0.1-first/test)"
+```
+
+For v0.1 use function discovery, cutoff 20 and disabled inference.
+Both alternatives tied the baseline at 3/9 complete validation orders.
+Neither demonstrated a gain or an absence of regression in human
+effort. The original 127 mandatory tests passed all three phases.
+No policy introduced a critical acceptance. The optional advice
+experiment yielded zero valid proposals. Use only the declared
+policy on the six remaining orders. Preserve any partial or failed
+outcome. Any future use of these families must disclose reuse.
 
 ## Historical record through T07 implementation
 

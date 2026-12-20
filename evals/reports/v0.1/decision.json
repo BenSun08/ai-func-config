@@ -1,0 +1,15 @@
+{
+  "development_commit": "31f6be06747bd1c67c955ff64dbeeb8402098222",
+  "freeze": "b72de19e2b39078f3f45ff955c84628c649ba34fd580885cb3072d602a545132",
+  "k": 20,
+  "mandatory": "209cd755cce45c09c063ca4b07806c8f2ab73389576d9c13110aef4af1deac8b",
+  "model": "disabled",
+  "policy": "function",
+  "protocol": "32b4ec001e0b2e3d486001e1f69c904278c4a05f95fbf2fdb5c00b3f318284f9",
+  "rationale": "Neither alternative demonstrates non-regression in human effort. Keep function.",
+  "release": "v0.1",
+  "runtime": "d36f31cb3f3c3144f59054f2666d1b1a460c4b053afdec306ea7ef52ff653865",
+  "split": "test",
+  "validation_commit": "0bead8848e2602e11c4fcc090d3fd5247e60bacb",
+  "validation_sha256": "e0ca4a4d59dde95206dff77f145199af3fb01aa03531bca370f526d81ad3cf9d"
+}
