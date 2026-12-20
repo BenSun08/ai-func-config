@@ -1865,6 +1865,20 @@ directory is unused in this mode. Require a different export ID and
 identical typed contents across all five sheets. Each download must
 match its own file and manifest hashes. ZIP timestamps may differ.
 
+### Deployment bundle
+
+From a reviewed checkout, `python -B -m scripts.package_release
+--output /private/kit.tgz` requires a new file. Record stdout
+as the independent SHA-256 expectation for this transfer. After
+checking that digest on the receiving host, extract into a fresh
+private directory. Compare every regular file with `kit/origin.json`
+and reject redirects or unknown files before building. The
+`busconfig-bundle-v1` receipt separates the runtime, operator and
+demo inputs. The synthetic input digest can change on each render.
+Only an exact match with committed application and operator files
+can use `candidate: false`. An unpublished acceptance candidate
+records the base commit and the actual input hashes.
+
 ## T15 · Offline evaluation
 
 The independent [protocol](evaluation-protocol.md) and frozen inventories

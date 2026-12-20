@@ -32,6 +32,67 @@ each evidence commit. Local integration is distinct from remote CI or release.
 
 ## Current execution
 
+### T16.1 · Private transfer bundle
+
+The kit includes tracked application files, a fixed list of operator
+and build inputs, and 13 demo entries. The client reads only six
+knowledge files and six order spreadsheets from the new synthetic
+rendering. The thirteenth entry lists their source identities.
+Exclude repository metadata, private environments, test code and
+all evaluator inputs and results. The transfer archive digest also
+covers the actual rendered Office bytes and is specific to that
+transfer. Image reproducibility uses only the deployment build
+inputs. Verify the transfer digest before unpacking or executing
+the kit. A checksum stored beside its own content is not a trusted
+distribution channel.
+
+```sh
+set -eo pipefail
+uv run --offline --frozen pytest -q --tb=short runtime/t16-red/test_release_bundle.py -k package_checks --junitxml=$work/zkit-red.xml
+set -eo pipefail
+uv run --offline --frozen ruff format scripts/package_release.py scripts/release_files.py \
+  tests/unit/test_release_bundle.py
+uv run --offline --frozen ruff check --no-cache scripts/package_release.py scripts/release_files.py \
+  tests/unit/test_release_bundle.py
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_bundle.py --junitxml=$work/zkit-first.xml
+git diff --check
+git add -- src/busconfig/operations/monitor.py
+git diff --cached --check
+set -eo pipefail
+uv run --offline --frozen ruff format --check scripts/package_release.py scripts/release_files.py \
+  tests/unit/test_release_bundle.py
+uv run --offline --frozen ruff check --no-cache scripts/package_release.py scripts/release_files.py \
+  tests/unit/test_release_bundle.py
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_bundle.py --junitxml=$work/zkit-second.xml
+git diff --check
+set -eo pipefail
+uv run --offline --frozen ruff format --check scripts/package_release.py scripts/release_files.py \
+  tests/unit/test_release_bundle.py
+uv run --offline --frozen ruff check --no-cache scripts/package_release.py scripts/release_files.py \
+  tests/unit/test_release_bundle.py
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_build.py \
+  tests/unit/test_release_settings.py \
+  tests/integration/test_native_demo.py \
+  tests/acceptance/test_anchor_integrity.py --junitxml=$work/zkit-reg.xml
+git diff --check
+```
+
+The first test in the private development directory failed because
+`scripts.package_release` did not exist. Moved that test into the
+unit suite. The first complete invocation passed one test and
+refused all six real-checkout fixtures with an untracked runtime
+module. After checking the SHA-256 of that module and staging it,
+the seven checks passed in 6.11 s. The acceptance fixture may
+identify an unpublished candidate, marking the stored commit as
+its base. The packaging CLI disallows changed deployment inputs.
+
+Ruff, whitespace and the related suite passed. The 427 checks in
+86.16 s included 32 unit, 42 integration and 353 acceptance cases.
+Next connect the guarded bundle to an isolated local Docker engine.
+The operator boundary tests in the temporary development directory
+already reported 26 failures in 0.37 s without the host modules
+(`uv run --offline --frozen pytest -q --tb=short runtime/t16-red/test_release_host.py --junitxml=$work/zhost-red.xml`).
+
 ### T16.1 · Authenticated smoke procedure
 
 2026-12-20 UTC. I reviewed all four files on `codex/t16-smoke`
