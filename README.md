@@ -1,5 +1,27 @@
 # Bus function configuration
 
+Build a draft from fictional Mica workbooks, examine the cited cells
+and clauses, then review, approve and export one revision. Each function
+can select **one complete configuration at most**. Missing evidence,
+source conflicts and unverified behavior remain visible.
+
+| To try | Start here |
+|---|---|
+| A model-free draft without services | [Local setup](#local-setup) and [native draft](#run-a-native-draft) |
+| Interactive review in a local browser | [Development walkthrough](docs/review-demo.md) |
+| Four example orders and a signed workbook | [Demonstration and learning guide](docs/demo.md) |
+| Private Linux installation, backup and restore | [Operator runbook](docs/runbook.md) and [delivery record](docs/release-readiness.md) |
+| Measurement results and limitations | [Frozen v0.1 study](evals/reports/release-v0.1.md) |
+
+Use synthetic inputs only. The 0.1.1 package defaults to function
+discovery with the model disabled. Use the commands below in the
+**source checkout**. If reading this inside a Linux kit, keep the
+matching source checkout for the linked guides and evaluation
+materials. The kit includes operator scripts and four orders under
+`demo/`. Follow the runbook from the verified transfer step.
+
+## Engineering guides
+
 Synthetic-data application following the [detailed design](docs/Bus_Config_AI_Detailed_Design_EN_v3.md)
 and [implementation plan](docs/Bus_Config_AI_Implementation_Plan_EN_v1.md).
 Local work covers immutable [contracts](docs/contracts.md), native
@@ -16,7 +38,7 @@ native import, evidence comparison, replacement, approval and export in a browse
 Compare a [draft](tests/fixtures/exports/draft.xlsx) and the
 [earlier approval](tests/fixtures/exports/approved.xlsx) using the
 [workbook guide](docs/export-columns.md).
-The [progress ledger](docs/progress.md) tracks remaining integration work.
+The [progress ledger](docs/progress.md) records commands and local integration.
 
 ## Local setup
 
@@ -82,8 +104,12 @@ engineering inputs may be used in this independent project.
 Integration and full-suite checks require the dedicated PostgreSQL test
 URL from the [database guide](docs/database.md). Browser checks require a
 [compatible Chromium binary](docs/environment.md#local-review-application-environment).
-Unit tests and the
-model-free command above run independently.
+Deployment and recovery checks require a dedicated Linux Docker
+host, the pinned local images and a verified wheelhouse. Configure
+the [full test environment](docs/environment.md#configure-the-full-test-suite)
+before running all groups. Use a clean checkout so that local data
+stays outside test discovery. Unit tests and the model-free draft
+run independently of those services.
 
 Run the grouped local checks and inspect the [paired results](evals/reports/m1/summary.md).
 [The evaluation protocol](docs/evaluation-protocol.md) explains how to reproduce

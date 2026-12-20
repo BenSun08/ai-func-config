@@ -1,5 +1,17 @@
 # Implementation decisions
 
+## T16.3 · Identify the tested source separately from the integration record
+
+Keep the clean Git commit that generated the private kit. A final
+review record necessarily follows that commit. Compare packaged
+runtime and operator bytes and demo inputs with the actual main
+checkout. If those change, rebuild and repeat the affected
+deployment evidence. Keep reports, test logs and local credentials
+out of the package. Use one source for the application version
+and a separate identifier for the sealed v0.1 study. Rechecking
+the study verifies the archived measurements. It cannot estimate
+new performance after operational changes.
+
 ## T16.2 · Bind a full PostgreSQL dump and the object volume
 
 Use one short maintenance window for the dedicated project.

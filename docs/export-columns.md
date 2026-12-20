@@ -256,3 +256,26 @@ approval including Chinese text, combining marks, line breaks,
 formula prefixes, emoji and literal escape markers. Some viewers
 substitute glyphs. Copy the decoded text for comparison, using
 the unmodified workbook.
+
+### Interactive Calc check
+
+I opened read-only copies of the TRIAL pair in LibreOffice Calc
+7.4.7.2 on a private Linux display. In row 5 choose `TRUE` under
+`selected`. The [filtered result](examples/operations/calc-selected.png)
+has just row 7, `F-TAG / INK.2`, with a green dot and the historical
+approval banner. Calc also offered `0` in the menu. The XLSX holds
+one true and twelve false Boolean cells in that column. Use the
+row count and `selection_state` as a cross-check.
+The [later draft](examples/operations/calc-draft.png) showed question
+marks, the unresolved banner, three issues and no selection.
+The legends and wrapped bilingual headings were visible.
+
+I also opened the long-text test output. At Results R7 the
+review preview ends with `[T-0001]`. In Match Evidence the
+[first continuation](examples/operations/calc-continuation.png)
+wraps in K346, the last one ends with `末尾` in K484. The
+two identity columns and five heading rows remained visible
+during horizontal and vertical scrolling. Calc displayed a
+combining accent separately at one part boundary. Concatenate
+all 139 parts before decoding. The test compared the reconstructed
+value with the exact input.

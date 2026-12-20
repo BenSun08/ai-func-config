@@ -30,6 +30,7 @@ only when no conflicting or positive operand is present.
 | Operator | Interpretation |
 | --- | --- |
 | EQ | Same scalar type and value, exact case and enumeration domain. Controller, endpoint, pin, signal, direction and interface are separate, scoped conditions. |
+| ONE_OF | The order permits one registered enumeration value or a nonempty list of distinct registered values. Compare a single candidate value. An invalid or absent domain leaves an unknown. |
 | RANGE_WITHIN | Closed order interval [lower, upper] containing the candidate scalar in the identical unit. |
 | SEQUENCE_EQUALS | Same typed entries, order and repetitions. Physical positions are an independent integer. |
 | SET_EQUALS / SET_CONTAINS | Equal distinct typed members, or candidate includes every requested member. A binding is one complete object with the declared role and endpoint fields. |
@@ -65,6 +66,13 @@ checks required and prohibited outputs and identifies the rest as unassessed.
 An unassessed material output needs review. Unknown polarity is distinct
 from a known reversal. The E16 OR/AND probe finds A true and B false with
 the required output true and no assignment from AND.
+
+A manual check can address a specific `UNVERIFIED_BEHAVIOR`
+only when the review offers it. It requires confirmed native
+evidence for one requirement and instance, an unchanged check,
+no hard failure and no blocking context issue. Record a basis,
+tested scope and PASS or FAIL. See the [review policy](review-transitions.md#manual-evidence-across-validator-changes)
+for changes to the check, configuration or knowledge.
 
 A timed trace starts with all inputs at zero milliseconds and explicit initial
 output values. A sample updates the named inputs together. A rising or falling

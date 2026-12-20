@@ -1,4 +1,10 @@
-# Development environment — T01.1
+# Development and Linux environments
+
+For the current release use the [Linux inventory](#linux-release-environment)
+and [full test setup](#configure-the-full-test-suite). Earlier observations
+below identify the original baseline and changes in prerequisites.
+
+## Development environment — T01.1
 
 Observed on 2026-11-17 (Asia/Shanghai), on the existing local checkout.
 This is a local baseline inventory, not a deployment or inference qualification.
@@ -73,9 +79,10 @@ shared service qualification.
 For the full suite (`uv run pytest -q`) or `bash scripts/verify.sh`, first
 configure `BUSCONFIG_TEST_DATABASE_URL` for the [disposable PostgreSQL database](database.md)
 and a [local browser](#local-review-application-environment) with loopback access.
+Also configure [Linux release checks](#configure-the-full-test-suite).
 The script checks Ruff, runs the unit, integration, browser and acceptance
-groups separately, verifies the recorded M1 and M2 artifacts and checks
-whitespace. It replays deterministic controls without live inference.
+groups separately, verifies recorded M1, M2 and frozen M4 artifacts
+and checks whitespace. It replays deterministic controls without live inference.
 Set `UV_OFFLINE=1` for an existing local cache. This local verification
 script neither dispatches remote CI nor grants publication authority. See
 [the demonstration](m1-demo.md) and [evaluation protocol](evaluation-protocol.md).
@@ -113,3 +120,83 @@ a compatible one before testing, for example using
 There is no automatic skip. The local server and browser checks need
 permission to open loopback sockets. See the
 [replay and inspection notes](review-demo.md).
+
+## Linux release environment
+
+Use the [operator runbook](runbook.md) for a dedicated disposable
+Linux x86-64 host. The source checkout and the operator kit serve
+different roles. Assemble on a machine with the locked development
+dependencies. The Linux operator uses the standard library, local
+Docker and the prepared wheel directory. No uv installation on the
+guest, external model, network registry or development database is
+required at deployment time.
+
+| Component | Observed with the 0.1.1 candidate |
+|---|---|
+| Assembly | Intel macOS 26.7.4, Git 2.43.0, CPython 3.12.1, uv 0.13.8, local wheel and source cache |
+| Rehearsal | Dedicated Lima VM, Ubuntu 24.04 amd64, kernel 6.8.0-147-generic, no workstation mounts |
+| Resources | 2 virtual CPUs, 4,104,110,080 bytes reported RAM, 15 GiB root, about 6.4 GiB free at the handoff check |
+| Operator | Regular account, Python 3.12.3, Bash, GNU tar, sha256sum, local Docker socket via noninteractive sudo |
+| Engine | Docker 29.1.3, Compose 2.40.3+ds1-0ubuntu1~24.04.1 |
+| Containers | Python 3.12.16 slim Bookworm, PostgreSQL 16.16, uv 0.13.8 for building, 32 [locked wheels](../deploy/runtime-wheels.sha256) |
+| Application | `ai-func-config==0.1.1`, six schema migrations, `workflow-v5`, `workbook-v5`, application UID/GID 10001 |
+| Access | Loopback-only API, authenticated single reviewer, SSH loopback forwarding to the VM, no externally published service |
+| Inference | Disabled by default. The separate [CPU experiment](model-endpoint.md#reproduce-the-local-endpoint) runs on the workstation via a private socket only during the interruption drill. |
+
+Capacity requirements for larger workloads remain UNKNOWN. The [deployment
+receipt](examples/operations/deployment.json) records the full image
+IDs, layers, toolchain references, prompt, schema and runtime hashes.
+The [worker drill](examples/operations/worker-restart.json) records
+provider identity and attempts. Keep the source, kit, build record
+and original wheels for recovery. Retain Git history to identify
+the tested source and its relation to the integration commit.
+
+### Configure the full test suite
+
+Use a complete, isolated Git checkout with the development
+dependencies. Configure a [marked disposable test database](database.md)
+and [local Chromium](#local-review-application-environment).
+Do not use an application or recovery database for pytest.
+Prepare the Linux dependencies from [runbook step 2](runbook.md#2-verify-the-transfer-and-local-dependencies)
+on a dedicated local Docker host. Set the following variables in
+the **source checkout** shell.
+
+```bash
+export BUSCONFIG_MODEL_MODE=disabled
+export BUSCONFIG_RELEASE_WHEELS=/absolute/linux/path/to/wheels
+export BUSCONFIG_RELEASE_SUDO=1
+```
+
+Replace the sample path with the actual absolute directory on
+Linux. Use `BUSCONFIG_RELEASE_SUDO=0` if the regular account can
+already use the local socket. For a Linux host run directly.
+For a workstation using a local Lima VM add the following.
+
+```bash
+export BUSCONFIG_RELEASE_LIMA=bc
+limactl list "$BUSCONFIG_RELEASE_LIMA"
+```
+
+Substitute the dedicated VM name. The test driver uses
+`limactl shell --workdir=/tmp` and pipes the kit over stdin.
+For an isolated Lima configuration keep `limactl` on PATH,
+set `LIMA_HOME` to its existing private state directory and
+`BUSCONFIG_RELEASE_LIMA_HOME` to the HOME used to create the
+instance if it differs from your shell's. Use the same
+`XDG_CACHE_HOME` if applicable. These settings are unnecessary
+on native Linux. The browser and PostgreSQL tests still run
+where pytest runs. Keep both accessible over local loopback.
+
+```bash
+uv run --frozen pytest tests/acceptance/test_deployment.py tests/acceptance/test_restore.py -q -s
+bash scripts/verify.sh
+uv run --frozen pytest tests -q
+```
+
+The first command isolates the seven Linux checks. The last two
+are alternative grouped and single-run routes through all tests.
+Each full invocation performs its own two builds, synthetic orders
+and restore. Expect private archives and local image caches to
+consume space. No shared application should use this Docker host.
+Real inference interruption is a separate
+[manual drill](runbook.md#optional-real-worker-interruption).

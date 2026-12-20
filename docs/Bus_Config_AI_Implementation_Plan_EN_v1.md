@@ -1319,7 +1319,10 @@ The owning task adds the regression when it implements the behavior. T15 verifie
 
 Install Docker Desktop on a supported desktop OS, or Docker Engine plus the Compose plugin on Linux; follow the [official Compose installation guide](https://docs.docker.com/compose/install/). Verify `docker version` and `docker compose version`. Do not infer desktop compatibility from CPU architecture alone.
 
-Create `deploy/compose.dev.yaml` with one PostgreSQL service and a disposable test database. Choose a supported PostgreSQL major version, pin a tested image digest in the release configuration, and record it in `docs/environment.md`. The configuration must include:
+Use [the development definition](../deploy/compose.dev.yaml) and
+[database setup](database.md) with the local credential
+generator for application, bootstrap and test roles.
+The PostgreSQL 16 image is pinned in both profiles.
 
 | Setting | Development value/behavior |
 |---|---|
@@ -1331,62 +1334,84 @@ Create `deploy/compose.dev.yaml` with one PostgreSQL service and a disposable te
 | Health | `pg_isready` against the configured database/user |
 | Tests | Separate disposable database; tests must never reset the application DB |
 
-After the file and secrets exist:
-
-```bash
-docker compose --env-file .env.dev.local -f deploy/compose.dev.yaml up -d db
-docker compose --env-file .env.dev.local -f deploy/compose.dev.yaml ps
-uv run busconfig db migrate
-```
+Use the fresh-volume initialization and two migration passes
+in [the database instructions](database.md). Leave existing
+credentials and volumes intact.
 
 The CLI receives `BUSCONFIG_DATABASE_URL` through the process environment or the application’s reviewed settings loader. It must not rely on Compose injecting variables into the host shell. Use a PostgreSQL URI such as `postgresql://busconfig:REPLACE_ME@127.0.0.1:5432/busconfig`, with correct URL encoding for credentials. The placeholder is illustrative, not a deployable password.
 
 ### 10.2 Container contract at T16
 
-Build `deploy/Dockerfile` from a supported Python image matched to the application baseline. Pin the tested base image and uv version/digest at release time. Use the lockfile and `uv sync --frozen --no-dev`, install the actual `busconfig` package, run as a non-root user, and include a writable data mount. Do not bake `.env`, test gold, model weights, or personal files into the image.
+The [build definition](../deploy/build.yaml) and [Dockerfile](../deploy/Dockerfile)
+pin the amd64 Python, uv and PostgreSQL toolchain by digest.
+Use `--repeat` for the offline release check. The build verifies
+the locked wheel set, runs `uv sync --offline --frozen --no-dev`
+with no project install, builds and installs the actual wheel,
+and checks its files as UID 10001. Local development settings,
+gold, model weights and personal files stay outside the image.
 
-Use the same image for API, worker, and migration job. The API command is `uvicorn busconfig.api.app:app --host 0.0.0.0 --port 8000` inside the container; the worker command is `busconfig worker`. Container `0.0.0.0` is required for container-network access; host exposure is controlled separately by Compose/proxy bindings.
+The [runtime definition](../deploy/compose.yaml) uses the same
+immutable image ID for the API, worker, migration and maintenance
+commands. The container starts Uvicorn with
+`busconfig.api.app:app --factory --host 0.0.0.0 --port 8000 --no-access-log --no-proxy-headers --ws none`.
+The only host mapping is the API on loopback.
 
 | Service | Role | Network and storage |
 |---|---|---|
-| `db` | Business data and durable jobs | Private container network, persistent database volume |
-| `migrate` | One-shot `busconfig db migrate` | Same app image and DB credentials; no public port |
-| `api` | HTTP/UI | Initially host-loopback port; shared source/export volume |
-| `worker` | Durable stages | No public port; same source/export volume and DB |
-| Reverse proxy, when shared | TLS/authentication boundary | Public or private entry point explicitly configured |
-| Model server | Inference | Separate managed endpoint/private route; not bundled into app image |
+| `db` | Durable data and jobs | Private network, persistent PostgreSQL 16 volume, installation marker |
+| `migrate` | One-shot `busconfig db migrate` on a new active project | Private network, application role, no login file |
+| `api` | HTTP/UI | Host loopback and internal networks, shared source and export volume |
+| `worker` | `busconfig worker` | Private network, same source and export volume, no public port |
+| Optional model | Pinned inference on service loopback | Requires separate private provision. No weights or provider in the image. |
 
-API and worker must agree on the absolute in-container artifact path, for example `/var/lib/busconfig`. Persist original sources, compiled snapshots, derived artifacts, and exports there. Record disk capacity and permissions in the deployment check. Development bind mounts are not a substitute for a release backup strategy.
-
-Use `BUSCONFIG_ENV=production`; reject default secrets, insecure shared access, and incompatible schema versions. Define `/health/live` as process liveness and `/health/ready` as database/artifact-store readiness. Report model availability separately so an inference outage does not take down historical review. Model-dependent jobs fail or wait with an explicit state; they do not silently fall back to unverified choices.
+Use `BUSCONFIG_ENV=production` with the single-operator loopback
+profile. Check the installation marker, secret files, schema,
+space and permissions at `/var/lib/busconfig`. That volume retains
+the original documents, compiled snapshots, artifacts and exports.
+Keep it with the matching PostgreSQL volume. Use `/health/live`
+for liveness and `/health/ready` for the database, schema and
+artifact store. Monitor model availability separately. Failed
+assistance cannot authorize a choice. Existing reviews remain
+accessible without inference.
 
 ### 10.3 First server deployment sequence
 
-Use a Linux host with a supported container runtime. Record architecture, storage, memory, and inbound access policy. The following commands are for T16 after the deployment files exist; `APP_IMAGE` must identify an immutable tested release image.
+Follow the [runbook](runbook.md) from a clean commit, using the
+[tested environment](environment.md#linux-release-environment).
+The operator commands check Compose with `config --quiet`
+without printing resolved secrets. Build using the verified kit
+and wheelhouse and keep the full build receipt. Use a new state
+directory. The `create` action assigns a unique project, starts
+PostgreSQL and applies migrations before the first `up`. Runtime
+commands never build or pull. Keep the receipt, private state
+and tested image together. For a one-time verification the
+[disposable rehearsal](runbook.md#disposable-rehearsal) includes
+the restart, model outage, refusal and restore exercises.
 
-```bash
-git checkout YOUR_TESTED_RELEASE_COMMIT
-docker compose --env-file .env.server.local -f deploy/compose.yaml config --quiet
-docker compose --env-file .env.server.local -f deploy/compose.yaml build
-docker compose --env-file .env.server.local -f deploy/compose.yaml up -d db
-docker compose --env-file .env.server.local -f deploy/compose.yaml run --rm migrate
-docker compose --env-file .env.server.local -f deploy/compose.yaml up -d api worker
-docker compose --env-file .env.server.local -f deploy/compose.yaml ps
-```
-
-Use either a locally built, recorded image digest or a pulled immutable release image; do not mix an unrecorded local build with an unrelated image tag. The implementation must define Compose build/image fields consistently for the selected path. `config --quiet` checks syntax without printing resolved secrets.
-
-Initially map API to `127.0.0.1:8000`. From a laptop, access it through `ssh -N -L 8000:127.0.0.1:8000 your-user@your-app-server`. Before opening access to other users, configure TLS, authentication, server-side roles, trusted proxy settings, and CSRF protection where applicable. Keep PostgreSQL and the model endpoint off public ports.
-
-The smoke script must: check liveness/readiness; authenticate; import the synthetic E01 inputs; launch a run; wait with a bounded timeout; verify the expected scalar selection and evidence; exercise an unresolved example; create a reviewed approval; export and reopen its workbook. Do not use a real order for the first deployment.
+Check authenticated and anonymous access, submit the four
+[synthetic orders](demo.md#four-orders) through the API, follow
+their stages and verify the selected scalar, unresolved evidence,
+approval replacement and reopened workbook. For access from the
+workstation forward only the loopback port over SSH. Never expose
+PostgreSQL or the model. A shared deployment would require a
+separate authorization and review of TLS, authentication, roles,
+trusted proxy settings and CSRF controls.
 
 ### 10.4 Restart, cancellation, and observability
+
+Use the [worker interruption drill](runbook.md#optional-real-worker-interruption)
+and [operational diagnostics](contracts.md#read-only-diagnostic-report).
 
 Restart the worker during a model request and after a stage artifact has been written. Verify recovery uses the run/stage/input hash and lease attempt, without duplicate decision revisions. Cancel a run and prove a late response cannot update its working pointer. Stop the model process and prove existing evidence/results remain readable.
 
 Log run ID, order ID, stage, attempt, function/configuration IDs where relevant, input generation, snapshot IDs, elapsed time, and typed issue codes. Record queue depth, stale responses, retry counts, unknown/conflicting checks, search limits, and export failures. Redact credentials and avoid logging entire source packets by default. Keep raw model traces only in a controlled development mode with an explicit retention policy.
 
 ### 10.5 Backup, restore, and rollback
+
+The [maintenance procedure](runbook.md#5-back-up-a-running-installation)
+uses a new installation for every recovery. Keep a trusted
+manifest digest and verify the original file plus the new
+export. See [rollback](runbook.md#7-restart-upgrade-and-roll-back).
 
 Implement the first backup with a short maintenance window: stop accepting writes, drain/cancel active worker commits, then capture PostgreSQL and the artifact directory. Save schema version, application commit/image, decision/knowledge/source hashes, and backup-file checksums in a manifest. Resume writes only after capture has completed. A database-only backup cannot reconstruct missing original documents or exports.
 

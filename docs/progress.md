@@ -27,10 +27,101 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | T16.1 and T16.2 verified on an isolated candidate. Next T16.3 clean checkout, operator handoff and independent review. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | T16.1 and T16.2 verified on an isolated candidate. T16.3 guides ready for clean checkout rehearsal. Independent review pending. |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16.3 · Prepare the clean checkout and verify reviewer instructions
+
+2026-12-20 UTC. Branch `codex/t16-release-readiness` after
+`07ffa3e986ce10b9064a1d5184c577ba0f028213`. Read the [operator guide](runbook.md),
+[environment](environment.md#linux-release-environment) and
+[four-order walkthrough](demo.md) together. The [delivery record](release-readiness.md)
+keeps the final checks open until a clean kit has been tested.
+The source release includes the README, so this step precedes
+both clean kit builds.
+
+The grouped verifier previously started lint even without the
+test database and deployment setup. With a system-only PATH and
+the service variables cleared it returned 127 at the missing uv
+command. The same case now returns 2 with the setup instructions.
+Verified three more incomplete configurations on macOS. Checked
+the shell syntax for the runbook and verifier. The related suite
+passed 168 tests (136 unit and 32 integration) in 134.14 s.
+The separate Unicode stress workbook passed in 11.02 s. These
+tests used the marked, isolated PostgreSQL test environment.
+
+```bash
+set -euo pipefail
+bash -n scripts/verify.sh
+unset BUSCONFIG_TEST_DATABASE_URL BUSCONFIG_RELEASE_WHEELS BUSCONFIG_RELEASE_LIMA BUSCONFIG_RELEASE_SUDO
+check_prerequisite() {
+    local result=0 message
+    message=$(PATH=/usr/bin:/bin bash scripts/verify.sh 2>&1) || result=$?
+    test "$result" = 2
+    [[ $message == *"$1"* && $message != *"Checking lint"* ]]
+    printf 'Configuration check refused missing or invalid %s\n' "$1"
+}
+check_prerequisite BUSCONFIG_TEST_DATABASE_URL
+export BUSCONFIG_TEST_DATABASE_URL=invalid
+check_prerequisite BUSCONFIG_RELEASE_WHEELS
+export BUSCONFIG_RELEASE_WHEELS=/tmp/synthetic-wheels BUSCONFIG_RELEASE_SUDO=8
+check_prerequisite BUSCONFIG_RELEASE_SUDO
+unset BUSCONFIG_RELEASE_SUDO
+if [[ "$OSTYPE" != linux* ]]; then check_prerequisite BUSCONFIG_RELEASE_LIMA; fi
+git diff --check
+uv run --offline --frozen pytest tests/unit/test_candidate_validation.py \
+  tests/unit/test_selection_contracts.py \
+  tests/unit/test_recovery_drill.py \
+  tests/unit/test_release_bundle.py \
+  tests/unit/test_restart_drill.py \
+  tests/integration/test_review_evidence.py \
+  tests/integration/test_delivery_smoke.py -q --tb=short --junitxml=$work/zlearn-1.xml || exit $?
+git diff --check
+set -eo pipefail
+umask 077
+mkdir $work/calc-07ffa3e
+test ! -e $work/calc-07ffa3e/run
+uv run --offline --frozen pytest tests/integration/test_workbook_export.py::test_unicode_long_text_retained -q --tb=short --basetemp=$work/calc-07ffa3e/run --junitxml=$work/zcalc-long.xml || exit $?
+find $work/calc-07ffa3e/run -name '*.xlsx' | grep '合成批准版'
+```
+
+For the remaining T14 screen checks, I installed Calc 7.4.7.2
+in a temporary Debian container with no host file mounts.
+Disconnected it from the network before copying the three
+workbooks. Confirmed their hashes at both ends. Opened each
+read-only on Xvfb at 1720 × 1050 under UID 10001.
+
+```sh
+Xvfb :90 -screen 0 1720x1050x24 -nolisten tcp -ac
+soffice -env:UserInstallation=file:///private/profile --nologo --norestore --nodefault --nofirststartwizard --view /private/approved.xlsx
+soffice -env:UserInstallation=file:///private/profile --nologo --norestore --nodefault --nofirststartwizard --view /private/draft.xlsx
+soffice -env:UserInstallation=file:///private/profile --nologo --norestore --nodefault --nofirststartwizard --view /private/long.xlsx
+```
+
+The synthetic long sample had SHA-256
+`0e2649b62d7d21f392648b6cd806b43e29b8b610ea6b68d90e035eeba4019430`.
+I used xdotool and scrot to inspect the filter result, unresolved
+version, symbols, wrapping, frozen titles and T-0001 across
+139 parts, including K346 and K484. See [screen evidence](export-columns.md#screen-and-print-inspection).
+The test also reconstructs the full text. Rendering of a combining
+accent differs at a part boundary. No change to the data or export
+contract was needed.
+
+The historical checklist audit used `07ffa3e`. The design's T01–T15
+steps are templates. The dated entries record actual execution,
+including combined files, focused selections and first failures
+at import. T11 observed a missing table in SQL separately from
+pytest collection. T15 confirmed that removing each of five
+checks in an isolated copy made one of the three control tests
+fail. T10 measured no usable live gain. The comparison gate and
+the remaining learning target are distinct.
+
+Next execute the [clean deployment](runbook.md) outside the
+development checkout, verify recovery, browser behavior and the
+worker interruption drill, then review the cumulative branch.
+Local main remains `4e22bd6`.
 
 ### T16.3 · Reproducible source kit
 
@@ -4511,10 +4602,10 @@ for model experiments. Repeat the guide checks during joint review.
 
 ### M3 · Repeat the migration and export checks on 452cc2a
 
-2026-12-16. The original post-integration ledger gives a 29-test
-total without the command details. I ran a fresh broader check
-in a clean archive of the same local main. This supplements the
-historical count. It does not reconstruct that earlier command.
+2026-12-16. I ran a fresh broader check in a clean archive of
+the same local main. The later T16.3 audit located the original
+29-test command under [local M3 integration](#local-m3-integration-and-t15-scope).
+The 46 tests here supplement that original run.
 The database fixtures used temporary schemas in the dedicated
 PostgreSQL environment and browser checks used local Chromium.
 

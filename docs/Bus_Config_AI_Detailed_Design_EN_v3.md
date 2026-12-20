@@ -1425,6 +1425,14 @@ Trace stages by run ID, snapshot IDs, function ID, candidate ID, attempt ID, and
 
 Back up database and source-file storage together with a manifest that identifies the consistent revision boundary. Demonstrate a restore on a separate test location. The restored system must reproduce an approved export without querying changing external knowledge.
 
+The [private runbook](runbook.md) and [recovery contract](contracts.md#operator-backup-and-recovery)
+define a maintenance window. Stop admission, drain both queues,
+stop the worker, lock writes and capture files and the PostgreSQL
+snapshot together. Import only into a new project with a separate
+database marker and volumes. Compare all inventories and replay
+the approved export with inference disabled. Keep failed targets
+offline. Track the recovery point and elapsed times separately.
+
 Cancellation stops new stages and prevents stale attempts from committing, but does not promise an already-started external inference call has physically stopped. Large inputs use bounded queues and stage limits rather than unbounded concurrency.
 
 ## 20. Repository layout and module interfaces
@@ -1520,8 +1528,13 @@ evidence in that case and visit zero search nodes.
 
 Use the [detailed task list](Bus_Config_AI_Implementation_Plan_EN_v1.md#6-detailed-implementation-tasks)
 for subtask completion and the [execution ledger](progress.md#persistent-goal-ledger)
-for verified commits, local integration and remaining gates. The checklists
-below serve as templates for repeating the original development steps.
+for verified commits, local integration and remaining gates. The T01–T15
+checklists below are reusable development instructions. Their
+empty boxes are template fields. The ledger records which
+tests ran together, earlier collection errors, later failing
+behavior checks and review corrections. See [the handoff](demo.md)
+for the worked selection, refusal and learning examples. T16
+marks observed deployment and recovery steps explicitly.
 
 ### Bus Function Configuration AI Implementation Plan
 
@@ -1622,7 +1635,7 @@ Start each task with its named behavior test, observe the intended failure, impl
 
 **Execution steps:** [T05 detailed steps, prompts, and verification](Bus_Config_AI_Implementation_Plan_EN_v1.md#t05-knowledge-compiler-and-authoring-templates).
 
-**Files:** Create `src/busconfig/knowledge/compiler.py`, `src/busconfig/knowledge/rules.py`, `tests/unit/test_knowledge_compiler.py`, and `docs/data-contracts.md`.
+**Files:** Create `src/busconfig/knowledge/compiler.py`, `src/busconfig/knowledge/rules.py`, `tests/unit/test_knowledge_compiler.py`, [shared contracts](contracts.md) and [knowledge authoring](knowledge-authoring.md).
 
 **Consumes:** T03/T04 parsed knowledge and T01 contracts. **Produces:** `compile_knowledge(...) -> KnowledgeCompilation`, `evaluate_rules(...) -> RuleEvaluation`, and the Section 7 workbook templates.
 
@@ -1701,6 +1714,13 @@ Start each task with its named behavior test, observe the intended failure, impl
 - [ ] Implement bounded retries and schema/evidence validation for all three adapters. Extraction must not receive candidate definitions; preserve unknown proposals until corroboration/review. Add one real-model integration path behind explicit endpoint configuration.
 - [ ] Rerun contract tests, then execute a frozen anchor comparison with the actual configured model. Record real and fake runs separately.
 - [ ] Commit. Gate: model assistance improves or explains designated semantic cases without weakening deterministic constraints; no fabricated benchmark numbers.
+
+The [measured comparison](../evals/reports/m2-comparison.md)
+found no usable live improvement on the nine development orders.
+The scripted examples cover the successful proposal paths. The
+learning goal of a measured live improvement remains open.
+[Plan §6, T10.3](Bus_Config_AI_Implementation_Plan_EN_v1.md#t10-model-adapter-and-bounded-semantic-assistance)
+accepts a negative result and keeps inference optional.
 
 ### T11 — PostgreSQL schema and atomic decision revisions
 
@@ -1781,8 +1801,8 @@ Start each task with its named behavior test, observe the intended failure, impl
 **Consumes:** Tested application, pinned dependencies, synthetic demo dataset. **Produces:** local/server deployment procedure and a restored reproducible example.
 
 - [x] Write `test_restore_preserves_approved_revision` to compare decision hashes, selections, approval and export manifest before and after a restore.
-- [ ] Record actual machine resources and model access; configure isolated application/model environments and authenticated server access where needed.
-- [ ] Implement backup/restore instructions and the disposable restore harness. Run `uv run pytest tests/acceptance/test_restore.py -q` against a clean destination.
+- [x] Record actual machine resources and model access; configure isolated application/model environments and authenticated server access where needed.
+- [x] Implement backup/restore instructions and the disposable restore harness. Run `uv run pytest tests/acceptance/test_restore.py -q` against a clean destination.
 - [x] Demonstrate one correct selection, one same-function composition rejection, one evidence conflict, and one reviewed replacement with fresh validation.
 - [ ] Commit the deployment/runbook materials. Gate: another engineer can reproduce the demonstration using synthetic data and understand every unresolved limitation.
 
