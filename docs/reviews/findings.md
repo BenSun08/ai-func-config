@@ -178,6 +178,24 @@ Neither path could validate the old text. Check the decision
 cutoff and source inventory directly and cover both in the same
 recheck. No test population, model or service ran.
 
+## T15.2 · Matrix recheck at 59e25eb
+
+**T15-MR-MATRIX01 · FIXED_AND_VERIFIED.** Reviewer
+`validation_citations` approved `3c36995..59e25eb`. Both
+standalone paths rejected six damaged matrices before decoding.
+A resealed cutoff change, including a float or string in place of
+the integer, failed. Removing either the harness or the protocol
+identity or adding a source field failed. The reviewer verified
+the two legitimate runtime identities and unchanged positive
+report bytes on a 14-order development frame. Threshold swaps,
+history changes and 52 child input replacements all failed.
+
+The 31 targeted tests and private controls used the previously
+verified validation manifest digest in reconstructing the five
+first-round digests. The reviewer checked the first inventory root
+and development files, without rereading original validation files
+in this round. No new study, model or service ran.
+
 ## EG and M0 · Cross-feature review at b4a8d33
 
 **CHANGES_REQUESTED** for the combination, EG-01–06 checks

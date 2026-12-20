@@ -25,7 +25,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_REVIEW | Recheck matrix read order and the application presentation before integrating the observer. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Integrate the reviewed application and reconcile the joint evidence before a new registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -14260,6 +14260,18 @@ The 54 archive and validation reader checks passed in 30.90 s.
 Lint, formatting and the diff check passed. Recheck these changes,
 finish the application review and exercise the combined observer.
 Keep the held-out run reserved.
+
+### T15.2 · Review the matrix correction
+
+Independent reviewer `validation_citations` approved
+`59e25eb00b2d088c40d4d03fea584abcf59c4a73` against `3c36995`.
+The [matrix recheck](reviews/findings.md#t152--matrix-recheck-at-59e25eb)
+confirmed rejection before decoding and an unchanged positive
+report. I also checked the application and observer together in
+private synthetic rehearsals. They do not register or acquire
+a new validation cohort. Finish the application presentation and
+its independent recheck before local application integration.
+Then reconcile the observer with that exact build.
 
 ## Historical record through T07 implementation
 
