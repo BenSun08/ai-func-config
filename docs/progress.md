@@ -25,7 +25,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Preregistration implementation approved. Register the agreed controls before running the synthetic study. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Registered the frozen protocol. Run the paired 14-order development comparison. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -13869,6 +13869,37 @@ The reviewer checked T15-MR01–03 independently. See
 [the corrected measurement review](reviews/findings.md#t152--recheck-at-ae4ec67).
 The next action is to register the agreed protocol on this branch.
 The full paired runs and feature integration are still pending.
+
+### T15.2 · Register the frozen measurement
+
+2026-12-20. I started on clean local commit
+`b0c6d8ffc76fc1fafe23c27c4c3130c15c855c8a`.
+
+```sh
+test "$(git rev-parse HEAD)" = b0c6d8ffc76fc1fafe23c27c4c3130c15c855c8a
+test -z "$(git status --porcelain)"
+uv run --offline --frozen python -Bu - protocol b0c6d8ffc76fc1fafe23c27c4c3130c15c855c8a < "$work/pin-v01.py"
+git diff --check
+```
+
+The [saved record](../evals/reports/v0.1/protocol.json) had SHA-256
+`c4bda282f9063f6098d692fd17074b21ced3a3a1fdcc73481865a601ba3268a0`.
+The receipt inventory after this step had SHA-256
+`f8e1a5b70e267a7ae71343f5e420d9cc1c0840e2f9c654f417bf0022ea87032f`.
+
+This seal matches the independently reviewed 6,932 bytes. It binds the
+[mandatory pass](../evals/reports/v0.1/mandatory.json) to the
+[frozen cases](../evals/gold/release-v1/freeze.json), 44 measurement
+files, the runtime, dependency lock and the written protocol.
+The limits include zero single-choice violations and zero critical
+acceptances. Adoption requires preserving correct refusals, meeting
+the registered resource ceilings and showing that review effort
+did not increase. We recorded the lack of measured human effort
+in advance.
+
+No validation or held-out order ran in this step. Use the registration
+commit for development next. Check the Git parent and all 44 file
+identities independently before each subsequent run.
 
 ## Historical record through T07 implementation
 
