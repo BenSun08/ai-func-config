@@ -27,10 +27,66 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | T16.1 and T16.2 verified on an isolated candidate. T16.3 guides ready for clean checkout rehearsal. Independent review pending. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | First clean rehearsal exposed T16.3-UI1. Check historical recovery before rebuilding. Complete browser, recovery and live interruption checks, then independent review. |
+| M4 | T16.3-UI1 · workbook picker during script startup, after 3c7c977 | VERIFIED_LOCAL | Delayed-module import and role updates passed. Repeat against the packaged application during T16.3. |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16.3-UI1 · Keep a workbook selection made during application startup
+
+2026-12-20 UTC. On `codex/t16-release-readiness` at
+`3c7c9775be71bae64c6b83e5ab4ec416b456c07c`, assembled in a clean detached
+worktree with a fresh HOME and offline cache. Both archives matched
+(`1b6c88f47dfb49aa0107c44f382f0a19c4ceacd828d597d4f414ef6abec49b41`).
+Followed [the runbook](runbook.md) on a private Linux VM with
+local Docker via noninteractive sudo. The disposable rehearsal
+took 464.323 s through teardown. The approved original and
+fresh export had identical bytes and all five sheets agreed.
+In a separate installation, backup paused admission for 38.094 s.
+Restore to ready took 33.968 s. Checked both original downloads,
+the new export and the restarted site's files byte for byte.
+The two manual sites and their temporary volumes were retired
+after verifying both identities. These are **superseded trials**.
+The grouped script on that source is tracked separately.
+
+Chrome 159.0.8154.108 showed two selected files without role
+controls when opening a fresh E19 order on the recovered site.
+With the page scripts loaded first the same inputs imported,
+correction to DIAL-A retained both claims and four unanswered
+functions still blocked approval. Delaying `inputs.js` in the
+browser test reproduced the loss. Two files, zero role selectors
+after startup. The module now reads the existing selection on
+startup and continues to listen for changes. The test imports
+those original bytes, checks the persisted roles, then reverses
+the picker order. No API, validation or source version change.
+
+```bash
+uv run --offline --frozen pytest tests/browser/test_native_profiles_ui.py::test_workbooks_selected_before_module_startup_keep_their_roles -q --tb=short --junitxml=$work/zui-start-red.xml || exit $?
+# After the change
+uv run --offline --frozen pytest tests/browser/test_native_profiles_ui.py::test_workbooks_selected_before_module_startup_keep_their_roles -q --tb=short --junitxml=$work/zui-start-1.xml || exit $?
+uv run --offline --frozen pytest tests/browser/test_native_profiles_ui.py \
+  tests/browser/test_review_flow.py \
+  tests/browser/test_receipt_recovery.py \
+  tests/browser/test_reader_upgrade_ui.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/browser/test_review_source_context_ui.py \
+  tests/unit/test_release_bundle.py \
+  tests/integration/test_delivery_smoke.py -q --tb=short --junitxml=$work/zui-start-suite.xml || exit $?
+uv run --offline --frozen ruff check tests/browser/test_native_profiles_ui.py
+uv run --offline --frozen ruff format --check tests/browser/test_native_profiles_ui.py
+git diff --check
+```
+
+One expected failure then one pass. The affected suite passed
+51 tests (24 browser, 8 unit,
+19 integration) in 294.594 s without skips.
+Both new receipt checks failed on the earlier development records
+as expected (development build marker and absent recovery).
+The receipt tests and superseded results are held locally while
+the final evidence is prepared. Next, reproduce the historical
+inventory findings from the preflight review before reassembling
+and repeating T16.3.
 
 ### T16.3 · Prepare the clean checkout and verify reviewer instructions
 

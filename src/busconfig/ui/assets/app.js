@@ -361,7 +361,12 @@ for (const dialog of document.querySelectorAll("dialog")) {
     process(confirmation.form, confirmation.command, confirmation.data);
   });
 }
-$('input[name="workbooks"]')?.addEventListener("change", event => identifyFiles(event.target.files));
+const workbooks = $('input[name="workbooks"]');
+if (workbooks) {
+  workbooks.addEventListener("change", () => identifyFiles(workbooks.files));
+  // The file picker is usable while this module and its imports are loading.
+  if (workbooks.files.length) identifyFiles(workbooks.files);
+}
 $('select[name="fact"]')?.addEventListener("change", event => factHelp(event.target));
 
 async function refresh(watch, failures = 0) {

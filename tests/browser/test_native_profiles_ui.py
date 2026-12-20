@@ -8,6 +8,45 @@ from tests.browser.pages import button, evidence, link, login
 from tests.http_cases import create
 
 
+def test_workbooks_selected_before_module_startup_keep_their_roles(
+    tab, site, release, native_bundle
+):
+    site.runner.repo.install(release)
+    create(site, release.snapshot_id)
+    login(tab, site)
+    # HTML and the file picker can be ready before the imported module arrives.
+    pending = []
+    tab.route("**/assets/inputs.js", pending.append)
+    tab.goto(site.url + "/app/orders/TRIAL/sources", wait_until="commit")
+    picker = tab.get_by_label("订单工作簿", exact=True)
+    expect(picker).to_be_visible()
+    folder = native_bundle / "orders" / "complete"
+    picker.set_input_files([folder / "logic.xlsx", folder / "trim.xlsx"])
+    assert picker.evaluate("input => input.files.length") == 2
+    [request] = pending
+    request.continue_()
+    tab.wait_for_load_state("domcontentloaded")
+    tab.unroute("**/assets/inputs.js")
+    roles = tab.locator("#roles select[name=role]")
+    expect(roles).to_have_count(2, timeout=3000)
+    expect(roles.first).to_have_value("logic")
+    expect(roles.last).to_have_value("trim")
+    tab.get_by_label("业务版本", exact=True).fill("Mica-full-r1")
+    button(tab, "导入并检查").click()
+    expect(tab.get_by_text("资料解析完整", exact=True)).to_be_visible()
+    receipt = site.get("/orders/TRIAL/imports/IN-1")
+    assert receipt["complete"] and not receipt["issues"]
+    assert {(doc["role"], doc["original_path"]) for doc in receipt["documents"]} == {
+        ("trim", "trim.xlsx"),
+        ("logic", "logic.xlsx"),
+    }
+    tab.get_by_text("更新订单工作簿", exact=True).click()
+    picker.set_input_files([folder / "trim.xlsx", folder / "logic.xlsx"])
+    expect(roles).to_have_count(2)
+    expect(roles.first).to_have_value("trim")
+    expect(roles.last).to_have_value("logic")
+
+
 @pytest.mark.parametrize("version", ["v1", "v2"])
 def test_select_and_reopen_native_profiles(tab, site, release, native_bundle, tmp_path, version):
     site.runner.repo.install(release)
