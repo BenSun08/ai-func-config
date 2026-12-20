@@ -196,6 +196,16 @@ first-round digests. The reviewer checked the first inventory root
 and development files, without rereading original validation files
 in this round. No new study, model or service ran.
 
+## T15.2 · Joint questions across application versions
+
+**VB-01 and T15-VC03 · application explanation FIXED_AND_VERIFIED.**
+The application reviewer confirmed the new field-level guidance
+without a change to selection or approval. See the
+[application recheck](#vb-01--application-recheck-at-1b35266).
+The original cases and credit losses remain part of measurement
+history. Verify the updated observer independently against the
+integrated application before registering a second attempt.
+
 ## EG and M0 · Cross-feature review at b4a8d33
 
 **CHANGES_REQUESTED** for the combination, EG-01–06 checks

@@ -26,7 +26,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Integrate the reviewed application and reconcile the joint evidence before a new registration. |
+| M4 | T15 evaluation after application and T02 | IN_REVIEW | Recheck the evidence and application versions independently before the second registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -14573,6 +14573,298 @@ private synthetic rehearsals. They do not register or acquire
 a new validation cohort. Finish the application presentation and
 its independent recheck before local application integration.
 Then reconcile the observer with that exact build.
+
+### T15.1 · Check that each scoring control can fail
+
+On `09326946e0e3b14efebc1155824e031501515f58`, I read the named
+tests and scorer from Git. Each omission had its own temporary
+copy. Only the reference helpers, evaluation package headers,
+project configuration, scorer and test module were present.
+No orders, answers, application, database or external service
+were involved. The script used `pytest.main` with the following
+arguments in each copy and checked the JUnit failure sites.
+
+```sh
+.venv/bin/python -IBu $work/judge-confirm.py 09326946e0e3b14efebc1155824e031501515f58
+```
+
+```text
+-p no:cacheprovider -q --tb=short --junitxml=proof.xml
+tests/acceptance/test_release_gates.py::test_evaluator_detects_corrupted_decision
+tests/acceptance/test_release_gates.py::test_evaluator_detects_hidden_residual_demand
+tests/acceptance/test_release_gates.py::test_always_abstain_baseline_is_not_success
+```
+
+All three passed on the original. Replacing the duplicate list
+or wrong-choice list with an empty list and omitting the owner
+check each failed only the first test. Treating the residuals
+as equal failed only the second. Removing useful completion
+from the aggregate gate failed only the third. Every omission
+produced exit 1 with two passes and one assertion failure.
+
+I also ran `.venv/bin/python -B $work/m4-plan-trace.py` against
+the implementation plan and design. They named 118 checks.
+The five still missing were all in T16. The receipt contained
+127 distinct tests with setup, execution and teardown recorded.
+After the merge I ran `.venv/bin/python -B $work/m4-plan-trace-v2.py`.
+Every E01–E42 scenario and expected outcome matched the design.
+Every owner matched the implementation plan. The five operational
+and five negative-control groups brought the total to 52. The
+134 test assignments map to those 127 distinct tests.
+
+### T15.2 · Reconcile the application and observation reader
+
+Before integrating the application, I exercised three private
+archives, starting at `b3ec1f2`, `3c36995` and `0932694`. Each
+excluded the held-out scenario and answer files. I overlaid
+the application under review, added the observer tests and
+confirmed the import locations. These were development probes,
+with no new registration or split run.
+
+```sh
+export PYTHONPATH="$PWD/src:$PWD" PYTHONDONTWRITEBYTECODE=1
+export BUSCONFIG_MODEL_MODE=disabled
+python -BP -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_joint_clarifications.py \
+  tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py \
+  --junitxml=$work/tc-try-red.xml
+python -BP -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_joint_clarifications.py \
+  tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py \
+  --junitxml=$work/tc-try-green.xml
+python -BP -m pytest -p no:cacheprovider -q --tb=short \
+  tests/acceptance/test_joint_clarifications.py --junitxml=$work/tc-try-mutants.xml
+python -BP -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_joint_clarifications.py \
+  tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py \
+  --junitxml=$work/tc-try-all.xml
+python -BPu $work/trm-check.py
+python -BPu $work/reconcile-existing.py
+python -BP -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_joint_clarifications.py \
+  tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py \
+  tests/acceptance/test_composition_disposition.py \
+  tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_decision_inventory.py --junitxml=$work/tc-try-3.xml
+```
+
+The initial run failed 19 of 65 checks in 57.93 s. With the
+reader change, two mutations failed their expected rejection
+check in 60.41 s. The invented and mixed citations reached the
+scope and duplicate-ID checks first. Keep those guards, supply
+a valid scope and distinct ID, and require rejection at the
+evidence check. All 18 tests in that file passed in 18.88 s.
+With `1b35266` and the revised standalone reporter, all 83
+passed in 54.69 s. The third probe also included the display
+changes, matrix checks and wider inventory tests. All 234
+passed in 332.13 s. I changed the draft protocol text in this
+private copy during the last run. The merged-tree checks below
+are the evidence for the exact protocol. I also compared each of
+the 151 application files against a Git archive of `a266039`.
+All matched in the third rehearsal and the application worktree.
+The held-out order and answer files were absent from the rehearsal.
+
+I repeated the third rehearsal with the added menu fix from
+VB-R2-01 and the current protocol text in a fresh directory.
+The application files matched the feature worktree. This time
+the projected registration stayed fixed for the entire run.
+
+```sh
+python -BPu $work/tc-projection-v2.py
+python -BPu $work/trm-check.py
+python -BPu $work/reconcile-existing.py
+python -BP -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_joint_clarifications.py \
+  tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py \
+  tests/acceptance/test_composition_disposition.py \
+  tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_decision_inventory.py --junitxml=$work/tc-try-4.xml
+```
+
+All 234 passed in 349.32 s. Both archived measurements had the
+same counts of expected additional findings as before.
+
+In the same separate rehearsal I tried six additional native v1
+development examples through the staged application and independent
+reader. I assigned new case names without supplying target answers.
+
+```sh
+python -BPu $work/tc-independent-inputs.py
+python -BPu $work/tc-input-decision.py
+```
+
+The cross-function string, Boolean, partial and agreement examples
+produced two, two, one and zero field conflicts. A repeated lamp and
+one with only a partial dispute produced four and two. The reader
+rejected all 15 omissions of a question or a referenced fact.
+Agreement on the lamp alone did not justify a selection. In the
+last cross-function control SEND.1 had no reviewed definition of
+the button's input or steady supply. The order retained the unknown
+required field and missing choices.
+
+### T15.2 · Check isolation at the application wheel boundary
+
+In the fourth rehearsal I compared the full tree with a minimal
+build containing the same package and build inputs. The first
+minimal directory lacked `.python-version`. The build succeeded
+but offline installation selected Python 3.15.2 and lacked that
+interpreter's lxml wheel. I kept the project pin and selected
+3.12 explicitly in a new directory. The first inventory comparison
+also included 20 empty ZIP directories as files. I checked that
+directories had zero data and compared every regular package file.
+Here `$out` is the private 3.12 root and `$checkout` the source tree.
+
+```sh
+export UV_OFFLINE=1 UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
+uv build --offline --wheel --out-dir "$out/full"
+cd "$out/minimal"
+uv build --offline --wheel --out-dir "$out/small"
+cmp "$out/full/"*.whl "$out/small/"*.whl
+shasum -a 256 "$out/full/"*.whl
+UV_PROJECT_ENVIRONMENT="$out/env" uv sync --python 3.12 --offline --frozen --no-dev --no-install-project
+uv pip install --offline --python "$out/env/bin/python" --no-deps "$out/full/"*.whl
+uv pip check --offline --python "$out/env/bin/python"
+cd "$out"
+env/bin/busconfig doctor
+```
+
+The wheels were byte identical, including both earlier builds.
+SHA-256 was `978d28c372d5393b32d0e1954fb291f3dfee0341f8d28170dbdf543663019eb8`.
+Python 3.12.1 reported 33 compatible packages with the application.
+All 151 package files matched the intended runtime digest, both in
+the wheel and after installation. Isolated Python could not import
+`evals`, `synthetic`, `scripts`, `tests` or `pytest`.
+
+I rendered the ordinary M1 demo with the developer environment
+and used the two-lamp test helper to create a separate native
+inventory. Only the installed wheel ran the application.
+
+```sh
+# Render with the development interpreter in the source tree
+PYTHONPATH="$PWD/src:$PWD" "$dev" -BP -m synthetic.renderers.demo --output "$out/demo"
+cd "$out"
+env/bin/busconfig knowledge compile --input demo/knowledge --output release --publish
+for caseid in E01 complete M40-r1; do
+  env/bin/busconfig run --order "demo/orders/$caseid" --knowledge release --model disabled --output "$caseid"
+done
+env/bin/busconfig run --order joint/orders/pair --knowledge release --model disabled --output pair
+diff -q -r E01 "$checkout/docs/examples/m1/E01"
+```
+
+I verified all 28 file hashes and the revision, payload and report
+bindings. Zero model calls. E01 reproduced the checked-in directory
+exactly. E01 and the complete schedule both selected LEVEL-A.1.
+Only the complete schedule was eligible for approval. M40-r1
+selected SEND.1 and PULSE.1 with other demands open. The two-lamp
+order remained unapprovable with no selections, four issue IDs,
+two instances and all four questions on both functions.
+I repeated the package comparison against the committed tree
+`ca34ae0`. All 151 application files still agreed. These are
+synthetic development checks. T16 will build and exercise the
+operational package separately.
+
+### T15.2 · Verify the two parents and the new runtime
+
+2026-12-20 UTC. I merged verified local main
+`fc9c38d7e91138d20d2dcfcc845d0757403ca628` into
+`09326946e0e3b14efebc1155824e031501515f58`.
+The local merge is `811533394972cfad1b8c218ad773da35b1a9637e`.
+I checked all 26 paths, including the exact merged documents.
+The runtime tree matches main. The captured files still match
+the original tree `3974bded4fdd449265302dd8ab559801a7b5beb0`.
+
+```sh
+git merge --no-ff --no-commit --no-edit --no-stat fc9c38d7e91138d20d2dcfcc845d0757403ca628
+git diff --cached --check
+git commit -m "merge: bring the reviewed joint clarification into T15"
+git diff --check HEAD^1 HEAD
+git diff --check HEAD^2 HEAD
+python3 -B $work/audit-study-history-v4.py 811533394972cfad1b8c218ad773da35b1a9637e
+uv run --offline --frozen ruff format tests/acceptance/test_joint_clarifications.py \
+  tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_joint_clarifications.py \
+  tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py --junitxml=$work/tc-red.xml
+```
+
+The three files exercised 87 cases. Before the observer changes
+19 failed and 68 passed in 56.24 s. Four valid captures failed
+the retrieval check. Thirteen negative probes failed there instead
+of reaching the intended question and decision checks. The old
+reader accepted a legacy observation labelled as the new build.
+The report omitted the new finding and the earlier costs.
+
+Use the registered runtime for compatibility. For the revised
+code, derive each question from the independent obligation,
+checked operands and known facts on that instance. Verify the
+evidence, message and both participants in their original order.
+Retain the original evidence for a stopped preparation and use
+the more specific diagnostic only when a field is implicated.
+
+After these changes all 87 passed in 63.52 s with no skips.
+I compared the six Python files and protocol byte for byte
+against the fourth rehearsal. A development-only report was
+25,169 bytes. The standalone checks rejected altered protocol
+bytes, replaced controls and a changed report.
+
+```sh
+uv run --offline --frozen ruff format tests/acceptance/test_joint_clarifications.py \
+  tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py evals/runners/disposition.py evals/runners/decision_inventory.py scripts/release_report.py
+uv run --offline --frozen ruff check --no-cache tests/acceptance/test_joint_clarifications.py \
+  tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py evals/runners/disposition.py evals/runners/decision_inventory.py scripts/release_report.py
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_joint_clarifications.py \
+  tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py --junitxml=$work/tc-focused.xml || exit $?
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+.venv/bin/python -BPu $work/trm-check.py
+.venv/bin/python -BPu $work/reconcile-existing.py
+.venv/bin/python -BPu $work/tc-projection-v2.py
+```
+
+The independent reconstruction used archived observations in
+memory, without running a new order or consulting its grade.
+Of 98 development and 63 validation processing runs, seven
+validation records need two questions each. They belong to
+one order. The remaining records need no additional questions.
+The eighth record is a score-only replay of the same row hits.
+Check all 184 observations after the repeat.
+
+The proposed second registration has SHA-256
+`32b4ec001e0b2e3d486001e1f69c904278c4a05f95fbf2fdb5c00b3f318284f9`.
+The application, measurement reader and protocol text changed.
+The first archive, lock, split, references, policies, limits, cutoffs
+and acceptance rules stayed fixed. The registration has not been
+written. Retain the previous loss of credit for an incomplete
+explanation even though the new message helps with clarification.
+
+```sh
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest tests/acceptance -q --tb=short --junitxml=$work/tc-accept.xml || exit $?
+uv run --offline --frozen python -m evals.runners.mandatory --output $work/tc-mandatory.json || exit $?
+cmp $work/tc-mandatory.json evals/reports/v0.1/mandatory.json || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+```
+
+All 1,273 acceptance checks passed in 1,005.77 s with no errors,
+duplicates or skips. The mandatory run passed all 127 tests in
+127.36 s. It produced a byte-identical receipt with SHA-256
+`209cd755cce45c09c063ca4b07806c8f2ab73389576d9c13110aef4af1deac8b`.
+I checked all 381 phases, 52 groups and the empty missing and
+unexpected lists. The draft, paired scores, three model captures
+and offline controls verified. Ruff and Git checks passed,
+including format checks on 376 files.
+
+Verify the development archive on Linux. Obtain independent review
+of the combined candidate before registering the second attempt.
+Keep advisory acquisition and the single test run behind their gates.
 
 ## Historical record through T07 implementation
 

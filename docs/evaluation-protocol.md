@@ -263,9 +263,10 @@ Keep this failure even after an updated reader can interpret the bytes.
 
 Measurement version 2 registers a new evaluator and reuses both
 development and validation, including all orders with known misses.
-The application, lock, gold, input papers, decision policies, cutoffs,
-resource limits and acceptance criteria stay unchanged. Preserve both
-setups and compare the deterministic observations outside their clocks.
+The lock, gold, input papers, retrieval and decision policies, cutoffs,
+resource limits and acceptance criteria stay unchanged. The application
+now explains disagreements between order fields and joint requirements.
+Preserve both setups and the costs of both attempts.
 Measure advice only against the corresponding new baselines. No test
 order was executed in measurement version 1. The single test execution
 still requires a prior decision.
@@ -300,6 +301,39 @@ preparation stop and zero visited nodes. An excluded revision outside
 the fixed pool cannot cause this stop. Do not give correct-abstention
 credit solely for blocking an approval. The registered reason must
 also hold for each affected function.
+
+### Paired application identities and explanations
+
+The first runtime has SHA-256
+`10edbf2c198e511e5df2f1747ed514a0c3b60156b749d05083474df48be9488d`.
+The reviewed application for the second registration has SHA-256
+`d36f31cb3f3c3144f59054f2666d1b1a460c4b053afdec306ea7ef52ff653865`.
+The acquisition process computes the digest from its staged files.
+Each observation must agree with the independently recorded build.
+Use the former explanation only for the first runtime. Never infer
+the application version from an order name or a missing question.
+
+For the revised build, inspect a participant's assigned fields,
+known current facts and checked operands on the same instance.
+A conflict requires both different typed values, the joint
+participants and the exact template revision in the question.
+Require all matching check IDs, the fact and assertions, request,
+interface assertions, template and current clause references. These
+initial orders contain no reviewed edits. Verify identical questions
+on both unresolved participants and no transfer to other functions.
+Require the specific missing-context guidance when the conflict
+also invalidates the last proof supporting an exclusion.
+
+Reconcile all 112 development and 72 validation observations with
+the first registration. Ignore only measured clocks and replace
+the recorded application digest with the stated second digest.
+Independently reconstruct each new issue, the explanatory text,
+its participant questions and evidence, and the resulting identities
+of the preparation, plan, payload and report. Verify the corresponding
+audit summary. Demand equality for the remaining data, including
+the signed replay, discovery, checks, selection map, open states,
+search bounds, approval eligibility and resource counts. A difference
+outside this scope requires investigation before proceeding.
 
 ### Paired M4 protocol · version 0.1
 

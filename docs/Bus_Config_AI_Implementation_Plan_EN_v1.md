@@ -1114,7 +1114,14 @@ and evidence failures. In `test_validation_measurement.py` check
 optional issue lists, direct and jointly allocated values, citations,
 preparation stops and fixed pools. Reject substitutions in the earlier
 archive. Repeat development and validation under the reviewed reader,
-disclose the reuse and compare observations apart from timing.
+disclose the reuse and reconcile the two software versions. Outside
+clock readings, allow only the reviewed application identity, proven
+joint field explanations, corresponding issue references and values
+derived from them. Require the same raw hits, checks, plans of chosen
+configurations, open states and approval outcomes.
+In `test_joint_clarifications.py`, exercise the pre-search stop,
+a conflicting operand that permits search, agreement, native disputes
+and wrong or incomplete questions. Reject substituted runtime evidence.
 Keep the single test execution behind the original decision gate.
 In `test_release_report.py`, verify the exact protocol bytes, reject
 replaced controls even under new seals, and distinguish two different

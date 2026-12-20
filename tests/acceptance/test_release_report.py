@@ -118,7 +118,10 @@ def frame(tmp_path, monkeypatch):
             architecture="arm64",
         )
         for split in ("development", "validation", "test"):
-            row = dict(discovery={"function": {"metrics": scores}})
+            row = dict(
+                discovery={"function": {"metrics": scores}},
+                observations={"function": {"issues": [{"code": "ALLOCATION_FIELD_CONFLICT"}]}},
+            )
             summary = dict(
                 split=split,
                 gate=True,
@@ -164,6 +167,10 @@ def test_platform_and_hashes_stay_in_the_receipt_table(frame):
     assert "first validation attempt failed" in body
     assert "v0.1-first/validation/manifest.json" in body
     assert "Development and validation reused" in body
+    assert "ALLOCATION_FIELD_CONFLICT" in body
+    assert "The application, answer files" not in body
+    assert "246.106" in body and "270.537" in body
+    assert "field conflict count was **1**" in body
     table = body.split("| Input | Recorded value |\n", 1)[1].splitlines()
     assert len(table) == 9
     assert all(row.startswith("| ") and row.endswith(" |") and row.count("|") == 3 for row in table)

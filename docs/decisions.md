@@ -1,5 +1,21 @@
 # Implementation decisions
 
+## T15.2 · Separate the two application versions — 2026-12-20
+
+VB-01 supersedes the earlier intention to keep the application
+binary identical across both registrations. Retaining the missing
+question would leave the reviewer without an actionable explanation.
+Changing the rule for a credited refusal would instead obscure
+an existing quality loss.
+
+Keep every source order, reference, cutoff and scoring rule.
+Record both digests. For the first runtime only, read the original
+explanation. For current evidence, derive the expected finding
+from the verified field checks and obligation independently of
+the question itself. Keep the single test run behind a separately
+recorded policy decision. Compare both sets of raw observations,
+including every earlier failure and the two distinct cost records.
+
 ## T15.2 · Bind the standalone report to the recorded experiment — 2026-12-20
 
 A stale threshold can leave a polished but incorrect account of a

@@ -512,6 +512,13 @@ def render():
         "Comparison changed",
     )
     counts = test["metrics"]
+    conflicts = [
+        sum(
+            i["code"] == "ALLOCATION_FIELD_CONFLICT"
+            for i in c["observations"]["function"]["issues"]
+        )
+        for c in splits["validation"][1].values()
+    ]
     header = f"""# Mica v0.1 evaluation decision
 
 Keep **function-led retrieval** with model assistance disabled. On the first held-out run,
@@ -548,6 +555,18 @@ and [validation journal](v0.1-first/validation/attempt.jsonl) are preserved. The
 reader checks both evidence stages, the scope of the stop and the original failure archive.
 The frozen inputs, answers, dependency lock, limits and adoption criteria stayed fixed.
 Neither attempt used the held-out orders for policy selection.
+
+In the corrected application, `ALLOCATION_FIELD_CONFLICT` identifies the affected field,
+the order value and the joint requirement. Both participants receive the question.
+In function-led validation the field conflict count was **{sum(conflicts)}** and the affected
+order count was **{sum(map(bool, conflicts))}**. This clarification does not make an
+incomplete search complete or earn automatic credit for an abstention.
+
+The earlier development run used 98 processes and 246.106 process seconds, including
+82.358 pipeline seconds. The failed validation used 63 processes and 270.537 process
+seconds, including 150.121 pipeline seconds. Score-only work took an additional 0.027 and
+0.217 seconds respectively. Those attempts used no model calls. These costs are separate
+from the repeat measurements below.
 
 | Application | SHA-256 |
 | --- | --- |

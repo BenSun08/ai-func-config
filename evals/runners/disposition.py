@@ -1,7 +1,11 @@
 """Bind blocking issues and search completion to the frozen Mica evidence."""
 
+from collections import defaultdict
+
 from evals.runners.composition_evidence import inventory
+from evals.runners.local_evidence import assignments
 from evals.runners.records import _identifier, _indexed, equal, key, require
+from evals.runners.references import encode
 
 _TABLE = {"MULTIPLE_CONFIGS_FOR_FUNCTION", "SUBMISSION_REVIEW_REQUIRED"}
 _STOP = _TABLE | {
@@ -34,7 +38,57 @@ def blocker(snapshot, code, target, evidence, message):
     )
 
 
-def _retrieval_rejections(receipt):
+# comparison.measure binds this value to the recorded software before
+# examining any issues. Only the first build lacks joint field questions.
+_FIRST_RUNTIME = "10edbf2c198e511e5df2f1747ed514a0c3b60156b749d05083474df48be9488d"
+_FIELD = "ALLOCATION_FIELD_CONFLICT"
+
+
+def _joint_clarifications(receipt):
+    """Use the verified operands and native clauses, including assessed exclusions."""
+    if receipt["runtime_sha256"] == _FIRST_RUNTIME:
+        return
+    source = receipt["source"]
+    order, prep = source["order"], source["preparation"]
+    if not prep["allocations"]:
+        return
+    for owner, allocation in sorted(assignments(source).items()):
+        context = prep["packets"][owner]["context"]
+        checks = defaultdict(set)
+        for candidate in prep["assessments"][key(context)]:
+            for check in candidate["checks"]:
+                pair = check.get("operands")
+                if check["method"] == "EXACT_FIELD" and pair and pair["order_state"] == "CONFLICT":
+                    checks[check["instance_id"], pair["target"]].add(check["check_id"])
+        for fact in context["facts"]:
+            name = fact["property"]
+            matches = checks.get((fact["subject_id"], name))
+            if not matches or name not in allocation.fields or fact["value_state"] != "KNOWN":
+                continue
+            direct, required = encode(fact["value"]), encode(allocation.fields[name])
+            if direct == required:
+                continue
+            refs = allocation.evidence.union(fact["assertion_ids"])
+            spans = {
+                c["clause_id"]
+                for c in order["clauses"]
+                if c["statement_scope"] == "CURRENT_ORDER" and refs.intersection(c["assertion_ids"])
+            }
+            participants = ", ".join(sorted(allocation.template["participants"]))
+            template = allocation.template["template_revision_id"]
+            yield blocker(
+                order["order_snapshot_id"],
+                _FIELD,
+                owner,
+                refs.union(matches, spans, {fact["fact_id"], allocation.request}),
+                f"Which value should {owner}.{name} use? The order specifies {direct.decode()}. "
+                f"The joint request for {participants} requires {required.decode()} under "
+                f"{template}. Check the current interface and correct the order value "
+                "or the joint request.",
+            )
+
+
+def _retrieval_rejections(receipt, disputed):
     """Derive stops from the witnessed searches, independently of the reported disposition."""
     trace = receipt["trace"]
     confirmed = set(trace["confirmed_function_ids"])
@@ -55,6 +109,12 @@ def _retrieval_rejections(receipt):
             rev = exclusion["candidate"]["config_revision_id"]
             if rev in checked and not any(c["proven_failure"] for c in checked[rev]["checks"]):
                 missing.add(owner)
+    messages = _RETRIEVAL.copy()
+    if missing.intersection(disputed):
+        messages["MISSING_ASSESSMENT_CONTEXT"] = (
+            "Resolve the allocated field conflicts, then recheck the exclusions "
+            "and any incomplete retrieval."
+        )
     if missing:
         rejected.append(("MISSING_ASSESSMENT_CONTEXT", "preparation", sorted(missing)))
     if receipt["pool"] is not None:
@@ -64,10 +124,7 @@ def _retrieval_rejections(receipt):
     # The registered preparation budget covers the entire frozen library.
     snapshot = receipt["source"]["order"]["order_snapshot_id"]
     return _indexed(
-        [
-            blocker(snapshot, code, target, refs, _RETRIEVAL[code])
-            for code, target, refs in rejected
-        ],
+        [blocker(snapshot, code, target, refs, messages[code]) for code, target, refs in rejected],
         "issue_id",
     )
 
@@ -174,7 +231,8 @@ def verify_disposition(receipt):
         "Unbound clarification",
     )
     raw = _source_rejections(order)
-    retrieval = _retrieval_rejections(receipt)
+    questions = list(_joint_clarifications(receipt))
+    retrieval = _retrieval_rejections(receipt, {i["resolution_target"] for i in questions})
     _, rejected = inventory(source)
     compositions = _indexed([blocker(snapshot, *item) for item in rejected], "issue_id")
     search = plan["search"]
@@ -233,7 +291,16 @@ def verify_disposition(receipt):
                 "Unsubstantiated composition disposition",
             )
             equal(
-                {ref: i for ref, i in added.items() if ref not in compositions},
+                [i for i in layer["issues"] if i["code"] == _FIELD],
+                questions,
+                "Unsubstantiated joint clarification",
+            )
+            equal(
+                {
+                    ref: i
+                    for ref, i in added.items()
+                    if ref not in compositions and i["code"] != _FIELD
+                },
                 retrieval,
                 "Unsubstantiated retrieval disposition",
             )

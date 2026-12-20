@@ -323,7 +323,16 @@ def _open_required(owner, source, candidates, checks):
     }.intersection(i["code"] for i in plan["issues"])
     conflict = complete and (disputed or disqualified or incompatibility)
     state = "CONFLICT" if conflict else "NEEDS_EVIDENCE"
-    return state, [f"Resolve the uncovered demand for {owner}."]
+    # Disposition has already verified the original messages and their order.
+    prep = source["preparation"]
+    requests = {a["requirement_id"] for a in prep["allocations"] if a["function_id"] == owner}
+    questions = [
+        issue["message"]
+        for issue in prep["issues"]
+        if issue["code"] == "ALLOCATION_FIELD_CONFLICT"
+        and requests.intersection(issue["evidence_ids"])
+    ]
+    return state, questions or [f"Resolve the uncovered demand for {owner}."]
 
 
 def verify_decision_inventory(receipt):

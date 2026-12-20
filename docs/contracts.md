@@ -1834,6 +1834,15 @@ that exclusion contributes its owner to the preparation stop. Include
 any unresolved retrieval in the same issue. Count only revisions
 actually assessed in the fixed replay.
 
+For the corrected application, `ALLOCATION_FIELD_CONFLICT`
+must describe a checked native value and the unique different
+value assigned to the same field. The observation reader verifies
+the order of the messages, the complete evidence set and the
+questions on the unresolved participants. This extra blocker does
+not by itself imply a preparation stop. Only the archived first
+runtime lacks the new findings. The comparison binds the runtime
+digest to the software record before interpreting the issues.
+
 An offline audit arm also carries `native_receipts` from the unlinked
 input documents. Each normalization arm binds its own interpretation to
 that common digest. Verify the retained spans, native references, unresolved

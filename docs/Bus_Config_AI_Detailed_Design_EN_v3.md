@@ -1367,6 +1367,12 @@ Check the bytes of each input before using it and compare frozen
 controls across both attempts. A new seal alone does not establish
 that the original criteria were preserved.
 
+When an application correction changes explanations after the first
+measurement, separate the original and corrected runtime digests.
+Reconcile each new question against the checked instance, typed values,
+joint allocation and native clauses. Preserve the original decision
+thresholds and score a refusal independently of its presentation.
+
 A direct field exclusion and the assessment after allocation answer
 different questions. Verify the original mismatch first, then the
 same instance and field with its effective requirements. A conflicting

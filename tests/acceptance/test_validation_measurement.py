@@ -44,6 +44,26 @@ def _lamp(receipt):
     )
 
 
+def test_a_legacy_capture_cannot_explain_the_new_build(conflict):
+    from evals.runners.acquire import runtime_hash
+
+    current = deepcopy(conflict)
+    current["runtime_sha256"] = runtime_hash()
+    with pytest.raises(ValueError, match="Unsubstantiated joint clarification"):
+        verify_observations(current)
+
+
+def test_a_legacy_build_cannot_replace_a_current_receipt(conflict):
+    from evals.runners.acquire import runtime_hash
+    from evals.runners.comparison import measure
+
+    ledger = read_json(study._artifact(FIRST / "manifest.json"))
+    pins = ledger["orders"][conflict["observed"]["case_id"]]["pins"]
+    pins["software"]["runtime"] = runtime_hash()
+    with pytest.raises(ValueError, match="Uncontrolled factor on function"):
+        measure(pins, conflict, "function", {})
+
+
 def test_a_direct_exclusion_can_have_conflicting_allocated_evidence(conflict):
     _lamp(conflict)
 
