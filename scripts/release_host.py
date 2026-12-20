@@ -117,7 +117,7 @@ class Target:
         require(len(distinct) == 3, "Use separate instance credentials")
         return target
 
-    def compose(self, engine, *args, timeout=120, step="Compose", data=None):
+    def compose(self, engine, *args, timeout=120, step="Compose", data=None, diagnostics=()):
         require(Target.load(self.root) == self, "Changed instance settings")
         return engine.run(
             "compose",
@@ -131,6 +131,7 @@ class Target:
             timeout=timeout,
             step=step,
             data=data,
+            diagnostics=diagnostics,
         )
 
 

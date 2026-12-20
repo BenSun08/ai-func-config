@@ -34,7 +34,7 @@ class Docker:
             "unix:///var/run/docker.sock",
         ]
 
-    def run(self, *args, timeout=90, step="Docker", data=None):
+    def run(self, *args, timeout=90, step="Docker", data=None, diagnostics=()):
         try:
             p = subprocess.run(
                 [*self.prefix, *args],
@@ -46,7 +46,11 @@ class Docker:
             )
         except (OSError, subprocess.TimeoutExpired):
             raise ReleaseError(f"{step} could not complete on the local engine") from None
-        require(p.returncode == 0, f"{step} failed on the local engine")
+        if p.returncode:
+            for code in diagnostics:
+                if code.encode("ascii") in p.stderr.splitlines():
+                    raise ReleaseError(f"{step}: {code}")
+            raise ReleaseError(f"{step} failed on the local engine")
         return p.stdout.decode().strip()
 
     def image(self, tag):

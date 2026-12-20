@@ -32,6 +32,60 @@ each evidence commit. Local integration is distinct from remote CI or release.
 
 ## Current execution
 
+### T16.2 · Coordinate capture, recovery and a second backup
+
+2026-12-20 UTC. Normal stop support through `2993d6ddf2e471ca8aef0c697be300a8f2c0ec7b`.
+The first operator test failed on the missing backup module.
+Added the host scripts to the explicit kit inventory. Subprocess
+failures can relay only a recognized complete diagnostic line.
+
+```sh
+uv run --offline --frozen pytest -q -x --tb=short tests/unit/test_maintenance.py --junitxml=$work/ztr-red.xml
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_maintenance.py -k 'not relay' --junitxml=$work/ztr-unit.xml
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_maintenance.py --junitxml=$work/ztr-1.xml || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release*.py \
+  tests/unit/test_recovery_commands.py \
+  tests/unit/test_restart_drill.py \
+  tests/integration/test_delivery_smoke.py --junitxml=$work/ztr-reg.xml || exit $?
+git diff --check
+```
+
+The first 13 tests passed with the diagnostic relay excluded.
+All 14 passed in 0.21 s after wiring the engine. The affected
+operator, CLI, deployment, drill and HTTP checks passed 120 tests
+in 68.06 s. Ruff check and format check passed.
+
+Linux probe in a fresh private directory. The kit digest was
+`64aa1d28309baaeda81f4d333cf70fdeece8f4d868ba002265d21d5a82348eb3`
+at base `2993d6d` with the new operator files. One new active
+installation, one new recovery installation. Both used
+`sha256:fd98b2703dc9f0d2c2fb3f39a6e0ef99b3755cf922625cd7cea85237e280e37c`.
+The exercise supplied absolute paths and generated free ports.
+The host invoked the following commands from the kit.
+
+```sh
+python3 -B -m scripts.backup --sudo --state "$active" --output "$work/backup-one"
+python3 -B -m scripts.restore --sudo --state "$recovery" --input "$work/backup-one" --manifest-sha256 "$pin"
+python3 -B -m scripts.backup --sudo --state "$recovery" --output "$work/backup-two"
+```
+
+Both containers stopped with exit 0 and the database remained
+healthy. The empty installation contained the six migration
+rows and zero objects. The first maintenance window took
+25.346 s. The empty restore took 6.36 s for import and
+checks, 17.87 s through authenticated readiness. A backup from
+the restored project took 25.399 s through restart and used a
+new installation identity. Both archives matched on storage,
+objects, schema and semantic evidence. All six generated
+credentials were absent from these receipts. Both projects
+were retired. Measure populated installations separately.
+
+Next exercise occupied and damaged targets, both signed
+revisions, replay and full measurements with the real deployment
+fixture. The independent feature review follows T16.3.
+
 ### T16.2 · End a normal worker process after its current step
 
 2026-12-20 UTC. Recovery commands through `05222cfe597dee66967089c3518686dfc104f908`.

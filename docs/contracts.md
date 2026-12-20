@@ -2013,6 +2013,39 @@ before requesting this stop for backup. A forced termination or
 an expired lease still needs ordinary recovery. The single-step
 and drain commands retain their exit semantics.
 
+### Operator backup and recovery
+
+From the verified kit run `python3 -B -m scripts.backup --state
+ACTIVE --output NEW` or `python3 -B -m scripts.restore --state
+RECOVERY --input NEW --manifest-sha256 PIN`. Add `--sudo`
+for the same noninteractive local Docker access used at install.
+Use separate absolute paths. The host commands take the instance
+lock, verify the kit and build receipt, and invoke the maintenance
+entry point from that image with no model access.
+
+Backup needs an initialized healthy project. It stops the API
+first, waits up to ten minutes for both queues and requests a
+normal worker stop. The last poll and service shutdown can take
+additional time. Require successful exits, the dedicated volumes
+and the database alone on the private network. After validating
+the archive, persist `NEW/receipt.json`. Only then restart the
+prior application profile. Record the full `manifest_sha256`
+independently. Retain the complete `NEW` directory. Its owner
+is the operator, mode 0700. On the same Linux filesystem,
+`transfer/` shares the operator group with the one-shot service.
+The service stays UID 10001. Keep the outer directory private.
+
+For recovery, first create a separate instance with purpose
+`recovery` using the same build. A changed manifest, an active
+installation, a previous import or an attached writer prevents
+recovery. Mount the backup read-only. Save `restored.json` and
+only then `ready.json` after complete readback. Start with the
+model disabled and require authenticated health. If capture
+aborts after shutdown, inspect the failure and start the
+original project explicitly when safe. If recovery fails, keep
+the replacement offline. Check for a completed restore receipt
+before diagnosing a subsequent service startup failure.
+
 ## T15 · Offline evaluation
 
 The independent [protocol](evaluation-protocol.md) and frozen inventories
