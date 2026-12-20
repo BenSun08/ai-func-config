@@ -553,7 +553,21 @@ including labels, trim and unresolved lines. Check their disposition,
 references, interpretation and resulting requirement in each arm.
 Reconstruct pairs from current cells, scoped aliases and applicable
 fit policies. A pair needs both rows' evidence, its original review
-state, direction and method. Verify the ascending revision order in
+state, direction and method. Require pairwise support across each
+connected group. A competing unresolved row prevents a structural
+endpoint match. An exact shared registered identity still holds
+within a fully connected group.
+
+Only the unique, scoped and supported Boolean operand can resolve
+the FOLLOW.1 guard. Two devices reporting the same value leave the
+guard unknown. Keep the rule citation and only the usable evidence.
+A hard unknown rejects that parent. A false guard adds no dependency.
+Independently match the signal, output and input to a connection
+in an allocated template. A true dependency does not authorize
+sharing a signal. Account for all reasons at each visited prefix.
+Keep the signal and rule as issue targets. Neither is a function.
+
+Verify the ascending revision order in
 each packet before selecting any first alternative for advice.
 
 The observer implements the frozen catalog's ordinary requirement forms,
@@ -620,7 +634,8 @@ keep a measured timeout in the denominator and fail the resource gate.
 Do not credit a refusal merely because the same issue ID survived
 into validation. Recover every addition at the phase that could
 produce it. A claimed verification timeout in the plan, a resource
-conflict in this study, an unsupported tie or an extra selection
+conflict without the exact visited port pair and its original
+citations, an unsupported tie or an extra selection
 timeout invalidates measurement. Keep the raw attempt and the error,
 without issuing a score or a successful summary.
 Check the complete finding for the coverage removal control even

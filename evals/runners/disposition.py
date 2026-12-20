@@ -186,7 +186,7 @@ def verify_disposition(receipt):
             scope = snapshot
             if (
                 (layer is plan or layer is report)
-                and i["code"] == "DEPENDENCY_CONFLICT"
+                and i["code"] in {"DEPENDENCY_CONFLICT", "UNKNOWN_REQUIRED_FIELD"}
                 and i["scope"] == order["context"]["rule_scope"]
             ):
                 scope = order["context"]["rule_scope"]

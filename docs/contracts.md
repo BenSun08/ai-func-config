@@ -1841,6 +1841,15 @@ obligations and every failed or unknown check. Rejected search paths
 retain ordered choices, reasons and affected functions. The measured
 node count includes the empty prefix when search starts.
 
+An accepted structural match must survive all current alternatives
+within the group. A contested match has method
+`COMPETING_IDENTITY_SCOPE` and both rows' evidence. The rule
+`FOLLOW.1` has scope `mica`. Its unresolved guard cites the rule
+source, without a projected operand if two subjects supply the field.
+A `CALL-EDGE` conflict has order scope and cites both chosen revisions
+and both port definitions. Record every reason when a prefix has both
+failures. Only catalog function IDs go in `affected_functions`.
+
 Validate instance ownership on singleton rows and after grouping.
 Match signed schedule citations in pairs on each native trim row.
 Each unsettled assessment must retain its own complete blocker evidence.

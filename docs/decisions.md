@@ -1,5 +1,22 @@
 # Implementation decisions
 
+## T15.2 · Measure competing identities and branch failures — 2026-12-20
+
+A supported native order can leave the endpoints, a scalar condition
+or permission to share a signal unresolved. Pairwise matching alone
+misses a competitor. A rule naming an output does not establish a
+joint interface. Treating these records as malformed would lose the
+reason for the refusal and any later feasible choice.
+
+Reconstruct membership and require every pair in a positive component
+to agree. Check the hard condition and signal permission separately at
+each prefix, including one with two failures. Use the verified packet,
+original rule and port references and current allocations, without
+calling the application linker, rule engine or planner. An unexplained
+or misdirected claim still fails measurement. These changes precede
+registration. The runtime, paper orders, reference plans, thresholds,
+mandatory checks and policy selection criteria stay fixed.
+
 ## T15.2 · Bind results to the interpretation of the order — 2026-12-20
 
 The same source cells can produce different claims after a reader or

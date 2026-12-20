@@ -2,7 +2,8 @@
 
 The registered catalog has at most 96 revision combinations. Group their
 common choice prefixes rather than invoking the production planner. There
-are no resource claims, manual selections or rule exceptions in this study.
+are no physical resource claims, manual choices or rule exceptions.
+The two registered signal ports require explicit permission to connect.
 """
 
 from itertools import product
@@ -12,9 +13,29 @@ from evals.runners.records import _identifier, equal, key, require
 from evals.runners.references import CATALOG, encode
 
 
-def triggered(source, choices, required):
-    """One level of reviewed equality guards in the registered Mica library."""
+def _operand(source, owner, path):
+    """A registered scalar must be unique across devices, even for equal readings."""
     order = source["order"]
+    facts = [f for f in order["facts"] if f["property"] == path]
+    if len(facts) != 1:
+        return None
+    (fact,) = facts
+    packet = source["preparation"]["packets"][owner]["context"]
+    if any(i["severity"] == "BLOCKING" for i in packet["issues"]):
+        return None
+    if not any(
+        i["instance_id"] == fact["subject_id"] and i["function_id"] == owner
+        for i in order["instances"]
+    ):
+        return None
+    # Native replay has already reconstructed the scoped assertion
+    # groups and compared every packet with the original order.
+    require(fact in packet["facts"] and fact["assertion_ids"], "Missing rule source")
+    return fact
+
+
+def _guards(source, choices, required):
+    """Return each active parent, its available fact and three-valued result."""
     for rule in source["knowledge"]["contents"]["rules"]["rules"]:
         action = rule["action"]
         if action["type"] != "REQUIRE_DEPENDENCY":
@@ -24,20 +45,26 @@ def triggered(source, choices, required):
         if choices.get(owner) != parent["config_revision_id"]:
             continue
         condition = rule["condition"]
-        require(owner in required and condition["op"] == "eq", "Unbound dependency parent")
-        facts = [f for f in order["facts"] if f["property"] == condition["path"]]
-        require(len(facts) == 1 and facts[0]["value_state"] == "KNOWN", "Unbound rule fact")
-        (fact,) = facts
         require(
-            any(
-                i["instance_id"] == fact["subject_id"] and i["function_id"] == owner
-                for i in order["instances"]
-            ),
-            "Rule fact belongs to another function",
+            owner in required
+            and condition["op"] == "eq"
+            and condition["path"] == "count_once"
+            and rule["priority_category"] == "HARD",
+            "Unbound dependency parent",
         )
-        if encode(fact["value"]) != encode(condition["value"]):
-            continue
-        yield rule, fact
+        fact = _operand(source, owner, condition["path"])
+        truth = None
+        if fact and fact["value_state"] == "KNOWN" and type(fact["value"]) is bool:
+            truth = fact["value"] is condition["value"]
+        yield rule, fact, truth
+
+
+def triggered(source, choices, required):
+    """A selected parent cannot come from an unresolved branch."""
+    for rule, fact, truth in _guards(source, choices, required):
+        require(truth is not None, "Selected parent with unresolved rule condition")
+        if truth:
+            yield rule, fact
 
 
 def rule_proof(rule, fact):
@@ -48,6 +75,58 @@ def rule_proof(rule, fact):
             _identifier("RULE-FACT", rule["scope"], fact["fact_id"]),
         ]
     )
+
+
+def _unknown_guard(rule, fact):
+    scope, target = rule["scope"], rule["rule_revision_id"]
+    refs = rule_proof(rule, fact) if fact else [rule["source_block_id"]]
+    code = "UNKNOWN_REQUIRED_FIELD"
+    return dict(
+        code=code,
+        scope=scope,
+        resolution_target=target,
+        issue_id=key([code, scope, target, refs]),
+        evidence_ids=refs,
+        severity="BLOCKING",
+        message=f"Resolve {rule['condition']['path']} for {target}",
+    )
+
+
+def _shared_signal(source, chosen):
+    """The two Mica ports need an allocated connection, even with a rule edge."""
+    knowledge = source["knowledge"]
+    ports = [
+        (revision["function_id"], port)
+        for revision in knowledge["config_revisions"]
+        if chosen.get(revision["function_id"]) == revision["config_revision_id"]
+        for port in revision.get("ports", [])
+    ]
+    if len(ports) < 2:
+        return []
+    require(len(ports) == 2, "Unexpected Mica port inventory")
+    [(producer, out)] = [p for p in ports if p[1]["direction"] == "OUT"]
+    [(consumer, inp)] = [p for p in ports if p[1]["direction"] == "IN"]
+    signal = out["signal_identity"]
+    equal(inp["signal_identity"], signal, "Unexpected signal pair")
+    allocated = {a["template_revision_id"] for a in source["preparation"]["allocations"]}
+    connection = (producer, out["name"], consumer, inp["name"], signal)
+    if any(
+        (c["producer"], c["output"], c["consumer"], c["input"], c["signal_identity"]) == connection
+        for template in knowledge["contents"]["compositions"]
+        if template["template_revision_id"] in allocated
+        for c in template["connections"]
+    ):
+        return []
+    refs = [chosen[producer], chosen[consumer], *out["evidence_ids"], *inp["evidence_ids"]]
+    return [
+        blocker(
+            source["order"]["order_snapshot_id"],
+            "RESOURCE_CONFLICT",
+            signal,
+            refs,
+            "Shared signals require explicit permissions or a verified connection.",
+        )
+    ]
 
 
 def _failed_checks(source, checks):
@@ -93,7 +172,12 @@ def _dependencies(source, chosen, roots, negatives, failures):
     """Distinguish a rule's empty revision domain from a current negative claim."""
     demands = set(roots)
     proof, revisions, allowed = {}, {}, {}
-    for rule, fact in triggered(source, chosen, roots):
+    conflicts = _shared_signal(source, chosen)
+    for rule, fact, truth in _guards(source, chosen, roots):
+        if truth is None:
+            conflicts.append(_unknown_guard(rule, fact))
+        if not truth:
+            continue
         action = rule["action"]
         child = action["function_id"]
         demands.add(child)
@@ -104,7 +188,6 @@ def _dependencies(source, chosen, roots, negatives, failures):
             options.intersection_update(action["allowed_configs"])
 
     code = "DEPENDENCY_CONFLICT"
-    conflicts = []
     order = source["order"]
     scope = order["context"]["rule_scope"]
     for owner, options in allowed.items():
@@ -182,7 +265,7 @@ def _rejection(path, failures):
     return dict(
         choices=[dict(function_id=f, config_revision_id=r) for f, r in path],
         reasons=sorted({code for code, _ in failures}),
-        affected_functions=sorted({f for _, f in failures}),
+        affected_functions=sorted({f for _, f in failures if f in CATALOG}),
     )
 
 
@@ -234,8 +317,13 @@ def reconcile_prefixes(source, checks, roots, families):
     # the composition requests. They prevent even the first search visit.
     expected_conflicts = [i for i in prep["issues"] if i["code"] == "DEPENDENCY_CONFLICT"]
     require(not expected_conflicts or visits == 0, "Searched despite a composition conflict")
+    expected = []
     if not winners:
-        expected_conflicts.extend(conflicts.values())
+        for item in conflicts.values():
+            if item["code"] == "DEPENDENCY_CONFLICT":
+                expected_conflicts.append(item)
+            else:
+                expected.append(item)
     for layer in (plan, source["report"]):
         equal(
             sorted([i for i in layer["issues"] if i["code"] == "DEPENDENCY_CONFLICT"], key=encode),
@@ -245,10 +333,9 @@ def reconcile_prefixes(source, checks, roots, families):
     # A report inherits the planner's findings. Check their complete origin
     # here before they can be treated as evidence by validation.
     snapshot = source["order"]["order_snapshot_id"]
-    expected = []
     if not winners:
         for code, owner in findings:
-            if code == "DEPENDENCY_CONFLICT":
+            if code == "DEPENDENCY_CONFLICT" or owner not in CATALOG:
                 continue
             message = {
                 "UNCOVERED_REQUIREMENT": (

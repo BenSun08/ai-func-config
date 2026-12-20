@@ -1087,6 +1087,10 @@ Use `test_composition_disposition.py` and `test_signed_dependencies.py`
 to verify genuine refusals, simultaneous rule and exclusion
 conflicts, rehashed mutations and inactive controls. Include a
 complete interface and a request blocked before the first node.
+In `test_competing_evidence.py`, check a weak competing endpoint,
+a fully bound alias, repeated condition fields on distinct devices
+and unallocated signal ports. Rehash mismatched citations. Verify
+simultaneous failures and a branch pruned before the second choice.
 
 Extend the M1 replay in `evals/runners/ablate_retrieval.py`. The planned command `uv run python -m evals.runners.ablate_retrieval --split validation` runs both §18.5 experiments. Write a pinned manifest, per-order JSON results and a summary with denominators, resource use, case regressions and the default decision. Test the runner on deliberately corrupted manifests, missing paired cases, misleading partial scores and a lost trailing exception. Freeze thresholds before validation and choose the release policy before opening test results.
 

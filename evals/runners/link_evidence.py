@@ -62,6 +62,44 @@ def _relation(a, b):
     return "UNCERTAIN", "INSUFFICIENT_SCOPE"
 
 
+def _group_relations(origins, pairs):
+    """Structural agreement needs every pair and no unresolved competitor."""
+    proofs = {pair: _relation(*(origins[row] for row in pair)) for pair in pairs}
+    competing = set()
+    degree = defaultdict(int)
+    groups = {row: {row} for row in origins}
+    for (left, right), (status, _) in proofs.items():
+        if status == "UNCERTAIN":
+            competing.update((left, right))
+        if status != "ACCEPTED":
+            continue
+        degree[left] += 1
+        degree[right] += 1
+        if groups[left] is groups[right]:
+            continue
+        small, large = sorted((groups[left], groups[right]), key=len)
+        large.update(small)
+        for row in small:
+            groups[row] = large
+
+    # A registered identity can resolve an external weak match. A
+    # shared endpoint cannot. Neither can bridge incompatible rows.
+    uncertain = set()
+    remaining = set(degree)
+    while remaining:
+        members = groups[next(iter(remaining))]
+        remaining.difference_update(members)
+        complete = all(degree[row] == len(members) - 1 for row in members)
+        identities = {origins[row][0] for row in members}
+        exact = None not in identities and len(identities) == 1
+        if not complete or (not exact and members & competing):
+            uncertain.update(members)
+    for pair, result in proofs.items():
+        if result[0] == "ACCEPTED" and pair[0] in uncertain:
+            result = "UNCERTAIN", "COMPETING_IDENTITY_SCOPE"
+        yield pair, result
+
+
 def verify_links(order, cells, entities):
     by_key = defaultdict(list)
     profiles = {d["document_id"]: d["layout_profile"] for d in order["source_documents"]}
@@ -99,10 +137,9 @@ def verify_links(order, cells, entities):
     links = _indexed(order["links"], "link_id")
     require(len(links) == len(pairs), "Missing or extraneous native join")
     ambiguous = defaultdict(set)
-    for left, right in pairs:
+    for (left, right), (status, method) in _group_relations(origins, pairs):
         a, b = origins[left], origins[right]
         ref = _identifier("LINK", order["order_snapshot_id"], left, right)
-        status, method = _relation(a, b)
         evidence = a[-1] | b[-1]
         equal(
             links.get(ref),

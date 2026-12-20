@@ -25,7 +25,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_REVIEW | Application integrated on the evaluation branch. Complete the independent T15.1–2 check before registering and acquiring results. |
+| M4 | T15 evaluation after application and T02 | IN_REVIEW | MR01–03 corrected on the evaluation branch. Obtain independent reapproval before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -13696,6 +13696,147 @@ Ruff, formatting, both historical artifact checks and
 `git diff --cached --check` passed. Next, request independent
 review of the merged candidate before recording the experiment.
 No validation or held-out business case has run in this step.
+
+### T15.2 · Read development evidence on both systems
+
+On 2026-12-20 the candidate merge was
+`b5c07f67b9d205646dc768df3c16ef31bd72c2d5`.
+I used `git archive` to extract it in a new directory. I checked
+the origin of all four imports and attached a Python audit hook to
+reject subprocess launches and network connections during the
+development readback. No acquisition ran in either check below.
+
+```sh
+python3 -B "$work/audit-study-history-v2.py" b5c07f67b9d205646dc768df3c16ef31bd72c2d5
+# In the archive with PYTHONPATH="$PWD/src:$PWD"
+"$p" -BPu - # study.verify with the previous development manifest digest
+python3 -B "$work/independent-archive.py" "$work/release-preflight-48/preflight-development"
+python3 -B "$work/compare-published-cases.py" "$work/release-preflight-48/preflight-development"
+```
+
+I matched the 44 harness hashes, runtime, lock, protocol, mandatory
+receipt and all 112 order and arm measurements against rehearsal 48.
+The in-memory serialization used 6,150 bytes. The proposed file uses
+6,932 bytes with indentation and its own digest. The original rehearsal
+manifest is unchanged.
+
+A private check with `uv pip install --no-deps --offline --require-hashes`
+could not resolve iniconfig in the cache. To check the saved scores on
+Linux I copied only the five pure Python reader dependencies from the
+locked installation, checking every copied file against the unpacked
+cache and the installed RECORD hashes. I excluded the held-out and
+validation papers and answers from this input. In the local guest I
+checked the compressed transfer against
+`6bec3e24a4fedde5c0afcf448acb2fbed6e1ba510f3593d247f26e9f121c09d7` and ran
+
+```sh
+sudo docker run --rm -i --pull never --network none --read-only --cap-drop ALL \
+  --tmpfs /tmp:rw,exec,nosuid,size=512m -w /tmp \
+  sha256:e4c460bc6f8f8aede5a1411bce400972c3782d842507260858009b8a07fcfe93 \
+  /bin/sh -euc 'cat > input.tgz; echo 6bec3e24a4fedde5c0afcf448acb2fbed6e1ba510f3593d247f26e9f121c09d7  input.tgz |sha256sum -c -;tar -xzf input.tgz;sh check.sh' < read.tgz
+```
+
+Both macOS Python 3.12.1 and Linux x86_64 Python 3.12.16 verified
+the development archive. Independent addition from individual records
+matched all 57 discovery metrics, 117 resource totals and maxima,
+38 ablation metrics and 28 fixed-pool outcomes. The two replay maps
+matched on 8/14 and 12/14 orders. The first proposed two wrong choices
+out of five. The second proposed none out of six. These checks cover
+the earlier 14-order rehearsal. They do not count as registered data
+or as a deployment.
+
+### T15.2 · Verify competing claims before registration
+
+2026-12-20. I reproduced the three P2 findings at b5c07f6
+with independent synthetic inputs. I reused the order reader and
+checker without changing the application, catalog or paper answers.
+The previous observer stopped before grading when a third row made
+a structural match unsafe, a second device supplied the same guard
+field or a signal pair lacked a joint template.
+
+In the first run, three case names contained unsupported underscores.
+The acquisition boundary rejected them. After correcting the names,
+the first ten cases gave seven failures in the intended measurements
+and three passing controls. On the combined case I initially expected
+both failures to occur even when the first choice had already
+stopped the branch. I confirmed the actual choice order and corrected
+the test. A tool approval timeout interrupted the rerun. I used the
+existing interpreter in read-only mode, without writing bytecode or
+pytest caches. Both combined cases then failed at the intended rule
+and scope checks.
+
+```sh
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+p=.venv/bin/python
+"$p" -BPu "$work/triage-merged.py"
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_competing_evidence.py
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_competing_evidence.py -k structural_join
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_competing_evidence.py -k both_visible
+"$p" -BP -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_competing_evidence.py -k both_visible
+"$p" -BP -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_competing_evidence.py
+"$p" -BP -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_signed_dependencies.py tests/acceptance/test_competing_evidence.py --junitxml="$work/tg-proof.xml"
+"$p" -BPu "$work/tg-components.py"
+```
+
+The three link checks passed in 12.58 s after checking each group.
+With all three corrections the twelve cases passed in 40.11 s.
+I generalized the signed citation test helper and rechecked all
+20 tests in both modules after adding substitutions. All passed
+in 74.75 s. Replacing each port or rule reference in turn while
+recomputing the affected hashes still failed at the branch proof.
+A separate finite exercise compared 33,630 groups of two to five
+readings with a direct check of 171,787 pairs. I also replayed the
+saved development measurements from rehearsal 48 with `study.verify`.
+The 14 scores and independent calculation remained unchanged.
+
+I exercised the additional eight native probes across every arm,
+including the control with the rule removed. The new run in a private
+copy of b5c07f6 included only the revised files and proposed protocol.
+The development observations use a temporary build ID.
+
+```sh
+"$p" -BPu "$work/tg-probe-arms.py" rivals duplicate only selected alone authorized unbound overlap
+# In release-preflight-49 with that directory first on PYTHONPATH
+"$p" -PBu - # study.execute on development only, then study.verify
+python3 -B "$work/independent-archive.py" preflight-development
+python3 -B "$work/compare-dev-harness-49.py" "$work/release-preflight-48/preflight-development" preflight-development
+python3 -B "$work/compare-published-cases.py" preflight-development
+```
+
+The eight probes completed 56 application captures and eight score
+replays. Rehearsal 49 rechecked 14 development orders and 112 arm
+results. Its temporary manifest had digest
+`96345884e629765c08dad227e1f5e143598e5a4052d099a714fd2aa91af609ba`. Compared with 48,
+three observer files and the measurement protocol changed.
+Only timing changed in the measured outcomes.
+The proposed registration file now has SHA-256
+`c4bda282f9063f6098d692fd17074b21ced3a3a1fdcc73481865a601ba3268a0`.
+This supersedes the pre-review projection. No registered experiment
+or validation or test acquisition has started.
+
+I reran the other acceptance checks on the corrected measurement
+code and the required matrix using the isolated PostgreSQL
+instance and local Chromium. The signed test helper was generalized
+after collection and is covered again by the 20-test run above.
+
+```sh
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest tests/acceptance -q --tb=short --ignore=tests/acceptance/test_competing_evidence.py --junitxml=$work/tg-mr-accept.xml || exit $?
+uv run --offline --frozen python -m evals.runners.mandatory --output $work/tg-mr-mandatory.json || exit $?
+cmp $work/tg-mr-mandatory.json evals/reports/v0.1/mandatory.json || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+.venv/bin/python -BP -m pytest tests/acceptance -p no:cacheprovider --collect-only -q
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+```
+
+The acceptance run passed 1,183 checks in 1035.53 s. The XML
+readback showed 1,195 unique passes across both runs with eight
+repeated checks and no errors, skips or failures. The 127 mandatory
+nodes passed separately in 142.91 s. The mandatory receipt
+matched byte for byte. Both earlier artifact checks passed.
+Request independent recheck of T15-MR01–03 before registration.
 
 ## Historical record through T07 implementation
 

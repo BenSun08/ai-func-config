@@ -5,6 +5,35 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## T15.2 · Competing claims at b5c07f6
+
+Independent reviewer `t15_merged_pre_registration` returned
+**CHANGES_REQUESTED** on `cf0b87a..b5c07f6`. Three P2 findings
+concerned the assessment of additional synthetic orders under the
+registered grammar and library. They show valid refusals that the
+measuring code could not explain. The probes do not demonstrate
+an incorrect approval or a failure on the untouched population.
+
+| ID | Observed behavior and source | Correction and regression |
+| --- | --- | --- |
+| T15-MR01 | `link_evidence.py:49–62,94–123` made pair decisions in isolation. With two F-LEVEL rows at MOON/P.1 and a third marked /, the application left three identities open. The evaluator expected a structural match. | Check support across every pair and competing row, retaining the registered alias exception. Change the method or drop a citation to test rejection. |
+| T15-MR02 | `search_evidence.py:15–40,92–102,138–169` and `disposition.py:185–204` required a single available operand. A second subject providing count_once correctly blocked SEND.1. With no alternative the rule issue had scope mica, which the observer rejected. | Resolve only a single supported parent fact. Check the rule-scoped finding and its citations on a failed search. Check that STORE.1 can still win. |
+| T15-MR03 | `search_evidence.py:138–169,181–212` omitted permission to share CALL-EDGE. The four visits under the ordinary count request include a rejected SEND.1 and PULSE.1 pair. The announced-only request has three visits and no winner. Both were marked invalid observations. | Check both ports against the actual allocations. Verify both revisions, eight port citations and any other simultaneous failure on the prefix. Record only catalog functions as affected functions. |
+
+With an isolated archive, local imports and disabled inference, the
+reviewer ran `python -B -m pytest -p no:cacheprovider -q --tb=short`
+on 66 related tests in 42.18 s, `git diff --check` and private probes
+`static.py`, `dev_sample.py`, `repro.py`, `resource.py` and `combo.py`.
+In addition to 11 synthetic examples, eight arms on each of M32,
+M36 and M40 gave function completion 3/3 and two useful plans in
+two positive cases. Checked and score replay matched 2/3 and 0/3
+plans. The reviewer rejected 21 mutations and reproduced two reasons
+on a single branch. The review covered the freeze and registration
+inputs, without database, model, validation or test execution.
+
+See [the repair checks](../progress.md#t152--verify-competing-claims-before-registration).
+Independent recheck is required before registration.
+
 ## EG and M0 · Cross-feature review at b4a8d33
 
 **CHANGES_REQUESTED** for the combination, EG-01–06 checks

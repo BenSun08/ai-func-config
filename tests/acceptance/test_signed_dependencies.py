@@ -44,11 +44,12 @@ def _replace_refs(receipt, issue, refs):
     source = wrong["source"]
     order, report = source["order"], source["report"]
     scope = issue["scope"]
+    code, target = issue["code"], issue["resolution_target"]
     refs = sorted(refs)
     identity = (
-        key([CODE, scope, "F-LAMP", refs])
+        key([code, scope, target, refs])
         if scope == "mica"
-        else _identifier(CODE, scope, "F-LAMP", refs)
+        else _identifier(code, scope, target, refs)
     )
     for layer in (source["plan"], source["decision"]["payload"], report):
         [item] = [i for i in layer["issues"] if i["issue_id"] == issue["issue_id"]]
