@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Integrate earlier lineage checks, repeat the real provider and installation exercises, then obtain independent rechecks. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Correct the dependency installation timestamp drift, then repeat the clean deployment and real worker interruptions. |
+| M4 | T16.2-R03 and R04 · Interrupted lineage | VERIFIED_LOCAL | 34 targeted and 52 adjacent PostgreSQL checks with 114 domain checks. Validate evidence at the historical generation. |
 | M4 | T16-W03 · Provider exit | IN_PROGRESS | 19 focused and 180 unit checks. Require operator exit confirmation on the real drill. |
 | M4 | T16-PF-02, PF-03 and R05 · Recovery copy | IN_PROGRESS | 164 checks and Linux UID readback. Verify database import from staged bytes in the clean rehearsal. |
 | M4 | T16-PF-04, W02, W05 · Service lifecycle | IN_PROGRESS | Real Linux reproduction. 151 unit checks. Repeat the lifecycle probes on the clean build. |
@@ -39,6 +40,53 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16.2-R03 and R04 · Bind the review and interrupted stage history
+
+2026-12-20 UTC. In the isolated implementation checkout at
+`3b84740`, the first mixed snapshots and checkpoints reproduced
+the two findings. Three runs exposed 18, 2 and 1 failed assertions
+respectively. The service did not produce these mixtures during
+an ordinary transaction. The tests deliberately changed retained
+records. A first reconstruction also rejected five intact
+histories. Rebuilding the original interpretation with its own
+source issues, policy and alias registry fixed the false refusals.
+
+The implementation checkout used
+`PYTHONDONTWRITEBYTECODE=1 bash "$work/t16-private-pytest.sh" -q --tb=short -p no:cacheprovider tests/integration/test_inventory_lineage.py`
+(29 passed in 177.61 s), followed by release inventory, worker
+versions and review preconditions (46 in 249.20 s) and 114 unit
+checks. I reviewed the four files against `0dfdc8d` and retained
+R01's earlier workbook verification. I ran the following on the
+combined branch with PostgreSQL in isolated test schemas.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_inventory_lineage.py \
+  tests/integration/test_inventory_history.py -q --tb=short --junitxml=$work/zrepl-first.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_selection_contracts.py \
+  tests/unit/test_review_values.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_planner.py \
+  tests/unit/test_order_validation.py -q --tb=short --junitxml=$work/zrepl-unit.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_release_inventory.py \
+  tests/integration/test_worker_versions.py \
+  tests/integration/test_review_preconditions.py \
+  tests/integration/test_manual_versions.py \
+  tests/integration/test_resume_clarification.py -q --tb=short --junitxml=$work/zrepl-reg.xml || exit $?
+uv run --offline --frozen ruff check --no-cache src/busconfig/operations/inventory.py src/busconfig/operations/inventory_jobs.py src/busconfig/operations/inventory_lineage.py tests/integration/test_inventory_lineage.py
+uv run --offline --frozen ruff format --check src/busconfig/operations/inventory.py src/busconfig/operations/inventory_jobs.py src/busconfig/operations/inventory_lineage.py tests/integration/test_inventory_lineage.py
+git diff --check
+```
+
+The 34 targeted checks took 191.946 s. The 114 domain and
+planning checks took 50.959 s. The five regression modules passed
+52 checks in 323.385 s. No test skipped or errored. Lint, format and
+whitespace passed. This covers pending and completed clarifications,
+inactive older policies, changed parent or knowledge identity,
+choice, gap and answer retention, removed choices in a cancelled
+run, old search versions and altered checkpoints after a failure.
+Both findings are FIXED_AND_VERIFIED locally. Next, correct the
+second cold build disagreement and repeat the Linux handoff.
 
 ### T16-W03 · Distinguish provider exit from an unavailable relay
 

@@ -6,15 +6,14 @@ and files separately. Only explicit object references are claimed here.
 
 from pathlib import Path
 
-from busconfig.domain.contracts import ReviewState
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.operations import inventory_jobs
+from busconfig.operations.inventory_lineage import check_clarification, check_revision
 from busconfig.operations.inventory_sources import Objects, knowledge, preview, require, sources
 from busconfig.persistence import approvals
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.migrate import Database
 from busconfig.persistence.repository import PostgresRepository
-from busconfig.review.lineage import recorded_answer
 
 _INPUTS = {"CREATE", "UPLOAD", "CONTEXT", "CLARIFY"}
 _REVISIONS = {"RUN", "REPLACE", "CLEAR", "REVIEW", "VERIFY", "CONFIRM"}
@@ -62,21 +61,7 @@ def _reports(c, rid):
     return result
 
 
-def _review(review, requests):
-    # Keep the original reply and idempotency key in PostgreSQL. A material
-    # review record cites the CLARIFY digest even after the REVIEW commit.
-    records = review.active_records()
-    for record in records:
-        original = requests[record.request_hash]
-        require(
-            record.source_revision_id == original.expected_revision_id
-            and record.reviewer == original.actor
-            and record.reason == original.reason
-        )
-    return {record.request_hash for record in records}
-
-
-def _revision(history, event, source, requests):
+def _revision(history, event, source, parent):
     rid = event.revision_id
     revision = history.revision(rid)
     payload = revision.payload
@@ -88,11 +73,11 @@ def _revision(history, event, source, requests):
     row = history.connection.execute(
         "SELECT body_hash FROM decision_evidence WHERE decision_revision_id=%s", (rid,)
     ).fetchone()
+    proof = None
     if row:
         proof = history.evidence(rid)
         proof.check(source, revision, history.knowledge(payload.knowledge_snapshot_id))
-        if review := proof.order.context.review:
-            _review(review, requests)
+        check_revision(event.request, source, parent, proof)
     else:
         require(not source.documents and "linked_order_v1" not in source.context)
     reports = _reports(history.connection, rid)
@@ -107,7 +92,7 @@ def _revision(history, event, source, requests):
         "evidence_hash": row["body_hash"] if row else None,
         "reports": reports,
         "validation_pending": not reports,
-    }
+    }, proof
 
 
 def _approval(c, event, revision):
@@ -133,8 +118,8 @@ def _approval(c, event, revision):
 def _order(history, objects, order_id, releases, revisions, signatures):
     c = history.connection
     root = tx.state(c, order_id)
-    events, snapshots, requests = [], [], {}
-    working = approved = pending = None
+    events, snapshots = [], []
+    working = approved = pending = parent = None
     generation = 0
     for row in c.execute(
         "SELECT * FROM change_event WHERE order_id=%s ORDER BY sequence", (order_id,)
@@ -147,10 +132,10 @@ def _order(history, objects, order_id, releases, revisions, signatures):
         require(
             (not events) == (action == "CREATE")
             and digest == row["request_hash"]
+            and request.order_id == order_id
             and request.expected_revision_id == working
             and request.expected_generation == generation
         )
-        requests[digest] = request
         if action in _INPUTS:
             generation = len(snapshots)
             require(rid is None)
@@ -158,16 +143,18 @@ def _order(history, objects, order_id, releases, revisions, signatures):
             item = sources(source, objects)
             pin = source.context.get("knowledge_snapshot_id") if action == "CREATE" else None
             pending = None
+            if action != "CLARIFY":
+                parent = None
             if action == "CREATE":
                 require(request.inputs["snapshot_hash"] == item["snapshot_hash"])
             elif action in {"UPLOAD", "CONTEXT"}:
                 pin = request.inputs.get("knowledge_snapshot_id")
                 item["preview"] = preview(source, request.inputs, objects)
-            elif "linked_order_v1" in source.context:
-                require(working and revisions[working]["input_generation"] == generation - 1)
-                recorded_answer(request)
-                review = ReviewState.model_validate_json(canonical_json(source.context["review"]))
-                require(digest in _review(review, requests))
+            elif parent is not None or "linked_order_v1" in source.context:
+                require(
+                    parent is not None and revisions[working]["input_generation"] == generation - 1
+                )
+                check_clarification(request, source, parent)
                 pending = request
                 pin = revisions[working]["knowledge_snapshot_id"]
             require(pin is None or pin in releases)
@@ -187,7 +174,7 @@ def _order(history, objects, order_id, releases, revisions, signatures):
                 pending = None
             elif action == "REVIEW":
                 require("linked_order_v1" not in source.context)
-            revisions[rid] = _revision(history, event, source, requests)
+            revisions[rid], parent = _revision(history, event, source, parent)
             working = rid
         require(event.generation == generation)
         events.append(
@@ -245,7 +232,7 @@ def _inventory(db, root):
             "imports": imports,
             "revisions": revisions,
             "approvals": signatures,
-            "runs": inventory_jobs.runs(repo, c, objects, orders, revisions),
+            "runs": inventory_jobs.runs(repo, history, objects, orders, revisions),
             "exports": inventory_jobs.workbooks(repo, c, objects),
             "referenced_objects": sorted(objects.references),
         }

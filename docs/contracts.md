@@ -1991,6 +1991,31 @@ one from a matching blob. Failure raises `INVENTORY_MISMATCH`
 without the offending data. Include the physical file directory
 and all database rows separately.
 
+#### Review continuity and interrupted runs
+
+For a linked CLARIFY event, read the evidence of the current
+parent. Recover the recorded fact, demand or verification from
+the command, including its author, basis, assertions, owner and
+the original check where applicable. Relink with that generation's
+policy and registry. Compare the complete typed input with the
+stored next generation, even if there is no REVIEW child yet.
+Require a corresponding REVIEW to preserve the request and the
+knowledge snapshot. A replacement or clear must describe the actual
+previous selection. A gap confirmation must match the original
+search. Keep all active answers and invalidate the superseded
+parts of the review. These checks grant no new authority.
+
+For a worker retry, verify which choices and gaps could have
+survived from the parent in the same input generation. Check
+INGEST → ASSESS → PLAN → VALIDATE in order up to the last
+successful stage. For ASSESS, bind both search passes to their
+recorded limits along with the index and scoring versions.
+The original `workflow-v1` format omitted those four settings.
+Check its retained evidence across stages without assigning
+values to missing execution settings. Require the original
+policy, preparation, budget, order and knowledge bindings even
+if the workflow subsequently failed or was cancelled.
+
 #### Historical originals and pre-ledger sources
 
 An old approval can remain part of the audit history after a

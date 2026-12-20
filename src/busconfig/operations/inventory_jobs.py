@@ -36,8 +36,25 @@ def _checkpoint(repo, objects, row, attempt, previous, revisions, request):
                 require(canonical_hash(prior) == canonical_hash(getattr(checkpoint, field)))
     if checkpoint.stage == "ASSESS":
         trace, prep = checkpoint.discovery, checkpoint.preparation
+        # The first worker did not store explicit search settings. Later
+        # versions pin both pass limits and both trace versions at admission.
+        if row["version"] != "workflow-v1":
+            _, narrow, broad, index, scoring, *_ = row["version"].split("/")
+            require(
+                narrow == f"row={trace.row_limit}"
+                and trace.index_version == index
+                and trace.scoring_version == scoring
+            )
+            limits = {"LEXICAL": trace.row_limit, "BROAD": int(broad.removeprefix("broad="))}
+            require(broad == f"broad={limits['BROAD']}" and limits["BROAD"] > 0)
+            searches = [query.search for query in trace.queries]
+            searches.extend(trace.explorations.values())
+            for search in searches:
+                require(search.passes and all(p.limit == limits[p.method] for p in search.passes))
         require(
             trace.policy == prep.policy == request.policy
+            and prep.row_limit == trace.row_limit
+            and prep.candidate_pool is None
             and trace.order_snapshot_id == checkpoint.order.order_snapshot_id
             and trace.knowledge_snapshot_id == row["knowledge_snapshot_id"]
             and prep.knowledge_hash == row["knowledge_hash"]
@@ -48,9 +65,16 @@ def _checkpoint(repo, objects, row, attempt, previous, revisions, request):
             and prep.limit == request.preparation_limit
         )
     if checkpoint.stage == "PLAN":
+        plan, prep = checkpoint.plan, checkpoint.preparation
         require(
-            checkpoint.plan.preparation_hash == checkpoint.preparation.preparation_hash
-            and checkpoint.plan.budget == request.budget
+            plan.preparation_hash == prep.preparation_hash
+            and plan.budget == request.budget
+            and plan.discovery_policy == request.policy
+            and plan.preparation_limit == request.preparation_limit
+            and plan.row_limit == prep.row_limit
+            and plan.candidate_pool is None
+            and plan.order_content_hash == prep.order_content_hash
+            and plan.knowledge_hash == prep.knowledge_hash
         )
     if checkpoint.stage == "VALIDATE":
         draft = stages.to_draft(checkpoint)
@@ -67,7 +91,8 @@ def _checkpoint(repo, objects, row, attempt, previous, revisions, request):
     return checkpoint
 
 
-def runs(repo, c, objects, orders, revisions):
+def runs(repo, history, objects, orders, revisions):
+    c = history.connection
     result = {}
     for row in c.execute(
         """SELECT r.id, r.request, r.request_hash, r.order_id, r.input_generation,
@@ -115,6 +140,20 @@ def runs(repo, c, objects, orders, revisions):
             )
             if attempt.outcome == "SUCCEEDED":
                 previous = _checkpoint(repo, objects, row, attempt, previous, revisions, request)
+                if attempt.stage == "INGEST":
+                    # The input snapshot omits decision-only choices and gaps.
+                    # A rerun inherits them only from its own generation.
+                    review = canonical_hash(None)
+                    if rid := request.expected_decision_revision_id:
+                        parent = revisions[rid]
+                        require(
+                            parent["order_id"] == run.order_id
+                            and parent["input_generation"] <= run.input_generation
+                        )
+                        if parent["input_generation"] == run.input_generation:
+                            require(parent["knowledge_snapshot_id"] == run.knowledge_snapshot_id)
+                            review = history.parent_review_hashes({rid})[rid]
+                    require(canonical_hash(previous.order.context.review) == review)
                 digest = attempt.output_hash
                 if attempt.stage != "VALIDATE":
                     stage, number = stage + 1, 0
