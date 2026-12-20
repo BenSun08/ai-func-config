@@ -1,11 +1,12 @@
 """Audit returned domain records as JSON. No matcher or selection code is imported."""
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from uuid import NAMESPACE_URL, uuid5
 
 from evals.runners import local_evidence, measurement, native_evidence
 from evals.runners.candidate_evidence import direction as _direction
+from evals.runners.composition_evidence import representatives as _identity
 from evals.runners.decision_inventory import verify_decision_inventory
 from evals.runners.disposition import blocker, verify_validation_issues
 from evals.runners.records import (
@@ -165,6 +166,161 @@ def _search(plan, report, receipt):
         )
 
 
+def _needs_revised_scope(order):
+    """Identify the retained v1 markers even on a receipt predating their interpretation."""
+    if native_evidence.unassigned_rows(order):
+        return True
+    review = order["context"].get("review") or {}
+    for fact in review.get("facts", []):
+        if native_evidence.reserved(fact["value"]):
+            return True
+    pending = {}
+    for clause in order["clauses"]:
+        if clause["statement_scope"] == "CURRENT_ORDER":
+            text = clause["raw_text"]
+            if native_evidence.reserved(
+                text.rpartition("=")[-1]
+            ) or native_evidence.reserved_literal(text):
+                return True
+            if text.startswith(("WHEN ", "当 ")) and native_evidence.reserved(
+                re.split(r"[\s(),=]+", text)
+            ):
+                return True
+        if clause.get("disposition") == "UNRESOLVED":
+            ref = clause["source_span"]
+            ident = ref["block_id"]
+            finish = ref["text_span"]["end"]
+            pending[ident] = min(pending.get(ident, finish), finish)
+    v1 = {
+        d["document_id"]
+        for d in order["source_documents"]
+        if d.get("layout_profile") == "mica-logic-v1"
+    }
+    for block in order["source_blocks"]:
+        columns = block.get("formatting", {})
+        if (
+            block["document_id"] not in v1
+            or block["effective_status"] != "CURRENT"
+            or columns.get("header") != "Control description"
+            or columns.get("statement_scope") != "CURRENT_ORDER"
+        ):
+            continue
+        lines = [line for line in block["raw_text"].splitlines() if line.strip()]
+        if len(lines) >= 2 and (
+            pending.get(block["block_id"], len(block["raw_text"])) < len(block["raw_text"].rstrip())
+            or any(line != line.lstrip() for line in lines[1:])
+        ):
+            return True
+    return False
+
+
+def _negative_scope(order):
+    if any(
+        c.get("statement_scope") == "CURRENT_ORDER"
+        and c.get("kind") == "DEMAND"
+        and c.get("disposition") == "PARSED"
+        and not c.get("requirement_id")
+        for c in order["clauses"]
+    ):
+        return True
+    # Reconstruct the original schedule by column. A derived property with the
+    # same name as a header is anchored to prose, not to that column.
+    current = [
+        a
+        for a in order["assertions"]
+        if a.get("statement_scope") == "CURRENT_ORDER" and a.get("review_state") != "REJECTED"
+    ]
+    if not any(a["property"] == "Fitted" and a["value"] is False for a in current):
+        return False
+    profiles = {d["document_id"]: d["layout_profile"] for d in order["source_documents"]}
+    blocks = {
+        b["block_id"]: b for b in order["source_blocks"] if b["effective_status"] == "CURRENT"
+    }
+    labels, negative = {}, set()
+    for a in current:
+        field = a["property"]
+        block = blocks.get(a["source_block_ids"][0])
+        if not block or block["formatting"].get("header") != field:
+            continue
+        if field == "Fitted" and a["value"] is False:
+            negative.add(a["subject_id"])
+        if field in {"Item", "Device", "Component"} and isinstance(a["value"], str):
+            labels[a["subject_id"]] = (profiles[block["document_id"]], a["value"])
+    if not negative:
+        return False
+    registry = order.get("registry")
+    if not registry or order["context"]["language_profile"] != "mica-v1":
+        return True
+    aliases = {
+        (a["layout_profile"], a["label"]): a["function_id"]
+        for a in registry["aliases"]
+        if a.get("location") is None
+    }
+    occurrences = Counter(aliases.get(field, field[1]) for field in labels.values())
+    excluded = {labels.get(row) for row in negative}
+    return any(
+        (p["layout_profile"], p["subject"]) in excluded and occurrences[p["function_id"]] > 1
+        for p in registry["completeness_policies"]
+    )
+
+
+def validator_version(order, components):
+    """Rebuild the recorded report version from native facts, independently of the worker."""
+    context = order["context"]
+    actions = [r["behavior"] for r in order["requirements"] if r.get("behavior") is not None]
+    repeated_resets = sum(a.get("reset") is not None for a in actions) > 1
+    revised_sources = context["language_profile"] == "mica-v1" and (
+        any(d.get("layout_profile") == f"mica-{d['role']}-v2" for d in order["source_documents"])
+        or any(
+            a["property"]
+            in {
+                "connection_mode",
+                "communication_id",
+                "network",
+                "signal",
+                "decoding",
+                "frame_format",
+                "controller",
+                "connector",
+                "pin",
+                "hardware_revision",
+                "port_role",
+                "direction",
+                "bindings",
+            }
+            or (
+                a["property"] in {"call_interface", "input"}
+                and (a.get("raw_text") or "").startswith(("SET ", "设置 "))
+            )
+            for a in order["assertions"]
+        )
+        or any(c.get("kind") == "DEMAND" and c.get("function_id") for c in order["clauses"])
+        or native_evidence.competing_values(order["assertions"])
+        or _needs_revised_scope(order)
+    )
+    repeated_output = len({a["output"] for a in actions}) != len(actions)
+    linked = repeated_output or repeated_resets or revised_sources or _negative_scope(order)
+    equal("link_policy" in context, linked, "Unexpected link policy field")
+    equal(
+        context.get("link_policy"),
+        components["link_policy"] if linked else None,
+        "Wrong link policy",
+    )
+    policies = []
+    if len(actions) > 1:
+        policies.append(components["source_actions"])
+    if linked:
+        policies.append(components["link_policy"])
+    domain = context.get("behavior_domain")
+    if actions and domain and domain.get("evidence_ids"):
+        policies.append(components["domain_evidence"])
+    base = components["validator"]
+    if not policies:
+        return base
+    checks = [components[name] for name in ("candidate", "behavior", "composition")]
+    return base + "/" + key(checks + policies)
+
+
 def _selection(receipt):
     source = receipt["source"]
     order, plan, prep, decision, report = (
@@ -194,7 +350,11 @@ def _selection(receipt):
     equal(report["payload_hash"], receipt["decision_hash"], "Wrong report target")
     equal(report["decision_revision_id"], decision["decision_revision_id"], "Wrong decision")
     equal(decision["payload_hash"], receipt["decision_hash"], "Wrong decision binding")
-    equal(report["validator_version"], receipt["components"]["validator"], "Validator drift")
+    equal(
+        report["validator_version"],
+        validator_version(order, receipt["components"]),
+        "Validator drift",
+    )
     equal(payload["order_snapshot_id"], order["order_snapshot_id"], "Decision on wrong order")
     equal(
         payload["knowledge_snapshot_id"], source["knowledge"]["snapshot_id"], "Decision knowledge"
@@ -221,7 +381,6 @@ def _selection(receipt):
     equal(obs["approval_eligible"], report["approval_eligible"], "Eligibility drift")
     equal(receipt["usage"]["nodes"], plan["search"]["nodes_visited"], "Nodes")
     equal(receipt["usage"]["search_exhausted"], plan["search"]["budget_exhausted"], "Budget used")
-    measurement.preparation(receipt)
     _search(plan, report, receipt)
     for name, kind in (("connections", "COMPOSITION"), ("dependencies", "RULE")):
         edges = sorted(
@@ -494,7 +653,7 @@ def _checks(receipt):
     found = defaultdict(set)
     contexts = set()
     representatives = _identity(source["order"])
-    assignments = local_evidence.assignments(source, representatives)
+    assignments = local_evidence.assignments(source)
     for owner, p in prep["packets"].items():
         contexts.add(_packet(owner, p, prep))
         measurement.packet(receipt, owner, p, assignments, representatives)
@@ -541,16 +700,6 @@ def _checks(receipt):
         None,
     )
     equal(receipt["advisory_packet"], key(packet) if packet else None, "Different advice packet")
-
-
-def _identity(order):
-    representatives = {}
-    for link in order["links"]:
-        if link["disposition"] == "ACCEPTED":
-            pair = link["source_entity_id"], link["target_entity_id"]
-            for i in pair:
-                representatives.setdefault(i, set()).update(pair)
-    return {i: min(s) for i, s in representatives.items()}
 
 
 def _lineage(clauses, blocks):
@@ -693,7 +842,7 @@ def _queries(receipt, rows, representatives, functions, uncertain):
         ):
             continue
         substantive.append(row)
-        owners = by_row[row] & CATALOG.keys()
+        owners = by_row[row] & CATALOG.keys() if len(by_row[row]) == 1 else set()
         residual = any(c["clause_id"] in residuals for c in clauses)
         if trace["policy"] == "function":
             continue
@@ -748,6 +897,13 @@ def _trace(receipt, rows, representatives, lineages):
         d["function_id"] for d in order["root_demands"] if d["demand_state"] == "NOT_REQUIRED"
     }
     scoped = {f for group in owners.values() if len(group) == 1 for f in group}
+    if "link_policy" in order["context"]:
+        # The observed device remains a comparison target even when
+        # a different FUNCTION is claimed on the same native row.
+        for row, group in owners.items():
+            owner = functions.get(representatives.get(row, row))
+            if owner in group:
+                scoped.add(owner)
     confirmed = ((required | scoped) - excluded) & CATALOG.keys()
     equal(trace["confirmed_function_ids"], sorted(confirmed), "Unsubstantiated discovery owners")
     unknown = {
@@ -872,6 +1028,9 @@ def verify_observations(receipt):
     _selection(receipt)
     _checks(receipt)
     _trace(receipt, *_native(receipt))
+    # First establish which blockers the native evidence requires. Otherwise
+    # a missing original can look like a new rejection during retrieval.
+    measurement.preparation(receipt)
     verify_decision_inventory(receipt)
     verify_validation_issues(receipt["source"])
 

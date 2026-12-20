@@ -1,7 +1,7 @@
 """Formatting and grouping only. The domain and HTTP commands own all decisions."""
 
 import json
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 
@@ -79,6 +79,11 @@ _GUIDANCE = {
     "SOURCE_CONFLICT": "来源记录相互冲突，请核实版本和适用范围。",
     "AMBIGUOUS_JOIN": "无法唯一关联设备，请核对设备和角色标识。",
     "UNPARSED_REQUIREMENT": "原文仍有未解析的要求，请核实后更新资料。",
+    "BASELINE_MISSING": "找不到引用的基线版本，请核对原文并补充对应版本。",
+    "CURRENT_DESCRIPTION_MISSING": "请补充本单的逻辑说明。变更标记或基线引用无法说明本单逻辑。",
+    "UNMAPPED_REQUIREMENT": "请核对本行的设备标识和原文，确认应由哪个功能处理。",
+    "CATALOG_UNKNOWN_REQUIREMENT": "功能不在本次知识库中，请核对原始标识与目录版本。",
+    "RESIDUAL_DEMAND": "原始需求仍待处理，请核实本行资料后再次运行。",
     "UNKNOWN_REQUIRED_FIELD": "缺少必须核实的字段，请补充证据。",
     "UNSUPPORTED_BEHAVIOR_CHECK": "无法自动核验此行为，请检查可用的人工核验范围。",
     "PARSE_INCOMPLETE": "存在未完整读取的区域，请修正后重新导入。",
@@ -136,6 +141,25 @@ def inventory(data):
     return sorted(data["assessments"], key=rank)
 
 
+def issue_sources(rows):
+    """Link each finding to all its native rows and show the cells it cites."""
+    links = defaultdict(list)
+    for row in rows:
+        blocks = {b.block_id: b for b in row["blocks"]}
+        for entry in row["clauses"]:
+            clause = entry["clause"]
+            for issue_id in entry["issue_ids"]:
+                links[issue_id].append(
+                    (clause.clause_id, [blocks[clause.source_span.block_id]], [clause])
+                )
+        for finding in row["source_issues"]:
+            cells = [b for b in row["blocks"] if b.block_id in finding["block_ids"]]
+            links[finding["issue_id"]].append(
+                (row["blocks"][0].block_id, cells, finding["clauses"])
+            )
+    return links
+
+
 def _differences(candidates):
     # Show literal key/value pairs only for the simple two-line Mica table layout.
     # Retain the original block text and all formal checks independently.
@@ -189,6 +213,11 @@ def comparison(detail):
         manual=[chk for chk in detail["differences"] if chk["manual_available"]],
         docs=docs,
         sources=sorted(detail["evidence"], key=_evidence_key),
+        # Coverage failures can target either the owner or an original requirement.
+        requirement_targets={
+            detail["function_id"],
+            *(r.requirement_id for r in detail["requirements"]),
+        },
         demand_reviewed=bool(
             detail["review"]
             and any(x.function_id == detail["function_id"] for x in detail["review"].demands)

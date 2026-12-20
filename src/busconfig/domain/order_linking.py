@@ -19,10 +19,19 @@ from busconfig.domain.order_sources import (
     LABEL_FIELDS,
     NATIVE_FIELDS,
     NATIVE_ID,
+    SIGNAL_PROPERTIES,
+    V4_OR_LATER,
+    V6_OR_LATER,
+    V7_OR_LATER,
+    V8_OR_LATER,
+    V9_OR_LATER,
+    empty_review_slot,
     is_explicit_function_id,
     is_function_id,
     issue,
     order_id,
+    placeholder,
+    projected_assertion_ids,
 )
 from busconfig.domain.serialization import canonical_json
 
@@ -53,6 +62,7 @@ class Observation:
     native_id: str | None
     alias_id: str | None
     function_id: str | None
+    owner_claims: frozenset[str]
     endpoint: str | None
     signal: tuple[str, ...] | None
     evidence: tuple[str, ...]
@@ -88,6 +98,9 @@ def _observations(order, registry, native):
         native_id = native_id if native_id and re.fullmatch(NATIVE_ID, native_id) else None
         policy = policies.get((profile, label)) if subject in fitment_rows else None
         supplied_function = text("Function ID")
+        # An unknown token passes the identifier grammar but supplies no owner.
+        if order.context.link_policy in V8_OR_LATER and placeholder(supplied_function):
+            supplied_function = None
         function = (
             supplied_function
             if is_explicit_function_id(supplied_function)
@@ -96,7 +109,12 @@ def _observations(order, registry, native):
             else None
         )
         reviewed_functions = {item.function_id for item in (alias, policy) if item}
-        disputed = len(reviewed_functions | ({function} if function else set())) > 1
+        owners = reviewed_functions | ({function} if function else set())
+        # A dedicated ID is wider than the F-* label syntax. It cannot
+        # erase a second native identifier from the same current row.
+        if order.context.link_policy in V9_OR_LATER and is_function_id(label):
+            owners.add(label)
+        disputed = len(owners) > 1
         disputed |= bool(alias and native_id and native_id != alias.entity_id)
         endpoint = text("Current connection")
         signal = tuple(text(k) for k in ("Network ID", "Frame ID", "Frame format", "Signal ID"))
@@ -116,6 +134,7 @@ def _observations(order, registry, native):
                 native_id,
                 alias.entity_id if alias else None,
                 function or next(iter(sorted(reviewed_functions)), None),
+                frozenset(owners),
                 endpoint if endpoint and _ENDPOINT.fullmatch(endpoint) else None,
                 signal if all(signal) else None,
                 tuple(sorted(evidence)),
@@ -256,10 +275,124 @@ def _link_rows(order, observations, disputed):
     return canonical, links, issues
 
 
+def _signal_context(order, current, canonical, facts):
+    """Check description claims after entity links, keeping each signal on its own switch."""
+    if order.context.language_profile != "mica-v1" or not any(
+        d.layout_profile == f"mica-{d.role}-v2" for d in order.source_documents
+    ):
+        return
+    assignments = {
+        ref
+        for c in order.clauses
+        if c.template_id in {"property-v1", "property-json-v1"}
+        for ref in c.assertion_ids
+    }
+    if not assignments:
+        return
+    # Resolve only the mode assertions named by the answer. The switch's
+    # own CAN declaration and dedicated fields still require native evidence.
+    reviewed_modes = {}
+    if order.context.link_policy in {"order-link-v3", *V4_OR_LATER}:
+        reviewed_modes = {
+            ref: fact.value
+            for fact in facts
+            if fact.property == "connection_mode" and fact.review_state == "CONFIRMED"
+            for ref in fact.assertion_ids
+        }
+    signals = SIGNAL_PROPERTIES
+    groups = defaultdict(list)
+    for a in current:
+        if a.property in signals or a.property == "connection_mode":
+            groups[canonical.get(a.subject_id, a.subject_id)].append(a)
+    for subject, claims in sorted(groups.items()):
+        if not any(a.assertion_id in assignments for a in claims):
+            continue
+        modes = [a for a in claims if a.property == "connection_mode"]
+        values = [reviewed_modes.get(a.assertion_id, a.value) for a in modes]
+        if not any(a.property in signals for a in claims) and "CAN" not in values:
+            continue
+        if "HARDWIRED" in values:
+            code = "SOURCE_CONFLICT"
+            question = "Resolve the CAN and hardwired descriptions of this component."
+        elif not any(a.assertion_id not in assignments and a.value == "CAN" for a in modes):
+            code = "SIGNAL_DEFINITION_MISSING"
+            question = "Supply the switch's own CAN identifier and signal definition."
+        else:
+            # Row checks require every dedicated signal cell. Disagreement
+            # with a valid native field is handled by fact resolution.
+            continue
+        refs = [ref for a in claims for ref in (a.assertion_id, *a.source_block_ids)]
+        yield issue(code, order.order_snapshot_id, subject, refs, question)
+
+
+def _coalesce_scalars(groups):
+    """Keep one review target when native cells have exact typed projections."""
+    from busconfig.domain.reviews import MISSING_MICA
+
+    scalar = {
+        **MISSING_MICA,
+        "Network ID": "network",
+        "Signal ID": "signal",
+        "Frame format": "frame_format",
+    }
+    for (subject, header), raw in list(groups.items()):
+        key = scalar.get(header)
+        if not key or not (typed := groups.get((subject, key))):
+            continue
+        values = {canonical_json(a.value) for a in raw if a.value_state == ValueState.KNOWN}
+        if len(values) < 2 and not (
+            header in {"Current connection", "Mechanism"}
+            and any(a.value_state == ValueState.MISSING for a in raw)
+        ):
+            continue
+        # The original assertions and cell spans stay in the immutable ledger.
+        # A different interpretation (e.g. a call interface) keeps its own vote.
+        projections = {(a.source_block_ids, canonical_json(a.value)) for a in typed}
+        blanks = []
+        for cell in raw:
+            if cell.value_state == ValueState.MISSING and header in MISSING_MICA:
+                blanks.append(cell)
+            elif (
+                cell.value_state != ValueState.KNOWN
+                or (
+                    cell.source_block_ids,
+                    canonical_json(cell.value),
+                )
+                not in projections
+            ):
+                break
+        else:
+            # A missing slot contributes evidence but no value. In particular
+            # a description cannot close the cell's original issue by itself.
+            typed.extend(blanks)
+            del groups[subject, header]
+
+
+def _review_slots(order, claims, blocks, derived_ids):
+    """Read native v2 whitespace like the field validator without changing the ledger."""
+    if order.context.link_policy not in V7_OR_LATER or order.context.language_profile != "mica-v1":
+        return claims
+    documents = {
+        d.document_id
+        for d in order.source_documents
+        if d.layout_profile in {"mica-pins-v2", "mica-switches-v2"}
+    }
+    return [
+        a.model_copy(update={"value_state": ValueState.MISSING, "value": None})
+        if a.assertion_id not in derived_ids
+        and empty_review_slot(a)
+        and blocks[a.source_block_ids[0]].document_id in documents
+        else a
+        for a in claims
+    ]
+
+
 def _resolve_facts(order, current, canonical):
     groups = defaultdict(list)
     for claim in current:
         groups[canonical.get(claim.subject_id, claim.subject_id), claim.property].append(claim)
+    if order.context.link_policy in V6_OR_LATER and order.context.language_profile == "mica-v1":
+        _coalesce_scalars(groups)
     facts, issues = [], []
     for (subject, prop), claims in sorted(groups.items()):
         known = {
@@ -310,9 +443,11 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
         and a.review_state != "REJECTED"
         and all(blocks[ref].effective_status == "CURRENT" for ref in a.source_block_ids)
     ]
-    derived_ids = {ref for c in order.clauses if c.projects_values for ref in c.assertion_ids}
+    derived_ids = projected_assertion_ids(order)
     native = [a for a in current if a.assertion_id not in derived_ids]
-    observations, issues, disputed = {}, list(source_issues), set()
+    observations, issues = {}, list(source_issues)
+    # Repeated placeholders cannot establish an exact identity across sheets.
+    disputed = {i.resolution_target for i in issues if i.code == "IDENTITY_INCOMPLETE"}
     for obs, identity_disputed in _observations(order, aliases, native):
         if identity_disputed:
             disputed.add(obs.subject)
@@ -332,9 +467,11 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
     ]
     from busconfig.domain.reviews import apply_fact_answers
 
-    facts, fact_issues = _resolve_facts(order, fact_claims, canonical)
+    slots = _review_slots(order, fact_claims, blocks, derived_ids)
+    facts, fact_issues = _resolve_facts(order, slots, canonical)
     facts, fact_issues = apply_fact_answers(order, facts, fact_issues)
     issues.extend((*link_issues, *fact_issues))
+    issues.extend(_signal_context(order, current, canonical, facts))
     functions = defaultdict(set)
     for obs in observations.values():
         if obs.function_id and obs.subject not in disputed:

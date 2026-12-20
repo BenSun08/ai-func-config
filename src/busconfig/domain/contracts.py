@@ -14,11 +14,12 @@ from pydantic import (
     model_validator,
 )
 
+from busconfig.domain.diagnostics import public_issue_code
 from busconfig.domain.immutable import FrozenMap, immutable_sequences
 from busconfig.domain.serialization import (
     canonical_hash,
     canonical_json,
-    reject_duplicate_json_keys,
+    validate_domain_json,
 )
 
 # Opaque IDs are validated, never split, trimmed or manufactured from device scope.
@@ -36,10 +37,28 @@ Digest = Annotated[str, StringConstraints(pattern=r"^sha256:[0-9a-f]{64}$")]
 Nonblank = Annotated[str, StringConstraints(pattern=r"\S")]
 SCHEMA_VERSION = "1.0"
 
+
+def _fact_input(value):
+    # Even strict float validation accepts objects with __float__ or __index__.
+    # Check each child before coercion so a changed value cannot inherit a hash.
+    if value is not None and type(value) not in (
+        bool,
+        int,
+        float,
+        str,
+        tuple,
+        list,
+        dict,
+        FrozenMap,
+    ):
+        raise ValueError("Expected a JSON fact value")
+    return immutable_sequences(value)
+
+
 # Typed JSON-compatible values include structured bindings, not only scalars.
 type FactValue = Annotated[
     bool | int | float | str | tuple[FactValue, ...] | FrozenMap[str, FactValue] | None,
-    BeforeValidator(immutable_sequences),
+    BeforeValidator(_fact_input),
 ]
 
 
@@ -62,7 +81,7 @@ class DomainModel(BaseModel):
 
     @classmethod
     def model_validate_json(cls, json_data, **kwargs):
-        reject_duplicate_json_keys(json_data)
+        validate_domain_json(json_data)
         return super().model_validate_json(json_data, **kwargs)
 
     def model_copy(self, *, update=None, deep=False):
@@ -332,6 +351,10 @@ class Issue(DomainModel):
     evidence_ids: tuple[Identifier, ...]
     resolution_target: Nonblank
     message: Nonblank
+
+    @property
+    def public_code(self) -> str:
+        return public_issue_code(self.code)
 
     @model_validator(mode="after")
     def severity_policy(self) -> Self:
@@ -1182,6 +1205,19 @@ class ChangeImpact(VersionedModel):
 
 
 class OrderContext(VersionedModel):
+    link_policy: (
+        Literal[
+            "order-link-v2",
+            "order-link-v3",
+            "order-link-v4",
+            "order-link-v5",
+            "order-link-v6",
+            "order-link-v7",
+            "order-link-v8",
+            "order-link-v9",
+        ]
+        | None
+    ) = Field(default=None, exclude_if=lambda v: v is None)
     review: ReviewState | None = Field(default=None, exclude_if=lambda v: v is None)
     rule_scope: Identifier | None = Field(default=None, exclude_if=lambda v: v is None)
     rule_as_of: date | None = Field(default=None, exclude_if=lambda v: v is None)

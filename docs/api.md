@@ -38,11 +38,13 @@ failed run and stage with a null attempt number. No new attempt was
 created. Both one-shot and drain modes return 3 after any such failure.
 Drain still processes other work.
 
-The version on a new run starts with `workflow-v2`. It includes the
+The version on a new run starts with `workflow-v4`. It includes the
 row and broad search limits (20 and 100), index and scoring versions,
-comparator, four validator versions, workbook package policy and
-value parser (`xlsx-package-v1/xlsx-values-v2`). The worker checks
-compatibility on claim and on attachment. A change during an active
+comparator, validator versions including the source-action check,
+link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
+the canonical SHA-256 of the reviewed Mica registry,
+workbook package policy and value parser (`xlsx-package-v25/xlsx-values-v2`).
+The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
 `VERSION_MISMATCH`, check the input generation and working decision
@@ -52,6 +54,140 @@ INGEST. Stop all older workers and API processes before restarting
 the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
+
+Package v25 checks that the workbook, sheets, styles, theme, tables and shared strings
+used by the reader agree with the file's declarations and relationships.
+Each worksheet has one grid. A disagreement returns 422 on order intake
+and leaves the generation unchanged. The same applies when a title
+comes only from link metadata or a native text escape makes a source
+ambiguous. An ordinary literal UNKNOWN location still enters review.
+For hidden zero values, enable the worksheet's zero display, check the
+identified cell and import a corrected copy. For escaped text, verify
+that the displayed value matches the stored literal. The policy checks formula
+ownership and possible changes to the displayed value. A number
+that cannot survive scalar conversion blocks intake, including
+a cached number. In an array or data table the formula anchor may
+be in another cell. A Boolean output with an empty cached result
+can now enter the order preview. It still requires review and
+blocks signing. Do not substitute false or the text of a link. A merge
+that would discard an output returns HTTP 422 `INVALID_DOCUMENT`.
+An empty row of outputs remains visible in the review.
+Since v24 an expression or unverified result cannot connect
+two tables. A cached caption may put the second table into
+review. The order draft retains the original cells, including
+the unresolved context of any historical signer. A Boolean
+position with no value element is blank. Outside a formula,
+an explicit empty Boolean value element is invalid.
+
+In v25 an output in the first scope or field row has its own
+unresolved source. The import issue and draft identify the
+cell, formula anchor and unverified stored result. Inspect
+the original workbook before correcting it. A repeated key
+returns the original receipt. To see the additional sources
+on an affected old draft, use a new key and explicitly
+replace all documents together. This starts a new generation
+and still blocks signature. To resolve the issue, supply a
+corrected workbook with verified literal headings.
+
+Keep a single table per order worksheet. An empty link between
+tables or beside a caption cannot attach a later table to the
+first. Extra spaces, wrapping and changed case do not make the
+second set of headers safe to use. This includes line breaks
+within a word or beside an underscore. A later signatory remains unresolved and
+cannot supply current evidence. The first approval of an affected
+old draft returns HTTP 409 `WORKBOOK_POLICY_CHANGED`. A previously
+signed receipt can still be replayed. Check any such approval
+against the source before reuse. Correct the original layout and
+submit all roles with `replace_all=true` and a new key. Submitting
+the unchanged old layout can return HTTP 409 `IDENTITY_CONFLICT`
+when the previous evidence belongs to a different table.
+
+A supported ordinary order can retain a value
+obscured by a color scale, data bar or partial date format in a
+blocked draft. For a linked field, check the ordinary and visited
+link colors against the background. For a styled Excel table, remove
+the table style or convert it to an ordinary range. Verify the original
+headers and values, then import the corrected workbook. An affected
+knowledge table cannot be released. See the [native workbook rules](contracts.md).
+For a blocked knowledge field use the reported location to inspect
+the original and the stated display or precision problem. Correct
+the source and its declared digest before importing it again.
+Flag hidden data bar and icon values, low contrast between text
+and its fill, and date codes that modify text. Check saved tints,
+rich text and conditional fills. A conditional font can retain the
+original background if its fill is incomplete. A workbook can contain
+two competing colors in a single font or fill. Inspect the named
+cell, including rich text, and save it with one unambiguous style.
+Software can use the saved font, fill or number format even when
+the workbook directs it to use an inherited style. Remove the
+conflict in the cell or its row or column default. Verify that
+both the text and the displayed number agree with the intended
+source. Clearing the fill on a named style can expose the old
+background. Use an explicit contrasting solid if needed. Check
+the whole row or column when a cell lacks its own style. A saved
+row style with no active flag can display differently from a row
+whose flag is set but whose style is missing. Also check the built-in
+Normal style. It can change unstyled fields and ordinary conditions
+with no assigned format. A displayed count of 21 can come from a
+stored 2 with a literal suffix. Correct the format, verify the actual
+value and upload the complete set again. Do not edit the number
+to compensate for a display problem.
+
+Some spreadsheet readers replace indexed ink with black or a
+fill with white. Check the original palette, including its first
+byte. For blocked content, save explicit contrasting colors where
+possible. Include conditional formats and each rich text run.
+Check the rendering and the underlying values before re-import.
+A previously accepted import remains available for audit. A new
+signature or release requires a readable original. Check the saved colors
+or remove the uncertain formatting, then inspect the values before
+resubmitting. Flag formats that round, scale or
+add digits to a physical count or time. Keep the source locator. A chart in place of a required table gives an invalid
+document on order intake or an `INVALID_SHEET` issue on a knowledge
+draft. Correct the original workbook and submit a new import.
+Missing worksheet targets, duplicate cell values or coordinates,
+ambiguous formula groups and obscured selection sheets fail intake.
+An ordinary sheet with hidden, obscured or potentially struck fields can produce
+an incomplete preview and a draft waiting for review. Restore the
+intended source in a new workbook and upload the corrected file.
+If an older run treated the content as visible, the new worker refuses
+to replace its evidence in place. A fresh run can then report
+`WORKBOOK_POLICY_CHANGED`. A new approval on such a draft returns 409.
+An exact replay of an earlier committed approval still returns its receipt.
+
+Check the entire title merge even when it extends past the last
+data column. For example, on a sheet with fields A through G,
+a hidden K can affect the title A1:K1. Check the original widths,
+inherited styles, conditions and named tables at the reported
+address. For a scope band, inspect both the original caption and
+the affected column of the merge. Keep a missing field blank when
+correcting its style. A decoration beside the title can remain if
+it is empty and outside all links and merges.
+
+Data columns can start to the right of A1. For example, a style in
+an unused A4 can remain when the fields start in B. If the scope
+in B2 extends to K2, check the whole caption even when the last
+field is H. An extra merged position does not create a new field.
+A link in an otherwise empty row can create missing fields under
+all the headers. Check the cited cell and its row and column
+styles. Keep the link inert. Correct the source and replace the
+order explicitly when a previous interpretation is already saved.
+
+A caption from A2 to H2 also works with fields in B through H.
+Check A2 and the seven field headers. Only the caption uses A
+unless a value, field or link occurs below it. Keep order link
+and merge references within the worksheet through XFD. When
+replacing the same files, use the returned input generation.
+The source inventory ID can stay the same even if the interpretation
+and its recorded hash change.
+
+An order sheet with multiple merge or hyperlink collections
+returns HTTP 422 `INVALID_DOCUMENT`. On a previously accepted
+copy a first approval returns HTTP 409 `WORKBOOK_POLICY_CHANGED`.
+Rebuild a single set of ranges from the source, verify the
+sign-off cells against their actual values and submit a complete
+replacement. Preserve earlier receipts. Review existing approvals
+that used affected workbooks before using their results again.
 
 Before attaching a checkpoint the worker verifies that inherited
 content matches the previous successful output and that the actual
@@ -144,6 +280,12 @@ as advice. The planner and independent validator only consume their
 deterministic input. Cancelling the job can discard a late response
 while the HTTP request itself is still in progress.
 
+The [private worker record](contracts.md#private-worker-comparison-evidence)
+retains usage and validation details on a committed assessment. No prompt,
+raw reply or attempt telemetry is sent with the run response. The run
+page shows the public diagnostic category alongside a schema or evidence
+rejection. See the [local worker check](model-endpoint.md#verify-a-real-worker-checkpoint).
+
 ## Local HTTP service
 
 Run a single application process on loopback. With the database
@@ -222,6 +364,19 @@ archive bounds and file types before compiling. Each part is at most
 The result is a draft receipt with source records, eligible revisions,
 issue codes and `releasable`.
 
+New issue entries contain the original `code`, a
+[stable category](contracts.md#diagnostic-categories-and-detailed-reasons)
+in `public_code`, `severity`, `scope`, `evidence_ids`, a native
+`resolution_target`, a curated `message` and a `document_id` when
+one source can be identified. A null document ID can indicate a
+cross-document collision. A target such as `ConfigAttributes!3`
+identifies row 3. `Rules!G2` identifies one cell. The original uploaded
+basenames and source IDs stay in the receipt. The message contains no
+compiler exception text, raw cells or local working paths.
+Older receipts can carry just code, severity and evidence IDs.
+Reading one or replaying the exact POST never fills in missing fields.
+Review a corrected file with a refreshed manifest under a new key.
+
 `GET /knowledge/imports` lists recent drafts. Only the approved import
 carries the reviewer. Another upload with the same snapshot may show
 `released_import_id` linking the original receipt. Publishing it
@@ -248,6 +403,18 @@ versioning the change. A stale publication form closes on these conflicts.
 The entered reason remains visible. An exact replay of a committed release
 still returns its original result.
 
+**Using an earlier published snapshot**
+
+An order binds to the contents approved at publication. A new
+association does not recompile the original knowledge files or
+withdraw a prior release. After a software upgrade, check the
+source import and its `/contents` before selecting that snapshot.
+For an installed snapshot, recheck the original bundle with the
+current compiler. If the check fails or the originals are unavailable,
+use a separately verified release for new work. The order creation
+and change forms both display a reminder. This is an operator check.
+The service can still accept the ID of a previously published snapshot.
+
 `POST /orders/{order_id}/documents` takes multipart form data. Supply
 one `metadata` JSON field plus .xlsx workbooks named by role. The
 reader checks the OOXML workbook content type as well as the filename.
@@ -266,6 +433,27 @@ the two workbooks in the review-tag example use
 }
 ```
 
+To import the [extended Mica worksheets](source-language-templates.md#extended-mica-workbooks),
+include `layout_profiles` in `metadata`. For example, to upload the three Pebble files use
+
+```json
+{
+  "expected_generation": 0,
+  "expected_decision_revision_id": null,
+  "order_revision": "Pebble-R2",
+  "revisions": {"pins":"Pebble-R2","logic":"Pebble-R2","switches":"Pebble-R2"},
+  "layout_profiles": {"pins":"mica-pins-v2","logic":"mica-logic-v2","switches":"mica-switches-v2"}
+}
+```
+
+List only roles in this request. Each incoming role omitted from the map
+defaults to its corresponding v1 layout. Retained files keep their pinned
+profiles. Unknown or incompatible layouts, or a map mentioning extra
+roles, return HTTP 422 `INVALID_DOCUMENT`. A known layout with the wrong
+columns can still create an incomplete receipt. Check the mapping before
+running. Omit the map or send `{}` for the original request fingerprint.
+A different layout under a used request key conflicts.
+
 Set `order_revision` to the current source business revision when
 including a submission or historical parent. Those have their own
 revision IDs and scope. Other roles carry forward by default. Set
@@ -281,13 +469,73 @@ document IDs, byte digests, business revisions, parser versions and
 layout profiles, including retained documents. This preserves earlier
 corrections and allows an interrupted clarification to resume.
 
-A changed workbook reader or layout requires a new import key and all
+A changed workbook reader, link policy or layout requires a new import key and all
 affected workbooks, even if the bytes are unchanged. Upload the complete
 set for the new generation, including any submission or historical
 parent. Mixing retired roles into the set returns HTTP 409
 `WORKBOOK_READER_CHANGED`. A run on the old inputs records the same
 error. Historical mappings and signed receipts remain readable.
 Rerun the order and review the new interpretation before approving.
+For a retired link policy, an old unsigned draft shows
+`source_problem=WORKBOOK_READER_CHANGED`. A stale signature request
+on an eligible report returns `REPORT_REPLAY_MISMATCH`. An ineligible
+report still returns `APPROVAL_BLOCKED`. Re-uploading all original
+roles for an upgrade is the exception to the equivalent inventory
+rule. Replaying the original upload key still returns the old receipt.
+
+A changed alias registry can make the saved interpretation
+unreproducible even on the same link version. A partial upload or
+catalog change returns HTTP 409. Use a new key and explicitly set
+`replace_all=true` with the complete inventory to accept the new
+interpretation. Identical bytes are then allowed. The service
+rechecks the old names, snapshot identity, catalog and answers.
+If that ledger still matches, even an explicit replacement with
+just new filenames returns `UNCHANGED_INPUT`.
+
+When the same value parser reads a cell differently under a new
+display rule or restores the type of a linked missing formula
+cache, use the same explicit full replacement procedure.
+A proven change to registered evidence can give the affected role
+a `DOC-READ1-` identifier. Only its interpretation changes. Use
+the new receipt for all row references. The original file hash,
+business revision and layout remain available. Repeating the new
+reading under a different request key returns `UNCHANGED_INPUT`.
+If a previously pinned alternate reading cannot be reproduced,
+a partial update can return `WORKBOOK_READER_CHANGED`.
+
+If the new reading's block or assertion identifiers are already
+bound to unrelated records, the upload returns HTTP 409
+`IDENTITY_CONFLICT`. The previous generation and current approval
+remain unchanged. Check the conflicting source registrations
+before retrying. A different request key cannot resolve the conflict.
+
+An old correction can be the only reason an interpretation is
+obsolete. For example, the original value was `DIAL-A` and the
+reviewer supplied `UNKNOWN`. Keep that decision and the answer in
+history. Submit the original files together under a new key and
+review the new generation. A current, valid correction still
+survives an equivalent upload attempt. When assigning a catalog for
+the first time the service replays the original inventory against its
+previous catalog before applying the new ownership checks.
+A dedicated Function ID and a contradictory F-prefixed native
+label or function declaration block
+applicability edits on both catalog owners. Each function's detail
+includes the contrary source block. Correct the original workbook
+and review the new generation. An order with a previously unmarked
+shared fitment may also need re-import if an attribute in a control
+description had the same name as a native label column.
+
+The check for an implicitly retained role uses the previous input
+generation even before its first run, while a clarification is pending
+or after its working decision has become historical. A v1 source can
+require a new link policy because of a current connection, an explicit
+demand, a signal or terminal property, an explicit input, repeated
+ownership on a negative schedule, competing native fields,
+repeated outputs or repeated resets. Sending only a replacement for
+that source still mixes the other retired files into the new
+generation. Resubmit the required files together. An explicit `replace_all=true` supplies an entire new
+inventory and discards omitted roles. An ordinary v1 generation can
+still add a role or introduce a supported extended layout.
 
 `GET /orders/{order_id}/imports/{import_id}` returns the immutable
 mapping preview, native completeness by role, issues and selection
@@ -315,8 +563,16 @@ date, profile, baseline snapshots, signal inventory and behavior
 domain. A release-only change also reproduces the old ledger before
 writing. An unsupported prior context or a non-reproducible ledger
 returns HTTP 409 `UNSUPPORTED_ORDER_CONTEXT`. Check the original
-reader version, order inputs and reviewed aliases. Keep the existing
-history until the discrepancy is resolved.
+reader version, order inputs and reviewed aliases. Every partial upload
+replays the original generation, including orders already on
+the current link policy. If that replay
+fails after an upgrade, correct the affected workbooks and submit
+the complete set, including unchanged roles, under a new command key
+with `replace_all=true`. In the browser choose “以本次上传的文件替换全部资料”.
+Recheck the imported roles, versions and any prior manual corrections
+before running. Prior reviews remain in the history. If the complete
+upload fails too, ask the operator to check the original context.
+Never discard a missing or damaged original to force replay.
 
 A user can inspect an import before choosing knowledge. In that case
 `POST /orders/{order_id}/context` with the expected generation and
@@ -349,6 +605,10 @@ a run request with its original key returns that run's current status.
 
 ## Decision and review routes
 
+Candidate check views keep their original `reason`. `public_code` is its
+stable category or null for a check without a reason. Submit the original
+`check_hash` for manual review. The presentation fields do not enter that hash.
+
 Function and configuration references are opaque domain identifiers.
 Use the original value in JSON, including a literal plus sign. In a
 function path segment, percent-encode the identifier as UTF-8. For
@@ -373,6 +633,48 @@ A superseded approval remains evidence for its own decision and report.
 When a new report replaces the approved one on the same current revision,
 `approval_superseded` is true and the state is DRAFT. Even if the new
 report passes, another approval requires a new decision.
+
+`residual_demands` retains each outstanding clause. To locate it
+without a catalog owner, use `residual_evidence`. Each entry groups
+the original row's `blocks` and `clauses`. Each clause entry has
+a `clause` with its exact source span and `issue_ids` for the
+findings addressed to that clause. Join the blocks by document ID
+to `documents` for the file and revision. Use the sheet and cells
+on the locator. Equal labels on different rows stay separate.
+Multiple questions about one cell share its original text.
+
+A row can also need review when `residual_demands` is empty.
+Each entry in `residual_evidence` includes a native `subject_id`
+(null for a block without one unambiguous subject) and an array
+of `source_issues`. Each item has `issue_id`, the cited `block_ids`
+on that row, and the original `clauses` cited directly. An empty
+inner `clauses` array means there is no clause citation, even
+when cells are cited. The row's own `clauses` array continues to
+describe only outstanding demands. Use the issue ID for the join.
+A baseline name can recur in more than one cell. In the source
+ledger spans start at zero and exclude the end. The screen displays
+one-based, inclusive character positions.
+
+Resolve the issue IDs against the decision's combined `issues` array,
+including validation findings. A cited source assertion contributes
+its own recorded blocks. Only an explicit clause citation identifies
+a particular span. Within a cell, spans appear in text order. A
+conflict that cites more than one row appears on each relevant row
+with only that row's references. An issue with no ledger references
+does not acquire a row from its function ID or label.
+
+The function page also includes order-wide findings. When an
+`UNCOVERED_REQUIREMENT` targets neither this function nor a
+requirement in its list, the page identifies the link as 全单需求.
+Follow 查看原始行 for the original cell. This link does not add
+a block to the function's `evidence`. The decision page still
+shows all cited addresses.
+
+A required composition that reaches the excluded-participant check
+also cites the recorded exclusion. Follow each row to compare the
+composition request with the signed source and any explicit
+negative clause. The result remains `UNSUPPORTED_COMPOSITION`.
+A missing template has no established participant list.
 
 `validation_outdated` compares the recorded validator with the running
 whole-order, candidate, behavior and connected trace versions. A change
@@ -405,6 +707,19 @@ legacy approval is historical only, with `current_approval=null` and
 order, investigate the conflicting evidence and correct the underlying
 inputs as needed.
 
+For every current revision, compare the recorded Mica link policy,
+readers and reviewed alias registry before enabling review. A retired
+version gives `WORKBOOK_READER_CHANGED`. A changed registry on the
+same version gives `UNSUPPORTED_ORDER_CONTEXT`. Check `source_problem`
+on the decision and `review_problem` on its function details. The
+function check uses the saved interpretation and installed registry.
+A current signed revision can report this problem and remain APPROVED.
+Exact retries of completed actions return their receipts. New review
+actions including previews return HTTP 409 on an incompatible reading.
+Re-import all roles as above before reviewing a new generation.
+An otherwise eligible stale signature with a changed registry returns
+`REPORT_REPLAY_MISMATCH`. An ineligible one returns `APPROVAL_BLOCKED`.
+
 For an otherwise approvable draft the read also checks native sources.
 A non-null `source_problem` keeps the decision in DRAFT, with
 `can_approve=false`. A null value means no problem detected or no new
@@ -414,12 +729,12 @@ when submitting for the first time.
 | Code | HTTP on submission | Recovery |
 | --- | --- | --- |
 | WORKBOOK_READER_CHANGED | 409 | Re-upload all workbooks with a new key and run again. |
-| WORKBOOK_POLICY_CHANGED | 409 | Replace the unsupported workbook and run the new generation. |
+| WORKBOOK_POLICY_CHANGED | 409 | Check workbook type, sheet inventory, cell coordinates and values, visibility, strike and number formats, and formula ranges. Correct affected workbooks and run the new generation. If partial replay fails, resubmit all roles as described under `UNSUPPORTED_ORDER_CONTEXT`. |
 | ARTIFACT_MISMATCH | 409 | Restore the exact recorded bytes from verified backup. |
 | STORAGE_UNAVAILABLE | 503 | Recover the private store and retry. |
 
 The read remains available with the original verdict and provenance.
-A historical decision or committed approval needs no preflight.
+A historical decision or committed approval needs no file preflight.
 An open form that encounters a storage or digest error retains its
 reason and original key for an unchanged retry after repair. The page
 shows the recorded report verdict separately from current readiness.
@@ -437,7 +752,16 @@ choices, manual checks, gaps and demands have the same owner filter.
 checks. These are read-only. `correctable_facts` maps fact IDs to
 condition targets for current fields only. `fact_corrections_blocked`
 signals mapping, linking or source integrity issues. Actual values,
-identity and freshness are checked again on submission.
+identity and freshness are checked again on submission. An extended
+order requires original cells for endpoint groups and message
+identifiers. These two targets are absent from the correction list.
+An invalid field, incomplete CAN definition or out-of-range corrected
+frame returns HTTP 409 `INVALID_FACT` without advancing the generation.
+A negative applicability answer with a current connection returns
+HTTP 409 `DEMAND_CONFLICT`.
+A previously accepted exclusion remains part of the evidence
+when correcting an unrelated field restores a matching signed
+exclusion. A resolved function still rejects a new answer.
 
 For example, after generating review-tag send the following JSON to
 `POST /orders/TRIAL/functions/F-TAG/selection/preview`, substituting
@@ -536,6 +860,21 @@ publication under CURRENT. For an old signed copy, explicitly request
 HISTORICAL with the original report hash. Retrying an idempotency key
 returns the same instruction, including a terminal failure. After
 correcting a failure, submit a new key and check the version again.
+
+Current exports use `workbook-v5`. When the current worker claims
+a queued or expired v1, v2, v3 or v4 request, it fails the request with
+`VERSION_MISMATCH`.
+Keep the original receipt for any READY file. Its original key and
+download still refer to those bytes. To obtain the newer explanations,
+submit a separate request with a fresh key and the appropriate scope.
+Use the same procedure for an earlier EXPORT_REJECTED caused by
+a rule and a function with the same identifier. Preserve the
+original decision and approval. Request a fresh copy to see both
+links if an earlier rule's name was also a condition fact or
+assertion ID. The original issue ID and hashes remain unchanged.
+The review pages and export both use the scalar inputs eligible
+at that revision. The name of a rule cannot associate a source
+row with an issue by itself.
 
 On READY the response includes the [workbook receipt](contracts.md#reload-publish-and-replay),
 `file_hash` and `manifest_hash`. Verify the downloaded SHA-256 against

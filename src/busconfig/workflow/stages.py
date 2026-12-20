@@ -5,11 +5,18 @@ from tempfile import TemporaryDirectory
 
 from busconfig.domain.contracts import ArchiveLimits, OrderContext
 from busconfig.domain.decisions import decision_from_plan
-from busconfig.domain.order_sources import order_id
+from busconfig.domain.order_sources import LINK_POLICY, order_id, outdated_links, reserved_review
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.file_guard import ArchiveGuardError
 from busconfig.ingest.xlsx_parser import check_stored_workbook
-from busconfig.orders.native import current_reader, inspect_order_sources, link_order_receipts
+from busconfig.orders.mica import native_order_id
+from busconfig.orders.native import (
+    ReadingChanged,
+    current_reader,
+    inspect_order_sources,
+    link_order_receipts,
+    stored_layout,
+)
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict
 from busconfig.pipeline import Draft
@@ -18,7 +25,7 @@ from busconfig.retrieval.evidence import prepare_assessments
 from busconfig.review.lineage import verified_review_hash
 from busconfig.selection.planner import plan_selection
 from busconfig.validation import order as validator
-from busconfig.workflow import jobs
+from busconfig.workflow import jobs, telemetry
 from busconfig.workflow.records import STAGES, Checkpoint
 
 
@@ -43,6 +50,51 @@ def _prior_context(snapshot):
     return prior
 
 
+def retired_review(snapshot):
+    """An old answer can be the sole reason the original interpretation is obsolete."""
+    prior = _prior_context(snapshot)
+    return bool(prior and prior.link_policy != LINK_POLICY and reserved_review(prior))
+
+
+def replay_problem(snapshot, receipts, context):
+    """Compare fresh receipts for the same inventory with its original reviewed ledger."""
+    prior = _prior_context(snapshot)
+    if prior is None:
+        raise Conflict("UNSUPPORTED_ORDER_CONTEXT")
+    if prior.link_policy and prior.link_policy != LINK_POLICY:
+        return "WORKBOOK_READER_CHANGED"
+    # On a deliberate full replacement these bytes can have new filenames.
+    # Check the original display names and active answers before treating a
+    # difference as a real change of interpretation.
+    docs = {d.document_id: d for d in snapshot.documents}
+
+    def original_document(record):
+        return record.model_copy(update={"document": docs[record.document.document_id]})
+
+    parsed = tuple(original_document(r) for r in receipts)
+    decisions = tuple(original_document(s) for s in context.selection_sources)
+    original = context.model_copy(
+        update={
+            "order_snapshot_id": native_order_id([r.document for r in parsed], decisions),
+            "catalog_function_ids": prior.catalog_function_ids,
+            "review": prior.review,
+            "selection_sources": decisions,
+        }
+    )
+    try:
+        replay = link_order_receipts(parsed, original)
+    except ValueError:
+        # The upload itself has already parsed. Applying the prior review
+        # to the new interpretation can fail with conflicting evidence.
+        return "UNSUPPORTED_ORDER_CONTEXT"
+    if replay.context.link_policy != prior.link_policy:
+        return "WORKBOOK_READER_CHANGED"
+    recorded = input_snapshot(snapshot.order_id, snapshot.input_generation, replay)
+    if canonical_json(recorded) != canonical_json(snapshot):
+        return "UNSUPPORTED_ORDER_CONTEXT"
+    return None
+
+
 def inspect_documents(
     store, documents, knowledge, *, snapshot, review=None, incoming=None, rebind=False
 ):
@@ -60,26 +112,24 @@ def inspect_documents(
             path = Path(temp) / f"{i}.xlsx"
             path.write_bytes(data)
             native.append(source.model_copy(update={"original_path": str(path)}))
-        linked, receipts = inspect_order_sources(
-            native,
-            knowledge,
-            signal_ids=() if prior else tuple(snapshot.context.get("signal_ids", ())),
-            prior_context=prior,
-            review=review,
-            display_names=names,
-        )
+        try:
+            linked, receipts = inspect_order_sources(
+                native,
+                knowledge,
+                signal_ids=() if prior else tuple(snapshot.context.get("signal_ids", ())),
+                prior_context=prior,
+                review=review,
+                display_names=names,
+            )
+        except ReadingChanged:
+            raise Conflict("WORKBOOK_READER_CHANGED") from None
+    if prior and not incoming and not rebind and linked.context.link_policy != prior.link_policy:
+        raise Conflict("WORKBOOK_READER_CHANGED")
     if rebind:
         # A release-only change must first reproduce the existing source ledger,
         # including the reviewed alias registry and any accepted corrections.
-        if prior is None:
-            raise Conflict("UNSUPPORTED_ORDER_CONTEXT")
-        original = linked.context.model_copy(
-            update={"catalog_function_ids": prior.catalog_function_ids, "review": prior.review}
-        )
-        replay = link_order_receipts(receipts, original)
-        recorded = input_snapshot(snapshot.order_id, snapshot.input_generation, replay)
-        if canonical_json(recorded) != canonical_json(snapshot):
-            raise Conflict("UNSUPPORTED_ORDER_CONTEXT")
+        if problem := replay_problem(snapshot, receipts, linked.context):
+            raise Conflict(problem)
     return linked, receipts
 
 
@@ -94,6 +144,8 @@ def _ingest(repo, store, attempt, knowledge):
         revision = repo.revision(parent)
         if revision.payload.input_generation == generation:
             proof = repo.evidence(parent)
+            if outdated_links(proof.order):
+                raise Conflict("WORKBOOK_READER_CHANGED")
             proof.check(item, revision, knowledge)
             verified_review_hash(repo, request.order_id, revision, proof)
             review = proof.order.context.review
@@ -106,6 +158,9 @@ def _ingest(repo, store, attempt, knowledge):
     )
     actual = input_snapshot(request.order_id, generation, linked)
     if canonical_json(actual) != canonical_json(item):
+        # If a stricter package policy exposed formerly hidden evidence,
+        # report that actionable cause without replacing the historic ledger.
+        check_originals(store, item.documents)
         raise Conflict("INPUT_MISMATCH")
     return linked
 
@@ -123,7 +178,7 @@ def _previous(repo, store, attempt):
     return checkpoint
 
 
-def check_originals(store, documents):
+def check_originals(store, documents, *, require_visible=True):
     """Verify raw bytes outside database locks before publishing a new result."""
     limits = ArchiveLimits()
     for doc in documents:
@@ -131,7 +186,9 @@ def check_originals(store, documents):
             raise Conflict("WORKBOOK_READER_CHANGED")
         data = store.read(doc.byte_hash, limit=limits.max_file_bytes)
         try:
-            check_stored_workbook(data, limits)
+            check_stored_workbook(
+                data, limits, require_visible=require_visible, profile=stored_layout(doc)
+            )
         except ArchiveGuardError:
             raise Conflict("WORKBOOK_POLICY_CHANGED") from None
 
@@ -196,6 +253,11 @@ def check_output(repo, store, attempt, output):
         or prep.discovery_hash != canonical_hash(trace)
         or prep.limit != request.preparation_limit
         or (output.advice is not None) != (attempt.model_pin is not None)
+        or (
+            output.stage == "ASSESS"
+            and output.advice
+            and not telemetry.matches(attempt, prep, output.advice)
+        )
     ):
         raise Conflict("CHECKPOINT_MISMATCH")
     if plan := output.plan:
@@ -209,12 +271,17 @@ def check_output(repo, store, attempt, output):
         ):
             raise Conflict("CHECKPOINT_MISMATCH")
     if output.stage == "VALIDATE":
-        if (
-            output.decision.decision_revision_id != order_id("REV", attempt.run_id)
-            or output.validation.validator_version != validator.report_version()
-        ):
+        if output.decision.decision_revision_id != order_id(
+            "REV", attempt.run_id
+        ) or output.validation.validator_version != validator.report_version(output.order):
             raise Conflict("CHECKPOINT_MISMATCH")
-        check_originals(store, output.order.source_documents)
+        # Ordinary sheets retain obscured cells in the unresolved ledger.
+        # Keep approval and external selection sources on the strict path.
+        check_originals(
+            store,
+            output.order.source_documents,
+            require_visible=output.validation.approval_eligible,
+        )
         check_originals(store, (s.document for s in output.order.context.selection_sources))
 
 

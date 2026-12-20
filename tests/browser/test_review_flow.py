@@ -169,7 +169,11 @@ def test_browser_from_empty_through_release_upload_clarification_and_export(
     page.get_by_label("订单编号", exact=True).fill("FLOW-01")
     label = "合成样例 · 站牌照明与接口复核（前后装置共用同一功能配置）" * 4
     page.get_by_label("订单名称", exact=True).fill(label)
-    page.get_by_label("关联知识库", exact=True).select_option(release.snapshot_id)
+    picker = page.get_by_label("关联知识库", exact=True)
+    expect(picker).to_have_accessible_description(
+        "关联沿用发布时核准的内容。软件升级后，请复核旧版知识原件。若原件未通过当前检查，请改用重新核准的版本。"
+    )
+    picker.select_option(release.snapshot_id)
     button(page, "创建订单").click()
     expect(page.get_by_role("heading", name="订单资料", exact=True)).to_be_visible()
     folder = review_bundle / "orders" / "review-missing"

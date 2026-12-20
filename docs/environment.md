@@ -44,12 +44,16 @@ The installed package imports as `busconfig`; distribution metadata remains
 
 ## Reproduction and sandbox notes
 
+For a first check from the repository root, use the default disabled model
+mode. After dependency installation these checks need no database, browser
+or running service.
+
 ```sh
 uv sync --locked
 uv run python --version
 uv run python -c 'import busconfig'
 uv run busconfig doctor
-uv run pytest -q
+uv run pytest tests/unit/test_selection_contracts.py tests/unit/test_settings.py -q
 uv run ruff check .
 ```
 
@@ -66,11 +70,14 @@ shared service qualification.
 
 ## Model-free verification
 
-From a synced checkout, `bash scripts/verify.sh` checks Ruff, runs the
-unit, integration and acceptance groups separately, verifies recorded M1
-artifact hashes and checks whitespace. Set `UV_OFFLINE=1` for an existing
-local cache. This is a local verification entry point suitable for CI.
-It neither dispatches remote CI nor grants publication authority. See
+For the full suite (`uv run pytest -q`) or `bash scripts/verify.sh`, first
+configure `BUSCONFIG_TEST_DATABASE_URL` for the [disposable PostgreSQL database](database.md)
+and a [local browser](#local-review-application-environment) with loopback access.
+The script checks Ruff, runs the unit, integration, browser and acceptance
+groups separately, verifies the recorded M1 and M2 artifacts and checks
+whitespace. It replays deterministic controls without live inference.
+Set `UV_OFFLINE=1` for an existing local cache. This local verification
+script neither dispatches remote CI nor grants publication authority. See
 [the demonstration](m1-demo.md) and [evaluation protocol](evaluation-protocol.md).
 
 ## 2026-12-15 · T11 local PostgreSQL

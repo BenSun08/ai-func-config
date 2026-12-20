@@ -73,6 +73,15 @@
     {% if not editor or (d and not reviewer) %}<p class="note"><b>只读模式</b>　当前身份无权更改{{ '审核结论' if d else '资料' }}。</p>{% endif %}
     {% if d and not d.current %}
       <p class="note"><b>历史版本</b>　此处保留原始证据与选择，变更请前往 <a href="/app/orders/{{ order.order_id|part }}">当前订单</a>。</p>
+    {% elif d and d.source_problem in ('WORKBOOK_READER_CHANGED', 'UNSUPPORTED_ORDER_CONTEXT') %}
+      <p class="note">
+        {% if d.source_problem == 'UNSUPPORTED_ORDER_CONTEXT' %}
+          设备别名或适用规则已变更，此版本仅供查阅。{% if editor %}请重新上传全部订单工作簿，选择“以本次上传的文件替换全部资料”，再运行并核对新版本。{% else %}请联系资料编辑员或审核员重新导入全部资料并运行。{% endif %}
+        {% else %}
+          工作簿读取版本已更新。{% if editor %}请重新上传全部订单工作簿，再运行并核对结果。{% else %}请联系资料编辑员或审核员重新上传全部订单工作簿并运行。{% endif %}
+        {% endif %}
+        <a href="/app/orders/{{ d.order_id|part }}/sources">核对工作簿</a>
+      </p>
     {% endif %}
   {% endif %}
   {% block content %}{% endblock %}

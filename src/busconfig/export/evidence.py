@@ -7,6 +7,7 @@ from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.export.proof import CheckIndex
 from busconfig.export.snapshot import Snapshot
 from busconfig.persistence.records import Conflict
+from busconfig.review.issue_references import IssueReferences, RuleKey
 
 
 def literal(value):
@@ -48,7 +49,7 @@ def operands(value):
 class Evidence:
     """Assign short keys for the workbook only. Keep every original ID in the index."""
 
-    def __init__(self, snapshot: Snapshot):
+    def __init__(self, snapshot: Snapshot, *, version):
         self.data = snapshot.artifacts
         proof = self.data.evidence
         self.order = proof.order
@@ -56,6 +57,10 @@ class Evidence:
         self.prep = proof.preparation
         self.knowledge = self.data.knowledge
         self.content = self.knowledge.contents
+        self.version = version
+        self.typed_rules = version not in {"workbook-v1", "workbook-v2", "workbook-v3"}
+        self.citations = IssueReferences(self.order, self.knowledge)
+        self.rules = self.citations.rules
         self.rows = []
         self.keys = {}
         self.functions = {i.instance_id: i.function_id for i in self.order.instances}
@@ -81,23 +86,40 @@ class Evidence:
         self.references(self.data.report.evidence_ids)
 
     def add(self, kind, identity=None, refs=(), **fields):
+        index = RuleKey(identity) if self.typed_rules and kind == "RULE" else identity
         if identity is not None:
-            if identity in self.keys:
+            if index in self.keys:
                 raise Conflict("DUPLICATE_EVIDENCE")
-            self.keys[identity] = f"E-{len(self.keys) + 1:03d}"
+            self.keys[index] = f"E-{len(self.keys) + 1:03d}"
         self.rows.append(
             dict(
                 entry_kind=kind,
                 record_id=identity,
-                evidence_key=self.keys.get(identity),
+                evidence_key=self.keys.get(index),
                 refs=refs,
                 **fields,
             )
         )
 
+    def edge_key(self, edge):
+        if self.typed_rules and edge.origin == "RULE":
+            return RuleKey(edge.rule_revision_id)
+        return edge.rule_revision_id
+
+    def issue_references(self, issue):
+        if not self.typed_rules:
+            return issue.evidence_ids
+        return self.citations.resolve(issue, legacy=self.version == "workbook-v4")
+
     def references(self, ids):
         try:
-            keys = [self.keys[k] for k in dict.fromkeys(ids)]
+            # Payload-wide integrity checks have the original untyped IDs.
+            # An explicit rule key can never resolve to a different kind.
+            keys = []
+            for ref in dict.fromkeys(ids):
+                if isinstance(ref, str) and ref not in self.keys and ref in self.rules:
+                    ref = RuleKey(ref)
+                keys.append(self.keys[ref])
         except KeyError:
             raise Conflict("UNKNOWN_EVIDENCE") from None
         return lines(" ".join(keys[i : i + 4]) for i in range(0, len(keys), 4))
@@ -200,7 +222,7 @@ class Evidence:
         for edge in self.plan.dependency_edges:
             self.add(
                 "DEPENDENCY",
-                refs=(*edge.evidence_ids, edge.rule_revision_id),
+                refs=(*edge.evidence_ids, self.edge_key(edge)),
                 function_id=edge.source_function_id,
                 target=edge.target_function_id,
                 method=edge.origin,
@@ -495,7 +517,17 @@ class Evidence:
                 excerpt=item.requirement_pattern,
             )
         cited = {ref for row in self.rows for ref in row["refs"]}
-        cited.update(self.data.report.evidence_ids)
+        if self.typed_rules and self.version != "workbook-v4":
+            # A supplementary report can have a partial summary. A complete
+            # citation on either retained issue still stands on its own.
+            for record in (
+                self.data.report,
+                *self.data.decision.payload.issues,
+                *self.data.report.issues,
+            ):
+                cited.update(self.citations.report_operands(record.evidence_ids))
+        else:
+            cited.update(self.data.report.evidence_ids)
         for fact in self.order.facts:
             key = order_id("RULE-FACT", self.order.context.rule_scope, fact.fact_id)
             if key in cited:

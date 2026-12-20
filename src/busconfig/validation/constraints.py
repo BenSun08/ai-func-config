@@ -12,7 +12,8 @@ from busconfig.domain.contracts import (
     Issue,
     RuleEvaluation,
 )
-from busconfig.domain.order_sources import issue, order_id
+from busconfig.domain.order_demands import pending_negatives
+from busconfig.domain.order_sources import issue, order_id, outdated_links
 from busconfig.knowledge.rule_contracts import FactSet
 from busconfig.knowledge.rules import evaluate_rules
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
@@ -23,10 +24,11 @@ from busconfig.validation.composition import applicable_compositions, verify_com
 from busconfig.validation.drives import drive_signature
 
 
-def _rule_facts(index, knowledge, rules):
+def project_rule_facts(index, knowledge):
     """Only one replayed, unambiguous subject may supply a scalar rule path."""
     order = index.order
     scope = order.context.rule_scope
+    rules = knowledge.contents.rules
     subjects = defaultdict(list)
     for fact in order.facts:
         if fact.property in rules.fact_paths:
@@ -76,6 +78,16 @@ class RuleContext:
         if index.replay_issue:
             self.issues.append(index.replay_issue)
         self.issues.extend(scope_issues(order))
+        if outdated_links(order):
+            self.issues.append(
+                issue(
+                    "SOURCE_REPLAY_MISMATCH",
+                    order.order_snapshot_id,
+                    "order-sources",
+                    [s.document_id for s in order.source_documents],
+                    "Re-import all original sources under the current linking policy.",
+                )
+            )
         if not self.rule_set:
             if knowledge.rule_revision_ids:
                 self.issues.append(
@@ -103,7 +115,7 @@ class RuleContext:
                 order_snapshot_id=order.order_snapshot_id,
                 scope=order.context.rule_scope,
                 as_of=order.context.rule_as_of,
-                facts=tuple(_rule_facts(index, knowledge, self.rule_set)),
+                facts=tuple(project_rule_facts(index, knowledge)),
                 assessments=tuple(assessments),
             )
 
@@ -139,6 +151,7 @@ class OrderConstraints:
             frozenset(a.function_id for a in order.root_demands if a.demand_state == "REQUIRED")
             | self.local.keys()
         )
+        self.pending_negatives = pending_negatives(order)
         self.excluded = {
             a.function_id for a in order.root_demands if a.demand_state == "NOT_REQUIRED"
         }
@@ -182,16 +195,23 @@ class OrderConstraints:
             visited.add(active)
             active = required
         issues.extend(result.issues)
-        for owner in sorted(required & self.excluded):
-            issues.append(
-                issue(
-                    "DEPENDENCY_CONFLICT",
-                    self.scope,
-                    owner,
-                    (owner,),
-                    "A required function is explicitly excluded.",
-                )
-            )
+        for owner in sorted(required & (self.pending_negatives.keys() | self.excluded)):
+            if owner in self.excluded:
+                evidence = {owner}
+                for demand in self.order.demand_evidence:
+                    if demand.function_id == owner:
+                        evidence.update(demand.evidence_ids)
+                message = "A required function is explicitly excluded."
+            else:
+                evidence = set(self.pending_negatives[owner])
+                message = "Resolve the negative claim against this active rule requirement."
+            for effect in result.effects:
+                if (
+                    isinstance(effect.action, (Demand, Dependency))
+                    and effect.action.function_id == owner
+                ):
+                    evidence.update((effect.rule_revision_id, *effect.evidence_ids))
+            issues.append(issue("DEPENDENCY_CONFLICT", self.scope, owner, evidence, message))
         edges = []
         for effect in result.effects:
             action = effect.action

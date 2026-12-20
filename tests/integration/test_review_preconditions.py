@@ -25,7 +25,7 @@ from tests.integration.test_review_service import choose
 from tests.review_cases import identity, start_order
 
 
-@pytest.mark.parametrize("case", ["connection", "absent", "other-row"])
+@pytest.mark.parametrize("case", ["connection", "absent", "other-row", "matching-row"])
 def test_review_cannot_override_current_direction(db, release, tmp_path, case):
     tables = tag_inputs("slate")
     owner, label, required = "F-LEVEL", "Shelf light", False
@@ -37,14 +37,16 @@ def test_review_cannot_override_current_direction(db, release, tmp_path, case):
         if case == "absent":
             tables["logic"][0]["B"] += "\nFUNCTION F-TAG ABSENT"
         else:
-            tables["logic"].append({"A": "Shelf light", "B": "FUNCTION F-TAG ABSENT"})
+            item = label if case == "matching-row" else "Shelf light"
+            tables["logic"].append({"A": item, "B": "FUNCTION F-TAG ABSENT"})
     tables["trim"] = [r for r in tables["trim"] if r["A"] != label]
     files = []
     append_order(tmp_path, "current", tables, files)
     (tmp_path / "manifest.json").write_text(json.dumps(dict(files=files)))
     order = load_native_order(tmp_path / "orders" / "current", release)
     root = next(a for a in order.root_demands if a.function_id == owner)
-    assert root.demand_state == "UNDETERMINED" and root.resolution != "CONFLICT"
+    assert root.demand_state == "UNDETERMINED"
+    assert (root.resolution == "CONFLICT") == (case == "other-row")
     repo, base = start_order(db, release, order)
     state = repo.state("DRAFT")
     cmd = ConfirmDemandCommand(
@@ -57,6 +59,21 @@ def test_review_cannot_override_current_direction(db, release, tmp_path, case):
         confirm_demand(cmd, repo)
     assert repo.state("DRAFT") == state
     assert len(repo.events("DRAFT")) == 2
+    if case == "other-row":
+        # A negative on another function's row cannot settle either owner.
+        assert {i.resolution_target for i in order.issues if i.code == "SOURCE_CONFLICT"} == {
+            "F-LEVEL",
+            "F-TAG",
+        }
+        for target in ("F-LEVEL", "F-TAG"):
+            for value in (False, True):
+                with pytest.raises(Conflict, match="DEMAND_CONFLICT"):
+                    confirm_demand(
+                        cmd.model_copy(update={"function_id": target, "required": value}), repo
+                    )
+        assert repo.state("DRAFT") == state
+        assert len(repo.events("DRAFT")) == 2
+        return
     # Confirming the same direction is still allowed.
     same = cmd.model_copy(update={"required": not required})
     child = confirm_demand(same, repo)

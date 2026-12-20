@@ -52,12 +52,87 @@ including the parent revision, reviewer and timestamp.
 | Supply manual verification | A named unknown behavior check on an exact revision and instance, digest of the original check, tested scope, evidence and PASS or FAIL. | A known failure, unknown type, missing input, unsupported structure, changed check or another configuration. |
 | Confirm gap | A mapped required function, resolved material requirements and an exhaustive family search witnessing a hard failure for each revision. | Incomplete search, outstanding source blockers anywhere in the order, unknown conditions, an eligible revision or residual demands. A confirmed gap is still unconfigured. |
 
+A confirmed connection mode affects only the assertions in that
+fact. Check dedicated CAN evidence separately. A Mica scalar marked
+`UNKNOWN` or `未知` cannot confirm a value. When correcting one
+statement in a multiline cell, use the exact assertion ID to cite
+any independent unchanged statement.
+
+For a frame correction, retain the original message ID. Check every
+native switch row covered by the fact. A correction that admits the
+ID resolves that row's width conflict. Reducing the width below the
+ID returns `INVALID_FACT` without advancing the generation. Missing
+signal fields and unrelated conflicts remain open. From v5 onward,
+make corrections one at a time. When the native fields are present,
+correct the frame or another disputed property first. An original
+width problem can stay open during another edit. An answer that
+introduces or confirms an invalid frame is rejected. Resolve all
+remaining issues before approval.
+
+A confirmed mechanism or current connection can settle its own missing
+field. An explicit hardwired answer can settle an unknown switch mode
+without signal data. Neither operation supplies a missing CAN message ID
+or a dedicated signal field. Only the original cell and assertions
+covered by the answer are eligible. Earlier input records and problem
+lists are immutable.
+
+Starting with v7, a whitespace-only Mechanism or Current connection
+on the extended sheet is an unfilled field. Preserve the literal
+spaces, tabs, assertion and cell in the source view. A correction
+settles the business field, including when prose gives the same
+value. It cannot settle another missing cell without citing it.
+
+From v6 onward, two conflicting cells can share an answer if each typed
+value matches its original cell. For example, resolve two different
+Network ID values once on
+`network`. Both cell references remain in the fact. If the mechanism
+or current connection is blank but a description supplies a value, the
+missing cell remains open until an explicit answer covers it.
+A value with a different interpretation keeps its own evidence.
+
 A current exclusion can contradict a positive answer even when it
 has insufficient coverage to exclude the function unaided. For Mica,
 a current connection on any mapped instance also prevents a negative
 answer. A signed exclusion and an explicit binding on the same device
 conflict whether that binding comes from a control clause or a pin
 column. Recheck both directions from the original claims on every edit.
+A conflicting function-level `ABSENT` or a negative claim opposed by
+an active dependency needs source repair. Follow the source link,
+correct the conflicting originals, upload and run again. A selection
+that would introduce a conflict can be rejected during preview.
+The parent revision remains unchanged.
+
+If a failure belongs to an alternative, the issue card says
+已拒绝的搜索分支. For example, choosing INK.2 could activate a lamp
+rule that conflicts with an absence claim. When search stops before
+WAX.1, the failure remains visible even though the order has no
+current tag choice. Use 确认适用范围 for an unresolved claim if the
+source supports your answer. This does not authorize approval.
+Recheck any search limit and all remaining issues before signing.
+
+A lamp may already be required when a rejected tag adds a further
+driver constraint. 该功能仍为必需项 means the demand survives even
+though that particular constraint is inactive. Check the recorded
+rule and the choices before changing the lamp. When an exclusion
+and a rule share an identifier, confirm the rule from its source
+row. The name F-LAMP in a signed exclusion can refer to the
+function even when no rule of that name was active. When a
+rule carries the ID of its own condition, trace the actual
+assertion as well. A row with a matching ID and no part in
+that condition must stay out of the issue links.
+
+Under 全单问题, an uncovered requirement marked 全单需求 is outside
+the open function's requirement list. Press Enter on 查看原始行 to
+inspect the original cell on the decision page. Return to the owning
+function for its local evidence. A missing assessment packet does
+not expand the current function's scope.
+
+On either review page, use 查看原始行 on a conflict to open a cited
+row in the decision. For example, two contradictory actions in a
+description can lead to one link with two character ranges. If
+they occur on separate rows, follow each link. A source assertion
+can identify a cell even when no individual clause is cited. Earlier
+decisions keep the evidence from their own uploads.
 
 The service separates acceptance from recomputation. The CLARIFY
 transaction records the material change and immediately prevents

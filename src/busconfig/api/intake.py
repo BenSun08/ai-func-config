@@ -20,10 +20,11 @@ from busconfig.domain.contracts import (
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.xlsx_parser import PARSER_VERSION
 from busconfig.orders import native
+from busconfig.orders.mica import has_reading_id, reading_id
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict, Missing, Mutation
-from busconfig.workflow.stages import inspect_documents
+from busconfig.workflow.stages import inspect_documents, replay_problem, retired_review
 
 router = APIRouter()
 _UNBOUND = KnowledgeSnapshot(
@@ -44,6 +45,9 @@ class Expected(DomainModel):
 
 class Upload(Expected):
     revisions: dict[PublicId, PublicId]
+    layout_profiles: dict[PublicId, PublicId] = Field(
+        default_factory=dict, exclude_if=lambda v: not v
+    )
     replace_all: bool = False
     order_revision: PublicId | None = None
     reason: Nonblank = "Register native documents"
@@ -111,6 +115,8 @@ def _documents(history, existing, command, parts):
         by_role.clear()
     if len(parts) != len(command.revisions) or set(command.revisions) != {p.role for p in parts}:
         raise ValueError
+    if not command.layout_profiles.keys() <= command.revisions.keys():
+        raise ValueError("A layout can only be declared for an incoming workbook")
     revisions = {v for k, v in command.revisions.items() if k not in _AUXILIARY}
     if (
         any(
@@ -127,7 +133,9 @@ def _documents(history, existing, command, parts):
             raise ValueError
         revision = command.revisions[part.role]
         byte_hash = part.byte_hash
-        layout = f"mica-{part.role}-v1"
+        layout = command.layout_profiles.get(part.role, f"mica-{part.role}-v1")
+        if not native.supported_layout(part.role, layout):
+            raise ValueError("Layout does not match the declared workbook role")
         source = SourceDocument(
             document_id=native.native_document_id(
                 part.role, revision, byte_hash, PARSER_VERSION, layout
@@ -164,6 +172,29 @@ def _documents(history, existing, command, parts):
 def _inventory(documents):
     # Labels alone are not a change of evidence. Compare the entire merged set.
     return {doc.role: doc.model_dump(exclude={"original_path"}) for doc in documents}
+
+
+def _changed_readings(repo, receipts, incoming):
+    """Disambiguate the whole role, including all dependent row and assertion IDs."""
+    replacements = {}
+    with repo.history() as history:
+        for receipt in receipts:
+            doc = receipt.document
+            if doc.role in incoming and history.changed_reading(receipt):
+                alternate = reading_id(doc, receipt.source_blocks)
+                replacements[doc.role] = doc.model_copy(update={"document_id": alternate})
+    return replacements
+
+
+def _same_files(previous, current):
+    # A generated reading ID must not turn an implicit retry into consent
+    # to discard answers. Parser or layout changes are distinct upgrades.
+    def files(documents):
+        return {d.role: d.model_dump(exclude={"document_id", "original_path"}) for d in documents}
+
+    return files(previous) == files(current) and any(
+        has_reading_id(d) for d in (*previous, *current)
+    )
 
 
 def _response(snapshot, affected):
@@ -232,8 +263,10 @@ def _store(runner, order, actor, key, command, parts):
     with preflight():
         if not documents:
             raise Conflict("DOCUMENTS_REQUIRED")
-        if parts and _inventory(existing.documents) == _inventory(documents.values()):
-            raise Conflict("UNCHANGED_INPUT")
+        full_upload = {p.role for p in parts} == set(documents)
+        review_upgrade = retired_review(existing)
+        if review_upgrade and not full_upload:
+            raise Conflict("WORKBOOK_READER_CHANGED")
         linked, receipts = inspect_documents(
             runner.store,
             tuple(documents.values()),
@@ -242,6 +275,44 @@ def _store(runner, order, actor, key, command, parts):
             incoming=incoming,
             rebind=not parts,
         )
+        if parts and not full_upload:
+            # Even at the current link version, retained roles may rely on
+            # different reviewed aliases. Check the entire old ledger.
+            inspect_documents(
+                runner.store, existing.documents, knowledge, snapshot=existing, rebind=True
+            )
+        if parts and (updates := _changed_readings(runner.repo, receipts, command.revisions)):
+            documents.update(updates)
+            linked, receipts = inspect_documents(
+                runner.store,
+                tuple(documents.values()),
+                knowledge,
+                snapshot=existing,
+                incoming=incoming,
+            )
+            with runner.repo.history() as history:
+                for receipt in receipts:
+                    if receipt.document.role in updates:
+                        history.check_alternate(receipt)
+        if parts and _inventory(existing.documents) == _inventory(documents.values()):
+            # An explicit complete re-import can upgrade the policy for the
+            # same bytes. Never erase reviews via relabeling or a partial retry.
+            unchanged = existing.context.get("link_policy") == linked.context.link_policy
+            if not full_upload or (
+                unchanged
+                and not review_upgrade
+                and (
+                    not command.replace_all
+                    or not replay_problem(existing, receipts, linked.context)
+                )
+            ):
+                raise Conflict("UNCHANGED_INPUT")
+        elif (
+            parts
+            and _same_files(existing.documents, documents.values())
+            and not (full_upload and command.replace_all)
+        ):
+            raise Conflict("UNCHANGED_INPUT")
         snapshot = input_snapshot(order, generation + 1, linked)
     for data in incoming.values():
         runner.store.put(data)

@@ -55,6 +55,10 @@ COMPONENTS = {
     "index": "local-lexical-v1",
     "language": "order-language-v1",
     "parser": "xlsx-values-v2",
+    "package": "xlsx-package-v25",
+    "link_policy": "order-link-v9",
+    "source_actions": "source-actions-v2",
+    "domain_evidence": "domain-evidence-v2",
     "planner": "bounded-selection-v1",
     "scoring": "typed-exact-v2",
     "validator": "whole-order-v1",
@@ -67,6 +71,10 @@ HERE = Path(__file__).resolve().parent
 def software(commit):
     sources = [
         DISPATCH,
+        ROOT / "evals/__init__.py",
+        ROOT / "evals/types.py",
+        ROOT / "synthetic/__init__.py",
+        ROOT / "synthetic/inputs.py",
         *sorted(HERE.glob("*.py")),
         *sorted((ROOT / "synthetic/renderers").glob("*.py")),
     ]
@@ -491,6 +499,7 @@ def protocol():
         freeze=SNAPSHOT,
         mandatory=_mandatory(),
         source={k: build[k] for k in ("runtime", "harness", "lock", "protocol")},
+        components=COMPONENTS,
         discovery=list(DISCOVERY),
         replay=["score", "fixed"],
         ablations=["normalization", "order_check", *FACTORS],

@@ -3,13 +3,25 @@
 from collections import defaultdict
 from dataclasses import dataclass
 
+from busconfig.domain.condition_overlap import MAX_SOURCE_PAIRS, compare_conditions
 from busconfig.domain.contracts import (
     DemandEvidence,
     FunctionAssessment,
     ResidualDemand,
     ValueState,
 )
-from busconfig.domain.order_sources import issue
+from busconfig.domain.order_sources import (
+    LABEL_FIELDS,
+    SIGNAL_PROPERTIES,
+    TERMINAL_PROPERTIES,
+    V4_OR_LATER,
+    V5_OR_LATER,
+    V6_OR_LATER,
+    V7_OR_LATER,
+    V8_OR_LATER,
+    V9_OR_LATER,
+    issue,
+)
 from busconfig.domain.serialization import canonical_json
 
 
@@ -42,12 +54,30 @@ def _behavior_conflicts(order, canonical, issues):
             actions[subject, _predicate_key(behavior.condition), behavior.output].append(
                 (clause, behavior)
             )
+    remaining = MAX_SOURCE_PAIRS
     for (subject, _, output), records in actions.items():
         values = {canonical_json(b.value) for _, b in records}
         delays = {b.delay_ms for _, b in records if b.delay_ms is not None}
-        resets = {_predicate_key(b.reset) for _, b in records if b.reset is not None}
+        # Preserve historical ledgers. For new orders the independent finite
+        # comparison checks explicit resets for all trigger spellings together.
+        resets = (
+            set()
+            if order.context.link_policy
+            else {_predicate_key(b.reset) for _, b in records if b.reset is not None}
+        )
         polarities = {b.polarity for _, b in records if b.polarity is not None}
         if max(len(values), len(delays), len(resets), len(polarities)) > 1:
+            if order.context.link_policy in V6_OR_LATER:
+                # A common predicate can have an empty truth set. Cited domains
+                # need the complete linked ledger to verify their ownership.
+                # Leave these and inconclusive cases to the whole-order check.
+                domain = order.context.behavior_domain
+                if not remaining or (domain and domain.evidence_ids):
+                    continue
+                remaining -= 1
+                trigger = records[0][1].condition
+                if compare_conditions(trigger, trigger, domain) != "EQUIVALENT":
+                    continue
             issues.append(
                 issue(
                     "SOURCE_CONFLICT",
@@ -144,6 +174,100 @@ def _assess(function, entries, instances, uncertain, conflicts, scope, complete,
     )
 
 
+def pending_negatives(order):
+    """Only negative claims can contribute evidence to an unresolved, undisputed root.
+
+    _assess promotes any positive to REQUIRED or CONFLICT. Silence has no
+    DemandEvidence. A reviewed answer also leaves this set. Do not promote
+    a partial schedule or ABSENT to a complete exclusion.
+    """
+    if not order.context or order.context.link_policy not in V7_OR_LATER:
+        return {}
+    pending = {
+        root.function_id
+        for root in order.root_demands
+        if root.demand_state == "UNDETERMINED" and root.resolution == "NEEDS_EVIDENCE"
+    }
+    return {
+        e.function_id: e.evidence_ids
+        for e in order.demand_evidence
+        if e.function_id in pending and e.evidence_ids
+    }
+
+
+def _uncatalogued_rows(order, native, canonical, functions, catalog, residual, issues):
+    """Keep one residual per source row with no catalog owner for its facts."""
+    if order.context.language_profile != "mica-v1":
+        return
+    owners = {}
+    for a in native:
+        if a.property not in (*LABEL_FIELDS, "Function ID"):
+            continue
+        subject = a.subject_id
+        function = functions.get(canonical.get(subject, subject))
+        if function in catalog:
+            continue
+        # Old snapshots used only the explicit Function ID. The current
+        # policy includes label-based owners and rows without an assignment.
+        if order.context.link_policy not in V4_OR_LATER and not (
+            a.property == "Function ID"
+            and a.value_state == ValueState.KNOWN
+            and function == a.value
+        ):
+            continue
+        if subject not in owners or a.property == "Function ID":
+            owners[subject] = a, function
+    if not owners:
+        return
+    # An incomplete component identity already has a blocking row question.
+    # If the demand itself names a catalog function, do not ask it twice.
+    incomplete = {i.resolution_target for i in issues if i.code == "IDENTITY_INCOMPLETE"}
+    pending = defaultdict(list)
+    explained = set()
+    anchors = {}
+    for clause in order.clauses:
+        key = clause.subject_id
+        if key not in owners or clause.statement_scope != "CURRENT_ORDER":
+            continue
+        owner, function = owners[key]
+        if owner.assertion_id in clause.assertion_ids:
+            anchors[key] = clause.clause_id
+        if clause.requirement_id or clause.kind == "DEMAND":
+            if (
+                not clause.function_id
+                or clause.function_id == function
+                or (not function and key in incomplete and clause.function_id in catalog)
+            ):
+                explained.add(key)
+        elif clause.projects_values and clause.kind == "FACT":
+            pending[key].append(clause)
+    for key, clauses in pending.items():
+        if key in explained:
+            continue
+        owner, function = owners[key]
+        # Anchor the question on the row's original label or ID, including
+        # a blank label. Preserve the individual facts as supporting evidence.
+        if key not in anchors:
+            raise ValueError("The native owner needs its original row and clause")
+        target = anchors[key]
+        refs = [target, owner.assertion_id, *owner.source_block_ids]
+        for clause in clauses:
+            refs.extend((clause.source_span.block_id, *clause.assertion_ids))
+        code = "CATALOG_UNKNOWN_REQUIREMENT" if function else "UNMAPPED_REQUIREMENT"
+        residual.append(ResidualDemand(clause_id=target, code=code, function_id=function))
+        issues.append(
+            issue(
+                code,
+                order.order_snapshot_id,
+                target,
+                refs,
+                f"Which reviewed function covers the current observations for {function}?"
+                if function
+                else "Which reviewed function covers these current observations?",
+            )
+        )
+
+
 def build_demands(
     order, registry, native, observations, canonical, instances, facts, issues, source_issues
 ):
@@ -152,6 +276,12 @@ def build_demands(
     available = {snapshot.snapshot_id for snapshot in order.context.baselines}
     baselines, residual = set(), []
     claims = defaultdict(list)
+    conflicts = defaultdict(set)
+    if order.context.link_policy in V9_OR_LATER:
+        for row in observations.values():
+            if len(row.owner_claims) > 1:
+                for owner in row.owner_claims:
+                    conflicts[owner].update(row.evidence)
     functions = {instance.instance_id: instance.function_id for instance in instances}
     for clause in order.clauses:
         subject = canonical.get(clause.subject_id, clause.subject_id)
@@ -173,6 +303,26 @@ def build_demands(
         if clause.disposition == "UNRESOLVED":
             code = "UNPARSED_REQUIREMENT"
         elif clause.requirement_id or clause.kind == "DEMAND":
+            # Preserve both sides of a disputed FUNCTION, whether the native
+            # owner comes from a reviewed label or a dedicated Function ID.
+            # Before v8 the extended layouts marked only the row itself.
+            row = observations.get(clause.subject_id)
+            if (
+                order.context.language_profile == "mica-v1"
+                and order.context.link_policy in V5_OR_LATER
+                and clause.function_id
+                and row
+                and (row.profile == "mica-logic-v1" or order.context.link_policy in V8_OR_LATER)
+                and row.function_id
+            ):
+                owners = (
+                    row.owner_claims
+                    if order.context.link_policy in V9_OR_LATER
+                    else {row.function_id}
+                )
+                if owners != {clause.function_id}:
+                    for disputed in owners | {clause.function_id}:
+                        conflicts[disputed].update((*row.evidence, *evidence))
             if function in catalog:
                 claims[function].append(DemandClaim(subject, evidence, bool(clause.requirement_id)))
                 continue
@@ -193,6 +343,7 @@ def build_demands(
                 function_id=function,
             )
         )
+    _uncatalogued_rows(order, native, canonical, functions, catalog, residual, issues)
     _behavior_conflicts(order, canonical, issues)
     _policy_claims(order, registry, native, observations, canonical, functions, facts, claims)
 
@@ -268,7 +419,6 @@ def build_demands(
         and i.resolution_target not in fact_ids
         and i.resolution_target in functions
     }
-    conflicts = defaultdict(set)
     for fact in facts:
         if fact.value_state != ValueState.CONFLICT:
             continue
@@ -278,17 +428,36 @@ def build_demands(
     connections = defaultdict(set)
     if order.context.language_profile == "mica-v1":
         # The Mica profile has no independent declaration of spare wiring.
-        # Keep active connections visible against signed exclusions.
+        # A signed row covers its device. An explicit ABSENT covers
+        # the function, including other instances with active wiring.
+        properties = {"Current connection", "binding"}
+        if order.context.link_policy:
+            properties.update({"connection_mode", *SIGNAL_PROPERTIES})
+        if order.context.link_policy in V6_OR_LATER:
+            properties.update({"call_interface", *TERMINAL_PROPERTIES})
         for fact in facts:
             owner = functions.get(fact.subject_id)
             if (
                 owner
-                and fact.property in {"Current connection", "binding"}
+                and (
+                    fact.property in properties
+                    or (
+                        order.context.link_policy in V7_OR_LATER
+                        and owner == "F-LAMP"
+                        and fact.property == "input"
+                    )
+                )
                 and fact.value_state in {ValueState.KNOWN, ValueState.CONFLICT}
             ):
                 connections[owner].update(fact.assertion_ids)
                 if any(
-                    c.subject == fact.subject_id and not c.required and c.policy_id
+                    not c.required
+                    and (
+                        c.policy_id
+                        and c.subject == fact.subject_id
+                        or not c.policy_id
+                        and order.context.link_policy in V7_OR_LATER
+                    )
                     for c in claims[owner]
                 ):
                     conflicts[owner].update(fact.assertion_ids)

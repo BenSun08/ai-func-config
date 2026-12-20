@@ -1,5 +1,6 @@
 """Bind blocking issues and search completion to the frozen Mica evidence."""
 
+from evals.runners.composition_evidence import inventory
 from evals.runners.records import _identifier, _indexed, equal, key, require
 
 _TABLE = {"MULTIPLE_CONFIGS_FOR_FUNCTION", "SUBMISSION_REVIEW_REQUIRED"}
@@ -164,6 +165,8 @@ def verify_disposition(receipt):
     )
     raw = _source_rejections(order)
     retrieval = _retrieval_rejections(receipt)
+    _, rejected = inventory(source)
+    compositions = _indexed([blocker(snapshot, *item) for item in rejected], "issue_id")
     search = plan["search"]
     timeout = _identifier("SEARCH_LIMIT_REACHED", snapshot, "selection", [])
     prior = {}
@@ -209,8 +212,18 @@ def verify_disposition(receipt):
             "Unaccounted original decision rows",
         )
         if layer is prep:
+            added = {ref: i for ref, i in issues.items() if ref not in prior}
             equal(
-                {ref: i for ref, i in issues.items() if ref not in prior},
+                {
+                    ref: i
+                    for ref, i in added.items()
+                    if i["code"] in {"UNSUPPORTED_COMPOSITION", "DEPENDENCY_CONFLICT"}
+                },
+                compositions,
+                "Unsubstantiated composition disposition",
+            )
+            equal(
+                {ref: i for ref, i in added.items() if ref not in compositions},
                 retrieval,
                 "Unsubstantiated retrieval disposition",
             )
@@ -230,7 +243,7 @@ def verify_disposition(receipt):
         prior = issues
     _applicability(plan, report)
     codes = {i["code"] for i in prep["issues"]}
-    blocked = bool(_STOP & codes)
+    blocked = bool(compositions or _STOP & codes)
     equal(
         prep["completeness"]["complete"],
         not (blocked or receipt["missing"]),

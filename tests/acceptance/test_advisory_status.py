@@ -83,7 +83,7 @@ def _counters(record, counts):
         item["provider_input"], item["provider_output"] = counts
 
 
-@pytest.mark.parametrize("status", ["ENDPOINT_REJECTED", "INVALID_ENVELOPE"])
+@pytest.mark.parametrize("status", ["ENDPOINT_REJECTED", "INVALID_ENVELOPE", "MODEL_UNAVAILABLE"])
 @pytest.mark.parametrize("counts", [(13, 2), (13, None), (None, 2), (None, 0)])
 def test_pre_reply_failure_cannot_report_provider_counts(monkeypatch, baseline, status, counts):
     record = _observe(monkeypatch, baseline, status)
@@ -139,10 +139,9 @@ def test_missing_or_zero_usage_is_retained_but_cannot_confirm(monkeypatch, basel
         _audit(monkeypatch, baseline, record)
 
 
-@pytest.mark.parametrize("status", ["MODEL_UNAVAILABLE", "MODEL_TIMEOUT"])
-def test_late_transport_failures_keep_usage_without_confirming(monkeypatch, baseline, status):
+def test_late_timeout_keeps_usage_without_confirming(monkeypatch, baseline):
     measured = _observe(monkeypatch, baseline, "INCOMPLETE_RESPONSE")
-    record = _observe(monkeypatch, baseline, status)
+    record = _observe(monkeypatch, baseline, "MODEL_TIMEOUT")
     totals = _audit(monkeypatch, baseline, record, measured)
     assert totals["confirmed"] == 1 and totals["unknown_usage"] == 0
     assert totals["provider_in_observed"] == 26 and totals["provider_out_observed"] == 4

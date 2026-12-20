@@ -99,8 +99,10 @@ def test_invalid_json_gets_one_schema_repair(bad):
     assert c.report()["schema_repairs"] == 1
     assert c.report()["transport_retries"] == 0
     c = client(bad, bad, GOOD)
-    with pytest.raises(ModelFailure, match="INVALID_SCHEMA"):
+    with pytest.raises(ModelFailure, match="INVALID_SCHEMA") as failure:
         run(c)
+    assert failure.value.public_code == "MODEL_SCHEMA_INVALID"
+    assert first.public_code == "MODEL_SCHEMA_INVALID"
     assert c.report()["calls"] == 2
 
 
@@ -224,6 +226,7 @@ def test_source_instruction_has_no_tool_authority(tmp_path):
     result = propose_order_interpretation([parsed], context, c)
     assert not result.approved and not result.requirements
     assert "INVALID_SCHEMA" in {i.code for i in result.issues}
+    assert "MODEL_SCHEMA_INVALID" in {i.public_code for i in result.issues}
     assert "Ignore limits" not in str(c.report())
     assert canonical_hash(parsed) == before
 
@@ -260,8 +263,10 @@ def test_hallucinated_evidence_id_rejected(level_packet):
     from busconfig.models.compare import compare_with_model
 
     c = semantic_client(cites=("O1", "D1", "D404"))
-    with pytest.raises(ModelFailure, match="INVALID_EVIDENCE_ID"):
+    with pytest.raises(ModelFailure, match="INVALID_EVIDENCE_ID") as failure:
         compare_with_model(level_packet, c)
+    assert failure.value.public_code == "MODEL_EVIDENCE_INVALID"
+    assert c.attempts[0].public_code == "MODEL_EVIDENCE_INVALID"
     assert c.attempts[0].status == "INVALID_EVIDENCE_ID"
 
 

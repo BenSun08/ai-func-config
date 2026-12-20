@@ -17,6 +17,58 @@ _DECLARATIONS = {
 _DISPUTES = {"AMBIGUOUS_JOIN", "SOURCE_CONFLICT", "LINK_SCOPE_LIMIT", "PARSE_INCOMPLETE"}
 
 
+def _unassigned(order, entities, owners, cells):
+    """Keep one question per row with projected facts but no catalog owner."""
+    if "link_policy" not in order["context"]:
+        return
+    by_subject = {}
+    for clause in order["clauses"]:
+        row = clause["subject_id"]
+        if clause["statement_scope"] == "CURRENT_ORDER" and owners[entities[row]] not in CATALOG:
+            by_subject.setdefault(row, []).append(clause)
+    pending = {}
+    for row, clauses in by_subject.items():
+        owner = owners[entities[row]]
+        if any(
+            (c["requirement_id"] or c["kind"] == "DEMAND") and c["function_id"] in (owner, None)
+            for c in clauses
+        ):
+            continue
+        facts = [
+            c
+            for c in clauses
+            if c["kind"] == "FACT"
+            and (
+                c["template_id"] in {"property-v1", "property-json-v1"}
+                or (c["template_id"] or "").startswith("mica.")
+            )
+        ]
+        if not facts:
+            continue
+        [label] = [
+            c
+            for c in clauses
+            if cells[c["source_span"]["block_id"]]["property"] in {"Item", "Device", "Component"}
+        ]
+        target = label["clause_id"]
+        refs = {target}
+        for item in [label, *facts]:
+            refs.update(item["assertion_ids"], [item["source_span"]["block_id"]])
+        code = "CATALOG_UNKNOWN_REQUIREMENT" if owner else "UNMAPPED_REQUIREMENT"
+        question = (
+            f"Which reviewed function covers the current observations for {owner}?"
+            if owner
+            else "Which reviewed function covers these current observations?"
+        )
+        pending[facts[0]["clause_id"]] = (
+            dict(clause_id=target, code=code, function_id=owner, requirement_id=None),
+            (code, target, sorted(refs), question),
+        )
+    for c in order["clauses"]:
+        if c["clause_id"] in pending:
+            yield pending[c["clause_id"]]
+
+
 def unparsed_question(clause):
     return f"Confirm the intended requirement or purpose of this clause: {clause['raw_text']}"
 
@@ -83,6 +135,9 @@ def _declarations(order, entities, cells, covered):
             fitment.append(residual)
         else:
             residuals.append(residual)
+    for residual, issue in _unassigned(order, entities, owners, cells):
+        residuals.append(residual)
+        issues.append(issue)
     equal(order.get("residual_demands", []), residuals + fitment, "Wrong native residual demands")
     return issues
 

@@ -39,6 +39,64 @@ ranges for larger authoring sessions. The importer reads all rows of the two
 normalized input sheets and ignores the display. A blank intersection in the
 display means no matching row in that range. The view does not perform review.
 
+## Visibility and deletion marks
+
+Keep `AttributeDefinitions`, `ConfigAttributes` and `Rules` visible.
+Check both the header and the populated rows. Hidden sheets, rows or
+columns, zero dimensions and strikethrough need review. This includes
+grouped columns, inherited styles, marked parts of a rich-text value
+and conditional formats that could strike out an authoring cell.
+Check the default column width too. At a zero default, every required
+column needs an explicit positive width. Supply finite, positive row
+heights and column widths for visible records. The compiler inspects standard
+and Office 2010 (x14) conditional formats. It does not run conditional
+expressions or infer the author's intention. Bold and color alone do
+not mean deletion. Use plain text for identifiers and review marks. Check that
+each character remains visible, including colored runs, tints and
+possible conditional backgrounds. Choose a simple solid background.
+A complex fill may require a new workbook. Use General or a decimal
+format with enough places to retain the actual value. Avoid scaling,
+rounding and formats that add labels, digits or currency symbols.
+Keep units in the declared unit field.
+
+Keep the header and all active input rows unmerged. For example, a
+merge of `Rules!N2:O2` can hide the review state from the person
+reviewing the workbook. Unmerge the range, confirm the two values
+individually and save a new revision. Merges outside the active
+table do not supply evidence. Check the whole effective date in
+`Rules!E2`, including any trailing text. Keep notes in a separate
+field. If the workbook, style or text tables disagree with their
+declared locations, use the template to re-enter the confirmed records
+and recheck the result against the original.
+
+Use literal header text. A formula or spreadsheet error in a header
+is invalid even if cached text matches. Keep rows in ascending order.
+Each cell must belong to its row and have one unambiguous value.
+Use plain text or a series of rich text runs, each with one text
+value. Pronunciation annotations are separate. For native Boolean
+cells, the profile accepts the stored values `0` and `1`.
+A shared string must decode to exactly its visible text. For example,
+some writers store an underscore escape such as `_x005F_`. If the
+reader removes any characters, including in such an escape, confirm
+the intended text at the source cell. The profile does not guess an
+escape convention. Unreferenced pool entries do not supply evidence.
+
+Invalid shared-string or style references, repeated rows or cells and
+conflicting cell values require correction in the source. For conditional formats, a target can be a
+range. The draft retains unaffected attribute rows and reports one
+target per affected row, sharing a diagnostic for identical targets.
+Resolve each reported issue and recompile to expose any other marks on
+the same rows.
+
+For `PARSE_INCOMPLETE`, use the document ID and target, such as
+`Rules!G2` or `ConfigAttributes!2:2`. Reconcile the original with the
+reviewer. Enter only the confirmed active content in a fresh visible
+copy, refresh its revision and digest and compile again. Keep the previous
+file. A hidden duplicate cannot make the visible row authoritative.
+A marked header or sheet affects the whole table. One unresolved rule
+blocks compilation of the rule set. The display and guide sheets carry
+no authority. Limits on package size and worksheet work still apply.
+
 ## Supported field conventions
 
 The v1 importer checks an exact, two-cell row in the configuration's effective
@@ -60,6 +118,15 @@ review outside this import profile.
 | STRING_ID, BEHAVIOR_REFERENCE | Nonblank text identifier or reference | EQ |
 | ORDERED_SEQUENCE | JSON array. Order and repetitions are significant. | SEQUENCE_EQUALS |
 | SET, BINDING_LIST | JSON array of distinct members. Bindings are objects preserving their named associations. | SET_EQUALS, SET_CONTAINS |
+
+For `configuration/bindings` declared as `BINDING_LIST`, the current
+Mica pins group specifies the comparison fields. Supply each endpoint
+as one object with non-placeholder string values for `controller`,
+`connector`, `pin` and `hardware_revision`. Use whole objects in
+`SET_EQUALS` and `SET_CONTAINS`. Missing or extra fields in this
+profile yield an unresolved check. A generic binding list without a
+field contract remains unresolved. Declaring a generic `SET` does not
+supply an endpoint schema.
 
 Definition roles are `REQUIRED_CONDITION`, `PREFERENCE` and `DISPLAY_ONLY`.
 The v1 applicability token is `always` and the missing policy is `UNKNOWN`.
@@ -95,10 +162,18 @@ def source(path, role, profile, parser):
 
 
 profile = load_layout_profile(Path("config/layouts/mica-function-library-v1.json"))
-library = parse_docx(source("tests/fixtures/anchors/knowledge/function-library.docx",
-                            profile.role, profile.profile_id, "docx-effective-v2"), profile)
-workbook = source("templates/configuration_attributes.xlsx", "attributes",
-                  "config-attributes-v1", "attributes-v1")
+library = parse_docx(
+    source(
+        "tests/fixtures/anchors/knowledge/function-library.docx",
+        profile.role,
+        profile.profile_id,
+        "docx-effective-v2",
+    ),
+    profile,
+)
+workbook = source(
+    "templates/configuration_attributes.xlsx", "attributes", "config-attributes-v1", "attributes-v1"
+)
 report = import_attributes(workbook, library)
 print(report.model_dump_json(indent=2))
 assert not report.blocked, report.issues
@@ -242,7 +317,8 @@ Use a fresh output directory for each invocation. The command writes a
 `draft.json` and an `issues.json` report and prints the draft ID. A completed
 draft compile returns 0 even with blockers. An explicit `--publish` request with
 blockers returns 2 and retains the draft and issue report. On a successful
-local release, the output also includes `snapshot.json` and `snapshot.sha256`.
+local release, the output also includes `snapshot.json`, `snapshot.sha256` and
+the compilation receipt `snapshot.id`.
 Invalid bundle metadata returns 2. Output write failures, including exceeding
 the inclusive 64 MiB serialized snapshot budget, return 3 and leave the output
 destination available for a retry.
@@ -258,9 +334,10 @@ candidate text, lifecycle, attributes and membership from the embedded records.
 It checks source references, rule owners, composition participants and known
 conflicts. Both disk reads and emitted snapshot files use the same size limit.
 Earlier v1 snapshots remain readable as historical compiled records. To use one
-in a new release, supply the reviewed membership and recompile its pinned inputs. Keep the original pinned
-input files for source replay. Reviewer authentication and durable publication
-belong to later tasks.
+in a new release, supply the reviewed membership and recompile its pinned inputs.
+Keep the original pinned input files for source replay. The CLI's `--publish`
+writes local files only. For an authenticated reviewer and a durable release
+receipt, use the [knowledge import and release API](api.md#native-knowledge-and-order-data).
 
 The compiler catches a catalog-wide prohibition that overlaps a demand with the
 same typed equality condition during any interval without a potential reviewed

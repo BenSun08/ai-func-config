@@ -395,6 +395,37 @@ released definition, subject, evidence, operands, comparator and result.
 The measurement covers the typed Mica comparisons in this frozen
 catalog. An unsupported comparator requires a new protocol.
 
+The acquisition component vector includes the workbook reader
+(`xlsx-values-v2`), package checks (`xlsx-package-v25`), row links
+(`order-link-v9`), joint actions (`source-actions-v2`) and reviewed
+domain evidence (`domain-evidence-v2`). Require these values for all
+arms. Derive the expected report identifier and version separately for
+each order. A simple case can still have a `whole-order-v1` report.
+
+Reconstruct row ownership from the original label, explicit statements
+and registered vocabulary. Preserve unassigned rows, scope, blank
+fields, incomplete declarations and opposing evidence. A missing
+identity cannot certify an exclusion. Reconcile an unexpected label
+with the original question and target even if the projection suggests
+a known function. Verify the votes and connector evidence for both
+owners of a disputed row. Test the two vocabulary interpretations
+against the same immutable source records.
+
+Verify the preparation of each requested joint behavior. Account
+for missing or ambiguous templates, repeated requests, conflicting
+scope, signed exclusions, pending negatives, required ownership,
+interface evidence, clauses and operating domain. Check the exact
+issue identity, message, target and citations. A valid refusal
+cannot create obligations. Retain an early participant conflict
+through the plan and report with zero visited nodes.
+
+When an active dependency conflicts with a negative claim, require
+the native demand evidence, rule revision and trigger. A signed
+exclusion also keeps its function reference. Check a rule-domain
+conflict separately against the remaining alternatives and their
+failed checks. Do not attach a losing branch's conflict to a
+feasible alternative.
+
 For this catalog, test even a singleton instance against its original
 label, reviewed identity and scope. Each signed fitment citation must
 include the fitted value and the signer on one row of the registered
@@ -619,7 +650,10 @@ or fills a fixed-pool hole. Record zero hits and truncated queries on the
 input trace even during replay.
 
 Pre-register the policy criteria, software and mandatory receipt before
-validation. Seal the protocol, development and validation manifest
+validation. Hash the native input loader and anchor types alongside
+their package entry points, the renderers, runners and staged capture
+script. Record the runtime source inventory, dependency lock
+and this protocol separately. Seal the protocol, development and validation manifest
 digests in `receipts.json`. Compare the registered source with both
 captures. Pin the complete policy decision separately before the
 first test. Verify the historical measurements against their receipt

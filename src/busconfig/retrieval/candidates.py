@@ -34,6 +34,7 @@ from busconfig.domain.contracts import (
     family_digest,
 )
 from busconfig.domain.immutable import FrozenMap
+from busconfig.domain.order_sources import V7_OR_LATER, V8_OR_LATER
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.knowledge.rule_contracts import effect_functions
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
@@ -619,14 +620,18 @@ def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
         unresolved = [c for c in row if c.clause_id in residuals and c.statement_scope is None]
         if not (current or unresolved):
             continue
-        owners = order.owners.get(row_id, set()) & set(catalog.knowledge.function_ids)
+        declared = order.owners.get(row_id, set())
+        owners = declared & set(catalog.knowledge.function_ids)
+        # Removing an unknown ID cannot resolve a disagreement over ownership.
+        if len(declared) > 1 and order.order.context.link_policy in V8_OR_LATER:
+            owners = set()
         if policy == "row":
             trigger = "CURRENT_ROW"
         elif any(c.clause_id in residuals for c in row):
             trigger = "RESIDUAL_DEMAND"
         elif competing[row_id]:
             trigger = "COMPETING_LINK"
-        elif not owners:
+        elif not owners or row_id in order.disputed_rows:
             trigger = "UNRESOLVED_MAPPING"
         else:
             continue
@@ -746,6 +751,24 @@ def _discover(index, catalog, policy, row_limit):
     excluded = {a.function_id for a in order.root_demands if a.demand_state == "NOT_REQUIRED"}
     required = {a.function_id for a in order.root_demands if a.demand_state == "REQUIRED"}
     observed = {owner for owners in index.owners.values() for owner in owners if len(owners) == 1}
+    if order.context and order.context.link_policy in V7_OR_LATER:
+        # A conflicting FUNCTION clause cannot erase the native device
+        # from preparation. Keep the row itself unresolved for scoring.
+        for row, owners in index.owners.items():
+            native = index.functions.get(index.subject(row))
+            if native in owners:
+                observed.add(native)
+    if index.disputed_rows:
+        # Prepare the conflicting catalog families without accepting any
+        # assignment or moving a requirement to a different function.
+        disputed_blocks = {
+            c.source_span.block_id for row in index.disputed_rows for c in index.rows[row]
+        }
+        observed.update(
+            i.resolution_target
+            for i in order.issues
+            if i.code == "SOURCE_CONFLICT" and not disputed_blocks.isdisjoint(i.evidence_ids)
+        )
     confirmed = ((required | observed) - excluded) & set(knowledge.function_ids)
     queries = tuple(_trace_rows(index, catalog, policy, row_limit)) if policy != "function" else ()
     scores = score_row_hits(queries)

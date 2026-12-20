@@ -177,9 +177,13 @@ def _verify_sheet(ws, spec, expected, report):
                 raise Conflict("WORKBOOK_LAYOUT")
 
 
+def workbook_mismatch(data: bytes) -> Conflict:
+    return Conflict(_diagnose_selection(data) or "WORKBOOK_MISMATCH")
+
+
 def reopen(data: bytes, expected: bytes, report: Report, matrices):
     if data != expected:
-        raise Conflict(_diagnose_selection(data) or "WORKBOOK_MISMATCH")
+        raise workbook_mismatch(data)
     book = load_workbook(BytesIO(data), data_only=False, keep_links=False)
     try:
         snapshot = report.snapshot

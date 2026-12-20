@@ -11,6 +11,7 @@ from busconfig.domain.contracts import (
 from busconfig.domain.order_sources import order_id
 from busconfig.domain.reviews import MISSING_MICA, DemandConflict, gap_supported
 from busconfig.domain.serialization import canonical_hash
+from busconfig.orders import mica_v2
 from busconfig.persistence.records import Conflict
 from busconfig.review.commands import ClarifyFactCommand, ConfirmDemandCommand
 from busconfig.validation.candidate import may_verify, valid_order_value
@@ -46,6 +47,8 @@ def _target(order, facts, reviews, fact_id):
     if not source or not source.assertion_ids or source.value_state == ValueState.NOT_APPLICABLE:
         return None
     key = source.property
+    if key in mica_v2.NATIVE_ONLY and mica_v2.extended_order(order):
+        return None
     if source.value_state == ValueState.MISSING and order.context.language_profile == "mica-v1":
         key = MISSING_MICA.get(key, key)
     identifier = order_id("FACT", order.order_snapshot_id, source.subject_id, key)
@@ -182,6 +185,8 @@ def apply_answer(cmd, proof, knowledge):
     )
     try:
         return resolve_links(base, order.registry), {item.function_id}
+    except mica_v2.InvalidReviewedFact:
+        raise Conflict("INVALID_FACT") from None
     except DemandConflict:
         raise Conflict("DEMAND_CONFLICT") from None
     except ValueError:

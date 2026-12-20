@@ -11,6 +11,7 @@ from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
 from busconfig.api.boundary import Problem, PublicId, read
+from busconfig.api.knowledge_issues import review_issue
 from busconfig.api.uploads import MAX_FILE, decode, preflight
 from busconfig.domain.contracts import ArchiveLimits, Digest, DomainModel, Nonblank
 from busconfig.domain.serialization import canonical_hash, canonical_json
@@ -94,6 +95,8 @@ def _import(runner, actor, key, parts):
     with preflight():
         compiled, sources = _compile(runner.store.root, files)
     draft = compiled.draft_snapshot
+    library = draft.contents.library
+    library_issues = {i.issue_id for i in library.issues} if library else set()
     try:
         compiled.validated_snapshot()
         eligible = True
@@ -113,10 +116,7 @@ def _import(runner, actor, key, parts):
             dict(function_id=c.function_id, config_revision_id=c.config_revision_id)
             for c in draft.config_revisions
         ],
-        issues=[
-            dict(code=i.code, severity=i.severity, evidence_ids=i.evidence_ids)
-            for i in compiled.issues
-        ],
+        issues=[review_issue(i, draft.contents.inputs, library_issues) for i in compiled.issues],
         releasable=eligible,
     )
     with tx.transaction(runner.repo.db) as c:

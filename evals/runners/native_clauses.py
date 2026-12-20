@@ -80,7 +80,7 @@ def _meaning(origin, text, projected, enabled):
     return {}, None
 
 
-def verify_clause(snapshot, clause, origin, refs, projected, *, enabled):
+def verify_clause(snapshot, clause, origin, refs, projected, *, enabled, blocked_basis):
     """Check every ledger field and derive the only request the cited line can supply."""
     text = clause["raw_text"]
     span = clause["source_span"]["text_span"]
@@ -89,7 +89,10 @@ def verify_clause(snapshot, clause, origin, refs, projected, *, enabled):
         text_span=dict(start=span["start"], end=span["end"]),
     )
     cid = _identifier("CLAUSE", snapshot, "order-language-v1", source)
-    meaning, request = _meaning(origin, text, projected, enabled)
+    if blocked_basis is not None:
+        meaning, request = dict(basis=blocked_basis), None
+    else:
+        meaning, request = _meaning(origin, text, projected, enabled)
     expected = dict(
         clause_id=cid,
         source_span=source,

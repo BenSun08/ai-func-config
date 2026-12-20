@@ -231,47 +231,6 @@ def cell_ledger(order, observed, addresses, version):
         )
 
 
-def _disabled_clause(clause, enabled, native_by_cell, blocks):
-    """In this release only the v1 Mica vocabulary is switched off."""
-    block = enabled["source_span"]["block_id"]
-    primary = native_by_cell.get(block)
-    scalar = {
-        "Reset on CLEAR",
-        "Mechanism",
-        "Switch model",
-        "Preferred lens",
-        "Socket",
-        "Current connection",
-    }
-    if (
-        primary
-        and primary["property"] in scalar
-        and enabled["disposition"] != "IRRELEVANT"
-        and blocks[block]["effective_status"] == "CURRENT"
-    ):
-        # These columns still carry their original field in the base grammar.
-        expected = ("FACT", "PARSED", "native-field-v1")
-    elif (enabled["template_id"] or "").startswith("mica."):
-        # A Mica-specific description or loom annotation has no base template.
-        expected = ("CONTEXT", "UNRESOLVED", None)
-    else:
-        # Historical, blank and ordinary controlled clauses are shared.
-        equal(clause, enabled, "Unrelated clause changed under normalization")
-        return
-    kind, state, template = expected
-    equal(
-        [
-            clause["kind"],
-            clause["disposition"],
-            clause["template_id"],
-            clause["requirement_id"],
-            clause["assertion_ids"],
-        ],
-        [kind, state, template, None, [primary["assertion_id"]] if primary else []],
-        "Unsubstantiated base interpretation",
-    )
-
-
 def _interpretation_issues(contents, raw):
     expected = {i["issue_id"]: i for receipt in raw for i in receipt["issues"]}
     actual = _indexed(contents["issues"], "issue_id")
@@ -321,8 +280,9 @@ def normalization(audit):
         "Wrong control cells",
     )
     original = _indexed([a for p in raw for a in p["assertions"]], "assertion_id")
-    native_by_cell = {a["source_block_ids"][0]: a for a in original.values()}
-    blocks = _indexed(order["source_blocks"], "block_id")
+    # parse_receipts reconstructs both complete ledgers from the primary
+    # cells. For example, an ordinary request following an unresolved
+    # condition may exist only with Mica interpretation disabled.
     for name, arm in arms.items():
         contents = arm["contents"]
         _interpretation_issues(contents, raw)
@@ -360,8 +320,6 @@ def normalization(audit):
         for cid, clause in clauses.items():
             for field in ("raw_text", "source_span", "statement_scope", "subject_id"):
                 equal(clause[field], wanted[cid][field], "Control changed a native span")
-            if name == "without":
-                _disabled_clause(clause, wanted[cid], native_by_cell, blocks)
             refs = clause["assertion_ids"]
             require(
                 len(set(refs)) == len(refs) and set(refs) <= assertions.keys(),
@@ -393,8 +351,8 @@ def normalization(audit):
                 ("assertions", assertions, "assertion_id"),
             ):
                 originals = _indexed(order[group], field)
-                for ref, item in indexed.items():
-                    equal(item, originals.get(ref), "Rewritten base evidence")
+                for ref in indexed.keys() & originals.keys():
+                    equal(indexed[ref], originals[ref], "Rewritten shared control evidence")
         equal(sorted(used), sorted(assertions), "Extra control assertions")
         equal(sorted(consumed), sorted(requirements), "Wrong control requirements")
 

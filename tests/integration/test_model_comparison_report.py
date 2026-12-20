@@ -346,6 +346,132 @@ def test_capture_rejects_inconsistent_measurements_even_after_rehash(tamper):
         validate_report(report, require_live=True)
 
 
+def _check_new_capture(report, *, invalid=False, no_live=False):
+    from evals.runners.model_results import code_hash, summarize, validate_capture, validate_report
+
+    report["manifest"].update(code_hash=code_hash(), records_hash=canonical_hash(report["records"]))
+    report["summary"] = summarize(report["records"])
+    if invalid:
+        with pytest.raises(ValueError, match="integrity"):
+            validate_capture(report)
+    else:
+        assert validate_capture(report) == report["summary"]
+    if invalid or no_live:
+        with pytest.raises(ValueError, match="integrity"):
+            validate_report(report, require_live=True)
+    else:
+        assert validate_report(report, require_live=True) == report["summary"]
+
+
+@pytest.mark.parametrize("status", ["INVALID_ENVELOPE", "ENDPOINT_REJECTED", "MODEL_UNAVAILABLE"])
+@pytest.mark.parametrize("retained", ["both", "input", "zero", "none"])
+def test_invalid_transport_cannot_supply_live_measurements(status, retained):
+    from evals.runners.model_results import read_report
+
+    report = read_report(PROJECT / "evals/reports/m2")
+    for row in report["records"]:
+        if row["mode"] != "http" or row["stage"] != "link":
+            continue
+        tel = row["telemetry"]
+        (event,) = tel["attempts"]
+        row["error"] = event["status"] = status
+        if retained in {"none", "zero"}:
+            event["provider_input"] = tel["provider_input"] = None
+        if retained != "both":
+            event["provider_output"] = tel["provider_output"] = 0 if retained == "zero" else None
+    # A capture of failed calls is admissible, but cannot establish live coverage.
+    _check_new_capture(report, invalid=retained != "none", no_live=True)
+
+
+@pytest.mark.parametrize(
+    "status, offset_ms, invalid",
+    [
+        ("VALID_PROPOSAL", -0.001, False),
+        ("VALID_PROPOSAL", 0, False),  # rounding to the nearest microsecond
+        ("VALID_PROPOSAL", 0.001, True),
+        ("VALID_PROPOSAL", 1000, True),
+        ("INVALID_CANDIDATE_ID", 1000, True),
+        ("INVALID_SCHEMA", 1000, True),
+        ("MODEL_TIMEOUT", 1, False),
+        ("MODEL_TIMEOUT", -1, True),
+        ("INCOMPLETE_RESPONSE", -1, False),
+    ],
+)
+def test_capture_enforces_client_deadline_even_if_wall_time_fits(status, offset_ms, invalid):
+    from evals.runners.model_results import read_report
+
+    report = read_report(PROJECT / "evals/reports/m2")
+    arms = {r["mode"]: r for r in report["records"] if r["case"] == "E01"}
+    row = arms["http"]
+    tel = row["telemetry"]
+    (event,) = tel["attempts"]
+    event["status"] = status
+    ms = tel["settings"]["model_timeout_seconds"] * 1000 + offset_ms
+    event["elapsed_ms"] = tel["elapsed_ms"] = ms
+    row["wall_ms"] = row["baseline_ms"] + ms + 1
+    if status == "VALID_PROPOSAL":
+        row.update(
+            validity="VALID",
+            error=None,
+            suggestion=arms["fake"]["suggestion"],
+            proposal_hash=arms["fake"]["proposal_hash"],
+        )
+    else:
+        row["error"] = status
+    _check_new_capture(report, invalid=invalid)
+
+
+def test_measured_without_dispatch_requires_a_real_deadline():
+    from copy import deepcopy
+
+    from evals.runners.model_results import _telemetry, read_report
+
+    report = read_report(PROJECT / "evals/reports/m2")
+    row = next(r for r in report["records"] if r["mode"] == "http" and r["case"] == "E01")
+    tel = row["telemetry"]
+    (event,) = tel["attempts"]
+    contract = dict(
+        name=event["contract"], prompt_hash=event["prompt_hash"], schema_hash=event["schema_hash"]
+    )
+    ms = tel["settings"]["model_timeout_seconds"] * 1000.0
+    row.update(
+        validity="BLOCKED",
+        error="MODEL_TIMEOUT",
+        proposal_hash=None,
+        suggestion=None,
+        wall_ms=row["baseline_ms"] + ms,
+    )
+    event.update(
+        elapsed_ms=ms, status="MODEL_TIMEOUT", sent=False, provider_input=None, provider_output=None
+    )
+    tel.update(
+        elapsed_ms=ms,
+        calls=0,
+        blocked=1,
+        peak_input=0,
+        peak_request=0,
+        input_tokens=0,
+        charged_tokens=0,
+        provider_input=0,
+        provider_output=0,
+    )
+    _telemetry(row, contract, set())
+    for change in [
+        {"elapsed_ms": ms - 1},
+        {"provider_input": 0},
+        {"provider_output": 1},
+        {"local_input": 8192},
+        {"status": "MODEL_UNAVAILABLE"},
+        {"rendered_hash": None},
+    ]:
+        bad = deepcopy(row)
+        bad["telemetry"]["attempts"][0].update(change)
+        bad["telemetry"]["elapsed_ms"] = change.get("elapsed_ms", ms)
+        bad["error"] = change.get("status", "MODEL_TIMEOUT")
+        with pytest.raises(ValueError, match="integrity"):
+            _telemetry(bad, contract, set())
+
+
 def test_real_client_retry_and_repair_trace_is_admissible(recorded, suite, monkeypatch):
     from copy import deepcopy
 

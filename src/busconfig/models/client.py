@@ -12,6 +12,7 @@ from uuid import uuid4
 import httpx
 
 from busconfig.domain.contracts import DomainModel, ModelRequest, ModelResponse
+from busconfig.domain.diagnostics import public_issue_code
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.models import endpoint
 from busconfig.models.endpoint import Endpoint, ModelFailure, Reply
@@ -49,6 +50,10 @@ class Attempt:
     provider_output: int | None
     status: str
     elapsed_ms: float
+
+    @property
+    def public_code(self) -> str:
+        return public_issue_code(self.status)
 
 
 def _messages(contract: Contract, request: ModelRequest, repair: bool):
@@ -154,7 +159,7 @@ class ModelClient:
                     else:
                         raise ModelFailure(exc.code, request.request_id) from None
 
-    def _budget(self, tokens: int):
+    def _check_budget(self, tokens: int):
         s = self.settings
         size = tokens + s.model_output_reserve
         if tokens > s.model_input_limit or size > s.model_context_window:
@@ -164,9 +169,6 @@ class ModelClient:
             or self._charged + size > s.model_order_token_limit
         ):
             raise ModelFailure("ORDER_BUDGET_EXHAUSTED")
-        # Charge every dispatched request at the full reservation even on timeout.
-        self._calls += 1
-        self._charged += size
 
     def _scripted(self, request):
         if self._fake is None:
@@ -185,7 +187,15 @@ class ModelClient:
         model = self._endpoint
         settings = request.execution_settings
         sent = False
-        count = rendered = None
+        count = rendered = finished = None
+
+        def dispatched():
+            nonlocal sent
+            # One handoff consumes the entire reservation, even on transport failure.
+            sent = True
+            self._calls += 1
+            self._charged += count + self.settings.model_output_reserve
+
         reply = Reply("")
         status = "MODEL_DISABLED"
         try:
@@ -197,21 +207,25 @@ class ModelClient:
                     count, rendered = model.measure(connection, end, messages)
                 else:
                     count, rendered = len(canonical_json(messages)), canonical_hash(messages)
-                self._budget(count)
-                sent = True
-                reply = (
-                    model.infer(
-                        connection, end, messages, request.model_dump(mode="json")["allowed_schema"]
-                    )
-                    if model
-                    else self._scripted(request)
-                )
-            if time.monotonic() > end:
+                self._check_budget(count)
+                if model:
+                    schema = request.model_dump(mode="json")["allowed_schema"]
+                    received = model.infer(connection, end, messages, schema, dispatched=dispatched)
+                else:
+                    dispatched()
+                    received = self._scripted(request)
+            # Require a clean transport exit. A failed close still consumes the
+            # dispatched reservation, but there is no accepted reply or usage.
+            reply = received
+            finished = time.monotonic()
+            if finished >= end:
                 raise ModelFailure("MODEL_TIMEOUT")
             if reply.provider_input is not None and reply.provider_input != count:
                 raise ModelFailure("TOKEN_COUNT_MISMATCH")
             if reply.status:
                 raise ModelFailure(reply.status)
+            # Successful envelopes continue on the same clock through decoding.
+            finished = None
             try:
                 value = contract.output.model_validate_json(reply.content)
                 response = ModelResponse(
@@ -221,7 +235,13 @@ class ModelClient:
                     content=value.model_dump(mode="json"),
                 )
             except (ValueError, TypeError, OverflowError, RecursionError):
+                finished = time.monotonic()
+                if finished >= end:
+                    raise ModelFailure("MODEL_TIMEOUT") from None
                 raise ModelFailure("INVALID_SCHEMA") from None
+            finished = time.monotonic()
+            if finished >= end:
+                raise ModelFailure("MODEL_TIMEOUT")
             status = "VALID_SCHEMA"
             return response
         except ModelFailure as exc:
@@ -237,6 +257,8 @@ class ModelClient:
             status = "INVALID_ENVELOPE"
             raise ModelFailure(status) from None
         finally:
+            if finished is None:
+                finished = time.monotonic()
             self._attempts.append(
                 Attempt(
                     request_id=request.request_id,
@@ -255,7 +277,7 @@ class ModelClient:
                     provider_input=reply.provider_input,
                     provider_output=reply.provider_output,
                     status=status,
-                    elapsed_ms=round((time.monotonic() - start) * 1000, 3),
+                    elapsed_ms=round((finished - start) * 1000, 3),
                 )
             )
 

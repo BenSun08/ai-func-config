@@ -49,6 +49,31 @@ deliberately refuses both Boolean values after parsing, exercising the one
 repair path. These negative controls do not measure natural error frequency.
 Use Ctrl-C in the server terminal to stop. Verify the log reports cleanup.
 
+## Verify a real worker checkpoint
+
+After the endpoint probe above, leave the server running. In the test
+terminal set `BUSCONFIG_TEST_DATABASE_URL` for the
+[marked disposable database](database.md)
+and the same three model variables. From a development checkout run
+
+```sh
+uv run --frozen python -m scripts.check_worker_advice
+```
+
+This installs the synthetic release in an isolated test schema, uses
+the `complete` order and invokes the optional comparison once. A new
+CLI worker process continues PLAN and VALIDATE with inference disabled.
+It reads the three committed checkpoints and compares the decision
+and report bytes with a deterministic run using the same revision ID.
+The command removes the scratch objects and schema when finished.
+Inspect the verdict, provider counts and time in the one-line output.
+A run that stops at preflight fails this check with `NO_INFERENCE_DISPATCH`
+if its trace shows no call. A sent request can fail or receive an
+invalid recommendation. Confirm actual provider usage separately before
+claiming a completed inference.
+A successful recovery check alone establishes no semantic gain.
+The hash includes attempt IDs and timing, so it changes on a fresh run.
+
 ## Budget and failure semantics
 
 The launcher uses `127.0.0.1:18193`, one slot, three CPU threads, no GPU
@@ -77,6 +102,22 @@ Provider usage absent for any dispatched attempt makes that provider total
 unknown. Disabled mode has zero inference calls and zero usage. The fake
 client measures serialized message bytes for reproducible boundary tests.
 Those units do not estimate Qwen tokens.
+
+Count a call when the serialized inference request passes the final
+deadline check and is handed to the HTTP client. This does not prove
+the server received or completed it. If the deadline expires after
+tokenization but before handoff, retain the local size and prompt hash
+on the unsent attempt. That attempt consumes no calls or reservation.
+Discard proposals when decoding or constructing the response finishes
+at or after the deadline, even with valid content. Keep known counts
+from an accepted envelope, including one that reports truncation.
+A refusal, tool request, invalid identity or malformed usage invalidates
+the envelope. Treat both counts as unknown in that case. Accept the
+response only after the HTTP connection closes cleanly. A close
+failure leaves both counts unknown even when a retry succeeds. The
+original dispatch still consumes its reservation. When truncation or
+a count mismatch ends an attempt, record the timestamp used to check
+its deadline.
 
 A process-wide lock serializes attempts. Each attempt has a 120 s default
 deadline including preflight. Transport retry backoff is 50 ms then 100 ms.
@@ -156,6 +197,10 @@ the full obligations. Test this with the scripted client. Provider usage
 stays unknown when the service does not report it. Unsent attempts and
 scripted requests have no provider counters. Baseline and serial attempts
 must fit inside wall time, allowing for per-interval rounding.
+The capture reader also checks the client deadline on decoded responses.
+It allows half a microsecond for rounding. Invalid envelopes and failed
+connections cannot supply provider counts or satisfy live evidence
+requirements. A timeout with known counts must cover the client deadline.
 
 The M2 validator also checks each dispatch against the remaining order
 budget, the stage's terminal statuses and any preflight errors. For these

@@ -121,4 +121,4 @@ def verify_links(order, cells, entities):
         if status == "UNCERTAIN":
             for row in (left, right):
                 ambiguous[entities[row]].update(evidence, [ref])
-    return by_row, layouts, ambiguous
+    return by_row, layouts, ambiguous, origins

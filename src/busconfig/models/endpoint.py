@@ -4,10 +4,12 @@ import hashlib
 import json
 import re
 import time
+from contextlib import closing
 from dataclasses import dataclass
 
 import httpx
 
+from busconfig.domain.diagnostics import public_issue_code
 from busconfig.domain.serialization import canonical_hash, reject_duplicate_json_keys
 from busconfig.settings import Settings
 
@@ -26,6 +28,10 @@ class ModelFailure(ValueError):
         self.code = code
         self.request_id = request_id
         super().__init__(code)
+
+    @property
+    def public_code(self) -> str:
+        return public_issue_code(self.code)
 
 
 @dataclass(frozen=True)
@@ -64,10 +70,15 @@ class Endpoint:
             headers={"Accept-Encoding": "identity"},
         )
 
-    def _json(self, connection, end, path, body=None):
+    def _json(self, connection, end, path, body=None, *, dispatched=None):
         method = "GET" if body is None else "POST"
         try:
-            with connection.stream(method, path, json=body, timeout=_remaining(end)) as response:
+            request = connection.build_request(method, path, json=body)
+            # Serialization and tokenizer preflight share the attempt deadline.
+            request.extensions["timeout"] = httpx.Timeout(_remaining(end)).as_dict()
+            if dispatched is not None:
+                dispatched()
+            with closing(connection.send(request, stream=True)) as response:
                 if response.status_code in {408, 429, 500, 502, 503, 504}:
                     raise ModelFailure("MODEL_UNAVAILABLE")
                 if response.status_code != 200:
@@ -128,7 +139,7 @@ class Endpoint:
             raise ModelFailure("TOKENIZER_UNAVAILABLE")
         return len(tokens), canonical_hash(prompt)
 
-    def infer(self, connection, end, messages, schema):
+    def infer(self, connection, end, messages, schema, *, dispatched):
         payload = {
             "model": SERVED,
             "messages": messages,
@@ -139,7 +150,7 @@ class Endpoint:
                 "json_schema": {"name": "data", "strict": True, "schema": schema},
             },
         }
-        data = self._json(connection, end, "/v1/chat/completions", payload)
+        data = self._json(connection, end, "/v1/chat/completions", payload, dispatched=dispatched)
         choices = data.get("choices")
         if (
             data.get("model") != SERVED

@@ -15,6 +15,7 @@ class _Support:
     policies: set[str] = field(default_factory=set)
     excluded: set[str] = field(default_factory=set)
     disputed: bool = False
+    explicit_absence: bool = False
 
 
 def _fitment(order, rows, cells, layouts, entities, owners, support):
@@ -98,11 +99,37 @@ def _interpretation_complete(order):
     return not expected
 
 
-def verify_demands(order, cells, entities, rows, layouts, ambiguous):
+_CONNECTION_FIELDS = {
+    "connection_mode",
+    "network",
+    "frame_format",
+    "signal",
+    "decoding",
+    "communication_id",
+    "call_interface",
+    "controller",
+    "connector",
+    "pin",
+    "hardware_revision",
+    "port_role",
+    "direction",
+    "bindings",
+}
+
+
+def _connection(fact, owner, linked):
+    field = fact["property"]
+    if field in {"Current connection", "binding"}:
+        return True
+    return linked and (field in _CONNECTION_FIELDS or owner == "F-LAMP" and field == "input")
+
+
+def verify_demands(order, cells, entities, rows, layouts, ambiguous, origins):
     """Bind the complete proof before its references can expand any candidate packet."""
     owners = {i["instance_id"]: i["function_id"] for i in order["instances"]}
     support = defaultdict(_Support)
     covered_rows = _fitment(order, rows, cells, layouts, entities, owners, support)
+    linked = "link_policy" in order["context"]
     for clause in order["clauses"]:
         if (
             clause["statement_scope"] != "CURRENT_ORDER"
@@ -112,13 +139,19 @@ def verify_demands(order, cells, entities, rows, layouts, ambiguous):
             continue
         device = entities[clause["subject_id"]]
         owner = clause["function_id"] or owners[device]
+        refs = {clause["clause_id"], clause["source_span"]["block_id"], *clause["assertion_ids"]}
+        _, _, _, native, origin_refs = origins[clause["subject_id"]]
+        if linked and clause["function_id"] and native and native != owner:
+            for disputed in (native, owner):
+                support[disputed].disputed = True
+                support[disputed].refs.update(refs, origin_refs)
         if owner not in CATALOG:
             continue
         basis = support[owner]
         basis.votes.add(bool(clause["requirement_id"]))
-        basis.refs.update(
-            [clause["clause_id"], clause["source_span"]["block_id"], *clause["assertion_ids"]]
-        )
+        basis.refs.update(refs)
+        if not clause["requirement_id"]:
+            basis.explicit_absence = True
 
     uncertain = set(ambiguous)
     for fact in order["facts"]:
@@ -128,8 +161,8 @@ def verify_demands(order, cells, entities, rows, layouts, ambiguous):
         if disputed:
             uncertain.add(device)
         wiring = (
-            device in basis.excluded
-            and fact["property"] in {"Current connection", "binding"}
+            (device in basis.excluded or linked and basis.explicit_absence)
+            and _connection(fact, owners[device], linked)
             and fact["value_state"] in {"KNOWN", "CONFLICT"}
         )
         if wiring or disputed and fact["property"] in {"Fitted", "Signed by", "Function ID"}:

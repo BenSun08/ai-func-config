@@ -10,8 +10,10 @@ from starlette.staticfiles import StaticFiles
 
 from busconfig.api import intake, knowledge, orders, runs, views
 from busconfig.api.boundary import FunctionSegment, Problem, PublicId, function_segment
+from busconfig.domain.diagnostics import public_issue_code
 from busconfig.persistence.artifacts import load_artifacts
 from busconfig.persistence.records import Conflict
+from busconfig.review.branch_history import rejected_dependencies
 from busconfig.ui import presentation as p
 
 _ROOT = Path(__file__).parent
@@ -24,6 +26,7 @@ _TEMPLATES = Environment(
 )
 _TEMPLATES.filters.update(
     name=p.label,
+    public_code=public_issue_code,
     guidance=p.guidance,
     short=p.short,
     show=p.display,
@@ -194,6 +197,9 @@ def decision_page(request: Request, rid: PublicId):
         order=order,
         decision=decision,
         inventory=p.inventory(decision),
+        rejected=rejected_dependencies(artifacts.evidence),
+        docs={doc.document_id: doc for doc in decision["documents"]},
+        source_links=p.issue_sources(decision["residual_evidence"]),
         links=artifacts.evidence.plan.coverage_claims,
     )
 
@@ -209,5 +215,7 @@ def function_page(request: Request, rid: PublicId, fid: FunctionSegment):
         order=order,
         decision=decision,
         detail=detail,
+        rejected=rejected_dependencies(artifacts.evidence),
+        source_links=p.issue_sources(decision["residual_evidence"]),
         **p.comparison(detail),
     )

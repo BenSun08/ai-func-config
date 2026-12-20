@@ -274,8 +274,8 @@ Do not repeat completed tasks or treat a prior summary as test output.
 | Path | Application | Model | Use |
 |---|---|---|---|
 | A — Local baseline | Laptop Python environment | None / fake client | M0, M1, most tests |
-| B — Local application with remote inference | Laptop Python + local PostgreSQL | Private Linux model server | M2 and personal review |
-| C — Server application | Linux containers + persistent PostgreSQL/files | Separate private endpoint | M3/M4 shared deployment |
+| B — Optional inference on loopback | Laptop Python + local PostgreSQL | Pinned llama.cpp CPU service | M2 comparison and private experiments |
+| C — Isolated deployment | Linux containers + persistent PostgreSQL/files | Disabled | M4 startup and recovery rehearsal |
 
 Record actual OS/version, CPU architecture, RAM, free disk, Python, Git, uv, Docker/Compose, and any GPU/driver in `docs/environment.md`. Do not assume an Intel Mac supports a chosen GPU-serving stack. If the laptop cannot run supported Docker/Python versions, use a Linux development VM/server and keep the same repository and commands there. Windows users can run the Bash deployment examples under WSL2; native PowerShell needs its own quoting and path adaptations.
 
@@ -355,7 +355,9 @@ Register `[project.scripts] busconfig = "busconfig.cli:main"` in T01; implement 
 | T01.1 | `uv run busconfig doctor` | Reports versions, configured mode, writable paths; redacts credentials |
 | T02.3 | `uv run python -m synthetic.renderers.fixtures --suite anchors --output runtime/anchors` | Fictional XLSX/DOCX plus input manifest; no gold files |
 | T05.3 | `uv run busconfig knowledge compile --input runtime/anchors/knowledge --output runtime/knowledge` | Draft knowledge snapshot and publication-blocker report |
-| T09.3 | `uv run busconfig run --order runtime/anchors/orders/E01 --knowledge runtime/knowledge --model disabled --output runtime/runs/E01` | Draft decision JSON, independent validation JSON, readable Markdown |
+| T09.3 | `uv run python -m synthetic.renderers.demo --output runtime/demo` | Native orders and extended reviewed knowledge inputs |
+| T09.3 | `uv run busconfig knowledge compile --input runtime/demo/knowledge --output runtime/demo-release --publish` | Validated local snapshot, checksum and compilation receipt |
+| T09.3 | `uv run busconfig run --order runtime/anchors/orders/E01 --knowledge runtime/demo-release --model disabled --output runtime/runs/E01` | Draft decision JSON, independent validation JSON, readable Markdown |
 | T11.1 | `uv run busconfig db migrate` | Applies unapplied checksummed SQL migrations once |
 | T13.1 | `uv run busconfig worker` | Polls durable jobs with leases and bounded concurrency |
 | T13.2 | `uv run uvicorn busconfig.api.app:app --factory --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --ws none` | API/UI reachable on loopback |
@@ -363,12 +365,11 @@ Register `[project.scripts] busconfig = "busconfig.cli:main"` in T01; implement 
 | T16.2 | `uv run busconfig backup --output runtime/backups/demo` | Consistent DB/file backup and verified manifest |
 | T16.2 | `uv run busconfig restore --input runtime/backups/demo --target-env .env.restore.local` | Restores only to a verified empty, isolated target |
 
-Use separate output directories for the T05 draft and T09 exercise. For T09
-generate the extended release inputs with
-`uv run python -m synthetic.renderers.demo --output runtime/demo` and run
-`uv run busconfig knowledge compile --input runtime/demo/knowledge --output runtime/knowledge --publish`
-in a fresh destination. This is a local compilation receipt. The smaller T05
-draft lacks several reviewed conditions. See [the M1 guide](m1-demo.md).
+The T05 draft lacks several reviewed conditions and cannot serve as a T09
+release. Run the T09 commands in order after rendering the T02 anchors.
+For a repeat run, choose new output paths for compilation, demo rendering
+and the draft, and update the matching input paths. The [M1 guide](m1-demo.md)
+uses the identical E01 order from the demo bundle.
 
 Use exit codes consistently: `0` for a successfully completed operation, `2` for invalid input/settings, `3` for an operational failure. A successfully generated unresolved draft returns `0` and carries its unresolved state in the output. The evaluation runner returns nonzero for gate failure. Do not confuse business abstention with process failure.
 
@@ -391,6 +392,11 @@ All paths below are relative to the future repository root. “Common” means E
 - [x] **T01.1 — Establish the reproducible shell and package.** Follow §5, copy both documents into `docs/`, create the small `AGENTS.md`, and add `doctor`. Test `test_doctor_redacts_credentials`: a configured secret never appears in output; missing optional model settings do not prevent disabled mode. Run `uv run busconfig doctor` and the package-import check. Deliver the locked environment and machine inventory.
 - [x] **T01.2 — Freeze selection and value semantics.** Add `test_duplicate_function_rows_are_rejected`, `test_instances_do_not_change_selection_key`, and `test_false_zero_missing_are_distinct`. Input rows `(F,C1),(F,C2)` and repeated `(F,C1)` both raise `MULTIPLE_CONFIGS_FOR_FUNCTION` before conversion to a map. Arrays are rejected where a scalar ID is required; a draft may have no selected row. Deliver typed contracts and invariant checks.
 - [x] **T01.3 — Freeze identity and canonical serialization.** Add `test_revision_hash_is_order_independent`, `test_source_id_collision_is_rejected`, and `test_report_does_not_mutate_payload_hash`. Canonical key ordering gives the same hash; a changed fact changes it; validation reports are separate objects. Define stable IDs, source locators, value states, issues, and typed results from §20.2. Deliver `docs/contracts.md` with serialized examples and a schema version.
+
+For M0-01, replace a nested zero with a nonzero decimal that rounds
+to zero. Verify the old hash cannot authorize this input. Reject
+implicit number conversions in Python. Recheck the original digest
+for supported values and run `tests/unit/test_identity_contracts.py`.
 
 **Verification:** `uv run pytest tests/unit/test_selection_contracts.py tests/unit/test_settings.py -q`; `uv run ruff check .`. Expected: all named assertions pass; no list-valued selected field exists. **Evidence:** environment inventory, contract examples, actual test log, scoped commit.
 
@@ -419,6 +425,60 @@ Include the E01/E04 variants from §2.1. Record the expected evidence relationsh
 - [x] **T02.2 — Separate answers from application input.** `test_gold_is_not_application_input` rejects gold paths/answer labels in runtime bundles and runtime imports of `evals`; `test_near_duplicates_share_split` keeps variants of one world family together. Keep evaluation answers outside model context and later application images. Deliver split manifest and input-only fixture manifest.
 - [x] **T02.3 — Render representative native files.** Implement the fixture command from §5.5. Produce pin, logic, switch, attributes, experience XLSX files and a structured function-library DOCX. `test_fixture_manifest_hashes` verifies each generated file hash and deterministic semantic content. Open one order in a spreadsheet/Word viewer and compare the visible cells/headings to the world definition. Deliver a small inspectable fixture bundle; do not claim DOCX/XLSX byte-for-byte determinism if ZIP timestamps vary.
 
+Recheck M0-02–04 with new digests for invented inputs. Try
+reserved camel-case names in a header and a catalog key. Rename
+a variant and move its family in the manifest at the same time.
+Attempt an alias of a historical column over a current one.
+Inspect a valid multi-letter column and compare the original pack.
+For M0-02R1 and R2, add an evaluator path as a property name,
+then try a reserved field in a table scope, header and function
+heading separately. Reject each in both loading and rendering.
+Keep ordinary engineering expectations, submissions and history.
+For M0-PERF-01 check a sparse sheet's allocated positions and
+compare all 29 delivered files byte for byte.
+For M0-02R3–6 try padded paths, explicit assignments, compound
+and single-word labels in qualified keys or multi-line titles.
+Retain planetary ratios, engineering expectations and normal
+instructions. For M0-TEST-01 make the render process prove
+that it cannot import the evaluator and uses the copied inputs.
+For M0-02R7 and R8 repeat a reserved name as the left side of
+an assignment, including quotes, subscripts, dotted paths and
+a revision in parentheses. Put the name on a separate line of
+a field or function title. Reopen the native files with ordinary
+units and prose and check the input pack on a failed render.
+For M0-02R9 and R10 put an assignment separator or a bracket
+inside a quoted index. Test a parenthesized time and adjacent
+assignments. Reopen the sheet and DOCX to verify that common
+unit symbols, quotients and legitimate time keys survive.
+For R11–13 enclose those assignments in brackets or parentheses,
+including spaced paths. Retain standalone temperature signs
+and superscript powers. Check a unit before or inside a path
+as both a catalog key and a text assignment. Confirm that no
+rejected fixture is rendered.
+For R14–16 place half-open intervals in single and double
+quotes. Separate the parts of an indexed assignment with
+spaces on either side of a period. Use different horizontal
+spaces in a temperature header and unit-bearing title. Verify
+the exact source values after reopening the native files.
+Retain ordinary prose followed by a measurement.
+For R17–18 keep a second measurement after a signed decimal,
+a compact unit and a bracketed reading. Try a reserved path as
+a complete quoted key, including JSON string escapes and spaces
+beside a dot. Reopen ordinary inputs and compare original text.
+For R19–21 vary the whitespace between a quoted key and
+its colon, including LF and CRLF. Compare literal and escaped
+temperature and power units. Reopen bracketed and repeated
+decimal readings in source cells and headings. Retain the
+checks on named fields with numeric subscripts. For
+M0-DOCX-CRLF-01 reopen a title, paragraph and table cells
+with mixed line endings. Verify one Word break per ending,
+including consecutive breaks, and unmodified cell strings.
+For EGJC-M0-N01 compare the YAML, numeric XLSX and linked
+historical assertions for two integers that differ by one
+above the binary64 precision limit. Keep the current binding.
+Check both signs of floating zero, Boolean false and explicit
+refusal of overflow, underflow and nonfinite values.
+
 **Verification:** `uv run pytest tests/acceptance/test_anchor_integrity.py -q` and the fixture command. Expected: independent outcomes exist, the application bundle contains no answers, and native renderings match the authored values. **Evidence:** anchor review notes and fixture manifest.
 
 **Codex task prompt:**
@@ -431,6 +491,226 @@ Represent correct abstention as a first-class expected result. Keep
 answer files outside all runtime inputs and model packets. Generate a
 small readable fixture suite before adding random or large datasets.
 ```
+
+### Release prerequisites found during the T15 audit
+
+After M3, close the [earlier gate findings](reviews/findings.md#earlier-gate-audit-before-the-m4-freeze)
+before registering the release experiment. Extend the source profiles and
+verify native intake through replay (EG-01, T03/T06/T13). Check native
+visibility during knowledge compilation and give reviewers corrective
+diagnostics (EG-02 and EG-04, T05/T13). Preserve private model attempt
+records on restart (EG-03, T10/T13). Replay the corrected local commands
+(EG-05). Apply the native ambiguity and visibility checks to order
+sources and recheck the version policy (EG-06). Cover current switch
+exclusions, compiled binding lists, reviewed signal and sequence
+domains, equivalent resets and disputed constraint evidence in EG-01.
+Test input restrictions against each resolved device, typed count
+corrections in the browser and legacy partial uploads before a first
+run. Include workbook part identity, merged authoring fields and native
+dates in the EG-06 recheck. Test chart sheets in place of data,
+conditional graphics, low contrast and date codes on text. Check
+format sections, inherited styles, tints and rich text over conditional
+fills. Verify that counts, times and selection identifiers survive the
+display format through approval, release and policy upgrades. Include
+color ramps, alternate theme parts, hidden calendar components and
+decimals that lose precision on conversion. Compare the expected
+display of the synthetic examples with rendered output. Retain old
+inputs, decisions and receipts.
+Check ambiguous escapes and hyperlink-only titles at intake. Exercise
+both saved conditional colors on counts, zero delays and rich text.
+Verify the original location and remedy in the review UI.
+Check active table styles, ordinary and visited link colors, and
+unaffected ranges through import, review, signature and knowledge
+release. Test conditional fonts with incomplete fills over light and
+dark originals. Include submitted and historical selection cells.
+Check competing color channels, repeated font and fill colors,
+theme slots, rich text and conditional styles. Retain readable
+controls with an unused static background. Compare saved and inherited
+style indexes with missing fields and disabled application flags.
+Exercise numeric display, rich text, hyperlinks, conditional colors
+and row or column defaults. Keep a readable pair of contrasting
+styles and an explicit cell override as controls. Check partly specified rows, transparent fills,
+parent styles with and without a name, and explicit overrides
+of unreadable defaults on knowledge sheets. Compare the original
+bytes with an independent rendering. Replay v8 through
+v16 package receipts and require a new check before signing.
+Compare the built-in style with cell style zero. Check unstyled
+values and ordinary conditional rules without a differential
+style, including a second rule, a renamed or relocated Normal,
+text and number substitution, and a strike. Keep an explicit
+zero, a readable dimension and a graphic rule as controls.
+Vary all high bytes on indexed ink and paper. Include rich runs,
+tints, graphics, direct RGB and unused entries. On a shared test
+database, replay both directions of an actual visibility change
+with identical source bytes. Check a complete replacement, use in
+a different order, signature replay and unrelated conflicts.
+Include an unrelated registration on the final block and assertion
+identifiers after reparsing. Verify the prior generation and current
+signature on rejection. Test row defaults and empty cells beside
+a literal title against merged, linked and mapped controls.
+Test title followers beyond the data columns against hidden
+dimensions, inherited and conditional styles, and named tables.
+Compare Normal, zero and explicit styles on blanks. Distinguish
+an old, unsigned draft from an already signed decision. Reopen
+the affected drafts and the corrected approval.
+For EG-06 W45–48 shift the fields right without moving A1. Check
+affected and unrelated colors. Extend one scope merge beyond the
+headers and preserve the other group's interpretation. Verify the
+exact follower and header when a column is also hidden. Cover links
+on otherwise empty v1 and v2 rows, the work limit, real worker
+completion, refusal of first signatures and earlier signed copies.
+For EG-06 W49–51 put the headers in B3:H3 and the scope in A2:H2.
+Check a marked A4, an actual extra value, an orphan scope and an
+obscured A2. Reopen an earlier draft after explicit replacement.
+Verify a single redirected link without scanning the intervening
+rectangle. Keep the original range limit. Test the XFD column
+boundary on both merge and link references.
+
+For EG-06 W52–55, split the order merge and link collections.
+Check trim!D4 against a real sign-off and a linked blank, and
+keep a linked row at C8 in the evidence. Reject malformed ranges
+at preview and on a first signature. Replay an earlier approval.
+Reimport unchanged linked formula cells, preserving cache types,
+missing values and prior readings. Reject an altered claim. For
+a default that also obscures the merged title, verify the whole
+row stays unresolved. Isolate the data-cell effect separately.
+
+For W56–58 test both representations of an empty Boolean cache
+on array and data-table followers, with and without links. A
+valid upload with a missing cache must reach review with its formula anchor and
+remain ineligible for signature. Reject an ordinary Boolean
+with an empty value element or invalid payload. An ordinary
+typed cell without any value element is a blank. At the history boundary check
+that a different display change cannot mask a replaced, added
+or missing claim on a cache corrected for type alone. Check that
+a missing shared-string index still blocks the file.
+
+For W59–62 overlap a merge with a range formula. Keep empty
+outputs in a vertical range and charge the full grid before
+visiting them. Verify hidden and absent followers and the
+link-free Boolean cache in the database and exported draft.
+Put a blank link between two tables and then beside the second
+caption. The trailing signatory must have no current assertion.
+Repeat with slash, whitespace and empty formula results. Check
+the actual upgrade from a pending and a signed reading, including
+signature refusal, exact replay, identity collision and a clean
+replacement. Keep real false and zero distinct.
+Repeat with padded and wrapped captions or field names.
+Verify that no new field mapping is authorized.
+For W63 split a token either side of an underscore and inside
+a field name. Recheck pending and signed v22 readings. Verify
+that an ordinary sentence containing the field survives.
+For W64 test a formula in the gap and beside a later caption,
+with and without a cache, including a link, a range, an empty
+result, a slash, a cached zero, a cached false and a cached
+caption. Verify both parser versions and first-signature
+revalidation. Compare the retained draft with the corrected
+reading, and replay a signed v23 control.
+For W65 put a cached string in a range follower in each of
+the scope, header and data rows. Use both an array and a data
+table. Check both readers, an unrelated literal, the original
+raw text and the retained structure and value reports.
+For W66 re-open a stale result in a first-table scope and
+header. Check each position once, the original formula range,
+its anchor, cached type and the issue's source ID. Distinguish
+zero, false and a missing linked result. Follow the issue into
+the HTTP preview, saved evidence and downloaded draft. Recheck
+an old draft and an approved control across v24 and v25.
+
+Check the fixed-pool prerequisite separately (EG-01 Q01, T09/T15).
+Replay a pending negative opposed by a required participant under
+both native profiles. Require zero visits and retain the control
+where a partial pool alone permits diagnostic search.
+
+For EG-01 P01 (T13/T14), limit search before a feasible alternative.
+Check actions against the actual current demands. Verify the original
+branch evidence on both review screens and in the workbook. Reopen
+old drafts and approvals, reject unfinished exports of the earlier
+format and verify fresh requests with a new key. EG-01 P02 also
+requires a child with its own positive demand. Check a rule cited
+by source block, a rule cited by ID, and a current demand with no
+rejected parent. For EG-01 P03 and P04, use a function ID, a
+configuration and a mapping policy as rule revision names. Check
+the actual cited rule on both review screens and in the workbook.
+Reopen known drafts and approvals from v1, v2 and v3. Check the
+active dependency, two mutually exclusive failures and a signed
+order with an inactive rule. Verify queued and standalone output. For
+P05 leave a condition unknown. Confirm the same affected family
+for rule revisions F-CALL, WAX.1 and LIGHT.1.
+
+For EG-01 RK01–03 use the ID of a supporting assertion or fact as
+a rule name. Require both links from the same conflict. Then use
+an unrelated assertion or block. Check its absence in the browser,
+API and workbook. Replay v4 files and confirm that changed files
+still report the appropriate selection or content error.
+Also inspect the entire evidence table when a rule takes its ID
+from an unused projected fact. Only a real condition operand,
+including one in a nested group, earns the extra row (RK04).
+For RK05 supply the apparent evidence through a different
+exclusion and a second rule. Check a repeated property and a
+single value with the wrong owner. For RK06 omit a rule source
+from a supplementary report's summary. Check independent issue
+support, refusal without support, v4 receipt verification and
+rejection of modified files. For RK07 leave a complete citation
+on the issue and omit the projected fact from the summary. Verify
+the changed-cell and duplicate-selection diagnostics on the v5 file
+even when the earlier writer cannot produce it.
+Keep historical knowledge releases immutable. Explain the check
+needed before using an older release in a new order.
+Exercise v1 and mixed description
+scope, placeholders, corrected signal declarations and the separate
+statements in one corrected cell. Recheck changed interpreter versions
+before both partial uploads and approval. Exercise label-only ownership,
+unassigned current facts, corrected frame width and reserved values
+inside conditions, actions, resets and structured operands. Include
+a retained human answer as the sole reason for upgrading a ledger.
+Cross-check native owners with explicit demands and partial signal
+details with negative fitment. Resolve independent signal conflicts in
+successive revisions and verify missing-field corrections by cell.
+Exercise negative fitment with terminal groups and partial endpoints,
+one answer for exact duplicate evidence, a blank scalar with supporting
+prose, and repeated unreachable triggers on upgrade from v5.
+On upgrade from v6, exercise pending negative claims under required
+compositions, hard demands and guarded rules. Check incomplete
+signed schedules, current lamp inputs and whitespace-only scalar
+fields through review, replay and a new approval attempt. Test a contradictory
+label and declaration without losing the device's family.
+On upgrade from v7, check both directions of a mixed row before
+catalog filtering. Test owner-level evidence and applicability on
+both layouts. Exercise a derived field named after a native label
+during rule and composition activation. Reopen draft and approved
+exports with a declared requirement and an unassigned instance.
+Upgrade v8 with a contradictory F-prefixed label alongside a
+dedicated ID. Exercise draft, signed and unrun generations.
+Test a negative answer before an unrelated repair. Replay aliases
+for marked and unmarked inputs. Include an identical full upload,
+a rename, a partial update and an exact approval retry.
+Change the reviewed alias and its owner without a version bump.
+Verify the decision screen, attempted edits and approval replay.
+Locate unmapped and unknown rows before signing, including a
+blank label, repeated names and multiple clauses in a single cell.
+Repeat the registry change after each durable stage and at final
+attachment. Check prior approvals and command retries. Locate
+a baseline-only row with no demand, including several references
+to the same revision across rows or inside a single cell.
+Follow a validation conflict from the decision and function pages.
+Test multiple actions in reverse citation order, bilingual rows with
+identical labels, an assertion alone, evidence without a source and
+a superseded decision. Verify keyboard focus on the original row.
+For uncovered demand open its own function and another without
+a packet. Keep the order link on both. Verify the other function's
+evidence, the order-level label, focus and the original cell.
+Repeat with a signed exclusion and a composition request that
+needs the excluded participant. Check the same exclusion against
+a hard rule, an active dependency and its inactive branch. Resolve
+the issue keys from a downloaded draft and inspect both page links.
+Test a known native label, a
+missing dedicated ID and a contrary current declaration under all
+three discovery policies. Check older work, fresh runs, known
+candidate families, the absence of exact-owner hits on disputed
+rows and controls without a competing label.
+Reproduce catalog assignment after an unbound upload. Run the affected
+regressions and obtain independent review before local integration.
 
 ### T03. Spreadsheet ingestion with provenance
 
@@ -637,7 +917,15 @@ IDs. Build an independent final validator and a model-free CLI draft.
 
 Exercise the §2.1 token limits in `tests/unit/test_model_contracts.py`. Count the fully rendered request including schema, chat framing and reserved output. Record peak request size, order totals, splits, blocked attempts and retries. Repeat the long-exception case under a small window and compare its disposition with the intact deterministic check.
 
-**Verification:** `uv run pytest tests/unit/test_model_contracts.py tests/integration/test_model_adapter.py -q`; `uv run python -m evals.runners.compare_models --split dev --output evals/reports/m2`. Default tests use the fake client; the report must explicitly identify any real endpoint run. **Evidence:** real versus mocked test status and measured comparison.
+**Verification:** Run `uv run pytest tests/unit/test_model_contracts.py tests/integration/test_model_adapter.py -q`.
+These tests use offline clients and simulated HTTP responses.
+For the live comparison, configure and probe the [local endpoint](model-endpoint.md#reproduce-the-local-endpoint),
+then run `uv run python -m evals.runners.compare_models --split dev --output runtime/model-study`.
+For disabled and scripted controls only, run
+`uv run python -m evals.runners.compare_models --split dev --offline --output runtime/model-controls`.
+Choose a new output directory for each run. Keep the [recorded measurements](../evals/reports/m2/)
+intact. **Evidence:** Identify real endpoint runs separately from mocked tests
+and report the [measured comparison](../evals/reports/m2-comparison.md).
 
 **Codex task prompt:**
 
@@ -786,6 +1074,20 @@ consistent summaries of contradictory records. Interrupt deterministic
 and optional advice runs independently. Retain completed observations
 and refuse a second start in the same directory.
 
+After the earlier gate audit, recheck the installed reader and link
+versions with a native development capture. Exercise the report key
+with simple orders, combined actions, repeated resets and domain
+citations. Verify disputed labels, negative declarations, missing
+owners, reserved terms, connector demands and unanswered source rows
+in `test_observation_versions.py`. Reopen the three measurement archives
+and model evidence without making new calls. Check the report against
+the underlying counts, including families with no denominator.
+
+Use `test_composition_disposition.py` and `test_signed_dependencies.py`
+to verify genuine refusals, simultaneous rule and exclusion
+conflicts, rehashed mutations and inactive controls. Include a
+complete interface and a request blocked before the first node.
+
 Extend the M1 replay in `evals/runners/ablate_retrieval.py`. The planned command `uv run python -m evals.runners.ablate_retrieval --split validation` runs both §18.5 experiments. Write a pinned manifest, per-order JSON results and a summary with denominators, resource use, case regressions and the default decision. Test the runner on deliberately corrupted manifests, missing paired cases, misleading partial scores and a lost trailing exception. Freeze thresholds before validation and choose the release policy before opening test results.
 
 **Verification:** `uv run pytest tests/acceptance/test_release_gates.py -q`; `uv run python -m evals.runners.run_suite --split test`; `uv run python -m evals.runners.ablate_retrieval --split validation`. Expected: every scenario has an outcome, unknown denominators are explicit, and failures return a nonzero gate result. **Evidence:** frozen manifests, raw result JSON, readable experiment report.
@@ -831,32 +1133,24 @@ user's explicit deployment instruction.
 
 ### 7.1 Connect to an existing endpoint first
 
-M0/M1 use `BUSCONFIG_MODEL_MODE=disabled`; unit tests use a fake `ModelClient`. At T10, prefer a model endpoint you already control. Record its protocol, model name, weight revision, tokenizer/chat template, maximum input size, authentication, structured-output support, and timeout behavior. A compatible HTTP shape does not guarantee identical semantics across providers.
-
-Set the application base URL to the endpoint’s `/v1` root and use the **served** model name returned by its model-list route. Test connectivity, then one short synthetic JSON request, then schema failure and timeout behavior. Only after these pass should you run full evidence packets. Do not claim a GPU model is configured merely because an HTTP health check succeeds.
+M0/M1 use `BUSCONFIG_MODEL_MODE=disabled`. Keep it disabled for ordinary
+reviews and deployment. For the T10 comparison follow the
+[measured local setup](model-endpoint.md#reproduce-the-local-endpoint).
+Use the documented server build, weights, template, served name and
+loopback address. The launcher checks the weight digest. The client
+checks the exact model identity, server properties, tokenizer and
+context size. Run the positive probe and deliberate failure cases
+before sending any synthetic evidence packet.
 
 ### 7.2 Self-hosted inference option
 
-Use a separate Linux environment supported by the chosen serving engine and GPU driver. The inference package version, model weights, quantization, context window, and device memory must be tested together. This plan does not guarantee that an unspecified Qwen model fits any particular GPU or laptop.
-
-For vLLM, consult [online serving](https://docs.vllm.ai/en/latest/serving/online_serving/) and the installation instructions for the selected release. Install the compatible version in a dedicated environment/container; do not add vLLM or CUDA dependencies to the application lockfile. Download an exact approved model revision into a local directory and record its hash/revision, license, and tokenizer configuration.
-
-The following is a launch pattern to adapt after checking that release’s `vllm serve --help`:
-
-```bash
-vllm serve "$BUSCONFIG_MODEL_PATH" \
-  --served-model-name busconfig-qwen \
-  --host 127.0.0.1 \
-  --port 8001
-```
-
-This loopback example assumes no public route to the model process. For a remote Linux server, an SSH tunnel can keep it private:
-
-```bash
-ssh -N -L 8001:127.0.0.1:8001 your-user@your-model-server
-```
-
-Then use `http://127.0.0.1:8001/v1` from the laptop application. For container-to-model traffic, use an explicitly configured private network/address instead: container loopback refers to that container, not the host. Shared-network model access needs authentication and network restrictions. Verify the serving release’s authentication option rather than assuming an undocumented flag.
+A different service, including [vLLM](https://docs.vllm.ai/en/latest/serving/online_serving/),
+is a future integration. It needs a separate adapter, isolated environment
+and independent verification of the model, request and response contracts.
+The current client rejects a generic served name such as
+`busconfig-qwen` even at a local `/v1` address. Keep GPU services and
+their dependencies outside the application lockfile. No GPU or remote
+inference path was verified for this release.
 
 Measure peak memory, context truncation, request latency, and malformed-output frequency using the largest development evidence packet. If capacity is insufficient, reduce packet size by preserving required evidence plus explicit missing-context markers, use a tested smaller model/quantization, or move inference to a larger server. Never silently drop contradictory evidence to make a request fit.
 

@@ -111,7 +111,26 @@ string and `/`. These contracts do not infer a value state by inspecting arbitra
 strings. T03 owns standalone-slash normalization; `0/1/2/3` is preserved.
 Numeric unit/decimal normalization belongs to the explicit typed producer contract,
 not to a heuristic inside the hash encoder. Schema 1.0 accepts finite JSON numbers,
-not arbitrary Python Decimal/custom objects, and never guesses unit equivalence.
+and requires the original decimal text to round trip in value.
+When calling `model_validate_json`, an integer remains exact.
+A decimal or exponent token must produce a finite float whose
+shortest round-trip decimal denotes the same number. Thus
+`125.00e-2` can represent `1.25`, while `1e-400` cannot stand
+for `0.0`. Python facts accept the native scalar types, lists,
+tuples, dictionaries, immutable maps and permitted nulls. They
+reject Decimal, Fraction and other objects offering numeric
+conversion. The check applies recursively. A caller that has
+already rounded a value must recover the original source.
+The encoder never guesses unit equivalence.
+
+The synthetic fixture loader applies the same decimal check to
+YAML float nodes before conversion. The writer gives XLSX numeric
+cells the shortest round-trip spelling of the typed Python value.
+A whole-valued float keeps a decimal point or exponent. Booleans
+use their own cell type. The in-memory writer holds numeric XML
+payloads as strings with cell type `n`. Read typed values from
+the original input or the saved file. [Fixture authoring](synthetic-data.md#inspecting-the-native-files)
+describes the supported form.
 
 `SourceAssertion` retains source block IDs, current/historical/planned scope,
 origin and review status. The default origin is `UNSPECIFIED`, not an invented
@@ -130,6 +149,311 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
+The native package check `xlsx-package-v25` runs before worksheet
+decoding. Both importers require the file's content types, relationships
+and the reader's choices to identify the same workbook, sheets,
+styles, theme, shared strings and Excel tables. A relocated string table can qualify
+if all three agree. The supported reader expects styles and theme
+at their fixed paths. A file with literal colors may omit the theme.
+A competing or relocated theme cannot authorize an import.
+Each worksheet has one grid and each sheet has its own name, numeric
+ID and target. The authoring tables reject merged headers and merges
+that intersect populated rows in the input columns. Each native date
+must parse in full, including in rule approval data.
+
+Keep native integers on the integer path. For a decimal or exponent,
+compare its exact decimal value with the decimal representation
+returned by the scalar reader. Reject invalid or unrepresentable
+numbers before using a rounded result. Apply this to order cells,
+their formula caches and knowledge fields. Formula evaluation is
+never part of this check. A bad knowledge field blocks the row at
+its original address.
+
+For orders, reject duplicate cells, mismatched rows, merges that lose
+values, altered shared or inline text and partially decoded dates.
+Validate each formula anchor and its owned cells. Shared groups need
+a single master and the declared followers. Array and table outputs
+cannot overlap another formula. A formula and its optional cache remain
+distinct. Hyperlink work includes the combined bounds of distant links.
+
+The Mica title must be a literal string matching the declared revision
+and role. Read the original A1 cell before hyperlinks can supply any
+text. A link cannot create a missing title. Keep an ordinary linked
+blank missing. Reject overlapping link targets, links that would
+collide at a merged anchor and targets that exceed the 32,767 character
+cell limit. Keep link metadata inert.
+
+For a native title row, consider all originally occupied positions,
+linked targets and merged members, including followers. Ignore
+visibility markers confined to unlinked, unmerged, unoccupied
+decoration beside the title. Retain the checks on mapped data
+blanks, scope and header positions. This rule does not authorize
+extra title text or a synthesized revision.
+
+Apply hidden dimensions, default widths, inherited styles,
+conditions and table regions to this same set. Include a merged
+or linked title position beyond the data columns on row one only.
+For a mapped blank or merge follower check the inherited or
+explicit style and possible conditional ink and paper. A missing
+payload has no number section, graphic scale or link text to
+paint. Keep the actual affected scope coordinate in the draft
+along with the original merge anchor and field header.
+
+In the native order layout, derive the table rows and columns from
+the original values, effective link positions and declared formula
+outputs below the title.
+A1 does not make column A part of a table starting in B. A link can
+put an otherwise empty row inside the table. Keep its target as
+metadata and treat its mapped fields as missing when their cells
+are empty. Apply style, dimension, condition and named table
+checks to this same grid at intake and at approval.
+
+The first row of this grid below the title carries the scopes.
+Retain empty rows contributed by links and formula outputs.
+To detect a second table, use the cells with content. An empty
+cell, whitespace or a slash cannot bridge a separator or disprove
+a new row of scope names or headers. Zero and Boolean false are
+content. Only literal content can establish continuity.
+For formula outputs, a cached scope or header can warn of a
+second table. No expression or unverified result can overrule
+that boundary or authorize a field. Keep the cache as evidence.
+Respect every position covered by an array or data table.
+A cached follower that looks like a literal can never supply
+a scope, a field name or current evidence. Structural reports
+retain the original text and mark the affected data unresolved.
+Only the value reader adds cache metadata and value assertions.
+For every owned first-table scope or field position, retain
+one UNRESOLVED value-reader block with its original text, span,
+formula owner and cached value and type. Scope and field
+positions have no value assertions. A cache issue points to
+the block. It also carries the anchor and the stored type and
+JSON value into the import preview and draft. This applies
+even when the affected column has no data.
+Use this rule in structural extraction, value extraction and
+the strict original check. When detecting a later scope or header, compare its
+entire text without whitespace or case distinctions. A manual
+line break can split a word or fall next to a scope underscore.
+Keep punctuation and reject partial matches as boundary evidence.
+This comparison can only stop extraction. The first scope and
+its header still require an exact match. Preserve the original
+text. Keep a later table as
+unresolved blocks without field assertions. Recheck the profiled
+boundary on the original before a first signature.
+
+Check the additional members of a merged scope there,
+including positions outside the data columns. If one of these
+extra members is obscured, report its exact location and withhold
+the affected group's scope. Keep unrelated groups and do not add
+fields. In addition to archive preflight, limit the total number
+of projected positions across worksheets to `max_worksheet_cells`
+before visiting the expanded grid. Count the title and additional
+scope positions on their own rows only.
+
+If a header inherits a merged caption, the caption's first cell
+can itself be one of those additional positions. A real header,
+value or effective link below it still contributes a column. An
+orphan caption still needs mapping. Keep historical, planned and
+current groups separate.
+
+For order links and merges check the original reference through
+column XFD. Refuse an out-of-bounds range with `INVALID_XLSX`.
+Charge the original link coordinates before expanding the grid.
+For a single link redirected by a merge, restore missing values
+only at effective linked positions. Distinguish a linked blank,
+explicit empty text, zero, false, an absent cache and literal text
+matching the target. The reader never follows a link.
+
+An order worksheet may have at most one direct `mergeCells`
+element and one direct `hyperlinks` element. Require the correct
+member, a unique local range and no nested properties. Check
+a declared merge count against the distinct members. Reconcile
+the resulting effective link positions with the editable view,
+and with the saved-result view when reading formula outputs.
+A range skips merged followers. A single link on a follower
+can move to the anchor. The original formula cache type survives
+even when the cache is absent and the decoder filled in link
+text. Keep the assertion missing and the formula unresolved.
+
+For linked content, include both saved theme link colors and the
+navy ink observed in the offline viewer. Compare each to the base
+background and to conditional alternatives. Unresolved link colors
+need review. Check a single link on a merged cell at its anchor and
+a range link at the original addressed cells the reader uses. Keep
+the target inert even when it is an external URL.
+
+An Excel table is a separate part. Bind it to one worksheet through a
+single internal relationship. Verify the declared identities, ranges,
+headers and column counts. Reject missing or competing references and
+overlaps. Charge metadata to the worksheet limit before projecting
+ranges onto the bounded grid. A named style can change ink and paper
+even with no cell style. Treat the full table as uncertain. Without
+a named style, check separate differential formats, named cell styles
+and extensions on their affected bands or columns. A workbook default
+for new tables and stripe switches alone do not select a style.
+
+The original header and data coordinates remain available on ordinary
+order drafts, including a blank under a mapped field. Identify the
+affected region too. A knowledge row with several visibility issues may
+show its first remedy only. Correct it and check the new import.
+A strict selection read or an approval requires readable evidence.
+These checks do not apply a viewer's table theme or execute a rule.
+
+An OOXML escape of the form `_xHHHH_` with four hexadecimal digits
+can introduce different text in the reader and on the worksheet.
+Check the whole literal, including across rich text runs. Treat both
+cases of X as ambiguous, even on `t=str` readers that leave the text
+unchanged. Apply this rule to used inline and shared strings and text
+caches. An unused shared string or a formula expression is not a
+literal vote. Do not decode an escape into a guessed scalar.
+
+Inspect default, row and column visibility, including zero
+sizes, and the original style references. Possible strikes, obscured
+number or text formats, and numeric zeros suppressed by a sheet view
+require review. A custom format must preserve the value in the applicable positive,
+negative, zero or text section. Permit plain decimal positions with
+standard thousands grouping and sufficient precision. A separate
+negative section needs a minus sign. Optional zero positions, scaling,
+rounding, conditional numeric sections, added characters and unsupported
+decorations require review. Require a plain text placeholder or General
+for an explicit text section. Keep numeric zero separate from text zero
+and false. A date style inherited by an ordinary number cannot turn
+the original count into an authoritative calendar value. Retain the
+raw scalar and native locator.
+
+Examine the effective cell, row and column styles, including the
+row's custom-format flag. Inspect conditional target lists on the
+bounded grid without executing expressions. A conditional solid fill
+can expose either saved color. Require readable contrast against each
+explicit foreground and background for every text run or number.
+A conditional font can also leave the cell's original background in
+place. Include that background if no color survives in a conditional
+solid, or if a pattern without a type has no background. Check at
+each cell that uses the rule. A writer can omit a six-digit black
+foreground when saving a solid. A solid with only an explicit
+background can still require review because the other possible
+rendering uses the default black. The offline viewer alone cannot
+resolve that ambiguity. Keep ordinary static solid fills on the
+normal foreground rule.
+
+Check color declarations in the saved XML. Reject ambiguous style
+tables or palette indexes before assigning styles to cells.
+A color must select a single source. Repeated font colors, repeated
+fill foregrounds or backgrounds, incompatible color channels and
+ambiguous referenced theme slots cannot establish readable contrast.
+Inspect rich text and conditional styles at their original addresses.
+For a static solid use the foreground. For no pattern check the default
+white paper and any exposed named background. Check uniqueness even for unused static colors, without
+applying them or requiring the host to resolve an unused system color.
+An affected ordinary input remains blocked for review. A strict
+source, selection table or new knowledge release cannot proceed on
+that evidence.
+
+Check complete readings at each address. Keep the saved indexes
+(zero for a missing field) and a reading with absent or disabled
+fields inherited from the base. If a `cellStyle` names that base,
+also check saved fields over the named style. An omitted field
+can come from that base and a fill with no pattern can expose
+its background. If no name binds the base, disabled and absent
+fields can revert to index zero. Compare each complete reading
+with the cell value, rich runs, links and conditional formatting.
+Charge repeated run comparisons to the same worksheet budget.
+Require unique number format fields on a style reference, a
+custom definition and an applicable conditional format.
+
+An explicit cell style including zero overrides a default on
+either kind of workbook. A row with an active `customFormat` and
+`s` supplies that default. Without the active flag use the column
+if present. Otherwise check the built-in Normal style, index zero
+and any saved row index. If the flag is set but `s` is absent,
+check zero and any column default. An unknown flag requires all possible
+readings. Reject inconsistent overlapping column defaults and a column style
+appearing after row data. An unused row or column color or number
+format alone cannot invalidate a knowledge field with its own style.
+Hidden dimensions, strikes on authoring dimensions and invalid
+references keep their independent checks.
+
+Distinguish the built-in Normal style (`cellStyle` with
+`builtinId="0"`) from the first entry in `cellXfs`. Follow its
+`xfId` to the named base, even after a rename. An explicit cell
+index zero, a column set to zero or an enabled row with an index
+still supplies a style. An unreadable, unused zero cannot by
+itself block a different active style. Keep original cell values
+and addresses on blocked drafts.
+
+An ordinary condition without a differential format can activate
+Normal, even on an explicitly styled field. Inspect each rule
+without running its formula. Check the default font against the
+original paper and any solid default fill. A transparent default
+can preserve the original background. Check strikes and the actual
+number format for the value, including a zero or a text section.
+If the built-in style is missing, also check plain black on the
+original paper. A dark cell can therefore require review even when
+a particular viewer retains white text. Save an explicit, contrasting
+differential format or remove the condition. Competing effects or an
+ambiguous default require review. Preserve
+separate handling of explicit differential styles and graphics.
+Check affected fields under the same worksheet work limit.
+
+A directly stored RGB color uses its color channels. For a referenced
+indexed entry (0–63) with high byte 80–FF hex, compare the saved
+RGB and the default rendering (black ink or white paper). Include
+the underlying paper for a conditional fill. A high-bit index with
+a nonzero tint or an active numeric color graphic requires review.
+Do not charge an unused entry against a cell. Rich text runs can
+also change ink according to the background. Keep the conservative
+ink check even if a viewer chooses legible white on dark paper.
+The separate rich text meaning check still applies to native orders.
+
+A required worksheet is an ordinary data sheet. A chart sheet cannot
+stand in for that table, even if the name matches. Data bars and icon
+sets that suppress values require review, including native Office
+2010 extensions. A date placeholder and a text placeholder in the same
+format section can prefix an identifier. Flag that combination on
+text. Preserve native dates and separate, plain text sections.
+A calendar display must retain the year, month and day of the
+month. A month initial or weekday alone is insufficient. Keep
+the nonzero time components at the precision of the input. Accept
+a supported full date such as `yyyy-mm-dd` or `yyyy/mm/dd;@`.
+A mixed `yyyy/mm/dd@` may show only a serial. General can also
+display an ISO calendar date as a number. Native ISO date-times
+with fractional seconds can lose the fraction on display. Require
+review in these cases. Distinguish an elapsed duration from a
+clock time and check the text section for literal ISO times.
+
+For literal RGB, palette entries and the colors saved in the theme,
+apply the tint to HLS lightness before comparing foreground and
+background. Use the local 3:1 minimum contrast. Compute luminance in
+linear RGB with weights 0.2126, 0.7152 and 0.0722. Add 0.05 to each
+luminance and divide the lighter by the darker. Inspect named format
+colors and rich runs at the cell where they appear, even when a
+conditional rule supplies both foreground and background. Competing
+conditional formats require review. For a numeric color scale or
+data bar, include its saved colors and the original background.
+Bound every intermediate color by the channel minima and maxima
+and compare each foreground with the nearest possible luminance.
+Apply the same rule to Office 2010 extensions. A plain text label
+does not acquire a numeric color scale. This conservative bound can
+flag a readable cell when one viewer draws a short bar away from
+the digits. Use contrasting colors or remove the bar and resubmit
+the confirmed original. Charge visited positions and rich
+run comparisons against the worksheet cell budget. Do not expand
+absent rows.
+
+This profile does not render the workbook, evaluate conditional
+expressions or reproduce display preferences. Require review for
+unresolved colors, gradients and nonconstant patterns. A conservative
+warning can require simplifying a visible style. Never infer deletion,
+acceptance or a business value from color.
+
+Ordinary order sheets retain obscured evidence as `UNRESOLVED` with
+a blocking issue. Visibility can invalidate a heading or the preamble
+as well as an observed value. External selections and every sheet of
+a historical decision must be readable before inclusion.
+`check_stored_workbook(data, limits, *, require_visible=True)` rechecks
+digest-verified originals under the same work limits. Only ordinary
+intake and ineligible draft publication may relax visibility. New
+web approvals always recheck the originals in strict mode.
+
 A layout may declare `blank_inapplicable_if_false` within a statement scope.
 A blank field becomes `NOT_APPLICABLE` only when its named flag in the same
 row and scope contains native Boolean false. The assertion also cites that
@@ -139,7 +463,22 @@ Formula results stay `MISSING` pending review. The source block retains its
 native text, the formula anchor cell, the cached value exposed by the reader
 and its XLSX type. `FORMULA_CACHE_MISSING` and `FORMULA_CACHE_UNVERIFIED`
 are blocking issues with the affected block ID. Range-formula outputs also
-identify their anchor. Sources pinned to `xlsx-structure-v1` still produce
+identify their anchor. The validated worksheet owner map, rather
+than the presence of a local expression, determines which cells
+are formula outputs. An empty `<v/>` in a Boolean output has
+the same meaning as an absent cache. This exception never applies
+to an ordinary Boolean cell or a nonempty invalid Boolean value.
+An ordinary `<c t="b"/>` has no value element and is blank.
+An ordinary `<c t="b"><v/></c>` explicitly supplies an empty
+Boolean payload and is invalid. Neither encodes false.
+A shared-string cell still requires a valid index into its table.
+Reject a merge whose follower would replace a formula output.
+A declared position without its own cell still receives the
+reader's default numeric type and null cache. This type does
+not imply an authored number. An explicit empty Boolean retains
+its Boolean type. Count the expanded source grid, including
+these rows and columns, before constructing the evidence.
+Sources pinned to `xlsx-structure-v1` still produce
 the T03.1 structural report.
 
 An interpretation, linked order or evidence context accepts facts and requirements
@@ -155,6 +494,28 @@ producer's source lookup.
 message. The initial conservative policy is fixed: `METADATA_NOTE` is informational;
 every other code is blocking, including unknown codes. Callers cannot downgrade a
 blocking code. A future policy change must be explicit, versioned and tested.
+
+### Diagnostic categories and detailed reasons
+
+Use `busconfig.domain.diagnostics.public_issue_code` on an existing detail.
+The category identifies the user-facing problem in design §16.3. The
+original code identifies the exact check in historical data, model logs
+and evaluation. Unlisted codes pass through.
+
+| Stable category | Recorded detail | Action |
+| --- | --- | --- |
+| `ATTRIBUTE_BODY_CONFLICT` | `ATTRIBUTE_BODY_DISAGREEMENT` | Reconcile the indexed assertion with its effective DOCX evidence. |
+| `MODEL_SCHEMA_INVALID` | `INVALID_SCHEMA` | Discard the invalid reply. Check the original evidence after any bounded repair. |
+| `MODEL_EVIDENCE_INVALID` | `INVALID_EVIDENCE_ID` | Reject the unsupported citation. Review the referenced order and definition. |
+| `UNSUPPORTED_BEHAVIOR_CHECK` | `UNVERIFIED_BEHAVIOR` | Keep the check unresolved. Use the displayed manual path only if eligible. |
+
+`Issue`, `ModelFailure` and the model client's `Attempt` expose a
+read-only `public_code` property. Persisted issue bodies, response
+statuses, canonical check digests and the workflow summary retain the
+original spelling. Knowledge receipt projections and candidate check
+views add the category. The run page translates the recorded failure
+for the reviewer. No diagnostic category supplies evidence or changes
+approval eligibility.
 
 ## Immutable decision and independent report hashes
 
@@ -563,6 +924,12 @@ carries `REPLAY_ONLY` and cannot authorize approval. The CLI exposes only
 normal, family-completing discovery. Score-only choices live in the offline
 runner and never enter a decision payload.
 
+An incomplete pool does not waive the allocation checks. If a required
+participant has a pending negative, keep the raw hits, the assessed
+inventory and the blocking dependency evidence. Set `nodes_visited`
+to zero and leave the search incomplete. A missing family member
+alone still permits a diagnostic traversal.
+
 ### M1 draft binding
 
 `run_pipeline` returns a frozen `Draft` with the validated plan's digest.
@@ -675,7 +1042,11 @@ registry. Passing a different registry to `propose_links` produces
 requires a new independent resolution.
 
 The explicit Function ID column uses the resolver's native identifier
-grammar. Labels retain their narrower F-prefixed grammar. Extraction row
+grammar. Labels retain their narrower F-prefixed grammar. Check both
+cells independently. For example, a row with Item F-TAG and Function
+ID F-LEVEL makes a claim on each, even if its description never names
+a function. A valid but unknown ID still prevents a unique match.
+A placeholder supplies no ID. Extraction row
 context carries known scalars directly. A non-known field carries its
 value state, original text, locator and native evidence, including the
 cited false flag for a not-applicable blank. Check flag type, row and
@@ -862,6 +1233,52 @@ transaction still locks the order and checks the expected pointers.
 
 ## T13.1 · Durable execution
 
+### Private worker comparison evidence
+
+The worker's optional HTTP profile is `worker-comparison-v1`. Its
+pin includes the model settings, generation options, server version,
+weights, chat template, comparison prompt and response schema. Compare
+only with the same pin. The public `RunStatus` keeps the pin, failure
+count and last failure reason. The typed `Advice.telemetry` on the
+committed ASSESS checkpoint records the complete effective profile,
+the request and attempt IDs, packet, rendered prompt, instruction and
+schema hashes, obligation IDs, client timings, verdict, usage and
+limits. It omits raw prompts, raw replies, endpoint URLs, lease tokens
+and backend error text. Model weights identify the bundled tokenizer.
+
+Only dispatched attempts consume the input and output reservation.
+HTTP dispatch occurs at handoff of a serialized inference request after
+the final deadline check. Unsent attempts retain their measurements
+when available, count as blocked and cost no tokens. An empty sum over
+sent attempts is zero.
+Unknown provider counts for a sent request remain null. Client timing
+includes preflight and response decoding. A response completed at or
+after the deadline supplies no proposal. Timing excludes queuing, waiting
+for the inference lock and adapter semantic checks. Disabled comparison,
+no packet, pre-client rejection and older records can have no telemetry.
+An incompatible report suppresses the advice and records `MODEL_ERROR`.
+One successful worker attempt records at most one model call. A worker
+reclaim after expiry can incur a new call. Expired and cancelled work
+cannot attach results. Their uncommitted inference costs are unknown.
+
+For a fresh ASSESS attachment the trusted worker authenticates the
+canonical advice with the active private lease, run, attempt, input,
+profile and preparation digest. On restart the immutable object hash
+and committed attempt identify the checkpoint. Older serialized advice
+remains byte-compatible. A previously enqueued job reaching ASSESS
+with a different profile takes `MODEL_PROFILE_MISMATCH` without a
+model call. An earlier committed ASSESS output resumes unchanged.
+Neither the binding nor any proposed comparison enters the selection
+plan, decision, independent validation or export.
+
+### Queue and lease protocol
+
+The v3 worker separated mixed-row retrieval and composition
+evidence from work in flight at v2. The `workflow-v4` worker also
+separates citations on active rule conflicts. A completed run
+retains its original evidence. A fresh run uses the current policy,
+including when the original imports have not changed.
+
 `Runner.enqueue(StartRun)` returns a `RunStatus` with an immutable
 run ID. `claim()` commits one active attempt with a private lease token
 before returning. `process` reads only the pinned inputs and the prior
@@ -883,24 +1300,171 @@ binds that key to one run and actor within the order.
 `finish` compares the stage's inherited typed values to the pinned
 predecessor by canonical bytes. The order envelope, trace, preparation,
 budget and final revision identity must match admission. Native
-document digests and the accepted workbook package type are checked
+document digests and current workbook package policy are checked
 again before workflow publication and new web approvals. The worker
 execution version binds both `PACKAGE_VERSION` and `PARSER_VERSION`.
-Change the former when accepted native workbook types change. An
+Change the former when the workbook admission rules change. An
 unfinished run without these pins must be submitted anew.
+
+### Native workbook identities
 
 `orders.native.native_document_id` includes the byte hash, business
 revision, role and reader/layout profile, preserving the existing v2
 Mica v1 identifiers described in [database identity](database.md#durable-identity-registration).
+Each of `mica-pins-v2`, `mica-logic-v2` and `mica-switches-v2` pins
+the layout explicitly in its document ID, alongside `xlsx-values-v2`.
+These independent role versions use the existing `mica-v1` language.
+Extended source admission and replay reserve `DOC-` followed by
+64 lowercase hexadecimal digits for that derivation. Opaque external
+IDs remain supported. The caller must not reuse an opaque ID for
+different evidence.
+
+The web importer reserves `DOC-READ1-` plus 64 lowercase hexadecimal
+digits for a [proven change to the native reading](database.md#durable-identity-registration).
+Hash the source metadata excluding the path and ID, and all native
+blocks in parser order excluding their generated block and document
+IDs. The resulting document ID also changes row, block, assertion
+and order identities. Recompute it on native read and independent
+evidence replay. Unaffected documents keep their original IDs.
+Directory imports have no shared registry. Reconcile an existing
+registration through the web importer.
+
+The [native field rules](source-language-templates.md#extended-mica-workbooks)
+define which cells supply current facts and which require clarification.
+Restore replays source blockers as well as clause and assertion identities.
+
+The optional `OrderContext.link_policy` field is absent on earlier
+receipts. A new order uses `order-link-v9` for repeated behavior
+outputs, multiple explicit resets and the following Mica inputs.
+
+- Any extended sheet, explicit demand or signal declaration. Include
+  the connection mode, message ID, network, frame format, signal and
+  decoding. Test these fields independently of indentation or the
+  presence of a message ID.
+- Terminal data such as a controller, connector, pin, hardware
+  revision, port role, direction or structured bindings. Explicit
+  `SET call_interface` and `SET input` statements also select v9.
+  Check the lamp's current input as a connection on F-LAMP. A
+  field called input on another function has no such implication.
+- A parsed current negative demand. Also select v9 if a current
+  false fitment names a registered policy subject and another
+  current row names that owner through its ID or reviewed alias.
+  Count other negative rows too. Read the original `Item`, `Device`
+  and `Component` cells with their layout-specific aliases. A v1
+  schedule has no location column. Only unqualified aliases apply.
+  Ignore similarly named properties projected from descriptions.
+  This check chooses the reader.
+  It grants neither identity nor exclusion.
+- Competing known values under a native scalar header eligible for a
+  missing-field correction. This selects the reader before linking.
+  Only the same device and property can share an answer.
+- An explicit demand must agree with the function on the same
+  original row in both layouts. Where a label, reviewed alias or
+  dedicated Function ID names a different owner, show both sources
+  in both catalog assessments. Do not reassign the other facts.
+- A current v1 Control description with multiple nonblank lines
+  and either an indented continuation or an unresolved clause
+  followed by further nonblank text. A final unparsed line still blocks
+  approval without changing the scope of earlier statements.
+- A current scalar unknown marker or a saved review value with
+  that marker. This includes values inside structured operands,
+  conditions, actions and resets.
+- A current v1 property projection whose label fails to identify
+  a catalog function directly or through the reviewed alias registry.
+  Check the original label cell. A similarly named property in prose
+  cannot assign ownership.
+
+When a current row has both a known device owner and a contradictory
+function declaration, retain the device's full family for comparison.
+Leave the mixed row unresolved for ranking even when only one
+of the named functions exists in the catalog. Hybrid discovery keeps
+a row query for that unresolved mapping. For each affected catalog
+owner retain the source conflict and show the opposing source block.
+Do not copy another owner's requirement into the packet. Correct the
+native source before answering applicability. No new demand follows
+from discovery.
+
+A native function label can contradict a current declaration even
+when a separate Function ID is missing or unknown. Keep both claims
+visible. Compare both catalog families without assigning the row to
+either family. Suppress exact-owner matches and keep an unresolved
+row query in hybrid discovery. A literal unknown marker does not
+supply a function ID. A label without a competing claim does not
+create a dispute.
+For v9 inputs, a function-level conflict can explicitly cite a label
+on an `IDENTITY_INCOMPLETE` row. Associate the dispute by the
+source block ID of that label. Scope it to that row, including when
+another row names the same function. A function outside the catalog
+remains outside it.
+
+In v9 a disagreement between the native owner fields alone has the
+same effect. Count all distinct owners before filtering by catalog
+membership and before assigning an instance. Retain both original
+cells in each affected catalog packet. A new demand answer requires
+an undetermined function. On replay a previously accepted exclusion
+can coincide with a signed exclusion restored by correcting another
+field. Retain the signature evidence and answer hash. A conflict,
+an opposing claim or current wiring still prevents exclusion.
+
+Since v7 a current `ABSENT` applies to the function. It conflicts with
+current wiring on any instance. Signed false applies to its own
+instance. Both types of negative claim can be insufficient for
+exclusion and still contradict a newly required participant.
+Where an undisputed, undetermined root cites such evidence,
+an active dependency, hard demand or required composition must
+return `DEPENDENCY_CONFLICT` with the negative and activating
+evidence. A missing mention has no such basis. A guarded rule
+that did not fire cannot impose a conflict. If a rule requires
+an already excluded function, the same code cites the function
+ID, the signed demand evidence, and the revision and evidence
+of each active rule requiring that function.
+
+When a known composition instead encounters an already excluded
+participant, preserve `UNSUPPORTED_COMPOSITION`. Include the source
+of the request and the recorded demand evidence for the excluded
+participants. The issue does not activate another function.
+Direct verification retains the excluded participants' evidence
+on the unknown behavior and its obligation results.
+
+Earlier v2 through v8 link snapshots remain readable. The immutable
+input snapshot binds the version. Direct validation returns a blocking
+`SOURCE_REPLAY_MISMATCH` on a retired link ledger. The historical
+decision and its bound report still describe the original reading.
+
 A change of interpreter requires a fresh upload before a run or a new
 web signature. The worker and API use `WORKBOOK_READER_CHANGED`.
 A new request cannot silently reinterpret retained documents. Replaying
 the exact request of a completed upload or signature keeps its receipt.
 
 `decision_summary(artifacts, store)` preserves the recorded eligibility
-and reports `source_problem` for an otherwise approvable current draft.
+and checks the recorded link policy, document readers and reviewed
+Mica alias registry for a current revision, even after signature.
+A mismatch sets `source_problem` and the function view's
+`review_problem`. Suppress new changes and approvals. A signed
+revision retains its approval and exact command retries. Check the
+original files before offering a new signature on an eligible draft.
+Expose unresolved clauses as `residual_evidence` grouped by native
+subject, falling back to the source block when there is no subject.
+Keep clause spans and related issue IDs. Include the original label
+and current supporting cells even when there is no catalog match.
+Keep each additional row issue in `source_issues` with its issue ID,
+cited block IDs and any explicitly cited clauses. Resolve the actual
+row from those references and the source assertions. A row issue
+does not imply a residual demand. A conflict in the subject of one
+block leaves that block separate. Keep the original statement scopes.
+Resolve direct clause, block and source assertion IDs from both
+decision and validation issues in the pinned ledger. Keep all cited
+rows even when the intake ledger itself has no issues. Return spans
+in reading order within a cell. A configuration or function ID alone
+cannot identify a source row. Replay the same links after replacement.
 The server rechecks at submission. A committed receipt can be recovered
 without access to the source filesystem.
+
+The run version includes the canonical hash of the reviewed Mica
+registry, including authority and completeness policies. Compare it
+at claim and during lease verification, including the final write.
+Return `VERSION_MISMATCH` on drift even if workbook and link versions
+agree. Preserve the prior decision, signature and completed receipts.
 
 The worker opens `PostgresRepository.publishing(...)` for the final
 decision, proof, report, pointer and audit entry. Failure of any later
@@ -989,7 +1553,9 @@ projection as an assessed function. Review entries in the view are
 restricted to the requested function. The underlying proof is unchanged.
 Browser fact answers preserve JSON numeric types and integer precision
 on the wire, including array items. They use the comparison operator
-for ranges and sets of permitted values. See [session and evidence
+for ranges and sets of permitted values. A dimensionless integer count
+uses a bare JSON integer, including `positions` on Mica switches.
+Measured values still carry their declared units. See [session and evidence
 recovery](api.md#session-and-evidence-recovery).
 
 `transactions.clarification` reads the original CLARIFY event for
@@ -1007,11 +1573,24 @@ and validation versions must match before a checkpoint is attached.
 
 Decision views expose `approval_superseded` and `validation_outdated`.
 The latter compares the recorded validation version with the running
-whole-order validator. `report_version()` binds the order, typed candidate,
-finite behavior and connected trace implementations. The original
-`whole-order-v1` value denotes the released v1 tuple. Other component
-tuples include a canonical digest. A mismatch disables new approval.
-The recorded verdict and existing approval remain unchanged.
+whole-order validator. `report_version(order)` binds the order, typed
+candidate, finite behavior and connected trace implementations. For two
+or more typed source actions it also binds `source-actions-v2`. For
+a versioned link ledger append `order-link-v9` after any action
+component. Derive the required policy from the retained evidence
+as specified above, including when a retired receipt omitted it.
+For orders with a typed behavior and explicit input domain citations,
+finally append `domain-evidence-v2`.
+This also applies when the device has a single action. Supply
+the actual linked order for checkpoint, approval and display checks.
+The no-argument form identifies the base component set.
+`whole-order-v1` denotes the original tuple. Other tuples include a
+canonical digest. A mismatch disables new approval. The recorded
+verdict and existing approval remain unchanged. The worker always
+pins the source-action checker at admission, before it knows the
+number of requirements. It also pins the link and domain evidence
+policies at admission.
+
 `DELETE /session` requires a cookie session. A valid Bearer header,
 including a mixed request, gets HTTP 403 `COOKIE_SESSION_REQUIRED`.
 
@@ -1091,6 +1670,87 @@ attached report can relabel the evidence. An unknown verifier fails
 closed. A partial draft with no complete joint selection requires no
 successful joint trace.
 
+New jobs pin `workbook-v5`. In Open Issues, Configuration Results
+and both review pages, preserve the decision, validation, severity,
+references and original messages. When the search found no feasible
+witness, identify a dependency failure from a rejected branch only
+if its code and target occur in the rejection history. Keep source
+and preparation findings current.
+
+A target outside the final required inventory and active edges can
+have a historical conflict without an identified parent. Name the
+parent only when its rejected configuration matches a saved guard
+through the cited source block of the rule. A matching string
+alone may be the function or an exclusion policy. Omit currently
+selected parents and active rule edges from this lookup.
+When the target is still required, distinguish a rejected parent's
+condition only with this positive evidence. Preserve the current
+demand and all controls for real conflicts.
+
+In Match Evidence a rule revision has a distinct key even when
+its original ID also identifies another record. Preserve the
+original ID in both rows. Link actual rule edges to the rule.
+For a negative demand against an active requirement, use the
+saved rule source and the original negative references to
+recover both roles. The same string in a signed exclusion can
+justify two links. A pending claim alone does not establish a
+signed exclusion. Open Issues counts the distinct workbook
+keys in `link_count`. Repeated entries of the same identity and
+kind still fail export.
+
+In an order-level dependency conflict, match the saved issue ID
+and the cited rule source and target. For an active rule with a
+condition, recover a projected fact and its assertions only
+when the path belongs to that condition and the issue cites
+the whole group. Each such record has a link even if its ID
+also identifies the rule. Both review and export ignore a
+same-name row outside the evidence. An empty configuration
+domain can cite a rule's source without citing the rule ID.
+
+For the v5 evidence table the untyped report alone cannot establish
+that a projected rule fact was used. Require a rule source, a
+matching path and the cited fact with its supporting assertions.
+Visit every branch of the stored predicate, including negated
+operands. Continue to honor direct row references. Resolve only
+the scalar facts that validation can project from this saved
+order and knowledge. Multiple subjects, disputed ownership,
+scope limits and missing native support can disqualify a path.
+An independently cited exclusion keeps its own links.
+
+For a supplementary report, consider each decision and validation
+issue separately as well as the summary. A complete citation on
+an issue can establish the link without a full summary. A
+summary-only reference to a projected fact without its source
+and assertion group cannot establish that fact for a new v5
+workbook.
+
+When an unknown condition cites its original rule row, use
+its revision as the resolution target and the effect for the
+function and configuration columns. An applicability question
+with the same issue code retains its function as the target.
+Treat a missing rule context as an order-wide question.
+
+A receipt binds the file digest without a separate format field.
+For verification only, reproduce earlier copies at their original
+format. `workbook-v4` used the original negative evidence alone
+to identify a second role. Its link count may omit a supporting
+assertion or fact. When both roles need separate index keys, v4
+is the oldest possible writer. `workbook-v3` recognized either a rule ID or its source
+block and used one index for both roles. A collision could prevent
+export. `workbook-v2` used only rule identifiers and left a
+required target's message unchanged. `workbook-v1` had no added
+branch explanation. Check each older format even if a newer
+projection exceeds the output limit. A v5 UNKNOWN_EVIDENCE
+while constructing a view can also leave an exact v4 or earlier
+copy verifiable at its own version. Preserve the original hash,
+scope, evidence and byte checks. If a canonical file differed,
+an older representation missing a cited fact cannot replace
+the mismatch with a source error. The bounded check for
+two selected rows for one function still applies.
+No file-provided version
+chooses the reader. Unfinished old requests follow the
+[queue upgrade rule](api.md#export-requests).
+
 The verifier compares the complete saved bytes to the locked writer's
 expected package. Only matching content is opened as a workbook.
 It checks the five sheets, every header and typed value, filters,
@@ -1140,6 +1800,22 @@ The evaluator requires recorded comparison operands, revision definitions
 and search priorities. A digest alone can establish the identity of a
 record without establishing the validity of what was measured. See
 [measurement checks](evaluation-protocol.md#what-an-observation-must-establish).
+
+Each observation carries an exact `components` map. Its `package`,
+`link_policy`, `source_actions` and `domain_evidence` identify the
+available checks. The report version names only the applicable ones.
+Verify the link field against the original context, including repeated
+outputs and resets, extended source fields, scope and negative claims.
+For a versioned report, hash the candidate, behavior and composition
+versions followed by each applicable policy in action, link and domain
+order. Use the base validator alone when no policy applies. Rebuild
+the report identity and verify the actual checks and issues.
+
+A recorded composition refusal must match its original request,
+eligible template, negative claims, scope and interface. A
+preparation conflict precedes the first search node. An active
+rule's contradiction of a signed exclusion keeps both sets of
+citations. Reconcile rule-domain failures separately.
 
 Each order's measurement pins include `cells` with typed and displayed
 digests and `sources` with original roles, versions and decision tables.

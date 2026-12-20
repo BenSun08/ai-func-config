@@ -134,10 +134,16 @@ def apply_demand_answers(order, result, claims, connections):
         source = roots.get(owner)
         # An incomplete negative claim is insufficient for exclusion yet
         # still contradicts a positive answer. A Mica connection is not spare.
+        # Fixing an unrelated field can restore full signed coverage after a
+        # matching exclusion was already accepted. Replay that evidence too.
+        # The command still rejects a first answer on a resolved function.
         if (
             not source
             or source.resolution == "CONFLICT"
-            or source.demand_state != "UNDETERMINED"
+            or (
+                source.demand_state != "UNDETERMINED"
+                and not (source.demand_state == "NOT_REQUIRED" and not answer.required)
+            )
             or any(c.required != answer.required for c in claims[owner])
             or not answer.required
             and connections.get(owner)

@@ -8,6 +8,7 @@ import stat
 from collections import defaultdict
 from io import BytesIO
 from itertools import chain, groupby
+from math import isfinite
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
@@ -18,7 +19,7 @@ from docx import Document
 from docx.shared import Pt
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.utils import column_index_from_string, get_column_letter
+from openpyxl.utils import column_index_from_string
 
 from synthetic.inputs import iter_order_inputs
 
@@ -34,10 +35,24 @@ def write_cell(sheet, row, column, value):
     value = native_value(value)
     if isinstance(value, str) and len(value) > 32767:
         raise ValueError(f"{sheet.title} row {row} column {column} exceeds 32767 characters")
+    numeric = type(value) in (int, float)
+    if numeric:
+        # openpyxl formats numbers with 16 significant digits, even integers.
+        # Give it the round-trip spelling and mark the OOXML cell as numeric.
+        value = str(value)
+        if not isfinite(float(value)):
+            raise ValueError(f"{sheet.title} row {row} column {column} outside numeric range")
     cell = sheet.cell(row, column, value)
-    if isinstance(cell.value, str):
+    if numeric:
+        cell.data_type = "n"
+    elif isinstance(cell.value, str):
         cell.data_type = "s"  # Source text beginning with '=' is still literal evidence.
     cell.alignment = Alignment(vertical="top", wrap_text=True)
+    # Iterating sheet.columns creates every intervening cell in sparse orders.
+    lines = str(cell.value).splitlines() if cell.value is not None else ()
+    width = max(map(len, lines), default=0) + 3
+    dimension = sheet.column_dimensions[cell.column_letter]
+    dimension.width = min(62, max(14, dimension.width, width))
     return cell
 
 
@@ -47,14 +62,6 @@ def header(cell):
 
 
 def fit_sheet(sheet):
-    for cells in sheet.columns:
-        width = max(
-            (len(line) for c in cells if c.value is not None for line in str(c.value).splitlines()),
-            default=0,
-        )
-        sheet.column_dimensions[get_column_letter(cells[0].column)].width = min(
-            62, max(14, width + 3)
-        )
     sheet.sheet_properties.pageSetUpPr.fitToPage = True
     sheet.page_setup.orientation = "landscape"
     sheet.page_setup.fitToWidth = 1
@@ -79,20 +86,41 @@ def workbook():
 
 
 def order_table(order_id, name, columns, rows):
-    book = workbook()
-    sheet = book.create_sheet(name)
     locations = {row_id: row["row"] for row_id, row in rows.items()}
+    if any(type(row) is not int or not 1 <= row <= 1_048_576 for row in locations.values()):
+        raise ValueError(f"invalid native row in {order_id}/{name}")
     if len(set(locations.values())) != len(locations):
         raise ValueError(f"overlapping source rows in {order_id}/{name}")
     header_row = min(locations.values()) - 1
     if header_row < 3:
         raise ValueError("source rows overlap the title or column headers")
-    scopes = {column_index_from_string(col): field["scope"] for col, field in columns.items()}
+    # openpyxl accepts both B and b as column 2, and columns beyond Excel's XFD.
+    # Validate one physical mapping for scopes, headers and every authored cell.
+    positions = {}
+    scopes = {}
+    for column, field in columns.items():
+        if not isinstance(column, str) or not re.fullmatch(r"[A-Z]{1,3}", column):
+            raise ValueError(f"invalid native column {column!r} in {order_id}/{name}")
+        index = column_index_from_string(column)
+        if index > 16_384 or index in scopes:
+            raise ValueError(f"invalid native column {column!r} in {order_id}/{name}")
+        positions[column] = index
+        scopes[index] = field["scope"]
+    for row in rows.values():
+        if row["cells"].keys() - positions.keys():
+            raise ValueError(f"source cells without column definitions in {order_id}/{name}")
+    book = workbook()
+    sheet = book.create_sheet(name)
     last = max(scopes)
     sheet.merge_cells(start_row=1, start_column=1, end_row=1, end_column=last)
     write_cell(sheet, 1, 1, f"{order_id}  ·  {name}").font = Font(bold=True, size=14)
     sheet.row_dimensions[1].height = 24
     scope_row = header_row - 1
+    # The canonical Mica sheets serialize up to five blank rows after the
+    # title. Retain those row records without filling arbitrary source gaps.
+    if scope_row - 2 <= 5:
+        for spacer in range(2, scope_row):
+            sheet.row_dimensions[spacer].height = None
     for scope, group in groupby(range(1, last + 1), key=scopes.get):
         if scope is None:
             continue
@@ -106,12 +134,10 @@ def order_table(order_id, name, columns, rows):
             )
         write_cell(sheet, scope_row, indexes[0], scope)
     for column, field in columns.items():
-        header(write_cell(sheet, header_row, column_index_from_string(column), field["header"]))
+        header(write_cell(sheet, header_row, positions[column], field["header"]))
     for row in rows.values():
-        if row["cells"].keys() - columns.keys():
-            raise ValueError(f"source cells without column definitions in {order_id}/{name}")
         for column, value in row["cells"].items():
-            write_cell(sheet, row["row"], column_index_from_string(column), value)
+            write_cell(sheet, row["row"], positions[column], value)
     fit_sheet(sheet)
     for row in rows.values():
         # Leave space for wrapped parent conditions and their dependent clauses.
@@ -211,25 +237,30 @@ def experience(world):
     return book
 
 
+def word_text(text: str) -> str:
+    """Word stores one break per line ending. python-docx splits CR and LF."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def library(world):
     document = Document()
     normal = document.styles["Normal"]
     normal.font.size = Pt(10)
     normal.paragraph_format.space_after = Pt(1)
-    document.add_heading(f"Mica function library  ·  {world['knowledge_id']}", 0)
+    document.add_heading(word_text(f"Mica function library  ·  {world['knowledge_id']}"), 0)
     for index, (key, function) in enumerate(world["functions"].items()):
-        heading = document.add_heading(f"{key} — {function['name']}", 1)
+        heading = document.add_heading(word_text(f"{key} — {function['name']}"), 1)
         heading.paragraph_format.page_break_before = index > 0
         if "behavior" in function:
-            document.add_paragraph(function["behavior"])
+            document.add_paragraph(word_text(function["behavior"]))
         for revision, fields in function["revisions"].items():
-            document.add_heading(revision, 2)
+            document.add_heading(word_text(revision), 2)
             grid = document.add_table(rows=0, cols=2)
             grid.style = "Light Shading Accent 1"
             for field, value in fields.items():
                 label, data = grid.add_row().cells
-                label.text = field
-                data.text = str(native_value(value))
+                label.text = word_text(field)
+                data.text = word_text(str(native_value(value)))
     return document
 
 

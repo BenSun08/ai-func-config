@@ -6,11 +6,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from busconfig.domain.contracts import DecisionRevision, ExportManifest, ValidationReport
-from busconfig.export.integrity import package, reopen
+from busconfig.export.integrity import package, reopen, workbook_mismatch
 from busconfig.export.report import Projection
 from busconfig.export.snapshot import Snapshot, resolve
 from busconfig.export.text import physical
-from busconfig.persistence.exports import has_receipt, object_name
+from busconfig.persistence.exports import READ_VERSIONS, has_receipt, object_name
 from busconfig.persistence.migrate import Database
 from busconfig.persistence.records import Conflict
 from busconfig.persistence.repository import PostgresRepository
@@ -95,6 +95,44 @@ def verify_workbook(
         name = manifest.destination
     if manifest != receipt(snapshot, data, name):
         raise Conflict("MANIFEST_MISMATCH")
-    projection = Projection(snapshot).build()
-    matrices = physical(projection)
-    return reopen(data, package(projection, matrices), projection, matrices)
+    # The original receipt binds the bytes, but has no format field. Never
+    # trust a version supplied by the file. Match an exact canonical package.
+    compared = False
+    for version in READ_VERSIONS:
+        try:
+            view = Projection(snapshot, version=version)
+            projection = view.build()
+        except Conflict as exc:
+            # A partial supplementary report could name a projected fact
+            # without its supporting group before v5. Still require an
+            # exact reconstruction at an earlier version for a saved file.
+            if str(exc) != "UNKNOWN_EVIDENCE":
+                raise
+            if version == "workbook-v5":
+                continue
+            # A complete issue can supply a fact absent from the summary
+            # only in v5. An older writer failing to represent it must not
+            # replace the diagnostic for a changed, representable workbook.
+            if compared:
+                break
+            raise
+        # v1–3 used one key per spelling. No such writer could have
+        # issued this revision if v4 needed both roles for an ID.
+        last = version == READ_VERSIONS[-1] or (
+            version == "workbook-v4" and bool(view.ev.rules.keys() & view.ev.keys.keys())
+        )
+        try:
+            matrices = physical(projection)
+            expected = package(projection, matrices)
+        except Conflict as exc:
+            # Extra display context can put a new projection over its size
+            # budget even when the original file was within the same limit.
+            if not last and str(exc) == "WORKBOOK_LIMIT":
+                continue
+            raise
+        if data == expected:
+            return reopen(data, expected, projection, matrices)
+        compared = True
+        if last:
+            break
+    raise workbook_mismatch(data)

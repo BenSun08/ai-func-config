@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,7 @@ from openpyxl.worksheet.formula import ArrayFormula
 
 from evals.types import build_anchor_suite
 from synthetic.inputs import load_order_input
-from synthetic.renderers.fixtures import render
+from synthetic.renderers.fixtures import order_table, render
 
 ROOT = Path(__file__).resolve().parents[2]
 GOLD = ROOT / "evals/gold/anchors.json"
@@ -232,7 +233,9 @@ def test_render_uses_native_columns_and_literal_text(input_dir, world, tmp_path)
     fields = world["tables"]["pins"]
     # YAML mapping order has no bearing on the position of a spreadsheet column.
     world["tables"]["pins"] = {col: fields[col] for col in "ADBEC"}
+    world["tables"]["pins"]["AA"] = {"header": "Expected input voltage", "scope": "PLANNED_USE"}
     world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["C"] = "=1+2"
+    world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["AA"] = "3 V"
     repin_world(input_dir, world)
     dest = tmp_path / "out"
     render(dest, input_dir)
@@ -241,13 +244,85 @@ def test_render_uses_native_columns_and_literal_text(input_dir, world, tmp_path)
     assert pins["D4"].value == "HISTORICAL_REFERENCE"
     assert pins["E4"].value == "PLANNED_USE"
     assert (pins["C6"].value, pins["C6"].data_type) == ("=1+2", "s")
+    assert [pins[f"AA{row}"].value for row in (4, 5, 6)] == [
+        "PLANNED_USE",
+        "Expected input voltage",
+        "3 V",
+    ]
 
 
-@pytest.mark.parametrize("fault", ["duplicate_locator", "unscoped_cell"])
+def test_sparse_order_widths_do_not_materialize_empty_cells(tmp_path):
+    fields = {
+        "A": {"header": "Connection", "scope": "CURRENT_ORDER"},
+        "IV": {"header": "Earlier connection", "scope": "HISTORICAL_REFERENCE"},
+    }
+    note = "Prior dial\n" + "B" * 27
+    rows = {"pin": {"row": 512, "cells": {"A": "DIAL-A", "IV": note}}}
+    book, _ = order_table("M-test", "pins", fields, rows)
+    # Openpyxl allocates the merged title, plus two scopes, headers and values.
+    assert len(book.active._cells) <= 256 + 6
+    assert len(book.active.row_dimensions) == 2
+    path = tmp_path / "sparse.xlsx"
+    book.save(path)
+    sheet = load_workbook(path).active
+    assert set(sheet.column_dimensions) == {"A", "IV"}
+    assert sheet.column_dimensions["IV"].width == 30
+    assert [sheet[f"IV{row}"].value for row in (510, 511, 512)] == [
+        "HISTORICAL_REFERENCE",
+        "Earlier connection",
+        note,
+    ]
+    assert sheet["A512"].value == "DIAL-A"
+
+
+def test_column_alias_cannot_replace_current_scope_or_value(input_dir, world, tmp_path):
+    world["tables"]["pins"]["b"] = {
+        "header": "Archive (prior order)",
+        "scope": "HISTORICAL_REFERENCE",
+    }
+    world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["b"] = "OLD"
+    repin_world(input_dir, world)
+    destination = tmp_path / "out"
+    with pytest.raises(ValueError, match="column"):
+        render(destination, input_dir)
+    assert not destination.exists()
+
+
+@pytest.mark.parametrize("column", ["b", "aB", "B6", "XFE", 2])
+def test_noncanonical_native_column_is_rejected_even_without_alias(
+    input_dir, world, tmp_path, column
+):
+    fields = world["tables"]["pins"]
+    fields[column] = fields.pop("B")
+    for order in world["orders"].values():
+        for row in order["rows"].values():
+            if row["table"] == "pins":
+                row["cells"][column] = row["cells"].pop("B")
+    repin_world(input_dir, world)
+    destination = tmp_path / "out"
+    with pytest.raises(ValueError, match="column"):
+        render(destination, input_dir)
+    assert not destination.exists()
+
+
+@pytest.mark.parametrize("number", [6.0, "6", True, 1_048_577])
+def test_noncanonical_native_row_cannot_publish_an_order(input_dir, world, tmp_path, number):
+    world["orders"]["M32-r1"]["rows"]["P32"]["row"] = number
+    repin_world(input_dir, world)
+    destination = tmp_path / "out"
+    with pytest.raises(ValueError, match="(?i)row"):
+        render(destination, input_dir)
+    assert not destination.exists()
+
+
+@pytest.mark.parametrize("fault", ["duplicate_locator", "unscoped_cell", "lowercase_cell"])
 def test_untraceable_rows_cannot_publish_an_order(input_dir, world, tmp_path, fault):
     rows = world["orders"]["M37-r1"]["rows"]
     if fault == "duplicate_locator":
         rows["S37b"]["row"] = rows["S37a"]["row"]
+    elif fault == "lowercase_cell":
+        cells = rows["S37a"]["cells"]
+        cells["b"] = cells.pop("B")
     else:
         rows["S37a"]["cells"]["J"] = "unmapped note"
     repin_world(input_dir, world)
@@ -277,6 +352,11 @@ def test_gold_is_not_application_input(cases, world, tmp_path):
     shutil.copytree(
         ROOT / "synthetic", tmp_path / "synthetic", ignore=shutil.ignore_patterns("__pycache__")
     )
+    shutil.copytree(
+        ROOT / "src/busconfig",
+        tmp_path / "src/busconfig",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     for relative in (
         "templates/configuration_attributes.xlsx",
         "templates/experience_rules.xlsx",
@@ -287,8 +367,42 @@ def test_gold_is_not_application_input(cases, world, tmp_path):
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / relative, target)
-    generated = render_fixtures(tmp_path / "native", cwd=tmp_path)
+    # Ignore inherited PYTHONPATH and editable .pth files. Use only this copy
+    # plus the active interpreter's dependencies in the same process as the CLI.
+    command = """
+import runpy
+import sys
+from importlib.util import find_spec
+from pathlib import Path
+
+sys.path[:0] = [str(Path.cwd()), str(Path.cwd() / "src")]
+sys.path.extend(sys.argv[1:3])
+del sys.argv[1:3]
+assert find_spec("evals") is None, "the evaluator is importable"
+for name in ("synthetic.inputs", "synthetic.renderers.fixtures", "busconfig.domain.contracts"):
+    assert Path(find_spec(name).origin).resolve().is_relative_to(Path.cwd()), name
+runpy.run_module("synthetic.renderers.fixtures", run_name="__main__", alter_sys=True)
+"""
+    generated = subprocess.run(
+        [
+            sys.executable,
+            "-ISB",
+            "-c",
+            command,
+            sysconfig.get_path("purelib"),
+            sysconfig.get_path("platlib"),
+            "--suite",
+            "anchors",
+            "--output",
+            "native",
+        ],
+        cwd=tmp_path,
+        text=True,
+        capture_output=True,
+    )
     assert generated.returncode == 0, generated.stderr
+    generated_manifest = json.loads((tmp_path / "native/manifest.json").read_bytes())
+    assert generated_manifest["world_sha256"] == hashlib.sha256(WORLD.read_bytes()).hexdigest()
 
 
 def runtime_eval_references(package):
@@ -372,9 +486,11 @@ def repin_world(input_dir, world):
     manifest = input_dir / "manifest.json"
     data = json.loads(manifest.read_bytes())
     data["sha256"] = hashlib.sha256(encoded).hexdigest()
+    data["knowledge_id"] = world["knowledge_id"]
     manifest.write_text(json.dumps(data))
 
 
+@pytest.mark.parametrize("consumer", ["load", "render"])
 @pytest.mark.parametrize(
     ("keys", "value", "error"),
     [
@@ -390,24 +506,460 @@ def repin_world(input_dir, world):
             "evals/gold/anchors.json",
             "evaluation path",
         ),
+        (
+            ("functions", "F-LEVEL", "revisions", "LEVEL-A.1", "evals/gold/anchors.json"),
+            "LEVEL-A.1",
+            "evaluation path",
+        ),
+        (
+            ("functions", "F-LEVEL", "revisions", "LEVEL-A.1", r"..\GoLd\anchors.json"),
+            "LEVEL-A.1",
+            "evaluation path",
+        ),
+        (
+            ("orders", "M31-r1", "rows", "L31", "cells", "B"),
+            r".\EvAlS\anchors.json",
+            "evaluation path",
+        ),
+        (("functions", "F-LEVEL", "name"), "CorrectAnswer: LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial — Ground truth: LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "ReferencePlan", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "AcceptablePlans: LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial — Answer: LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "ReferenceNotes = LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial —\tAnswer: LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Gold: LEVEL-A.1", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial — acceptablePlans", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial\nGoldStandard", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial\nExpected", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Expected (°C).F-LEVEL", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial\nExpected (m/s)[0]", "evaluation field"),
+        (("tables", "logic", "B", "header"), "Expected (℃)[0]", "evaluation field"),
+        (
+            ("functions", "F-LEVEL", "revisions", "LEVEL-A.1", 'Expected (°C)["M31-r1"]'),
+            "LEVEL-A.1",
+            "evaluation field",
+        ),
+        (
+            ("functions", "F-LEVEL", "revisions", "LEVEL-A.1", " evals/splits.json "),
+            "LEVEL-A.1",
+            "evaluation path",
+        ),
+        (("knowledge_id",), "GroundTruthSelection", "evaluation field"),
+        (
+            ("orders", "M31-r1", "rows", "L31", "cells", "B"),
+            "CorrectAnswer: LEVEL-A.1",
+            "evaluation field",
+        ),
+        (
+            ("orders", "M31-r1", "rows", "L31", "cells", "B"),
+            "GroundTruthSelection = LEVEL-A.1",
+            "evaluation field",
+        ),
+        (("tables", "logic", "B", "header"), ["CorrectAnswer"], "header"),
     ],
 )
-def test_repinning_world_does_not_admit_answer_metadata(input_dir, world, keys, value, error):
+def test_repinning_world_does_not_admit_answer_metadata(
+    input_dir, world, keys, value, error, consumer, tmp_path
+):
     parent = world
     for key in keys[:-1]:
         parent = parent[key]
     parent[keys[-1]] = value
     repin_world(input_dir, world)
+    destination = tmp_path / "native"
     with pytest.raises(ValueError, match=error):
+        if consumer == "load":
+            load_order_input(input_dir, "M31-r1")
+        else:
+            render(destination, input_dir)
+    assert not destination.exists()
+
+
+@pytest.mark.parametrize(
+    ("text", "error"),
+    [
+        (" evals/splits.json ", "evaluation path"),
+        ("\tEvalS\\splits.json", "evaluation path"),
+        ("source: evals/splits.json", "evaluation path"),
+        ("source: gold/anchors.json", "evaluation path"),
+        ('See "GoLd\\anchors.json".', "evaluation path"),
+        ("CorrectAnswer\t= LEVEL-A.1", "evaluation field"),
+        ("\tCorrectAnswer: LEVEL-A.1", "evaluation field"),
+        ("\tAcceptablePlans = LEVEL-A.1", "evaluation field"),
+        ("Gold: LEVEL-A.1", "evaluation field"),
+        ("Outcome: LEVEL-A.1", "evaluation field"),
+        ("Use DIAL-A. CorrectAnswer: LEVEL-A.1", "evaluation field"),
+        ("Control, CorrectAnswer: LEVEL-A.1", "evaluation field"),
+        ('{"CorrectAnswer":"LEVEL-A.1"}', "evaluation field"),
+        ("{'Correct answer': 'LEVEL-A.1'}", "evaluation field"),
+        ("Voltage: 3 V, 'acceptable_Plans'\t= LEVEL-A.1", "evaluation field"),
+        ("Press to answer: release. Review cOrReCt\tAnSwEr：LEVEL-A.1", "evaluation field"),
+        ("review: CorrectConfigRevisionID = LEVEL-A.1", "evaluation field"),
+        ("expected_configuration_revision_id: LEVEL-A.1", "evaluation field"),
+        ("input[answer] = LEVEL-A.1", "evaluation field"),
+        ('input["answer"] = LEVEL-A.1', "evaluation field"),
+        ('input["answer"]["09:00"] = LEVEL-A.1', "evaluation field"),
+        ('input["answer"]["pin[0]"] = LEVEL-A.1', "evaluation field"),
+        ('channel["09:00"] = 3 V, input["answer"]["pin[0]"] = LEVEL-A.1', "evaluation field"),
+        ("input[0].Expected (°C) = LEVEL-A.1", "evaluation field"),
+        ("input['answer']['valve[3]:pin'] = LEVEL-A.1", "evaluation field"),
+        ('input["answer"]["M31=r1"] = LEVEL-A.1', "evaluation field"),
+        ('outcome.acceptable_plans[0]["F:LEVEL"] = LEVEL-A.1', "evaluation field"),
+        ('input["GoldStandard"]["M31：r1"] = LEVEL-A.1', "evaluation field"),
+        ("input.expected['M:31'].value = LEVEL-A.1", "evaluation field"),
+        ("CorrectAnswer (M:31) = LEVEL-A.1", "evaluation field"),
+        ("[CorrectAnswer: LEVEL-A.1]", "evaluation field"),
+        ('(input["answer"]["09:00"] = LEVEL-A.1)', "evaluation field"),
+        ("[CorrectAnswer (09:00): LEVEL-A.1]", "evaluation field"),
+        ('(input["answer"]["[09:00,10:00)"] = LEVEL-A.1)', "evaluation field"),
+        ('(input["answer"]["[09:00,10:00)"].pin = LEVEL-A.1)', "evaluation field"),
+        ("(input['answer']['[09:00,10:00)']：LEVEL-A.1)", "evaluation field"),
+        ('[CorrectAnswer ("(09:00,10:00]") = LEVEL-A.1]', "evaluation field"),
+        ('(input["answer"]["09:00) spare"] = LEVEL-A.1)', "evaluation field"),
+        ('(input["answer"]["limit=A)"] = LEVEL-A.1)', "evaluation field"),
+        ("(input [ 0 ] . Expected (℃) = LEVEL-A.1)", "evaluation field"),
+        ("(input [ 0 ] . Expected (s⁻¹) = LEVEL-A.1)", "evaluation field"),
+        ('input["M31-r1"] . Expected (℃) = LEVEL-A.1', "evaluation field"),
+        ("input[0]. Expected (°C) = LEVEL-A.1", "evaluation field"),
+        ("input[0].4. Expected (V) = LEVEL-A.1", "evaluation field"),
+        ("input[0].3.5. Expected (V) = LEVEL-A.1", "evaluation field"),
+        ("input.3.5. Expected (V) = LEVEL-A.1", "evaluation field"),
+        ('"input[0] . Expected (℃)" = LEVEL-A.1', "evaluation field"),
+        ('{"input[0] . Expected (℃)": "LEVEL-A.1"}', "evaluation field"),
+        ('"input[0] . Expected" = LEVEL-A.1', "evaluation field"),
+        ("{input[0] . Expected (℃): LEVEL-A.1}", "evaluation field"),
+        ('"input. Expected (V)" = LEVEL-A.1', "evaluation field"),
+        ("'input[0] . Expected (℃)' = LEVEL-A.1", "evaluation field"),
+        ("""{"input['[09:00,10:00)'] . Expected (℃)": "LEVEL-A.1"}""", "evaluation field"),
+        (json.dumps({"CorrectAnswer[0] . value": "LEVEL-A.1"}), "evaluation field"),
+        (json.dumps({"input['answer'] . value": "LEVEL-A.1"}), "evaluation field"),
+        ("“input[0] . Expected (V)” = LEVEL-A.1", "evaluation field"),
+        (
+            json.dumps({'input["answer"] . value': "LEVEL-A.1"}, separators=(",", "\n: ")),
+            "evaluation field",
+        ),
+        (
+            json.dumps({"CorrectAnswer[0] . value": "LEVEL-A.1"}, separators=(",", "\r\n: ")),
+            "evaluation field",
+        ),
+        (
+            json.dumps({"input[0] . Expected (℃)": "LEVEL-A.1"}, separators=(",", " \n: ")),
+            "evaluation field",
+        ),
+        ("input[3.5, 4.5] . Expected (V) = LEVEL-A.1", "evaluation field"),
+        ("input[3.5]. Expected (V) = LEVEL-A.1", "evaluation field"),
+        ("‘input[0] . Expected (℃)’ = LEVEL-A.1", "evaluation field"),
+        ("“input[‘answer’] . value” = LEVEL-A.1", "evaluation field"),
+        (json.dumps({'input["answer"]["[09:00,10:00)"].value': "LEVEL-A.1"}), "evaluation field"),
+        (json.dumps({'input["phase"]. Expected (℃)': "LEVEL-A.1"}), "evaluation field"),
+        ("Expected (°C)\u00a0[0] = LEVEL-A.1", "evaluation field"),
+        ("input\u2009[0]\u00a0.\u3000Expected\u202f(°C) = LEVEL-A.1", "evaluation field"),
+        ("Expected\u3000(℃)\u2009.F-LEVEL = LEVEL-A.1", "evaluation field"),
+        ('[input["answer"]["tone[3]"] . x : LEVEL-A.1]', "evaluation field"),
+        ('cap (([Expected (mm)[0]["09:00"] : LEVEL-A.1]))', "evaluation field"),
+        ('(input["Expected (°C)"]["tone[3]"] . x = LEVEL-A.1)', "evaluation field"),
+        ("[CorrectAnswer (M31=r1) = LEVEL-A.1]", "evaluation field"),
+        ('((input["answer"]["pin[0]:1"] = LEVEL-A.1))', "evaluation field"),
+        ('(outcome.acceptable_plans[0]["F：LEVEL"] = LEVEL-A.1)', "evaluation field"),
+        ("[channel (09:00) = 3 V, CorrectAnswer (09:00) = LEVEL-A.1]", "evaluation field"),
+        ("[[CorrectAnswer (09:00) = LEVEL-A.1]]", "evaluation field"),
+        ("[(CorrectAnswer (09:00) = LEVEL-A.1)]", "evaluation field"),
+        ('(input["answer"]["M31=r1"] = LEVEL-A.1)', "evaluation field"),
+        ('(channel["09:00"] = 3 V, input["answer"]["09:00"] = LEVEL-A.1)', "evaluation field"),
+        ('{"value": "Dial [09:00]", "Gold": "LEVEL-A.1"}', "evaluation field"),
+        ("[Answer]: LEVEL-A.1", "evaluation field"),
+        ("CorrectAnswer (M31-r1): LEVEL-A.1", "evaluation field"),
+        ("outcome.acceptable_plans[0].F-LEVEL = LEVEL-A.1", "evaluation field"),
+        ("Voltage: 3 V, input [ 'answer' ][0] . F-LEVEL = LEVEL-A.1", "evaluation field"),
+        ("Review: 'Correct answer' (M31-r1) [0]：LEVEL-A.1", "evaluation field"),
+        ("GoldStandard: LEVEL-A.1", "evaluation field"),
+        ("Voltage: 3 V, GoldStandard (M31-r1) = LEVEL-A.1", "evaluation field"),
+        ("Use DIAL-A. Expected[0] = LEVEL-A.1", "evaluation field"),
+        ("Expected (M31-r1) = LEVEL-A.1", "evaluation field"),
+        ("input[0].Expected (℃) = LEVEL-A.1", "evaluation field"),
+        ('input["Expected (°C)"]["09:00"] = LEVEL-A.1', "evaluation field"),
+        ("input['Expected (m/s)'] = LEVEL-A.1", "evaluation field"),
+        ('input["Expected (℃)"] = LEVEL-A.1', "evaluation field"),
+        ('Expected (°C)["M31-r1"] = LEVEL-A.1', "evaluation field"),
+        ("Expected (°C).F-LEVEL = LEVEL-A.1", "evaluation field"),
+        ("input.expected (s⁻¹) = LEVEL-A.1", "evaluation field"),
+        ("Expected (M31-r1) (℃) = LEVEL-A.1", "evaluation field"),
+        ("input.expected = LEVEL-A.1", "evaluation field"),
+        ("input. Expected = LEVEL-A.1", "evaluation field"),
+        ('input [ "Expected" ] . F-LEVEL = LEVEL-A.1', "evaluation field"),
+    ],
+)
+def test_explicit_annotation_in_authored_text(input_dir, world, tmp_path, text, error):
+    world["orders"]["M31-r1"]["rows"]["L31"]["cells"]["B"] = text
+    repin_world(input_dir, world)
+    with pytest.raises(ValueError, match=error):
+        load_order_input(input_dir, "M31-r1")
+    destination = tmp_path / "native"
+    with pytest.raises(ValueError, match=error):
+        render(destination, input_dir)
+    assert not destination.exists()
+
+
+@pytest.mark.parametrize("scope", ["CorrectAnswer", "UNDECLARED", "current_order", None])
+def test_only_statement_scopes_can_be_rendered(input_dir, world, tmp_path, scope):
+    world["tables"]["logic"]["D"] = {"scope": scope, "header": "Revision"}
+    world["orders"]["M31-r1"]["rows"]["L31"]["cells"]["D"] = "LEVEL-A.1"
+    repin_world(input_dir, world)
+    destination = tmp_path / "native"
+    with pytest.raises(ValueError, match="scope"):
+        render(destination, input_dir)
+    assert not destination.exists()
+    with pytest.raises(ValueError, match="scope"):
         load_order_input(input_dir, "M31-r1")
 
 
-def test_engineering_expectation_in_a_source_header_is_preserved(input_dir, world):
-    world["tables"]["pins"]["F"] = {"header": "Expected input voltage", "scope": "PLANNED_USE"}
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Expected input voltage",
+        "expectedInputVoltage",
+        "Golden ratio",
+        "IncorrectConfiguration",
+        "Expected planetary ratio",
+        "ExpectedPlanetaryRatio",
+        "Gold contact dial",
+        "gold_contact_dial",
+        "GOLDSTANDARD",
+        "UnacceptablePlans",
+        "Press to answer",
+        "Call.answer_time",
+        "Gold-plated contact",
+        "Expected: 3 V",
+        "Expected (V): 3 V",
+        "Expected (°C): 3 °C",
+        "Expected (%): 30 %",
+        "Expected (%)",
+        "Expected (°)",
+        "Expected (kg/m^3)",
+        "Expected (m/s): 3 m/s",
+        "Expected (m/s²)",
+        "Expected (N·m)",
+        "Expected (kΩ)",
+        "Expected (℃)",
+        "Expected (℉): 3 ℉",
+        "Expected (℃): 3 ℃",
+        "Expected (s⁻¹)",
+        "Expected (s⁺¹)",
+        "Expected (m·s⁻²): 3 m·s⁻²",
+        "Expected (kg·m²/s³)",
+        "Expected\u00a0(°C)",
+        "Expected (°C)\u00a0",
+        "Expected (°C)\u00a0: 3 °C",
+        "Expected (°C) ≤ 3 °C",
+        "Expected (m/s) ≥ 3 m/s",
+        "Expected (°C) 3 °C",
+        "Expected (°C) and measured (°C)",
+        "Revision\nGOLDSTANDARD",
+        "input.expected_voltage",
+        "Expected voltage (M31-r1)",
+    ],
+)
+def test_engineering_expectation_in_a_source_header_is_preserved(input_dir, world, label):
+    world["tables"]["pins"]["F"] = {"header": label, "scope": "PLANNED_USE"}
     world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["F"] = "3 V"
+    world["functions"]["F-LEVEL"]["name"] = label
+    note = f"{label}: 3 V"
+    world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["C"] = note
     repin_world(input_dir, world)
     result = load_order_input(input_dir, "M32-r1")
     assert result["tables"]["pins"]["F"] == world["tables"]["pins"]["F"]
+    assert result["functions"]["F-LEVEL"]["name"] == label
+    assert result["orders"]["M32-r1"]["rows"]["P32"]["cells"]["C"] == note
+
+
+def test_business_identifiers_and_prose_are_not_answer_labels(input_dir, world, tmp_path):
+    world["knowledge_id"] = "GOLDSTANDARD"
+    world["controllers"]["GOLDSTANDARD"] = {"revision": "A1"}
+    world["functions"]["F-LEVEL"]["name"] = "Gold contact dial"
+    note = (
+        "Press to answer: do not change the current setting. Expected input voltage: 3 V. "
+        "Expected: 3 V. LOAM/J3.6 and LOAM/evals-tap. Print the word CorrectAnswer on the dial. "
+        "Voltage: 3 V. Expected voltage (M31-r1): 3 V. Call.answer_time[0] = 1 s. "
+        'Print "input[answer]" on the dial. Voltage: 3 V. '
+        "Print input[answer]. Voltage: 3 V. Press to answer: now. Expected (V): 3 V."
+        ' Print input["answer"]["09:00"]. Voltage: 3 V. channel["09:00"] = 3 V.'
+        " Expected (°C): 3 °C. Expected (%): 30 %. Expected (m/s): 3 m/s."
+        " See LOAM/J3.6. Expected: 3 V."
+        ' (channel["09:00"] = 3 V). [channel (09:00): 3 V].'
+        ' (channel["pin[0]:1"] = 3 V). [(Expected (°C): 3 °C)]'
+        " Expected (℃): 3 ℃. Expected (m·s⁻²): 3 m·s⁻²."
+        ' (channel["[09:00,10:00)"] = 3 V).'
+        " Read the first input[0]. Expected (°C): 3 °C."
+        " Read the sensor. Expected\u00a0(°C): 3 °C."
+    )
+    world["orders"]["M31-r1"]["rows"]["L31"]["cells"]["B"] = note
+    repin_world(input_dir, world)
+    assert load_order_input(input_dir, "M31-r1")["knowledge_id"] == "GOLDSTANDARD"
+    destination = tmp_path / "native"
+    render(destination, input_dir)
+    document = Document(destination / "knowledge/function-library.docx")
+    assert document.paragraphs[0].text.endswith("GOLDSTANDARD")
+    assert document.paragraphs[1].text == "F-LEVEL — Gold contact dial"
+    controllers = load_workbook(destination / "knowledge/attributes.xlsx")["Controllers"]
+    assert ("GOLDSTANDARD", "revision", "A1") in list(controllers.values)
+    assert load_workbook(destination / "orders/E01/logic.xlsx").active["B4"].value == note
+
+
+@pytest.mark.parametrize(
+    "title, header, note",
+    [
+        ("Expected (%): 30 %", "Expected (°C)", 'channel["09:00"] = 3 V. Expected (m/s): 3 m/s'),
+        (
+            "Measured (V): [3.5]. Expected (V): 3.5.",
+            "Measured (V): 3.5, 4.5. Expected (V): 3.5.",
+            "Measured (V): [3.5, 4.5]. Expected (V): 3.5.",
+        ),
+        (
+            "Current: -3.5mA, +4.5mA. Expected (mA): 0.",
+            "Measured (V): (3.5). Expected (V): 3.5.",
+            "Measured (V): 3.5, 4.5. Expected (V): 3.5.",
+        ),
+        (
+            json.dumps({"Expected (℃)": 3}),
+            json.dumps({"Expected (℃)": 3}, ensure_ascii=False),
+            json.dumps({"Expected (s⁻¹)": 3}),
+        ),
+        (
+            json.dumps({"Expected (s⁻¹)": 3}, separators=(",", "\n: ")),
+            json.dumps({"Expected (V)": 3}, separators=(",", " \n: ")),
+            json.dumps({"Expected (℃)": 3}, separators=(",", "\r\n: ")),
+        ),
+        (
+            "[Measured: 3 V]. Expected (℃): 20 ℃.",
+            "[channel (09:00): 3 V]. Expected (V): 5 V.",
+            '{"input[0] . temperature (℃)": 3}. [Measured (V): 3.5 V]. Expected (V): 3.5 V.',
+        ),
+        (
+            "Measured (V): 3.5. Expected (V): 3.5.",
+            "Current (A): 1.25. Expected (V): 5.0.",
+            "Expected (V): 3.5. Expected (℃): 20.",
+        ),
+        (
+            "Voltage: 3.5V. Expected (V): 3.5V.",
+            "Current: -1.25mA. Expected (mA): 0.",
+            "Measured: .05. Expected (V): 0.1. Now 3.5V. Expected (V): 3.5.",
+        ),
+        (
+            "Expected (°C)\u00a0: 3 °C",
+            "Expected\u00a0(°C)",
+            '(channel["[09:00,10:00)"] = 3 V). Expected\u2009(°C): 3 °C',
+        ),
+        (
+            "Expected\u3000(m/s): 3 m/s",
+            "Expected\u202f(°C)",
+            "Read the first input[0]. Expected (°C): 3 °C.",
+        ),
+    ],
+)
+def test_engineering_units_survive_the_native_handoff(
+    input_dir, world, tmp_path, title, header, note
+):
+    world["functions"]["F-LEVEL"]["name"] = title
+    world["tables"]["logic"]["D"] = {"header": header, "scope": "CURRENT_ORDER"}
+    cells = world["orders"]["M31-r1"]["rows"]["L31"]["cells"]
+    cells["B"] = note
+    cells["D"] = "3 °C"
+    repin_world(input_dir, world)
+    order = load_order_input(input_dir, "M31-r1")["orders"]["M31-r1"]
+    assert order["rows"]["L31"]["cells"] == cells
+    destination = tmp_path / "native"
+    render(destination, input_dir)
+    library = Document(destination / "knowledge/function-library.docx")
+    assert library.paragraphs[1].text == f"F-LEVEL — {title}"
+    book = load_workbook(destination / "orders/E01/logic.xlsx")
+    try:
+        assert book.active["B4"].value == cells["B"]
+        assert (book.active["D3"].value, book.active["D4"].value) == (header, "3 °C")
+    finally:
+        book.close()
+
+
+@pytest.mark.parametrize(
+    "number", [9007199254740993, -9007199254740993, 1.0000000000000002, 0.0, -0.0, 0, False, 1.25]
+)
+def test_numeric_fixture_reopens_with_its_type_and_value(input_dir, world, tmp_path, number):
+    world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["B"] = number
+    world["functions"]["F-LEVEL"]["revisions"]["LEVEL-A.1"]["reading"] = number
+    repin_world(input_dir, world)
+    order = load_order_input(input_dir, "M32-r1")["orders"]["M32-r1"]
+    assert repr(order["rows"]["P32"]["cells"]["B"]) == repr(number)
+    out = tmp_path / "out"
+    render(out, input_dir)
+    for path, sheet, address in (
+        ("orders/M32-r1/pins.xlsx", "pins", "B6"),
+        ("knowledge/attributes.xlsx", "ConfigAttributes", "D7"),
+    ):
+        book = load_workbook(out / path)
+        try:
+            cell = book[sheet][address]
+            assert cell.data_type == ("b" if type(number) is bool else "n")
+            assert type(cell.value) is type(number)
+            assert repr(cell.value) == repr(number)
+        finally:
+            book.close()
+
+
+def test_numeric_fixture_outside_native_range_leaves_existing_bundle_intact(
+    input_dir, world, tmp_path
+):
+    out = tmp_path / "out"
+    render(out, input_dir)
+    originals = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    world["orders"]["M32-r1"]["rows"]["P32"]["cells"]["B"] = 10**309
+    repin_world(input_dir, world)
+    with pytest.raises(ValueError, match="pins row 6 column 2 outside numeric range"):
+        render(out, input_dir)
+    assert originals == {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+
+
+@pytest.mark.parametrize("raw", ["0.10000000000000001", "1.0e-400", "1.1e+400", ".nan", "-.inf"])
+def test_yaml_precision_checked_before_loading_or_rendering(input_dir, tmp_path, raw):
+    source = input_dir / "core.yaml"
+    text = source.read_text()
+    marker = "B: DIAL-A, C: Reed collar"
+    assert text.count(marker) == 1
+    source.write_text(text.replace(marker, f"B: {raw}, C: Reed collar"))
+    manifest = input_dir / "manifest.json"
+    data = json.loads(manifest.read_bytes())
+    data["sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
+    manifest.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="fixture decimal"):
+        load_order_input(input_dir, "M32-r1")
+    destination = tmp_path / "out"
+    with pytest.raises(ValueError, match="fixture decimal"):
+        render(destination, input_dir)
+    assert not destination.exists()
+
+
+def test_word_has_one_break_per_input_line_ending(input_dir, world, tmp_path):
+    name = json.dumps({"Expected (℃)": 3}, separators=(",", "\r\n: "))
+    note = "Supply\r\n\r\nPin A\nPin B\rPin C"
+    function = world["functions"]["F-LEVEL"]
+    function["name"] = name
+    function["behavior"] = note
+    function["revisions"]["LEVEL-A.1"][name] = note
+    repin_world(input_dir, world)
+    assert load_order_input(input_dir, "M31-r1")["functions"]["F-LEVEL"] == function
+    destination = tmp_path / "native"
+    render(destination, input_dir)
+
+    doc = Document(destination / "knowledge/function-library.docx")
+    label = json.dumps({"Expected (℃)": 3}, separators=(",", "\n: "))
+    assert doc.paragraphs[1].text == f"F-LEVEL — {label}"
+    assert doc.paragraphs[2].text == "Supply\n\nPin A\nPin B\nPin C"
+    key, value = doc.tables[0].rows[-1].cells
+    assert (key.text, value.text) == (label, doc.paragraphs[2].text)
+    book = load_workbook(destination / "knowledge/attributes.xlsx")
+    try:
+        assert (name, note) in [(row[2], row[3]) for row in book["ConfigAttributes"].values]
+    finally:
+        book.close()
 
 
 def test_near_duplicates_share_split(cases):
@@ -660,7 +1212,42 @@ def test_positive_score_cannot_pay_for_a_failed_condition(cases, world):
     assert dict(probe.scores) == {"GLINT.1": 2, "SHADE.1": 0}
 
 
-@pytest.mark.parametrize("label", ["Correct answer", "Reference answer", "Correct configuration"])
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Correct answer",
+        "Reference answer",
+        "Correct configuration",
+        "CorrectAnswer",
+        "ExpectedSelection",
+        "GoldAnswer",
+        "acceptablePlans",
+        "referenceanswer",
+        "EXPECTEDISSUES",
+        "CaseID",
+        "GroundTruthSelection",
+        "ExpectedResult",
+        "CorrectPlan",
+        "CorrectRevision",
+        "ReferenceSelection",
+        "Ground-truth configuration",
+        "TargetExpectedResolution",
+        "GoldStandard",
+        "CorrectOutcome",
+        "Acceptable Plans (M31-r1)",
+        "Revision\nacceptablePlans",
+        "Source [REFERENCE_NOTES]",
+        "Revision\nAnswer",
+        "Answer (M31-r1)",
+        "Review [scores]",
+        "Order / outcome",
+        "Revision\nGoldStandard",
+        "Revision\nExpected",
+        "Revision [Expected]",
+        "Expected (M31-r1)",
+        "Revision.GoldStandard",
+    ],
+)
 def test_correct_answer_header_cannot_reach_native_inputs(input_dir, world, tmp_path, label):
     world["tables"]["logic"]["D"] = {"header": label, "scope": "CURRENT_ORDER"}
     world["orders"]["M31-r1"]["rows"]["L31"]["cells"]["D"] = "LEVEL-A.1"
@@ -669,10 +1256,62 @@ def test_correct_answer_header_cannot_reach_native_inputs(input_dir, world, tmp_
     with pytest.raises(ValueError, match="evaluation field"):
         render(destination, input_dir)
     assert not destination.exists()
+    with pytest.raises(ValueError, match="evaluation field"):
+        load_order_input(input_dir, "M31-r1")
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "correctAnswer",
+        "ExpectedSelection",
+        "GOLDANSWER",
+        "acceptableplans",
+        "groundTruth",
+        "evidenceLinks",
+        "familyID",
+        "scoreProbe",
+        "referenceNotes",
+        "answerKey",
+        "targetCorrectConfigurationID",
+        "CorrectConfig",
+        "CORRECTANSWERID",
+        "CoRRecT aNsweR",
+        "GOLDPATH",
+        "cOrReCt-rEvIsIoN",
+        "approved.reference_selection_id",
+        "EXPECTEDRESULT",
+        "Ground_truth_Plan",
+        "input.acceptablePlans",
+        "input.answer",
+        "M31.outcome",
+        "inputs[gold]",
+        "review.Answers.value",
+        "inputAcceptablePlans",
+        "inputs.FaIlEd-CoNdItIoNs.v1",
+        "gold.json",
+        "EXPECTEDCONFIGREVISIONID",
+        "input.GoldStandard",
+        "input.expected",
+        "Expected (M31-r1)",
+        'input["GoldStandard"][0]',
+        "input [ 'Expected' ] . F-LEVEL",
+    ],
+)
+def test_compact_evaluation_key_cannot_reach_catalog(input_dir, world, tmp_path, label):
+    world["functions"]["F-LEVEL"]["revisions"]["LEVEL-A.1"][label] = "LEVEL-A.1"
+    repin_world(input_dir, world)
+    with pytest.raises(ValueError, match="evaluation field"):
+        load_order_input(input_dir, "M31-r1")
+    destination = tmp_path / "native"
+    with pytest.raises(ValueError, match="evaluation field"):
+        render(destination, input_dir)
+    assert not destination.exists()
 
 
 def test_pinned_order_cannot_be_relabelled_into_a_holdout_split(tmp_path):
-    evaluation = shutil.copytree(ROOT / "evals", tmp_path / "evals")
+    evaluation = tmp_path / "evals"
+    (evaluation / "gold").mkdir(parents=True)
     answers = json.loads(GOLD.read_bytes())
     original = next(case for case in answers["cases"] if case["case_id"] == "E01")
     answers["cases"].append(
@@ -684,6 +1323,21 @@ def test_pinned_order_cannot_be_relabelled_into_a_holdout_split(tmp_path):
     (evaluation / "splits.json").write_text(json.dumps(partitions))
     with pytest.raises(ValueError, match="family|split"):
         build_anchor_suite(evaluation_dir=evaluation)
+
+
+@pytest.mark.parametrize("variant", ["E01.three-table", "E04.positive"])
+@pytest.mark.parametrize("split", ["development", "validation"])
+def test_near_duplicate_cannot_be_relabelled_with_its_manifest(tmp_path, variant, split):
+    answers = json.loads(GOLD.read_bytes())
+    case = next(case for case in answers["cases"] if case["case_id"] == variant)
+    case.update(family_id="renamed-variant", split_id=split)
+    partitions = json.loads(SPLITS.read_bytes())
+    partitions[split].append("renamed-variant")
+    (tmp_path / "gold").mkdir()
+    (tmp_path / "gold/anchors.json").write_text(json.dumps(answers))
+    (tmp_path / "splits.json").write_text(json.dumps(partitions))
+    with pytest.raises(ValueError, match="family|split"):
+        build_anchor_suite(evaluation_dir=tmp_path)
 
 
 @pytest.mark.parametrize(

@@ -150,8 +150,23 @@ See [database setup](database.md) for stopping the local database.
   restoring originals, use **开始运行** only to request a new decision.
   Reassociating the same knowledge is unnecessary and returns a conflict.
   For an unbound order, associate a release and inspect the new mapping.
-  If the old evidence cannot be reproduced, keep the order unchanged
-  and have the operator check the original reader and reviewed aliases.
+  If the decision says the alias or applicability policy changed,
+  use the complete replacement procedure below. A prior approval
+  remains readable. Review edits require the current interpretation.
+  If an earlier run stops with `VERSION_MISMATCH`, inspect its stage
+  and the current decision first. A new alias reviewer or ownership
+  rule can invalidate a run even after planning. The existing approval
+  remains attached until an actual update.
+  If a partial update returns `UNSUPPORTED_ORDER_CONTEXT`, check the
+  reader and reviewed aliases. To accept a new interpretation, open
+  **更新订单工作簿**. Select every order workbook, including the original
+  submission or parent where present. Under **更新范围** choose
+  **以本次上传的文件替换全部资料**. Supply the business revision and reason,
+  then choose **导入并检查**. Verify that all roles are present. A missing
+  role would be dropped on replacement. Inspect the new generation and
+  rerun the order. A prior signature stays in history. Review the new
+  result before signing again. If the complete import fails, keep the
+  prior generation and ask the operator to examine the original evidence.
 - For **工作簿读取版本已更新**, follow **核对工作簿** and resubmit all
   order workbooks, including any original submission or parent. Keep
   their actual business revisions. Check the new mapping, run the order

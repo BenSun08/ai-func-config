@@ -152,6 +152,74 @@ def verify_model_results(folder, replay):
     verify_replay(verification, replay)
 
 
+def _check_layout(folder, names, directories):
+    from evals.runners.records import require
+
+    require(not folder.is_symlink() and folder.is_dir(), "Missing report directory")
+    require({p.name for p in folder.iterdir()} == names | directories, "Changed report inventory")
+    for child in folder.iterdir():
+        kind = child.is_file() if child.name in names else child.is_dir()
+        require(not child.is_symlink() and kind, "Invalid report item")
+
+
+def verify_experiment(expected_digest, advisory_commit):
+    """Verify historical results against one reviewed receipt without running the application."""
+    import re
+
+    from evals.runners import advisory, study
+    from evals.runners.records import equal, require
+    from evals.runners.references import digest, read_json
+
+    root = study.REPORTS
+    splits = ("development", "validation", "test")
+    _check_layout(
+        root,
+        {"mandatory.json", "receipts.json", "protocol.json", "decision.json"},
+        {*splits, "advisory"},
+    )
+    raw = study._artifact(root / "receipts.json")
+    equal(digest(raw), expected_digest, "Changed release seals")
+    seals = read_json(raw)
+    require(set(seals) == {*splits, "advisory", "protocol", "decision"}, "Incomplete release")
+    spec = study.registration()
+    raw = study._artifact(root / "decision.json")
+    equal(digest(raw), seals["decision"], "Changed policy decision")
+    decision = study.decision()
+    equal(read_json(raw), decision, "Unbound policy decision")
+    builds = []
+
+    def build_info(revision):
+        require(re.fullmatch("[0-9a-f]{40}", revision["commit"]), "Missing acquisition commit")
+        equal(
+            {k: revision[k] for k in spec["source"]}, spec["source"], "Changed acquisition software"
+        )
+        return {k: v for k, v in revision.items() if k != "commit"}
+
+    for split in splits:
+        path = root / split
+        result = study.verify(path, split, expected_digest=study.archive_pin(split))
+        ledger = read_json(study._artifact(path / "manifest.json"))
+        builds.append(build_info(ledger["software"]))
+        equal(ledger["policy"], decision["policy"], "Policy drift")
+        if split == "validation":
+            equal(result["comparison"], "retain function", "Unexpected validation decision")
+    folder = root / "advisory"
+    names = {"observations.json.gz", "attempt.jsonl", "summary.json"}
+    _check_layout(folder, names, set())
+    equal(
+        {n: digest(study._artifact(folder / n)) for n in names},
+        seals["advisory"],
+        "Changed model files",
+    )
+    for other in builds[1:]:
+        equal(other, builds[0], "Changed experiment environment")
+    controls = {k: seals[k] for k in advisory.SPLITS}
+    revision = dict(**builds[0], commit=advisory_commit)
+    build_info(revision)
+    recorded = advisory.audit_archive(folder, controls, revision=revision)
+    equal(read_json(study._artifact(folder / "summary.json")), recorded, "Changed model summary")
+
+
 def main():
     pin = verify_example(Path("docs/examples/m1/E01"))
     verify_smoke(Path("evals/reports/m1"), pin)

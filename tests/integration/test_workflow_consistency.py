@@ -153,7 +153,7 @@ def test_worker_reports_preclaim_failure(
         assert len(out) == 1
 
 
-@pytest.mark.parametrize("mode", ["context", "same", "rename", "single"])
+@pytest.mark.parametrize("mode", ["context", "same", "rename", "single", "replace_rename"])
 def test_same_inputs_do_not_clear_reviewed_facts(site, release, review_bundle, mode):
     first = start(site, release, review_bundle, "complete")
     fact = next(f for f in first["facts"] if f["property"] == "ignore_asleep")
@@ -181,7 +181,10 @@ def test_same_inputs_do_not_clear_reviewed_facts(site, release, review_bundle, m
         )
     else:
         items = upload_items(review_bundle, "complete", generation=2, revision=rid)
-        if mode == "rename":
+        if mode == "replace_rename":
+            meta = json.loads(items["data"]["metadata"])
+            items["data"]["metadata"] = json.dumps({**meta, "replace_all": True})
+        if mode in {"rename", "replace_rename"}:
             items["files"] = [
                 (role, (role + ".xlsx", data)) for role, (name, data) in items["files"]
             ]

@@ -1,0 +1,577 @@
+"""Compose the local release report solely from verified archived results."""
+
+from collections import Counter
+from hashlib import sha256
+from pathlib import Path
+
+from evals.runners.records import equal, require
+from evals.runners.references import GOLD, read_json
+from evals.runners.study import REPORTS as OUT
+from evals.runners.study import _artifact
+
+
+def read(name):
+    return read_json(_artifact(OUT / name))
+
+
+def count(r):
+    return f"{r[0]}/{r[1]}" if r[1] else "0/0"
+
+
+def pretty(items):
+    return ", ".join(sorted(items)) if items else "—"
+
+
+def tab(columns, rows):
+    return "\n".join(
+        "| " + " | ".join(str(x).replace("|", r"\|") for x in row) + " |"
+        for row in [columns, ["---"] * len(columns), *rows]
+    )
+
+
+def seconds(ns):
+    return f"{ns / 1e9:,.3f}"
+
+
+def link(pop, case):
+    return f"[{case}](v0.1/{pop}/{case}.json)"
+
+
+def _sum_scores(rows, arm, metric):
+    pairs = [c["discovery"][arm]["metrics"][metric] for c in rows]
+    return [sum(column) for column in zip(*pairs, strict=True)]
+
+
+def families(rows, arms):
+    labels = {"complete_order": "Complete", "correct_unresolved": "Abstained"}
+    columns = ["Family", "Orders", *[f"{arm} · {v}" for arm in arms for v in labels.values()]]
+    groups = {}
+    for case in rows.values():
+        groups.setdefault(case["family"], []).append(case)
+    totals = []
+    for name, orders in sorted(groups.items()):
+        scores = [count(_sum_scores(orders, arm, key)) for arm in arms for key in labels]
+        totals.append([name, len(orders), *scores])
+    return tab(columns, totals)
+
+
+def checked(split):
+    root = Path(split)
+    data = read(root / "summary.json")
+    manifest = read(root / "manifest.json")
+    require(data["split"] == split and data["gate"] is True, "Unverified split")
+    rows = {key: read(root / (key + ".json")) for key in sorted(manifest["orders"])}
+    require(data["orders"] == len(rows), "Population drift")
+    for arm, result in data["discovery"].items():
+        for metric, values in result["metrics"].items():
+            equal(values, _sum_scores(rows.values(), arm, metric), "Wrong metric")
+        require(not result["failures"] and not result["violations"], "Discovery gate failed")
+        require(not result["resources"]["breaches"], "Resource gate failed")
+        require(result["human_review_seconds"] is None, "Unregistered human study")
+    return data, rows
+
+
+def grades(summary, rows):
+    name = summary["split"]
+    title = name.capitalize()
+    available = [k for k in ("function", "row", "hybrid") if k in summary["discovery"]]
+    results = summary["discovery"]
+    lines = [
+        f"### {title}",
+        (
+            f"[{summary['orders']} orders and their outcomes](v0.1/{name}/summary.md) · "
+            f"[Full counts and resources](v0.1/{name}/summary.json) · "
+            f"[Acquisition record](v0.1/{name}/manifest.json)"
+        ),
+    ]
+    keys = [
+        ("Complete order", "complete_order"),
+        ("Useful plan", "useful_completion"),
+        ("Correct abstention", "correct_unresolved"),
+        ("Wrong readiness", "wrong_acceptance"),
+        ("Critical readiness", "critical_acceptance"),
+        ("Evidence recall", "evidence_recall"),
+        ("Scoped cell coverage", "cell_coverage"),
+        ("Required relationships", "relationship_recall"),
+        ("Confirmed separations", "separations"),
+        ("Join precision", "join_precision"),
+        ("Join recall", "join_recall"),
+        ("Direct link precision", "direct_join_precision"),
+        ("Direct links scored", "accepted_join_coverage"),
+        ("Candidate recall before expansion", "candidate_before"),
+        ("After expansion", "candidate_after"),
+        ("After assessment", "candidate_checked"),
+        ("Demand recall", "demand_recall"),
+        ("False exclusion", "false_exclusion"),
+        ("Proposed choice precision", "selected_precision"),
+    ]
+    lines.append(
+        tab(
+            ["Metric", *available],
+            [
+                [label, *[count(results[arm]["metrics"][key]) for arm in available]]
+                for label, key in keys
+            ]
+            + [
+                ["Single-choice violations", *[results[arm]["violations"] for arm in available]],
+                [
+                    "Minimum map edits",
+                    *[results[arm]["selection_corrections"] for arm in available],
+                ],
+            ],
+        )
+    )
+    lines.append(families(rows, available))
+    usage = []
+    for arm in available:
+        res = results[arm]["resources"]
+        total = res["totals"]
+        maxima = res["maxima"]
+        usage.append(
+            [
+                arm,
+                total["row_queries"],
+                total["zero_hits"],
+                total["truncated_queries"],
+                total["unique_definitions"],
+                total["candidate_checks"],
+                total["incomplete_comparisons"],
+                total["nodes"],
+                seconds(total["elapsed_ns"]),
+                seconds(maxima["elapsed_ns"]),
+                seconds(total["process_ns"]),
+            ]
+        )
+    lines.append(
+        tab(
+            [
+                "Policy",
+                "Rows queried",
+                "No hits",
+                "Truncated",
+                "Definitions",
+                "Checks",
+                "Open checks",
+                "Nodes",
+                "Pipeline s",
+                "Peak s",
+                "Process s",
+            ],
+            usage,
+        )
+    )
+    misses = []
+    for identifier, case in rows.items():
+        for arm in available:
+            grade = case["discovery"][arm]
+            if not grade["correct"]:
+                obs = case["observations"][arm]
+                why = {i["code"] for i in obs["issues"] if i["severity"] == "BLOCKING"}
+                misses.append(
+                    [
+                        link(name, identifier),
+                        arm,
+                        case["family"],
+                        obs["complete"],
+                        obs["eligible"],
+                        pretty(why),
+                    ]
+                )
+    if misses:
+        lines += [
+            (
+                "Orders without full credit are listed below. The codes describe observed "
+                "blockers. Each linked case preserves the evidence needed to distinguish a safe "
+                "stop from a wrong choice."
+            ),
+            tab(["Order", "Policy", "Family", "Complete", "Ready", "Blocking codes"], misses),
+        ]
+    else:
+        lines.append("Every measured order met its reference outcome on this split.")
+    if "diagnostic" in summary:
+        changes = summary["candidates"]
+        lines.append(
+            tab(
+                [
+                    "Compared with function",
+                    "Gains",
+                    "Losses",
+                    "Lost abstentions",
+                    "New critical errors",
+                ],
+                [
+                    [
+                        a,
+                        *[
+                            pretty(changes[a][k])
+                            for k in ("gains", "losses", "lost_abstentions", "new_critical")
+                        ],
+                    ]
+                    for a in ("row", "hybrid")
+                ],
+            )
+        )
+    return "\n\n".join(lines)
+
+
+def replay(name, summary):
+    diag = summary["diagnostic"]
+    title = name.capitalize()
+    controls = summary["controls"]
+    dups = diag["duplicate_alternatives"]
+    raw = diag["raw_hits"]
+    counts = sum(map(len, dups.values()))
+    n = summary["orders"]
+    lines = [
+        f"### {title} controls",
+        (
+            f"The raw search returned {raw} proposals. {counts} order–function pairs had "
+            f"multiple alternatives across {len(dups)}/{n} orders. Both replays used the "
+            f"same pool. {len(diag['incomplete'])}/{n} retained an incomplete comparison."
+        ),
+        tab(
+            [
+                "Replay",
+                "Choice map matched",
+                "Wrong choices",
+                "Missed abstentions",
+                "Elapsed s",
+                "Unmatched maps",
+            ],
+            [
+                [
+                    label,
+                    count(diag[arm]["matches_plan"]),
+                    count(diag[arm]["wrong_choices"]),
+                    count(diag[arm]["missed_abstentions"]),
+                    seconds(diag[arm]["elapsed_ns"]),
+                    pretty(diag[arm]["wrong_orders"]),
+                ]
+                for label, arm in [("Signed scores", "score"), ("Hard checks", "checked")]
+            ],
+        ),
+    ]
+    if diag["incomplete"]:
+        lines.append(
+            tab(
+                ["Incomplete order", "Missing candidates", "Missing dependency"],
+                [
+                    [
+                        link(name, k),
+                        pretty(diag["missing"].get(k, [])),
+                        "yes" if k in diag["missing_dependencies"] else "no",
+                    ]
+                    for k in sorted(diag["incomplete"])
+                ],
+            )
+        )
+    norm = controls["normalization"]
+    lines.append(
+        tab(
+            ["Vocabulary", "Clauses", "Unparsed", "Assertions", "Requirements", "Elapsed s"],
+            [
+                [
+                    key,
+                    *[norm[key][k] for k in ("clauses", "unparsed", "assertions", "requirements")],
+                    seconds(norm[key]["elapsed_ns"]),
+                ]
+                for key in ("with", "without")
+            ],
+        )
+    )
+    checks = controls["order_check"]
+    lines.append(
+        (
+            "The planner alone returned a positive outcome for "
+            f"{count(checks['planner_only'])}. Independent order validation accepted "
+            f"{count(checks['validated'])}. On the coverage-removal controls these counts "
+            f"were {count(checks['damaged_planner_only'])} and "
+            f"{count(checks['damaged_validated'])}, respectively."
+        )
+    )
+    lines.append(
+        tab(
+            ["Removed", "Complete order", "Wrong readiness", "Gains", "Losses"],
+            [
+                [
+                    key,
+                    count(controls[key]["metrics"]["complete_order"]),
+                    count(controls[key]["metrics"]["wrong_acceptance"]),
+                    pretty(controls[key]["gains"]),
+                    pretty(controls[key]["losses"]),
+                ]
+                for key in ("rules", "attributes")
+            ],
+        )
+    )
+    return "\n\n".join(lines)
+
+
+def invariant_report():
+    matrix = read_json(_artifact(GOLD / "mandatory.json"))
+    receipt = read("mandatory.json")
+    require(
+        receipt["gate"] and set(receipt["scenarios"]) == set(matrix), "Mandatory group mismatch"
+    )
+    require(
+        receipt["manifest_sha256"] == sha256(_artifact(GOLD / "mandatory.json")).hexdigest(),
+        "Mandatory manifest drift",
+    )
+    require(len(receipt["nodes"]) == 127 and len(matrix) == 52, "Mandatory inventory changed")
+    require(
+        all(
+            x == dict(setup="passed", call="passed", teardown="passed")
+            for x in receipt["nodes"].values()
+        ),
+        "Unverified mandatory phase",
+    )
+    rows = []
+    for key in sorted(matrix, key=lambda k: ("EOC".index(k[0]), k)):
+        case = matrix[key]
+        total = len(case["nodes"])
+        item = receipt["scenarios"][key]
+        require(
+            item["count"] == total and item["passed"] and not item["failures"],
+            "Unverified scenario",
+        )
+        require(all(n in receipt["nodes"] for n in case["nodes"]), "Missing test results")
+        rows.append([key, case["owner"], case["scenario"], case["expected"], f"{total}/{total}"])
+    return "\n\n".join(
+        [
+            "## Mandatory scenarios and faults",
+            (
+                f"All {len(rows)} scenario groups passed. Their "
+                f"{sum(len(c['nodes']) for c in matrix.values())} test assignments share "
+                f"{len(receipt['nodes'])} distinct tests. Every test passed setup, execution and "
+                "teardown. Counts describe assigned tests. One parameterized test can exercise "
+                "several orders."
+            ),
+            (
+                "[Scenario ownership and test identities](../gold/release-v1/mandatory.json) · "
+                "[Recorded test phases](v0.1/mandatory.json)"
+            ),
+            tab(["ID", "Owner", "Scenario", "Expected outcome", "Passed"], rows),
+        ]
+    )
+
+
+def advice_report():
+    data = read("advisory/summary.json")
+    rows = []
+    counts = []
+    outcomes = []
+    for pop in ("development", "validation"):
+        totals = data[pop]["totals"]
+        n = totals["orders"]
+        require(
+            totals["confirmed"] and totals["changed"] == 0 and totals["service_cost"] == 0,
+            "Unverified model run",
+        )
+        rows.append(
+            [
+                pop,
+                n,
+                *[
+                    totals[key]
+                    for key in ("no_packet", "calls", "confirmed", "valid", "blocked", "changed")
+                ],
+            ]
+        )
+        counts.append(
+            [
+                pop,
+                *[
+                    totals[key]
+                    for key in (
+                        "provider_in_observed",
+                        "provider_out_observed",
+                        "unknown_usage",
+                        "peak_request",
+                        "splits",
+                    )
+                ],
+                seconds(totals["model_ns"]),
+            ]
+        )
+        categories = Counter(pair["status"] for pair in data[pop]["pairs"].values())
+        require(sum(categories.values()) == n, "Wrong model population")
+        outcomes.append(
+            f"{pop.capitalize()} recorded "
+            + ", ".join(f"{v} × `{k}`" for k, v in sorted(categories.items()))
+            + "."
+        )
+    return "\n\n".join(
+        [
+            "## Optional local comparison",
+            (
+                "The optional run paired function discovery with at most one local "
+                "comparison where a packet was available. The limit was one attempt, 30 seconds "
+                "and 512 reserved output tokens within 8,192 tokens. A metered reply can be "
+                "invalid. Only a valid proposal counts as a usable suggestion. A reply cannot "
+                "change the decision."
+            ),
+            tab(
+                [
+                    "Split",
+                    "Orders",
+                    "No comparison",
+                    "Sent",
+                    "Confirmed replies",
+                    "Valid",
+                    "Blocked",
+                    "Decision changes",
+                ],
+                rows,
+            ),
+            tab(
+                [
+                    "Split",
+                    "Observed input",
+                    "Observed output",
+                    "Unknown usage",
+                    "Peak reserved request",
+                    "Splits",
+                    "Model s",
+                ],
+                counts,
+            ),
+            *outcomes,
+            (
+                "Provider counts include known usage on late responses. Local service fees were "
+                "zero. Hardware, energy and staff cost remain UNKNOWN. See the "
+                "[attempt journal](v0.1/advisory/attempt.jsonl), "
+                "[per-order usage](v0.1/advisory/summary.json) and "
+                "[endpoint settings](../../docs/model-endpoint.md)."
+            ),
+        ]
+    )
+
+
+def render():
+    decision = read("decision.json")
+    pins = read("receipts.json")
+    protocol = read("protocol.json")
+    require(
+        decision["policy"] == "function" and decision["model"] == "disabled", "Unexpected policy"
+    )
+    require(
+        decision["runtime"] == protocol["source"]["runtime"]
+        and decision["protocol"] == pins["protocol"],
+        "Unbound decision",
+    )
+    require(
+        sha256(_artifact(OUT / "decision.json")).hexdigest() == pins["decision"],
+        "Changed decision seal",
+    )
+    splits = {p: checked(p) for p in ("development", "validation", "test")}
+    test = splits["test"][0]["discovery"]["function"]
+    require(list(splits["test"][0]["discovery"]) == ["function"], "Unexpected held-out arm")
+    require(
+        not any(x["qualified"] for x in splits["validation"][0]["candidates"].values()),
+        "Comparison changed",
+    )
+    counts = test["metrics"]
+    header = f"""# Mica v0.1 evaluation decision
+
+Keep **function-led retrieval** with model assistance disabled. On the first held-out run,
+this configuration met the full order reference for **{count(counts["complete_order"])}**
+orders. It matched the useful choice map on **{count(counts["useful_completion"])}**, left
+the required decisions open on **{count(counts["correct_unresolved"])}** and marked
+**{count(counts["critical_acceptance"])}** critical cases ready.
+Single-choice violations totaled **{test["violations"]}**.
+
+## Why keep this default
+
+The [validation decision](v0.1/decision.json) preceded the held-out measurement. Neither
+alternative met all the [registered adoption conditions](v0.1/protocol.json). Human review
+time and actual corrections are **UNKNOWN** for every policy. A result on complete orders
+alone cannot establish that human review effort did not increase. The validation tables give
+the gains and losses by order. The minimum count of edits to the proposed map is a separate
+diagnostic.
+
+The evaluation uses invented Mica orders only. It cannot estimate field accuracy, staffing
+effort or production latency. It makes no deployment or publication decision.
+
+## How to read the counts
+
+Every fraction keeps its own denominator. A zero denominator means the rate is unavailable. A
+complete order requires a correct plan or a supported unresolved outcome and a complete
+search. A correct abstention can still be an incomplete order. A useful plan measures
+agreement with an acceptable choice map where a positive choice is available. The two
+populations can overlap.
+
+Evidence recall includes required cell and relationship evidence. The direct-link coverage
+row states how many accepted joins had a reference label. The join rows score the claimed
+relationships. A raw candidate count precedes family expansion. Function discovery has no row
+shortlist. A family can still be assessed when the raw count is zero.
+
+Each linked order record contains the measured resources, checks, selection, outstanding
+issues and metric denominators. The nearby compressed file preserves the full observations.
+Definition counts are distinct per order and summed across orders. Pipeline seconds exclude
+reading and compiling the inputs. Process time includes startup and instrumentation. The OS
+cache was uncontrolled. All deterministic arms used zero model calls, tokens and service
+fees. The [protocol](../../docs/evaluation-protocol.md) defines the cutoffs, budgets and
+controls."""
+    why = """## What the fixed pool changes
+
+The two replays see identical row hits. One deduplicates and compares signed scores. The
+other checks the frozen pool with engineering constraints, planning and independent
+validation. The tables show errors before correction. Both verdicts are diagnostic. The full
+discovery paths above may complete known families. The fixed replay cannot restore a missing
+member.
+
+Vocabulary, rule and attribute ablations are separate controls against function discovery.
+The coverage-removal control deliberately removes evidence from the same plan. These controls
+did not compete to become the default."""
+    data = [header]
+    for pop in splits:
+        data.append(grades(*splits[pop]))
+    data.extend(
+        [
+            why,
+            *[replay(p, splits[p][0]) for p in ("development", "validation")],
+            advice_report(),
+            invariant_report(),
+        ]
+    )
+    software = read("test/manifest.json")["software"]
+    platform = f"Python {software['python']} on {software['system']} {software['architecture']}"
+    appendix = f"""## Reproduce the checks
+
+Use the locked checkout, the isolated test database and the local browser described in the
+[environment guide](../../docs/environment.md). Run the following at the repository root.
+
+~~~sh
+uv run --frozen pytest tests/acceptance/test_release_gates.py -q
+uv run --frozen python -m scripts.check_artifacts
+uv run --frozen python -m evals.runners.run_suite --split test
+~~~
+
+The latter two commands check the recorded results. The sealed test command does not acquire
+another observation. Preserve the original report directory. The
+[measurement procedure](../../docs/evaluation-protocol.md) explains development and
+validation replays. Any future reuse of these held-out families must be disclosed.
+
+[Release receipts](v0.1/receipts.json) · [First held-out manifest](v0.1/test/manifest.json) ·
+[Advice snapshot](v0.1/advisory/observations.json.gz)
+
+| Input | Recorded value |
+| --- | --- |
+| Acquisition commit for test | `{software["commit"]}` |
+| Interpreter and platform | {platform} |
+| Runtime digest | `{software["runtime"]}` |
+| Dependency lock | `{software["lock"]}` |
+| Protocol | `{pins["protocol"]}` |
+| Candidate decision | `{pins["decision"]}` |
+| Held-out manifest | `{pins["test"]}` |
+| Receipt file | `{sha256(_artifact(OUT / "receipts.json")).hexdigest()}` |"""
+    data.append(appendix)
+    return "\n\n".join(data) + "\n"
+
+
+def verify(path):
+    require(_artifact(path) == render().encode("utf-8"), "Release report differs from records")
+
+
+if __name__ == "__main__":
+    print(render(), end="")

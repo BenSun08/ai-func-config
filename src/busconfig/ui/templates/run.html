@@ -43,7 +43,8 @@
         工作簿读取版本已更新 · {{ job.error_code }}。请重新上传全部订单工作簿后再运行。
         <a href="/app/orders/{{ order.order_id|part }}/sources">核对工作簿</a>
       {% elif job.error_code in ('INVALID_DOCUMENT', 'WORKBOOK_POLICY_CHANGED') %}
-        工作簿未通过当前检查 · {{ job.error_code }}。请核对文件类型并更新订单资料。
+        工作簿未通过当前检查 · {{ job.error_code }}。请核对文件类型、重复单元格、隐藏内容和删除线。检查工作表、公式范围和显示格式后更新订单资料。若部分更新无法还原资料，请一并上传全部订单工作簿，选择“以本次上传的文件替换全部资料”，再核对并运行。
+        <a href="/app/orders/{{ order.order_id|part }}/sources">核对工作簿</a>
       {% else %}运行未完成 · {{ job.error_code }}。请核对资料、当前版本和工作进程后重新运行。{% endif %}
     </p>
   {% endif %}
@@ -51,6 +52,12 @@
     <div class="note">
       <b>{{ '模型不可用，已保留确定性结果' if job.model_error_code=='MODEL_UNAVAILABLE' and job.result_revision_id else '模型未提供有效建议' }}</b>
       <p>{{ job.model_error_code }} · {{ job.model_failures }} 次失败</p>
+      {% set category = job.model_error_code|public_code %}
+      {% if category == "MODEL_SCHEMA_INVALID" %}
+        <p>返回格式不符合要求，已忽略该建议。请按原始资料核对。<code>{{ category }}</code></p>
+      {% elif category == "MODEL_EVIDENCE_INVALID" %}
+        <p>证据编号与本次比较不符，已忽略该建议。请核对原文和配置版本。<code>{{ category }}</code></p>
+      {% endif %}
     </div>
   {% endif %}
   {{ raw("完整运行记录",job) }}

@@ -8,8 +8,10 @@ from pathlib import PureWindowsPath
 from busconfig.domain.serialization import canonical_hash
 from busconfig.export.evidence import Evidence, lines, literal, location
 from busconfig.export.snapshot import Snapshot
-from busconfig.persistence.exports import VERSION
+from busconfig.knowledge.rule_contracts import effect_functions
+from busconfig.persistence.exports import READ_VERSIONS, VERSION
 from busconfig.persistence.records import Conflict
+from busconfig.review.branch_history import rejected_dependencies
 
 
 @dataclass(frozen=True)
@@ -76,9 +78,12 @@ def _rejection(branch):
 
 
 class Projection:
-    def __init__(self, snapshot: Snapshot):
+    def __init__(self, snapshot: Snapshot, *, version=VERSION):
+        if version not in READ_VERSIONS:
+            raise Conflict("VERSION_MISMATCH")
+        self.version = version
         self.snapshot = snapshot
-        self.ev = Evidence(snapshot)
+        self.ev = Evidence(snapshot, version=version)
         self.data = snapshot.artifacts
         self.payload = self.data.decision.payload
         self.plan = self.ev.plan
@@ -101,7 +106,8 @@ class Projection:
                 if residual.requirement_id:
                     self.mapping[residual.requirement_id].add(residual.function_id)
         for instance in self.order.instances:
-            self.mapping[instance.instance_id].add(instance.function_id)
+            if instance.function_id is not None:
+                self.mapping[instance.instance_id].add(instance.function_id)
         for row in self.ev.rows:
             if row["record_id"] and row.get("function_id") in self.states:
                 self.mapping[row["record_id"]].add(row["function_id"])
@@ -127,9 +133,39 @@ class Projection:
         metadata = list(self._manifest(len(problems), len(coverage)))
         return Report(self.snapshot, rows, self.ev.rows, problems, coverage, metadata)
 
+    def _issue_scope(self, item, refs):
+        """Keep rule targets and citations out of the ordinary subject lookup."""
+        target = item.resolution_target
+        sources = {ref for ref in refs if isinstance(ref, str)}
+        if self.ev.typed_rules:
+            if item.code == "MISSING_RULE_CONTEXT":
+                return set(), sources
+            rule = self.ev.rules.get(target)
+            if (
+                item.code == "UNKNOWN_REQUIRED_FIELD"
+                and rule is not None
+                and rule.source_block_id in sources
+            ):
+                # The planner also asks applicability questions with this
+                # code. Only the rule question cites its knowledge row.
+                return effect_functions(rule.action), sources
+        owners = set(self.mapping[target])
+        if target in self.states:
+            owners.add(target)
+        if not owners:
+            for ref in sources:
+                owners.update(self.mapping[ref])
+                if ref in self.states:
+                    owners.add(ref)
+        return owners, sources | {target}
+
     def _issues(self):
         unique = {}
         messages = defaultdict(dict)
+        history = {}
+        if self.version != "workbook-v1":
+            basis = {"workbook-v2": "id", "workbook-v3": "id_or_source"}.get(self.version, "source")
+            history = rejected_dependencies(self.data.evidence, basis=basis)
         for origin, items in (
             ("DECISION", self.payload.issues),
             ("VALIDATION", self.data.report.issues),
@@ -149,17 +185,12 @@ class Projection:
             if len(set(descriptions.values())) > 1:
                 detail = "\n".join(f"{origin} · {text}" for origin, text in descriptions.items())
                 item = item.model_copy(update={"message": detail})
-            target = item.resolution_target
-            for source in {target, *item.evidence_ids}:
+            if note := history.get(item.issue_id):
+                item = item.model_copy(update={"message": lines((note, item.message))})
+            refs = self.ev.issue_references(item)
+            owners, subjects = self._issue_scope(item, refs)
+            for source in subjects:
                 self.issue_refs[source].append(key)
-            owners = set(self.mapping[target])
-            if target in self.states:
-                owners.add(target)
-            if not owners:
-                for ref in item.evidence_ids:
-                    owners.update(self.mapping[ref])
-                    if ref in self.states:
-                        owners.add(ref)
             configs = [
                 c.config_revision_id
                 for c in self.ev.knowledge.config_revisions
@@ -171,15 +202,16 @@ class Projection:
             reqs = [
                 r.requirement_id
                 for r in (*self.order.requirements, *self.plan.active_derived_requirements)
-                if r.requirement_id == target or r.requirement_id in item.evidence_ids
+                if r.requirement_id in subjects
             ]
+            keys = self.ev.references(refs)
             yield dict(
                 severity=item.severity,
                 code=item.code,
                 message=item.message,
-                resolution_target=target,
-                evidence_keys=self.ev.references(item.evidence_ids),
-                link_count=len(item.evidence_ids),
+                resolution_target=item.resolution_target,
+                evidence_keys=keys,
+                link_count=len(keys.split()) if keys else 0,
                 origin=lines(descriptions),
                 issue_key=key,
                 function_id=lines(sorted(owners)),
@@ -200,7 +232,7 @@ class Projection:
         for edge in self.plan.dependency_edges:
             if edge.target_function_id == fid:
                 reasons.append(f"{edge.source_function_id} → {edge.rule_revision_id}")
-                refs.extend((edge.rule_revision_id, *edge.evidence_ids))
+                refs.extend((self.ev.edge_key(edge), *edge.evidence_ids))
         for req in (*self.order.requirements, *self.plan.active_derived_requirements):
             if fid in self.mapping[req.requirement_id]:
                 refs.append(req.requirement_id)
@@ -417,7 +449,7 @@ class Projection:
 
         yield record("Export", "label", self.snapshot.title, "导出类别 · 不随后续改选变化")
         yield record("Export", "scope", self.snapshot.request.scope, "生成时的版本范围")
-        yield record("Export", "workbook_version", VERSION)
+        yield record("Export", "workbook_version", self.version)
         yield record("Order", "order_id", data.state.order_id)
         yield record("Order", "input_generation", self.payload.input_generation)
         yield record("Order", "order_snapshot_id", self.payload.order_snapshot_id)

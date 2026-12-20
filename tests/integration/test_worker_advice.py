@@ -54,6 +54,44 @@ def complete(db, release, native_bundle, load_case, tmp_path):
     return setup_run(db, release, native_bundle, load_case, tmp_path / "objects")
 
 
+def test_measurement_requires_dispatch(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    import httpx
+
+    from busconfig.domain.serialization import canonical_hash
+    from busconfig.models import client, endpoint
+    from scripts import check_worker_advice
+
+    clock = SimpleNamespace(seconds=0.0)
+    clock.monotonic = lambda: clock.seconds
+    monkeypatch.setattr(client, "time", clock)
+    monkeypatch.setattr(endpoint, "time", clock)
+    settings = Settings(
+        model_mode="http", model_name=SERVED, model_base_url="http://127.0.0.1:18193/v1"
+    )
+    monkeypatch.setattr(check_worker_advice, "load_settings", lambda: settings)
+    calls = []
+
+    def measure(*_):
+        clock.seconds = 31.0
+        return 3, canonical_hash("preflight")
+
+    def transport(request):
+        calls.append(request.url.path)
+        return httpx.Response(503)
+
+    monkeypatch.setattr(endpoint.Endpoint, "measure", measure)
+    monkeypatch.setattr(
+        endpoint.Endpoint,
+        "connection",
+        lambda self: httpx.Client(base_url=self.root, transport=httpx.MockTransport(transport)),
+    )
+    with pytest.raises(AssertionError, match="NO_INFERENCE_DISPATCH"):
+        check_worker_advice.measure(tmp_path)
+    assert not calls
+
+
 def test_worker_pins_model_before_io_and_keeps_deterministic_result(complete):
     base, request = complete
     with unavailable() as (settings, calls, entered, respond):
@@ -84,6 +122,11 @@ def test_worker_pins_model_before_io_and_keeps_deterministic_result(complete):
         assert stage.advice.comparison is None
         assert stage.advice.packet_hash and stage.advice.function_id == "F-LEVEL"
         assert stage.advice.attempts == 1 and stage.advice.calls == 0
+        trace = stage.advice.telemetry
+        assert trace.model_pin == run.model_pin and trace.blocked == 1
+        assert not trace.calls and trace.attempts[0].local_input is None
+        assert trace.attempts[0].status == "MODEL_UNAVAILABLE"
+        assert "private" not in stage.advice.model_dump_json()
 
 
 def test_late_model_reply_cannot_escape_cancellation(complete):
@@ -125,3 +168,86 @@ def test_worker_profile_drift_never_contacts_new_endpoint(complete):
         rerun = execute_run(runner, child)
         assert rerun.status == "SUCCEEDED" and rerun.model_pin is None
         assert not rerun.model_failures and not calls
+
+
+@pytest.mark.parametrize("reject", [False, True])
+def test_reclaimed_assessment_keeps_only_current_attempt_after_restart(
+    complete, db, monkeypatch, reject
+):
+    import json
+    from contextlib import nullcontext
+
+    from busconfig.domain.serialization import canonical_hash, canonical_json
+    from busconfig.models.endpoint import Endpoint, Reply
+    from busconfig.persistence.records import Conflict
+    from busconfig.workflow.files import BlobStore
+    from tests.integration.test_workflow_api import expire
+
+    base, request = complete
+    settings = Settings(
+        model_mode="http", model_name=SERVED, model_base_url="http://127.0.0.1:18193/v1"
+    )
+    runner = Runner(base.repo, base.store, settings=settings)
+    state = runner.enqueue(request)
+    assert runner.run_once()
+    response = json.dumps(
+        dict(
+            function_id="F-LEVEL",
+            comparisons=[
+                dict(
+                    candidate_config_revision_id="LEVEL-A.1",
+                    recommendation="SUPPORT",
+                    findings=[dict(requirement="R1", outcome="AGREEMENT", evidence=["O1", "D1"])],
+                )
+            ],
+        )
+    )
+    calls = []
+
+    def infer(*_, dispatched):
+        dispatched()
+        calls.append(True)
+        if len(calls) == 1:
+            return Reply("private stale reply", 30, 5)
+        return Reply("malformed" if reject else response, 30, None)
+
+    monkeypatch.setattr(Endpoint, "connection", lambda self: nullcontext())
+    monkeypatch.setattr(Endpoint, "measure", lambda *_: (30, canonical_hash("input")))
+    monkeypatch.setattr(Endpoint, "infer", infer)
+
+    old = runner.claim()
+    assert old.stage == "ASSESS"
+    abandoned = runner.process(old)
+    expire(db, old)
+    latest = runner.claim()
+    assert latest.stage == "ASSESS" and latest.number == 2
+    with pytest.raises(Conflict, match="STALE_ATTEMPT"):
+        runner.finish(old, abandoned)
+    result = runner.process(latest)
+    mixed = result.model_copy(update={"advice": abandoned.advice})
+    with pytest.raises(Conflict, match="CHECKPOINT_MISMATCH"):
+        runner.finish(latest, mixed)
+    runner.finish(latest, result)
+    reopened = Runner(base.repo, BlobStore(base.store.root))
+    done = execute_run(reopened, request)
+    assert done.run_id == state.run_id and done.status == "SUCCEEDED"
+    assert len(calls) == 2 and done.model_failures == int(reject)
+    assert done.stale_responses == 1 and not done.attempts[1].output_hash
+    assert done.attempts[1].outcome == "EXPIRED"
+    assert done.attempts[2].attempt_id == latest.attempt_id
+    for attempt in done.attempts[2:]:
+        raw = reopened.store.read(attempt.output_hash)
+        checkpoint = Checkpoint.model_validate_json(raw)
+        assert canonical_json(checkpoint) == raw
+        assert checkpoint.advice == result.advice
+        assert b"private stale reply" not in raw and b"malformed" not in raw
+        assert abandoned.advice.request_id.encode() not in raw
+    trace = checkpoint.advice.telemetry
+    assert trace.model_pin == state.model_pin
+    assert trace.calls == 1 and trace.provider_output is None
+    assert trace.provider_input == trace.input_tokens == 30
+    assert trace.attempts[0].status == ("INVALID_SCHEMA" if reject else "VALID_PROPOSAL")
+    assert (checkpoint.advice.comparison is None) == reject
+    assert b"telemetry" not in canonical_json(done)
+    assert checkpoint.validation.approval_eligible
+    assert dict(checkpoint.decision.payload.selections) == {"F-LEVEL": "LEVEL-A.1"}

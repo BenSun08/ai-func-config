@@ -1,0 +1,186 @@
+"""Historical release evidence needs a separate, reviewed root of trust."""
+
+import gzip
+
+import pytest
+
+from evals.runners import advisory, study
+from evals.runners.references import digest, encode
+from scripts import check_artifacts as check
+
+
+@pytest.fixture
+def archive(tmp_path, monkeypatch):
+    """Exercise the joins only. No study acquisition, label access or inference."""
+    root = tmp_path / "reports"
+    root.mkdir()
+    monkeypatch.setattr(study, "REPORTS", root)
+    monkeypatch.setattr(advisory, "REPORTS", root)
+    source = dict(runtime="application", harness={}, lock="lock", protocol="text")
+    build = dict(**source, python="python", system="os", architecture="arch")
+    protocol = dict(
+        freeze=study.SNAPSHOT,
+        source=source,
+        mandatory="fixture",
+        model="disabled",
+        cutoffs={"default": 20},
+    )
+    monkeypatch.setattr(study, "_mandatory", lambda: "fixture")
+    pins = {}
+    (root / "mandatory.json").write_bytes(encode({}))
+    (root / "protocol.json").write_bytes(encode(protocol))
+    pins["protocol"] = digest(encode(protocol))
+    checked = []
+
+    def inspect(folder, split, *, expected_digest):
+        assert expected_digest == digest((folder / "manifest.json").read_bytes())
+        checked.append(split)
+        return {"comparison": "retain function", "policy": "function", "gate": True}
+
+    monkeypatch.setattr(study, "verify", inspect)
+    for index, split in enumerate(("development", "validation", "test"), 1):
+        head = str(index) * 40
+        (root / split).mkdir()
+        ledger = dict(
+            software=dict(**build, commit=head),
+            gate=True,
+            orders={},
+            policy="function",
+            split=split,
+        )
+        (root / split / "manifest.json").write_bytes(encode(ledger))
+        pins[split] = digest(encode(ledger))
+    (root / "receipts.json").write_bytes(encode(pins))
+    decision = study.decision()
+    (root / "decision.json").write_bytes(encode(decision))
+    pins["decision"] = digest(encode(decision))
+    controls = {k: pins[k] for k in advisory.SPLITS}
+    data = dict(
+        software=dict(**build, commit="4" * 40),
+        inputs=controls,
+        observations={k: {} for k in advisory.SPLITS},
+    )
+    advice = root / "advisory"
+    advice.mkdir()
+    (advice / "observations.json.gz").write_bytes(gzip.compress(encode(data), mtime=0))
+    (advice / "attempt.jsonl").write_bytes(encode(advisory._registration(data)) + b"\n")
+    (advice / "summary.json").write_bytes(encode({"totals": "fixture"}))
+
+    def audit(document, inputs, *, revision):
+        assert document == data and inputs == controls
+        study.equal(document["software"], revision, "Wrong model capture build")
+        checked.append("advisory")
+        return {"totals": "fixture"}
+
+    monkeypatch.setattr(advisory, "audit", audit)
+
+    def seal():
+        pins["advisory"] = {p.name: digest(p.read_bytes()) for p in advice.iterdir() if p.is_file()}
+        raw = encode(pins)
+        (root / "receipts.json").write_bytes(raw)
+        return digest(raw)
+
+    return root, pins, seal, checked
+
+
+def test_recheck_three_archives_and_advice_without_reexecution(archive):
+    _, _, seal, checked = archive
+    check.verify_experiment(seal(), "4" * 40)
+    assert checked == ["development", "validation", "test", "advisory"]
+
+
+def test_tie_advice_to_acquisition_commit(archive):
+    _, _, seal, _ = archive
+    with pytest.raises(ValueError, match="Wrong model capture build"):
+        check.verify_experiment(seal(), "5" * 40)
+
+
+def test_recheck_enforces_live_observation_limit(archive, monkeypatch):
+    _, _, seal, _ = archive
+    monkeypatch.setattr(advisory, "MAX_OBSERVATION_BYTES", 5)
+    with pytest.raises(ValueError, match="Invalid advice observations"):
+        check.verify_experiment(seal(), "4" * 40)
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "receipts",
+        "decision",
+        "mixed",
+        "journal",
+        "summary",
+        "raw",
+        "root_extra",
+        "extra",
+        "advice_drift",
+        "different_policy",
+    ],
+)
+def test_unbound_historical_report_fails(archive, part):
+    root, pins, seal, _ = archive
+    original = seal()
+    advice = root / "advisory"
+    if part == "receipts":
+        (root / "receipts.json").write_bytes(encode({}))
+    elif part == "decision":
+        pins["decision"] = digest(b"{}")
+        (root / "decision.json").write_bytes(b"{}")
+    elif part in {"mixed", "different_policy"}:
+        manifest = root / "test" / "manifest.json"
+        ledger = study.read_json(manifest.read_bytes())
+        if part == "mixed":
+            ledger["software"]["harness"] = {"surprise.py": "changed"}
+        else:
+            ledger["policy"] = "hybrid"
+        manifest.write_bytes(encode(ledger))
+        pins["test"] = digest(encode(ledger))
+    elif part == "root_extra":
+        (root / "also.json").write_bytes(b"{}")
+    elif part == "extra":
+        (advice / "partials.json").write_bytes(b"{}")
+    elif part == "journal":
+        (advice / "attempt.jsonl").write_bytes(b"")
+    elif part == "summary":
+        (advice / "summary.json").write_bytes(b"{}")
+    elif part == "advice_drift":
+        obs = advice / "observations.json.gz"
+        data = study.read_json(gzip.decompress(obs.read_bytes()))
+        data["software"]["lock"] = "other"
+        obs.write_bytes(gzip.compress(encode(data)))
+    else:
+        (advice / "observations.json.gz").write_bytes(b"invalid")
+    if part not in {"receipts", "raw"}:
+        original = seal()
+    with pytest.raises(ValueError):
+        check.verify_experiment(original, "4" * 40)
+
+
+@pytest.mark.parametrize("field", ["receipts", "model", "journal", "summary", "split"])
+def test_first_historical_read_is_bounded(archive, monkeypatch, field):
+    from pathlib import Path
+
+    root, _, seal, _ = archive
+    expected = seal()
+    huge = {
+        "receipts": root / "receipts.json",
+        "model": root / "advisory/observations.json.gz",
+        "journal": root / "advisory/attempt.jsonl",
+        "summary": root / "advisory/summary.json",
+        "split": root / "development/manifest.json",
+    }[field]
+    with huge.open("wb") as target:
+        target.truncate(64 * 1024**2 + 1)
+    original = Path.open
+
+    def watch(path, *args, **kwargs):
+        if path == huge:
+            pytest.fail("Oversized evidence opened before checking size")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", watch)
+    with pytest.raises(ValueError, match="artifact size"):
+        if field == "split":
+            advisory._orders("development")
+        else:
+            check.verify_experiment(expected, "4" * 40)

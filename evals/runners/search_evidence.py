@@ -65,15 +65,40 @@ def _failed_checks(source, checks):
     }
 
 
-def _dependencies(source, chosen, roots, excluded, failures):
-    """Distinguish a rule's empty revision domain from an excluded root demand."""
+def _negative_claims(order):
+    """Use the roots and citations already verified against the native rows."""
+    support = {d["function_id"]: d["evidence_ids"] for d in order.get("demand_evidence", [])}
+    negatives = {}
+    for root in order["root_demands"]:
+        owner = root["function_id"]
+        refs = support.get(owner)
+        if root["demand_state"] == "NOT_REQUIRED":
+            require(refs, "Missing signed exclusion evidence")
+            negatives[owner] = ({owner, *refs}, "A required function is explicitly excluded.")
+        elif (
+            refs
+            and "link_policy" in order["context"]
+            and root["demand_state"] == "UNDETERMINED"
+            and root["resolution"] == "NEEDS_EVIDENCE"
+        ):
+            # A positive would be required or disputed. Silence has no citations.
+            negatives[owner] = (
+                set(refs),
+                "Resolve the negative claim against this active rule requirement.",
+            )
+    return negatives
+
+
+def _dependencies(source, chosen, roots, negatives, failures):
+    """Distinguish a rule's empty revision domain from a current negative claim."""
     demands = set(roots)
-    proof, allowed = {}, {}
+    proof, revisions, allowed = {}, {}, {}
     for rule, fact in triggered(source, chosen, roots):
         action = rule["action"]
         child = action["function_id"]
         demands.add(child)
         proof.setdefault(child, set()).update(rule_proof(rule, fact))
+        revisions.setdefault(child, set()).add(rule["rule_revision_id"])
         options = allowed.setdefault(child, set(CATALOG[child]))
         if action["allowed_configs"]:
             options.intersection_update(action["allowed_configs"])
@@ -101,28 +126,17 @@ def _dependencies(source, chosen, roots, excluded, failures):
                 message="Active hard constraints leave no compatible revision on this branch",
             )
         )
-    snapshot = order["order_snapshot_id"]
-    for owner in demands & excluded:
-        conflicts.append(
-            dict(
-                code=code,
-                scope=snapshot,
-                resolution_target=owner,
-                issue_id=_identifier(code, snapshot, owner, [owner]),
-                evidence_ids=[owner],
-                severity="BLOCKING",
-                message="A required function is explicitly excluded.",
-            )
-        )
+    # Only an activated rule can contradict a negative on a visited branch.
+    # Its revision ID belongs to the order conflict, not the rule-domain proof.
+    for owner in proof.keys() & negatives.keys():
+        refs, message = negatives[owner]
+        evidence = refs | proof[owner] | revisions[owner]
+        conflicts.append(blocker(order["order_snapshot_id"], code, owner, evidence, message))
     return demands, conflicts
 
 
 def _prefixes(source, checks, roots, families):
-    excluded = {
-        r["function_id"]
-        for r in source["order"]["root_demands"]
-        if r["demand_state"] == "NOT_REQUIRED"
-    }
+    negatives = _negative_claims(source["order"])
     # Include an empty option set once. An empty family stops only the
     # assignments on which that owner has actually become necessary.
     prefixes, proofs = {}, {}
@@ -133,7 +147,7 @@ def _prefixes(source, checks, roots, families):
         path = ()
         while True:
             chosen = dict(path)
-            demands, conflicts = _dependencies(source, chosen, roots, excluded, failures)
+            demands, conflicts = _dependencies(source, chosen, roots, negatives, failures)
             pending = demands - chosen.keys()
             empty = {f for f in pending if not families[f]}
             if conflicts:
@@ -216,10 +230,16 @@ def reconcile_prefixes(source, checks, roots, families):
         {f: r for f, r in selection.items() if f in active},
         "Different consensus of feasible leaves",
     )
+    # verify_disposition has already proved the preparation findings against
+    # the composition requests. They prevent even the first search visit.
+    expected_conflicts = [i for i in prep["issues"] if i["code"] == "DEPENDENCY_CONFLICT"]
+    require(not expected_conflicts or visits == 0, "Searched despite a composition conflict")
+    if not winners:
+        expected_conflicts.extend(conflicts.values())
     for layer in (plan, source["report"]):
         equal(
             sorted([i for i in layer["issues"] if i["code"] == "DEPENDENCY_CONFLICT"], key=encode),
-            [] if winners else sorted(conflicts.values(), key=encode),
+            sorted(expected_conflicts, key=encode),
             "Unsubstantiated dependency conflict",
         )
     # A report inherits the planner's findings. Check their complete origin

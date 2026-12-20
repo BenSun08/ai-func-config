@@ -8,10 +8,11 @@ from pathlib import Path
 from time import perf_counter_ns
 
 import busconfig
+from busconfig.domain import behavior_evidence, order_sources
 from busconfig.domain.contracts import SearchBudget
 from busconfig.domain.decisions import decision_from_plan
 from busconfig.domain.serialization import canonical_hash, canonical_json
-from busconfig.ingest.xlsx_parser import PARSER_VERSION
+from busconfig.ingest.xlsx_parser import PACKAGE_VERSION, PARSER_VERSION
 from busconfig.knowledge.snapshots import KnowledgeInputs, compile_knowledge
 from busconfig.orders.interpreter import interpret_order
 from busconfig.orders.native import inspect_order_sources, load_native_order
@@ -20,7 +21,7 @@ from busconfig.pipeline import run_pipeline
 from busconfig.retrieval.candidates import DiscoveryTrace
 from busconfig.retrieval.evidence import OrderIndex, prepare_assessments
 from busconfig.selection.planner import plan_selection
-from busconfig.validation import behavior, candidate, composition
+from busconfig.validation import behavior, candidate, composition, source_behavior
 from busconfig.validation.order import report_version, validate_order
 
 LIMIT = 500
@@ -390,6 +391,10 @@ def run(name, policy, limit, action):
         targets={i.issue_id: [i.code, i.resolution_target] for i in report.issues},
         components=dict(
             parser=PARSER_VERSION,
+            package=PACKAGE_VERSION,
+            link_policy=order_sources.LINK_POLICY,
+            source_actions=source_behavior.VERSION,
+            domain_evidence=behavior_evidence.VERSION,
             language=REGISTRY_VERSION,
             index=trace.index_version,
             scoring=trace.scoring_version,

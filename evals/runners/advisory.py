@@ -54,19 +54,11 @@ def validate_usage(usage, packet, *, elapsed_ns=0, identities=None):
         wall_ms=elapsed_ns / 1e6,
         validity="INVALID",
     )
-    _sequence(row, SETTINGS, set() if identities is None else identities)
+    try:
+        _sequence(row, SETTINGS, set() if identities is None else identities)
+    except ValueError as exc:
+        raise ValueError("Invalid advisory attempt or provider usage") from exc
     for event in events:
-        require(type(event["sent"]) is bool and event["elapsed_ms"] >= 0, "Invalid attempt")
-        # The client can retain usage only after Endpoint.infer returns a Reply.
-        # Its post-reply timeout check precedes schema and semantic validation.
-        deadline_ms = round(SETTINGS.model_timeout_seconds * 1000, 3)
-        if event["status"] in {"ENDPOINT_REJECTED", "INVALID_ENVELOPE"} or (
-            event["status"] == "MODEL_TIMEOUT" and event["elapsed_ms"] < deadline_ms
-        ):
-            require(
-                event["provider_input"] is None and event["provider_output"] is None,
-                "Impossible provider usage before a reply",
-            )
         for k, value in dict(
             contract=COMPARE.name,
             prompt_hash=key(COMPARE.prompt),
@@ -190,7 +182,7 @@ def verify_pair(baseline, assisted, identities=None):
 def _total(pairs):
     uses = [p["usage"] for p in pairs.values()]
     sent = [a for u in uses for a in u["attempts"] if a["sent"]]
-    # A late timeout or connection-close failure can retain both counts.
+    # A timeout after the reply can retain both counts.
     # Keep that cost but require a non-transport outcome for the population gate.
     confirmed = [
         a

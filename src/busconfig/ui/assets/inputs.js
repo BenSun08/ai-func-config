@@ -33,6 +33,13 @@ export function identifyFiles(files) {
     const suggested = file.name.replace(/\.xlsx$/i, "");
     select.value = roles.includes(suggested) ? suggested : "";
     label.append(select);
+    const layoutLabel = document.createElement("label");
+    layoutLabel.textContent = file.name + " · 表格模板";
+    const layout = document.createElement("select");
+    layout.name = "layout";
+    layout.add(new Option("Mica v1 · 基础列", "v1"));
+    layout.add(new Option("Mica v2 · 实例与工程字段", "v2"));
+    layoutLabel.append(layout);
     const other = document.createElement("label");
     other.textContent = "外部记录版本";
     const version = document.createElement("input");
@@ -42,10 +49,12 @@ export function identifyFiles(files) {
     function update() {
       other.hidden = !auxiliary(select.value);
       version.required = !other.hidden;
+      layoutLabel.hidden = !["logic", "switches", "pins"].includes(select.value);
+      layout.value = "v1";
     }
     select.addEventListener("change", update);
     update();
-    row.append(label, other);
+    row.append(label, layoutLabel, other);
     box.append(row);
   }
 }
@@ -56,14 +65,17 @@ function documents(fields) {
   if (!names.length || names.length > 6) throw new InvalidInput("请上传 1 到 6 个工作簿。");
   const parts = new FormData();
   const revisions = Object.create(null);
+  const layouts = Object.create(null);
   const business = fields.get("business").trim();
   fields.getAll("workbooks").forEach((file, i) => {
     const role = names[i];
+    if (fields.getAll("layout")[i] === "v2") layouts[role] = "mica-" + role + "-v2";
     revisions[role] = auxiliary(role) ? fields.getAll("external")[i].trim() : business;
     parts.append(role, file);
   });
   parts.append("metadata", JSON.stringify({
     ...base, revisions, order_revision: business, replace_all: fields.get("replace") === "true",
+    ...(Object.keys(layouts).length ? {layout_profiles: layouts} : {}),
     reason: fields.get("reason") || "登记原始工作簿",
   }));
   return parts;
@@ -117,7 +129,9 @@ function typedFact(input, meta) {
       if (!Array.isArray(value) || value.length !== 2 || !value.every(Number.isFinite)) return fail();
     } else if (!Number.isFinite(value)) return fail();
     if (meta.type === "INTEGER" && /[.eE]/.test(text)) return fail();
-    return new FactLiteral(meta.unit
+    // A count such as physical positions is a bare integer in the native profile.
+    const count = meta.unit === "1" && meta.type === "INTEGER" && !range;
+    return new FactLiteral(meta.unit && !count
       ? '{"value":' + text + ',"unit":' + JSON.stringify(meta.unit) + "}" : text);
   }
   if (!Array.isArray(value)) return fail();

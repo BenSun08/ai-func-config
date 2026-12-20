@@ -42,6 +42,34 @@ native assertions, role, location, byte hash and revision remain available.
 Each prose span uses zero-based Unicode character offsets, end-exclusive,
 relative to its native source block.
 
+## Multiple actions on one device
+
+Two clauses can have the same effect on the same output even if their
+wording differs. For example, `POWER = TRUE` and `NOT(NOT(POWER = TRUE))`
+have the same Boolean trigger. Opposite assignments or conflicting
+explicit delays or polarities under equivalent or proven overlapping
+triggers block approval with `SOURCE_CONFLICT`. Complementary triggers
+remain separate. Possible overlap without a supporting domain, or an
+unresolved difference in explicit resets, yields `UNVERIFIED_BEHAVIOR`.
+Clarify the source and revalidate the order. Separate manual passes for
+the two clauses leave this check in force. The same reset comparison
+applies to identical and equivalent triggers. For example,
+`BUTTON = FALSE` and `NOT(BUTTON = TRUE)` are equivalent on Boolean
+inputs. Numeric zero does not establish the same fact. Two explicit
+reset predicates that are false on every supported input are equivalent.
+Two actions that never trigger together remain independent. This
+includes identical triggers that are false throughout their supported
+domain. An unsupported predicate still needs verification.
+
+The check has a budget of 256 pairs per order. Each comparison admits
+128 predicate nodes, depth 12, up to 12 Boolean signals and 4,096 rows.
+A supplied domain may declare at most 64 signals, 4,096 values total and
+128 evidence references. Where references are supplied they must belong
+to parsed current observations for that device. A conflict, a rejected
+value or an observation that disagrees with its reviewed correction
+cannot justify excluding a combination of inputs. Unsupported comparisons
+and budget exhaustion require review. See [the validation contract](contracts.md).
+
 ## Entity and demand scope
 
 Use an explicit `Component ID` for a device, or a reviewed alias with an exact
@@ -57,7 +85,19 @@ Load the review records in [config/aliases.yaml](../config/aliases.yaml) as an
 `AliasRegistry`. They document fictional Mica scope. The trim policy covers
 an exact profile and subject and requires the current signer and a typed
 Boolean fitment value. An explicit `ABSENT` clause records a negative claim
-but cannot substitute for signed Boolean false. An exclusion needs complete
+but cannot substitute for signed Boolean false. For example, a current
+`FUNCTION F-LAMP ABSENT` and `SET input = supply` on a call lamp
+conflict. Check the function's other instances too. A signed false row
+claims only its own device. For example, a signed `Call lamp` row
+does not cover an additional logic row labelled `F-LAMP`. A statement
+such as `SET Component = LAMP` in that row describes an attribute.
+It cannot rename the device or override the trim schedule.
+In an extended row compare a label such as `F-TAG` with the separate
+Function ID cell. A value of `F-LEVEL` in that cell would dispute
+both owners. Correct the workbook and submit a new generation.
+These claims also prevent a rule or a
+required composition from silently making that function mandatory.
+An exclusion needs complete
 source evidence, coverage of every observed instance of the function, and no
 unresolved identity or fact conflict on those instances. Conflicting fitment
 or signer evidence raises a function clarification. An unrelated incomplete
@@ -157,6 +197,17 @@ Only a full registered line may supply fields. Each projected value retains
 its clause, native block and original text. The native assertion remains
 available separately. These rules never read configuration descriptions.
 
+Both Mica layouts reserve `UNKNOWN` (case insensitive) and `未知`
+as scalar placeholders after trimming. A placeholder in a current
+connection or a controlled assignment remains in the source and
+requires clarification. It cannot name a binding or confirm a property
+during review. This also applies to an output value, a condition,
+a reset and any scalar inside an array or object. A JSON key is not
+a value. For example, `WHEN POWER = unknown THEN SET LAMP = TRUE`
+requires source clarification. A manual behavior verdict cannot
+supply the trigger. Blank, Boolean false and numeric zero remain
+distinct. A complete token such as `UNKNOWN-A` is a different name.
+
 | Column or statement | Order-side meaning |
 | --- | --- |
 | Current connection | A named binding, or the exact reviewed call interface |
@@ -185,3 +236,166 @@ stays in the residual queue with its cell reference. An active connection
 and a signed exclusion of the same component require clarification. Planned
 and historical connections do not establish an active connection. A joined
 signal port must respect the declared physical ownership of that identity.
+
+On a v1 sheet a function label such as `F-WATER` can identify a
+function that is absent from the release. A label such as `Pond light`
+might lack a reviewed mapping. For either case, resolve any current
+property on that row before approval. The residual queue cites the
+original label and the contributing cells. Each row remains traceable
+when several rows have the same label. On the decision page follow
+**查看原始行** and expand **来源定位**. Compare the sheet and coordinates
+with the file revision. **原文范围与问题编号** separates multiple
+questions from the same cell. For missing baselines and descriptions
+use **查看原始行** on the decision or function page. Check the cell
+and character range beside the link, then expand **来源问题与引用范围**
+under **待核对的原始行**. The row can need correction even without
+a new demand. A historical connection or
+a future plan alone does not create a current requirement.
+
+## Extended Mica workbooks
+
+Choose Mica v2 for each extended workbook under **表格模板**. In a
+bundle set `layout_profile` on its entry in `manifest.json`. In an
+[HTTP upload](api.md) use `layout_profiles`. The language stays
+`mica-v1`. Existing workbooks default to v1. Only the following
+three roles have both layouts.
+
+Use the role as the worksheet name. Cell A1 contains the business
+revision, two spaces, a middle dot, two spaces and the role, for
+example `Pebble-R2  ·  pins`. Row 2 identifies the scope of each
+column. Adjacent identical scopes can share a horizontal merge.
+Row 3 contains the headers. Give each header exactly once in the
+right scope. The columns can move. Rows start at 4.
+
+An extended merge is part of the scope caption, including positions
+past the last header. Make the full range visible. An internal link
+in an otherwise empty row gives that row missing fields. It does
+not supply an answer. Use actual source cells for the business
+values and remove unintended trailing links. A scope may start to
+the left of the first field. For example, A2:H2 may label B3:H3.
+Leave A3 and the cells under it unused in that case. A zero, a
+written empty string or a link can make A a real column.
+
+Keep all merged ranges together and all links together on each
+sheet. If the generator repeats either collection, rebuild it
+from the source. Check the actual `Signed by` field in particular.
+A hyperlink target or a formula with no saved result cannot supply
+a sign-off.
+
+All three sheets include `Component ID`, `Function ID` and `Location`
+under `CURRENT_ORDER`. Use exact identifiers made of ASCII letters,
+digits, hyphens and underscores. Repeating `UNKNOWN` cannot link a
+component. With exact component and function IDs, a genuinely blank
+location or standalone slash supplies no location. A supplied location
+must be a valid identifier. False, zero and placeholders require review.
+A row with current observations and a function outside the catalog
+stays in the residual queue, even without an explicit demand.
+
+Add these current fields, including each label column.
+
+| Layout | Additional headers under CURRENT_ORDER |
+| --- | --- |
+| [mica-pins-v2](../config/layouts/mica-pins-v2.yaml) | Device, Controller endpoint, Current connection, Direction, Port role, Logic description |
+| [mica-logic-v2](../config/layouts/mica-logic-v2.yaml) | Item, Control description, Change indicator, Baseline revision |
+| [mica-switches-v2](../config/layouts/mica-switches-v2.yaml) | Component, Functional logic, Physical positions, Mechanism, Controlled state sequence, Indicator color, Backlight color, Switch type, Rocker switch ID, Network ID, Frame format, Signal ID, Decoding |
+
+On `pins`, also supply **Prior order connection** under
+`HISTORICAL_REFERENCE` and **Planned use** under `PLANNED_USE`.
+Both keep their source locations. Only current wiring contributes
+a product binding. For example `CTRL-A/K2.7@R1` connects a controller,
+connector, pin and optional hardware revision to the product in
+**Current connection**. Give `IN` or `OUT` and the port role. Use
+`|` to join up to 16 distinct endpoints with the same product,
+direction, role and logic. A group compares as whole binding records.
+Reordering whole endpoints preserves the binding set and the original
+text. Swapping pins between controllers changes the result.
+The released Mica `BINDING_LIST` comparison needs all four fields
+on each endpoint, including the hardware revision. Missing details
+remain visible but the grouped comparison stays `UNKNOWN`.
+
+Use registered Mica statements or the controlled grammar for each
+description. Give complete conditional actions on separate lines.
+In v1, v2 and mixed workbooks, any statements after an unresolved
+parent and deeper continuations after a behavior require review.
+For example, do not indent an independent mechanism assignment
+under a condition. On `logic`, the change markers `No change`, `Changed`,
+`New`, `无变化`, `变更` and `新增` preserve the current text. A
+**Baseline revision** or `BASELINE` clause must match a pinned
+snapshot ID or yields `BASELINE_MISSING`. The link alone transfers
+no requirements. Missing current text yields
+`CURRENT_DESCRIPTION_MISSING` even with a matching baseline.
+
+For `switches`, enter 1–999 physical positions as a native integer,
+`momentary` or `latching` as the mechanism and 2–16 ordered
+states in the range 0–999, for example `0/2/4/6/0`. The three facts
+are independent. Record both colors separately. Use the following
+values for **Rocker switch ID**.
+
+| Value | Interpretation and required evidence |
+| --- | --- |
+| `硬线` or `HARDWIRED` | Hardwired. Leave all four CAN fields empty or use a standalone slash. Supplying CAN facts creates a conflict. |
+| Decimal or hexadecimal CAN ID such as `0x123` | Retain the original, normalize a separate hexadecimal ID and require the network, `STANDARD` or `EXTENDED` frame, signal and decoding identifiers. Use at most 11 bits for standard and 29 for extended. These identifiers support exact comparison. |
+| `CAN` alone, or a valid ID with incomplete fields | `SIGNAL_DEFINITION_MISSING`. No inferred signal or decoding. |
+| Other or blank | Unknown mode, a typed missing value and `CONNECTION_MODE_UNKNOWN`. |
+
+If any sheet uses an extended layout, the field domains also apply
+to controlled `SET` and `设置` statements in the order, including
+descriptions on legacy sheets. For example, `SET positions = 2`
+and `SET sequence = JSON [0,2,4,6,0]` can corroborate the same
+native switch. Zero positions and a state of 1000 require review.
+Use the native fields for endpoint groups and message identifiers.
+A description cannot replace a dedicated signal cell. CAN claims
+must refer to a switch on the same linked device. A CAN claim
+and a hardwired declaration on that device require clarification
+even when they appear on separate sheets.
+
+These field limits also apply to reviewed corrections. Check the
+effective signal fields on the same device and use the original
+message identifier. A confirmed mode supersedes only the declarations
+covered by the answer. For example, confirming `EXTENDED` for an
+original `0x800` can resolve that row's frame width conflict. The
+original ID, frame cell and prior decision remain available. The
+same correction cannot remove a different row's conflict. Since v5
+the reviewer can correct a native frame and a disputed network,
+signal, decoding or mode in either order. The original width issue
+stays open until corrected. All open disputes still block approval. A switch
+that needs CAN still needs its own
+native declaration and all dedicated signal cells. A switch with current CAN or hardwired evidence
+cannot be signed away as absent. A signed negative for that device
+yields `UNDETERMINED` with `SOURCE_CONFLICT`. Investigate the switch
+row and the fitment record together. Planned use and old connections
+cannot settle the question.
+
+In `mica-logic-v1`, keep the explicit function declaration and its
+Item on the same row. For example, `Route tag` identifies F-TAG.
+Adding `FUNCTION F-LEVEL REQUIRED` on that row conflicts with this
+identity. A separate shelf-light row cannot reconcile them. Current
+signal details in a description can also contradict an exclusion,
+even when they do not form a complete signal. The same applies to
+terminal properties and structured `bindings`. On the Route tag row,
+`SET connector = J7` contradicts an exclusion without having to name
+a particular pin. Preserve the reference for the reviewer. It does
+not prove that any particular Route tag configuration fits.
+
+### Reproduce a review with Pebble
+
+From the repository root, use the frozen development environment.
+
+```sh
+example=$(mktemp -d)
+uv run --offline --frozen python -m synthetic.renderers.pebble --output "$example/source"
+uv run --offline --frozen busconfig run --order "$example/source/orders/pebble" \
+  --knowledge docs/examples/mica-knowledge \
+  --knowledge-id sha256:aee46323567681d062a860dff5686fe4f05e731adf41eb1dc7b8f90960ec764a \
+  --model disabled --output "$example/result"
+```
+
+Inspect `order.json` and `validation.json` in `$example/result`.
+All three source rows describe one roof control with two physical
+positions and a five-step sequence. The supplied legacy knowledge
+lacks reviewed definitions for the additional observations.
+Expect a draft ineligible for approval. To repeat in the browser,
+use the three files under `$example/source/orders/pebble` with
+business revision `Pebble-R2` and the v2 template on all three.
+The generated directory stays separate from the earlier example
+bundles and evaluation inputs.

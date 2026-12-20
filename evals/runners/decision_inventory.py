@@ -14,9 +14,9 @@ def _registered_context(receipt):
     context = order["context"]
     equal(key(order["registry"]), REGISTRY, "Different reviewed identity registry")
     equal(receipt["components"]["catalog_date"], "2026-01-01", "Unregistered catalog date")
-    # Only the optional decision tables have an independent origin check.
+    # Table membership and the exact link policy are checked separately.
     equal(
-        {k: v for k, v in context.items() if k != "selection_sources"},
+        {k: v for k, v in context.items() if k not in {"selection_sources", "link_policy"}},
         dict(
             schema_version="1.0",
             order_snapshot_id=order["order_snapshot_id"],

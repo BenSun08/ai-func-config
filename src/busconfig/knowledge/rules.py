@@ -4,14 +4,11 @@ import json
 import operator
 from collections import defaultdict
 from datetime import date, datetime, time
-from io import BytesIO
 
-from openpyxl import load_workbook
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from busconfig.domain.contracts import (
     AppliedEffect,
-    ArchiveLimits,
     BranchGuard,
     CandidateAction,
     Demand,
@@ -32,9 +29,10 @@ from busconfig.domain.serialization import (
     parse_representable_decimal,
     reject_duplicate_json_keys,
 )
-from busconfig.ingest.file_guard import read_guarded_archive
-from busconfig.ingest.xlsx_parser import check_worksheet_work
+from busconfig.knowledge.authoring import authoring_book
 from busconfig.knowledge.compiler import (
+    AuthoringReviewRequired,
+    ImportIssue,
     authoring_locator,
     read_authoring_rows,
 )
@@ -46,6 +44,7 @@ from busconfig.knowledge.rule_contracts import (
     Membership,
     Negation,
     RuleSet,
+    RuleViolation,
     matches_type,
 )
 
@@ -80,15 +79,11 @@ def compile_rules(
         "rules-v1",
     ):
         raise ValueError("Expected the v1 experience-rule workbook profile")
-    limits = ArchiveLimits()
-    data = read_guarded_archive(source, limits)
-    check_worksheet_work(data, limits, dense_rows=True)
-    book = load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
-    try:
+    with authoring_book(source) as book:
         issues = []
-        rows = read_authoring_rows(book, "Rules", COLUMNS, issues)
+        rows, _ = read_authoring_rows(book, "Rules", COLUMNS, issues)
         if issues:
-            raise ValueError(issues[0].message)
+            raise AuthoringReviewRequired(issues)
         compiled = []
         for index, row, unsafe in rows:
             try:
@@ -117,16 +112,39 @@ def compile_rules(
                 row["source_block_id"] = source_block_id(source, locator)
                 compiled.append(CompiledRule.model_validate_json(canonical_json(row)))
             except (TypeError, ValueError, RecursionError) as exc:
-                raise ValueError(f"Rules!{index}: {exc}") from exc
-    finally:
-        book.close()
-    return RuleSet(
-        source=source,
-        fact_paths=fact_paths,
-        config_owners=config_owners,
-        function_ids=function_ids,
-        rules=tuple(compiled),
-    )
+                issue = ImportIssue(
+                    code="RULE_INVALID",
+                    location=f"Rules!{index}",
+                    message=f"Rules!{index}: {exc}",
+                    evidence_ids=(source.document_id,),
+                )
+                raise AuthoringReviewRequired([issue]) from exc
+    try:
+        return RuleSet(
+            source=source,
+            fact_paths=fact_paths,
+            config_owners=config_owners,
+            function_ids=function_ids,
+            rules=tuple(compiled),
+        )
+    except ValidationError as exc:
+        # Pydantic retains the original application exception in the error context.
+        # Only native locators from our own validated rule rows may cross this boundary.
+        for error in exc.errors(include_input=False, include_url=False):
+            problem = error.get("ctx", {}).get("error")
+            if isinstance(problem, RuleViolation):
+                raise AuthoringReviewRequired(
+                    [
+                        ImportIssue(
+                            code=problem.code,
+                            location=f"{loc.sheet}!{loc.cells[0][1:]}",
+                            message=str(problem),
+                            evidence_ids=(source.document_id,),
+                        )
+                        for loc in problem.locators
+                    ]
+                ) from exc
+        raise
 
 
 def _issue(code, scope, target, evidence, message):

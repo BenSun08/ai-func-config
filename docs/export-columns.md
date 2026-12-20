@@ -57,6 +57,24 @@ search with an unfilled participant still has an inspectable draft.
 Search `evidence_key` for a workbook-local reference such as `E-012`.
 `record_id` preserves its original identifier. `evidence_keys` can cite
 several records. Follow keys instead of row numbers when sorting.
+A rule revision and a function may both be called F-LAMP. Look
+at `entry_kind` and the workbook key. The RULE row points to its
+own RULE_SOURCE row. A signed exclusion may cite both the FUNCTION
+and the RULE. Count the links even when the two original IDs match.
+In `workbook-v5`, the same applies to the rule and a condition's
+ASSERTION or RULE_FACT. For example, ten original IDs can yield
+eleven keys. Follow each key to see which role it plays.
+A rule named after an unused fact has a RULE entry alone. The
+underlying order evidence is still available in its own right.
+For example, four devices can have a Fitted value. A condition
+that needs one scalar Fitted value cannot use all four. Another
+condition can still activate the rule. An exclusion on one device
+retains the original assertion for that exclusion.
+For a missing condition, the resolution target can also be a
+rule revision. Follow its RULE_SOURCE key. The functions shown
+come from the rule effect. For example, an unresolved socket
+condition on a lamp rule can refer to F-CALL as the rule's name.
+The affected family in that case is F-LAMP.
 
 | Fields | Interpretation |
 | --- | --- |
@@ -70,7 +88,13 @@ several records. Follow keys instead of row numbers when sorting.
 Start with `CHECK` for an assessment and `EXCLUSION` for a prefilter
 mismatch. `CANDIDATE_ISSUE` and `OPEN_COMPARISON` remain local.
 `SOURCE`, `CLAUSE`, `ASSERTION`, `FACT`, `LINK` and `DEMAND` explain
-the order. `DEFINITION`, `LIBRARY_SOURCE` and `ATTRIBUTE` explain a
+the order. An ASSERTION keeps its original subject even when two
+rows refer to one device. A blank function on this row does not
+rule out a link. Look up the subject in the LINK row's `subject_id`
+or `detail`. For an ACCEPTED SAME_ORDER_ENTITY link, check both
+SUBJECT records for the function on the shared instance.
+
+`DEFINITION`, `LIBRARY_SOURCE` and `ATTRIBUTE` explain a
 candidate. `DEPENDENCY`, `OBLIGATION`, `COMPOSITION`, `RULE` and
 `COVERAGE` connect participants. `HUMAN` identifies an active review
 with its original request hash. `INPUT_SELECTION` keeps every submitted
@@ -97,6 +121,25 @@ When the planner and validator describe the same finding differently,
 read the two lines marked `DECISION` and `VALIDATION`. A search limit
 counts once and leaves the draft unresolved.
 
+Since `workbook-v4`, 已拒绝的搜索分支 identifies a failure under a
+discarded choice. Its original message follows. For example, a
+lamp may be required independently. Only an ink tag would impose
+the extra DC driver restriction. The note can identify INK.2
+from the cited source row of its saved rule together with the rejected
+choices. It says 该功能仍为必需项 when the demand remains. Check
+the same text in `missing_conflicts`. Use the issue ID, severity
+and links to review all evidence. Only an approval grants authority.
+
+For older copies inspect Match Evidence for rejected branches.
+In `workbook-v4`, a rule and one of its conditions may share
+an ID but have just the rule link. Request a new file if needed.
+`workbook-v3` accepted either the rule ID or its source row as
+a match. Recheck the row before relying on an old explanation.
+`workbook-v2` could name parents from literal guard IDs and left
+the original message unchanged for a required child.
+`workbook-v1`, including the supplied M3 examples, had no
+additional note.
+
 ## Coverage
 
 `entry_kind` distinguishes original requirements, active derived
@@ -110,6 +153,10 @@ behavioral coverage claim. Its coverage remains UNKNOWN. Inspect
 `method`, `source_locator`, `evidence_keys` and `issue_keys`. A residual
 clause links its exact issues even when no function can be attributed.
 A known owner also links those issues from its configuration rows.
+An instance with no assigned function contributes no owner. A separate
+explicit declaration on the row still identifies its own function,
+configuration and source. An unnamed instance never supplies an extra
+configuration slot.
 
 ## Run Manifest
 

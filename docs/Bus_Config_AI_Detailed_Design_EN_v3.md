@@ -247,6 +247,68 @@ Support XLSX and DOCX for the first implementation. Generate representative synt
 
 Every imported file has a declared document role, business revision, content hash, parser version, and layout profile. Do not identify a role from its filename alone. Wrong or ambiguous headers produce an import issue and a mapping preview.
 
+A full re-import may change how a stored workbook displays even when
+the bytes and declared reader are the same. If a retained decision
+proves that an incompatible source ID represents an older display
+interpretation, give the current reading of that role distinct IDs.
+Preserve original bytes, native locations, earlier approvals and
+receipts. Reject unrelated collisions. Replaying the new reading on
+another order must reproduce the same document and block IDs.
+Recheck the new block and assertion identities before accepting
+the import. A collision preserves the previous generation and
+the current status of its approval.
+
+Use the same visibility boundary during preview and review. On
+a native order title row include the literal title, any occupied
+or linked cells and members of merged ranges. A separate, empty
+position beside the title can carry decoration without representing
+an engineering field. Keep visibility checks on blank mapped
+values and all affected scope positions. Include the part of a
+merged title beyond the last data column. Keep those extra
+positions on the title row. An obscured scope follower must be
+locatable separately from the merged caption and field header.
+Preserve an absent value through formatting checks. Derive data
+columns independently of the title. Apply the same principle to a
+scope caption that extends beyond the headers. Inspect its merged
+members on that row only. A problem there affects the fields under
+that caption. Include a row created by an inert link and bound the
+number of resulting field positions across the workbook. A merged
+caption may start before its first field. An empty position below
+the start of the caption adds no field by itself. Reject an orphan
+scope or an unknown field. Count link work using the original
+range. Preserve the original cell and formula cache independently
+of any text the viewer supplies for a link. Require a single
+unambiguous inventory of merge and link ranges per worksheet.
+Check effective link positions in both value views. A missing
+formula result retains its declared cache type, including on a
+linked follower. For an array or data table, verify that the
+anchor covers the coordinate before treating an empty result
+element as a missing cache. A type correction cannot authorize
+a value or a new assertion. A declared output belongs to the bounded
+grid even if only its anchor is present. Do not accept a merge
+that would replace an output with a merged follower. Distinguish
+grid membership from table continuity. A blank or link alone
+does not join a later scope band to the first table. Recheck
+this boundary before allowing a first signature. Compare possible later
+captions and field names across changes in whitespace and case.
+Compare the whole label, including when a line break splits
+one word. Preserve the exact original text and span.
+A formula expression or its unverified output cannot establish
+continuity or contradict a later caption. A cached scope or field
+name can warn of another table. Use this information only to
+stop extraction. Preserve literal false and zero as content,
+and retain the original types of both cached values for review.
+Apply formula ownership throughout each declared range, even
+where a result cell has no expression of its own. Both parsers
+must withhold scope, field and data authority at those positions.
+The structure report still omits cached value metadata and claims.
+In the value report, give each formula output in the first
+scope or field row one unresolved source block. Retain the
+original span, anchor, type and cache there, even when a title
+is missing or a column cannot be mapped. Attach a blocking
+issue to that block. Do not create assertions for titles.
+Map a scope and field only on exact text.
+
 ### 6.2 Pin-definition source
 
 | Source field group | Internal interpretation |
@@ -274,6 +336,8 @@ Normalize the connection field into `connection_mode = HARDWIRED | CAN | UNKNOWN
 
 Keep `physical_position_count`, `mechanical_behavior` (momentary/latching), and `controlled_state_sequence` separate. A momentary switch with two physical positions can control a sequence with more than two functional states.
 
+The [extended synthetic profiles](source-language-templates.md#extended-mica-workbooks) implement §§6.2–6.4 alongside the original Mica example. Select the layout per role. An incomplete connection has a typed missing mode with a review issue. A group of endpoints preserves the tuple at each terminal.
+
 ### 6.5 XLSX handling rules
 
 - Detect header bands through the declared layout profile; preview uncertain mappings.
@@ -282,7 +346,12 @@ Keep `physical_position_count`, `mechanical_behavior` (momentary/latching), and 
 - Preserve multiline cells and deliberate whitespace in the raw representation.
 - Preserve hidden rows and their hidden status; do not silently discard them. The import profile determines whether they are current, reference, or unresolved.
 - Retain both formulas and available cached values. A cache is not evidence of recalculation. Relevant absent or stale caches require supplied values or review.
-- Preserve rich-text deletion marks and other relevant formatting when the source profile uses them; unsupported semantics produce an issue.
+- Preserve rich-text deletion marks and other relevant formatting when the source profile uses them. Unsupported semantics produce an issue. When native coordinates or payloads permit competing values, reject the source before interpretation. Apply the [native workbook policy](contracts.md) to external selections and new signatures as well.
+- Check both order and authoring workbooks against their declared sheets, styles, theme and text tables. The reader must use the same parts. Require unique style references, color declarations and color sources. A reader's choice among competing colors cannot establish legibility. Check the saved style, inherited style and the rendering implied by its named or unbound base. Keep an explicit index of zero distinct from an omitted cell style. Resolve row and column defaults before applying overlays. Each must preserve the original text and number under applicable overlays. Check built-in Normal when neither a cell nor a dimension supplies a format. A condition with no differential style can also apply Normal. A readable, active row or column must not be rejected solely because the unused first cell style obscures values. For a referenced palette entry, check both the stored RGB and applicable default paint when its high byte can trigger substitution. Keep direct colors and unused palette entries distinct. Require one data grid per worksheet and complete native dates. Keep active attribute and rule fields in separate cells so that a merge cannot conceal a reviewed value.
+- Require ordinary worksheets for declared data tables. Check conditional graphics that suppress values, color combinations that obscure text, and mixed date formats that can alter displayed identifiers. Preserve raw values and native locations for review.
+- Check the effective format section for added digits, scaling or lost precision. Compare saved ink, including tints and rich text, with the applicable fill. Flag uncertain combinations without executing conditional expressions. Apply the same rules to submitted and historical decision tables.
+- Compare numeric source precision before decoding decimals or exponent notation. Keep an exact integer on its own path. Require visible calendar components, preserve time precision and check the possible intermediate colors of numeric scales and data bars. Use the [bounded workbook checks](contracts.md) without running a spreadsheet engine. Require a literal revision title. A hyperlink cannot supply a missing value. Reject ambiguous OOXML text escapes and check the contrast of conditional text and numbers against both saved fill colors. Include the original cell background when a conditional style can leave it in place.
+- Verify the worksheet's own Excel table ranges and identify styled headers and fields that require review. Check possible link colors on their original and conditional backgrounds, including merged titles. Never visit a target.
 - Parse only the entire standalone token `/` as the specified blank marker. Strings such as `0/1/2/3` remain actual values.
 - Normalize units with an explicit conversion registry; keep the original value and unit.
 - Export untrusted source strings as text to prevent spreadsheet formula interpretation.
@@ -454,6 +523,14 @@ There is no global “pin table always wins” or “longest description wins”
 
 Keep orders and their baselines separate. Inheritance requires a linked baseline revision and an explicit change/inheritance policy. A historical reference column is not automatically an inherited baseline.
 
+A confirmed mode replaces the covered declarations for the same device.
+Keep the switch's native CAN definition as an independent requirement.
+Apply these checks on linked rows as well as a single row. A Mica
+scalar marked unknown stays unresolved even if a product carries
+that name. Preserve ambiguous continuations of descriptions for review
+in both workbook layouts. A partial upload cannot carry an affected
+interpretation forward into a new generation.
+
 ### 9.3 Independent requirement discovery
 
 Scan all relevant current-order logic cells and descriptions before consulting candidate behavior. Classify each source clause as a requirement, factual assertion, reference, explicit exclusion, or unresolved content. Track a ledger from each relevant source block to its extracted clauses or justified exclusion.
@@ -479,8 +556,59 @@ decision tables, the reviewed registry and the fixed rule date 2026-01-01.
 Check those inputs again on replay. An unmapped positive fitment is a residual
 demand even when no instance could be identified. A signed exclusion with a
 current connection on the same reviewed device needs clarification. The
-profile does not certify that a current connection is spare wiring. Hidden
-columns and values under a hidden scope heading cannot authorize decisions.
+profile does not certify that a current connection is spare wiring.
+A row with current projected properties needs a catalog owner even
+when the workbook uses a label instead of a Function ID. Keep an
+unresolved mapping and cite its native cells. Preserve explicit
+unknowns in nested values, conditions, actions and resets as source
+questions. Manual verification cannot turn them into known values.
+This includes a linked hardwired or CAN mode. A human negative answer
+cannot override it. Apply the native field and signal constraints to
+the effective reviewed values as well as to controlled descriptions.
+A correction to a frame format must still admit the original message
+ID. Reconcile the width finding against every native row cited by
+the correction. Preserve original cells and unrelated issues.
+Apply current signal evidence to exclusions even without a message ID.
+An explicit demand must agree with the reviewed owner of its source
+row. In both layouts show each affected catalog function the native
+label or Function ID and the opposing cell. Neither owner can be
+dismissed through an applicability answer. Resolve the original row.
+Ranking cannot make the owner unique by dropping an ID outside
+the catalog. Keep the declaration's own requirement separate.
+Independent facts on the same device can be corrected separately.
+The original F-prefixed label and dedicated Function ID are
+independent claims. Retain both even when there is no explicit
+statement or a claim is outside the catalog. Correct source conflicts
+on the original row. When a later field correction restores full
+signed coverage, retain any consistent earlier negative answer.
+A partial replacement or catalog change must reproduce the previous
+inventory with its own alias evidence. Allow a deliberate complete
+replacement to refresh a changed registry even for identical files.
+A missing scalar is settled only by an answer for its own source.
+Include structured terminal and interface facts when checking an
+exclusion. Let a single answer cover a scalar dispute and its exact
+typed projection on the same device. Keep all original cells and
+distinguish an unreachable trigger from a demonstrable disagreement. A
+function page may link to an uncovered requirement elsewhere in
+the order. Label that link as order evidence and show its cell
+address on the decision and the owning function. Preserve the
+local evidence scope even when there is no assessment packet.
+Keep a negative claim visible even when it cannot exclude a function.
+Check it again when a rule or composition requires that function.
+When an active rule contradicts a signed exclusion, retain the
+function, original exclusion and the rule's activation evidence
+together. Preserve the negative evidence on a direct diagnostic
+check of an excluded composition participant as well.
+Apply a signed schedule to its instance and an explicit absence to
+the function. Count original labels by layout, including other rows
+with the same owner. A property projected from prose cannot rename
+a device or extend the scope of a signed row.
+Check current lamp inputs as wiring. Preserve literal
+whitespace in an extended connection or mechanism while allowing
+the missing business value to be confirmed against that cell.
+An endpoint group or message ID must come from the original cells.
+Hidden columns and values under a hidden scope heading cannot
+authorize decisions.
 
 ### 9.5 Clarifications have engineering targets
 
@@ -529,6 +657,14 @@ Ranking is lexicographic: eligibility and evidence sufficiency first; approved p
 If multiple candidates pass locally, retain all of them for global planning. Dependencies, resource constraints, and cross-function behavior may resolve that local ambiguity. Only after global feasibility and approved preferences have been considered does an unresolved tie become final `AMBIGUOUS_CHOICE`, with no choice for the ambiguous function in a review draft. A stable display order is allowed, but it must not be mistaken for a justified winner. Partial consensus choices must be revalidated as a draft; they are not assumed to form a complete feasible plan.
 
 ### 10.5 Row and function discovery
+
+A native function label can contradict a current declaration even
+when a separate Function ID is missing or unknown. Keep both claims
+visible. Compare both catalog families without assigning the row to
+either family. Suppress exact-owner matches and keep an unresolved
+row query in hybrid discovery. A literal unknown marker does not
+supply a function ID. A label without a competing claim does not
+create a dispute.
 
 ~~~mermaid
 flowchart LR
@@ -588,6 +724,14 @@ Missing conditions produce unknown. A verified hard contradiction produces fail.
 Represent supported behavior as typed conditions and transitions. The initial domain supports Boolean predicates, enumerated mode values, comparisons to explicit thresholds, output assignment, edge triggers, simple timers, resets, and declared valid-input constraints.
 
 Keep the source clause and its formalization together. Unsupported arithmetic, complex protocols, unspecified timing, or ambiguous priority produce a review requirement rather than a guessed AST.
+
+Bind explicit input-domain citations to the resolved device using its
+current, undisputed evidence. Apply that scope both to the comparison
+against a candidate and to independent checks between source actions.
+A contradictory correction retires the old value as supporting evidence.
+A corrected clause and its cell cannot support a restriction. A separate
+projected assertion from another undisputed clause in the same cell
+can still support it at that assertion's own span. A confirmed repetition of the original value keeps its provenance.
 
 For Boolean combinational cases, enumerate valid input combinations and compare required/forbidden outputs. Default domain limit: 12 Boolean inputs per local check, or 4,096 combinations before domain restrictions. Larger cases require an explicit alternative checker or manual verification; do not label a truncated enumeration exhaustive.
 
@@ -767,6 +911,12 @@ Each `DecisionRevision` has an immutable decision payload once created. A review
 
 Define `payload_hash` as SHA-256 over a versioned canonical UTF-8 JSON encoding of the decision content: pinned snapshots, input-generation token, assessments, ordered selection map, issue/evidence references and parent revision. Sort object keys and ID-indexed collections; preserve semantic sequences. Normalize decimals/units through typed contracts; exclude mutable lifecycle fields, validation reports, export timestamps and the hash itself. Each append-only validation report references `payload_hash` and has its own `report_hash` over its canonical findings, validator versions and verification evidence. Approval binds both hashes. There is no circular decision-hash/validation-hash definition.
 
+Validate the original JSON number before accepting a decision hash.
+Keep integers exact. A decimal or exponent token must remain finite
+and keep its decimal value when written back from the supported
+float. Apply the same restriction within lists and objects.
+Reject implicit conversion of other Python numeric types in facts.
+
 The order also holds `input_generation`, incremented atomically for a new current document upload, accepted clarification, or active context change. A run and decision pin that generation. Upload does not have to wait for a new run to finish before making an older decision stale for current-order approval. Approval requires the pinned generation to equal the order's current generation. A document upload and approval both lock the same order row: whichever commits first establishes the sequence. An approval preceding a later upload remains historical, while the new generation immediately requires a new decision before current-order approval/export.
 
 ### 14.2 Database-enforced selection ownership
@@ -918,9 +1068,27 @@ Selection request shape:
 `config_revision_id` may be null to clear the selection. Arrays are rejected. Schema validation must not coerce an array or comma-separated string into a scalar ID. The function is identified by the route; the server verifies ownership against the pinned knowledge snapshot. Strict validation reduces unintended coercion, but domain checks still need explicit implementation [R05].
 
 The [application contract](api.md) specifies reversible function paths,
-unchanged input rejection and exact release receipts. Resubmitting
-identical documents under a new key or rebinding identical knowledge
-must preserve answers, approval state and pending clarification recovery.
+unchanged input rejection and exact release receipts. An equivalent
+inventory whose interpretation still reproduces, or a repeated binding
+of identical knowledge, preserves answers, current approval and pending
+clarification recovery. A reader upgrade or a retired correction can
+require a complete new import. If an alias change prevents replay,
+an explicit full replacement under a new key can start another input
+generation even from identical bytes. Keep the original answers and
+approvals in history. Review and sign the new generation separately.
+Compare the recorded interpretation and reviewed registry before
+enabling a new review or acting on it. Even without a catalog owner,
+let the reviewer follow each unresolved clause to its own original
+row, label and contributing cells.
+Pin the alias registry for each worker attempt. A change during
+a run must leave the working pointer and any approval untouched.
+A missing baseline or description can also need row evidence
+without creating a demand. Link each such issue to its actual
+citations, including repeated references.
+Use the issue set shown on the page, including findings from
+independent validation. A conflict can cite opposing actions within
+a single cell or in separate documents. Link each cited row in the
+recorded decision and show the spans within a cell in reading order.
 New web approvals and final worker publication verify the retained
 order bytes and native workbook type. Unfinished runs require the same
 package and value reader versions, including after ingestion. The
@@ -955,6 +1123,11 @@ without treating them as a current signature.
 Initial stable error codes include `PARSE_INCOMPLETE`, `UNPARSED_REQUIREMENT`, `BASELINE_MISSING`, `AMBIGUOUS_JOIN`, `SOURCE_CONFLICT`, `ATTRIBUTE_BODY_CONFLICT`, `UNKNOWN_REQUIRED_FIELD`, `UNSUPPORTED_BEHAVIOR_CHECK`, `UNSUPPORTED_COMPOSITION`, `MULTIPLE_CONFIGS_FOR_FUNCTION`, `CONFIG_FUNCTION_MISMATCH`, `CONFIG_NOT_IN_SNAPSHOT`, `RULE_CARDINALITY_CONFLICT`, `SAME_FUNCTION_COMPOSITION_FORBIDDEN`, `DEPENDENCY_CONFLICT`, `RESOURCE_CONFLICT`, `UNCOVERED_REQUIREMENT`, `UNJUSTIFIED_SELECTION`, `PREPARATION_LIMIT_REACHED`, `SEARCH_LIMIT_REACHED`, `MODEL_TIMEOUT`, `MODEL_SCHEMA_INVALID`, `MODEL_EVIDENCE_INVALID`, `STALE_INPUT_GENERATION`, and `STALE_REVISION`.
 
 Every issue includes scope, severity, evidence IDs, and a concrete resolution target. Users see plain-language explanations; codes remain available for troubleshooting and evaluation.
+
+Preserve the recorded detail for replay. Where a component uses a more
+specific reason, expose its [stable diagnostic category](contracts.md#diagnostic-categories-and-detailed-reasons).
+Use native locations and curated explanations on blocked imports. Keep
+historical receipts intact when the reader changes.
 
 ## 17. Output workbook and explanation design
 
@@ -998,6 +1171,31 @@ Each selected row answers:
 
 For an unresolved row, explain what prevents a choice and what would resolve it. Do not invent a positive matching story simply to populate an explanation column.
 
+If search found no feasible choice, retain the failures of the visited
+branches. Identify a rejected choice when its dependency conflicts
+with the order only under that choice. Show this distinction on both
+review pages and in the draft. A retained failure does not turn a
+compatible answer into a demand for replacement documents. Current
+source and participant conflicts still require correction. A lamp
+can remain mandatory for an independent reason while a constraint
+on its driver applies only to a rejected parent. In that case show
+both facts, retaining the source of the condition. A rule revision
+can have the same spelling as a function or other record. Attribute
+the condition by its cited source block and the saved choice. Retain
+the original identifiers and give each cited role its own local
+workbook key, including when two roles share one saved string.
+For an activated demand, match its source and target. Keep the
+fact and assertions that supplied each cited condition. Use the
+same scalar projection as validation on the saved order and
+knowledge. A path with several subjects, an ineligible owner or
+insufficient native support cannot supply another role merely
+because its identifiers are present. A complete issue citation
+stands on its own even if a supplementary report has a partial
+summary. An unrelated record with the rule's name contributes
+no evidence. For an
+unresolved hard rule, retain the rule as the question's target
+and identify the functions affected by its declared effect.
+
 ### 17.4 Export integrity checks
 
 Before publication, reload the generated workbook and verify selected counts by function, exact revision IDs, counts of required/unresolved functions, issue links, and agreement with the decision payload. Check duplicate rows cannot accidentally create two selected alternatives. Verify Unicode, wrapped descriptions, frozen headers, filters, and source references.
@@ -1019,6 +1217,45 @@ Maintain hand-authored anchor cases in addition to generated cases. A reference 
 The reference checker is separate from runtime rule and selection implementations. Gold files are not mounted into the application process or model context. Evaluate the generator too: inspect anchor renderings and inject mutations whose expected consequences are specified independently.
 
 Split by order/scenario family, not by spreadsheet row. Keep paraphrases and near-duplicate variants together. Use development, validation, and untouched test partitions; calibration uses a validation subset, never the final test partition.
+
+Keep the reference annotations out of field names and headings
+as well as the delivered files. Check mapping keys and values for
+evaluation paths, including ones embedded in text. Treat a
+qualified name or separate title line as a possible field. Check
+unambiguous assignments without inferring the intent of ordinary
+engineering language. A key or heading can contain multiple
+components. Apply the reserved-name checks to the individual
+lines, dotted names and indexed fields as well. For an explicit
+assignment, inspect the adjacent key, including its quoted
+subscripts and parenthesized qualifiers. Keep an engineering
+expectation with a unit, including a symbol or a quotient.
+An assignment mark or nested bracket in a quoted index does
+not end the outer field. Locate a complete quoted index before
+interpreting delimiters, including a half-open time interval.
+Apply the same check to assignments within brackets. Preserve
+horizontal spacing within standalone measurement labels.
+A spaced dot between an indexed field and its member is still
+part of the path. Inspect a complete quoted key as a label,
+including escaped subscripts in a JSON string. Whitespace
+before the colon may span lines. Inspect each complete key
+once under its decoded spelling and retain the enclosing path.
+A list of decimals or a bracketed reading can precede a new
+measurement sentence.
+A standalone expectation may use a temperature
+symbol or a signed superscript power. A unit on a qualified
+field cannot exempt the field from inspection. Preserve the
+original spelling. For synthetic Word text, write one line
+break for each CRLF, LF or CR. Keep consecutive line breaks.
+Preserve the characters in source strings and spreadsheet cells.
+Check the original YAML decimal before conversion and keep
+the type and value of each numeric cell when the workbook is
+reopened. Stop the rendering if it cannot represent the value.
+Validate the worksheet scope band separately
+from free-form policy descriptions. Review authored prose and
+dynamic titles for implied answers. Check the known related order
+pairs independently of their family names and partitions.
+Validate native coordinates before writing a value so that one
+spelling cannot silently change another cell's historical scope.
 
 ### 18.3 Mandatory scenario matrix
 
@@ -1099,6 +1336,16 @@ Run two paired experiments on the same synthetic orders. The first changes disco
 The score-only replay lives in the evaluation runner. It produces hypothetical choices and a diagnostic of which constraints they would violate. Only the checked application path produces a decision revision eligible for review. Keep the fixed-pool replay distinct from end-to-end row discovery, where family completion is required. Test normalization, rule use and other ablations independently after these comparisons.
 
 Pin a manifest per paired case with the input and knowledge hashes, split and case family, parser/index/comparator/planner versions, policy/weights/K, model settings, resource limits, cache state, and artifact hashes. Hold these fixed except for the named experimental factor. Use independent hand-authored expected links, eligible alternatives, acceptable plans or required unresolved outcomes. Include simple exact matches, a valid candidate below every row cutoff, complementary partial matches with no valid single choice, copied rows, ambiguous front/rear or historical pins, cross-function conflicts and a long packet with a decisive trailing exception. Keep variants of a family in the same split. Run deterministic comparisons first, then pair model-enabled runs separately.
+
+Register the reader and linking policies separately from the validator
+used by a particular order. Reconstruct the applicable version from
+source ownership, scope, actions and cited domain evidence. Recheck
+unassigned rows, disputes and negative statements at their original
+locations. A projected label or a digest alone cannot certify a claim.
+
+Distinguish a joint request rejected in preparation from a
+branch rejected while choosing a configuration. Verify why each
+was rejected from source and rule evidence before scoring it.
 
 Read typed source values and the ordered decision tables independently from the original workbooks. Check the frozen rule scope, effective date, alias registry, clause meaning and the proof for each measured link. Reconcile the visited prefixes, terminal failures and shared optimal choices against that finite catalog. Verify the owner of every individual instance, the signed row supporting each exclusion, the exact retrieval partition and the blockers for all unsettled functions. Verify the complete support for each demand and the issues and questions carried into each comparison. Reconstruct the full set of native disputes before using their effect on comparisons. Separate audit work from ordinary retrieval timings and reproduce any claimed comparison failure before the first attempt. The enclosing process must cover the total of its sequential operations. Check the complete native parse, residual inventory and source questions against each interpretation. Pin the field header and scope coordinates, including any horizontal merge. Reopen deterministic and advisory records and verify each journal and its saved results before publishing a gate. Enforce the archive size limit on the first read, including policy decisions and advice baselines. Only challenge a complete proposal after all other checks pass. Count a planner timeout as a resource breach even before the first visit or after finding a feasible choice. Reconstruct the exact rule or order proof of any dependency conflict from the visited choices if no feasible witness exists. Reconstruct new blockers at each stage. A validator may inherit a proven planner failure but the planner cannot originate an independent verification timeout. Validate the reason and all fields of the coverage removal control on blocked orders as well. Verify the independent report's additional issues before crediting a refusal, including on blocked orders. Before scoring, verify the original decision rows, complete function and candidate inventory, reachable dependencies, local and joint checks, typed operands and blocker evidence. Reconcile observed assembly links with their actual allocations. Preserve each attempted order in both deterministic and model-enabled runs. See the [observation contract](evaluation-protocol.md#what-an-observation-must-establish).
 
@@ -1220,6 +1467,10 @@ bounded challenge must be complete before it certifies a unique best outcome.
 A separate diagnostic mode freezes preparation to IDs in the raw row trace for
 offline evaluation. Missing family members remain visible and every such replay
 blocks approval. See [the M1 protocol](evaluation-protocol.md).
+A partial pool may be explored to measure the effect of missing
+alternatives. A disputed allocation to a participant leaves the search
+problem undefined. Preserve the pool, comparison results and conflict
+evidence in that case and visit zero search nodes.
 
 ## 21. Implementation plan and acceptance gates
 
@@ -1494,6 +1745,13 @@ Start each task with its named behavior test, observe the intended failure, impl
 ### Learning checkpoints
 
 After M0, explain why single-choice selection and many-to-many coverage are compatible. After M1, trace one wrong candidate from source fact to failing check without a model. After M2, demonstrate a measured improvement attributable to model assistance. After M3, reproduce a stale-edit rejection and an invalidated approval. After M4, explain what synthetic evaluation does and does not establish.
+
+The M2 learning target of demonstrating a live gain remains unmet.
+The [paired comparison](../evals/reports/m2-comparison.md) shows
+successful scripted proposals and no useful gains from the tested
+model. The M2 acceptance gate requires a measured comparison and
+safe decisions. Keep the negative result and explain the distinction
+between an accepted proposal and a decision eligible for approval.
 
 Do not set a calendar deadline from this document alone. Estimate task effort after M0 and the native parsing spike reveal actual document variability and available development time. The previous learning roadmap remains useful for concepts, but its task order and cardinality assumptions must be read through this revision.
 

@@ -18,9 +18,10 @@ from busconfig.domain.contracts import (
     XlsxLocator,
     family_digest,
 )
-from busconfig.domain.order_sources import LABEL_FIELDS, order_id
+from busconfig.domain.order_sources import LABEL_FIELDS, V8_OR_LATER, V9_OR_LATER, order_id
 from busconfig.domain.serialization import canonical_hash
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
+from busconfig.orders import mica_v2
 from busconfig.orders.replay import replay_issue
 from busconfig.retrieval.material import LibrarySources
 
@@ -112,11 +113,21 @@ class OrderIndex:
                 )
         self.facts = {(f.subject_id, f.property): f for f in order.facts}
         self.conflict_evidence = set()
+        disputed_labels = set()
         applicability = {a.function_id for a in order.root_demands if a.resolution == "CONFLICT"}
         for issue in order.issues:
             if issue.code != "SOURCE_CONFLICT":
                 continue
             refs = set(issue.evidence_ids)
+            if issue.resolution_target in applicability:
+                # A function conflict can cite declarations from several rows.
+                # Only a cited native label ties its row to an owner dispute.
+                disputed_labels.update(
+                    ref
+                    for ref in refs
+                    if ref in self.blocks
+                    and self.blocks[ref].formatting.get("header") in LABEL_FIELDS
+                )
             # A cell can contain several distinct clauses. A cited assertion
             # or span locates the conflict more narrowly than the entire cell.
             for ref in issue.evidence_ids:
@@ -133,7 +144,24 @@ class OrderIndex:
                 if ref in self.assertions:
                     refs.difference_update(self.assertions[ref].source_block_ids)
             self.conflict_evidence.update(refs)
-        self.uncertain = {
+        # Linker disputes about a row with no accepted owner must not
+        # become exact hits just because its text names one function.
+        self.disputed_rows = {
+            i.resolution_target
+            for i in order.issues
+            if order.context.link_policy in V9_OR_LATER
+            and i.resolution_target in self.rows
+            and not self.functions.get(self.subject(i.resolution_target))
+            and (
+                i.code == "SOURCE_CONFLICT"
+                or i.code == "IDENTITY_INCOMPLETE"
+                and any(
+                    c.source_span.block_id in disputed_labels
+                    for c in self.rows[i.resolution_target]
+                )
+            )
+        }
+        self.uncertain = self.disputed_rows | {
             issue.resolution_target for issue in order.issues if issue.code == "AMBIGUOUS_JOIN"
         }
         for issue in order.issues:
@@ -246,7 +274,7 @@ def _required_fields(function_id, knowledge):
     )
 
 
-def _conditions(family, knowledge):
+def _conditions(family, knowledge, *, mica_endpoints):
     definitions = {}
     if isinstance(knowledge, CompiledKnowledgeSnapshot) and knowledge.contents.attributes:
         definitions = {d.attribute_code: d for d in knowledge.contents.attributes.definitions}
@@ -265,6 +293,11 @@ def _conditions(family, knowledge):
                         decision_role=d.decision_role,
                         unit=d.unit,
                         domain=d.domain,
+                        binding_fields=mica_v2.BINDING_FIELDS
+                        if mica_endpoints
+                        and key == "configuration/bindings"
+                        and d.value_type == "BINDING_LIST"
+                        else (),
                     )
                 )
         for spec in declared:
@@ -305,6 +338,16 @@ def _build_order_evidence(
     block_ids = {e.clause.source_span.block_id for e in excerpts}
     block_ids.update(ref for a in assertions for ref in a.source_block_ids)
     block_ids.update(ref for link in links for ref in link.evidence_ids if ref in index.blocks)
+    if order.context.link_policy in V8_OR_LATER:
+        # A conflicting declaration belongs to its stated function. Show
+        # the other owner its original cell without adding a requirement.
+        block_ids.update(
+            ref
+            for issue in order.issues
+            if issue.code == "SOURCE_CONFLICT" and issue.resolution_target == function_id
+            for ref in issue.evidence_ids
+            if ref in index.blocks
+        )
     evidence_ids = refs | block_ids | requirement_ids | subjects | {function_id}
     evidence_ids.update(e.clause.clause_id for e in excerpts)
     evidence_ids.update(f.fact_id for f in facts)
@@ -346,7 +389,14 @@ def _build_order_evidence(
         sources = LibrarySources(knowledge)
         family = tuple(c for c in knowledge.config_revisions if c.function_id == function_id)
         family_hash = family_digest(family, (s for c in family if (s := sources.source(c))))
-    conditions = _conditions(family, knowledge)
+    # Only the current native group declares the Mica endpoint schema. Never
+    # infer required fields from the keys present on a candidate or order.
+    mica_endpoints = order.context.language_profile == "mica-v1" and any(
+        item.clause.template_id == "mica.endpoints.2"
+        and item.clause.statement_scope == "CURRENT_ORDER"
+        for item in excerpts
+    )
+    conditions = _conditions(family, knowledge, mica_endpoints=mica_endpoints)
     review = order.context.review
     context = OrderEvidenceContext(
         reviewed_facts=tuple(r for r in review.facts if r.function_id == function_id)

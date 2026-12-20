@@ -36,6 +36,7 @@ from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.docx_parser import parse_docx
 from busconfig.knowledge.compiler import (
     AttributeImportReport,
+    AuthoringReviewRequired,
     import_attributes,
     validate_attribute_sources,
     validate_authoring_locator,
@@ -423,11 +424,10 @@ def compile_knowledge(
             )
             rules = rules.model_copy(update={"source": inputs.experience})
             issues.extend(known_rule_conflicts(rules))
+        except AuthoringReviewRequired as exc:
+            issues.extend(_issue(i.code, i.location, i.message, i.evidence_ids) for i in exc.issues)
         except errors as exc:
-            code = "RULE_INVALID"
-            if "RULE_CARDINALITY_CONFLICT" in str(exc):
-                code = "RULE_CARDINALITY_CONFLICT"
-            failed(code, inputs.experience.original_path, exc)
+            failed("RULE_INVALID", inputs.experience.original_path, exc)
         try:
             source = inputs.compositions
             if source.layout_profile != "composition-templates-v1":

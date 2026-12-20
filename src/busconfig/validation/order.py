@@ -3,6 +3,7 @@
 from collections import Counter
 from time import monotonic
 
+from busconfig.domain import behavior_evidence
 from busconfig.domain.contracts import (
     BehaviorCheck,
     CoverageLink,
@@ -14,10 +15,10 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.decisions import decision_from_plan
 from busconfig.domain.invariants import SelectionInvariantError, validate_selection_rows
-from busconfig.domain.order_sources import issue, order_id
+from busconfig.domain.order_sources import issue, link_policy, order_id
 from busconfig.domain.serialization import canonical_hash
 from busconfig.retrieval.preparation import allocated_context, replay_preparation
-from busconfig.validation import behavior, candidate, composition
+from busconfig.validation import behavior, candidate, composition, source_behavior
 from busconfig.validation.candidate import _check_candidate
 from busconfig.validation.composition import joint_trace_check
 from busconfig.validation.constraints import OrderConstraints
@@ -27,21 +28,27 @@ VERSION = "whole-order-v1"
 _V1_COMPONENTS = ("typed-engineering-v1", "finite-behavior-v1", "connected-trace-v1")
 
 
-def report_version() -> str:
+def report_version(order: LinkedOrder | None = None) -> str:
     """Bind a report to every component used by approval replay."""
     components = (candidate.VERSION, behavior.VERSION, composition.VERSION)
+    if source_behavior.applies(order):
+        components += (source_behavior.VERSION,)
+    if order is not None and (policy := link_policy(order)):
+        components += (policy,)
+    if behavior_evidence.applies(order):
+        components += (behavior_evidence.VERSION,)
     if components == _V1_COMPONENTS:
         return VERSION
     return f"{VERSION}/{canonical_hash(components)}"
 
 
-def _report(revision, digest, checks, issues, evidence):
+def _report(revision, digest, checks, issues, evidence, *, order=None):
     checks = {c.check_id: c for c in checks}
     findings = {i.issue_id: i for i in issues}
     evidence = set(evidence)
     evidence.update(x for c in checks.values() for x in c.evidence_ids)
     evidence.update(x for i in findings.values() for x in i.evidence_ids)
-    version = report_version()
+    version = report_version(order)
     return ValidationReport(
         report_id=order_id("REPORT", revision, digest, version, checks, findings),
         decision_revision_id=revision,
@@ -161,7 +168,7 @@ class _Validation:
         self.scope = order.order_snapshot_id
         self.plan = plan
         self.knowledge = knowledge
-        self.issues = list((*order.issues, *plan.issues))
+        self.issues = [*order.issues, *plan.issues, *source_behavior.findings(order)]
         self.checks = []
         self.evidence = {r.requirement_id for r in order.requirements}
         self.evidence.update(s.document_id for s in order.source_documents)
@@ -519,4 +526,5 @@ def validate_order(
         audit.checks,
         audit.issues,
         audit.evidence,
+        order=order,
     )

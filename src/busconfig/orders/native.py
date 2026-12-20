@@ -21,15 +21,27 @@ from busconfig.domain.contracts import (
     SelectionSource,
     SourceDocument,
 )
-from busconfig.domain.order_sources import order_id
+from busconfig.domain.order_sources import outdated_links
 from busconfig.domain.serialization import reject_duplicate_json_keys
 from busconfig.ingest.file_guard import read_guarded_archive
-from busconfig.ingest.xlsx_parser import PARSER_VERSION, check_worksheet_work, parse_xlsx
+from busconfig.ingest.xlsx_parser import PARSER_VERSION, _order_sheets, parse_xlsx
 from busconfig.orders.interpreter import interpret_order
 from busconfig.orders.linker import resolve_links
-from busconfig.orders.mica import RULE_AS_OF, decision_issues, native_order_id, reviewed_aliases
+from busconfig.orders.mica import (
+    RULE_AS_OF,
+    decision_issues,
+    native_order_id,
+    reviewed_aliases,
+    supported_layout,
+    valid_native_identity,
+)
+from busconfig.orders.mica import (
+    native_document_id as native_document_id,
+)
+from busconfig.orders.mica_v2 import HEADERS as V2_HEADERS
 
-# Pinned v1 layouts shipped with the wheel. Tests check the authoring YAML for drift.
+# The wheel embeds v1 below and the opt-in v2 layouts in mica_v2.
+# Tests compare both sets against the reviewed profile YAML.
 _COLUMNS = {
     "pins": ("Device", "Current connection", "Loom note"),
     "logic": ("Item", "Control description", "Reset on CLEAR"),
@@ -43,33 +55,57 @@ _HISTORY = ("Parent revision", "Function", "Historical selection")
 _SUBMITTED = ("Submission revision", "Function", "Submitted revision")
 
 
-def native_document_id(role, revision, byte_hash, parser, layout, *, versioned=False):
-    """Preserve existing Mica v1 / values-v2 evidence and its frozen replays."""
-    if not versioned and parser == "xlsx-values-v2" and layout == f"mica-{role}-v1":
-        return order_id("DOC", role, revision, byte_hash[7:])
-    return order_id("DOC", role, revision, byte_hash[7:], parser, layout)
+class ReadingChanged(ValueError):
+    """A pinned alternate reading cannot be reproduced by the installed reader."""
 
 
 def current_reader(source):
     return (
         source.parser_version == PARSER_VERSION
-        and source.layout_profile == f"mica-{source.role}-v1"
+        and supported_layout(source.role, source.layout_profile)
+        and valid_native_identity(source)
     )
 
 
-def mica_layout(role):
-    headers = {"CURRENT_ORDER": _COLUMNS[role]}
+def review_problem(order: LinkedOrder) -> str | None:
+    """Compare installed source authority before a new action on a recorded decision."""
+    if outdated_links(order):
+        return "WORKBOOK_READER_CHANGED"
+    if not order.context or order.context.language_profile != "mica-v1":
+        return None
+    if any(not current_reader(doc) for doc in order.source_documents) or any(
+        not current_reader(table.document) for table in order.context.selection_sources
+    ):
+        return "WORKBOOK_READER_CHANGED"
+    # Alias and completeness policy changes need not change the link version.
+    if order.registry != reviewed_aliases():
+        return "UNSUPPORTED_ORDER_CONTEXT"
+    return None
+
+
+def mica_layout(role, layout_profile=None):
+    profile = f"mica-{role}-v1" if layout_profile is None else layout_profile
+    if role not in _COLUMNS or not supported_layout(role, profile):
+        raise ValueError("Unknown Mica role or layout")
+    headers = {"CURRENT_ORDER": V2_HEADERS.get(profile, _COLUMNS[role])}
     if role == "pins":
         headers.update(
             HISTORICAL_REFERENCE=("Prior order connection",), PLANNED_USE=("Planned use",)
         )
     return LayoutProfile(
-        profile_id=f"mica-{role}-v1",
+        profile_id=profile,
         role=role,
         sheet=role,
         preamble_rows=1,
         required_headers=headers,
     )
+
+
+def stored_layout(source: SourceDocument) -> LayoutProfile | None:
+    """External selections use fixed tables, without an order scope band."""
+    if source.role in _EXTRA:
+        return None
+    return mica_layout(source.role, source.layout_profile)
 
 
 def _rows(sheet, headers):
@@ -101,7 +137,8 @@ def _rows(sheet, headers):
 
 def _selection_source(doc, book):
     parent = doc.role == "parent-decision"
-    if set(book.sheetnames) != ({"Decision", "Selections"} if parent else {"Submission"}):
+    required = {"Decision", "Selections"} if parent else {"Submission"}
+    if book.chartsheets or {sheet.title for sheet in book.worksheets} != required:
         raise ValueError("Unexpected native decision worksheet")
     meta = {}
     if parent:
@@ -130,26 +167,48 @@ def _selection_source(doc, book):
     )
 
 
+def _check_native_title(data, source):
+    sheets, _ = _order_sheets(
+        data, _ARCHIVE, dense_rows=True, require_visible=source.role in _EXTRA
+    )
+    if source.role in _EXTRA:
+        return None
+    if source.role not in sheets:
+        raise ValueError("Missing declared worksheet")
+    # Editable worksheets may synthesize a missing value from a hyperlink.
+    # Bind the declared revision to the original literal before using that view.
+    title = sheets[source.role].literal_a1
+    if title != f"{source.business_revision}  ·  {source.role}":
+        raise ValueError("Unexpected native title, revision or preamble")
+    return title
+
+
 def _parse(source, display_name=None):
     if not current_reader(source) or not re.fullmatch(
         r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", source.business_revision
     ):
         raise ValueError("Invalid native order revision or profile")
     data = read_guarded_archive(source, _ARCHIVE)
-    check_worksheet_work(data, _ARCHIVE, dense_rows=True)
+    title = _check_native_title(data, source)
     stable = source.model_copy(update={"original_path": display_name or source.role + ".xlsx"})
     with closing(load_workbook(BytesIO(data), keep_links=False, data_only=False)) as book:
         if source.role in _EXTRA:
             return _selection_source(stable, book)
-        if source.role not in book.sheetnames:
+        if source.role not in {sheet.title for sheet in book.worksheets}:
             raise ValueError("Missing declared worksheet")
         sheet = book[source.role]
-        if sheet["A1"].value != f"{source.business_revision}  ·  {source.role}" or any(
-            cell.value is not None or cell.hyperlink or cell.comment for cell in sheet[1][1:]
+        if (
+            sheet["A1"].data_type != "s"
+            or sheet["A1"].value != title
+            or any(
+                cell.value is not None or cell.hyperlink or cell.comment for cell in sheet[1][1:]
+            )
         ):
             raise ValueError("Unexpected native title, revision or preamble")
     # parse_xlsx rechecks the content hash before it consumes any bytes.
-    parsed = parse_xlsx(source, mica_layout(source.role))
+    parsed = parse_xlsx(source, mica_layout(source.role, source.layout_profile))
+    if not valid_native_identity(source, parsed.source_blocks):
+        raise ReadingChanged("Workbook interpretation changed")
     return parsed.model_copy(update={"document": stable})
 
 

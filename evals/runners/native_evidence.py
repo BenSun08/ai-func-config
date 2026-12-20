@@ -401,6 +401,90 @@ def _native_lines(cells):
     return expected
 
 
+def reserved(value):
+    """Read the scalar leaves. JSON field names do not contribute values."""
+    todo = [value]
+    while todo:
+        item = todo.pop()
+        if isinstance(item, dict):
+            todo.extend(item.values())
+        elif isinstance(item, list):
+            todo.extend(item)
+        elif isinstance(item, str) and item.strip().upper() in {"未知", "UNKNOWN"}:
+            return True
+    return False
+
+
+def reserved_literal(text):
+    if not text.startswith(("SET ", "设置 ")) or len(text) > 4096:
+        return False
+    _, sep, raw = text.partition(" = JSON ")
+    if not sep:
+        return False
+    try:
+        return reserved(json.loads(raw))
+    except (ValueError, RecursionError):
+        return False
+
+
+def unassigned_rows(order):
+    """Only an original label cell can supply a v1 row's declared owner."""
+    pending = {
+        c["subject_id"]
+        for c in order["clauses"]
+        if c.get("kind") == "FACT"
+        and c["statement_scope"] == "CURRENT_ORDER"
+        and (c["template_id"] in _PROPERTIES or (c["template_id"] or "").startswith("mica."))
+    }
+    if not pending:
+        return False
+    catalog = set(order["context"]["catalog_function_ids"])
+    names = {
+        (a["layout_profile"], a["label"])
+        for a in order["registry"]["aliases"]
+        if a.get("location") is None and a["function_id"] in catalog
+    }
+    profiles = {d["document_id"]: d["layout_profile"] for d in order["source_documents"]}
+    cells = {
+        b["block_id"]: (profiles[b["document_id"]], b["raw_text"])
+        for b in order["source_blocks"]
+        if b["effective_status"] == "CURRENT"
+        and b["formatting"]["header"] in {"Item", "Component", "Device"}
+    }
+    for claim in order["assertions"]:
+        subject = claim["subject_id"]
+        if subject not in pending or claim["statement_scope"] != "CURRENT_ORDER":
+            continue
+        source = cells.get(claim["source_block_ids"][0])
+        if not source or source[1] != claim["value"]:
+            continue
+        if source in names or (
+            source[1] in catalog and re.fullmatch(r"F-[A-Z0-9][A-Z0-9_-]*", source[1])
+        ):
+            pending.remove(subject)
+    return bool(pending)
+
+
+def _blocked_basis(clause, origin, projected, prior):
+    """An earlier unresolved condition takes precedence even over a reserved value."""
+    basis = "No supported source clause" if projected and reserved(projected[2]) else None
+    if origin["property"] != "Control description":
+        return basis
+    block = clause["source_span"]["block_id"]
+    span = clause["source_span"]["text_span"]
+    unresolved, condition, last_end = prior.get(block, (False, None, 0))
+    prefix = (origin["raw_text"][last_end : span["start"]] + "x").splitlines()[-1]
+    indent = len(prefix.expandtabs()) - 1
+    if unresolved or (condition is not None and indent > condition):
+        basis = "An earlier clause may supply a condition for this action"
+    prior[block] = (
+        clause["disposition"] == "UNRESOLVED",
+        indent if clause["kind"] == "BEHAVIOR" else None,
+        span["end"],
+    )
+    return basis
+
+
 def _claims(order, cells, *, enabled):
     """Distinguish native fields, free text and the projections that may enter a fact."""
     equal(order["context"].get("language_profile"), "mica-v1" if enabled else None, "Wrong profile")
@@ -408,12 +492,16 @@ def _claims(order, cells, *, enabled):
     claims = {a["assertion_id"] for a in cells.values()}
     requirements = {}
     lines = defaultdict(list)
+    prior = {}
     for c in order["clauses"]:
         block = c["source_span"]["block_id"]
         span = c["source_span"]["text_span"]
         lines[block].append((span["start"], span["end"], c["raw_text"]))
         origin = cells[block]
         projected = _projection(origin, c["raw_text"], enabled)
+        blocked_basis = _blocked_basis(c, origin, projected, prior) if enabled else None
+        if blocked_basis is not None:
+            projected = None
         expected_refs = [origin["assertion_id"]]
         if projected is not None:
             template, _, fields = projected
@@ -434,7 +522,13 @@ def _claims(order, cells, *, enabled):
                 equal(assertions[ref], expected, "Unsupported native projection")
                 claims.add(ref)
         request = verify_clause(
-            order["order_snapshot_id"], c, origin, expected_refs, projected, enabled=enabled
+            order["order_snapshot_id"],
+            c,
+            origin,
+            expected_refs,
+            projected,
+            enabled=enabled,
+            blocked_basis=blocked_basis,
         )
         if request is not None:
             requirements[request["requirement_id"]] = request
@@ -462,6 +556,55 @@ def _agreement(claims):
     return next(iter(distinct.values()))
 
 
+_SCALARS = {
+    "Current connection": "binding",
+    "Mechanism": "mechanism",
+    "Preferred lens": "lens",
+    "Reset on CLEAR": "resets_on_clear",
+    "Socket": "socket",
+}
+
+
+def competing_values(assertions):
+    fields = defaultdict(set)
+    for claim in assertions:
+        prop = claim["property"]
+        if (
+            prop in _SCALARS
+            and claim["statement_scope"] == "CURRENT_ORDER"
+            and claim["value_state"] == "KNOWN"
+        ):
+            fields[prop].add(encode(claim["value"]))
+    return any(len(v) > 1 for v in fields.values())
+
+
+def _shared_targets(assertions, groups):
+    """A v1 raw conflict can be answered through its exact typed cell projections."""
+    for device, field in list(groups):
+        target = device, _SCALARS.get(field)
+        if target not in groups:
+            continue
+        raw = [assertions[ref] for ref in groups[device, field]]
+        blanks = [item["assertion_id"] for item in raw if item["value_state"] == "MISSING"]
+        if not (blanks and field in {"Current connection", "Mechanism"}) and not competing_values(
+            raw
+        ):
+            continue
+
+        def signature(item):
+            return encode([item["source_block_ids"], item["value"]])
+
+        available = {signature(assertions[ref]) for ref in groups[target]}
+        if all(
+            item["value_state"] == "MISSING"
+            or item["value_state"] == "KNOWN"
+            and signature(item) in available
+            for item in raw
+        ):
+            groups[target].extend(blanks)
+            del groups[device, field]
+
+
 def _bindings(order, cells, representatives):
     assertions = _claims(order, cells, enabled=True)
     reserved = {a["assertion_id"] for a in cells.values()}
@@ -475,6 +618,8 @@ def _bindings(order, cells, representatives):
         if a["statement_scope"] == "CURRENT_ORDER":
             subject = a["subject_id"]
             groups[representatives.get(subject, subject), field].append(ref)
+    if order["context"].get("link_policy") == "order-link-v9":
+        _shared_targets(assertions, groups)
     for fact in order["facts"]:
         group = fact["subject_id"], fact["property"]
         require(group in groups, "Unexpected or repeated fact")
@@ -588,6 +733,11 @@ def _context_sources(
     bids = {e["clause"]["source_span"]["block_id"] for e in excerpts}
     bids.update(b for ref in refs for b in assertions[ref]["source_block_ids"])
     bids.update(b for edge in links for b in edge["evidence_ids"] if b in blocks)
+    # Disputes were independently checked against native applicability and joins.
+    # The opposing cell is shown even when the requirement belongs to another owner.
+    for issue in order["issues"]:
+        if issue["code"] == "SOURCE_CONFLICT" and issue["resolution_target"] == owner:
+            bids.update(blocks.keys() & set(issue["evidence_ids"]))
     docs = {blocks[b]["document_id"] for b in bids}
     expected = {
         "facts": facts,
@@ -634,8 +784,10 @@ def verify(receipt, rows, representatives, lineages, owners, sources, uncertain)
     assertions, conflicts = _bindings(order, cells, representatives)
     entities = {row: representatives.get(row, row) for row in rows}
     instances = _indexed(order["instances"], "instance_id")
-    by_row, layouts, ambiguous = verify_links(order, cells, entities)
-    applicability, covered = verify_demands(order, cells, entities, by_row, layouts, ambiguous)
+    by_row, layouts, ambiguous, origins = verify_links(order, cells, entities)
+    applicability, covered = verify_demands(
+        order, cells, entities, by_row, layouts, ambiguous, origins
+    )
     verify_source_issues(source, entities, cells, covered, conflicts | applicability, ambiguous)
     disputed = _contrary(order, assertions)
     assemblies = set()

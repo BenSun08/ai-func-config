@@ -8,6 +8,7 @@ connected trace and a separate coverage claim for each participant.
 from collections import defaultdict
 from dataclasses import dataclass
 
+from evals.runners.composition_evidence import inventory
 from evals.runners.records import _identifier, _indexed, equal, key, require
 from evals.runners.references import encode
 
@@ -20,54 +21,13 @@ class Assignment:
     evidence: set
 
 
-def _interface(order, req, representatives):
-    refs = set(req["source_assertion_ids"])
-    spec = req["composition"]
-    if field := spec.get("interface_property"):
-        subject = representatives.get(req["scope"], req["scope"])
-        wires = [
-            f
-            for f in order["facts"]
-            if (f["subject_id"], f["property"]) == (subject, field)
-            and f["value_state"] == "KNOWN"
-            and f["value"] == spec["interface_assumptions"]
-        ]
-        if len(wires) != 1:
-            return None
-        refs.update(wires[0]["assertion_ids"])
-    return sorted(refs)
-
-
-def assignments(source, representatives):
-    order = source["order"]
+def assignments(source):
     prep = source["preparation"]
-    templates = _indexed(source["knowledge"]["contents"]["compositions"], "template_revision_id")
     expected = {}
-    for req in order["requirements"]:
-        if not (spec := req.get("composition")):
-            continue
+    accepted, _ = inventory(source)
+    for req, template, refs in accepted:
         rid = req["requirement_id"]
-        matches = [t for t in templates.values() if t["requirement_pattern"] == spec["pattern"]]
-        refs = _interface(order, req, representatives)
-        if len(matches) != 1 or refs is None:
-            require(
-                any(
-                    i["code"] == "UNSUPPORTED_COMPOSITION" and i["resolution_target"] == rid
-                    for i in prep["issues"]
-                ),
-                "Missing interface or composition rejection",
-            )
-            continue
-        [template] = matches
         ref = template["template_revision_id"]
-        require(
-            template["review_state"] == "CONFIRMED" and template["trace"], "Unreleased allocation"
-        )
-        for name in ("interface_assumptions", "operating_domain"):
-            equal(spec[name], template[name], "Different composition scope")
-        equal(
-            sorted(spec["clauses"]), sorted(template["required_clauses"]), "Missing template clause"
-        )
         for owner in template["participants"]:
             require(
                 owner not in expected and owner in prep["packets"],

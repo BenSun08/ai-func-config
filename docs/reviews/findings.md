@@ -5,6 +5,2038 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## EG and M0 · Cross-feature review at b4a8d33
+
+**CHANGES_REQUESTED** for the combination, EG-01–06 checks
+passed. Independent `eg_joint_cache_check` examined
+452cc2a..b4a8d33 and followed up the joint findings after
+a23f44b. The review found one remaining data consistency
+defect in T02. It did not establish a regression or an
+incorrect current approval.
+
+**EGJC-M0-N01 (P2)**. At `synthetic/inputs.py:21–38,347–359`
+and `synthetic/renderers/fixtures.py:28–46,128–130,292–305`,
+change just M32-r1 pins D6 and repin the YAML digest.
+Loading 1.0e-400 gave zero. Writing 9007199254740993,
+1.0000000000000002 or 0.0 gave 9007199254740992, 1 and 0.
+The first two pairs had identical workbooks, order IDs
+and linked order hashes. Nonfinite inputs became missing
+with a complete parse and no issues. The reviewer recommends
+checking the original number and preserving native types
+or refusing before publication. Check the current and
+historical columns separately and keep the previous bundle.
+
+From a clean archive with local imports the reviewer used
+`python -B -m pytest -p no:cacheprovider` on test_joint,
+test_mixed and related cases (20 passed), test_upgrades
+and related cases (33 passed), test_cross_qualifiers (six
+passed) and test_fixture_numeric (five failed, four passed).
+The control rendering matched the original 29 files.
+Ruff and format checks covered 149 files.
+
+The HTTP, PostgreSQL and Chromium exercises reopened five
+export versions. In one order, 13 raw names identified 15
+distinct evidence keys. The correct links went to logic
+B4 and B5 and trim B7 and D7. D11 had only unresolved
+source and context. The v22 and v23 readers could not
+authorize a first signature after the upgrade. Repeating
+an upload without replacing the source failed. The v24
+to v25 replacement preserved 46 issues in generation two.
+A correction in generation three allowed signing. Old
+receipts and files survived unchanged. The reviewer used
+the older Git readers with the candidate service. Full
+older installations, load, Office, model, held-out business
+evaluation and remote CI were outside this review.
+
+## M0 · Native line endings at b4a8d33
+
+**APPROVED** for T01, T02 and M0 on 642b4a4..b4a8d33 and
+the cumulative changes from 40ef44c. Independent reviewer
+`m0_key_check` found **M0-02R19–21 FIXED_AND_VERIFIED**.
+At `synthetic/inputs.py:106,185–227,243–297,316–331`, both
+entry points inspect the full multiline key, distinguish a
+unit from an indexed path and accept a list of readings.
+
+In an archive of b4a8d33 the reviewer checked local imports
+and used `python -B -m pytest -p no:cacheprovider -q --tb=short`.
+The focused 110 checks, all 338 anchor checks and 196 related
+checks passed. Two database controls were outside this review.
+The reviewer ran adjacent.py (37), prior probes (74) and
+independent_keys.py (10) at both entry points. Rejected retries
+left content, file identity and modification time intact in
+54 cases. Across nine families, the highest median for a pair
+at 32,767 characters was 176.04 ms.
+
+The fixture command and the comparison with all 29 files
+passed, including the process without evals. The reviewer
+inspected 54 native cells, 13 titles, M38's two submissions,
+M42's historical scope and 12 single-order inputs. Ruff,
+format and diff checks passed. No Office GUI, model, held-out
+evaluation or external services were used.
+
+**M0-DOCX-CRLF-01 (P3, confirmed)**. In
+`synthetic/renderers/fixtures.py:237,247–248`, use the key in
+`json.dumps({"Expected (℃)": 3}, separators=(",", "\r\n: "))`
+in the function name and attribute label. The source and
+sheets preserve it, but reopening Word shows two breaks at
+one CRLF. JSON semantics and repository examples are unchanged.
+The wording at `docs/synthetic-data.md:88–91` needs to account
+for Word. Normalize line breaks only when writing Word and
+read back the title, body, label, value and spreadsheet.
+
+## M0 · Key boundaries and successive readings at 63415a7
+
+**CHANGES_REQUESTED** by independent `m0_decimal_check` on
+a1e149e..63415a7. T01 and M0-01, 03 and 04 retained approval.
+The reviewer repeated 74 public R17–18 cases (20 accepted
+and 54 refused), including a readback of the original text
+and unchanged files on rejected retries.
+
+**M0-02R19 (P2)**. At `synthetic/inputs.py:101–106,244–248,
+273–297` a line break between a JSON key and its colon hid a
+spaced path. Both entry points admitted a quoted answer
+index or CorrectAnswer[0] followed by a spaced dot and value.
+The text reached E01 logic!B4. Treat JSON whitespace
+consistently and test LF and CRLF as well as a single line.
+
+**M0-02R20 (P2)**. At lines 112–114, 249–257 and 273–297 a
+temperature or superscript power in an escaped JSON key
+failed after its decoded form had already passed. The same
+literal key passed in the source cell. Inspect the key once
+and retain the original spelling.
+
+**M0-02R21 (P2)**. At lines 185–224 and 244–248 a measured
+value of [3.5] or 3.5, 4.5 before another measurement failed
+as a note, a heading and a function name. Check both value
+shapes against numeric path members, including input[3.5].
+
+The reviewer ran `python -B -m pytest -p no:cacheprovider
+-q --tb=short` for 101 focused, 329 anchor and 196 related
+checks, excluding two PostgreSQL tests. The new adjacent.py
+had 17 differences across 37 cases including four observations
+on titles containing JSON. The review reopened 29 files, 54
+source cells, 13 headings and the M38 and M42 history. Nine
+timing samples reached 32,767 characters. Ruff, format and
+diff passed. No Office, model, database or business evaluation.
+See [the repair checks](../progress.md#m0-02r1921--inspect-each-quoted-key-once).
+
+## EG-06 · Evidence for first-table headings at a1e149e
+
+**CHANGES_REQUESTED** by independent `eg06_structural_check`
+for 2e9d68e..a1e149e. **EG06-FC-01 is FIXED_AND_VERIFIED**.
+The reviewer ran 36 checks for the original failures, v1/v2
+reports, formula boundaries and version pins. Another 11
+independent probes covered vertical ranges, merges, missing
+caches, links, replay and budgets. Eight value reports matched
+the W64 reader byte for byte. Ruff, format and diff passed.
+
+**EG06-SC-01 (W66, P2)**. In `ingest/xlsx_parser.py:574–595`
+the value reader obtained results for the first headings.
+Lines 478–507 stopped the affected mappings. Lines 670–683
+and 730–768 recorded only the later table and body cells.
+A stale value in pins!J2:K2 or J3:K3 disappeared from the
+evidence. Four array and data table cases in
+`local/test_first_band.py` failed. The adjacent F4 connection
+retained its current scope.
+
+In `local/test_header_evidence.py` a data table at trim!C3:D3
+had an independently readable cache. The HTTP preview,
+PostgreSQL order and downloaded draft all omitted it and the
+two source blocks. D4 remained unresolved, approval returned
+409 APPROVAL_BLOCKED and the original bytes were intact.
+Preserve every affected source once in v2 and cite its cache
+issue. Keep v1 stable. The review did not repeat a database
+upgrade, browser, full regression or business evaluation.
+See [the repair and upgrade](../progress.md#eg-06-w66--retain-first-table-formula-evidence).
+
+## M0 · Decimal readings and whole keys at 2e9d68e
+
+**CHANGES_REQUESTED** by independent `m0_interval_check`
+on e3d2c17..2e9d68e. T01 had no new blocking finding. The
+original R14–16 probes passed. The following cases still
+blocked acceptance of T02.
+
+**M0-02R17 (P2)**. At `synthetic/inputs.py:167–197,217–221`
+the decimal in `Measured (V): 3.5. Expected (V): 3.5.`
+resembled a field path. A square-bracketed reading also caused
+a false refusal. Both entry points refused the M31-r1 note.
+At e3d2c17 the exact text survived at E01 logic!B4.
+The reviewer counted 192 refusals among 432 positive cases.
+Test signed, compact and bracketed readings alongside qualified
+numeric field paths.
+
+**M0-02R18 (P2)**. At lines 97–102, 178–179, 217–229 and
+249–258 a quote or opening brace before a path resembled prose.
+A spaced dot in `{"CorrectAnswer[0] . value": "LEVEL-A.1"}`
+hid the field. Both loading and rendering admitted the label.
+Escaped subscripts in JSON also reached the workbook. Check
+the whole key, including its decoded string quotes. The reviewer's
+15,092 combinations had 1,400 errors. The 7,392 unquoted
+controls and 5,145 horizontal spacing checks passed.
+
+In an isolated copy the reviewer used `python -B -m pytest -p
+no:cacheprovider --tb=short -q` on test_anchor_integrity
+(309 passed in 83.90 s) and related tests (196 passed in
+59.03 s, two PostgreSQL cases excluded). The fixtures command
+and `diff -qr` matched all 29 files. The review checked 54
+source locations, 13 revision headings, both M38 submissions,
+M42 history, 63 rejected retries, long paths and the earlier
+interval controls. Ruff, format and diff passed. The reviewer
+did not run Office, a database, a model or split evaluation.
+See [the reproductions and repair](../progress.md#m0-02r1718--keep-readings-and-check-complete-quoted-keys).
+
+## EG-06 · Structural formula ownership at e3d2c17
+
+**CHANGES_REQUESTED** by independent `eg06_formula_check`
+on 0a0fc04..e3d2c17. **EG06-JW-01 and JW-02 are
+FIXED_AND_VERIFIED**. The downloaded draft had 454 evidence
+rows. D11 survived only as unresolved text and context at
+[0, 17). Empty, invalid and whitespace Boolean payloads got
+422 before a generation was created. An absent value remained
+missing and an explicit false in B4 survived signature.
+
+The reviewer ran the prior reproductions, formula boundaries,
+policy version and earlier report controls (24 passed in
+49.76 s) and 29 native checks. Ruff, format and diff passed.
+In a separate local PostgreSQL database, `python -PBu
+upgrade/run24.py "$PWD/upgrade/check"` reproduced v23 to v24.
+The first signature returned WORKBOOK_POLICY_CHANGED. Reusing
+the original bytes gave IDENTITY_CONFLICT. Corrected inputs
+signed in generation two. Earlier evidence, draft, receipt
+and v5 export remained intact.
+
+**EG06-FC-01 (W65, P2)**. At `ingest/xlsx_parser.py:666–668`
+the structure reader cleared the ownership map. Header mapping
+at 506 and 697–705 then trusted an apparent literal. An array
+in C3:D3 with D3 cached as Signed by made trim!D4 CURRENT.
+Scope followers and data followers at 754–768 also reproduced.
+`pytest -p no:cacheprovider -q local/test_adjacent.py -s`
+passed 32 and failed six on e3d2c17. All six failures reproduced
+on 0a0fc04. This affected structure and provenance. The report
+remained incomplete with no assertions. The v2 and two HTTP
+controls passed. Preserve range ownership in both readers and
+test each region without adding cache metadata to v1.
+See the [repair evidence](../progress.md#eg-06-w65--preserve-formula-ownership-in-structural-reports).
+The review excluded browser, performance, full regression,
+model execution and split evaluation.
+
+## M0 · Intervals and spaced paths at 0a0fc04
+
+**CHANGES_REQUESTED** by `m0_enclosed_check` for
+cd41456..0a0fc04. T01 had no new blocking issue. R11–13
+reproductions passed, as did 287 anchor checks, 49 public
+probes, 29 byte comparisons, 1,440 reserved and 720 ordinary
+controls. The reviewer verified 54 source positions, 13
+revision headings, M38 submissions, M42 history and retained
+file identity after rejected retries. The first broader run
+had 195 passes and two database setup errors, with the review
+demo checked separately. The independent non-database group
+passed 196, with two database cases left for the integrating
+run. Ruff, format and diff checks passed. No model, external
+service, Office GUI or held-out business evaluation was used.
+
+**M0-02R14 (P2)**. At `synthetic/inputs.py:97,102,218–224`,
+a closing parenthesis inside a quoted half-open interval
+ended an outer group. In `interval_cases.py` both entry points
+accepted `(input["answer"]["[09:00,10:00)"] = LEVEL-A.1)`.
+E01 logic!B4 retained the annotation. The reviewer found
+81 missed paths in 720 combinations. Recognize the whole
+quoted index before enclosing punctuation.
+
+**M0-02R15 (P2)**. Lines 192–195,202–204 treated a spaced
+dot as a full stop even after an index. `review_cases.py`
+reproduced an assignment to `input [ 0 ] . Expected (℃)`
+in the sheet. The catalog key was rejected. Preserve the
+adjacent path, and allow ordinary prose followed by a reading.
+
+**M0-02R16 (P2)**. Lines 108–110,148–151 rejected a nonbreaking
+space before a unit or reading, including a working header
+and title from cd41456. A regular note survived. Accept single
+line horizontal spacing without removing meaningful breaks.
+All three findings are confirmed. See [the repair and native controls](../progress.md#m0-02r1416--preserve-intervals-and-spaced-paths).
+
+## EG-06 · Joint review of formula boundaries at cd41456
+
+Independent `eg_joint_wrapped_review` compared the branch with
+452cc2a. Nine repository controls, one Chromium keyboard check
+and four mixed PostgreSQL and HTTP probes passed. Those probes
+included prior interpretation replay, shared assertion and fact
+keys, v1–v5 evidence checks and corrected knowledge publication.
+The review was interrupted before its final disposition.
+These confirmed findings require a new review.
+
+**EG06-JW-01 (W64, P2)**. At `ingest/xlsx_parser.py:384–414`,
+a formula in trim!C8 with an empty result could join a later
+table. The same formula at C9 could disprove its caption.
+In five originals the historical signer in D11 became current.
+The stored draft and downloaded workbook showed a current
+source, fact and assertion for that signer. The formula blocked
+approval. No incorrect signature was observed. Test ownership,
+cached and uncached values, preview and strict recheck. Require
+the original signer as unresolved evidence only.
+
+**EG06-JW-02 (W64, P3)**. `ingest/xlsx_native.py:330–365`
+distinguishes an explicitly empty Boolean from an absent
+value element. Plan T03 omitted that distinction. A trim!C4
+without a value element remained MISSING and an otherwise
+valid order could sign. The empty element was rejected.
+Clarify and test both, preserving false and zero as literals.
+
+Reproductions from `local/nativecheck.py` and `local/test_joint.py`
+used the real loopback service and a temporary PostgreSQL schema.
+See the [repair evidence](../progress.md#eg-06-w64--keep-formula-outputs-from-joining-tables).
+
+### EG-06 · W62 and W63 approval at 9de7e5a
+
+**APPROVED** by independent `eg06_inner_wrap_review`. W62
+and EG06-V22-01 (W63), both P1, are fixed and verified.
+In `ingest/xlsx_parser.py:377–420` normalization applies to
+detecting another table. The first table at lines 495–511
+still needs the exact label. Source text and unresolved
+spans survive at 526–541 and 640–669. First signatures
+check originals at 110–138 and `workflow/stages.py:181–193`.
+Replay at `api/review.py:206–219` keeps the terminal receipt.
+
+In a fresh archive with isolated PostgreSQL the reviewer ran
+`python -B -m pytest -p no:cacheprovider -q --tb=short
+test_review22_refined.py test_output_adjacent.py -s` (18 passed).
+Two new uploads got 409 WORKBOOK_POLICY_CHANGED.
+`python -PBu upgrade/run23.py "$PWD/replay"` ran both
+versions in sequence. Both old pending decisions refused
+signature. Three unchanged replacements gave IDENTITY_CONFLICT.
+Corrections signed in generation two. Old evidence, receipt
+and v5 bytes matched, including file digest
+`10a32273aed30dc7c12369a7ecfdcb7693745d039b5f1fa13bf9e1b0dedd16d6`.
+
+The independent `test_independent_innerwrap.py` covered adjacent
+tables, mixed labels, whitespace, punctuation, long cells, zero,
+false, scopes, spans, HTTP signature and a stale ingest version.
+The first run (18 pass, one failure) overwrote a mandatory
+signer in a positive control. Keeping that rejection and adding
+prose after the intact signer gave 19 passes and exact replay.
+Focused tests in test_link_groups, test_native_order_policy and
+test_xlsx_parser had 23 passes (168 deselected). The diff check
+passed. Isolated scope words without supporting layout still
+need author judgment. This review did not cover full regression,
+browser, performance or concurrent load.
+
+## M0 · Enclosed assignments and unit context at cd41456
+
+**CHANGES_REQUESTED** by `m0_index_units_review` for
+`9de7e5a..cd41456` and T01–02 since 40ef44c. R9 and R10
+passed their original controls. The independent archive passed
+251 anchor tests (49.29 s), 130 related tests (17.36 s), Ruff,
+format, diff and 29 file comparisons. The reviewer verified
+54 source positions, 13 headings, both M38 submissions and
+M42 history. Failed retries retained 37 file sets. The 1,440
+negative and 720 positive direct checks and nine scaling controls
+passed. No evidence of contamination in the original pack.
+
+**M0-02R11 (P2, confirmed)**. In `synthetic/inputs.py:206–212`
+a bare separator split an inner assignment at the colon in
+`(input["answer"]["09:00"] = LEVEL-A.1)`. The re-pinned
+fixture loaded and reached E01 logic!B4. Nine of 15 private
+`enclosed.py` controls failed. Check the full adjacent field
+at every level while retaining ordinary time keys.
+
+**M0-02R12 (P2, confirmed)**. Lines 102–105, 128–141 and
+193–196 refused five legitimate `units.py` cases, including
+`Expected (℃)` and signed powers in notes, titles and headers.
+Check both spellings of degrees and powers. Reopen the sheet
+and document without applying a unit conversion.
+
+**M0-02R13 (P2, confirmed)**. Lines 125–142 and 188–195 lost
+the index context. The reviewer verified that an assignment
+to `input["Expected (°C)"]["09:00"]` reached logic!B4 while
+the key `Expected (°C)["M31-r1"]` reached ConfigAttributes!C7:D7
+and the first DOCX table. The opposite forms were refused.
+Check the complete field under both entry points and preserve
+a standalone reading. See [the reproduction and repair](../progress.md#m0-02r1113--check-enclosed-assignments).
+
+No Office UI, database, external services, model or held-out
+business evaluation was part of this review.
+
+## M0 · Quoted indexes and units at 6ae5a3c
+
+**CHANGES_REQUESTED**. Independent `m0_qualified_review` reviewed
+`76f0e33..6ae5a3c` and the T01–02 changes since `40ef44c`. The
+original R7–8 and earlier controls passed (21 and 18). The
+reviewer confirmed 229 anchor tests in 64.90 s, 127 related
+tests in 22.40 s and all 29 original files. Native inspection
+verified 54 cells and 13 revision headings, two M38 submissions
+and the M42 parent selection. Eight failed retries preserved
+file identities, hashes and timestamps. Seven path forms at
+three lengths through 32 KiB showed no apparent superlinear
+growth. No contamination of the supplied fixtures was observed.
+
+**M0-02R9 (P2, confirmed)**. In `synthetic/inputs.py:93,153–191`
+a colon or equals sign in the index split an assignment too
+early. Recomputing the synthetic manifest allowed
+`input["answer"]["09:00"] = LEVEL-A.1` through both public entry
+points into E01 logic!B4. Brackets inside a quoted index also
+broke the adjacent path. Keep the complete quoted member while
+checking the assignment and retain checks inside qualifiers.
+Test ordinary time keys, multiple assignments and literal labels
+in a previous sentence.
+
+**M0-02R10 (P2, confirmed)**. At lines 94, 126–130 and 175–179
+the check for a unit admitted only a word. The earlier loader
+at `76f0e33` retained `Expected (°C)` and the reading in D3:D4
+and the corresponding note and DOCX title. The new one refused
+them, as well as percentages and m/s. Keep common unit syntax
+distinct from a numbered order qualifier and reopen the files.
+
+The review used private `pairs.py`, `structured.py`,
+`adjacent.py`, `extra.py`, `prior_public.py`, `readback.py` and
+`validpaths.py` in an isolated candidate. No business evaluation,
+office UI, database or model was needed. See [the recheck](../progress.md#m0-02r910--check-qualified-assignments-and-units).
+
+## EG-06 · Wrapped tokens at 76f0e33
+
+**CHANGES_REQUESTED**. Independent `eg06_boundary_v22_review`
+reviewed `8e207a7..76f0e33` against T03, T11–T14 and the native
+workbook contract. An isolated PostgreSQL replay of the three
+padded v21 records passed, including both pending signatures,
+three identity conflicts and three corrected generations. The
+reviewer confirmed W59–61. In separate groups, 16 output and
+scope controls, 36 focused checks and eight adjacent cases passed.
+A sparse D5 appeared in a draft with 22 issues and zero choices.
+The first placement of the upgrade probe triggered its own path
+guard. The reviewer moved the driver into a separate directory
+and checked the origin of both imports before the replay.
+
+**EG06-V22-01 (W63, P1, confirmed)**. In
+`src/busconfig/ingest/xlsx_parser.py:377–380,395–418` the
+second caption check used a space at each line break. D9
+`HISTORICAL_\nREFERENCE` no longer matched. With a blank link in
+C8, D11 became current evidence for `Signed by`. PostgreSQL and
+HTTP accepted the signature and its replay, validation hash
+`614e485c60678216cf8c1f20d9f3b720ffa4facc32717d43275c80acb4972eff`.
+A pending v21 order could also receive its first signature under
+v22. The reviewer's `test_review22.py` had four failures and five
+passes in 13.96 s. This included a second planned table without
+a link and a word split inside a header. Three first-table
+controls retained strict mapping. Ignore whitespace in the
+whole-cell comparison used to stop extraction, preserve source
+spans and verify both the current and historical API paths.
+
+See [the regression and upgrade results](../progress.md#eg-06-w63--recognize-wrapped-words-in-later-tables).
+
+## EG-01 · Altered file after a partial summary at 8e207a7
+
+**CHANGES_REQUESTED**. Independent review of 8e207a7 confirmed
+RK01–06. In the isolated copy the reviewer compared 15 modules
+at four earlier Git revisions and the seven candidate files.
+Ruff, formatting and the change checks passed. In four groups
+with `python -B -m pytest -p no:cacheprovider -q -s --tb=short`
+13 passed and one failed. A first selector missed the browser
+prefix. An initial private replay probe imported the old module
+before changing its version. The reviewer corrected both and
+asserted the actual version.
+
+The seven-rule case retained 23 unique keys for 20 original
+IDs with three pairs of roles. Chromium showed the correct
+source spans in three views without B6. Two names for the
+ambiguous property kept 13 links and only the valid operand.
+A single wrong owner did not project. Two real operands kept
+13 links for 12 IDs. Preview and commit agreed. A stale command
+returned 409 and insufficient authority returned 403. Both
+signed formats had 13 configurations, 354 evidence rows and
+only WAX.1 selected. The stale job and lease were refused.
+
+The reviewer also checked two v4 partial reports through the
+queue. With issue support, the 25/26 summary kept 356 evidence
+rows and 11 relevant links in v4 and v5. Without it, the 24/25
+summary still allowed verification of the original. A v5 job
+failed without a new file. Signature requests returned 409.
+No full historical environment, load trial or Excel check.
+
+**RK07 (P3)**. In `export/workbook.py:100–110,125–127` the
+earlier projection could prevent the mismatch check in
+`export/integrity.py:180–182`. A supplement without the
+projected socket ID in the summary still had complete problem
+evidence. v5 verified intact. Changing A6 or duplicating a
+selected row and supplying a fresh digest incorrectly gave
+`UNKNOWN_EVIDENCE` from v4. The original digest still gave
+`MANIFEST_MISMATCH`. No altered file passed. Preserve the
+file diagnosis after a successful comparison, including a
+duplicate selection, without accepting any additional bytes.
+See [the recheck](../progress.md#eg-01-rk07--diagnose-altered-supplementary-workbooks).
+
+## M0 · Structured assignments at d8eb549
+
+**CHANGES_REQUESTED**. The reviewer checked 8e74525 through
+d8eb549. The 61 earlier examples agreed at load and render.
+There were 46 rejections and 15 positive controls. The isolated
+subprocess used a changed copy of an order and could not import
+the evaluator. Adding even an empty evaluator module failed
+the isolation assertion before writing. Both the child and
+ordinary renderings matched the 29 files. The reviewer ran
+197 anchors in 110.37 s and 107 related tests in 32.38 s.
+Four long text cases retained their engineering content and
+refused a final assignment. Six invalid inputs preserved the
+existing pack.
+
+The following confirmed findings came from 21 new, re-pinned
+synthetic probes, with ten unwanted acceptances. There was no
+observed leak in the delivered inputs. No database, held-out
+measurements, live model or downstream approval was involved.
+
+**M0-02R7 (P2)**. In `synthetic/inputs.py:83–91,121–131` a
+field as a key could be forbidden yet accepted as the left side
+of an assignment with a subscript, qualification or annotation.
+The text of `input["answer"] = LEVEL-A.1`,
+`outcome.acceptable_plans[0].F-LEVEL = LEVEL-A.1` or
+`CorrectAnswer (M31-r1): LEVEL-A.1` survived both entry points
+and appeared in E01 logic!B4. Check the trailing field before
+each assignment and its individual components. Keep ordinary
+instructions and references in an earlier sentence.
+
+**M0-02R8 (P2)**. At `synthetic/inputs.py:49–69,85–118`, reserved
+whole names such as Expected and GoldStandard were considered
+only for the entire input. In their own line or path component
+they reached logic!D3 with the answer in D4, ConfigAttributes
+C7:D7 or the first DOCX function heading. Apply the same checks
+to each independent field and open the native results. Keep
+the uppercase identifier, units and normal expectations.
+
+See [the follow-up](../progress.md#m0-02r78--qualified-names-and-assignments).
+
+## EG-06 · Range outputs and a linked separator at 8e74525
+
+**CHANGES_REQUESTED**. The independent review of 53861b2 to
+8e74525 confirmed W56–58. It found two related failures. I
+reproduced both and found W61 and W62 while checking the repair.
+
+**W59 (EG06-V21-01, P2)**. In
+`ingest/xlsx_native.py:628–636,710,752–759` a merged follower
+was protected only when populated. For C4:D4 as both the
+formula output and the merge, D4 with an empty Boolean cache
+then became a numeric merged placeholder in
+`ingest/xlsx_parser.py:515–527`. The stored draft recorded n/null.
+Reject a merge that discards an owned output even without its
+own expression. Test linked and unlinked outputs, no value,
+an empty element and false.
+
+**W60 (EG06-V21-02, P2)**. In `ingest/xlsx_native.py:544–565,757`
+and `ingest/xlsx_parser.py:515–517,584–600`, D5 as the only
+cell below D4 inside an array was omitted when its Boolean cache
+was empty. Seven blocks instead of 14 reached the database and
+the draft omitted D5. A link or cached zero brought the row back.
+Use the validated owner map in both grid checks and extraction.
+Test missing physical followers, hidden rows, the cross product
+budget and data tables too.
+
+The reviewer used an isolated copy with
+`python -B -m pytest -p no:cacheprovider -q --tb=short` and
+separate temporary directories. The original group passed 27
+in 97.01 s and shared string and version controls passed nine
+in 5.67 s. Native probes had five failures and three passes
+in 9.46 s. HTTP and PostgreSQL probes had two failures and one
+pass in 102.53 s. Both defective inputs still blocked signature.
+Their drafts had 19 and 16 issues and zero selections. The
+replacement control retained a signature on a failed upload,
+allowed the same key after correction and retained the old
+receipt after advancing to generation two. This review used
+a simulated earlier type reading and did not rerun a browser,
+the whole suite or concurrent clients.
+
+**W61 (P1)**. At `ingest/xlsx_parser.py:342–366` the presence of
+any grid row counted as continuity. A link on an otherwise blank
+C8 or C9 of trim concealed a second scope in D9. The D11 text
+`historical desk` became a KNOWN current signatory. A real HTTP
+approval succeeded. Extending the grid for W60 alone brought
+the same scope error to sparse arrays, though formula issues
+prevented their approval. Changing the parsing decision alone
+still allowed a first signature on an earlier report through
+`workflow/stages.py:180–190`. Respect the original separation,
+including slash and whitespace blanks. Use the same boundary
+on the original file for a first signature and test it against
+the old service. Recheck real zero and false as content.
+
+**W62 (P1)**. In the same function, equality with an exact
+caption also determined where extraction should stop. An
+additional trailing space in `HISTORICAL_REFERENCE` made the
+second signatory eligible again, even with the W61 gap fix.
+D11 was current and the synthetic service signed it. Leading,
+line-end and full-width whitespace also affected the preview.
+Compare the displayed words conservatively at a possible later
+boundary. Keep exact matching for accepting the first table,
+retain source text and test both live and earlier first approval.
+
+See [the repair and upgrade runs](../progress.md#eg-06-w5962--range-outputs-and-table-boundaries).
+
+## EG-01 · Scalar eligibility and legacy reports at 53861b2
+
+**CHANGES_REQUESTED**. The reviewer checked a8bd753 through
+53861b2, in particular 8c67060 to 3567cbc and 35f31c7 to 53861b2.
+P03–05, RK01 and RK02 passed their probes. RK03 and RK04 passed
+the original triggers but had the following adjacent failure.
+
+**RK05 · P2 confirmed**. At `review/issue_references.py:43–59,92–99`,
+`api/views.py:52–75` and `export/evidence.py:519–537`, a condition
+mentioned Fitted. Four devices had that property. Its sibling
+socket caused activation. Only socket was projected. Naming the
+rule after the apparent projection at trim B7 turned 11 IDs into
+12 links on a signed exclusion. The B6 version linked correctly
+but the report still added a fact. Naming a second rule after
+the B6 assertion produced 15 links for 13 IDs. The API and
+three browser pages displayed the unrelated B6. A single
+count_once on F-TAG also failed the review because only F-CALL
+can supply it. Apply the same native support and scope checks
+as `validation/constraints.py:27–63` to both the issue and the
+full evidence table. Preserve the signed exclusion. Verify
+the linked rows, counts and same-name positive controls.
+
+**RK06 · P2 confirmed**. A supplementary draft omitted one rule
+source from its summary, retaining 26 of 27 IDs and complete
+issue support. The original v4 writer produced a readable
+83,634-byte workbook. In `export/workbook.py:100–108` the v5
+constructor failed with UNKNOWN_EVIDENCE before trying v4.
+The failure came through `export/report.py:86` and
+`export/evidence.py:86,124`. Check the original issues and
+allow exact earlier reconstructions. Reject unsupported new
+claims and modified files even with an updated digest.
+
+The reviewer used real PostgreSQL, HTTP, Chromium and queued
+and direct exports. Signatures stayed blocked for the three
+counterexamples. Positive and negative role controls included
+403, 409 and preview matching commit. Signed v1–5 books each
+had 13 configurations, 354 evidence rows, no issues and only
+WAX.1 selected. The reviewer compared 15 historical modules
+with Git and ran them in a current service. Legacy queues and
+retained downloads behaved as expected. The two review groups
+had four passes and five new failures, then eight passes and
+two new failures. The initial browser sandbox limitation was
+resolved by repeating that group with local Chromium access.
+No full historical deployments or held-out measurements.
+See [the follow-up](../progress.md#eg-01-rk0506--eligible-rule-inputs-and-partial-reports).
+
+## M0 · Authored annotation boundaries at 35f31c7
+
+**CHANGES_REQUESTED**. The reviewer checked cf36c81 through
+35f31c7 and repeated the M0-02R1 and R2 triggers with both
+entry points. All four were rejected. Re-rendering six rejected
+updates left the 29 files unchanged. The evaluator-free input
+copy reproduced all 29 files. Of the other checks 145 anchors
+and 196 related tests passed. Two additional database cases
+could not start without a test URL. The reviewer repeated the
+group without those two. They are included in the linked
+worktree regression. The reviewer verified M32–34 values,
+M38 submissions, M42 history, 13 DOCX headings and M0-PERF-01.
+IV512 and XFD1048576 allocated 262 and 16,390 cells respectively.
+Both reopened with their original coordinates and widths.
+
+- **M0-02R3 · P2 confirmed**. At `synthetic/inputs.py:101–128`,
+  adding whitespace to an evaluator path let it reach C7 in
+  ConfigAttributes and B4 in E01 logic. Check path segments
+  inside text in both keys and values.
+- **M0-02R4 · P2 confirmed**. At `synthetic/inputs.py:70–128`,
+  qualified keys, multi-line headings, bracketed suffixes and
+  tabbed assignments admitted a reserved field. It appeared
+  in D3 above a revision, in C7 beside it, or in the first
+  function heading. Check at field boundaries in both entry
+  points and keep ordinary instructions.
+- **M0-02R5 · P3 confirmed**. At `synthetic/inputs.py:73–98`,
+  the prefix plan inside planetary caused both entry points
+  to reject a ratio. Require a complete name.
+- **M0-TEST-01 · P3 confirmed test gap**. At
+  `tests/acceptance/test_anchor_integrity.py:348–365`, an
+  inherited import path allowed the child to see the outer
+  evaluator. The renderer worked without it. Make the test
+  exercise and verify the isolated environment directly.
+- **M0-02R6 · P2 confirmed in self-review**. In the first
+  R4 repair, `synthetic/inputs.py:102–112` recognized compound
+  names but missed a single field in `input.answer` and
+  `Revision` followed by an Answer line. C7 and D3 displayed
+  the labels alongside a revision. Cover structural delimiters,
+  preserve normal words in prose and compare both outputs.
+
+These were newly pinned synthetic mutations. No leak was observed
+in the committed pack. See the
+[reproductions and regression](../progress.md#m0-02r36--authored-annotation-boundaries).
+
+## EG-06 · Formula outputs at cf36c81
+
+**CHANGES_REQUESTED**. The independent reviewer examined
+3567cbc through cf36c81 and used 9ae0dd3 as the earlier writer.
+The first attempt at using 3567cbc as that writer failed the v4
+version check because it already produced v5. The reviewer
+retained the check, then exercised 9ae0dd3 and cf36c81 against
+a single PostgreSQL schema and file store with real HTTP.
+The old signed receipt and v4 download survived replacement.
+Both pending first signatures failed, malformed replacements
+returned 422 and all three repaired orders selected only
+LEVEL-A.1. The fourth order preserved the three cache types and
+the original evidence. All 90 native and style cases and 16
+earlier controls passed. W52–55 were verified for their original
+triggers including the W55 positive and negative controls.
+
+- **W56 · EG06-V20-01 · P2 confirmed**. At
+  `ingest/xlsx_native.py:341–362,688–707,743–746`, C4 owned
+  an array or data table extending to D4. The native reader
+  treated a Boolean with an empty value element in D4 as an
+  invalid literal. Removing that element preserved the missing
+  value and blocked signing. The same four cases failed on v19
+  and v20, with and without a link. With the element present,
+  HTTP returned 422 and left generation zero. On v19 another
+  four failures involved the already corrected type loss.
+  Respect the checked owner and retain the controls for invalid
+  and unowned Boolean data.
+- **W57 · EG06-V20-02 · P3 confirmed internally**. At
+  `persistence/history.py:91–123`, reassigning a missing cache
+  claim to known false normally failed. When B4 also had a
+  display change, adding its ID to the D4 assertion allowed the
+  alteration through `History.changed_reading`. Replacing its
+  ID or omitting the assertion also passed with no display
+  change. The reviewer used validated parse results and the
+  real database. Web intake reconstructs the result from raw
+  bytes. No external acceptance or erroneous signature was
+  demonstrated. Check all claims tied to the restored type.
+
+**W58 · P2 confirmed in self-review of the W56 candidate**.
+At `ingest/xlsx_native.py:341–366`, extending the empty-cache
+exception to every owned position also accepted four missing
+shared-string indices in a 280-case comparison. No invented
+value or approval was observed. Require the index even when an
+array or data table owns the cell. Compare identical source
+bytes before and after the policy change.
+
+That independent review did not run the whole suite, a browser, model or
+held-out evaluation. See the [repair evidence](../progress.md#eg-06-w5658--formula-outputs-and-stored-claims).
+
+## EG-01 · Inventory of condition operands
+
+**RK04 · P2 confirmed in self-review** of the RK01–03 candidate.
+In `export/evidence.py:519–530`, a rule named after the projected
+ID of steady_supply added a RULE_FACT to Match Evidence. Only
+socket was registered. The issue linked just the rule and had
+the correct source cells. The extra row falsely implied that
+the supply was evaluated in that scope. A nested condition on
+both paths supplied a positive control. A blanket removal of
+projected facts would lose a real citation there.
+
+Check the complete inventory as well as the issue links and the
+browser. See [the repair and compatibility tests](../progress.md#eg-01-rk04--inventory-of-condition-operands).
+
+## M0 · Input isolation at 8c67060
+
+**CHANGES_REQUESTED** for T02 and M0. The independent reviewer
+confirmed the four original reproductions were fixed. The range
+was 40ef44c through ce81929 to 8c67060, with 556b6a9 as the
+earlier producer of contract data. The seven relevant files
+had not changed between 40ef44c and 9ae0dd3. In an isolated
+archive, 221 tests passed in 63.01 s, including 96 anchors.
+
+**APPROVED for M0-01, 03 and 04**. The earlier producer's 8,200
+finite floats round-tripped bit for bit, including signed zeros
+and subnormal values. The decision and assertion digest remained
+`sha256:b07397e434915a01f85d0dbac662606928c3dee4e2a97f9aa7f88619a450f17d`.
+The reviewer checked mixed nested values, a 512-bit integer,
+four contract examples from each version and fresh report
+binding. Twelve changes affecting just one member of a pair
+were rejected. Renaming a whole development family remained
+valid. AA, ZZ, AAA and XFD retained their scope and position.
+The CLI ran without the evaluator package. All 29 files matched
+the committed pack. Checks covered 74 order positions, 18 headers,
+the rejected M38 duplicate and M42 history.
+
+**M0-02R1 · P2 confirmed**. At `synthetic/inputs.py:88–101` and
+`synthetic/renderers/fixtures.py:137–150,241–246`, a catalog
+field key containing an evaluator path reached ConfigAttributes
+C7 alongside LEVEL-A.1 in D7. The loader checked paths in string
+values alone. Check keys too, with either path separator.
+
+**M0-02R2 · P2 confirmed**. At `synthetic/inputs.py:68–101` and
+`synthetic/renderers/fixtures.py:112–128,233–240`, 81 spellings
+of registered labels were refused but separate authored inputs
+admitted CorrectAnswer as an E01 scope, GroundTruthSelection as
+a header and a CorrectAnswer assignment in the first DOCX
+function heading. Validate the three scopes and dynamic headings.
+Check both loading and rendering before publishing any files.
+
+**M0-PERF-01 · P3 measured risk**. At
+`synthetic/renderers/fixtures.py:49–57,129`, fitting a sparse
+sheet through IV512 created 131,072 cells. Calculate widths from
+written cells. The reviewer did not try the maximum rectangle or
+observe a memory failure.
+
+These were synthetic mutations with newly pinned hashes. The
+existing pack did not contain the added labels. The reviewer
+did not exercise external CI, Office rendering, a model, a live
+database or any held-out business cases. See the
+[follow-up](../progress.md#m0-02r--native-headings-and-sparse-sheets).
+
+## EG-06 · Linked native ranges at 9ae0dd3
+
+**CHANGES_REQUESTED** after an independent review of 8935b72
+through 9ae0dd3. W49–51 passed. The reviewer saw six failures
+among the 15 earlier boundary cases, and three failures among
+six coordinate cases. Fifty v19 checks passed. With a shared
+test database, an earlier draft with 17 issues retained its
+evidence. First approval and partial replacement were refused.
+Full replacement gave the seven real fields, a new generation
+and a signed LEVEL-A.1 decision without issues. Three of five
+nearby approval controls passed the gate as intended. The other
+two remained blocked. Twelve title and scope checks and 14
+coordinate checks passed.
+
+New probe results on v19 were eight passes and eight failures.
+
+- **W54 · EG06-V19-01 · P1 confirmed**. In
+  `ingest/xlsx_native.py:625–661,820–845` and
+  `ingest/xlsx_parser.py:462–471`, split the C4:D4 merge
+  from A2:D2 into two merge collections. A link on the blank
+  trim!D4 pointed to “trim desk”. On identical bytes, v18 found
+  a missing value and F-BEACON needed evidence. v19 recorded a
+  known signature and excluded F-BEACON. HTTP approval succeeded.
+  The original SHA-256 was
+  `ef85cef491e492605aaaf75263572003d2628fe42d7d60685b7394cf69ab29b4`.
+  Hold integration and measurement until this is fixed.
+- **W52 · EG06-V19-02 · P2 confirmed**. In
+  `ingest/xlsx_native.py:822–845` and
+  `ingest/xlsx_parser.py:551–554`, a separate hyperlink group
+  for A4 hid the earlier C8 link. The trim evidence lost four
+  cells. With a conditional color at C8, preview was complete
+  with no issues, then validation refused the workbook. Without
+  the mark, the incomplete inventory could pass approval.
+- **W53 · EG06-V19-03 · P3 confirmed**. In
+  `ingest/xlsx_parser.py:462–493`, removing a link target with
+  a null assignment also reset the stored type of an uncached
+  formula. Boolean, string and date caches looked numeric.
+  The value remained missing.
+
+Validate collection ownership before interpreting links, reconcile
+the effective positions, and keep absent caches typed. Recheck
+the prior reader, historical evidence, the new generation and both
+approval paths. See the [repair evidence](../progress.md#eg-06-w5255--links-and-inherited-display).
+
+## EG-01 · Condition citations at a8bd753
+
+**CHANGES_REQUESTED** for T13–14. A fresh reviewer compared
+a73cd7b with a8bd753. P03–05 passed. The two rejected parents
+remained separate with a common lamp target. Unknown applicability
+and a rule question could both name F-CALL. A paired exclusion
+identified both owners. The reviewer also checked a same-name
+composition, signed and pending exclusions, nine database and HTTP
+cases, and two Chrome cases on loopback after a sandbox launch
+failure. Original projections from 8daaf89, 0d310e3 and 40ef44c
+and the candidate yielded four signed files. All replayed after
+supersession, with 13 configuration rows and 354 evidence rows
+each. Drafts had 343 evidence rows and seven issues. Older queue
+and lease checks passed. These checks used the earlier projection
+modules with the test service. They did not run four complete
+historical deployments.
+
+- **RK01 · P2 confirmed**. In `export/evidence.py:122–145`,
+  `knowledge/rules.py:251–253` and `validation/constraints.py:197–213`,
+  a socket rule named after its own supporting assertion or
+  projected rule fact had one raw ID serving both purposes. E-313
+  survived but E-099 or E-315 did not appear in the issue links.
+  Ten raw IDs need eleven links here.
+- **RK02 · P3 confirmed**. In `export/workbook.py:100–113` and
+  `export/evidence.py:101–106`, the indicator rule named F-LAMP
+  allowed a valid WAX.1 file. Duplicating its selected row and
+  updating the file digest produced DUPLICATE_EVIDENCE when
+  checking the older format. The rejection should identify
+  multiple selections. An unrelated edit also lost its diagnostic.
+- **RK03 · P2 confirmed**. In `api/views.py:45–79,170–194`, a
+  rule named for another assertion or source block linked
+  trim!B6 in the API and browser alongside logic!B4. That claim
+  was unrelated. Signing remained blocked and direct and queued
+  draft bytes matched.
+
+The reviewer reproduced RK01 and RK02 with three failed controls
+and six passes, then RK03 and the missing link through HTTP and
+the browser. No evidence of changed business decisions. Resolve
+roles from the recorded conflict and its condition, test both
+directions of the collision, and stop legacy verification at the
+oldest possible writer. Recheck with the real queue and earlier
+receipts. See the [repair record](../progress.md#eg-01-rk0103--condition-citations).
+
+## M0 · Independent foundation recheck at 40ef44c
+
+**CHANGES_REQUESTED** for T01, T02 and M0 on
+`107c8c9..556b6a9..40ef44c`. This review supplements the
+historical T01 self-reviews. The reviewer worked from Git
+objects with an isolated checkout and synthetic materials.
+All 115 T01 cases and all 56 T02 cases passed. The reviewer
+ran one of the latter in a smaller copy containing just its two
+development references. The same 28 file hashes were obtained
+with and without the evaluator package available. The reviewer
+also checked four contract examples, 1,000 finite decimal values,
+source identity, report binding, the 12 authored outcomes and
+a duplicate submission from the M38 workbook. No service, model,
+Office session, remote CI or held-out execution was part of this pass.
+
+| ID | Observation at the reviewed version | Correction and required regression |
+| --- | --- | --- |
+| M0-01 P2 | `domain/contracts.py:40–44,64–67,507–513`, `domain/serialization.py:23–32`. Replacing a known zero with 1e-400 still satisfied the zero's payload hash. A long decimal could also become 1.0. Decimal and Fraction objects could enter a fact as floats. | Check input types recursively before conversion and verify decimal text before discarding its precision. Test old hashes, nested input, Python copies and finite floats. |
+| M0-02 P2 | `synthetic/inputs.py:67–109`, `synthetic/renderers/fixtures.py:108–114`. An invented CorrectAnswer column in the development E01 source reached logic!D3:D4 after the author updated the input digest. ExpectedSelection, GoldAnswer and acceptablePlans also passed. | Reject reserved annotations as keys or headers before rendering. Preserve legitimate engineering labels and historical submissions. |
+| M0-03 P3 risk | `evals/types.py:97–111`. The loader accepted a renamed family for E01.three-table after the variant and the split file changed together. The committed test separately checks both original pairs. | Verify both known pairs on load and isolate the relabelling test to development references. |
+| M0-04 P2 | `synthetic/renderers/fixtures.py:90,108–114`. Adding a historical pins.b to pins.B overwrote current DIAL-A on M32 and reclassified the M36 column. | Check canonical native column coordinates and row references before writing. Reject aliases and out-of-sheet positions and keep legal multi-letter columns. |
+
+The source bundle as committed had none of these added columns
+or cross-family moves. These reproductions did not establish an
+incorrect downstream approval. Follow the
+[numeric checks](../progress.md#m0-01--preserve-numeric-facts-before-hashing)
+and the [T02 checks](../progress.md#m0-0204--anchor-identity-and-input-isolation)
+before closing M0.
+
+## Earlier gate audit before the M4 freeze
+
+Independent read-only trace at `452cc2a5ee7c019894a19951d3fcc38e4274b442`.
+The reviewer located 108 named tests and checked the 28 native anchor
+sources, historical M1/M2 artifact digests and workbook receipts.
+This was a trace and synthetic probe pass, with no new claim about
+model, database, browser or field performance. Changes requested.
+Locations below refer to that tree under `src/busconfig`.
+
+| Confirmed ID | Evidence and impact | Required correction and verification |
+| --- | --- | --- |
+| EG-01a P2 | `orders/native.py:32–38,133–153` and `api/intake.py:130–139` left controller, revision, connector, pin, endpoint and logic columns unmapped in an extended synthetic input. | Version the declared mapping, distinguish repeated pins and replay multiple endpoints under their correct scope. |
+| EG-01b P2 | `orders/mica.py:139–145,220–242` had no separate change indicator and revision path. “No change” blocked a full current description. | Test metadata alongside complete text and explicit inheritance without a supplied baseline. |
+| EG-01c P2 | The same entry path left five switch columns unmapped. Candidate checks alone did not exercise the source. | Separate physical positions, colors, modes, identifiers and state sequences through actual intake and replay. |
+| EG-02 P2 | `knowledge/compiler.py:134–154`, `knowledge/rules.py:83–98` silently accepted six hidden or struck edits to three authoritative sheets into validated snapshots. | Reject ambiguity at the precise native target while keeping untouched content, rich text and inert display controls under test. |
+| EG-03 P2 | `workflow/advice.py:44–77`, `workflow/records.py:108–115` lost request settings, latency, usage and validation details on ASSESS. | Record private per-attempt metadata. Test success, failure, retry, missing usage and restart. |
+| EG-04 P2 | `api/knowledge.py:105–121` and `ui/templates/knowledge_detail.html:13` lost scope, explanation and target. Four public diagnostic categories used different internal spellings. | Preserve detail and publish a consistent classification with safe corrective guidance. Test E22, model rejection and blocked imports. |
+| EG-05 P3 | Plan §5.5 and T10 reused nonempty outputs. Several authoring and setup notes described superseded stages. | Exercise fresh destinations and document current dependencies and historical evidence. |
+| EG-06 P1 | At `8935b72` the order path in `ingest/xlsx_parser.py:75–85,469–547` and `orders/native.py:143–164` silently kept the last of two conflicting values and could treat hidden evidence as current. An actual prior service approved a synthetic hidden current statement. | Reject unrepresentable observations, block hidden evidence and new signatures, and test old and new approvals, unfinished runs and clean replacement. |
+
+### EG-02 and EG-04 · Native sources and blocked imports
+
+Independent review of `452cc2a..e0e0792` requested changes. Published
+and legacy controls held. The reviewer ran 185 checks plus eight
+browser checks, then found 20 failures among 34 additional unit and
+CLI probes and seven failures among eight additional HTTP probes.
+Three blocked inputs could still be published. Locations refer to
+the candidate. Each row below is confirmed P2.
+
+| ID | Trigger and impact | Correction and check |
+| --- | --- | --- |
+| V1 | `knowledge/authoring.py:117–129` missed default zero column width with all but Rules G overridden. | Check coverage of declared columns. Exercise the remaining hidden column and a complete explicit override. |
+| V2 | `knowledge/authoring.py:93–106` dropped Office x14 conditional strike and invalid differential style references. | Read native ranges and styles without evaluating expressions. Check standard, x14 and unrelated ranges. |
+| V3 | `knowledge/rules.py:113–127`, `rule_contracts.py:169–233` and `snapshots.py:427–433` lost rule rows on duplicate IDs, invalid owners, paths, types and cardinality conflicts. User text could impersonate the cardinality code. An out-of-range string index also lost its cell. | Carry typed codes and locators from validation, and check string indexes before decoding. Check all implicated targets and spoofed prose via compiler and UI. |
+| V4 | `api/knowledge_issues.py:41–48` treated a legitimate `Rules!composition.yaml` as the rule workbook. | Match exact basenames before interpreting sheet names and test the stored document ID. |
+| V5 | `knowledge/authoring.py:93–106` and `compiler.py:437` lost all five draft rows on a strike at G3 and hid other diagnostics. | Intersect marked ranges with active rows. Exercise multiple ranges, overlaps, hidden rows, header, unused cells and preserved unaffected assertions. |
+| V6 | `knowledge/authoring.py:138–159` and `compiler.py:155–175` dropped duplicate rows including REJECTED, repeated cells or G7 under row 2. | Read native coordinates before scalar selection. Exercise implicit, duplicate and inconsistent coordinates. Additional maintainer tests found four silent acceptances of repeated or mixed value payloads, now covered at the same boundary. |
+
+Repaired after `ff3d726`. All V1–V6 original reproductions
+**FIXED_AND_VERIFIED** by independent recheck of
+`452cc2a..e462c1b`. The original 42 probes passed, as did 292
+additional checks, 22 browser and database checks, clean example bytes
+and legacy receipt replay.
+
+New probes at `e462c1b` required changes. Nine failures among 18
+unit/CLI probes included six ambiguous approvals. Two of the other
+nine were observational mixed-text cases. Six of seven browser probes
+showed an empty issue list, publish button, HTTP 201 and one new
+database record for invalid input.
+
+| ID | Evidence and impact | Correction and check |
+| --- | --- | --- |
+| V1b confirmed P2 | `knowledge/authoring.py:171–187` treated negative or nonfinite widths as valid explicit overrides. | Validate defaults and explicit sizes. Exercise zero defaults, positive overrides, invalid widths and heights. |
+| V6b confirmed P2 | `knowledge/authoring.py:51–58,251–276` could read only CONFIRMED at Rules!O2 and drop REJECTED from repeated or nested text in a run, shared string or scalar. | Inspect referenced payloads and direct cell contents. Keep valid multi-run text, pronunciation annotations and unused entries. Five more maintainer probes reproduced a nonbinary Boolean, invalid type or string index, and additional content. |
+| V7 confirmed P2 | `knowledge/compiler.py:171–174` and `knowledge/authoring.py:275–277` treated Rules!O1 as a valid literal header despite the spreadsheet error type. | Require a literal header before comparing names. Exercise formula, error and literal headers in all three tables and verify HTTP refusal. |
+| V8 suggestion P3 | `api/knowledge_issues.py:60–61` mentioned only formatting on an ambiguous cell. | Include safe hints on coordinates, values, headers and dimensions. Verify on an actual receipt. |
+
+V1b, V6b, V7 and V8 **FIXED_AND_VERIFIED** on `671aed2`. All 67
+prior probes passed, plus 338 affected checks, 23 browser and
+PostgreSQL checks and byte comparison of all three clean outputs.
+A new finding required another correction.
+
+**V9 confirmed P2.** In `knowledge/authoring.py:110–121,317–321,361–367`
+the dependency removed `x005F_` from shared text. It turned
+`x005F_CONFIRMED` into a positive review, also across text runs,
+and changed a header and an author's name. The reviewer reproduced
+five differences in 18 native controls, including one complete escape
+of uncertain intent. Three of six HTTP probes succeeded in publishing
+the altered value. Compare visible shared text with the decoded value
+before accepting a reference. Test the three affected fields,
+unused entries and annotations.
+
+Independent **APPROVED** at `8385381` over `452cc2a`. V9
+**FIXED_AND_VERIFIED**. All 24 original V9 controls, 12 new scope
+checks, 13 affected UI and receipt checks, one simulated earlier
+release, and 308 knowledge and existing probe checks passed. The
+three altered inputs had correct targets, no publish action, HTTP
+409 and no new database row. Verified clean bytes, signed history
+and new-key rejection. V1–V8 including V1b and V6b remain closed.
+
+### EG-03 · Worker comparison evidence
+
+Independent CHANGES_REQUESTED on `e0e0792..ff3d726`. The reviewer
+confirmed the two defects in the earlier T10 client affect the new
+worker record. Separate offline checks (185), expired-lease checks
+(2), PostgreSQL with FastAPI and a restarted CLI (4), and cross-version
+resumes from INGEST, ASSESS and PLAN (3) passed. The transport and
+clock for the deadline probes were simulated. No live inference by
+the reviewer.
+
+| ID | Evidence and impact | Correction and check |
+| --- | --- | --- |
+| R1 confirmed P2 | `models/client.py:205–209`, `endpoint.py:75,147` charged 515 tokens and one call after four preflight requests with no inference dispatch. At 31 seconds `scripts/check_worker_advice.py:55–59` also reported a call. | Check time after serializing the request. Charge on handoff. Test that the final call is still available, the operator command declines the measurement and the archive validator distinguishes a measured timeout from impossible events. |
+| R2 confirmed P2 | `models/client.py:214–231` allowed a proposal decoded at 31 seconds under a 30 second limit. | Time the completed schema decode and response construction. Reject responses at or beyond the deadline while retaining counts from a valid envelope. Test before, at and after. |
+| N1 suggestion P3 | `models/endpoint.py:158–178` ignored apparent counts accompanying a refusal. | Document that an invalid envelope supplies no trustworthy usage. Compare refusals, bad usage and well-formed truncation. |
+
+R1, R2 and N1 **FIXED_AND_VERIFIED** on `a96d058`. Independent
+recheck passed the original 13 probes, 258 related tests, three
+database controls, 16 serialization and decode boundaries and five
+preflight and budget controls. Two extra checks exposed contradictory
+measurements accepted by both capture and gate validation, even with
+the current code hash and regenerated record hash and summary. These
+were synthetic mutations in memory. The pinned historical results
+were unchanged.
+
+| ID | Evidence and impact | Correction and check |
+| --- | --- | --- |
+| R3 confirmed P2 | `evals/runners/model_results.py:186–195,507–519` admitted live evidence composed only of invalid envelopes with positive counts in the link stage. | Reject any reported counters, including zero, without a trustworthy response. Check single counters, both, no counters and correct rejection of insufficient live coverage. |
+| R4 confirmed P2 | `model_results.py:382–398` accepted VALID_PROPOSAL at 121 seconds under a 120 second limit, changing useful comparison count from zero to one. | Check the client interval even when total wall time fits. Test rounded boundaries, late schema and semantic outcomes, truncation and reported usage on a late timeout. |
+
+R3 and R4 **FIXED_AND_VERIFIED** at `0bd8171`. The reviewer ran
+eight controls including historical artifact verification, 46 new
+checks and 279 affected tests. Further full client output probes
+uncovered two confirmed P2 producer issues. With a substituted
+transport and clock on the E01 development input, both archive
+readers rejected four of six genuine client records. Only the old
+reader at `a96d058` admitted all six.
+
+| ID | Evidence and impact | Correction and check |
+| --- | --- | --- |
+| R5 | `models/client.py:205–216,247–249,271–272` retained provider counts when HTTP close failed. An unavailable attempt caused capture rejection, even after recovery. | Accept the reply only on clean context exit. Retain the dispatch reservation. Test repeated close failures, retry success and connection failure. |
+| R6 | `models/client.py:217–222,254–255` detected truncation or token mismatch just before the deadline but measured again after it. The strict reader rejected that terminal status. | Use one sample to decide and measure early terminal errors. Check before, at and after expiry, and keep separate decode timing for complete responses. |
+
+Cumulative independent **APPROVED** at `a8ca331` over `e0e0792`.
+R5/R6 **FIXED_AND_VERIFIED**. All six original full client records
+passed both readers. Four lower-level and nine new record and timing
+checks plus 75 prior controls passed (94 total), as did 287 affected
+tests. The terminal time remained 119,999 ms and close failures
+had no provider counts. Reused the earlier PostgreSQL and HTTP evidence.
+The final recheck used a controlled clock and transport. R1–R4 and N1
+remain closed.
+
+### EG-01 · Review authority and residual rows at 234bf45
+
+Independent review of `a8ca331..234bf45` confirmed the preceding
+J and K corrections. Two additional P2 findings led to
+CHANGES_REQUESTED. A stale approval was refused in the old code.
+The draft export retained all four original cells.
+
+| Confirmed ID | Evidence and impact | Required correction and verification |
+| --- | --- | --- |
+| L01 P2 | `api/views.py:43–61,154–155,196–197` and `review/service.py:31–50,149–165` checked the link marker only. A changed alias reviewer or owner still left a draft ready for approval. After signing, reconfirming an old mechanism returned 200 and invalidated the approval. | Check the ledger before displaying editability, previewing or accepting changes. Retain the earlier receipt and generation. Exercise a full replacement and retry. |
+| L02 P2 | `api/views.py:63–90,129–141` and `ui/templates/decision.html:23–29` exposed IDs without original name and location for an unassigned row. Two identical labels had no online route to pins!A4/B4 and A5/B5. | Link the original clauses to their issue IDs and cells. Check a missing or unknown owner, repeated names, multiple spans and scope with the API and a browser. |
+
+See [the local correction](../progress.md#eg-01-l01l02--actions-and-unassigned-rows).
+Repeat independent review on the corrected branch.
+
+### EG-01 · Checkpoint authority and non-demand rows at d6463f2
+
+The `a8ca331..d6463f2` reviewer verified L01 and L02 on eleven
+HTTP and Chromium checks. Full replacement, old approval replay,
+new signature and download also worked. The reviewer isolated two
+further problems in ten additional synthetic checks. Overall 18
+passed and three failed. Verdict CHANGES_REQUESTED.
+
+| Confirmed ID | Evidence and impact | Required correction and verification |
+| --- | --- | --- |
+| M01 P2 | `workflow/jobs.py:25–46,215,278` omitted the registry. After INGEST or PLAN, changing the owner or reviewer left the version unchanged. `workflow/stages.py:219–229,288–323` reused the old order. `runner.py:113–128` replaced an approved decision with an unreviewable draft. Original approval replay still worked. | Pin the registry digest. Exercise each checkpoint, active attachment, retry, unchanged continuation and replacement. Keep both pointers on failure. |
+| M02 P2 | `domain/order_demands.py:290–303,336–345` correctly kept a baseline reference separate from a demand. `api/views.py:45–82` and `ui/templates/decision.html:23–37` could not locate six blocking issues on two unknown rows when there was no residual demand. | Resolve row and span citations by issue ID. Exercise identical baselines, absent descriptions, repeated clauses, working and historical scopes, keyboard links and desktop and narrow screens. |
+
+See [the corrections](../progress.md#eg-01-m01m02--worker-authority-and-row-issues).
+Repeat independent review on the combined changes.
+
+### EG-01 · Validation evidence at fe8ef0e
+
+The independent review of `a8ca331..fe8ef0e` repeated the M01 and
+M02 triggers, including an authority change inside final publication
+and eight baseline findings. The worker rolled back provisional writes
+and kept approval replay. The browser reached the correct historical
+rows. L01 and selected earlier K and J paths also held. Of 38 distinct
+checks, 35 passed and three exposed the same new problem. Verdict
+CHANGES_REQUESTED.
+
+| Confirmed ID | Evidence and impact | Required correction and verification |
+| --- | --- | --- |
+| N01 P2 | `api/views.py:47–85,171–195` limited the source index to intake issues. `validation/order.py:171`, `validation/source_behavior.py:89–118` and `validation/composition.py:173–188` could cite original clauses or assertions after a clean intake. Opposing commands in E4, bilingual E4/E5 conflicts and a dependency opposed by a negative declaration all blocked approval correctly. On both decision and function pages the blockers had no source links. | Use the displayed issues and the pinned source ledger. Verify exact spans, row identity, historical replay and keyboard access. Do not infer rows from matching labels or add demands. |
+
+See [the correction and real browser checks](../progress.md#eg-01-n01--locate-validation-evidence).
+Repeat independent review on the combined changes.
+
+### EG-06 · Scope anchors and redirected links at 40ef44c
+
+**CHANGES_REQUESTED** on `8935b72..40ef44c`. The reviewer
+verified W45–48, including the 16 earlier counterexamples.
+The review covered 46 passing cases and exercised two v17 to
+v18 upgrades with fresh schemas. Original K2 and C8 decisions,
+fresh signatures, explicit replacement, new drafts, historical
+approvals, corrections and ten independent file checks passed.
+The next 15 boundary probes had six failures and nine passes.
+
+**W49 · EG06-V18-01 · P2.** In `ingest/xlsx_native.py:543–558`
+and `ingest/xlsx_parser.py:570` a merge at A2:H2 labelled B3:H3
+but added an empty A4. The unmapped A3 stopped an otherwise
+valid selection. HTTP approval returned 409. Moving only the
+caption to B2:H2 allowed LEVEL-A.1. Check the whole caption on
+its own row while preserving actual column data and orphans.
+
+**W50 · EG06-V18-02 · P2.** In `ingest/xlsx_parser.py:203–207,
+228–231,468–478` and `ingest/xlsx_native.py:647–654`, the
+work estimate for Z1 and Z20 did not cover a second read after
+Z1 redirected to A1 in A1:Z1. Both A:D and W:Z fixtures visited
+520 positions under a limit of 320. Keep the original bound and
+restore only actual linked blanks, including absent caches.
+
+**W51 · P2.** During the repair the implementer also found
+that `ingest/xlsx_parser.py:197–206` allowed a merge or link
+past XFD. In the old order path a single XFE1 reference, a
+range link and a merge ending in XFE passed. Check the last
+column in preflight and retain the original member on refusal.
+
+See [the v19 verification](../progress.md#eg-06-w4951--scope-anchors-and-redirected-links).
+
+### EG-06 · Three worksheet boundaries at e245d59
+
+**CHANGES_REQUESTED** on `8935b72..e245d59`. The reviewer confirmed
+W42–44 **FIXED_AND_VERIFIED**. All 44 title cases passed. Both
+readers blocked all 18 default or conditional conflicts. The table
+matrix allowed two unaffected positions and blocked six. The
+reviewer checked actual first signatures under v15 and v16 inputs,
+signature and upload replay, partial and full replacement, correction,
+six reopened v2 files, seven sparse boundaries and six invalid table
+types. Another 48 selected checks passed. Earlier W1–41 reproductions
+did not reopen. The wider independent probe failed 12 cases and
+passed four controls. The following are confirmed.
+
+**W45 · EG06-V17-01 · P2.** In `ingest/xlsx_native.py:805–843`,
+A1 contributed a column to every row. After a shift to B2:H4,
+a white conditional font in A4 or a default strike confined to A2:A4
+gave a complete preview in `xlsx_parser.py:544–555`. The worker then
+failed VALIDATE with WORKBOOK_POLICY_CHANGED and no decision. A
+plain offset order could be signed. Use only the actual body columns
+and check real B4, both title widths and harmless decoration.
+
+**W46 · EG06-V17-02 · P2.** The same grid omitted K2 in a scope
+merge A2:K2 with fields A:G. The preview and stored check missed
+hidden, dark, conditional and table markers. With the conditional
+font, a real approval succeeded even though B4 and D4 both used
+that range. See also `xlsx_parser.py:354–394`. Check real merged
+members on their own row. Keep their locations and test unrelated
+scope groups, approval after an upgrade and correction.
+
+**W47 · EG06-V17-03 · P2.** The editable reader restores missing
+values on linked cells and counts those rows in
+`xlsx_parser.py:443–464,544–555`. The marker grid used only
+populated cells. An internal link alone at trim C8 with conditional
+white ink produced a complete v1 import, a CURRENT block with
+MISSING value and a successful signature. An explicit dark fill
+blocked preview but passed stored inspection. Independent domain
+issues blocked the v2 logic D5 example. Check the actual linked
+grid without treating the link as content. Test both versions and
+bound the additional work before projection.
+
+**W48 · P3.** In `xlsx_parser.py:374–393` hidden columns could
+mask a second marker on a mapped scope follower. With a hidden B
+and inherited dark paper the reviewer could find B3 and B4 but
+not B2. Report both causes, keeping the anchor and the real header.
+
+No incorrect choice was demonstrated. See the [implementation and
+verification](../progress.md#eg-06-w4548--native-worksheet-boundaries).
+
+### EG-06 · Title extent at 8daaf89
+
+**CHANGES_REQUESTED** on `8935b72..8daaf89`. The independent reviewer
+confirmed W40 and W41 fixed. Sixteen focused and 23 adjacent checks
+passed. Each kind of foreign source registration failed three times
+without changing the prior generation, evidence or approval. Nine
+exports reopened with their original hashes, execution and knowledge
+versions, approvals and scopes. Seven approved files had only
+LEVEL-A.1. Two drafts had no selection and 24 issues each.
+
+**W42 · EG06-V16-01 · P2 · Confirmed.** In
+`ingest/xlsx_native.py:786–819`, title membership arrived after
+the projection of visibility markers. Hidden columns were intersected
+with columns holding data. The preview in
+`ingest/xlsx_parser.py:602–614` inspected all merged positions.
+Fourteen of 44 probes failed. On an A1:K1 title over seven data
+columns, v16 first signed a v15 draft with a hidden K (HTTP 200)
+despite identifying K1 as obscured on a fresh upload. An inherited
+dark background and a conditional strike also passed on new orders.
+No incorrect configuration was demonstrated. Include all original
+title members in both paths and test approval and replay separately.
+
+**W43 · P2 · Confirmed.** In the same grid and
+`ingest/xlsx_native.py:437–496`, unpopulated positions lacked
+the complete style checks. I repeated the reviewer's 18 controls.
+At B1 and K1 in a merge, B2 in a scope band and mapped blank D4,
+Normal strike, dark index zero and conditional white ink passed.
+Their populated counterparts failed. Check actual default and
+conditional colors without substituting a value for a blank.
+
+**W44 · W42-N1 · P3 · Confirmed discrepancy.** The reviewer raised
+a possible exception for unpopulated named table B1:C1. I repeated
+eight combinations. In `ingest/xlsx_native.py:512–532` the affected
+table list covered unused cells. In
+`ingest/xlsx_parser.py:535–536` that list blocked a flat title
+where strict review passed. Apply the existing empty decoration
+exception to tables. Retain merged title, scope and data controls.
+See the [verification record](../progress.md#eg-06-w4244--title-and-blank-cells).
+
+### EG-01 · Rule and function references at a73cd7b
+
+**CHANGES_REQUESTED** on `8daaf89..a73cd7b`. The independent
+reviewer reproduced P01, P02 and UI01 and marked the original
+cases **FIXED_AND_VERIFIED**. Both conflicting driver directions,
+an independent lamp demand, a dormant rule, the retained form,
+keyboard navigation and cross-function conflict spans passed.
+A two-parent test initially assumed all four combinations reached
+the same check. Replaying the actual branches showed a separate
+resource rejection before two distinct dependency failures.
+Each named the right pair of parents. The reviewer reopened three
+versions on one decision and checked previously signed receipts,
+new requests, timeouts and changed bytes. This included real
+Chromium, HTTP and PostgreSQL with isolated synthetic inputs.
+
+**P03 · P2.** `review/branch_history.py:19–29,46–65` combined
+two rejected alternatives and interpreted a shared ID as a rule.
+In `validation/constraints.py:197–213` an exclusion already
+cites F-LAMP. Rename the INK.2 rule in Rules!C2 to F-LAMP.
+The WAX.1 branch cited only the third rule row, but the decision
+and both function pages named both choices together. Check the
+actual source block, rejected parent and original row links.
+
+**P04 · P2.** Both native releases passed import and publication.
+`export/evidence.py:83–87,389–390,465–469` reused a key for
+the function and rule. Standalone generation raised
+DUPLICATE_EVIDENCE. The worker returned EXPORT_REJECTED without
+a file. With the WAX.1 rule inactive, the signed order failed
+export as well. A distinct identifier restored both exports.
+A new publication restriction alone would leave existing orders
+unreadable on export. Preserve both identities, require evidence
+for each actual link, and check current and historical copies.
+
+**P05 · P2, found during verification.** A missing condition
+on a hard rule uses its revision as the resolution target.
+The exporter's generic owner lookup in `export/report.py:165–177`
+treated it as a function or configuration. With the lamp rule
+named F-CALL, the missing socket question appeared on SEND.1
+and STORE.1. WAX.1 assigned it to the tag. LIGHT.1 left it
+unattributed. All three orders remained blocked for approval.
+Verify the rule's source before using its actual effect to link
+the question. Keep ordinary applicability questions separate.
+
+See the [verification record](../progress.md#eg-01-p0305--distinct-rule-references).
+
+### EG-01 · Function evidence scope at a23f44b
+
+**UI01 · P2 · Confirmed.** The browser regression in
+`tests/browser/test_recovery.py:177` exposed a presentation error.
+The shared issue card in `ui/templates/macros.html:16–26` listed
+the tag requirement's logic B4 address on the F-LEVEL page.
+Its API and excerpt showed only trim A6 through D6. A reviewer
+could attribute a demand to an unrelated function. Keep the
+order finding and keyboard link, qualify its scope, and check
+the decision and both functions. See the
+[verification record](../progress.md#eg-01-ui01--scope-of-an-uncovered-requirement).
+
+### EG-01 · Independently required lamp at 0d310e3
+
+**CHANGES_REQUESTED** on `8daaf89..0d310e3`. Q01 passed. The
+original P01 scenario, two rejected choices, a direct hard demand,
+a source conflict and the old queue passed. Five focused tests,
+four Chrome cases and ten additional checks passed, including
+draft and approved copies. Chrome required the local permission
+for an isolated profile. The reviewer corrected assumptions
+about missing interfaces and evidence separators before the run.
+Older writer modules ran against the same isolated schema.
+
+**P02 · P2 · Confirmed.** The independent reviewer reproduced four
+failures. In `review/branch_history.py:16–39` the reader skipped
+every target still required and looked up only literal rule IDs.
+`knowledge/rules.py:288–294,326–333` cites source blocks for an
+empty allowed domain. With F-LAMP independently required and a
+three-node limit, the only rejected choice paired PULSE.1 with
+INK.2. Both pages and all three workbook messages obscured this
+distinction. All eleven evidence links remained. A reverse driver
+case failed too. Without the independent demand the note omitted
+the parent. A 409 on INK.2 and successful WAX.1 replacement showed
+that approval checks still held. Join the saved rule source to the
+guard and rejected choice. Retain current conflicts and verify
+READY copies and incomplete jobs across versions. See the
+[verification record](../progress.md#eg-01-p02--independent-child-demand).
+
+### EG-01 · Branch history at c931f41
+
+**CHANGES_REQUESTED** on `a23f44b..c931f41` for the adjacent P01
+finding. The reviewer independently verified S02, S03 and
+JOINT-O-S02. On both pages keyboard navigation reached logic B4
+and B5 and trim B7 and D7. Eight draft keys resolved. Six of six
+exclusion references were present in standalone checks. The
+connected case, two profiles, multiple owners, inactive rules,
+exceptions and alternate choices passed. A simulated v3 worker
+with the earlier constraint code retained a one-key draft,
+refused a late result and returned the old receipt. The new
+revision reopened with eleven keys. The simulation did not
+exercise a complete old service.
+
+**P01 · P2 · Confirmed.** With a two-node budget the search
+rejected INK.2 before trying WAX.1. It retained a lamp conflict,
+with no selection, active requirement or edge. In
+`ui/templates/answers.html:27–34` the reviewer saw a replacement
+link instead of the valid applicability form. A consistent
+negative returned HTTP 200 and a new generation. A contrary
+answer returned 409. `ui/templates/macros.html:9–34` and
+`export/report.py:177–191,288–293` lacked the branch context.
+The full run chose WAX.1. The issue did not permit approval.
+Keep failed attempts in both the plan and report. Distinguish
+them from active obligations in the action controls, issue cards
+and workbook. Reopen both old and new files. See the
+[verification record](../progress.md#eg-01-p01--rejected-dependencies).
+
+### EG-01 · Diagnostic search before allocation
+
+**Q01 · P2 · Confirmed during development preflight.** In
+`selection/planner.py:481–504` at `c931f41`, fixed-pool search
+could visit the root and add coverage issues after a conflicting
+negative prevented composition allocation. The same row trace
+stopped normally in the application. Approval remained blocked.
+The observation check rejected the extra visit. Require the actual
+allocation result to be clear before exploring any pool. Test both
+source layouts and preserve search for omissions alone.
+The [ledger](../progress.md#eg-01-q01--fixed-pool-allocation)
+records the reproducer. **FIXED_AND_VERIFIED** in the independent
+review at `0d310e3`. Three disputed inputs changed from one visit
+to none. An omitted candidate still allowed one visit. The full
+undisputed pool kept three visits and SEND.1 with PULSE.1.
+All fixed-pool results remained ineligible for approval.
+
+### EG-01 · Further citation checks at a23f44b
+
+The EG-01 reviewer approved the range from `a8ca331` to
+`a23f44b` after 24 checks and 19 synthetic native scenarios.
+The earlier counterexamples including O01 and S01 passed. Two
+additional assertions exposed missing citations. The combined
+review against `452cc2a` also approved this candidate, with one
+overlapping suggestion. The [separate workbook review](#earlier-gate-audit-before-the-m4-freeze)
+still requires corrective work before integration.
+
+| ID | Trigger and impact | Correction and check |
+| --- | --- | --- |
+| S02 including JOINT-O-S02 P3 | `validation/constraints.py:197–223` cited only F-LAMP when a signed exclusion met LIGHT.1. The decision and function issue cards had no source links. The draft carried one key. Approval was correctly denied. | Keep the owner and cite the signed demand evidence, active rule and its proof. Exercise guarded and inactive choices, both review pages and draft index resolution. |
+| S03 P3 | `validation/composition.py:634,649–655` returned UNKNOWN with none of six exclusion references when asked directly to check a joint selection. The application already rejected the allocation with citations. | Attach the exclusion to the joint observation and all related obligations. Test both layouts, the connected trace replay and unaffected allocations. |
+
+The joint reviewer ran 341 checks including 13 Chromium cases.
+The 54 native dispute scenarios across three retrieval policies
+produced 162 observations. There were no false exact matches or
+lost disputed families. A simulated prior reading followed by
+current HTTP, PostgreSQL and export checks retained three readable
+five-sheet workbooks and verified their hashes. Older knowledge
+still requires operator review. Simulated queue versions v8–14
+failed closed. The Calc comparison found 4,493 low-contrast
+positions among 9,930. The marker pass caught all 4,493.
+The reviewer used an endpoint double for retry telemetry and
+reproduced the eight E01 files with the model disabled.
+E01 remained ineligible. The complete example chose LEVEL-A.1.
+
+### EG-01 · Incomplete identity and signed exclusions at 6a28fb2
+
+Independent review of `a8ca331..6a28fb2`, 2026-12-16.
+**CHANGES_REQUESTED**. The reviewer verified N01 and the earlier
+M01–M02 repairs, including repeated spans, bilingual rows, historical
+keyboard navigation, registry changes and receipt replay. Groups of
+nine, five and three checks passed. A separate HTTP test and a
+seven-case native probe confirmed the remaining mixed-identity gap.
+
+| ID and status | Evidence at the reviewed commit | Change and verification |
+| --- | --- | --- |
+| O01 · P2 confirmed | `domain/order_linking.py:450,475–487` left the instance unassigned. The function conflicts survived in `domain/order_demands.py:309–325`. With A4 F-TAG, C4 UNKNOWN and E4 requiring F-LEVEL, `retrieval/evidence.py:58–66,137–149` and `retrieval/candidates.py:623–652,748–773` produced four exact-owner matches for F-LEVEL and no hybrid row. Three policies omitted F-TAG. A blank ID and negative declaration showed the same problem. Approval remained blocked. | Use cited native labels to identify the specific disputed row. Keep the affected catalog families. Test catalog boundaries, unknown values, the three policies, ordinary rows and version recovery. |
+| S01 · P3 suggestion | `validation/composition.py:93–97,173–212` reported an excluded participant with only the request's evidence. The signed exclusion and ABSENT were still accessible on the function page. The approval decision was correct. | Include both sides in the validation issue when exclusion is the actual reason. Test the original trim and logic rows, the reason and continued signature denial. |
+
+See [the correction and cross-version checks](../progress.md#eg-01-o01-and-s01--disputed-retrieval-and-exclusion-evidence).
+Repeat independent review on the combined changes.
+
+### EG-01 · Extended native profiles
+
+Independent review of `a8ca331..8935b72` requested changes. The reviewer
+ran 375 checks, additional bilingual and CLI probes, desktop and narrow
+Chromium and PostgreSQL HTTP trials. Legacy E01/E19 digests matched.
+Removing dedicated signal diagnostics broke 15 of 28 targeted controls.
+Locations below refer to that candidate. All six are confirmed.
+
+| ID | Trigger and demonstrated impact | Correction and check |
+| --- | --- | --- |
+| R1 P1 | `orders/interpreter.py:114–147`, `orders/mica_v2.py:167–174,222–255` allowed reserved properties in descriptions to bypass the native rules. Hardwired plus CAN fields on the same or linked row, zero positions, a 1000 state and placeholder strings passed matching synthetic operands. | Apply typed checks in parsing and replay. Exercise conflicting or partial CAN definitions, typed limits and a valid linked control through independent validation. |
+| R2 P1 | `domain/order_demands.py:156–187` lost fact-only rows naming an unknown function in an otherwise complete order. All three roles signed over HTTP. An explicit positive demand was retained. | Preserve one unresolved row mapping with native evidence and no invented positive demand. Check the queue, failed signature, explicit demand and clean case. |
+| R3 P2 | `orders/mica_v2.py:181–183`, `domain/order_linking.py:78–87` treated supplied false like missing Location and allowed signing. | Check supplied identifiers before linking. Test false, zero, placeholders, genuine absence, distinct locations and denial. |
+| R4 P2 | `orders/native.py:54–64,143–163` and `orders/replay.py:49–99` accepted a generated v1 document ID on v2 via Python. Seven block IDs survived the reinterpretation. | Check the reserved namespace at admission, scope and replay. Test both v1 derivations, valid and opaque IDs. |
+| R5 P2 | `orders/mica_v2.py:124–137`, `domain/order_linking.py:259–270` marked the same endpoint group in reverse order as conflicting. | Canonicalize whole endpoints, keep raw order and test a pin transposition plus an ordered state change. |
+| R6 P1 | `domain/order_demands.py:25–63`, `validation/candidate.py:277–320,361–374` permitted two manual passes to sign opposing outputs under equivalent triggers expressed with double negation. Also reproduced on v1. | Compare conditions in device and output scope independently of manual checks. Test the real signature, complementary controls, input limits and old receipts. |
+
+R2–R5 passed local reproduction and correction tests at `4d4a666`.
+R1 passed the same-operand, mixed layout and linked controls at
+`d483d3e`. For R6 the author reproduced three invalid signatures
+plus one valid complementary case against that build. The new
+whole-order source check passed the four live HTTP cases. The old
+unsigned v1 and v2 drafts each refused a first signature. Both
+existing signed receipts remained readable and replayable. All four
+fresh runs reported the contradiction, superseding any prior current
+approval. The cumulative recheck follows below. Two hardware revisions of
+one endpoint were raised as a risk only. The supplied revision is part
+of the binding identity. No precedence between revisions is inferred.
+
+### EG-01 · Effective evidence on 760642d
+
+Independent review of `a8ca331..760642d` confirmed R1–R6
+FIXED_AND_VERIFIED for their original cases. 397 parser, linker,
+candidate, planner and validator checks and 14 HTTP or browser checks
+passed. Of 25 additional probes, 13 passed and 12 exposed the five
+issues below. The reviewer separately confirmed 2,400 predicate
+comparisons, a live narrow screen and historical receipts across
+two versions. Verdict CHANGES_REQUESTED.
+
+| ID | Confirmed cause and impact | Correction and regression |
+| --- | --- | --- |
+| C01 P1 | `domain/order_demands.py:332–348` recognized only the v1 connection fields. A reviewed alias joined the negative fitment to a live switch, yet CAN, hardwired, a mode in prose and a negative human answer each permitted a real signature. | Use current mode and signal evidence for exclusion and human answers on the resolved device. Require conflict or HTTP 409 and keep evidence on a positive answer. |
+| C02 P2 | `retrieval/evidence.py:249–268` and `validation/candidate.py:47–57` lost the supported binding fields after real compilation. Matching and swapped endpoints both returned UNKNOWN. The earlier in-memory test supplied its own field declaration. | Project the four endpoint fields only for the native Mica group and the corresponding released definition. Test release reload, order invariance, swaps, missing details, other functions and the generic set control. |
+| C03 P1 | `review/clarifications.py:80–107` checked the general type. `domain/order_linking.py:259–297` checked only original signal claims. With matching synthetic knowledge an invalid state of 1000 or a CAN mode without a switch became a signed decision. | Validate proposed and reconstructed values on the linked device. Preserve the original frame ID and endpoint group. Check mode, fields, frame width and sequence including typed bounds. Refuse invalid input without advancing the generation. |
+| C04 P2 | `domain/order_demands.py:25–63` classified two equivalent reset expressions as conflicting when the triggers were identical. An equivalent rewrite of one trigger changed the result. Both Mica versions lost the manual checks. | Use one independent bounded reset comparison for all new ledgers. Test both trigger spellings, bilingual resets, typed differences and actual approval after two separate verifications. |
+| C05 P2 | `validation/source_behavior.py:30–51` accepted a disputed block or assertion as the only basis to exclude simultaneous inputs. The original field conflict still blocked approval. | Remove contested and contradicted evidence from domain support. Check clean, corrected, historical, planned and unrelated observations. |
+
+All five problems reproduced locally. The [repair record](../progress.md#eg-01-c0105--order-policies-and-effective-evidence)
+tracks verification and disposition.
+
+### EG-01 · Device evidence and input generations on 7259c16
+
+The independent reviewer of `a8ca331..7259c16` confirmed R1–R6
+and C01–05 as FIXED_AND_VERIFIED for the reported cases. They ran
+419 parser, linker, planner and validator tests, 44 live HTTP checks
+and two Chromium checks including inspection at two viewport sizes.
+New synthetic inputs produced the following confirmed findings.
+Verdict CHANGES_REQUESTED.
+
+| ID | Trigger, location and observed impact | Correction and regression |
+| --- | --- | --- |
+| D01 P2 | `ui/assets/inputs.js:126–133` wrapped an integer count in a quantity with unit `1`. The control in `ui/templates/answers.html:16` produced HTTP 409 at `orders/mica_v2.py:190–193`. Posting the integer 2 directly succeeded. | Send a JSON integer for a dimensionless exact count. Test invalid answers, a valid browser correction and actual approval in `test_position_review.py`. |
+| D02 P2 | `api/intake.py:251–262` used an optional working draft to infer an older generation's link policy. Before its first run, an unmarked v1 order with repeated resets or a connection mode retained roles in an HTTP 201 partial replacement. | Recheck the original retained generation outside the write transaction. Test replacement of the trigger itself, reviewed inputs, stale drafts, normal additions and whole replacements in `test_link_policy_intake.py`. |
+| D03 P1 | `validation/candidate.py:355–391` used one front device citation to restrict both devices, unlike the source comparison in `validation/source_behavior.py:74–87`. The rear light should turn on with A alone. The candidate implemented B alone. Inferring A implies B removed the one failing combination. A live signature persisted. | Require support for every cited reference on the resolved device. Test both block and assertion citations, the complete four rows, a shared function slot and the real approval boundary. |
+| D04 P1 | `orders/replay.py:147–177` and `validation/candidate.py:370–391` treated a superseded latching claim as support for a restriction after review corrected it to momentary. This enabled approval of the same incomplete behavior on a single device. | Exclude contradicted values and their blocks. Preserve an unchanged confirmation. `test_domain_evidence.py` covers D03 and D04, including a forged selection, bounded citations and version checks. |
+
+The [repair and history checks](../progress.md#eg-01-d0104--device-evidence-and-input-generations)
+record the integrating author's verification. The new version requires a
+fresh review of the feature.
+
+### EG-01 · Scope and corrected statements on ab862de
+
+A fresh reviewer of `a8ca331..ab862de` reproduced closure of R1–R6,
+C01–05 and D01–04. They ran 31 citation checks, 508 related cases,
+42 HTTP and browser cases, 17 upgrade cases and three retained receipts.
+They compared 3,500 pairs of conditions and exercised 256 checks at the
+4,096-input bound. Their 32 further synthetic probes included 14 HTTP
+cases. Twelve probes failed, six through HTTP. Verdict CHANGES_REQUESTED.
+
+| ID | Trigger, location and observed impact | Correction and regression |
+| --- | --- | --- |
+| E01 P1 | `orders/interpreter.py:90–99,111–125,159` applied description scope only on v2 sheets. A v1 Tide step followed by an indented `SET ignore_asleep = TRUE` supplied an unconditional field. The pure v1 and mixed orders could both be signed. | Retain the clause and block an ambiguous continuation on all Mica descriptions. Replay the actual spans and original blockers. Cover newline forms, flat statements, signatures and old generations in `test_description_scope.py`. |
+| E02 P2 | `domain/order_linking.py:260–298,379–382` reintroduced a retired `SET connection_mode = CAN` after a confirmed hardwired correction on the same device. Saving worked but a stale conflict still blocked signing. | Check confirmed values by covered assertion and require independent native CAN evidence. Test both same-row and linked descriptions, corrections, native fields and another switch in `test_effective_signal_review.py`. |
+| E03 P2 | `domain/behavior_evidence.py:42–57` lost a separate mechanism statement when a reviewer corrected a binding in the same cell. A valid cited domain on the child decision remained unverified. | Disallow the cell, its primary claim and the corrected clause as support. Keep separate undisputed projections with their own spans. Exercise both validator paths and actual signatures in `test_domain_evidence.py`. |
+| E04 P1 | `orders/mica.py:276–278` and `orders/mica_v2.py:180–184` let a current v1 connection labelled `UNKNOWN` match a literal configuration binding and pass approval even with extended inputs. | Reserve unknown markers on scalar Mica claims, controlled assignments and confirmed edits. Exercise real named products, blanks and a matching literal in `test_binding_placeholders.py`. |
+
+The [correction and upgrade evidence](../progress.md#eg-01-e0104--scope-and-corrected-statements)
+records the author checks. A fresh full review is required.
+
+### EG-01 · Current facts and corrected frames on 6ecc33b
+
+The independent review of `a8ca331..6ecc33b` confirmed the original
+R1–6, C01–05, D01–04 and E01–04 controls. It passed 600 related
+tests and 129 service and browser cases. Its own business examples
+failed 11 of 18 checks. Its cross-version trials failed two of four.
+Five inappropriate approvals persisted in isolated test databases.
+Verdict CHANGES_REQUESTED.
+
+| ID | Trigger, location and observed impact | Correction and regression |
+| --- | --- | --- |
+| F01 P1 | `domain/order_demands.py:157–193` left a label-only F-WATER device with current facts outside the reviewed catalog. A v1 order and a mixed order could both be signed. | Anchor one residual to each unassigned current fact row. Cover known and unknown labels, blanks, repeated rows and a property with a label's name. Do not use historical or planned connections. See `test_unassigned_rows.py`. |
+| F02 P2 | `orders/mica_v2.py:383–394` and `orders/replay.py:103–113` retained an invalid-width finding after the user confirmed EXTENDED for 0x800. A valid correction could not be signed. | Recalculate the specific native finding with the confirmed frame and original ID. Test multiple devices and separate conflicts, incomplete references, replay and actual signatures in `test_frame_review.py`. |
+| F03 P1 | `orders/mica_v2.py:186–205` and `validation/candidate.py:286–305` accepted UNKNOWN as an output, condition or reset value. A manual PASS allowed all three signatures. | Reserve unresolved markers inside supported statements and structured values. Preserve their clauses, keep them out of the accepted behavior and test the DARK control through approval in `test_action_placeholders.py`. |
+| F04 P2 | `api/intake.py:251–267` and `workflow/stages.py:71–83` failed to detect a retired policy when only a human answer supplied UNKNOWN. Partial replacement returned 422 and a full resubmission returned 409. | Check the recorded review before interpreting the replacement. Keep the old receipts, require all originals and allow the next generation exactly once. Exercise approved, draft, ordinary and previously unbound imports in `test_retired_review.py`. |
+
+See the [author's checks](../progress.md#eg-01-f0104--current-facts-and-corrected-frames).
+Review the complete feature again before integration.
+
+### EG-01 · Scoped claims and corrections on 3c92b41
+
+The independent `a8ca331..3c92b41` review reproduced four defects
+through the real service and one in predicate comparison. These are synthetic orders and isolated
+database records. Verdict CHANGES_REQUESTED.
+
+| ID | Trigger, location and impact | Correction and regression |
+| --- | --- | --- |
+| G01 P1 | `domain/order_sources.py:166–171` and `order_demands.py:358–377` omitted v1 network, format, signal and decoding declarations unless another trigger selected the newer policy. A signed exclusion and an untrue manual negative both reached signatures. Indenting the text changed the result. | Use current signal statements with or without a message ID, and test signed and manual negatives in `test_scoped_claims.py`. |
+| G02 P1 | `domain/order_demands.py:162–164,235–257` used an explicit F-LEVEL demand on an excluded F-TAG row without its latching requirement. The service signed LEVEL-A.1 despite the incompatible association, with and without a v2 document. | Identify contradictions from the original label and assertion, then preserve the evidence for each owner. Check English and Chinese declarations, exclusions and a mixed-layout order. |
+| G03 P2 | `orders/mica_v2.py:330–347` rejected a valid frame correction for 0x800 while another signal field was disputed. Correcting the other field first also returned 409. | Verify the message and corrected frame. Keep unrelated native disputes open. `test_signal_edits.py` checks both orders of HTTP answers, signatures and negative controls. |
+| G04 P2 | `orders/mica_v2.py:382–392,431–436` retained a missing-field issue after the service recorded a valid hardwired or mechanism answer. The new decision could never be signed. | Resolve the issue by original cell and answer. Check both switches and current connections, another missing field, legacy replay and service approval in `test_missing_fields_review.py`. |
+| G05 P3 | `domain/condition_overlap.py:108–111` and `validation/source_behavior.py:52` reported UNVERIFIED_BEHAVIOR for two differently written reset conditions that were both false on every Boolean input. | Compare the two explicit reset truth sets for equality. Keep non-overlapping triggers disjoint, and keep unsupported comparisons open. Exercise true differences, Boolean versus numeric zero and contrary actions in `test_source_behavior.py`. |
+
+See [the verification record](../progress.md#eg-01-g0105--scoped-claims-and-corrections).
+Require a new cumulative review before integration.
+
+### EG-01 · Terminal evidence and scalar answers on 8605f25
+
+Independent review of `a8ca331..8605f25` verified G01–05 and
+requested four changes. Locations refer to the reviewed tree.
+
+| ID | Trigger, location and impact | Correction and regression |
+| --- | --- | --- |
+| H01 P1 | `domain/order_demands.py:379–398` and `order_sources.py:160–178` omitted structured v1 bindings and partial terminal properties. Signed and manual exclusions of a connected F-TAG reached an approved workbook. | Include current endpoint facts in the applicability check on v6. Exercise both negative paths through the service in `test_scoped_claims.py`. |
+| H02 P2 | `domain/order_linking.py:311–350` raised two conflicts for BLUE and SAND on the same CAN device. One had no usable answer. | Share a correction when every known native cell has an exact projection. Check network, signal, frame, decoding, mechanism and connection in `test_native_scalar_review.py`. |
+| H03 P2 | `review/clarifications.py:44–57` and `orders/mica_v2.py:278–315` kept a blank mechanism or connection open even after the user confirmed the value found in prose. | Keep the blank assertion in the answer's scope and require confirmation. Test the before and after decisions, replay and approval. |
+| H04 P2 | `domain/order_demands.py:41–74` treated identical unreachable triggers as overlapping when actions disagreed. Equivalent spelling gave a different result. | Check that a common trigger can fire and defer cited domains to validation. Test both spellings, reachable predicates and the service response in `test_source_behavior.py` and `test_source_behavior_http.py`. |
+
+See [the verification record](../progress.md#eg-01-h0104--terminal-evidence-and-scalar-answers).
+Repeat cumulative feature review before integration.
+
+### EG-01 · Negative claims and native blank fields on 3c3d6cc
+
+Independent review of `a8ca331..3c3d6cc` reproduced a signed conflict
+and requested changes. The 1,400 predicate combinations agreed.
+
+| ID | Trigger, location and impact | Correction and regression |
+| --- | --- | --- |
+| I01 P1 | `domain/order_demands.py:136–154`, `validation/constraints.py:148–205` and `validation/composition.py:92` allowed a negative claim to disappear when a rule or composition required the function. The service signed and reopened SEND.1 with PULSE.1 despite a current lamp absence in logic!E5. | Keep evidence through activation and trace checking. Exercise an incomplete schedule, a guarded dependency, hard demand, forced selection and the HTTP decision in `test_negative_activation.py`. |
+| I02 P2 | `domain/order_demands.py:398–415` and `domain/reviews.py:135–145` retained a negative F-TAG and connector J7 without a source conflict. Neither answer could resolve it. | Check current wiring for a function-level absence, expose both sources and link to correction in `test_negative_activation_ui.py`. |
+| I03 P2 | `orders/mica_v2.py:100–104,471–481` and `domain/order_linking.py:326–351` allowed a successful correction with the space-only field still unresolved. | Treat only those native v2 slots as missing for the correction. Retain original whitespace and test with and without corroborating prose in `test_native_scalar_review.py` and `test_missing_fields_review.py`. |
+| I04 P2 | Review risk at `domain/order_sources.py:41–44` confirmed locally. A signed lamp exclusion could coexist with a current lamp input. | Count the registered lamp input, keep unrelated metadata separate and cover both supply and CALL-EDGE in `test_negative_activation.py`. |
+| I05 P2 | Author follow-up during integration. In `retrieval/candidates.py:748`, a Route tag row declaring F-LEVEL lost the reviewed device family. The planner reported a missing context in addition to the two real source disputes. | Preserve the actual catalog instance for preparation without attributing the mixed row's ranking to either party. Exercise all three policies with both declaration directions in `test_scoped_claims.py`. |
+
+See [the verification record](../progress.md#eg-01-i0104--negative-claims-and-native-blank-fields).
+Repeat cumulative feature review before integration.
+
+### EG-01 · Native ownership and exports on e0ace95
+
+An independent review of `a8ca331..e0ace95` requested changes.
+I02–04 held. I01 and I05 had further counterexamples. The reviewer
+ran 136 existing checks and five further HTTP and PostgreSQL checks,
+then observed four failures in eight independent probes and one
+failure in two scope checks. The reviewer did not run the full suite,
+browser or load tests, a live model or the evaluation splits.
+
+| ID | Reproduced trigger and impact | Correction and regression |
+| --- | --- | --- |
+| J01 P2 | `orders/mica_v2.py:503–514` and `domain/order_demands.py:302–316`. A native F-TAG row declaring F-LEVEL exposed only a row-level dispute. A false clarification returned 200 and excluded F-TAG. The order remained blocked. | Require a source correction on both sides of the dispute. Check the attempted exclusion, generation and current decision. |
+| J02 P1 | `export/report.py:103–112,359–360`. A missing or unassigned label next to a valid F-LEVEL declaration added a null owner. Sorting it with F-LEVEL failed even after approval. The worker returned EXPORT_ERROR. | Skip unassigned instance owners, retain the declaration and reopen draft and approved downloads in `test_declared_export.py`. |
+| J03 P2 | `retrieval/evidence.py:189–229,302–314` and `api/views.py:192`. The F-TAG detail omitted the opposing declaration in B4 or E4, including on v1. | Show the counterevidence with its original locator. Keep the declaration with its actual owner. |
+| J04 P2 | `retrieval/candidates.py:623,639–653,694–696`. Intersecting with the catalog made a mixed F-WATER and F-LEVEL row look exact in four hits. F-TAG with F-WATER produced three. | Check uniqueness before filtering and cover every ranking policy. |
+| J05 P1 | `domain/order_sources.py:193–229` and `domain/order_demands.py:175–193`. A derived LAMP value masked a row labelled F-LAMP. A separate current absence disappeared during activation. The reviewer signed SEND.1 with PULSE.1 and a verified composition. | Recover the original label independently of derived attributes. Exercise activation, a real compiled knowledge release and approvals. |
+
+The author verified J02 in `09c728c`. The remaining four have
+passed local checks including `test_extended_demands.py`,
+`test_native_owner_authority.py` and `test_negative_activation.py`.
+An author regression (J06 P2) showed that the v8 candidate treated
+UNKNOWN as a different explicit function in `domain/order_linking.py`.
+Ignore an unknown token as an owner, preserve the incomplete identity
+and test all original positive controls plus both casings in
+`test_native_profiles.py`.
+See [the upgrade record](../progress.md#eg-01-j01-and-j0305--original-row-ownership).
+Repeat independent cumulative review before integration.
+
+### EG-01 · Original claims and upgrade checks on 7de6d37
+
+The independent application review closed J01–06. It passed 51
+targeted cases, then used a separate ten-case matrix, live HTTP
+requests, database retries and v7 upgrades. A second reviewer
+checked the joint candidate. Both requested changes. The two
+reviews used K03 for different cases, identified below by review.
+
+| ID | Evidence and effect at the reviewed revision | Correction and regression |
+| --- | --- | --- |
+| K01 P2 | `domain/reviews.py:138` allowed a negative F-TAG answer, then rejected a missing Mechanism correction with HTTP 409. Reversing the order allowed approval. | Replay a matching prior negative answer after a signed exclusion becomes sufficient. Test mechanism, connection, connection mode and frame format with both kinds of evidence. |
+| K02 P1, both reviews | `domain/order_linking.py:103–111` preferred a dedicated ID to a valid native label. F-TAG or F-WATER beside F-LEVEL could yield an approved LEVEL-A.1 order. The reviewer fetched the READY export as a viewer and reopened the original A4. | Compare all claims before filtering. Test conflicts with and without a declaration, unknown owners, ranking, both assessment packets and a refused signature in `test_function_labels.py`. |
+| EG-01 K03 P2 | `workflow/stages.py:78–85` applied a prior answer under a changed interpretation. A valid catalog rebind returned 422 INVALID_DOCUMENT instead of the reader conflict. | Check the recorded policy first. Verify a 409, no new generation, a complete refresh and the original command receipts. |
+| Joint K03 P1 | `api/intake.py:242–258` skipped the alias comparison on marked inputs. A partial pins update could mix a retained interpretation with a changed alias and then permit approval. | Require replay for all partial updates. Exercise both link contexts with a changed owner and changed reviewer. |
+| Joint K03-R P2 | `api/intake.py:260–267` rejected an explicit complete refresh as unchanged after an alias change. Partial upload and rerun also failed. | Recompare the prior ledger on explicit refresh. Test same bytes, rename without drift, a prior approval and the browser recovery path. |
+
+See [the replay checks](../progress.md#eg-01-k01k03-r--original-claims-and-upgrades).
+Repeat independent review after the corrections.
+
+### EG-06 · Preamble and alternate identity at a23f44b
+
+**CHANGES_REQUESTED** on `8935b72..a23f44b`. The independent
+reviewer passed 56 palette and identity checks, 106 historical
+controls and five Chromium checks. Three actual versions
+(`0ac772e`, `6a28fb2`, `a23f44b`) shared a private PostgreSQL
+schema. Both changes of visibility, complete replacement,
+partial rejection, cross-order reuse and old approvals worked.
+Two approved exports reopened with LEVEL-A.1. The blocked draft
+had 16 issues. The older knowledge release persisted and the
+current compiler refused the marked Rules O2. A clean example
+matched all three reference files. In a 512-cell Calc check, all
+96 low-contrast cells were marked, with 80 conservative warnings.
+
+| ID | Trigger and impact | Correction and check |
+| --- | --- | --- |
+| W40 (EG06-V15-01) P2 | `ingest/xlsx_native.py:683–692,792–811` and `ingest/xlsx_parser.py:602–614` disagreed over a black fill and indexed white ink on an unoccupied B1. A complete preview led to WORKBOOK_POLICY_CHANGED in VALIDATE. Direct white passed. Both Calc page images had SHA-256 `4244f8ac179b42b5180ca5f7ef175dc6c6b373b85986026a0422d8310d26bdb0`. | Use the native title positions for both checks. Cover five kinds of decoration, the actual title, merges, data, hyperlinks, a mapped blank and a fresh run with approval. |
+| W41 (EG06-V15-02) P2 | `api/intake.py:177–186,284–312` and `persistence/history.py:43–66,182–205` did not compare the reparsed IDs at intake. The probe deliberately gave a published document the future ID of logic D4. Reimport returned 201, retired the current signature and failed during VALIDATE. Retry returned UNCHANGED_INPUT. | Reject conflicts on the final block and assertion IDs before changing generation. Test both, replay the old signature and repeat the two-version HTTP and database probe. The example used a chosen identifier, without a natural hash collision. |
+
+### EG-06 · Indexed colors and source identity at 1ba5322
+
+Independent review of `8935b72..1ba5322`, 2026-12-16.
+**CHANGES_REQUESTED**. The reviewer passed 135 selected cases,
+43 adjacent cases, five lifecycle cases, two browser cases and 12
+original-file replays. The 97 prior originals agreed byte for byte.
+A clean anchor compilation matched all three published example
+files. Local rendering also checked 1,308 positions and the
+previous Normal and conditional style fixes.
+
+| ID and status | Evidence at the reviewed commit | Required change and verification |
+| --- | --- | --- |
+| W38 · EG06-V14-01 · P1 confirmed | `ingest/xlsx_styles.py:64,82–93,631–643` discarded the high byte. The independent 726-position sample missed 120 same-color positions. Three hidden orders passed signing, two knowledge bundles could be published and two selection roles were admitted. A reopened approved export had no issues. | Check palette fallback as well as saved contrast, including overlays. Compare direct RGB, unused entries and readable cases. Reopen clean exports and deny new signatures for obscured evidence. |
+| W39 · EG06-V14-02 · P2 confirmed | `orders/mica.py:28–32`, `domain/invariants.py:54–64`, `persistence/history.py:56–92` and `ingest/xlsx_parser.py:647–652` reused an ID for a changed interpretation. In a shared schema, v13 to v14 replacement and a second order both failed at VALIDATE with `IDENTITY_CONFLICT`. A previously signed obscured file also failed to produce a blocked draft. | Prove the older interpretation before assigning a new document ID. Preserve all immutable registrations. Test both directions, the same bytes across orders, concurrent retries and unexplained conflicts. |
+| EG06-V14-N1 · P3 risk | `api/review.py:215–219` and `workflow/stages.py:269–279` rechecked order originals. An existing release with obscured Rules!O2 still bound to a new order. New publication and reading the import contents both returned 409. The reviewer confirmed the dependency in the export, without establishing a wrong choice. | Keep historical publication authority. Explain the operator check in both association forms and in the API guide. Recheck older releases before use. |
+
+Local repairs and reproducers are in the [progress log](../progress.md#eg-06-w3839--palette-and-document-identity).
+Repeat independent review before integration.
+
+### EG-06 · Default format and the first cell style at 0ac772e
+
+Independent review of `8935b72..0ac772e`, 2026-12-16.
+**CHANGES_REQUESTED**. All 82 selected package, named style,
+dimension and inheritance checks passed. The reviewer also ran
+17 prior original-file and control cases through the application.
+All 1,434 fully obscured coordinates in the old 3,616-cell matrix
+were marked. In a second 315-coordinate matrix, all 38 obscured
+values were marked. Reopened the approved control and checked all
+five sheets. This establishes the local fixes for EG06-V12-01–03.
+
+Five further probe groups (9, 4, 4, 8 and 4 checks) reproduced
+the cases below. Those probes asserted the failures of the
+previous behavior. All files were synthetic. The reviewer used
+Calc PDF output, the original XLSX bytes and an isolated HTTP
+and PostgreSQL application.
+
+| ID | Trigger, location and impact | Correction and regression |
+| --- | --- | --- |
+| EG06-V13-01 P1 | `ingest/xlsx_native.py:241–259,278–281` skipped ordinary rules without a differential format. Built-in Normal could hide a position, count, rule confirmation or zero, or display 2 as 21. Three orders received signatures. The downloaded approval included LEVEL-A.1. Both external choices were accepted. Hidden knowledge was released. | Check each rule with the default ink, fill, strike and number format. Keep explicit contrasting and graphic formats as controls. Check multiple rules and the original background in `test_conditional_ink.py`. |
+| EG06-V13-02 P1 | `ingest/xlsx_native.py:375–409` and `ingest/xlsx_styles.py:672–676,707–721` missed the built-in style when neither the cell nor an active dimension specified one. Three signatures, two releases and both external selection imports succeeded on changed or obscured display values. | Follow built-in zero to the actual named base. Keep explicit zero and active row and column controls. Exercise a rename, changes to 0 and 2, added text, strike, ink and fill in `test_normal_style.py`. |
+| EG06-V13-03 P2 | `ingest/xlsx_native.py:656–657` and `knowledge/authoring.py:211–212` assumed that a missing cell reference always used zero. An unused dark style blocked readable row or column overrides. Two releases returned 409, two submissions returned 422 and a current order became incomplete. | Check the active readings at the occupied position. Preserve independent dimension and reference checks. Exercise readable row and column overrides in `test_normal_style.py`. |
+
+The [repair checks](../progress.md#eg-06-w3537--built-in-defaults)
+cover blocked and readable cases, existing receipts, unfinished
+work and corrected originals. Require independent review of the
+combined changes before local integration.
+
+### EG-06 · Row defaults and named styles at 9e9297b
+
+The independent review of `8935b72..9e9297b` checked 121 focused
+and 72 adjacent cases, two Chromium cases and five lifecycle cases.
+It requested changes after 27 additional HTTP probes. All workbooks
+were synthetic and the rendered bytes matched the uploaded originals.
+
+| Confirmed ID | Evidence and impact | Required correction and verification |
+| --- | --- | --- |
+| EG06-V12-01 P1 | `xlsx_native.py:350–366,674–677,728–735` chose the wrong paper for a partly specified or inactive row. Three hidden logic locations received signatures. One downloaded approved workbook contained LEVEL-A.1. Three hidden review states were released and two hidden C2 selections were accepted. | Resolve the row flag and index separately. Check the actual defaults under the overlays. Exercise incomplete rows, overrides, old approvals and replacement. |
+| EG06-V12-02 P2 | `knowledge/authoring.py:97–109,179–187` stopped at unused defaults. Two sheets displayed the full Rules row or column but release returned 409. | Defer contrast and number display checks until resolving the actual field. Test explicit zero and absent overrides. Keep independent checks on hidden or invalid dimensions. |
+| EG06-V12-03 P1 | `xlsx_styles.py:119–145,263–284,663–692` and `xlsx_native.py:188–197` missed how a named base, its omitted fields and a clear fill can interact. Four hidden D4 cells received signatures. An ordinary named style hid a location, a count of two and a rule confirmation. Both signatures and the release succeeded. | Resolve the base binding and transparent fill per reading. Check saved and inherited indexes, the two selection sources, numeric zero and two, the rendered matrix and explicit white overrides. |
+
+See [the repair evidence](../progress.md#eg-06-w34--row-defaults-and-named-styles).
+Repeat the independent review on the combined changes.
+
+### EG-06 · Style inheritance at 234bf45
+
+The independent review of `8935b72..234bf45` passed the earlier
+color and browser controls but requested changes. Of 14 additional
+probes, several demonstrated an unsafe result on synthetic inputs.
+
+| Confirmed ID | Evidence and impact | Required correction and verification |
+| --- | --- | --- |
+| EG06-V11-01 (W31) P1 | `xlsx_styles.py:261–274,637–663` used only inherited indexes. `xlsx_native.py:346–374,381–418` could then inspect the wrong background. Three signed orders hid logic!D4. Two hidden rule statuses and a changed attribute number were releasable. Submissions and historical choices were also accepted. | Verify each entire reading, including implicit zero and explicit values with disabled flags. Check overlays, format identity and row or column defaults. Exercise real signing, release and old receipts with a readable control. |
+
+See [the local corrections and upgrade checks](../progress.md#eg-06-w31--saved-and-inherited-styles).
+Repeat independent review on the integrated fix.
+
+### EG-06 · Conflicting saved colors at 7de6d37
+
+The independent joint review requested changes. It used real
+PostgreSQL requests and reopened the generated synthetic workbooks
+in LibreOffice Calc. The earlier display checks missed repeated
+fields within a single style.
+
+| ID | Evidence and effect | Correction and regression |
+| --- | --- | --- |
+| W30 P1 | `ingest/xlsx_styles.py:84–101,522,557` used the first color in a font or fill. A later competing declaration rendered text indistinguishable from the background. Both variants permitted a signature on the logic sheet and a release using Rules!O2. | Inspect all declarations before scalar normalization. Reject ambiguous sources and indexes. Recheck native orders, authoring tables, submitted and historical selections, rich runs and conditional colors. Include inactive static fields and readable controls. |
+
+See [the tests and v10 migration](../progress.md#eg-06-w30--saved-color-sources).
+Repeat independent and joint review on the final candidate.
+
+### EG-06 · Literal titles and conditional backgrounds on 7bc2090
+
+The independent `8935b72..7bc2090` review requested changes.
+The first three findings all reached a persisted approval or knowledge
+release with the reviewed application. Locations refer to `src/busconfig`.
+
+| ID | Trigger and evidence | Correction and verification |
+| --- | --- | --- |
+| W23 P1 | `ingest/xlsx_native.py:117–165,256–275,441–454` retained escaped identifiers and blanks. Calc showed UNKNOWN in logic D4, mica in Rules D2 and a blank in P2. The service signed both order encodings and released both rules. | Reject ambiguous text at the native field. Exercise inline, shared, cached, split runs and unused strings in `test_native_strings.py`. Compare literal and escaped location controls through the API. |
+| W24 P1 | `orders/native.py:147–165`, `ingest/xlsx_parser.py:437–462` used link text as a missing A1 revision. The synthetic order could be signed without a title. | Compare the original literal to the declared revision before the editable view. Test absent and empty titles, merged followers, link collisions, clipping, legitimate titles, ordinary blanks and service replay. |
+| W25 P1 | `ingest/xlsx_styles.py:72–86,478–486` allowed white foreground and black background on a top-ranked cell. The rendered sheet hid positions 2 and delay 0, yet the service approved the order and released the knowledge. | Validate every saved differential fill alternative with all applicable ink. Check reversed colors, visible controls, partial rich text, physical counts and zero delays in `test_conditional_fill.py` and `test_native_order_policy.py`. |
+| W26 P3 | `api/knowledge_issues.py:56–83` returned generic guidance for a correctly blocked hidden zero. | Name the sheet setting and the native cell. Verify the remedy on desktop and narrow layouts in `test_knowledge_diagnostics.py`. |
+
+See [the workbook verification record](../progress.md#eg-06-w2326--verify-original-text-and-conditional-colors).
+Require a fresh full reader review before integration.
+
+### EG-06 · Native table and link visibility on 757c75e
+
+The independent `8935b72..757c75e` review requested two changes.
+Both reached real signing or knowledge publication on the reviewed
+version. The reviewer used synthetic workbooks and a local viewer.
+
+| ID | Observed condition and impact | Correction and regression |
+| --- | --- | --- |
+| W27 P1 | `ingest/xlsx_native.py:336–364,577–579` and `knowledge/authoring.py:72–74` missed a dark table behind F3 and F4 on switches, and G1 and G6 in ConfigAttributes. A conditional count and a zero delay disappeared from view. | Bind and validate native table parts and mark affected regions. Keep cell locations and raw values, reject a strict read, and show a remedy at the exact knowledge table. Check unstyled and unrelated ranges in `test_native_tables.py`. |
+| W28 P1 | `ingest/xlsx_native.py:450–474,620–644` and `ingest/xlsx_styles.py:37–46,443–447` treated white text on navy as legible. A hyperlink replaced its color, hiding roof in logic D4 and CONFIRMED in Rules O2. | Check theme ink for both link states and the observed navy, including conditional overlays, redirected anchors and ranges. Exercise the service and preserved originals in `test_native_link_colors.py`. |
+
+See [the author checks](../progress.md#eg-06-w2728--native-tables-and-link-colors).
+Review the full change again before integration.
+
+### EG-06 · Conditional text over an inherited fill on 9b6f53b
+
+Independent review of `8935b72..9b6f53b` requested changes. The
+reviewer compared native cells with an isolated Calc rendering.
+The suspected rich suffix issue did not reproduce under magnification.
+
+| ID | Trigger, location and impact | Correction and regression |
+| --- | --- | --- |
+| W29 P1 | `ingest/xlsx_styles.py:84–119,455–459,508–519` treated a conditional solid without saved colors or a bare foreground without a pattern as a definite fill. A white conditional font left logic!D4 unreadable while its roof value could still be signed. Counts, rule status, zero attributes and both selection scopes could pass too. | Check the original background for each affected cell. Keep explicit fill and ordinary static controls. Exercise parsing, strict readback, approval, release, the diagnostic interface and v9 migration. See `test_conditional_ink.py` and the [upgrade checks](../progress.md#eg-06-w29--conditional-text-on-the-original-background). |
+
+Require independent cumulative re-review before integration.
+
+### EG-06 · Package v10 at 2421d70
+
+2026-12-16. The independent reviewer approved `8935b72..2421d70`,
+including W01–29. No P0–P2 was reported. The review ran four groups
+(61, 93, 2 and 1 checks). An additional 21 Calc conditions and two
+160-row samples with 800 blocks each distinguished visible cells
+(zero issues) from obscured cells (160). The HTTP and PostgreSQL
+probe retained switches!F4 = 2 and blocked approval. The reviewer
+reopened the draft and corrected approved downloads, checked all
+five sheets, Chinese text, locations and hashes, and inspected
+rendered pages. A hidden knowledge delay of zero at G6 blocked
+publication. The corrected copy published once and reopened with
+three matching inputs. The review included Chromium and Calc,
+with no full CI, desktop Excel, live model or two-version deployment.
+See the author's separate [two-version checks](../progress.md#eg-06-w29--conditional-text-on-the-original-background).
+
+| ID | Evidence and impact | Disposition and regression |
+| --- | --- | --- |
+| V10-N1 P3 | `api/intake.py:255–265` and `workflow/stages.py:90–92` intentionally reject a partial upload when the original ledger cannot be reproduced. `docs/api.md:529` and `ui/assets/app.js:35` did not explain how to replace the full set after the HTTP 409. | Retain the rejection. Explain the complete upload, inspection and rerun. Exercise the failure, same-form recovery and immutable old receipt in `test_workbook_policy_ui.py`. |
+
+### EG-06 · Visibility, worksheet inventory and native formulas
+
+Independent inspection of `8935b72..02c58ab` found new defects before
+interruption. No approval was recorded. Recovered the reviewer's 26
+synthetic probes from the original test inputs. The integrating author
+reproduced 16 failures and ten controls on the unchanged parser. In
+the five negative HTTP trials below the preview was complete, the
+run succeeded and the signature returned 200 with a committed approval.
+
+| ID | Confirmed trigger and effect | Required correction and regression |
+| --- | --- | --- |
+| W1 P1 | `ingest/xlsx_native.py:135–161,359–365` accepted `;;;`, a literal replacement for the text or repeated strike flags ending in false. | Inspect the original number format, cell and base styles and every strike declaration. Keep a blocked draft, reject first signatures and retain existing receipts. |
+| W2 P1 | `ingest/xlsx_native.py:183–216` read only the first Office 2010 conditional range. A later range covered the signed statement. | Include all target lists and both native differential style forms. Exercise the exact target and an unused range. |
+| W3 P1 | `ingest/xlsx_parser.py:125–128` dropped a declared worksheet whose target part was missing, including a synthetic restriction. | Check declarations, relationship IDs, types, unique targets and presence before projection. Reject ambiguous uploads without advancing the generation. |
+| W4 P2 | `ingest/xlsx_parser.py:165–192,426–451` accepted overwritten and unbound shared formulas, intersecting arrays and misplaced anchors. One malformed master raised a raw tokenizer error. The library accepted a date prefix with trailing text. | Validate formula membership, ownership and complete date forms on original bytes. Keep valid caches distinct. Reject unreadable sources with a typed error. |
+| W5 P2 | `ingest/xlsx_parser.py:179` discarded the union of sparse hyperlink bounds. The dense grid exceeded a 100-cell budget unnoticed. | Charge the full rectangle. Test both grid modes at and beyond the inclusive limit. |
+| W6 P2 | Follow-up on the proposed W1 fix accepted optional numeric zero sections and worksheet views that suppress zero. The W3 fix accepted competing sheet lists and duplicate main workbook declarations. | Require a visible zero position or flag the style. Preserve Boolean false and text zero. Inspect the raw inventory before the library picks a declaration. |
+
+W1–6 locally verified on the patch following `760642d`. The recorded
+HTTP controls, parser and knowledge checks, UI diagnostics and
+upgrades from both former policies are in the [verification record](../progress.md#eg-06-w16--integrated-regression-on-760642d-plus-the-candidate).
+Independent cumulative review pending.
+
+### EG-06 · Workbook identity, authoring and display on dcc92d9
+
+The independent follow-up repeated 115 focused tests and the original
+26 probes, including real uploads. It ended before an approval.
+The part and authoring observations led to the reproductions below.
+The integrating author repeated the web cases and checked the rendered
+synthetic samples. These are correctness checks on the local reader.
+
+| ID | Confirmed on dcc92d9 | Correction and evidence |
+| --- | --- | --- |
+| W7 P1 | `ingest/xlsx_parser.py:70–90,134–177` let the workbook relationship select a different sheet, style or shared string table than the reader. An order showing DIAL-B could sign as DIAL-A. A mistaken chart role also returned 500. | Reconcile native parts for orders and knowledge before interpretation. Preserve normal charts and consistent string relocation. `test_xlsx_parts.py` and live 422/409 checks. |
+| W8 P1 | `knowledge/authoring.py:63–101` read subordinate values beneath merges, including a rule action or review mark hidden in the authoring view. Publication returned 201. | Flag the original merged range and every active row it covers. Preserve unaffected rows. Test both attribute tables, rules, an unused decoration, publication and the mobile view. |
+| W9 P1 | `knowledge/authoring.py:162–174` accepted trailing text on an effective date. `ingest/xlsx_parser.py:197–230` concatenated rows from different grids. The authoring path also lost repeated sheet names. | Require a complete date, a unique sheet inventory and one data grid. Check the date target, clean dates, duplicate row groups and a real database release attempt. |
+| W10 P1 | `ingest/xlsx_styles.py:48–57` skipped bracket directives capable of changing or hiding a text token. Both the currency prefix and the white display led to persisted signatures. | Flag uncertain color and text decorations. Preserve the raw source in unresolved orders. Recheck review marks and order identifiers, including ordinary red text. |
+
+W7–10 **FIXED_AND_VERIFIED** by the integrating author. See the
+[reader and upgrade checks](../progress.md#eg-06-w710--workbook-identity-and-authoring).
+A fresh independent review covers the full EG-06 range before integration.
+
+### EG-06 · Displayed values and chart sheets on 0aefb36
+
+Independent review of `8935b72..0aefb36` verified W1–10 on the
+reported examples. 247 focused, 311 feature and 65 live database
+and browser tests passed. Recompiled the reference and compared
+all three files. On 300 synthetic rows, each parse retained 1,500
+blocks. The conditional strike affected 300 cells. The unverified
+formula retained its missing result. Nineteen of 31 additional
+checks exposed the following issues. Verdict CHANGES_REQUESTED.
+
+| ID | Confirmed on 0aefb36 | Remedy and regression |
+| --- | --- | --- |
+| W11 P1 | `ingest/xlsx_native.py:183–194,213–227` and `ingest/xlsx_styles.py:78–83` missed data bars and icon sets with hidden values. An effective date and a zero time in attributes could publish. The hidden count in `switches!F4` was current. | Check native and extension flags, all target lists, hidden zero and effective date, ordinary visible controls and release refusal. |
+| W12 P1 | `ingest/xlsx_styles.py:86–121` and `ingest/xlsx_native.py:153–159` accepted white on a pale fill and matching ink and paper. Concealed `logic!B4` and review state values led to an actual signature or publication. | Check styles, runs and conditional changes in both readers. Reproduce with solid pairs, inherited styles, text partly hidden by a fill and visible controls. Test signature and publication separately. |
+| W13 P2 | `knowledge/compiler.py:153–156`, `knowledge/authoring.py:44–54` and `orders/native.py:83–90,110–129` accepted the name of a chart as a worksheet. Requests for Rules, ConfigAttributes, Decision or Selections returned 500. | Require the ordinary data sheet before reading it. Test the CLI, blocked release, 422 without advancing the order and ordinary workbooks in `test_chart_roles.py`. |
+| W14 P1 | `ingest/xlsx_styles.py:29–54` allowed display prefixes from formats such as `yy/mm/dd@`. An altered identifier or review state still permitted a signature or publication. | Check the native type before interpreting a mixed date and text section. Test retained identifiers, native dates, separate text sections, conditional ranges and browser diagnostics. |
+
+See the [repair record](../progress.md#eg-06-w1114--displayed-values-and-chart-sheets)
+for retained history, controls, comparison boundaries and the next review.
+
+### EG-06 · Section formats, rich text and tints on 9702bbd
+
+A fresh review of `8935b72..9702bbd` confirmed the earlier W1–14
+reproductions, with 169 focused cases, 647 regressions and eight
+browser cases (nine deselected). The three reference files matched.
+A 200-row trial retained 1,000 blocks. Thirteen of 23 additional probes
+failed. Verdict CHANGES_REQUESTED. The integrating author reproduced
+the service behavior and added W18 using a separate rendered sample.
+
+| ID | Trigger and effect | Correction and regression |
+| --- | --- | --- |
+| W15 P1 | `ingest/xlsx_styles.py:195–200,259–264,314–316` did not compare section-specific ink with the fill. Red text on red at `logic!B4` could be signed. The black review mark on black at `Rules!O2` could publish. | Select the effective text or numeric section and check its color on the saved and possible conditional backgrounds. Include inherited styles and negative and zero sections. |
+| W16 P1 | `ingest/xlsx_styles.py:155–209,259–264,286–287`, `ingest/xlsx_native.py:197–205,479–491` and `knowledge/authoring.py:202–235` accepted a displayed 0 or 21 for a count of 2 at `switches!F4`. The zero time in `ConfigAttributes!G6` could display as 01. Both reached approval or publication. | Require a supported format that preserves the sign and significant digits. Check scaling, extra characters, rounding, inherited dates and normal decimal grouping through the reader and actual service. |
+| W17 P1 | `ingest/xlsx_styles.py:217–241`, `ingest/xlsx_native.py:207–225,310–358` and `knowledge/authoring.py:36–47,134–135` skipped rich colors under a complete conditional pair. The suffix of CONFIRMED disappeared on the fill. The same problem hid the last digit of a submitted or parent choice. | Check every explicit run against each applicable fill within a shared work budget. Test both decision sources, knowledge release, visible rich text and overlapping conditional ranges. |
+| W18 P1 | The W15–17 candidate still compared only untinted pairs for contrast. In `ingest/xlsx_styles.py`, the font marker missed black tinted to white and light ink tinted to black. Two approval requests returned 200 and two knowledge publications returned 201 despite invisible content. | Transform saved lightness before measuring contrast and flag indeterminate backgrounds. Test font, theme, rich runs, gradient, pattern and conditional changes through the native reader and web service. |
+
+See the [integrated display checks](../progress.md#eg-06-w1518--formats-rich-text-and-tints).
+These reproductions and their controls use synthetic workbooks only.
+
+### EG-06 · Display and scalar agreement on dd8cc81
+
+The independent reviewer checked `8935b72..dd8cc81`, including the
+related knowledge paths. All 127 existing controls passed. Fourteen
+of 28 new controls failed. A second author confirmed mixed-date
+rendering in independent office documents. The original clean
+reference files were unchanged. Verdict CHANGES_REQUESTED.
+
+| ID | Trigger and impact | Correction and regression |
+| --- | --- | --- |
+| W19 P1 | `ingest/xlsx_styles.py:323–345` allowed a black color scale to obscure a switch count of 2 and a delay of 0. Both approval and knowledge publication succeeded. | Check all saved scale or bar colors against the effective text, including intermediate colors and extension rules. See `test_graphic_visibility.py` and the signature controls in `test_native_order_policy.py`. |
+| W20 P1 | `ingest/xlsx_styles.py:194–210,305–315` accepted a rule date of 2025-07-08 displayed as 00:00. The service published the rule. | Check the calendar and every required time component at each effective style. Compare rendered mixed sections with separate text sections and retain both original types. See `test_date_visibility.py` and `test_authoring_cells.py`. |
+| W21 P1 | `ingest/xlsx_parts.py:30–35,118–147` omitted the theme from the inventory. The renderer used a different accent from `ingest/xlsx_styles.py:49–58`. The invisible connection and approval state still allowed signing and publication. | Bind relationship, part declaration, root and reader together. Check competing and absent themes, ordinary literal colors and later generations in `test_xlsx_parts.py` and `test_native_order_policy.py`. |
+| W22 P1 | `ingest/xlsx_native.py:438–442`, `ingest/xlsx_parser.py:299–305` and `knowledge/authoring.py:197–205` treated 0.10000000000000001 in the sheet as agreement with 0.1 in the body and published it. A clear 0.2 mismatch failed as expected. | Require exact decimal readback before accepting the native number. Exercise both discrepancy directions, caches, exponent notation, large integers and actual publication in `test_native_precision.py` and `test_knowledge_compiler.py`. |
+
+See the [author's checks](../progress.md#eg-06-w1922--reconcile-rendered-fields-and-native-values).
+A fresh review must cover the cumulative feature and the retained records.
+
+### EG-05 · Local commands
+
+P3 FIXED_AND_VERIFIED locally after `dcc92d9`. Reproduced the three
+CLI failures in the original plan and corrected the destination
+sequence, Python examples and dependency instructions. See the
+[clean command rehearsal](../progress.md#eg-05--verify-local-guide-commands-in-a-new-checkout).
+Cumulative integration review is still pending.
+
+EG-05-R P3. A read-only check at `6643288` found that the
+rehearsal described seven scripted proposals as seven orders eligible
+for approval. Only one decision in each group was eligible. The
+[recheck](../progress.md#eg-05--reconcile-decision-eligibility-and-advice-counts)
+separates these counts and preserves the original observations.
+
+EG-01 K03-D P3. The same audit found an unconditional promise that
+identical bytes would keep approval current. The [service contract](../api.md)
+allows an explicit full import when an alias upgrade prevents replay.
+Align the design and the [recovery steps](../review-demo.md#check-recovery-and-historical-views)
+with the tested new generation and retained signature history.
+
+EG-05-M P3. The plan's earlier vLLM example used a name and server
+outside the supported adapter. An offline constructor check rejected
+the name before dispatch. The plan now points to the pinned local
+service and explicitly defers other backends.
+
+### Earlier gates · Integrated disposition at 58c4a89
+
+Findings below use their original review namespaces. In particular,
+the EG-01 K03 source claim and the joint K03 interpretation change
+have separate verification paths. The earlier requests for changes
+and their reproductions remain in this file. The final disposition
+for every repair group in this table is `FIXED_AND_VERIFIED`.
+For documentation findings the resolution describes the actual
+limits of the supported workflow.
+
+| Scope | Findings | Verification trail |
+| --- | --- | --- |
+| EG-01 | a, b, c and R1–6 | New native profiles, explicit scopes, device operands and behavior conflicts through `760642d`. |
+| EG-01 | C01–05, D01–04, E01–04, F01–04 | Current and historical signals, effective requirements, corrected fields and review persistence through `3c92b41`. |
+| EG-01 | G01–05, H01–04, I01–05 and J01–06 | Names, active claims, terminal identity, opposing evidence, assignments and export through `7de6d37`. |
+| EG-01 and joint | K01–03, joint K03 and K03-R, K03-D, L01–02 | Linked evidence, replacement and authority on retained decisions, including the recovery instructions, through `d6463f2`. |
+| EG-01 | M01–02 and N01 | Worker checks, baseline rows and validation citations at `fe8ef0e` and `6a28fb2`. |
+| EG-01 and joint | O01, S01–03 and JOINT-O-S02 | Mixed family retrieval, signed exclusions and active or conditional rule citations at `a23f44b` and `c931f41`. |
+| EG-01 | Q01, P01–02 and UI01 | Fixed-pool allocation guard at `4b0f022`. Separate rejected dependencies, actions, verified v1 readback and v2 export at `0d310e3`. Independent child demand and source block mapping with v1–v3 readback and scoped demand locators at `a73cd7b`. |
+| EG-02 and EG-04 | Both originals, V1–9 including V1b and V6b | Native knowledge authoring and corrective diagnostics. Independent acceptance at `8385381`, followed by the integrated tests. |
+| EG-03 | Original and R1–6, N1 | Private model evidence and refusal/timeout accounting. Independent acceptance at `a8ca331`, followed by the offline capture checks. |
+| EG-05 | Original, R and M | Fresh local commands at `3aa5826`, updated interpretation of measurements and endpoint setup at `234bf45`. |
+| EG-06 | W1–30 and V10-N1 | Package validity, hidden content, exact field display, choices, partial replacement and recovery through `a067c15`. |
+| EG-06 | W31–37, including V11-01, V12-01–03 and V13-01–03 | Effective row, named and default styles at `9e9297b`, `0ac772e` and `1ba5322`. |
+| EG-06 | W38–39, V14-N1 | Indexed colors, changed interpretations and operator advice about reusing an older publication at `adc76bc`. Retain historical releases. An operator still has to check older releases against current rules. |
+| EG-06 | W40–41, EG06-V15-01 and EG06-V15-02 | Title decorations and reused identities at `8daaf89`. |
+| EG-06 | W42–44 including EG06-V16-01 and W42-N1 | Actual title extent, display on blank positions, and styled table reach at `e245d59`. |
+| EG-06 | W45–48 including EG06-V17-01 to 03 | Independent title, scope and data checks, link-only rows and exact scope locations at `40ef44c`. |
+| EG-01 | P03–05 | At `a8bd753`, source-specific rejected choices, distinct role keys, missing-condition questions and v1–4 export readback. |
+| EG-06 | W49–51 including EG06-V18-01 and EG06-V18-02 | At `9ae0dd3`, caption margins, effective link positions and XFD bounds. Previous file and signature retention through v19. |
+| M0 | M0-01 | Number validation at `ce81929`. Check Python input types and the original decimal values before decision hashing. |
+| M0 | M0-02–04 | At `8c67060`, reserved input annotations, two related order pairs, native rows, column aliases and source scope. |
+| EG-01 | RK01–03 | Rule conditions, real issue operands and a stable changed-file diagnostic in 3567cbc. |
+| EG-06 | W52–54 including EG06-V19-01 to 03 | At cf36c81, refuse split collections and preserve missing cache types during read and upgrade. |
+| EG-06 | W55 | At cf36c81, distinguish a title-wide failure from a data cell obscured in isolation. Both inherited-style originals remain covered. |
+| M0 | M0-02R1, M0-02R2 and M0-PERF-01 | At 35f31c7, path keys, reserved labels in headings, scope checks and sparse native allocation. |
+| EG-01 | RK04 | At 53861b2, only include projected facts used by a cited condition or a direct reference. Preserve still-valid copies from earlier writers. |
+| EG-06 | W56–58 including EG06-V20-01 and EG06-V20-02 | At 8e74525, distinguish an absent owned result from an invalid index and verify the complete native claims. |
+| M0 | M0-02R3–6 and M0-TEST-01 | At d8eb549, recognize structural labels and evaluator paths and demonstrate isolation in the rendering child. |
+| EG-01 | RK05–06 | At 8e207a7, use eligible scalar projections in both views, keep independent issue support and reopen partial historical reports. |
+| EG-06 | W59–62 including EG06-V21-01 and EG06-V21-02 | At 76f0e33, count empty range outputs, protect merged followers and preserve the boundary before a later table at intake and first signature. |
+| M0 | M0-02R7–8 | At 6ae5a3c, guard structured assignments and individual headings or name components. |
+| EG-01 | RK07 | At 13d4856, preserve the file diagnostic when a historical writer cannot express a valid v5 issue citation. |
+| EG-06 | W63 including EG06-V22-01 | At 9de7e5a, keep a wrapped scope out of the current table. Check the new and historical signature paths and two installed systems. |
+| M0 | M0-02R9–10 | At cd41456, retain punctuation within quoted indexes and keep engineering units in the native files. |
+| M0 | M0-02R11–13 | At 0a0fc04, preserve the assignment inside qualifiers and retain unqualified engineering units. |
+| EG-06 | W64 including EG06-JW-01–02 | At e3d2c17, separate unverified outputs from literal boundaries and check absent versus empty Booleans. |
+| M0 | M0-02R14–16 | At 2e9d68e, retain a half-open interval and reject a qualified expectation across horizontal spacing. |
+| EG-06 | W65 including EG06-FC-01 | At a1e149e, keep structural scope and header checks aware of every range follower. |
+| M0 | M0-02R17–18 | At 63415a7, keep decimals and reject reserved fields inside quoted assignment keys. |
+| EG-06 | W66 including EG06-SC-01 | At 642b4a4, cite each formula heading once. Reopen v24 records under v25. |
+| M0 | M0-02R19–21 | At b4a8d33, bind multiline keys, decode units once and preserve successive readings. |
+| M0 and joint | EGJC-M0-N01 and M0-DOCX-CRLF-01 | At 58c4a89, preserve numeric types and values and logical Word breaks. Refuse unrepresentable inputs before publication. |
+
+### EG-01 · RK07 approval at 13d4856
+
+**APPROVED**. Independent `eg01_report_review` confirmed
+RK07 (P3) in `export/workbook.py:89–138` and
+`export/integrity.py:49–89,180–187`. With
+`python -B -m pytest -p no:cacheprovider -q -s --tb=short`
+on the candidate, the two repository cases and supplementary
+probe passed in 75.60 s. All three v5 originals verified.
+Altering A6 with an original or a fresh digest, or duplicating
+the selected row, gave the three expected diagnostics.
+
+The independent `rk07_signed.py` and `rk07_unsigned.py` checks
+passed three in 156.97 s with real PostgreSQL, HTTP and jobs.
+Four earlier modules matched a8bd753. Neither supplement
+allowed approval. Without issue support the original v4
+verified but v5 produced no new file. With support both had
+356 evidence rows, five issues and 11 lamp links. Comparing
+all five sheets with `python -B rk07_compare.py` found only
+the version change. Superseded receipts remained readable.
+Substituting reports and using a stale job failed.
+
+After clearing the choice, both signed files still had 13
+configurations, 354 evidence rows, no issues and only WAX.1.
+The wrong creation scope and changed bytes were refused.
+A fresh historical v5 matched the independent rendering.
+Ruff, formatting and diff checks passed. This review did not
+repeat v1–3, a complete older installation, browser, Excel or
+capacity tests.
+
+### EG-06 · W66 approval at 642b4a4
+
+**APPROVED**. Independent `eg06_heading_check` confirmed
+EG06-SC-01 is **FIXED_AND_VERIFIED** on 63415a7..642b4a4.
+At `ingest/xlsx_parser.py:307–329,566–577,687–705` the
+reader now records one unresolved block and issue per
+affected title, without granting authority at 513–514
+or 752–799. The two bounded heading rows are inspected once.
+
+The reviewer used `python -B -m pytest -p no:cacheprovider
+--tb=short -q` in an isolated archive. The prior failures,
+adjacent controls, test_formula_boundaries and version test
+passed 47 in 71.96 s. Nine new probes in test_independent.py
+passed in 19.51 s. A2:D3 contained a Boolean false, numeric
+zero, missing Boolean, missing number, formula-like text,
+error, empty text and date. All eight issues in the preview,
+stored order and downloaded workbook cited the correct
+source once. The export contained no executable formulas.
+Two earlier attempts had an incorrect expectation about
+a workbook containing #N/A. First signature returned
+409 WORKBOOK_POLICY_CHANGED. The detail view of an
+already ineligible revision had no source_problem field
+set. The reviewer confirmed refusal and no current approval.
+
+The independent `upgrade/run25.py` verified two application
+processes and one disposable schema, rejection of implicit
+replacement, generation two with additional sources and
+generation three signed after correction. The prior preview,
+evidence, signed receipt and v5 bytes stayed intact.
+`local/compare_v1.py` ran against both versions. All 16 v1
+reports and two unaffected v2 reports matched byte for byte.
+Fourteen affected v2 reports retained all prior blocks,
+assertions and issues. Ruff, format and diff checks passed.
+This review excluded the browser, full suite, model and
+held-out business evaluation.
+
+### M0 · Native approval at 58c4a89
+
+**APPROVED** by `m0_key_check` for T02 and M0.
+**M0-DOCX-CRLF-01** and **EGJC-M0-N01** are
+**FIXED_AND_VERIFIED**. In `synthetic/inputs.py:42–50,359–371`
+the decimal check is local to the fixture loader. At
+`synthetic/renderers/fixtures.py:34–49,138–140,240–263`
+the title and label produced identical Word files for
+LF and CRLF, each with a single break. XLSX kept the
+original characters in B4, D3 and C7.
+
+The reviewer used `python -B -m pytest -p no:cacheprovider
+-q --tb=short`. The focused 26, nine earlier probes, 125
+related anchor checks and 197 related regressions passed.
+Two database controls were outside this review. With
+`scratch/native_numbers.py`, 16 B6 and 16 D6 values each
+yielded 16 distinct file hashes, order IDs and linked order
+hashes. The reviewer checked raw XML, typed reopening and
+serialized reports at identical paths. Unusable numbers
+at B6 raised UNPARSED_REQUIREMENT. D6 never replaced
+DIAL-A. Twenty rejection probes preserved every prior
+file and left fresh destinations unpublished.
+
+The fixture command and the process without evals both
+matched 29 files. The reviewer checked 54 cells, 13 titles,
+M38 and M42. Ruff, formatting and diff checks passed. No
+Office GUI, full suite, database, model or held-out business
+evaluation was used by this reviewer.
+
+**M0-YAML-NOTE-01 (P3 suggestion, FIXED_AND_VERIFIED)**.
+The [authoring guide](../synthetic-data.md#inspecting-the-native-files)
+now distinguishes numeric and text exponent forms. A separate
+readback at 58c4a89 confirmed the suggested examples.
+
+### Earlier gates · Joint approval at 58c4a89
+
+**APPROVED** by `eg_joint_cache_check` for the local integration
+of 452cc2a..58c4a89. The reviewer followed up b4a8d33 in a
+fresh archive with local imports. **EGJC-M0-N01** (P2) and
+**M0-DOCX-CRLF-01** (P3) are **FIXED_AND_VERIFIED**.
+
+At `synthetic/inputs.py:42` and
+`synthetic/renderers/fixtures.py:34,240`, 12 distinct D6
+inputs retained separate world, XLSX, snapshot, assertion
+and linked order identities. The historical assertions
+never changed the current DIAL-A binding. Seven adverse
+scalars failed at all three entry points. One oversized
+integer failed on write. Bytes, inodes and modification
+times of every existing file stayed intact. The reviewer
+counted 1, 5, 1 and 5 physical Word breaks in the title,
+body, label and value with the exact original characters
+still present in the workbook.
+
+With `python -B -m pytest -p no:cacheprovider -q --tb=short`,
+54 tests passed including the nine numeric probes, six
+qualifier checks, four anchor groups and related precision
+tests. Two additional cases lacked a configured test database
+at setup. Both passed on rerun with isolated PostgreSQL.
+`python -Bu local/native_boundary.py`, fixture rendering,
+comparison of all 29 files, Ruff, format and cumulative
+diff checks passed. The reviewer retained the prior b4a8d33
+HTTP, browser, five workbook versions and upgrade results
+for the unchanged application. This review excluded the
+full suite, desktop Office, inference and both unseen splits.
+
 ## T07 · Retrieval
 
 Independent read-only review of `e9c0a3d..7e6fbbc` on 2026-12-15. The candidate

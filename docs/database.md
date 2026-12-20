@@ -148,6 +148,50 @@ ID for the same original bytes. The registry still checks the new ID.
 A renamed file alone gives no new identity. This exceptional legacy
 path can require a scan of historical order snapshots.
 
+A package policy can also change a cell without changing the value
+parser. For each incoming order role, compare native block and
+assertion IDs with the global registry. Check in batches of up to
+1,024 of each kind. For a possible collision, the original SQL
+`bindings` function compares the canonical record fingerprints.
+On a mismatch, find a retained decision with that document, including
+its parser, hash, revision and layout. This exceptional path can
+scan snapshot metadata and read a full evidence record.
+
+An alternate reading requires the same native positions, text and
+physical source identity. For a visibility change, allow differences
+in display metadata, effective status and associated scope or
+controlling-field availability. A conflicting assertion must cite
+a block with that display change in one of the readings.
+
+There is one independent correction for an earlier linked formula
+output. The old block must be unresolved and contain a link record,
+formula coordinate and an explicitly null cache with type `n`.
+Require the exact same block except for a restored type of `b`,
+`str`, `d`, `e` or, on a follower, `inlineStr`. A link can have
+an empty target. This correction alone permits no change in any
+assertion. Compare the full set of original claims citing a
+type-corrected block, including their canonical contents and
+identities. A second display correction elsewhere cannot permit
+a different reference, insertion, replacement or omission here.
+Exclude later text projections from this native comparison.
+A conflict on another assertion, differing
+original text or missing historical proof fails with HTTP 409
+`IDENTITY_CONFLICT`. The importer reparses the affected role with
+its [alternate document ID](contracts.md#native-workbook-identities).
+Compare the resulting block and assertion identifiers against
+the registry again before storing any new input. The alternate
+reading gets no further renaming. A mismatch returns HTTP 409
+`IDENTITY_CONFLICT` and preserves the prior generation and approval.
+The existing transactional triggers still arbitrate every document
+and evidence registration. No historical rows are changed.
+Moving a trailing table out of the current scope is not a
+permitted display correction. A conflict on such evidence still
+refuses a replacement with the same bytes. Correct the source
+layout under a new digest. Do not remove the old registration.
+Stop older API and worker processes together during an offline
+upgrade. A read-only preflight cannot reserve an identity against
+a competing version of the software.
+
 The projection triggers and registry are part of the writing transaction.
 When upgrading from 001, the migration replays all existing snapshots and
 evidence with the same checks. A collision aborts the whole migration.

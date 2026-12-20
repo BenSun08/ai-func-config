@@ -10,6 +10,7 @@
 <details class="panel" {% if not existing %}open{% endif %}>
   <summary>{{ '更新订单工作簿' if existing else '上传合成资料' }}</summary>
   <p>同时选择本单的 .xlsx 文件。可按文件名识别角色，请在导入前复核。业务版本须与表头一致。</p>
+  <p>引脚、控制逻辑和开关表默认使用 Mica v1。含组件编号、功能编号和位置列的扩展表，请逐份选择 Mica v2。</p>
   {% if existing %}<p class="note">更改资料将产生新版本，原有批件仅作历史记录。{{ change_note }}</p>{% endif %}
   <form method="post" data-operation="upload">
     <label>订单工作簿<input type="file" required multiple name="workbooks" accept=".xlsx"></label>

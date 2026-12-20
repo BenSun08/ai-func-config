@@ -10,7 +10,26 @@
   <p>{{ draft.functions|length }} 项功能，{{ draft.configurations|length }} 个配置版本。请核对原始文件、适用条件和规则冲突。</p>
   {% for doc in draft.documents %}{{ document(doc) }}{% endfor %}
   {{ raw("全部文件指纹",draft.inventory) }}
-  {% for i in draft.issues %}<p class="note">{{ i.severity|name }} · {{ i.code }} · {{ i.evidence_ids|join(" / ") }}</p>{% endfor %}
+  {% for i in draft.issues %}
+    <article class="issue">
+      <div class="line"><b>{{ "阻止发布" if i.severity == "BLOCKING" else i.severity|name }}</b><code>{{ i.code }}</code>
+        {% if i.get('public_code') and i.public_code != i.code %}<code>{{ i.public_code }}</code>{% endif %}
+      </div>
+      {% if i.get('resolution_target') %}
+        <p>{{ i.message }}</p>
+        <dl class="meta">
+          {% if i.document_id %}<dt>来源文档</dt><dd>{{ i.document_id }}</dd>{% endif %}
+          <dt>处理位置</dt><dd>{{ i.resolution_target }}</dd>
+          <dt>适用范围</dt><dd>{{ i.scope }}</dd>
+        </dl>
+      {% else %}
+        <p>旧版回执未保存处理位置。请结合原始文件和证据编号核查。</p>
+      {% endif %}
+      <p>证据编号　{{ i.evidence_ids|join(" / ") or '未提供' }}</p>
+      {% if editor %}<p>确认修改后，请更新相应版本和文件指纹并重新导入。</p>
+      {% else %}<p>请联系资料编辑员或审核员核对并重新导入。</p>{% endif %}
+    </article>
+  {% endfor %}
 </section>
 <section class="panel" id="knowledge-definitions">
   <h2>功能与配置</h2>

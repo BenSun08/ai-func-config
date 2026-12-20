@@ -1,5 +1,7 @@
 """Only an original clause can justify an interpretation question or a residual."""
 
+from copy import deepcopy
+
 import pytest
 
 from evals.runners import acquire
@@ -60,14 +62,55 @@ order_linking.issue = altered
         measure(pins, record, "function", ref)
 
 
-def test_actual_baseline_and_residual_clauses_survive(development):
+@pytest.fixture(scope="module")
+def missing_template(development):
     folder, _, _ = development
     record = acquire.capture(folder, "fields", "function", limit=20, audit=False)
+    return record
+
+
+def test_actual_baseline_and_residual_clauses_survive(missing_template):
+    record = missing_template
     order = record["source"]["order"]
     assert {"BASELINE_MISSING", "CATALOG_UNKNOWN_REQUIREMENT", "UNPARSED_REQUIREMENT"} <= {
         i["code"] for i in order["issues"]
     }
     verify_observations(record)
+
+
+@pytest.mark.parametrize("change", ["missing", "target", "source", "reason", "released"])
+def test_absent_composition_is_bound_to_request_and_library(missing_template, change):
+    from evals.runners.disposition import verify_disposition
+    from evals.runners.records import _identifier
+
+    record = deepcopy(missing_template)
+    source = record["source"]
+    [request] = [r for r in source["order"]["requirements"] if r.get("composition")]
+    assert request["composition"]["pattern"] == "PAIR"
+    verify_disposition(record)
+    if change == "released":
+        [template] = source["knowledge"]["contents"]["compositions"]
+        template["requirement_pattern"] = "PAIR"
+    else:
+        for stage in ("preparation", "plan", "report"):
+            issues = source[stage]["issues"]
+            [issue] = [i for i in issues if i["code"] == "UNSUPPORTED_COMPOSITION"]
+            assert issue["resolution_target"] == request["requirement_id"]
+            assert issue["evidence_ids"] == request["source_assertion_ids"]
+            if change == "missing":
+                issues.remove(issue)
+                continue
+            if change == "target":
+                issue["resolution_target"] = request["scope"]
+            elif change == "source":
+                issue["evidence_ids"] = []
+            else:
+                issue["message"] = "Excluded composition participant"
+            issue["issue_id"] = _identifier(
+                issue["code"], issue["scope"], issue["resolution_target"], issue["evidence_ids"]
+            )
+    with pytest.raises(ValueError, match="composition disposition"):
+        verify_disposition(record)
 
 
 def test_residual_owner_is_bound_to_its_own_clause(development, tmp_path, monkeypatch):
