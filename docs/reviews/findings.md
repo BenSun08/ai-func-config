@@ -247,6 +247,100 @@ validation score. Investigate any change beyond the approved build,
 independently derived explanations, their dependent identities and
 measured clocks. Human effort is still UNKNOWN.
 
+## T15 · Cumulative feature review at 7a37af4
+
+**CHANGES_REQUESTED for the report.** Three independent reviewers
+examined `fc9c38d7e91138d20d2dcfcc845d0757403ca628` through
+`7a37af404e33e69f35e1f58c7b65412f0457af21`. Each confirmed the
+branch, ancestor, cumulative whitespace check and imports from a
+private archive. All three upheld the measurement and the policy
+choice. They made no model call, database or browser run, application
+acquisition or change to a report directory. Their checks of the
+single test execution cover the Git objects and available evidence.
+
+### Independent evidence
+
+- `t15_chain_final` · **APPROVED**, T15-CHAIN-FINAL-7a37af40.
+  The reviewer examined 16 Git objects, checked nine inventories of
+  151 application and 44 measurement files, and rebuilt all 800
+  journal events from 374 deterministic and replay observations and
+  23 advice pairs. The first archive matches 630cd00. Inputs and
+  references are unchanged since 4073477. The reviewer reproduced
+  all 77 native order files across 29 orders and ten families.
+  Each isolated probe saw one order and six knowledge inputs.
+  Neither evaluator nor renderer was importable. The reviewer
+  inspected 125 runtime or capture modules and 26 scoring modules.
+  All E01–E42 owners and expectations matched. The mandatory
+  receipt covered 52 groups and 134 assignments with 127 distinct
+  nodes and 381 phases. The reviewer rejected 2,042 mutations of
+  the phase and exit records. The independent history, event and
+  isolation checks used `strict_history.py`, `strict_events.py`
+  and `isolation_review.py`. All 146 targeted tests passed in
+  26.94 s with acquisition, subprocess and network access blocked.
+- `t15_semantics_final` · **APPROVED**, with the P3 below.
+  The reviewer ran 47 targeted tests and four original record
+  checks. Nine rehashed semantic mutations were rejected. The
+  scripts `independent.py` and `controls.py` checked all 133 metric
+  fractions, 75 discovery records, 184 paired historic observations,
+  23 fixed replays and 23 model pairs. On kite-62 the planner
+  examined only the root. It correctly rejected a combination on
+  F-LEVEL but lost the independently qualified SHADE.1. The reviewer
+  also verified the two joint value conflicts on alder-32, missing
+  assembly relationships on alder-84 and four omitted independent
+  choices on the other validation misses.
+- `t15_math_final` · **CHANGES_REQUESTED**. The reviewer ran
+  `python -BP run_m.py`, `advice_m.py`, `history_m.py` and 31
+  targeted checks in an independent archive. The reviewer verified
+  all six executing builds and recalculated 2,299 metric pairs
+  across 75 discovery and 46 ablation records plus 1,330 pairs
+  for the original development run. The reviewer matched both
+  fixed pools, ten families, 23 lost order and policy combinations,
+  57 links, seven discovery budget rows and the earlier costs.
+  Assisted process totals were 206.025 s for development and
+  239.145 s for validation. Of these, advice took 174.571 and
+  202.992 s. I checked the three sets of clocks in the saved pairs.
+  The reviewer confirmed seven metered replies, seven timeouts,
+  zero usable suggestions and zero decision changes.
+
+### Confirmed findings on the measured report
+
+**T15-MATH-03 · P2.** `scripts/release_report.py:100,301–313`
+used the broad label Wrong readiness for the fraction in
+`evals/runners/judge.py:398`. The denominator covers only cases
+whose reference required a block. A separate check at lines 360–362
+flags any incorrect proposal marked ready. I reopened the
+[rule control on alder-67](../../evals/reports/v0.1/validation/alder-67.json).
+The reference permits a solution. Removing FOLLOW.1 leaves the
+RELAY.1 connection but loses a necessary dependency. The application
+still marked that control ready. The report showed 0/6 without
+identifying this other failure. Display both, verify the gate against
+the individual cases and test an omitted failure. Show the
+[M40-r1 failure](../../evals/reports/v0.1/development/M40-r1.json)
+separately. PULSE.1 was checked but absent from the initial expansion
+and lacked the rule needed to justify it. Retain both negative
+controls outside the policy comparison.
+
+**T15-MATH-01 and T15-FS-DISPLAY01 · P3.**
+`scripts/release_report.py:172–196` used Complete for a search flag
+next to Complete for whole-order credit. I traced the former to
+`scripts/capture_evaluation.py:222`. On kite-62 search finished,
+the draft was blocked and whole-order credit was zero. Label both
+flags directly, explain the omitted choice and check the rendered
+row alongside 5/6 whole-order credit.
+
+**T15-MATH-02 · P3.** `scripts/release_report.py:362–427` and
+`evals/runners/advisory.py:182–211` showed client blocks alone in
+the advice table. A packet can be rejected before any client attempt.
+The status counts retained these outcomes but the columns failed
+to account for one development and two validation orders. Separate
+absent packets, preflight rejections, blocked attempts and sent
+requests. Verify 6+1+0+7 and 0+2+0+7 and reject a relabelled attempt
+even if the sum is unchanged.
+
+Recheck the generator, Markdown and tests independently before
+closing these findings. No change to application code, registered
+scoring, decisions, model output, test seals or references is needed.
+
 ## EG and M0 · Cross-feature review at b4a8d33
 
 **CHANGES_REQUESTED** for the combination, EG-01–06 checks

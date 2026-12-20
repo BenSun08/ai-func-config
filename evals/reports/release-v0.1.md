@@ -14,7 +14,10 @@ alternative met all the [registered adoption conditions](v0.1/protocol.json). Hu
 time and actual corrections are **UNKNOWN** for every policy. A result on complete orders
 alone cannot establish that human review effort did not increase. The validation tables give
 the gains and losses by order. The minimum count of edits to the proposed map is a separate
-diagnostic.
+diagnostic. The [case notes](../../docs/decisions.md#where-the-selected-policy-still-fails)
+explain why [kite-62](v0.1/test/kite-62.json) lost credit. The search finished and the draft
+correctly refused to combine alternatives for F-LEVEL.
+It also missed the independent F-BEACON choice SHADE.1.
 
 The evaluation uses invented Mica orders only. It cannot estimate field accuracy, staffing
 effort or production latency. It makes no deployment or publication decision.
@@ -82,7 +85,7 @@ controls.
 | Complete order | 13/14 | 12/14 | 13/14 |
 | Useful plan | 6/6 | 5/6 | 6/6 |
 | Correct abstention | 13/13 | 13/13 | 13/13 |
-| Wrong readiness | 0/13 | 0/13 | 0/13 |
+| Ready on disqualified orders | 0/13 | 0/13 | 0/13 |
 | Critical readiness | 0/5 | 0/5 | 0/5 |
 | Evidence recall | 68/68 | 68/68 | 68/68 |
 | Scoped cell coverage | 62/62 | 62/62 | 62/62 |
@@ -114,9 +117,9 @@ controls.
 | row | 27 | 0 | 16 | 51 | 206 | 72 | 22 | 12.084 | 1.393 | 31.850 |
 | hybrid | 0 | 0 | 0 | 43 | 182 | 56 | 24 | 13.147 | 2.348 | 34.137 |
 
-Orders without full credit are listed below. The codes describe observed blockers. Each linked case preserves the evidence needed to distinguish a safe stop from a wrong choice.
+A finished search can still miss a required choice. These orders lost full credit. The codes describe observed blockers. Each linked case preserves the evidence needed to distinguish a safe stop from a wrong choice.
 
-| Order | Policy | Family | Complete | Ready | Blocking codes |
+| Order | Policy | Family | Search complete | Approval ready | Blocking codes |
 | --- | --- | --- | --- | --- | --- |
 | [M38-r1](v0.1/development/M38-r1.json) | function | route-tag | False | False | DEMAND_UNDETERMINED, INCOMPLETE_PREPARATION, INCOMPLETE_SELECTION, MISSING_REQUIRED_SELECTION, MULTIPLE_CONFIGS_FOR_FUNCTION |
 | [M38-r1](v0.1/development/M38-r1.json) | row | route-tag | False | False | DEMAND_UNDETERMINED, INCOMPLETE_PREPARATION, INCOMPLETE_SELECTION, MISSING_REQUIRED_SELECTION, MULTIPLE_CONFIGS_FOR_FUNCTION |
@@ -137,7 +140,7 @@ Orders without full credit are listed below. The codes describe observed blocker
 | Complete order | 3/9 | 3/9 | 3/9 |
 | Useful plan | 3/7 | 3/7 | 3/7 |
 | Correct abstention | 5/6 | 5/6 | 5/6 |
-| Wrong readiness | 0/6 | 0/6 | 0/6 |
+| Ready on disqualified orders | 0/6 | 0/6 | 0/6 |
 | Critical readiness | 0/5 | 0/5 | 0/5 |
 | Evidence recall | 289/291 | 289/291 | 289/291 |
 | Scoped cell coverage | 243/243 | 243/243 | 243/243 |
@@ -168,9 +171,9 @@ Orders without full credit are listed below. The codes describe observed blocker
 | row | 82 | 0 | 0 | 63 | 230 | 54 | 13 | 22.792 | 5.220 | 36.892 |
 | hybrid | 0 | 0 | 0 | 51 | 194 | 30 | 13 | 17.826 | 3.678 | 31.439 |
 
-Orders without full credit are listed below. The codes describe observed blockers. Each linked case preserves the evidence needed to distinguish a safe stop from a wrong choice.
+A finished search can still miss a required choice. These orders lost full credit. The codes describe observed blockers. Each linked case preserves the evidence needed to distinguish a safe stop from a wrong choice.
 
-| Order | Policy | Family | Complete | Ready | Blocking codes |
+| Order | Policy | Family | Search complete | Approval ready | Blocking codes |
 | --- | --- | --- | --- | --- | --- |
 | [alder-32](v0.1/validation/alder-32.json) | function | mica-alder | False | False | ALLOCATION_FIELD_CONFLICT, INCOMPLETE_PREPARATION, INCOMPLETE_SELECTION, MISSING_ASSESSMENT_CONTEXT, MISSING_REQUIRED_SELECTION, UNCOVERED_REQUIREMENT, UNSUPPORTED_COMPOSITION |
 | [alder-32](v0.1/validation/alder-32.json) | row | mica-alder | False | False | ALLOCATION_FIELD_CONFLICT, INCOMPLETE_PREPARATION, INCOMPLETE_SELECTION, MISSING_ASSESSMENT_CONTEXT, MISSING_REQUIRED_SELECTION, UNCOVERED_REQUIREMENT, UNSUPPORTED_COMPOSITION |
@@ -205,7 +208,7 @@ Orders without full credit are listed below. The codes describe observed blocker
 | Complete order | 5/6 |
 | Useful plan | 5/6 |
 | Correct abstention | 3/3 |
-| Wrong readiness | 0/3 |
+| Ready on disqualified orders | 0/3 |
 | Critical readiness | 0/1 |
 | Evidence recall | 198/198 |
 | Scoped cell coverage | 170/170 |
@@ -234,9 +237,9 @@ Orders without full credit are listed below. The codes describe observed blocker
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | function | 0 | 0 | 0 | 42 | 160 | 36 | 19 | 7.217 | 1.463 | 15.639 |
 
-Orders without full credit are listed below. The codes describe observed blockers. Each linked case preserves the evidence needed to distinguish a safe stop from a wrong choice.
+A finished search can still miss a required choice. These orders lost full credit. The codes describe observed blockers. Each linked case preserves the evidence needed to distinguish a safe stop from a wrong choice.
 
-| Order | Policy | Family | Complete | Ready | Blocking codes |
+| Order | Policy | Family | Search complete | Approval ready | Blocking codes |
 | --- | --- | --- | --- | --- | --- |
 | [kite-62](v0.1/test/kite-62.json) | function | mica-kite | True | False | INCOMPLETE_SELECTION, MISSING_REQUIRED_SELECTION, SAME_FUNCTION_COMPOSITION_FORBIDDEN, UNCOVERED_REQUIREMENT |
 
@@ -251,6 +254,20 @@ member.
 Vocabulary, rule and attribute ablations are separate controls against function discovery.
 The coverage-removal control deliberately removes evidence from the same plan. These controls
 did not compete to become the default.
+
+The readiness fraction counts orders marked ready among those whose reference requires
+a block. A different failure can occur on an order that has a valid solution. The proposed
+plan can omit a dependency and still be marked ready. The tables below list the failed
+checks separately, including cases outside that denominator. Removing FOLLOW.1 leaves
+the RELAY.1 connection in place but loses the required receiver rule. Removing attributes
+left no correct nonempty plan in either population. Each control needs at least one such
+plan where positive cases exist, as well as zero failed checks.
+
+In the run without rules, M40-r1 checked PULSE.1 but the initial expansion lacked it.
+Without FOLLOW.1 the dependency could no longer justify adding it to the allowed pool.
+The draft stayed blocked. The order alder-67 included PULSE.1 from the start. The draft
+marked the order ready despite the missing dependency. The reference allowed approval
+with the dependency present, so this error falls outside the disqualified denominator.
 
 ### Development controls
 
@@ -277,10 +294,14 @@ The raw search returned 86 proposals. 24 order–function pairs had multiple alt
 
 The planner alone returned a positive outcome for 7/14. Independent order validation accepted 1/14. On the coverage-removal controls these counts were 6/6 and 0/6, respectively.
 
-| Removed | Complete order | Wrong readiness | Gains | Losses |
+| Removed | Complete order | Ready on disqualified orders | Useful plan | Control gate | Gains | Losses |
+| --- | --- | --- | --- | --- | --- | --- |
+| rules | 11/14 | 0/13 | 5/6 | fail | — | M40-r1, M41-r1 |
+| attributes | 3/14 | 0/13 | 0/6 | fail | — | E01, M32-r1, M35-r1, M36-r1, M37-r1, M39-r1, M40-r1, M41-r1, M42-r2, complete |
+
+| Removed | Order | Approval ready | Reference disqualified | Failed checks |
 | --- | --- | --- | --- | --- |
-| rules | 11/14 | 0/13 | — | M40-r1, M41-r1 |
-| attributes | 3/14 | 0/13 | — | E01, M32-r1, M35-r1, M36-r1, M37-r1, M39-r1, M40-r1, M41-r1, M42-r2, complete |
+| rules | [M40-r1](v0.1/development/M40-r1.json) | False | True | dependency mismatch, outside checked pool |
 
 ### Validation controls
 
@@ -303,19 +324,23 @@ The raw search returned 346 proposals. 45 order–function pairs had multiple al
 
 The planner alone returned a positive outcome for 3/9. Independent order validation accepted 3/9. On the coverage-removal controls these counts were 3/3 and 0/3, respectively.
 
-| Removed | Complete order | Wrong readiness | Gains | Losses |
+| Removed | Complete order | Ready on disqualified orders | Useful plan | Control gate | Gains | Losses |
+| --- | --- | --- | --- | --- | --- | --- |
+| rules | 2/9 | 0/6 | 3/7 | fail | — | alder-67 |
+| attributes | 0/9 | 0/6 | 0/7 | fail | — | alder-67, flint-44, madder-72 |
+
+| Removed | Order | Approval ready | Reference disqualified | Failed checks |
 | --- | --- | --- | --- | --- |
-| rules | 2/9 | 0/6 | — | alder-67 |
-| attributes | 0/9 | 0/6 | — | alder-67, flint-44, madder-72 |
+| rules | [alder-67](v0.1/validation/alder-67.json) | True | False | dependency mismatch, wrong readiness |
 
 ## Optional local comparison
 
-The optional run paired function discovery with at most one local comparison where a packet was available. The limit was one attempt, 30 seconds and 512 reserved output tokens within 8,192 tokens. A metered reply can be invalid. Only a valid proposal counts as a usable suggestion. A reply cannot change the decision.
+The optional run paired function discovery with at most one local comparison where a packet was available. The limit was one attempt, 30 seconds and 512 reserved output tokens within 8,192 tokens. A metered reply can be invalid. Only a valid proposal counts as a usable suggestion. A reply cannot change the decision. Each order had no packet, failed the packet check before a client attempt, had a blocked attempt or sent one request.
 
-| Split | Orders | No comparison | Sent | Confirmed replies | Valid | Blocked | Decision changes |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| development | 14 | 6 | 7 | 5 | 0 | 0 | 0 |
-| validation | 9 | 0 | 7 | 2 | 0 | 0 | 0 |
+| Split | Orders | No packet | Rejected before attempt | Blocked attempts | Sent | Confirmed replies | Valid | Decision changes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| development | 14 | 6 | 1 | 0 | 7 | 5 | 0 | 0 |
+| validation | 9 | 0 | 2 | 0 | 7 | 2 | 0 | 0 |
 
 | Split | Observed input | Observed output | Unknown usage | Peak reserved request | Splits | Model s |
 | --- | --- | --- | --- | --- | --- | --- |

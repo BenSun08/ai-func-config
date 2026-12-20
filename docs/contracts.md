@@ -1831,6 +1831,14 @@ Show both runtime digests. The report checks its own inputs. The
 full archive check separately binds the receipt root and reconciles
 raw observations against the measured outcomes.
 
+A finished search may still produce a blocked or incomplete draft.
+Show search completion, approval readiness and whole-order credit
+separately. The readiness fraction covers reference-disqualified
+orders only. List any failed dependency and readiness checks outside
+that denominator too. Partition advice opportunities by no packet,
+preflight rejection, blocked client attempt and actual dispatch.
+A dispatched timeout counts once, among sent requests.
+
 Measurement version 2 binds the original registration, receipts
 and both earlier manifests in `first_attempt`. Check the complete
 [earlier inventory](evaluation-protocol.md#measurement-history-and-reuse).

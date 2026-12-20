@@ -10,6 +10,111 @@ from evals.runners.study import protocol
 from scripts import release_report as report
 
 
+@pytest.fixture(scope="module")
+def sealed_report():
+    # Read the historical evidence. Never call an acquisition entry point.
+    return report.render()
+
+
+def test_a_finished_search_can_still_miss_a_required_choice(sealed_report):
+    assert "| Search complete | Approval ready | Blocking codes |" in sealed_report
+    assert (
+        "| [kite-62](v0.1/test/kite-62.json) | function | mica-kite | True | False |"
+        in sealed_report
+    )
+    assert "| Complete order | 5/6 |" in sealed_report
+    assert "../../docs/decisions.md#where-the-selected-policy-still-fails" in sealed_report
+    assert "missed the independent F-BEACON choice SHADE.1" in sealed_report
+
+
+def test_disqualified_denominator_does_not_hide_a_faulty_approval(sealed_report):
+    assert "| Removed | Complete order | Ready on disqualified orders |" in sealed_report
+    assert "| rules | 2/9 | 0/6 |" in sealed_report
+    assert (
+        "| Removed | Order | Approval ready | Reference disqualified | Failed checks |"
+        in sealed_report
+    )
+    assert (
+        "| rules | [alder-67](v0.1/validation/alder-67.json) | True | False | "
+        "dependency mismatch, wrong readiness |"
+    ) in sealed_report
+    assert (
+        "| rules | [M40-r1](v0.1/development/M40-r1.json) | False | True | "
+        "dependency mismatch, outside checked pool |"
+    ) in sealed_report
+
+
+@pytest.fixture
+def rule_control(monkeypatch):
+    # Isolate consistency checks after the byte check, without touching a file.
+    original = report._sealed
+    target = report.OUT / "validation" / "summary.json"
+    replacement = read_json(target.read_bytes())["controls"]["rules"]
+
+    def changed(path, pin):
+        contents = original(path, pin)
+        if path == target:
+            contents["controls"]["rules"] = replacement
+        return contents
+
+    monkeypatch.setattr(report, "_sealed", changed)
+    return replacement
+
+
+def test_an_omitted_control_failure_is_not_a_clean_result(rule_control):
+    rule_control["failures"].clear()
+    with pytest.raises(ValueError, match="Control failures"):
+        report.render()
+
+
+def test_advice_counts_include_orders_stopped_before_a_client_attempt(sealed_report):
+    assert (
+        "| Orders | No packet | Rejected before attempt | Blocked attempts | Sent |"
+        in sealed_report
+    )
+    assert "| development | 14 | 6 | 1 | 0 | 7 | 5 | 0 | 0 |" in sealed_report
+    assert "| validation | 9 | 0 | 2 | 0 | 7 | 2 | 0 | 0 |" in sealed_report
+
+
+def test_advice_stops_cannot_be_counted_twice():
+    data = read_json((report.OUT / "advisory/summary.json").read_bytes())
+    data["validation"]["totals"]["blocked"] += 2
+    with pytest.raises(ValueError, match="Model dispatch counts"):
+        report.advice_report(data)
+
+
+def test_removed_knowledge_arms_show_failed_gates_even_without_a_wrong_acceptance(sealed_report):
+    assert "| Ready on disqualified orders | Useful plan | Control gate |" in sealed_report
+    assert "| rules | 11/14 | 0/13 | 5/6 | fail |" in sealed_report
+    assert "| attributes | 3/14 | 0/13 | 0/6 | fail |" in sealed_report
+    assert "| rules | 2/9 | 0/6 | 3/7 | fail |" in sealed_report
+    assert "| attributes | 0/9 | 0/6 | 0/7 | fail |" in sealed_report
+
+
+@pytest.mark.parametrize("field", ["wrong_acceptance", "useful_completion", "gate"])
+def test_control_totals_cannot_hide_a_failed_check(rule_control, field):
+    if field == "gate":
+        rule_control[field] = True
+    else:
+        rule_control["metrics"][field][0] += 1
+    with pytest.raises(ValueError, match="Control (metric|gate)"):
+        report.render()
+
+
+def test_a_sent_request_cannot_be_relabelled_as_a_blocked_attempt():
+    data = read_json((report.OUT / "advisory/summary.json").read_bytes())
+    totals = data["development"]["totals"]
+    totals["calls"] -= 1
+    totals["blocked"] += 1
+    with pytest.raises(ValueError, match="Model dispatch counts"):
+        report.advice_report(data)
+
+
+def test_receiver_check_and_dependency_are_separate_evidence(sealed_report):
+    assert "M40-r1 checked PULSE.1" in sealed_report
+    assert "alder-67 included PULSE.1 from the start" in sealed_report
+
+
 def test_release_count_retains_unknown_denominator():
     assert report.count([0, 0]) == "0/0"
     assert report.count([0, 5]) == "0/5"

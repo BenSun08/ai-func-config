@@ -97,7 +97,7 @@ def grades(summary, rows):
         ("Complete order", "complete_order"),
         ("Useful plan", "useful_completion"),
         ("Correct abstention", "correct_unresolved"),
-        ("Wrong readiness", "wrong_acceptance"),
+        ("Ready on disqualified orders", "wrong_acceptance"),
         ("Critical readiness", "critical_acceptance"),
         ("Evidence recall", "evidence_recall"),
         ("Scoped cell coverage", "cell_coverage"),
@@ -189,11 +189,22 @@ def grades(summary, rows):
     if misses:
         lines += [
             (
-                "Orders without full credit are listed below. The codes describe observed "
+                "A finished search can still miss a required choice. These orders lost "
+                "full credit. The codes describe observed "
                 "blockers. Each linked case preserves the evidence needed to distinguish a safe "
                 "stop from a wrong choice."
             ),
-            tab(["Order", "Policy", "Family", "Complete", "Ready", "Blocking codes"], misses),
+            tab(
+                [
+                    "Order",
+                    "Policy",
+                    "Family",
+                    "Search complete",
+                    "Approval ready",
+                    "Blocking codes",
+                ],
+                misses,
+            ),
         ]
     else:
         lines.append("Every measured order met its reference outcome on this split.")
@@ -223,7 +234,7 @@ def grades(summary, rows):
     return "\n\n".join(lines)
 
 
-def replay(name, summary):
+def replay(name, summary, cases):
     diag = summary["diagnostic"]
     title = name.capitalize()
     controls = summary["controls"]
@@ -298,22 +309,63 @@ def replay(name, summary):
             f"{count(checks['damaged_validated'])}, respectively."
         )
     )
-    lines.append(
-        tab(
-            ["Removed", "Complete order", "Wrong readiness", "Gains", "Losses"],
-            [
-                [
-                    key,
-                    count(controls[key]["metrics"]["complete_order"]),
-                    count(controls[key]["metrics"]["wrong_acceptance"]),
-                    pretty(controls[key]["gains"]),
-                    pretty(controls[key]["losses"]),
-                ]
-                for key in ("rules", "attributes")
-            ],
-        )
-    )
+    lines.extend(knowledge_controls(name, controls, cases))
     return "\n\n".join(lines)
+
+
+def knowledge_controls(name, controls, cases):
+    totals, failures = [], []
+    for removed in ("rules", "attributes"):
+        arm = controls[removed]
+        grades = {order: case["controls"][removed] for order, case in cases.items()}
+        observed = {k: g["failures"] for k, g in grades.items() if g["failures"]}
+        equal(arm["failures"], observed, "Control failures differ from case grades")
+        metrics = arm["metrics"]
+        for key in ("complete_order", "wrong_acceptance", "useful_completion"):
+            pairs = [grade["metrics"][key] for grade in grades.values()]
+            sums = [sum(col) for col in zip(*pairs, strict=True)]
+            equal(metrics[key], sums, "Control metric differs from case grades")
+        useful, possible = metrics["useful_completion"]
+        passed = not observed and (not possible or useful > 0)
+        equal(arm["gate"], passed, "Control gate differs from case grades")
+        totals.append(
+            [
+                removed,
+                count(metrics["complete_order"]),
+                count(metrics["wrong_acceptance"]),
+                count(metrics["useful_completion"]),
+                "pass" if passed else "fail",
+                pretty(arm["gains"]),
+                pretty(arm["losses"]),
+            ]
+        )
+        for order, problems in observed.items():
+            failures.append(
+                [
+                    removed,
+                    link(name, order),
+                    cases[order]["observations"][removed]["eligible"],
+                    bool(grades[order]["metrics"]["wrong_acceptance"][1]),
+                    pretty(problems),
+                ]
+            )
+    yield tab(
+        [
+            "Removed",
+            "Complete order",
+            "Ready on disqualified orders",
+            "Useful plan",
+            "Control gate",
+            "Gains",
+            "Losses",
+        ],
+        totals,
+    )
+    if failures:
+        yield tab(
+            ["Removed", "Order", "Approval ready", "Reference disqualified", "Failed checks"],
+            failures,
+        )
 
 
 def invariant_report(receipt):
@@ -370,16 +422,22 @@ def advice_report(data):
             totals["confirmed"] and totals["changed"] == 0 and totals["service_cost"] == 0,
             "Unverified model run",
         )
-        rows.append(
-            [
-                pop,
-                n,
-                *[
-                    totals[key]
-                    for key in ("no_packet", "calls", "confirmed", "valid", "blocked", "changed")
-                ],
-            ]
+        pairs = data[pop]["pairs"].values()
+        attempts = [a for pair in pairs for a in pair["usage"]["attempts"]]
+        no_packet = sum(pair["packet"] is None for pair in pairs)
+        rejected = sum(
+            pair["packet"] is not None and not pair["usage"]["attempts"] for pair in pairs
         )
+        sent = sum(attempt["sent"] for attempt in attempts)
+        blocked = len(attempts) - sent
+        equal(
+            [totals["no_packet"], totals["blocked"], totals["calls"]],
+            [no_packet, blocked, sent],
+            "Model dispatch counts differ from recorded attempts",
+        )
+        stops = [no_packet, rejected, blocked, sent]
+        equal(sum(stops), n, "Model dispatch counts disagree with the order inventory")
+        rows.append([pop, n, *stops, totals["confirmed"], totals["valid"], totals["changed"]])
         counts.append(
             [
                 pop,
@@ -411,17 +469,19 @@ def advice_report(data):
                 "comparison where a packet was available. The limit was one attempt, 30 seconds "
                 "and 512 reserved output tokens within 8,192 tokens. A metered reply can be "
                 "invalid. Only a valid proposal counts as a usable suggestion. A reply cannot "
-                "change the decision."
+                "change the decision. Each order had no packet, failed the packet check "
+                "before a client attempt, had a blocked attempt or sent one request."
             ),
             tab(
                 [
                     "Split",
                     "Orders",
-                    "No comparison",
+                    "No packet",
+                    "Rejected before attempt",
+                    "Blocked attempts",
                     "Sent",
                     "Confirmed replies",
                     "Valid",
-                    "Blocked",
                     "Decision changes",
                 ],
                 rows,
@@ -535,7 +595,10 @@ alternative met all the [registered adoption conditions](v0.1/protocol.json). Hu
 time and actual corrections are **UNKNOWN** for every policy. A result on complete orders
 alone cannot establish that human review effort did not increase. The validation tables give
 the gains and losses by order. The minimum count of edits to the proposed map is a separate
-diagnostic.
+diagnostic. The [case notes](../../docs/decisions.md#where-the-selected-policy-still-fails)
+explain why [kite-62](v0.1/test/kite-62.json) lost credit. The search finished and the draft
+correctly refused to combine alternatives for F-LEVEL.
+It also missed the independent F-BEACON choice SHADE.1.
 
 The evaluation uses invented Mica orders only. It cannot estimate field accuracy, staffing
 effort or production latency. It makes no deployment or publication decision.
@@ -603,14 +666,28 @@ member.
 
 Vocabulary, rule and attribute ablations are separate controls against function discovery.
 The coverage-removal control deliberately removes evidence from the same plan. These controls
-did not compete to become the default."""
+did not compete to become the default.
+
+The readiness fraction counts orders marked ready among those whose reference requires
+a block. A different failure can occur on an order that has a valid solution. The proposed
+plan can omit a dependency and still be marked ready. The tables below list the failed
+checks separately, including cases outside that denominator. Removing FOLLOW.1 leaves
+the RELAY.1 connection in place but loses the required receiver rule. Removing attributes
+left no correct nonempty plan in either population. Each control needs at least one such
+plan where positive cases exist, as well as zero failed checks.
+
+In the run without rules, M40-r1 checked PULSE.1 but the initial expansion lacked it.
+Without FOLLOW.1 the dependency could no longer justify adding it to the allowed pool.
+The draft stayed blocked. The order alder-67 included PULSE.1 from the start. The draft
+marked the order ready despite the missing dependency. The reference allowed approval
+with the dependency present, so this error falls outside the disqualified denominator."""
     data = [header]
     for pop in splits:
         data.append(grades(*splits[pop]))
     data.extend(
         [
             why,
-            *[replay(p, splits[p][0]) for p in ("development", "validation")],
+            *[replay(p, *splits[p]) for p in ("development", "validation")],
             advice_report(_sealed(OUT / "advisory/summary.json", pins["advisory"]["summary.json"])),
             invariant_report(_sealed(OUT / "mandatory.json", protocol["mandatory"])),
         ]

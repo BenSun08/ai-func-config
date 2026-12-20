@@ -26,7 +26,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_REVIEW | Frozen results through dd43192. Recheck all acceptance tests and review T15.1–3, including the report and CLI. |
+| M4 | T15 evaluation after application and T02 | IN_REVIEW | Verify the report corrections independently on both platforms. Keep all measured outcomes and decisions sealed. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -15374,6 +15374,130 @@ records the held-out omission and validation limitations. Human
 review effort remains UNKNOWN. Recheck the complete acceptance
 suite, mandatory receipt and archived evidence on the candidate
 and obtain cumulative T15 review before any local integration.
+
+### T15.3 · Cross-platform readback and independent review
+
+2026-12-20 UTC. The complete acceptance run on
+`7a37af404e33e69f35e1f58c7b65412f0457af21` covered 1,275 unique
+tests in 988.07 s with no skips, errors or failures. I checked
+the XML as well as the command exit. The three reviewers independently
+checked the scenario mapping, event history, costs, judgements,
+human-facing report and software identity. See their
+[findings and checks](reviews/findings.md#t15--cumulative-feature-review-at-7a37af4).
+
+```sh
+export BUSCONFIG_MODEL_MODE=disabled
+python3 -B $work/audit-study-history-v4.py 1c4b9e33f2c0d7a68d2fe42e0858524b0db4bfd7 31f6be06747bd1c67c955ff64dbeeb8402098222 0bead8848e2602e11c4fcc090d3fd5247e60bacb 355273ffafa791ffb342d69d830ddcda004f6348 bef488f3fc26d3d9f667e9441271664565397f47 252822fffe319cd0d80c763bcac67564b460221d dd43192381a261dd457006b5a24f4cbb4a7240bf
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance --junitxml=$work/t15-post.xml || exit $?
+uv run --offline --frozen python -m evals.runners.mandatory --output $work/t15-post-mandatory.json || exit $?
+cmp $work/t15-post-mandatory.json evals/reports/v0.1/mandatory.json || exit $?
+uv run --offline --frozen python -m scripts.release_report |cmp - evals/reports/release-v0.1.md
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split study-dev || exit $?
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split validation || exit $?
+uv run --offline --frozen python -m evals.runners.run_suite --split test || exit $?
+python3 -B $work/independent-matrix.py $work/t15-post-mandatory.json
+```
+
+The mandatory pass took 132.55 s for 127 unique tests. The new
+receipt matched the archived bytes. Independently checked 52 groups,
+134 assignments and all 381 phases. The Git evidence, report,
+artifact check and development, validation and test readbacks
+passed with the original observations.
+
+The separate Linux reader used a fresh archive of
+`7a37af404e33e69f35e1f58c7b65412f0457af21`. The host and guest
+verified SHA-256 `87f59cab1a509083c534b269abc9e55a08710820ee4e34a525422006e9ee1308`
+before extraction. The transfer held 822 files. It included the synthetic
+orders, answers and observations only in the disposable evaluation
+environment. I used the following container settings.
+
+```sh
+sudo docker run --rm -i --pull never --network none --read-only --cap-drop ALL \
+  --tmpfs /tmp:rw,exec,nosuid,size=512m -w /tmp \
+  sha256:e4c460bc6f8f8aede5a1411bce400972c3782d842507260858009b8a07fcfe93 /bin/sh -euc '\
+  cat > input.tgz; echo 87f59cab1a509083c534b269abc9e55a08710820ee4e34a525422006e9ee1308  input.tgz |sha256sum -c -;tar -xzf input.tgz;sh check.sh'
+```
+
+Under UID 10001, Linux x86-64 and Python 3.12.16,
+`check_artifacts.verify_experiment` and `release_report.verify`
+verified the archived cases, advice and byte-exact report.
+An audit hook blocked child processes and socket connections
+during readback. I also used the same three independent count,
+comparison and advice scripts on Linux. All 184 repeated records
+matched within the registered changes. No acquisition took place.
+
+### T15.3 · Distinguish a finished search from a correct order
+
+I checked the three report issues against the compressed observations
+and individual grades. With the rule removed, the 0/6 fraction for readiness on
+disqualified orders misses a separate dependency failure and incorrect
+readiness on alder-67.
+The reference permits a solution, so this particular case contributes
+0/0 to that fraction. With no attributes the control has zero useful
+plans in either population. All four knowledge ablations fail their
+own checks and remain diagnostic only.
+
+I worked in a private archive while the original regression ran.
+The first five regressions included a TypeError against a new helper
+signature. I moved that test to the report entry point, confirmed
+all five intended failures and got 56 passes after the first change.
+Four more control checks failed and then all 60 passed. A changed
+dispatch count and a missing reference link failed, then 61 passed.
+The new kite explanation initially exceeded Ruff's line length.
+I split the sentence and verified the report again. A final
+receiver explanation test failed before adding the missing context.
+I exercised the metric and gate mutations through the report entry
+point and rechecked all 62 archive and report tests. The private
+checks used an isolated import path with `PYTHONPATH="$PWD/src:$PWD"`,
+the candidate interpreter and disabled inference.
+
+```sh
+"$P" -BP -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_release_report.py
+"$P" -BP -m ruff format --no-cache scripts/release_report.py tests/acceptance/test_release_report.py
+"$P" -BP -m ruff check --no-cache scripts/release_report.py tests/acceptance/test_release_report.py
+"$P" -BP -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_release_report.py \
+  tests/acceptance/test_experiment_archive.py --junitxml=$work/view-public.xml
+"$P" -BP -m scripts.release_report > evals/reports/release-v0.1.md
+python3 -B $work/check-release-numbers-v3.py
+```
+
+I repeated the red and green checks on the branch, comparing the
+implementation, tests and output to the private proof. These are
+separate steps before and after the corresponding edits.
+
+```sh
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_release_report.py --junitxml=$work/tv-red.xml
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_release_report.py \
+  tests/acceptance/test_experiment_archive.py --junitxml=$work/tv-green.xml || exit $?
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+test ! -e $work/tv-verified.md
+uv run --offline --frozen python -m scripts.release_report > $work/tv-verified.md || exit $?
+cmp $work/tv-verified.md $work/presentation-7a37af4/evals/reports/release-v0.1.md
+shasum -a 256 $work/tv-verified.md
+cmp $work/tv-verified.md evals/reports/release-v0.1.md
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_release_gates.py --junitxml=$work/tv-gates.xml || exit $?
+uv run --offline --frozen python -m scripts.release_report |cmp - evals/reports/release-v0.1.md
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+python3 -B $work/compare-published-cases.py evals/reports/v0.1/{development,validation,test}
+python3 -B $work/check-release-numbers-v3.py
+python3 -B $work/count-advice-pairs.py evals/reports/v0.1
+```
+
+All 11 new cases failed as expected before the repair. The other 31
+passed in that run (4.18 s). The repaired suite passed 62/62 in
+4.54 s. All 76 release gate checks passed in 30.48 s. No skips or
+errors. Both Ruff checks, Git checks, identity checks and archive
+verification passed. The rebuilt report has 445 lines and 61 links,
+SHA-256 `821e77652de9a332b43fd9a13b7cf2eb4a802789c7dd5651ec875311c9a4efc5`.
+No changes to the study or application. Next, independent re-review
+of the named findings and offline verification on Linux.
 
 ## Historical record through T07 implementation
 
