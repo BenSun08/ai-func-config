@@ -1811,6 +1811,17 @@ Missing human measurements are null. An operational scenario receipt
 requires all phases of each pinned node and the successful process exit.
 Changing a frozen reference or split is a new experiment version.
 
+For the committed v0.1 study, run `python -m scripts.check_artifacts`
+from the locked project environment. The command binds the
+[final receipt file](../evals/reports/v0.1/receipts.json) and the
+advice acquisition commit independently. It also checks the
+[report](../evals/reports/release-v0.1.md) against its rendering.
+The three population commands use recorded evidence when the
+archives exist. A missing or damaged file invalidates verification.
+Never remove a test directory or test seal to obtain a fresh score.
+Later changes need their own build identity and must disclose any
+use of these orders, even if that earlier measurement failed.
+
 The standalone report binds the current protocol, decision,
 manifests and advisory summary to the same receipt file. Compare
 digests before decoding, including the summary and case files in

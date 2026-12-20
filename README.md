@@ -98,6 +98,38 @@ uv run pytest -q
 uv run ruff check .
 ```
 
+## Recheck the frozen study
+
+Read the [Mica evaluation decision](evals/reports/release-v0.1.md)
+alongside the [measurement protocol](docs/evaluation-protocol.md)
+and the [scenario register](evals/gold/release-v1/mandatory.json).
+For v0.1 the default is function discovery with the model disabled.
+It completed 3/9 validation orders and 5/6 held-out orders.
+[The decision record](docs/decisions.md#where-the-selected-policy-still-fails)
+explains the missed choices. The report includes per-family counts, the
+failed first validation and the cost of reusing known cases.
+The [policy record](evals/reports/v0.1/decision.json) predates
+the single held-out run. Review time and human corrections were
+not measured. These synthetic results cannot establish field accuracy.
+
+To check the committed evidence, use a clean, complete checkout.
+Run the artifact check first. Stop on any missing file or mismatch.
+The following commands verify saved observations without contacting
+a model or running the application on the held-out orders.
+
+```sh
+set -e
+uv run --frozen python -m scripts.check_artifacts
+uv run --frozen python -m evals.runners.ablate_retrieval --split study-dev
+uv run --frozen python -m evals.runners.ablate_retrieval --split validation
+uv run --frozen python -m evals.runners.run_suite --split test
+```
+
+To repeat the mandatory scenarios, start the isolated test services
+described above and follow the [matrix procedure](docs/evaluation-protocol.md#reproduce-the-mandatory-matrix).
+It writes a new receipt at a fresh path. Keep the frozen reports
+and their inputs intact.
+
 See
 [progress.md](docs/progress.md) for exact commands, observed results, scope
 decisions, remaining limitations and the next subtask.

@@ -1,5 +1,47 @@
 # Implementation decisions
 
+## T15.3 · Keep function discovery and disable automatic advice
+
+On 2026-12-20 UTC, before any held-out execution, we chose
+[function discovery with cutoff 20](../evals/reports/v0.1/decision.json)
+in `252822fffe319cd0d80c763bcac67564b460221d`. The
+[registered conditions](evaluation-protocol.md#frozen-quality-and-resource-limits)
+govern this comparison. In [validation](../evals/reports/release-v0.1.md#validation)
+all three approaches completed 3/9 orders. None of the six orders
+that required a block could be approved. The two alternatives had
+no gain and we had no human measurements. Counting map differences
+cannot establish time savings. We have no basis for switching policies.
+
+The two fixed-pool replays ask a different question. With identical
+validation hits the signed scores missed five required refusals in
+eight opportunities. The checked branch missed none. Keep candidate
+checks, planning and independent validation. The optional model
+suggested no usable changes in 23 pairs. The service timed out on
+seven requests. Keep the deterministic path independent of inference.
+
+### Where the selected policy still fails
+
+On [alder-32](../evals/reports/v0.1/validation/alder-32.json)
+the operator can now see both conflicting values. The search stops
+before finding a plan. The recorded need for evidence falls short
+of the paper's conflict disposition. On
+[alder-84](../evals/reports/v0.1/validation/alder-84.json)
+two expected assembly relationships were missing. Four other
+validation orders lost a separate positive choice alongside a
+legitimate refusal. The [single held-out execution](../evals/reports/v0.1/test/summary.md)
+showed the same limitation on [kite-62](../evals/reports/v0.1/test/kite-62.json).
+F-LEVEL could not combine two alternatives. The draft left it open
+but also omitted SHADE.1 on F-BEACON. All nine proposed choices
+were permitted. Only five of six orders were fully correct.
+
+Keep all misses in the [evaluation report](../evals/reports/release-v0.1.md).
+A future proposal to retain independent choices on an infeasible
+order must establish that shared resources, obligations and active
+dependencies cannot change those choices. It would require a new
+version and new families for any claim of unseen performance. These
+data have been used. The current gate supports a local synthetic
+demonstration only.
+
 ## T15.2 · Separate the two application versions — 2026-12-20
 
 VB-01 supersedes the earlier intention to keep the application

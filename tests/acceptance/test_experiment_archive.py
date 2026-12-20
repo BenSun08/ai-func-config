@@ -184,3 +184,33 @@ def test_first_historical_read_is_bounded(archive, monkeypatch, field):
             advisory._orders("development")
         else:
             check.verify_experiment(expected, "4" * 40)
+
+
+@pytest.fixture
+def artifact_command(archive, monkeypatch):
+    monkeypatch.setattr(check, "verify_example", lambda folder: "example")
+    monkeypatch.setattr(check, "verify_smoke", lambda folder, pin: None)
+    monkeypatch.setattr(check, "verify_model_results", lambda folder, replay: None)
+    return archive
+
+
+def test_artifact_command_rejects_a_different_complete_experiment(artifact_command):
+    _, _, seal, checked = artifact_command
+    seal()
+    with pytest.raises(ValueError, match="Changed release seals"):
+        check.main()
+    assert not checked
+
+
+def test_artifact_command_checks_the_report_after_the_receipts(artifact_command, monkeypatch):
+    from scripts import release_report
+
+    root, _, seal, checked = artifact_command
+    verify = check.verify_experiment
+    monkeypatch.setattr(check, "verify_experiment", lambda *args: verify(seal(), "4" * 40))
+    monkeypatch.setattr(release_report, "OUT", root)
+    monkeypatch.setattr(release_report, "render", lambda: "13/14")
+    (root.parent / "release-v0.1.md").write_text("14/14", encoding="utf-8")
+    with pytest.raises(ValueError, match="Release report differs from records"):
+        check.main()
+    assert checked == ["development", "validation", "test", "advisory"]

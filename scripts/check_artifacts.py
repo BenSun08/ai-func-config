@@ -16,6 +16,7 @@ from evals.runners.ablate_retrieval import (
     run_smoke,
     validate_pair,
 )
+from scripts import release_report
 from synthetic.renderers.demo import render_demo
 
 
@@ -226,6 +227,12 @@ def main():
     print("Reproduced the native draft, paired cases, signed scores and recorded summary.")
     verify_model_results(Path("evals/reports"), None)
     print("Checked all three model captures and reproduced the offline controls.")
+    verify_experiment(
+        "083f401520c977af0e7fcb6759920fea4cc2cdd213432c8f5e5e91f9257a6e66",
+        "355273ffafa791ffb342d69d830ddcda004f6348",
+    )
+    release_report.verify(release_report.OUT.parent / "release-v0.1.md")
+    print("Verified the frozen study, advisory captures and release report.")
 
 
 if __name__ == "__main__":

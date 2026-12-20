@@ -26,7 +26,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Render the report from the sealed results and verify readback without another acquisition. |
+| M4 | T15 evaluation after application and T02 | IN_REVIEW | Frozen results through dd43192. Recheck all acceptance tests and review T15.1–3, including the report and CLI. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -15289,6 +15289,91 @@ comparisons, 76 ablation checks and 46 replays. Keep the test
 evidence sealed and use readback only. These families are now seen.
 Do not adjust the candidate based on this result. Next generate the
 release report and verify the ordinary artifact command.
+
+### T15.3 · Check the frozen archive in the normal artifact command
+
+2026-12-16. Before registration, I exercised the final command
+in a private copy of the reporting scripts. The controls use
+a temporary complete synthetic archive, with no held-out case
+execution. The first collection found the parent checkout by
+mistake. I copied the project configuration and checked both
+imports, including the candidate advisory reader. I chose the
+same source roots for Ruff after an import grouping error in the
+partial checkout. Then I ran the following before and after
+connecting the two checks.
+
+```sh
+set -eo pipefail
+cd $work/release-reader-private
+export PYTHONPATH="$PWD:$work/release-preflight-40/src:$work/release-preflight-40" PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; from scripts import check_artifacts;from evals.runners import advisory; assert Path(advisory.__file__).is_relative_to("'"$work/release-preflight-40"'"); assert Path(check_artifacts.__file__).resolve().is_relative_to(Path.cwd())'
+"$p" -B -m pytest -p no:cacheprovider -c pyproject.toml --tb=short -q tests/acceptance/test_experiment_archive.py -k artifact_command
+"$p" -B -m ruff format --check --no-cache scripts/check_artifacts.py \
+  tests/acceptance/test_experiment_archive.py
+"$p" -B -m ruff check --no-cache --config 'src=[".","../release-preflight-40/src","../release-preflight-40"]' scripts/check_artifacts.py \
+  tests/acceptance/test_experiment_archive.py
+"$p" -B -m pytest -p no:cacheprovider -c pyproject.toml --tb=short -q tests/acceptance/test_experiment_archive.py
+```
+
+Both new tests failed in 1.90 s because the original command
+returned after M1 and M2. Using test pins only in the private
+copy, all 20 passed in 1.96 s. A different complete experiment
+is refused before reading any cases. After checking all three
+splits and the model archive, the command also refuses a changed
+fraction in the Markdown report. The preflight did not write
+any v0.1 result. I reserved the real pins for the post-test
+commit and kept these changes out of the acquisition build.
+
+### T15.3 · Verify the measured results and public report
+
+2026-12-20 UTC. On `dd43192381a261dd457006b5a24f4cbb4a7240bf`
+I repeated the two command controls with the actual readers. Both
+failed with DID NOT RAISE in 1.13 s. The original command stopped
+after the earlier examples. I bound the receipt digest and actual
+model acquisition commit, then required byte agreement with the
+regenerated report. No runtime, acquisition or reference file changed.
+
+```sh
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_experiment_archive.py -k artifact_command --junitxml=$work/tpost-red.xml
+python3 -B $work/audit-study-history-v4.py 1c4b9e33f2c0d7a68d2fe42e0858524b0db4bfd7 31f6be06747bd1c67c955ff64dbeeb8402098222 0bead8848e2602e11c4fcc090d3fd5247e60bacb 355273ffafa791ffb342d69d830ddcda004f6348 bef488f3fc26d3d9f667e9441271664565397f47 252822fffe319cd0d80c763bcac67564b460221d dd43192381a261dd457006b5a24f4cbb4a7240bf
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_experiment_archive.py \
+  tests/acceptance/test_release_report.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_release_gates.py || exit $?
+uv run --offline --frozen python -m scripts.release_report > evals/reports/release-v0.1.md || exit $?
+shasum -a 256 evals/reports/release-v0.1.md
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split study-dev || exit $?
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split validation || exit $?
+uv run --offline --frozen python -m evals.runners.run_suite --split test || exit $?
+python3 -B $work/compare-published-cases.py evals/reports/v0.1/{development,validation,test}
+python3 -B $work/check-release-numbers-v2.py
+python3 -B $work/count-advice-pairs.py evals/reports/v0.1
+```
+
+All 51 archive and report checks passed in 5.85 s, then 76 release
+gate checks passed in 30.06 s. The grouped artifact check passed.
+Both paired commands verified their existing archives. The test
+command confirmed reuse of original observations without another
+execution. Ruff checked formatting on 379 files. Git checks passed.
+
+The [420-line report](../evals/reports/release-v0.1.md) has SHA-256
+`16f20a1251672075b3ea637a4a28e1edc34199d62f8cc20804b0b4ea07215a00`.
+The independent check verified 57 links, 133 metric fractions,
+ten families, all 23 missed order and policy combinations, seven
+discovery budget rows, four replay rows, 52 mandatory groups and
+23 model pairs. It confirmed both runtime digests, the separate
+first-attempt costs and two field questions on one validation order.
+
+The [policy rationale](decisions.md#where-the-selected-policy-still-fails)
+records the held-out omission and validation limitations. Human
+review effort remains UNKNOWN. Recheck the complete acceptance
+suite, mandatory receipt and archived evidence on the candidate
+and obtain cumulative T15 review before any local integration.
 
 ## Historical record through T07 implementation
 
