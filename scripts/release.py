@@ -5,6 +5,7 @@ import fcntl
 import http.client
 import json
 import os
+import re
 import socket
 import sys
 from contextlib import contextmanager
@@ -135,11 +136,51 @@ def load_installation(engine, t):
     return receipt
 
 
+def check_participants(engine, t):
+    """An interrupted operator can leave a live one-off after the file lock closes."""
+    running = {}
+    for name in ("db", "api", "worker"):
+        cid = t.compose(engine, "ps", "-q", name)
+        if cid:
+            require(re.fullmatch("[0-9a-f]{64}", cid), "Expected one service per role")
+            running[name] = cid
+    for selector, roles in (
+        ("label=com.docker.compose.project=" + t.project, set(running)),
+        ("network=" + t.project + "_default", set(running)),
+        ("volume=" + t.project + "_postgres", {"db"}),
+        ("volume=" + t.project + "_artifacts", {"api", "worker"}),
+    ):
+        allowed = {running[r] for r in roles if r in running}
+        rows = engine.run(
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            selector,
+            "--format",
+            '{{.ID}} {{.State}} {{.Label "com.docker.compose.oneoff"}}',
+            step="Check for unfinished maintenance",
+        )
+        for row in rows.splitlines():
+            fields = row.split()
+            if len(fields) >= 2 and fields[1] == "exited":
+                continue
+            require(
+                len(fields) == 3
+                and fields[0] in allowed
+                and fields[1] == "running"
+                and fields[2].lower() == "false",
+                "Resolve unfinished maintenance or unexpected storage users first",
+            )
+
+
 def up(engine, t, receipt, *, local_model=False):
     require(
         read_json(regular(t.root / "ready.json")) == identity(t),
         "An empty recovery instance must be restored first",
     )
+    check_participants(engine, t)
     for name in ("postgres", "artifacts"):
         owner = engine.run(
             "volume",
@@ -195,14 +236,45 @@ def up(engine, t, receipt, *, local_model=False):
     return health(engine, t, db_image(receipt))
 
 
+def stop_service(engine, t, service, *, optional=False):
+    if optional:
+        cid = t.compose(engine, "ps", "--all", "-q", service)
+        if not cid:
+            return
+        require(re.fullmatch("[0-9a-f]{64}", cid), "Expected one service per role")
+    else:
+        cid = service_id(engine, t, service)
+    t.compose(engine, "stop", "-t", "60", service, step="Stop " + service)
+    status = engine.run(
+        "inspect", "--format", "{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}", cid
+    )
+    require(
+        status == "exited 0 false" and not t.compose(engine, "ps", "-q", service),
+        "Expected a graceful " + service + " stop",
+    )
+
+
 def stop(engine, t, *, database=True):
     for service in ("api", "worker", "db") if database else ("api", "worker"):
-        t.compose(engine, "stop", "-t", "20", service, step="Service stop")
-        require(not t.compose(engine, "ps", "-q", service), "Service did not stop")
+        stop_service(engine, t, service, optional=True)
 
 
 def smoke(engine, t, dest, previous=None):
     _location(dest)
+    if previous is None:
+        for service in ("api", "worker"):
+            mode = t.compose(
+                engine,
+                "exec",
+                "-T",
+                service,
+                "python",
+                "-IB",
+                "-c",
+                "from busconfig.settings import load_settings; print(load_settings().model_mode)",
+                step="Verify the live demo profile",
+            )
+            require(mode == "disabled", "Ordinary smoke requires model-disabled API and worker")
     api = service_id(engine, t, "api")
     dest.mkdir(mode=0o700)
     mounts = [

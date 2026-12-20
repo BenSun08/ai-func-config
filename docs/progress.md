@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Storage interruption checks passed. Verify launch, shutdown, interrupted maintenance and review lineage before reassembly. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Check independent backup copies, cleanup, provider exit and earlier revisions. Repeat Linux operator checks on the clean source. |
+| M4 | T16-PF-04, W02, W05 · Service lifecycle | IN_PROGRESS | Real Linux reproduction. 151 unit checks. Repeat the lifecycle probes on the clean build. |
 | M4 | T16-W01 and R06 · Storage loss | VERIFIED_LOCAL | Three SIGKILL probes, retry and two object readbacks. 142 integration checks after moving the disk-full injection. |
 | M4 | T16-PF-01 · Assembly provenance | VERIFIED_LOCAL | 131 checks. Pin the library layout and verify the index, checkout and inputs across rendering. |
 | M4 | T16-W04 · First workflow verdict | VERIFIED_LOCAL | 28 checks passed including the later-report and redaction controls. |
@@ -36,6 +37,65 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-PF-04, W02 and W05 · Enforce startup, smoke and shutdown checks
+
+2026-12-20 UTC. Based on `aa5bb08e14f6b5388950f778c23564e0e14fc2f2`.
+On the private Linux VM used the actual CLI from the earlier
+`3c7c977` kit for an additional disposable project. The test
+driver invoked `scripts.rehearsal.Exercise.create` with a fresh
+root and port, verified the worker identity and retired just that
+project via `discard` in a finally block. Observed all three defects.
+No inconsistent dump was observed.
+
+* With services stopped, a 130-second `migrate` one-off was still
+  holding the project. Ordinary `up` started both application
+  services. Ended the one-off only after observing its state.
+* With `up --local-model`, ordinary smoke failed after changing
+  knowledge imports, orders, runs and export requests from
+  (0,0,0,0) to (1,1,1,0). No provider was present.
+* With a deliberately suspended disposable worker, ordinary
+  stop returned exit 0 in 24.28 s. Docker reported
+  `exited 137 false`. This simulated a slow process independently
+  of provider performance.
+
+```bash
+# Inside that private guest, with the dedicated instance and local engine
+"${release[@]}" stop --state "$state"
+# Compose run --rm -d --no-deps --pull never -T migrate python -IB -c 'import time;time.sleep(130)'
+"${release[@]}" up --state "$state"
+# End the rehearsal holder, then check an empty site with HTTP configured
+"${release[@]}" up --state "$state" --local-model
+"${release[@]}" smoke --state "$state" --output "$site/ordinary-demo"
+# Driver suspended its own worker and scheduled a resume after 29 s if still running
+"${release[@]}" stop --state "$state"
+# Owner regression in the T16 worktree
+uv run --offline --frozen pytest -c pyproject.toml $work/test_release_lifecycle.py -q --tb=short --junitxml=$work/zguard-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_release_lifecycle.py \
+  tests/unit/test_release_bundle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_release_host.py \
+  tests/unit/test_release_settings.py \
+  tests/unit/test_release_monitor_codes.py \
+  tests/unit/test_maintenance.py \
+  tests/unit/test_recovery_commands.py \
+  tests/unit/test_recovery_drill.py \
+  tests/unit/test_restart_drill.py -q --tb=short --junitxml=$work/zguard-unit.xml || exit $?
+uv run --offline --frozen ruff check --no-cache scripts/release.py scripts/backup.py scripts/rehearsal.py tests/acceptance/test_deployment.py tests/unit/test_release_lifecycle.py
+uv run --offline --frozen ruff format --check scripts/release.py scripts/backup.py scripts/rehearsal.py tests/acceptance/test_deployment.py tests/unit/test_release_lifecycle.py
+git diff --check
+```
+
+Before implementation 19 of 20 isolated checks failed. Reprint
+alone passed. The 20 checks then passed in an isolated copy of
+the scripts. On the combined candidate 151 unit cases passed
+in 44.088 s with no errors or skips. Lint, format and whitespace
+passed. The host checks service identity before admission, reads
+only the effective model modes before a new demo and shares the
+backup's exit verification with ordinary shutdown. Repeat the
+actual negative controls on the fresh kit, including the delayed
+worker, before closure. Continue with private transfer and
+independent teardown.
 
 ### T16-W01 and R06 · Survive hard process loss before publication
 

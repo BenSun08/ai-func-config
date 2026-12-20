@@ -6,22 +6,10 @@ import os
 import time
 from pathlib import Path
 
-from scripts.release import db_image, identity, up
+from scripts.release import db_image, identity, stop_service, up
 from scripts.release_files import ReleaseError, read_json, regular, require, write_json
-from scripts.release_host import _location, health, monitor, service_id
+from scripts.release_host import _location, health, monitor
 from scripts.release_transfer import run, transfer
-
-
-def stop_service(engine, t, service):
-    cid = service_id(engine, t, service)
-    t.compose(engine, "stop", "-t", "60", service, step="Stop " + service)
-    status = engine.run(
-        "inspect", "--format", "{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}", cid
-    )
-    require(
-        status == "exited 0 false" and not t.compose(engine, "ps", "-q", service),
-        "Expected a graceful " + service + " stop",
-    )
 
 
 def drain(engine, t, *, seconds=600):

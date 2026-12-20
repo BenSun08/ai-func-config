@@ -191,8 +191,11 @@ run_id=$(python3 -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["sce
 "${release[@]}" monitor --state "$active" --run-id "$run_id"
 ```
 
-Use smoke on a fresh active installation. It writes real synthetic
-orders, approvals and exports. Keep `demo/report.json` for replay.
+Use ordinary smoke on a fresh active installation with the model
+disabled on both API and worker. The host checks both profiles
+before the client writes anything. If the check fails, finish
+pending work and run `up` without `--local-model` first.
+A successful run writes synthetic orders, approvals and exports. Keep `demo/report.json` for replay.
 See [the four expected outcomes](demo.md#four-orders). To use the
 interface open [Mica](http://127.0.0.1:8000/) and supply the value
 from `active/private/reviewer` only in the local password field.
@@ -346,6 +349,17 @@ the same kit and private instance directory. To restart from a
 new shell, restore the nonsecret path variables, change to
 `"$work/kit"` and rebuild the `access` and `release` Bash arrays
 from steps 2 and 3. Never rerun `create` against an existing state.
+Allow 60 seconds per service. A nonzero exit, memory kill or
+replacement service makes the stop fail. The remaining services
+may still be running. Check the exact project and service states
+before recovery. A previous stop does not drain pending jobs.
+
+If a maintenance shell closes unexpectedly, the container can keep
+running. `up` refuses unfinished maintenance and unexpected users of
+the storage or internal network. Check the installation identity
+and compare the service IDs. Wait for the job to finish and inspect
+the receipt. Retain any partial output separately. Never start over
+a partially restored database or stop an unknown container.
 
 ```bash
 "${release[@]}" stop --state "$recovery"

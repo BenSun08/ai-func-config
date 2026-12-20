@@ -37,6 +37,14 @@ def test_deployment_starts_from_clean_state(deployed):
         assert status["guest"] == 401
 
 
+def test_refuse_maintenance_overlap_and_model_enabled_demo(deployed):
+    assert (
+        deployed["refused_start"]
+        == "Resolve unfinished maintenance or unexpected storage users first"
+    )
+    assert deployed["refused_smoke"] == "Ordinary smoke requires model-disabled API and worker"
+
+
 def test_file_loss_recovers_in_the_same_volume(deployed):
     assert deployed["storage"] == {
         "interrupted": {"order": "SIGKILL", "knowledge": "SIGKILL", "object": "SIGKILL"},

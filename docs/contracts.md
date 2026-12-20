@@ -1908,8 +1908,19 @@ once. The directory must be new. Retain the state directory, private
 credentials, database volume and artifact volume. A `recovery`
 instance omits migrations. It cannot serve the application before
 successful recovery. `up`, `stop`, `health`, `monitor` and `smoke`
-all take `--state DIR`. Stop keeps the persistent data. A successful
-`up` checks the mounted volume, loopback-only API mapping and
+all take `--state DIR`. Stop keeps persistent data. It requests
+up to 60 seconds for each present service and checks the original
+container ID for a zero exit, no OOM kill and no running replacement.
+An absent service in a partially installed project can be skipped.
+A failed stop can leave subsequent services running.
+
+Under the instance lock, `up` first compares active project members,
+private network participants and users of each persistent volume
+with the normal service IDs. An unfinished one-off, foreign user
+or ambiguous identity blocks the start. This guards against a
+maintenance task left behind by a terminated host command. Exclusive
+operator access is still required. A successful `up` checks the
+mounted volume, loopback-only API mapping and
 authenticated responses. The default configuration disables the
 model. `up --local-model` pins the optional local endpoint at
 127.0.0.1:18193 inside each service's own network namespace.
@@ -1917,7 +1928,11 @@ No model, model port, host bridge to a provider or credentials for
 inference are supplied. Start again without the flag to switch back.
 
 `smoke --output DIR` creates a new directory and verifies the
-download as the operator. `--previous FILE` selects reproduction.
+download as the operator. Ordinary demo mode checks the live
+API and worker configuration via their settings loaders before
+creating the destination or starting the client. Both must have
+model access disabled. `--previous FILE` selects reproduction of
+an existing approval and never starts inference.
 `monitor --run-id RUN-ID` reads durable state in the worker container.
 The separate `scripts.rehearsal` command owns only new temporary
 instances. It checks the generated credentials against the reports.

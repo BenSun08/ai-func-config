@@ -4,6 +4,7 @@ import argparse
 import http.client
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -32,7 +33,7 @@ def port():
         return sock.getsockname()[1]
 
 
-def invoke(sudo, action, *args):
+def invoke(sudo, action, *args, refusal=None):
     options = ["--sudo"] if sudo else []
     p = subprocess.run(
         [sys.executable, "-B", "-m", "scripts.release", *options, action, *args],
@@ -41,6 +42,12 @@ def invoke(sudo, action, *args):
         timeout=1500,
         capture_output=True,
     )
+    if refusal:
+        require(
+            p.returncode == 1 and p.stderr.strip() == refusal.encode() and not p.stdout,
+            "Expected operator refusal was missing",
+        )
+        return refusal
     if p.returncode:
         # The operator CLI returns fixed diagnostics. Do not emit raw subprocess logs.
         print(f"Linux operator step failed ({action})", file=sys.stderr)
@@ -166,6 +173,42 @@ class Exercise:
                 self.targets.append(Target.load(root))
         return self.targets[-1], install
 
+    def refused_start(self, target):
+        # Exercise a real maintenance container that outlived its operator.
+        # It holds the volume in a stopped rehearsal project and does no work.
+        cid = target.compose(
+            self.engine,
+            "run",
+            "--rm",
+            "-d",
+            "--no-deps",
+            "--pull",
+            "never",
+            "-T",
+            "migrate",
+            "python",
+            "-IB",
+            "-c",
+            "import time; time.sleep(90)",
+            step="Temporary maintenance holder",
+        )
+        require(re.fullmatch("[0-9a-f]{64}", cid), "Unexpected maintenance ID")
+        try:
+            outcome = invoke(
+                self.sudo,
+                "up",
+                "--state",
+                target.root,
+                refusal="Resolve unfinished maintenance or unexpected storage users first",
+            )
+            require(
+                not target.compose(self.engine, "ps", "-q", "db", "api", "worker"),
+                "A stopped service restarted during maintenance",
+            )
+            return outcome
+        finally:
+            self.engine.run("stop", "-t", "2", cid, step="Remove temporary maintenance holder")
+
     def demonstrate(self, wheels):
         build = invoke(
             self.sudo, "build", "--wheelhouse", wheels, "--output", self.build, "--repeat"
@@ -178,16 +221,34 @@ class Exercise:
         demo = read_json(dest / "report.json")
         observation = self.run(t, "monitor", "--run-id", demo["scenarios"]["E19"]["run_id"])
         self.run(t, "stop")
+        maintenance = self.refused_start(t)
         restart = self.run(t, "up")
         readback(t, demo)
         health = self.run(t, "up", "--local-model")
+        declined = self.directory / "declined"
+        smoke = invoke(
+            self.sudo,
+            "smoke",
+            "--state",
+            t.root,
+            "--output",
+            declined,
+            refusal="Ordinary smoke requires model-disabled API and worker",
+        )
         state = self.run(t, "monitor")
+        require(
+            not declined.exists()
+            and all(state[k] == observation[k] for k in ("workflow", "exports")),
+            "Refused smoke changed the installation",
+        )
         require(state["model"]["status"] == "unavailable", "Expected absent optional model")
         outage = dict(health=health, model=state["model"], **readback(t, demo))
         self.run(t, "up")
         return dict(
             build=build,
             storage=storage,
+            refused_start=maintenance,
+            refused_smoke=smoke,
             install=install,
             first=first,
             demo=demo,
