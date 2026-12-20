@@ -26,7 +26,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Repeat nine validation orders, verify the joint explanations and compare all 184 observations. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Pair the 23 deterministic function runs with separate loopback advice. Leave test sealed. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -15032,6 +15032,89 @@ choices and 0/57 missed abstentions. Removing attributes yielded
 3/14 complete orders and removing rules gave 11/14. The validator
 blocked all six deliberately damaged plans. Human time and human
 corrections remain UNKNOWN. Run validation next under the same pins.
+
+### T15.2 · Repeat validation with the second registration
+
+2026-12-20 UTC. I started on clean local commit
+`0bead8848e2602e11c4fcc090d3fd5247e60bacb`.
+
+```sh
+test "$(git rev-parse HEAD)" = 0bead8848e2602e11c4fcc090d3fd5247e60bacb
+test -z "$(git status --porcelain)"
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split validation
+uv run --offline --frozen python -Bu - validation 0bead8848e2602e11c4fcc090d3fd5247e60bacb < "$work/pin-v01.py"
+python3 -B "$work/independent-archive.py" evals/reports/v0.1/validation
+git diff --check
+```
+
+The [saved record](../evals/reports/v0.1/validation/manifest.json) had SHA-256
+`e0ca4a4d59dde95206dff77f145199af3fb01aa03531bca370f526d81ad3cf9d`.
+The receipt inventory after this step had SHA-256
+`b1fc65e0f701edf6641933c8558853f88a49d244a4d906444f17225355aa5dbb`.
+
+I also checked the records without importing application code.
+
+```sh
+python3 -B "$work/compare-published-cases.py" evals/reports/v0.1/development evals/reports/v0.1/validation
+python3 -B "$work/verify-comparable.py" development validation
+python3 -B "$work/compare-attempts-v2.py" development validation
+```
+
+I read the compressed records and checked the budgets separately.
+
+```sh
+python3 -B $work/independent-budget.py v0.1-first validation e6b7714ee0923487241a1338376278a56bb8b3a1c18d2c036c6a355a0e8c14b9
+python3 -B $work/independent-budget.py v0.1 validation e0ca4a4d59dde95206dff77f145199af3fb01aa03531bca370f526d81ad3cf9d
+```
+
+The 145 journal entries reconcile with the raw observations.
+Across 63 isolated application processes I measured 231.090 s
+of process time including 130.624 s of pipeline time.
+The score-only control took another 0.209 s.
+The longest process took 7.299 s. The largest single pipeline
+time was 5.220 s. Each command stayed within the frozen caps.
+There were 1,424 candidate checks and 335 incomplete comparisons,
+zero model calls and no service charges.
+
+The non-timing totals matched the first registration. Its separate
+process cost was 270.537 s, including 150.121 s for the pipeline.
+The original score replay took 0.217 s. The repeat does not
+replace that work or restore unseen status.
+
+All [nine validation cases](../evals/reports/v0.1/validation/summary.md)
+were reused. Both independent checks reconcile the 184 observations.
+Exactly seven records for alder-32 each gained two field questions.
+Outside the registered software, measured clocks, reconstructed
+explanations and resulting identifiers, the data matched. There was
+no change to selections, eligibility or checks. The first validation
+still has no valid summary. This second measurement passed its gates.
+
+Every discovery policy completed just **3/9** orders. Each retained
+5/6 required refusals and matched 3/7 nonempty maps. None produced
+a wrong approval in six disqualified cases, including five critical.
+All three recovered 289/291 evidence items and matched the 34
+labelled joins. For function discovery the direct edge labels covered
+66/72 accepted edges. Four selection edits are an automated distance.
+Human time and corrections remain UNKNOWN.
+
+- On alder-32 the conflict now has an explanation. The planner
+  still stopped without resolving the required conflict disposition.
+- On alder-84 the two missing assembly relationships involved pins A4
+  and logic A4 and A5. The unsupported combination stayed blocked.
+- On flint-15, flint-39, madder-18 and madder-53, the application
+  retained the refusal but also omitted a separate required choice.
+  Each omission cost whole-order credit.
+
+Signed scores on the fixed row trace matched 2/9 plans. Five of 12
+proposals were wrong and five of eight required abstentions were
+missed. The checked replay matched 5/9 with 0/6 wrong and 0/8 missed.
+Removing attributes yielded 0/9 complete orders and removing rules
+gave 2/9. Independent validation blocked all three damaged plans.
+
+Neither alternative improved whole-order correctness. Neither
+established non-regression in human effort. Keep function as the
+baseline and measure optional advice on these two populations only.
+Record the policy decision in its own commit before test.
 
 ## Historical record through T07 implementation
 

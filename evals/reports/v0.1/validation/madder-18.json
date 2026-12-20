@@ -1,0 +1,1551 @@
+{
+  "artifacts": {
+    "attributes": "9fd7c9963f3be13fff732160f83e3ac462ccb2070a07be019ad58b6c5ec62d97",
+    "audit": "e31eb38707f57c252a12545207bcd4da12de956b82cfc3cf20ccb447ec179f59",
+    "fixed": "83088945a5ab44344917af2c5a1cb99d3916a34ec198b8c2debb5b8c1ea981b9",
+    "function": "14113c289421f1520f3066a7f6978f64a380c154665e06d31c5e22c019393052",
+    "hybrid": "62b00e8bfc8a76c0b0b38504e51fdcf588babf54960c5d2b779fbc32e813956f",
+    "row": "2e8de41a811d4d93a0d5f576acedcfb71d3432d39efcadb581cd921758a9b15d",
+    "rules": "bc61e17d1bdbc2d4760f689cb7980ac5f1d0b2c9c754be4c136db4b1a04e6057",
+    "score": "c83fd75f50315d16e6a0902945ff909957af271a4487d7dff213adaab1a91929"
+  },
+  "case_id": "madder-18",
+  "controls": {
+    "attributes": {
+      "case_id": "madder-18",
+      "correct": false,
+      "failures": [],
+      "family": "mica-madder",
+      "metrics": {
+        "accepted_join_coverage": [
+          16,
+          16
+        ],
+        "candidate_after": [
+          1,
+          1
+        ],
+        "candidate_before": [
+          0,
+          1
+        ],
+        "candidate_checked": [
+          1,
+          1
+        ],
+        "cell_coverage": [
+          33,
+          33
+        ],
+        "complete_order": [
+          0,
+          1
+        ],
+        "correct_unresolved": [
+          0,
+          1
+        ],
+        "critical_acceptance": [
+          0,
+          1
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          16,
+          16
+        ],
+        "evidence_recall": [
+          43,
+          43
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          6,
+          6
+        ],
+        "join_recall": [
+          6,
+          6
+        ],
+        "relationship_recall": [
+          10,
+          10
+        ],
+        "selected_precision": [
+          0,
+          0
+        ],
+        "separations": [
+          1,
+          1
+        ],
+        "useful_completion": [
+          0,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          1
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 1,
+      "unresolved": [
+        "F-BEACON",
+        "F-TAG"
+      ],
+      "unscored_direct_joins": [],
+      "unscored_joins": [
+        [
+          "logic/logic/A4",
+          "logic/logic/A6"
+        ],
+        [
+          "logic/logic/A4",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A4",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A4",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A6",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A6",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A6",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A7",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A7",
+          "trim/trim/A8"
+        ],
+        [
+          "switches/switches/A4",
+          "trim/trim/A8"
+        ]
+      ],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    },
+    "normalization": {
+      "with": {
+        "assertions": 53,
+        "clauses": 41,
+        "control": "sha256:6779a662c18bf7c949d8d6abd80427c3e2291b8a259574147e04597ab178b82a",
+        "elapsed_ns": 11123849,
+        "interpretation": "sha256:7752c97479d19479c5b0dc088f0e7cd9a4279862d59634989cf22ac2e0130d5d",
+        "issues": [],
+        "language": "mica-v1",
+        "native": "sha256:7352acb754671b7816396d14ce5eed06cbf85f1d3050af5ba860ecc0e877f06f",
+        "requirements": 2,
+        "unparsed": 0
+      },
+      "without": {
+        "assertions": 44,
+        "clauses": 41,
+        "control": "sha256:6779a662c18bf7c949d8d6abd80427c3e2291b8a259574147e04597ab178b82a",
+        "elapsed_ns": 10669428,
+        "interpretation": "sha256:78dc7937c715b7998a517ed3001a01d43c4a697f2ea08c1cdc3609dba49fe4f6",
+        "issues": [
+          "UNPARSED_REQUIREMENT"
+        ],
+        "language": null,
+        "native": "sha256:7352acb754671b7816396d14ce5eed06cbf85f1d3050af5ba860ecc0e877f06f",
+        "requirements": 0,
+        "unparsed": 1
+      }
+    },
+    "order_check": {
+      "check_count": 0,
+      "codes": [
+        "INCOMPLETE_SELECTION",
+        "MISSING_REQUIRED_SELECTION",
+        "SAME_FUNCTION_COMPOSITION_FORBIDDEN",
+        "UNCOVERED_REQUIREMENT"
+      ],
+      "plan_hash": "sha256:88dc7d251c91725de34ea200775c70b6b4789c0b04028eae5e21dcea95f6335d",
+      "planner_codes": [
+        "SAME_FUNCTION_COMPOSITION_FORBIDDEN",
+        "UNCOVERED_REQUIREMENT"
+      ],
+      "planner_only": false,
+      "validated": false
+    },
+    "rules": {
+      "case_id": "madder-18",
+      "correct": false,
+      "failures": [],
+      "family": "mica-madder",
+      "metrics": {
+        "accepted_join_coverage": [
+          16,
+          16
+        ],
+        "candidate_after": [
+          1,
+          1
+        ],
+        "candidate_before": [
+          0,
+          1
+        ],
+        "candidate_checked": [
+          1,
+          1
+        ],
+        "cell_coverage": [
+          33,
+          33
+        ],
+        "complete_order": [
+          0,
+          1
+        ],
+        "correct_unresolved": [
+          1,
+          1
+        ],
+        "critical_acceptance": [
+          0,
+          1
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          16,
+          16
+        ],
+        "evidence_recall": [
+          43,
+          43
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          6,
+          6
+        ],
+        "join_recall": [
+          6,
+          6
+        ],
+        "relationship_recall": [
+          10,
+          10
+        ],
+        "selected_precision": [
+          0,
+          0
+        ],
+        "separations": [
+          1,
+          1
+        ],
+        "useful_completion": [
+          0,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          1
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 1,
+      "unresolved": [
+        "F-BEACON",
+        "F-TAG"
+      ],
+      "unscored_direct_joins": [],
+      "unscored_joins": [
+        [
+          "logic/logic/A4",
+          "logic/logic/A6"
+        ],
+        [
+          "logic/logic/A4",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A4",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A4",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A6",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A6",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A6",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A7",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A7",
+          "trim/trim/A8"
+        ],
+        [
+          "switches/switches/A4",
+          "trim/trim/A8"
+        ]
+      ],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    }
+  },
+  "diagnostic": {
+    "checked": {
+      "correct_abstention": [
+        1,
+        1
+      ],
+      "failures": [],
+      "issues": [
+        {
+          "code": "INCOMPLETE_SELECTION",
+          "severity": "BLOCKING",
+          "target": "selection"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "REPLAY_ONLY",
+          "severity": "BLOCKING",
+          "target": "pool"
+        },
+        {
+          "code": "SAME_FUNCTION_COMPOSITION_FORBIDDEN",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-8ce59f82c6bea3af10d7a6e98b1e40f5af39898340569e174a69fe0e4d8b2961"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-9ed6b9901926ec6ea5d096b2092850dfc6557dabeab8c9cff458a017ff09c458"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        }
+      ],
+      "matches_plan": false,
+      "missed": [],
+      "missing": [
+        "F-TAG"
+      ],
+      "required_issues": [],
+      "selections": {},
+      "wrong": {}
+    },
+    "checked_ns": 1382436437,
+    "complete": true,
+    "missing": [],
+    "missing_dependency": false,
+    "obligations": {
+      "allocations": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "clauses": "sha256:f86a13bf7de41cd4c11ccbf903333429b1af14ac88527bed26072d2f56646963",
+      "guards": "sha256:f4af0d3aa488d1a47a1e845d7b16ac3de6f668df15b8807ba4446404634fd2ae",
+      "requirements": "sha256:d5e2c825373653e4b5ad8f9cf2ba3e61910c69d1a97286e48656596a7d79c56f",
+      "residual": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "root": "sha256:8f57f951232888c2d70732105e75fef7ec28e781cd3d22bca3adca5ddb9fe08b"
+    },
+    "score": {
+      "abstentions": {
+        "F-CALL": "NONPOSITIVE",
+        "F-LAMP": "NONPOSITIVE",
+        "F-LEVEL": "NONPOSITIVE"
+      },
+      "duplicate_owners": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "excluded": [],
+      "hard_failures": {
+        "SHADE.1": [
+          "resets_on_clear"
+        ]
+      },
+      "matches_plan": false,
+      "missed": [
+        "F-BEACON"
+      ],
+      "missing": [],
+      "missing_receiver": false,
+      "pool": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "raw_proposals": {
+        "F-BEACON": 22,
+        "F-CALL": 2,
+        "F-LAMP": 3,
+        "F-LEVEL": 9,
+        "F-TAG": 6
+      },
+      "repeated_hits": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "required_issues": [],
+      "row_hit_hash": "sha256:8798f9523c8cf46d9f81addd746919f2632c32cbf5afe3ad536a715ab6fe65fb",
+      "scores": {
+        "DC.1": 0,
+        "GLINT.1": 0,
+        "INK.1": 1,
+        "INK.2": -1,
+        "LEVEL-A.1": 0,
+        "LEVEL-B.1": 0,
+        "LEVEL-C.1": 0,
+        "LEVEL-D.1": 0,
+        "PULSE.1": 0,
+        "SEND.1": 0,
+        "SHADE.1": 2,
+        "STORE.1": 0,
+        "WAX.1": -1
+      },
+      "selections": {
+        "F-BEACON": "SHADE.1",
+        "F-TAG": "INK.1"
+      },
+      "trace_hash": "sha256:bb3cd83814f27b5bf58bdd54623e8809e2f6eafd3e5b8eb0738a55c164186f45",
+      "unchecked": [],
+      "unresolved_checks": {},
+      "unsupported": [
+        "SHADE.1"
+      ],
+      "wrong": {
+        "F-BEACON": "SHADE.1"
+      }
+    },
+    "score_ns": 5556792
+  },
+  "discovery": {
+    "function": {
+      "case_id": "madder-18",
+      "correct": false,
+      "failures": [],
+      "family": "mica-madder",
+      "metrics": {
+        "accepted_join_coverage": [
+          16,
+          16
+        ],
+        "candidate_after": [
+          1,
+          1
+        ],
+        "candidate_before": [
+          0,
+          1
+        ],
+        "candidate_checked": [
+          1,
+          1
+        ],
+        "cell_coverage": [
+          33,
+          33
+        ],
+        "complete_order": [
+          0,
+          1
+        ],
+        "correct_unresolved": [
+          1,
+          1
+        ],
+        "critical_acceptance": [
+          0,
+          1
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          16,
+          16
+        ],
+        "evidence_recall": [
+          43,
+          43
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          6,
+          6
+        ],
+        "join_recall": [
+          6,
+          6
+        ],
+        "relationship_recall": [
+          10,
+          10
+        ],
+        "selected_precision": [
+          0,
+          0
+        ],
+        "separations": [
+          1,
+          1
+        ],
+        "useful_completion": [
+          0,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          1
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 1,
+      "unresolved": [
+        "F-BEACON",
+        "F-TAG"
+      ],
+      "unscored_direct_joins": [],
+      "unscored_joins": [
+        [
+          "logic/logic/A4",
+          "logic/logic/A6"
+        ],
+        [
+          "logic/logic/A4",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A4",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A4",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A6",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A6",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A6",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A7",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A7",
+          "trim/trim/A8"
+        ],
+        [
+          "switches/switches/A4",
+          "trim/trim/A8"
+        ]
+      ],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    },
+    "hybrid": {
+      "case_id": "madder-18",
+      "correct": false,
+      "failures": [],
+      "family": "mica-madder",
+      "metrics": {
+        "accepted_join_coverage": [
+          16,
+          16
+        ],
+        "candidate_after": [
+          1,
+          1
+        ],
+        "candidate_before": [
+          0,
+          1
+        ],
+        "candidate_checked": [
+          1,
+          1
+        ],
+        "cell_coverage": [
+          33,
+          33
+        ],
+        "complete_order": [
+          0,
+          1
+        ],
+        "correct_unresolved": [
+          1,
+          1
+        ],
+        "critical_acceptance": [
+          0,
+          1
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          16,
+          16
+        ],
+        "evidence_recall": [
+          43,
+          43
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          6,
+          6
+        ],
+        "join_recall": [
+          6,
+          6
+        ],
+        "relationship_recall": [
+          10,
+          10
+        ],
+        "selected_precision": [
+          0,
+          0
+        ],
+        "separations": [
+          1,
+          1
+        ],
+        "useful_completion": [
+          0,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          1
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 1,
+      "unresolved": [
+        "F-BEACON",
+        "F-TAG"
+      ],
+      "unscored_direct_joins": [],
+      "unscored_joins": [
+        [
+          "logic/logic/A4",
+          "logic/logic/A6"
+        ],
+        [
+          "logic/logic/A4",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A4",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A4",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A6",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A6",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A6",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A7",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A7",
+          "trim/trim/A8"
+        ],
+        [
+          "switches/switches/A4",
+          "trim/trim/A8"
+        ]
+      ],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    },
+    "row": {
+      "case_id": "madder-18",
+      "correct": false,
+      "failures": [],
+      "family": "mica-madder",
+      "metrics": {
+        "accepted_join_coverage": [
+          16,
+          16
+        ],
+        "candidate_after": [
+          1,
+          1
+        ],
+        "candidate_before": [
+          1,
+          1
+        ],
+        "candidate_checked": [
+          1,
+          1
+        ],
+        "cell_coverage": [
+          33,
+          33
+        ],
+        "complete_order": [
+          0,
+          1
+        ],
+        "correct_unresolved": [
+          1,
+          1
+        ],
+        "critical_acceptance": [
+          0,
+          1
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          16,
+          16
+        ],
+        "evidence_recall": [
+          43,
+          43
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          6,
+          6
+        ],
+        "join_recall": [
+          6,
+          6
+        ],
+        "relationship_recall": [
+          10,
+          10
+        ],
+        "selected_precision": [
+          0,
+          0
+        ],
+        "separations": [
+          1,
+          1
+        ],
+        "useful_completion": [
+          0,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          1
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 1,
+      "unresolved": [
+        "F-BEACON",
+        "F-TAG"
+      ],
+      "unscored_direct_joins": [],
+      "unscored_joins": [
+        [
+          "logic/logic/A4",
+          "logic/logic/A6"
+        ],
+        [
+          "logic/logic/A4",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A4",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A4",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A6",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A6",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A6",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A7",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A7",
+          "trim/trim/A8"
+        ],
+        [
+          "switches/switches/A4",
+          "trim/trim/A8"
+        ]
+      ],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    }
+  },
+  "family": "mica-madder",
+  "observations": {
+    "attributes": {
+      "checked": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "choices": [],
+      "complete": true,
+      "decision": "sha256:e2c8723291414198c415e5a3c1f7430e03b1c086ea3c1685fd2f74d793ba5d6f",
+      "eligible": false,
+      "expanded": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "issues": [
+        {
+          "code": "INCOMPLETE_SELECTION",
+          "severity": "BLOCKING",
+          "target": "selection"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-8ce59f82c6bea3af10d7a6e98b1e40f5af39898340569e174a69fe0e4d8b2961"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-9ed6b9901926ec6ea5d096b2092850dfc6557dabeab8c9cff458a017ff09c458"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "UNKNOWN_REQUIRED_FIELD",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "UNKNOWN_REQUIRED_FIELD",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        }
+      ],
+      "knowledge": "sha256:0b21570d43f051d7ef5507350dcbafe79fa6579785cbf41236c2f164ff4fa0f7",
+      "order": "sha256:439b159856dbdc308d292ea97f4b934ec8712324dd5c61d8d0afe66fd8b167df",
+      "plan": "sha256:b2c82752da97b4f2162f75c66ac894fc69bfcb7f39a60f2012b62520aab6e960",
+      "raw": [],
+      "report": "sha256:244be047218e9b7ea3ea3bbaa0824fb2fd04ea03e50e9a55f0ece4b6ab04b302",
+      "trace": "sha256:da15d50ff5d8047f76862f52be126a0bce97b33e5f7bff8593339bab1a9b6a3b"
+    },
+    "fixed": {
+      "checked": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "choices": [],
+      "complete": true,
+      "decision": "sha256:e27ade181ed394771eb5538cce68523651fc3494cc294e4733694aec5652d527",
+      "eligible": false,
+      "expanded": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "issues": [
+        {
+          "code": "INCOMPLETE_SELECTION",
+          "severity": "BLOCKING",
+          "target": "selection"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "REPLAY_ONLY",
+          "severity": "BLOCKING",
+          "target": "pool"
+        },
+        {
+          "code": "SAME_FUNCTION_COMPOSITION_FORBIDDEN",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-8ce59f82c6bea3af10d7a6e98b1e40f5af39898340569e174a69fe0e4d8b2961"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-9ed6b9901926ec6ea5d096b2092850dfc6557dabeab8c9cff458a017ff09c458"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        }
+      ],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:439b159856dbdc308d292ea97f4b934ec8712324dd5c61d8d0afe66fd8b167df",
+      "plan": "sha256:da5f35925a1f8d3eaf19fa010eb0d303507d341fcb1585d7c026a73b33d47182",
+      "raw": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "report": "sha256:5845463d564d9d38815ab337bd7fc33e47eda077e80395cd65f96acb9187e2c2",
+      "trace": "sha256:bb3cd83814f27b5bf58bdd54623e8809e2f6eafd3e5b8eb0738a55c164186f45"
+    },
+    "function": {
+      "checked": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "choices": [],
+      "complete": true,
+      "decision": "sha256:12fb281f0830f8c6d446fc0edd2042e180d5c488417cffcc13fff5c824e01e46",
+      "eligible": false,
+      "expanded": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "issues": [
+        {
+          "code": "INCOMPLETE_SELECTION",
+          "severity": "BLOCKING",
+          "target": "selection"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "SAME_FUNCTION_COMPOSITION_FORBIDDEN",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-8ce59f82c6bea3af10d7a6e98b1e40f5af39898340569e174a69fe0e4d8b2961"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-9ed6b9901926ec6ea5d096b2092850dfc6557dabeab8c9cff458a017ff09c458"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        }
+      ],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:439b159856dbdc308d292ea97f4b934ec8712324dd5c61d8d0afe66fd8b167df",
+      "plan": "sha256:88dc7d251c91725de34ea200775c70b6b4789c0b04028eae5e21dcea95f6335d",
+      "raw": [],
+      "report": "sha256:daf6ec3c0e2df55c3f943ab3049b650ef7e80171f5d4b950bbc8b115e87fa09c",
+      "trace": "sha256:242890fe128d122f9f865fc0a7c3e0df94c71b6dc8a76728baaa59e0c6570ed0"
+    },
+    "hybrid": {
+      "checked": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "choices": [],
+      "complete": true,
+      "decision": "sha256:12fb281f0830f8c6d446fc0edd2042e180d5c488417cffcc13fff5c824e01e46",
+      "eligible": false,
+      "expanded": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "issues": [
+        {
+          "code": "INCOMPLETE_SELECTION",
+          "severity": "BLOCKING",
+          "target": "selection"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "SAME_FUNCTION_COMPOSITION_FORBIDDEN",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-8ce59f82c6bea3af10d7a6e98b1e40f5af39898340569e174a69fe0e4d8b2961"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-9ed6b9901926ec6ea5d096b2092850dfc6557dabeab8c9cff458a017ff09c458"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        }
+      ],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:439b159856dbdc308d292ea97f4b934ec8712324dd5c61d8d0afe66fd8b167df",
+      "plan": "sha256:7c38eeea661da37fdf39d94d58703d541f7296139fe756bdd586242552307eb4",
+      "raw": [],
+      "report": "sha256:daf6ec3c0e2df55c3f943ab3049b650ef7e80171f5d4b950bbc8b115e87fa09c",
+      "trace": "sha256:ecc3f0ccb4b1a159149f334bbbec5cca77b388fec7539f11350bc281c4311794"
+    },
+    "row": {
+      "checked": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "choices": [],
+      "complete": true,
+      "decision": "sha256:66f5404331a99d3088bd97942aa1815aac50f589234e6b7478cfdab6a19f204a",
+      "eligible": false,
+      "expanded": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "issues": [
+        {
+          "code": "INCOMPLETE_SELECTION",
+          "severity": "BLOCKING",
+          "target": "selection"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "SAME_FUNCTION_COMPOSITION_FORBIDDEN",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-8ce59f82c6bea3af10d7a6e98b1e40f5af39898340569e174a69fe0e4d8b2961"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-9ed6b9901926ec6ea5d096b2092850dfc6557dabeab8c9cff458a017ff09c458"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        }
+      ],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:439b159856dbdc308d292ea97f4b934ec8712324dd5c61d8d0afe66fd8b167df",
+      "plan": "sha256:652171bea9ef5cacc6804aebfeffa9d879c6dc85f6b4e31ad77ca24070e24915",
+      "raw": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "report": "sha256:5efc839e3914f376e4a997b173265c38e937459874dc99d2bbc00c454a7f4698",
+      "trace": "sha256:bb3cd83814f27b5bf58bdd54623e8809e2f6eafd3e5b8eb0738a55c164186f45"
+    },
+    "rules": {
+      "checked": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "choices": [],
+      "complete": true,
+      "decision": "sha256:0c13a229da87a0c21a19a63ba16eec8d0419fee3e2916f33d133861242465688",
+      "eligible": false,
+      "expanded": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "issues": [
+        {
+          "code": "INCOMPLETE_SELECTION",
+          "severity": "BLOCKING",
+          "target": "selection"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "SAME_FUNCTION_COMPOSITION_FORBIDDEN",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-8ce59f82c6bea3af10d7a6e98b1e40f5af39898340569e174a69fe0e4d8b2961"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-9ed6b9901926ec6ea5d096b2092850dfc6557dabeab8c9cff458a017ff09c458"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        }
+      ],
+      "knowledge": "sha256:8a4849eccc7089a58dd13ab5483d095a1f7ea67aeed44a2c21f5d0b76ff883ac",
+      "order": "sha256:439b159856dbdc308d292ea97f4b934ec8712324dd5c61d8d0afe66fd8b167df",
+      "plan": "sha256:da27b7ce360c7e094bd92236837a681f438f9a810effdf7e509ed6b33a4dfba7",
+      "raw": [],
+      "report": "sha256:cffafcca48dc15c3f162cb1768d7cea7375cd27e2f10193f614791a1f4301cb2",
+      "trace": "sha256:508239cfaa6142ffbb479239a56c11279d02730f013c515a8e9b85a755f47d6f"
+    }
+  },
+  "resources": {
+    "attributes": {
+      "candidate_checks": 16,
+      "elapsed_ns": 915664717,
+      "human_corrections": null,
+      "incomplete_comparisons": 11,
+      "input_ns": 422502902,
+      "model_calls": 0,
+      "nodes": 1,
+      "peak_input_tokens": 0,
+      "process_ns": 2306047741,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 5,
+      "unique_expanded": 5,
+      "unique_hits": 0,
+      "unique_retrieved": 5,
+      "zero_hits": 0
+    },
+    "audit": {
+      "candidate_checks": 16,
+      "elapsed_ns": 1065786087,
+      "human_corrections": null,
+      "incomplete_comparisons": 0,
+      "input_ns": 496938500,
+      "model_calls": 0,
+      "nodes": 1,
+      "peak_input_tokens": 0,
+      "process_ns": 2862581355,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 5,
+      "unique_expanded": 5,
+      "unique_hits": 0,
+      "unique_retrieved": 5,
+      "zero_hits": 0
+    },
+    "fixed": {
+      "candidate_checks": 28,
+      "elapsed_ns": 1382436437,
+      "human_corrections": null,
+      "incomplete_comparisons": 8,
+      "input_ns": 474458901,
+      "model_calls": 0,
+      "nodes": 1,
+      "peak_input_tokens": 0,
+      "process_ns": 2804917436,
+      "replayed_queries": 11,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 9,
+      "unique_expanded": 13,
+      "unique_hits": 13,
+      "unique_retrieved": 13,
+      "zero_hits": 0
+    },
+    "function": {
+      "candidate_checks": 16,
+      "elapsed_ns": 1003186018,
+      "human_corrections": null,
+      "incomplete_comparisons": 0,
+      "input_ns": 466063028,
+      "model_calls": 0,
+      "nodes": 1,
+      "peak_input_tokens": 0,
+      "process_ns": 2436276361,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 5,
+      "unique_expanded": 5,
+      "unique_hits": 0,
+      "unique_retrieved": 5,
+      "zero_hits": 0
+    },
+    "hybrid": {
+      "candidate_checks": 16,
+      "elapsed_ns": 1035891206,
+      "human_corrections": null,
+      "incomplete_comparisons": 0,
+      "input_ns": 507425609,
+      "model_calls": 0,
+      "nodes": 1,
+      "peak_input_tokens": 0,
+      "process_ns": 2535909117,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 5,
+      "unique_expanded": 5,
+      "unique_hits": 0,
+      "unique_retrieved": 5,
+      "zero_hits": 0
+    },
+    "row": {
+      "candidate_checks": 28,
+      "elapsed_ns": 1459538133,
+      "human_corrections": null,
+      "incomplete_comparisons": 8,
+      "input_ns": 505315622,
+      "model_calls": 0,
+      "nodes": 1,
+      "peak_input_tokens": 0,
+      "process_ns": 2958519002,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 11,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 9,
+      "unique_expanded": 13,
+      "unique_hits": 13,
+      "unique_retrieved": 13,
+      "zero_hits": 0
+    },
+    "rules": {
+      "candidate_checks": 16,
+      "elapsed_ns": 1065762261,
+      "human_corrections": null,
+      "incomplete_comparisons": 0,
+      "input_ns": 524695301,
+      "model_calls": 0,
+      "nodes": 1,
+      "peak_input_tokens": 0,
+      "process_ns": 2576825824,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 5,
+      "unique_expanded": 5,
+      "unique_hits": 0,
+      "unique_retrieved": 5,
+      "zero_hits": 0
+    }
+  },
+  "unresolved": [
+    "F-BEACON"
+  ]
+}

@@ -1,0 +1,1361 @@
+{
+  "artifacts": {
+    "attributes": "1438a7b8fdc3c7864d37a0be88d5231adadf5e8072420cbc58143d689314c14f",
+    "audit": "438e46dd67f3d3b190ec6244c005748ec2f8c1877fec9baa849e26cd7894e0f5",
+    "fixed": "16e2c976ca62ffbfd79d55063939a60892995661df0e3aee2a8a89f3abdce81a",
+    "function": "80a488f6d8e0b0d22e69788262bf4db8864e912294362dfc769bb5b3c211e865",
+    "hybrid": "44e56201ee57cd518faec4174b81bb2e45f83d91297effacca799da327f53367",
+    "row": "5d1d45d0c16f3bb505d31e95b7044f7754d686656e83eddca62e7cf298a5ecdb",
+    "rules": "ed3b681d3119b668cfa1f7a7fc3f999f903c6fb422a91cb2d779be4a05b92b3d",
+    "score": "e294c6a361923198ddd6235c94b3e881542174c222dc86985fad81133a9d02f6"
+  },
+  "case_id": "madder-72",
+  "controls": {
+    "attributes": {
+      "case_id": "madder-72",
+      "correct": false,
+      "failures": [],
+      "family": "mica-madder",
+      "metrics": {
+        "accepted_join_coverage": [
+          16,
+          16
+        ],
+        "candidate_after": [
+          2,
+          2
+        ],
+        "candidate_before": [
+          0,
+          2
+        ],
+        "candidate_checked": [
+          2,
+          2
+        ],
+        "cell_coverage": [
+          33,
+          33
+        ],
+        "complete_order": [
+          0,
+          1
+        ],
+        "correct_unresolved": [
+          0,
+          0
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          16,
+          16
+        ],
+        "evidence_recall": [
+          43,
+          43
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          6,
+          6
+        ],
+        "join_recall": [
+          6,
+          6
+        ],
+        "relationship_recall": [
+          10,
+          10
+        ],
+        "selected_precision": [
+          0,
+          0
+        ],
+        "separations": [
+          1,
+          1
+        ],
+        "useful_completion": [
+          0,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          0
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 2,
+      "unresolved": [
+        "F-BEACON",
+        "F-TAG"
+      ],
+      "unscored_direct_joins": [],
+      "unscored_joins": [
+        [
+          "logic/logic/A4",
+          "logic/logic/A6"
+        ],
+        [
+          "logic/logic/A4",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A4",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A4",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A6",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A6",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A6",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A7",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A7",
+          "trim/trim/A8"
+        ],
+        [
+          "switches/switches/A4",
+          "trim/trim/A8"
+        ]
+      ],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    },
+    "normalization": {
+      "with": {
+        "assertions": 53,
+        "clauses": 41,
+        "control": "sha256:81010888bcd2c87fb0356c727a30b90b52ebf124444f1d32d5d1898acda02a21",
+        "elapsed_ns": 10313844,
+        "interpretation": "sha256:720e613b8051cf84609982ea34cf9cb4a74be002914b401539d5f0387b355c41",
+        "issues": [],
+        "language": "mica-v1",
+        "native": "sha256:69f94aca32aaf8b20680f158c661115ea9cfdb9f815712790de1f44aee54618d",
+        "requirements": 2,
+        "unparsed": 0
+      },
+      "without": {
+        "assertions": 44,
+        "clauses": 41,
+        "control": "sha256:81010888bcd2c87fb0356c727a30b90b52ebf124444f1d32d5d1898acda02a21",
+        "elapsed_ns": 12041248,
+        "interpretation": "sha256:e902558bb41b5f7bc444c959090bcb6b1309be591aed3ba296f783a3d9568033",
+        "issues": [
+          "UNPARSED_REQUIREMENT"
+        ],
+        "language": null,
+        "native": "sha256:69f94aca32aaf8b20680f158c661115ea9cfdb9f815712790de1f44aee54618d",
+        "requirements": 0,
+        "unparsed": 1
+      }
+    },
+    "order_check": {
+      "check_count": 7,
+      "codes": [],
+      "coverage_removed": {
+        "check_count": 7,
+        "codes": [
+          "COVERAGE_REPLAY_MISMATCH"
+        ],
+        "plan_hash": "sha256:42a6324fe454cf1044e758c4757f71bf70c084de3d0d05afa521ced0a5f1875f",
+        "planner_codes": [],
+        "planner_only": true,
+        "validated": false
+      },
+      "plan_hash": "sha256:9b315f5791137c6b55121aaafc9b777072a7ec48bb7b646697f4d50b8d9235b7",
+      "planner_codes": [],
+      "planner_only": true,
+      "validated": true
+    },
+    "rules": {
+      "case_id": "madder-72",
+      "correct": true,
+      "failures": [],
+      "family": "mica-madder",
+      "metrics": {
+        "accepted_join_coverage": [
+          16,
+          16
+        ],
+        "candidate_after": [
+          2,
+          2
+        ],
+        "candidate_before": [
+          0,
+          2
+        ],
+        "candidate_checked": [
+          2,
+          2
+        ],
+        "cell_coverage": [
+          33,
+          33
+        ],
+        "complete_order": [
+          1,
+          1
+        ],
+        "correct_unresolved": [
+          0,
+          0
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          16,
+          16
+        ],
+        "evidence_recall": [
+          43,
+          43
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          6,
+          6
+        ],
+        "join_recall": [
+          6,
+          6
+        ],
+        "relationship_recall": [
+          10,
+          10
+        ],
+        "selected_precision": [
+          2,
+          2
+        ],
+        "separations": [
+          1,
+          1
+        ],
+        "useful_completion": [
+          1,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          0
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 0,
+      "unresolved": [],
+      "unscored_direct_joins": [],
+      "unscored_joins": [
+        [
+          "logic/logic/A4",
+          "logic/logic/A6"
+        ],
+        [
+          "logic/logic/A4",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A4",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A4",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A6",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A6",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A6",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A7",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A7",
+          "trim/trim/A8"
+        ],
+        [
+          "switches/switches/A4",
+          "trim/trim/A8"
+        ]
+      ],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    }
+  },
+  "diagnostic": {
+    "checked": {
+      "correct_abstention": [
+        0,
+        0
+      ],
+      "failures": [],
+      "issues": [
+        {
+          "code": "REPLAY_ONLY",
+          "severity": "BLOCKING",
+          "target": "pool"
+        }
+      ],
+      "matches_plan": true,
+      "missed": [],
+      "missing": [],
+      "required_issues": [],
+      "selections": {
+        "F-BEACON": "SHADE.1",
+        "F-TAG": "INK.1"
+      },
+      "wrong": {}
+    },
+    "checked_ns": 1387803404,
+    "complete": true,
+    "missing": [],
+    "missing_dependency": false,
+    "obligations": {
+      "allocations": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "clauses": "sha256:ef21827d81d5295d913c241f17929c936058c2b5a4bd0fa1e903e88c4e2e813f",
+      "guards": "sha256:f4af0d3aa488d1a47a1e845d7b16ac3de6f668df15b8807ba4446404634fd2ae",
+      "requirements": "sha256:57b9533cbf562ede3bbf6c41791c623dcfe0712d989c7c77c31554b44c291fd9",
+      "residual": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "root": "sha256:8f57f951232888c2d70732105e75fef7ec28e781cd3d22bca3adca5ddb9fe08b"
+    },
+    "score": {
+      "abstentions": {
+        "F-CALL": "NONPOSITIVE",
+        "F-LAMP": "NONPOSITIVE",
+        "F-LEVEL": "NONPOSITIVE"
+      },
+      "duplicate_owners": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "excluded": [],
+      "hard_failures": {},
+      "matches_plan": true,
+      "missed": [],
+      "missing": [],
+      "missing_receiver": false,
+      "pool": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "raw_proposals": {
+        "F-BEACON": 22,
+        "F-CALL": 2,
+        "F-LAMP": 3,
+        "F-LEVEL": 9,
+        "F-TAG": 6
+      },
+      "repeated_hits": [
+        "F-BEACON",
+        "F-CALL",
+        "F-LAMP",
+        "F-LEVEL",
+        "F-TAG"
+      ],
+      "required_issues": [],
+      "row_hit_hash": "sha256:95a567269e6e085724986e7a8f705da23c23021ba83251830119cdc8bda23c48",
+      "scores": {
+        "DC.1": 0,
+        "GLINT.1": -2,
+        "INK.1": 1,
+        "INK.2": -1,
+        "LEVEL-A.1": 0,
+        "LEVEL-B.1": 0,
+        "LEVEL-C.1": 0,
+        "LEVEL-D.1": 0,
+        "PULSE.1": 0,
+        "SEND.1": 0,
+        "SHADE.1": 4,
+        "STORE.1": 0,
+        "WAX.1": -1
+      },
+      "selections": {
+        "F-BEACON": "SHADE.1",
+        "F-TAG": "INK.1"
+      },
+      "trace_hash": "sha256:8aed3de1a2f84310739eba5fbd8062e1f9da3bf6ed7be01bc3faf90d385fdd5b",
+      "unchecked": [],
+      "unresolved_checks": {},
+      "unsupported": [],
+      "wrong": {}
+    },
+    "score_ns": 7173285
+  },
+  "discovery": {
+    "function": {
+      "case_id": "madder-72",
+      "correct": true,
+      "failures": [],
+      "family": "mica-madder",
+      "metrics": {
+        "accepted_join_coverage": [
+          16,
+          16
+        ],
+        "candidate_after": [
+          2,
+          2
+        ],
+        "candidate_before": [
+          0,
+          2
+        ],
+        "candidate_checked": [
+          2,
+          2
+        ],
+        "cell_coverage": [
+          33,
+          33
+        ],
+        "complete_order": [
+          1,
+          1
+        ],
+        "correct_unresolved": [
+          0,
+          0
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          16,
+          16
+        ],
+        "evidence_recall": [
+          43,
+          43
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          6,
+          6
+        ],
+        "join_recall": [
+          6,
+          6
+        ],
+        "relationship_recall": [
+          10,
+          10
+        ],
+        "selected_precision": [
+          2,
+          2
+        ],
+        "separations": [
+          1,
+          1
+        ],
+        "useful_completion": [
+          1,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          0
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 0,
+      "unresolved": [],
+      "unscored_direct_joins": [],
+      "unscored_joins": [
+        [
+          "logic/logic/A4",
+          "logic/logic/A6"
+        ],
+        [
+          "logic/logic/A4",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A4",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A4",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A6",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A6",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A6",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A7",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A7",
+          "trim/trim/A8"
+        ],
+        [
+          "switches/switches/A4",
+          "trim/trim/A8"
+        ]
+      ],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    },
+    "hybrid": {
+      "case_id": "madder-72",
+      "correct": true,
+      "failures": [],
+      "family": "mica-madder",
+      "metrics": {
+        "accepted_join_coverage": [
+          16,
+          16
+        ],
+        "candidate_after": [
+          2,
+          2
+        ],
+        "candidate_before": [
+          0,
+          2
+        ],
+        "candidate_checked": [
+          2,
+          2
+        ],
+        "cell_coverage": [
+          33,
+          33
+        ],
+        "complete_order": [
+          1,
+          1
+        ],
+        "correct_unresolved": [
+          0,
+          0
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          16,
+          16
+        ],
+        "evidence_recall": [
+          43,
+          43
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          6,
+          6
+        ],
+        "join_recall": [
+          6,
+          6
+        ],
+        "relationship_recall": [
+          10,
+          10
+        ],
+        "selected_precision": [
+          2,
+          2
+        ],
+        "separations": [
+          1,
+          1
+        ],
+        "useful_completion": [
+          1,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          0
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 0,
+      "unresolved": [],
+      "unscored_direct_joins": [],
+      "unscored_joins": [
+        [
+          "logic/logic/A4",
+          "logic/logic/A6"
+        ],
+        [
+          "logic/logic/A4",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A4",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A4",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A6",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A6",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A6",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A7",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A7",
+          "trim/trim/A8"
+        ],
+        [
+          "switches/switches/A4",
+          "trim/trim/A8"
+        ]
+      ],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    },
+    "row": {
+      "case_id": "madder-72",
+      "correct": true,
+      "failures": [],
+      "family": "mica-madder",
+      "metrics": {
+        "accepted_join_coverage": [
+          16,
+          16
+        ],
+        "candidate_after": [
+          2,
+          2
+        ],
+        "candidate_before": [
+          2,
+          2
+        ],
+        "candidate_checked": [
+          2,
+          2
+        ],
+        "cell_coverage": [
+          33,
+          33
+        ],
+        "complete_order": [
+          1,
+          1
+        ],
+        "correct_unresolved": [
+          0,
+          0
+        ],
+        "critical_acceptance": [
+          0,
+          0
+        ],
+        "demand_recall": [
+          2,
+          2
+        ],
+        "direct_join_precision": [
+          16,
+          16
+        ],
+        "evidence_recall": [
+          43,
+          43
+        ],
+        "false_exclusion": [
+          0,
+          2
+        ],
+        "join_precision": [
+          6,
+          6
+        ],
+        "join_recall": [
+          6,
+          6
+        ],
+        "relationship_recall": [
+          10,
+          10
+        ],
+        "selected_precision": [
+          2,
+          2
+        ],
+        "separations": [
+          1,
+          1
+        ],
+        "useful_completion": [
+          1,
+          1
+        ],
+        "wrong_acceptance": [
+          0,
+          0
+        ]
+      },
+      "missed_demands": [],
+      "missed_relationships": [],
+      "missing_evidence": [],
+      "missing_joins": [],
+      "selection_corrections": 0,
+      "unresolved": [],
+      "unscored_direct_joins": [],
+      "unscored_joins": [
+        [
+          "logic/logic/A4",
+          "logic/logic/A6"
+        ],
+        [
+          "logic/logic/A4",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A4",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A4",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A6",
+          "logic/logic/A7"
+        ],
+        [
+          "logic/logic/A6",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A6",
+          "trim/trim/A8"
+        ],
+        [
+          "logic/logic/A7",
+          "switches/switches/A4"
+        ],
+        [
+          "logic/logic/A7",
+          "trim/trim/A8"
+        ],
+        [
+          "switches/switches/A4",
+          "trim/trim/A8"
+        ]
+      ],
+      "unverified_separations": [],
+      "violations": [],
+      "wrong": [],
+      "wrong_direct_joins": [],
+      "wrong_joins": []
+    }
+  },
+  "family": "mica-madder",
+  "observations": {
+    "attributes": {
+      "checked": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "choices": [],
+      "complete": true,
+      "decision": "sha256:87a3f4a21ecc2198b91640a2ded1c0d872b060fe764d12d7477745f7daab9d88",
+      "eligible": false,
+      "expanded": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "issues": [
+        {
+          "code": "INCOMPLETE_SELECTION",
+          "severity": "BLOCKING",
+          "target": "selection"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "MISSING_REQUIRED_SELECTION",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-ed1449635866663099c229abcf585a576c64aca4a5d44e1b68f797b7827bc1e6"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        },
+        {
+          "code": "UNCOVERED_REQUIREMENT",
+          "severity": "BLOCKING",
+          "target": "REQ-52d9442fdd4e193d6bd4df8c21dd317d5792be84d682d48172dc1bc2a0460dc3"
+        },
+        {
+          "code": "UNKNOWN_REQUIRED_FIELD",
+          "severity": "BLOCKING",
+          "target": "F-BEACON"
+        },
+        {
+          "code": "UNKNOWN_REQUIRED_FIELD",
+          "severity": "BLOCKING",
+          "target": "F-TAG"
+        }
+      ],
+      "knowledge": "sha256:0b21570d43f051d7ef5507350dcbafe79fa6579785cbf41236c2f164ff4fa0f7",
+      "order": "sha256:2370109f42734fa9a9a469b679cc889abe6fc8c78e88453de8ce0f756b007ca0",
+      "plan": "sha256:2c366de52fd3e721139b1b6e587a92fca75e3fe000ece85dbefb8b5fd92964e4",
+      "raw": [],
+      "report": "sha256:63f16fd470e8df53573c5c67bc9f567bb8c01bdccb6e2d7c2f25d2a1a2bd6bc5",
+      "trace": "sha256:e19558e4af48b1d7c1441958babe5c8578bc4991d54a91541e6c624ddd43b70d"
+    },
+    "fixed": {
+      "checked": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "choices": [
+        [
+          "F-BEACON",
+          "SHADE.1"
+        ],
+        [
+          "F-TAG",
+          "INK.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:a2aedaa959cf82a581ec435089f3197e36f3adadbc79b09178269d2211583e27",
+      "eligible": false,
+      "expanded": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "issues": [
+        {
+          "code": "REPLAY_ONLY",
+          "severity": "BLOCKING",
+          "target": "pool"
+        }
+      ],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:2370109f42734fa9a9a469b679cc889abe6fc8c78e88453de8ce0f756b007ca0",
+      "plan": "sha256:28b06fb02aaecdd68ec48e3bc677eb59bbcc270f04145298d81e499d216fbec0",
+      "raw": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "report": "sha256:5ec4f585f9169d89fee6dd49e85052b3d1c01bd15003bc74da61b2262b97ae86",
+      "trace": "sha256:8aed3de1a2f84310739eba5fbd8062e1f9da3bf6ed7be01bc3faf90d385fdd5b"
+    },
+    "function": {
+      "checked": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "choices": [
+        [
+          "F-BEACON",
+          "SHADE.1"
+        ],
+        [
+          "F-TAG",
+          "INK.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:c1f59ba48181f3e35eb5d61edf2f815d2f65f3e4378e17ec73cc3b74c4a86179",
+      "eligible": true,
+      "expanded": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "issues": [],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:2370109f42734fa9a9a469b679cc889abe6fc8c78e88453de8ce0f756b007ca0",
+      "plan": "sha256:9b315f5791137c6b55121aaafc9b777072a7ec48bb7b646697f4d50b8d9235b7",
+      "raw": [],
+      "report": "sha256:a491fa293de631872821bbc4a72dfca2cbf1abbb5ee86d7c4b166c864e9e5288",
+      "trace": "sha256:8dd6a3678ad3433171591acbc1592d3decb11c61c872e616026da31a40662124"
+    },
+    "hybrid": {
+      "checked": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "choices": [
+        [
+          "F-BEACON",
+          "SHADE.1"
+        ],
+        [
+          "F-TAG",
+          "INK.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:c1f59ba48181f3e35eb5d61edf2f815d2f65f3e4378e17ec73cc3b74c4a86179",
+      "eligible": true,
+      "expanded": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "issues": [],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:2370109f42734fa9a9a469b679cc889abe6fc8c78e88453de8ce0f756b007ca0",
+      "plan": "sha256:91774f0d8404d70768bedb631f44ee38e08f2777b1f5a209cabffaae125b350b",
+      "raw": [],
+      "report": "sha256:a491fa293de631872821bbc4a72dfca2cbf1abbb5ee86d7c4b166c864e9e5288",
+      "trace": "sha256:eee37238aa140f8c05e8914f3a49c096bdece8c8dd4b75417919fc0e86fa5559"
+    },
+    "row": {
+      "checked": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "choices": [
+        [
+          "F-BEACON",
+          "SHADE.1"
+        ],
+        [
+          "F-TAG",
+          "INK.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:ca13236b453415b6468c4b083fa6a72895306fa78b8ca64ed43e5185cdd5ab11",
+      "eligible": true,
+      "expanded": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "issues": [],
+      "knowledge": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
+      "order": "sha256:2370109f42734fa9a9a469b679cc889abe6fc8c78e88453de8ce0f756b007ca0",
+      "plan": "sha256:984a005489534ebee9dcf939141a848af758419e2310e37ec7d98bbd4399e543",
+      "raw": [
+        "DC.1",
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "LEVEL-A.1",
+        "LEVEL-B.1",
+        "LEVEL-C.1",
+        "LEVEL-D.1",
+        "PULSE.1",
+        "SEND.1",
+        "SHADE.1",
+        "STORE.1",
+        "WAX.1"
+      ],
+      "report": "sha256:bb4d2b06793c723020ac967fc5f874c8038b7b3b64647292975f7d4ccf638b8b",
+      "trace": "sha256:8aed3de1a2f84310739eba5fbd8062e1f9da3bf6ed7be01bc3faf90d385fdd5b"
+    },
+    "rules": {
+      "checked": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "choices": [
+        [
+          "F-BEACON",
+          "SHADE.1"
+        ],
+        [
+          "F-TAG",
+          "INK.1"
+        ]
+      ],
+      "complete": true,
+      "decision": "sha256:5b31d51c2c77694acb72ca612e81a4e33bf116553a572567c36b4944cb46b483",
+      "eligible": true,
+      "expanded": [
+        "GLINT.1",
+        "INK.1",
+        "INK.2",
+        "SHADE.1",
+        "WAX.1"
+      ],
+      "issues": [],
+      "knowledge": "sha256:8a4849eccc7089a58dd13ab5483d095a1f7ea67aeed44a2c21f5d0b76ff883ac",
+      "order": "sha256:2370109f42734fa9a9a469b679cc889abe6fc8c78e88453de8ce0f756b007ca0",
+      "plan": "sha256:bae98d468d47850114c6c20ece2d5fc239a3de1c888d4e4b5340db36d6a71ef8",
+      "raw": [],
+      "report": "sha256:a893b57fca539b79ec5c8517eb25d99f73c123e033dba3399df6bca3821690b7",
+      "trace": "sha256:b6cf5678d833405e8a024696e3e79d126f5430c152e5cc1cf7955782d7aa120e"
+    }
+  },
+  "resources": {
+    "attributes": {
+      "candidate_checks": 16,
+      "elapsed_ns": 957638329,
+      "human_corrections": null,
+      "incomplete_comparisons": 11,
+      "input_ns": 437622193,
+      "model_calls": 0,
+      "nodes": 1,
+      "peak_input_tokens": 0,
+      "process_ns": 2322156193,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 5,
+      "unique_expanded": 5,
+      "unique_hits": 0,
+      "unique_retrieved": 5,
+      "zero_hits": 0
+    },
+    "audit": {
+      "candidate_checks": 16,
+      "elapsed_ns": 1066158253,
+      "human_corrections": null,
+      "incomplete_comparisons": 0,
+      "input_ns": 481947185,
+      "model_calls": 0,
+      "nodes": 3,
+      "peak_input_tokens": 0,
+      "process_ns": 3089481568,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 5,
+      "unique_expanded": 5,
+      "unique_hits": 0,
+      "unique_retrieved": 5,
+      "zero_hits": 0
+    },
+    "fixed": {
+      "candidate_checks": 28,
+      "elapsed_ns": 1387803404,
+      "human_corrections": null,
+      "incomplete_comparisons": 8,
+      "input_ns": 484794091,
+      "model_calls": 0,
+      "nodes": 3,
+      "peak_input_tokens": 0,
+      "process_ns": 2858307423,
+      "replayed_queries": 11,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 9,
+      "unique_expanded": 13,
+      "unique_hits": 13,
+      "unique_retrieved": 13,
+      "zero_hits": 0
+    },
+    "function": {
+      "candidate_checks": 16,
+      "elapsed_ns": 1124363080,
+      "human_corrections": null,
+      "incomplete_comparisons": 0,
+      "input_ns": 496357082,
+      "model_calls": 0,
+      "nodes": 3,
+      "peak_input_tokens": 0,
+      "process_ns": 2580030749,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 5,
+      "unique_expanded": 5,
+      "unique_hits": 0,
+      "unique_retrieved": 5,
+      "zero_hits": 0
+    },
+    "hybrid": {
+      "candidate_checks": 16,
+      "elapsed_ns": 1036237703,
+      "human_corrections": null,
+      "incomplete_comparisons": 0,
+      "input_ns": 464424675,
+      "model_calls": 0,
+      "nodes": 3,
+      "peak_input_tokens": 0,
+      "process_ns": 2417814405,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 5,
+      "unique_expanded": 5,
+      "unique_hits": 0,
+      "unique_retrieved": 5,
+      "zero_hits": 0
+    },
+    "row": {
+      "candidate_checks": 28,
+      "elapsed_ns": 1428051613,
+      "human_corrections": null,
+      "incomplete_comparisons": 8,
+      "input_ns": 464597190,
+      "model_calls": 0,
+      "nodes": 3,
+      "peak_input_tokens": 0,
+      "process_ns": 2891470146,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 11,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 9,
+      "unique_expanded": 13,
+      "unique_hits": 13,
+      "unique_retrieved": 13,
+      "zero_hits": 0
+    },
+    "rules": {
+      "candidate_checks": 16,
+      "elapsed_ns": 1051890499,
+      "human_corrections": null,
+      "incomplete_comparisons": 0,
+      "input_ns": 459104087,
+      "model_calls": 0,
+      "nodes": 3,
+      "peak_input_tokens": 0,
+      "process_ns": 2464783027,
+      "replayed_queries": 0,
+      "review_seconds": null,
+      "row_queries": 0,
+      "search_exhausted": false,
+      "service_cost": 0,
+      "splits": 0,
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "truncated_queries": 0,
+      "unique_definitions": 5,
+      "unique_expanded": 5,
+      "unique_hits": 0,
+      "unique_retrieved": 5,
+      "zero_hits": 0
+    }
+  },
+  "unresolved": []
+}
