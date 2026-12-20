@@ -25,7 +25,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | CHANGES_REQUESTED | First validation failed measurement. Preserve all nine records and review the evaluator before a new registration. |
+| M4 | T15 evaluation after application and T02 | CHANGES_REQUESTED | Archived the first protocol and failed validation. Repair measurement without changing sources, answers or policy. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -13882,7 +13882,7 @@ uv run --offline --frozen python -Bu - protocol b0c6d8ffc76fc1fafe23c27c4c3130c1
 git diff --check
 ```
 
-The [saved record](../evals/reports/v0.1/protocol.json) had SHA-256
+The [saved record](../evals/reports/v0.1-first/protocol.json) had SHA-256
 `c4bda282f9063f6098d692fd17074b21ced3a3a1fdcc73481865a601ba3268a0`.
 The receipt inventory after this step had SHA-256
 `f8e1a5b70e267a7ae71343f5e420d9cc1c0840e2f9c654f417bf0022ea87032f`.
@@ -13915,7 +13915,7 @@ python3 -B "$work/independent-archive.py" evals/reports/v0.1/development
 git diff --check
 ```
 
-The [saved record](../evals/reports/v0.1/development/manifest.json) had SHA-256
+The [saved record](../evals/reports/v0.1-first/development/manifest.json) had SHA-256
 `e5729efbafa91f2fd46c3187a3001ef634b04b7d46588a11c770a8b4de508e62`.
 The receipt inventory after this step had SHA-256
 `e9459a9a39f350508fd7b9b4a0e968e1a7e5d71e5e092f658084652a31e7bb34`.
@@ -13938,7 +13938,7 @@ change and rejected a substituted order snapshot. In the official
 measurements only timings differed from rehearsal 49. This covered
 350 grade fields and 336 raw observation fields.
 
-The [development results](../evals/reports/v0.1/development/summary.md)
+The [development results](../evals/reports/v0.1-first/development/summary.md)
 passed the gate. Function and hybrid each completed 13/14 orders and
 matched 6/6 useful maps. Row completed 12/14 and matched 5/6 maps.
 All three kept the 13 required abstentions. None marked a disqualified
@@ -13973,7 +13973,7 @@ python3 -B "$work/prove-failed-study.py" "$work/mr1-failed/validation"
 PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled .venv/bin/python -BPu "$work/diagnose-val-first.py" "$work/mr1-failed/validation"
 ```
 
-The [failed manifest](../evals/reports/v0.1/validation/manifest.json)
+The [failed manifest](../evals/reports/v0.1-first/validation/manifest.json)
 has SHA-256
 `e6b7714ee0923487241a1338376278a56bb8b3a1c18d2c036c6a355a0e8c14b9`.
 The 11 files total 14,931,530 bytes. Independent reconstruction
@@ -13988,6 +13988,29 @@ No model or held-out run started. Next isolate the faults on
 synthetic controls, check the existing observations, obtain
 independent review and register the corrected measuring code
 before a disclosed validation reuse.
+
+### T15.2 · Preserve measurement attempt one separately
+
+On 2026-12-20 local commit `630cd004a09439d0278c24981d104e98b7b79279`
+retained the first attempt at its original paths. Keep the entire
+[first archive](../evals/reports/v0.1-first/) including the original
+registration and development scores together. The path names in
+the commands above refer to that historical checkout.
+
+```sh
+git mv evals/reports/v0.1 evals/reports/v0.1-first
+mkdir evals/reports/v0.1
+cp evals/reports/v0.1-first/mandatory.json evals/reports/v0.1/mandatory.json
+git add -- evals/reports/v0.1/mandatory.json
+python3 -B "$work/prove-failed-study.py" evals/reports/v0.1-first/validation
+```
+
+I compared all 46 archive files with the original Git objects
+and the retained mandatory evidence with the same receipt. Only
+development and validation can be reused. Keep the acquisition
+version, failure status and measured resource costs visible. Any
+new run needs a separately reviewed and registered evaluator. The
+six held-out cases remain reserved for a single declared candidate.
 
 ## Historical record through T07 implementation
 

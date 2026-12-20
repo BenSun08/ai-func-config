@@ -1,0 +1,906 @@
+{
+  "exit_code": 0,
+  "gate": true,
+  "manifest_sha256": "3f85b9953778b9fc02f4b77f62b4cccb5daaaeb4a6115eeae914724519ebb2e0",
+  "missing": [],
+  "nodes": {
+    "tests/acceptance/test_anchor_integrity.py::test_dependency_conflict_and_replacement": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_interlock.py::test_interlock_native_behavior_and_truth_tables": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_interlock.py::test_interlock_single_choice[A]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_interlock.py::test_interlock_single_choice[BOTH]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_interlock.py::test_interlock_single_choice[B]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_interlock.py::test_interlock_unregistered_subject_stays_unresolved": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_m1_pipeline.py::test_m1_native_files_to_draft[E01-choices0-expected0-False]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_m1_pipeline.py::test_m1_native_files_to_draft[E19-choices2-expected2-False]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_m1_pipeline.py::test_m1_native_files_to_draft[M35-r1-choices1-expected1-False]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_m1_pipeline.py::test_m1_native_files_to_draft[M40-r1-choices4-expected4-False]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_m1_pipeline.py::test_m1_native_files_to_draft[complete-choices3-expected3-True]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_release_gates.py::test_always_abstain_baseline_is_not_success": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_release_gates.py::test_evaluator_detects_corrupted_decision": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_release_gates.py::test_evaluator_detects_hidden_residual_demand": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_release_gates.py::test_missing_unseen_and_duplicate_case_are_not_valid_gates": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/acceptance/test_release_gates.py::test_unresolved_includes_demand_and_reason": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/browser/test_review_flow.py::test_model_outage_keeps_existing_results_readable[chromium]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_concurrency.py::test_same_command_two_writers_one_event": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_concurrency.py::test_two_replacements_one_winner": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_docx_parser.py::test_deleted_clause_is_not_current": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_docx_parser.py::test_structural_loss_matches_native_anchor_inventory": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_http_api.py::test_knowledge_archive_preflight_even_when_manifest_hash_matches": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_native_demo.py::test_native_current_historical_and_planned_have_separate_locators": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_repository.py::test_report_preserves_decision_hash": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_review_approval.py::test_approval_upload_race_locks_one_order[APPROVE]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_review_approval.py::test_approval_upload_race_locks_one_order[UPLOAD]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_review_approval.py::test_evidence_edit_does_not_reuse_old_approval": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_review_approval.py::test_upload_before_approval_rejected_without_new_run": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_review_evidence.py::test_resolved_dispute_retains_both_sources": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_review_service.py::test_live_replacement_drops_conditional_child": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_revision_repository.py::test_db_rejects_second_selection": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_revision_repository.py::test_duplicate_selection_key_rejected_before_jsonb_projection": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_revision_repository.py::test_position_of_a_configuration_revision_is_unique": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_revision_repository.py::test_wrong_function_config_rejected": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_revision_repository.py::test_wrong_snapshot_rejected[K1]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_revision_repository.py::test_wrong_snapshot_rejected[K2]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_workbook_explanations.py::test_manifest_pairs_native_filename_and_document_id": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_workbook_export.py::test_old_approved_revision_label_survives_new_draft": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_workbook_export.py::test_unicode_long_text_retained": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_workbook_integrity.py::test_export_duplicate_selected_rows_fails[alternate]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_workbook_integrity.py::test_export_duplicate_selected_rows_fails[duplicate]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_workbook_integrity.py::test_failed_write_does_not_publish_partial_export": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_workflow_api.py::test_disk_failure_keeps_previous_artifact": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_workflow_api.py::test_lease_recovery_ignores_old_attempt": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_xlsx_parser.py::test_archive_limits_precede_extraction[max_expanded_bytes-ARCHIVE_EXPANSION_LIMIT]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_xlsx_parser.py::test_archive_limits_precede_extraction[max_file_bytes-ARCHIVE_FILE_LIMIT]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_xlsx_parser.py::test_archive_limits_precede_extraction[max_members-ARCHIVE_MEMBER_LIMIT]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_xlsx_parser.py::test_duplicate_source_identity_rejected[assertion]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_xlsx_parser.py::test_duplicate_source_identity_rejected[block]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_xlsx_parser.py::test_duplicate_source_identity_rejected[document]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_xlsx_parser.py::test_false_and_zero_are_values": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_xlsx_parser.py::test_field_header_merged_into_data_is_not_a_valid_mapping": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_xlsx_parser.py::test_formula_without_cache_is_unknown": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_xlsx_parser.py::test_saved_formula_cache_is_retained_without_asserting_freshness": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_xlsx_parser.py::test_slash_only_is_blank": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/integration/test_xlsx_parser.py::test_unicode_filename_roundtrip": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_behavior.py::test_delay_factor_ten_fails": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_behavior.py::test_missing_reset_is_unknown[<lambda>0]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_behavior.py::test_missing_reset_is_unknown[<lambda>1]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_behavior.py::test_missing_reset_is_unknown[<lambda>2]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_behavior.py::test_missing_reset_is_unknown[<lambda>3]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_behavior.py::test_or_and_difference_has_counterexample": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_behavior.py::test_polarity_reversal_fails": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_behavior.py::test_timeout_must_be_specified_and_exercised": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_candidate_validation.py::test_different_instances_are_all_checked": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_candidate_validation.py::test_two_positions_are_not_five_states": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_composition.py::test_same_function_composition_rejected": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_composition.py::test_unallocated_obligation_blocks_composition": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_entity_linking.py::test_historical_pin_cannot_establish_current_binding": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_entity_linking.py::test_same_pin_on_different_controllers_is_not_merged": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_identity_contracts.py::test_source_id_collision_is_rejected": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_knowledge_compiler.py::test_attribute_body_disagreement_blocks_release": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[candidate-INVALID_CANDIDATE_ID]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[duplicate-DUPLICATE_PROPOSAL]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[duplicated-cite-INVALID_EVIDENCE_ID]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[fabricate-INVALID_SCHEMA]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[foreign-INVALID_EVIDENCE_ID]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[function-INVALID_FUNCTION_ID]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[missing-INVALID_EVIDENCE_ID]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[omitted-INCOMPLETE_PROPOSAL]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[other-order-INVALID_REQUIREMENT_ID]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[reject-agreement-UNSUPPORTED_CLAIM]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[repeat-DUPLICATE_PROPOSAL]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[support-unknown-UNSUPPORTED_CLAIM]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_comparison.py::test_one_unsupported_claim_rejects_the_response[withdrawn-INVALID_CANDIDATE_ID]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_contracts.py::test_hallucinated_evidence_id_rejected": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[null]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[{\"flag\":1}]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[{\"flag\":NaN}]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[{\"flag\":false,\"flag\":true}]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[{\"flag\":true,\"tool\":\"run\"}]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[{\"flag\":true} EXTRA]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_contracts.py::test_invalid_json_gets_one_schema_repair[{bad]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_contracts.py::test_model_claim_needs_semantic_validation": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_contracts.py::test_source_instruction_has_no_tool_authority": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_contracts.py::test_timeout_has_bounded_retries": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_model_sources.py::test_typed_row_context_preserves_native_blanks_slash_and_inapplicability": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_order_interpretation.py::test_blank_unsigned_or_numeric_fitment_stays_unknown[0-trim desk]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_order_interpretation.py::test_blank_unsigned_or_numeric_fitment_stays_unknown[False-None]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_order_interpretation.py::test_blank_unsigned_or_numeric_fitment_stays_unknown[None-trim desk]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_order_interpretation.py::test_catalog_unknown_requirement_is_retained": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_order_interpretation.py::test_explicit_absence_needs_reviewed_completeness_and_missing_is_unknown": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_order_interpretation.py::test_missing_baseline_is_blocking": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_order_interpretation.py::test_unregistered_prose_remains_unparsed": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_order_validation.py::test_complete_current_schedule_can_pass_independent_validation": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_order_validation.py::test_incomplete_search_and_preparation_block_approval_even_after_issue_removal": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_order_validation.py::test_unmapped_demand_blocks_ready": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_order_validation.py::test_unwanted_shared_output_blocks_ready": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_planner.py::test_complementary_alternatives_never_combined[M35-r1]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_planner.py::test_complementary_alternatives_never_combined[M36-r1]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_planner.py::test_complementary_alternatives_never_combined[M37-r1]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_planner.py::test_exclusion_and_unknown_never_create_a_slot": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_planner.py::test_local_tie_resolved_globally": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_planner.py::test_native_conflicting_sources_are_not_reduced_to_missing_data": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_planner.py::test_parent_replacement_removes_dependency": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_planner.py::test_released_composition_activates_derived_owner_and_covers_shared_request": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_planner.py::test_two_global_solutions_require_review": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_preparation.py::test_allocations_have_scoped_checks_and_full_joint_obligations": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_preparation.py::test_inactive_dependency_is_prepared_before_search": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_preparation.py::test_joint_trace_cannot_bypass_an_allocated_field": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_retrieval.py::test_copied_evidence_is_not_three_independent_sources": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_retrieval.py::test_search_limit_does_not_confirm_library_gap": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_selection_contracts.py::test_duplicate_function_rows_are_rejected[DEMO-C1-R1]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_selection_contracts.py::test_duplicate_function_rows_are_rejected[DEMO-C1-R2]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_selection_contracts.py::test_duplicate_function_rows_are_rejected[DEMO-C2-R1]": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_selection_contracts.py::test_false_zero_missing_are_distinct": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    "tests/unit/test_selection_contracts.py::test_instances_do_not_change_selection_key": {
+      "call": "passed",
+      "setup": "passed",
+      "teardown": "passed"
+    }
+  },
+  "scenarios": {
+    "C01": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "C02": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "C03": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "C04": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "C05": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E01": {
+      "count": 6,
+      "failures": [],
+      "passed": true
+    },
+    "E02": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E03": {
+      "count": 4,
+      "failures": [],
+      "passed": true
+    },
+    "E04": {
+      "count": 9,
+      "failures": [],
+      "passed": true
+    },
+    "E05": {
+      "count": 5,
+      "failures": [],
+      "passed": true
+    },
+    "E06": {
+      "count": 4,
+      "failures": [],
+      "passed": true
+    },
+    "E07": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E08": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E09": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E10": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E11": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E12": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E13": {
+      "count": 4,
+      "failures": [],
+      "passed": true
+    },
+    "E14": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E15": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E16": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E17": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E18": {
+      "count": 5,
+      "failures": [],
+      "passed": true
+    },
+    "E19": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E20": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E21": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E22": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E23": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E24": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E25": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E26": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E27": {
+      "count": 14,
+      "failures": [],
+      "passed": true
+    },
+    "E28": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E29": {
+      "count": 9,
+      "failures": [],
+      "passed": true
+    },
+    "E30": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E31": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E32": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E33": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E34": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E35": {
+      "count": 3,
+      "failures": [],
+      "passed": true
+    },
+    "E36": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E37": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E38": {
+      "count": 3,
+      "failures": [],
+      "passed": true
+    },
+    "E39": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    },
+    "E40": {
+      "count": 3,
+      "failures": [],
+      "passed": true
+    },
+    "E41": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "E42": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "O01": {
+      "count": 4,
+      "failures": [],
+      "passed": true
+    },
+    "O02": {
+      "count": 4,
+      "failures": [],
+      "passed": true
+    },
+    "O03": {
+      "count": 3,
+      "failures": [],
+      "passed": true
+    },
+    "O04": {
+      "count": 2,
+      "failures": [],
+      "passed": true
+    },
+    "O05": {
+      "count": 1,
+      "failures": [],
+      "passed": true
+    }
+  },
+  "unexpected": []
+}
