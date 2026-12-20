@@ -103,6 +103,47 @@ joint failure. When the only failure is in the prefilter, cite
 the unresolved joint comparison explicitly. Reopen the draft
 and verify the status, summary and separate evidence rows.
 
+## VB-01 · Corrections and workbook recheck at a266039
+
+**CHANGES_REQUESTED.** Independent `validation_behavior_gate`
+reviewed `1b35266..a266039` and exercised the actual templates
+and five packaged workbooks. Eight tests passed without the two
+database cases. In two-lamp inputs four separate corrections
+removed one question apiece before any choice could be approved.
+The reviewer also checked the 111 export and 113 UI records.
+
+**VB-R1-01 · original two-lamp case verified.** The question links
+and menus now identify each lamp. Check the additional boundary
+below before closing the whole item.
+
+**VB-R1-02 · FIXED_AND_VERIFIED.** The hard prefilter still
+excludes the candidate. Only the absence of a proven failure
+together with an affected check permits the joint uncertainty
+label. Reopening the workbook preserved the marked evidence.
+
+**VB-R2-01 · P3 · confirmed.** In `ui/presentation.py:144–155,217–225`
+and `ui/templates/answers.html:15–16`, add `SET input = supply`
+to the button request in a v2 order with one lamp. The lamp
+question had its instance label. The menu counted only eligible
+options on this function and omitted it. The submitted ID was
+correct. Use the very same fact reference for the visible label
+and select the option by its text in a real browser.
+
+**VB-R2-02 · P3 · compatibility risk · REJECTED_WITH_RATIONALE**
+as a supported release regression. With `export/report.py:43–57,245–251`
+and `export/workbook.py:98–138`, a draft bearing this new issue
+and the intermediate summary from `1b35266` cannot be reproduced
+by the new reader. The reviewer reconstructed the prior projection.
+Only the unmerged feature could issue that combination. Local main
+`cf0b87a` had no such issue. The three tracked export fixtures are
+identical across the boundary. The feature tests used temporary
+files and disposable schemas. No retained deliverable, shared
+deployment or user migration relies on this intermediate output.
+For a development draft from that commit, use the issuing checkout
+to verify it. Preserve the receipt and exact reconstruction checks.
+Do not introduce a weaker readback or another supported version
+for this transient combination.
+
 ## M0 · Native line endings at b4a8d33
 
 **APPROVED** for T01, T02 and M0 on 642b4a4..b4a8d33 and

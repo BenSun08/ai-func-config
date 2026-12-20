@@ -881,8 +881,11 @@ an invalidated signature and a reopened draft. See
 `test_allocation_clarification_ui.py`. Reconcile the new evidence
 with T15 before registering another experiment. Include two
 instances with identical questions. Follow the instance labels and
-verify that each correction clears only its own question. Check both
-the prefilter result and the combined comparison in the workbook.
+verify that each correction clears only its own question. Also check
+a property shared across functions where only one correction option
+exists on the target page. Select by the full visible option label.
+Check both the prefilter result and the combined comparison in the
+workbook.
 
 **M1 review prerequisites.** Native probes at T09.3 exposed two earlier
 assumptions. Reject hidden and grouped columns and hidden scope headings

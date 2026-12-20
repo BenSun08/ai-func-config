@@ -20,7 +20,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
-| M4 | VB-01 · T09/T12–14 after the first T15 attempt | IN_REVIEW | Recheck instance labels and the workbook summary before local integration. |
+| M4 | VB-01 · T09/T12–14 after the first T15 attempt | IN_REVIEW | Recheck VB-R2-01 across the order and both function pages before local integration. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
@@ -215,6 +215,79 @@ paired scores, then verified all three model captures offline.
 Ruff passed. All 314 files were formatted and the diff was clean.
 
 Independently recheck the two presentation improvements. After
+local integration, verify the actual main and supply that build
+to T15 before registering the next measurement.
+
+### VB-01 · Share the device label across functions
+
+2026-12-20 UTC. Independent review of `a266039` requested an
+additional correction. See [VB-R2-01 and the workbook boundary](reviews/findings.md#vb-01--corrections-and-workbook-recheck-at-a266039).
+The first correction identified both lamps on one function.
+The same field on two different functions produced a different
+set of visible menu options.
+
+```sh
+uv run --offline --frozen ruff format tests/browser/test_allocation_clarification_ui.py
+uv run --offline --frozen ruff check --no-cache tests/browser/test_allocation_clarification_ui.py
+git diff --check
+test "$(git rev-parse HEAD)" = a266039fcaf9bad601b4de833b1307aed4cea97c
+test -z "$(git diff --cached --name-only)"
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/browser/test_allocation_clarification_ui.py -k same_field_on_another_function --junitxml=$work/vb2-red.xml
+```
+
+The new Chromium check failed in 33.72 s, with the earlier two
+cases deselected. I found `input · supply` instead of the same
+label with the short instance ID shown in the question. Carry
+the labelled fact IDs into the correction menu. Keep the earlier
+disambiguation for local editable facts and the full ID as the
+submitted value.
+
+```sh
+uv run --offline --frozen ruff format src/busconfig/ui/presentation.py src/busconfig/ui/routes.py \
+  tests/browser/test_allocation_clarification_ui.py
+uv run --offline --frozen ruff check --no-cache src/busconfig/ui/presentation.py src/busconfig/ui/routes.py \
+  tests/browser/test_allocation_clarification_ui.py
+git diff --check
+test "$(git rev-parse HEAD)" = a266039fcaf9bad601b4de833b1307aed4cea97c
+test -z "$(git diff --cached --name-only)"
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/browser/test_allocation_clarification_ui.py --junitxml=$work/vb2-green.xml
+git diff --name-only cf0b87a..1b35266 -- tests/fixtures '*.xlsx' deploy evals/reports
+git ls-tree -r cf0b87a tests/fixtures/exports
+git ls-tree -r 1b35266 tests/fixtures/exports
+```
+
+All three browser cases passed in 48.63 s. The new case followed
+the problem on three pages at 390 × 844, selected the lamp using
+its displayed label and verified the ID. The other function's
+fact was absent from the lamp menu. The same workbook blobs
+and reload record remained in Git. The earlier feature draft was
+created at `tmp_path / "joint.xlsx"` with a disposable database
+schema. No supported export format was retired or relaxed.
+
+```sh
+test "$(git rev-parse HEAD)" = a266039fcaf9bad601b4de833b1307aed4cea97c
+test -z "$(git diff --cached --name-only)"
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_ui_values.py \
+  tests/browser --junitxml=$work/vb2-ui.xml || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+test "$(git rev-parse HEAD)" = a266039fcaf9bad601b4de833b1307aed4cea97c
+```
+
+All 114 passed in 1001.96 s including 112 Chromium tests
+and two unit checks. The JUnit IDs were distinct and there
+were no errors, failures or skips. This group includes the
+three focused cases. The artifact check reproduced the draft,
+paired scores and offline controls and verified all three
+model captures. Ruff and the diff checks passed. All 314
+files were formatted.
+
+Independently recheck the cross-function label. After
 local integration, verify the actual main and supply that build
 to T15 before registering the next measurement.
 

@@ -871,7 +871,10 @@ in the same request. The validator repeats the preparation.
 When several facts share a field, the review pages can identify
 the device using the unique fact reference in that finding. Show
 the same shortened subject identifier as the correction menu.
-Keep the full issue, fact ID and clause references intact.
+If the question identifies the device, retain its label on the
+exact fact in the menu, even when the other instance belongs to
+another function. Keep the full issue, fact ID and clause references
+intact.
 In the workbook, preserve the hard exclusion and distinguish its
 summary from an independent proven failure when an allocated
 field remains unresolved.

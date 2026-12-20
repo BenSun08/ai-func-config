@@ -64,6 +64,54 @@ def test_reconcile_allocated_input_and_typed_false_separately(tab, site, tmp_pat
     assert [i for i in old["issues"] if i["code"] == CODE] == issues
 
 
+def test_same_field_on_another_function_keeps_the_device_label(tab, site, tmp_path, release):
+    from tests.integration.test_negative_activation import REQUEST, _logic
+
+    trim, pins, _ = _relay(tmp_path, "", "v2")
+    logic = _logic(
+        tmp_path,
+        [
+            ("Stop request", "F-CALL", "MICA-BUTTON", REQUEST + "\nSET input = supply"),
+            ("Call lamp", "F-LAMP", "MICA-LIGHT", BOTH),
+        ],
+        "v2",
+    )
+    _, _, decision = run_sources(site, release, [trim, pins, logic])
+    assert not decision["can_approve"] and not decision["selections"]
+    inputs = {f["fact_id"]: f for f in decision["facts"] if f["property"] == "input"}
+    assert len(inputs) == 2
+    [conflict] = [
+        i
+        for i in decision["issues"]
+        if i["code"] == CODE and inputs.keys() & set(i["evidence_ids"])
+    ]
+    assert conflict["resolution_target"] == "F-LAMP"
+    [lamp] = inputs.keys() & set(conflict["evidence_ids"])
+    [button_fact] = inputs.keys() - {lamp}
+    short = _short(inputs[lamp]["subject_id"])
+    assert short != _short(inputs[button_fact]["subject_id"])
+    login(tab, site)
+    tab.set_viewport_size({"width": 390, "height": 844})
+    root = "/app/decisions/" + decision["decision_revision_id"]
+    issue = conflict["issue_id"]
+    for suffix in ("", "/functions/F-CALL", "/functions/F-LAMP"):
+        tab.goto(site.url + root + suffix)
+        expect(tab.locator("#issue-" + issue)).to_contain_text(short)
+        if suffix:
+            expect(tab.locator(f'.comparison a[href="#issue-{issue}"]')).to_contain_text(short)
+        assert tab.evaluate("document.body.scrollWidth <= innerWidth")
+    tab.get_by_text("补充或更正事实", exact=True).click()
+    menu = tab.get_by_label("需更正的字段")
+    expect(menu.locator(f'option[value="{button_fact}"]')).to_have_count(0)
+    expect(menu.locator(f'option[value="{lamp}"]')).to_have_text(f"input · supply · {short}")
+    menu.select_option(label=f"input · supply · {short}")
+    expect(menu).to_have_value(lamp)
+
+
+def _short(key):
+    return key if len(key) <= 24 else key[:12] + "…" + key[-7:]
+
+
 def test_similar_questions_lead_to_the_right_instance(tab, site, tmp_path, release):
     from tests.integration.test_allocation_clarification import two_lamps
 
@@ -83,8 +131,7 @@ def test_similar_questions_lead_to_the_right_instance(tab, site, tmp_path, relea
     for suffix in ("", "/functions/F-CALL", "/functions/F-LAMP"):
         tab.goto(site.url + root + suffix)
         for issue, fact in pending.items():
-            key = facts[fact]["subject_id"]
-            short = key if len(key) <= 24 else key[:12] + "…" + key[-7:]
+            short = _short(facts[fact]["subject_id"])
             expect(tab.locator("#issue-" + issue)).to_contain_text(short)
             if suffix:
                 expect(tab.locator(f'.comparison a[href="#issue-{issue}"]')).to_contain_text(short)
