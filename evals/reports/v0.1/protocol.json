@@ -1,0 +1,137 @@
+{
+  "ablations": [
+    "normalization",
+    "order_check",
+    "attributes",
+    "rules"
+  ],
+  "budget": {
+    "max_nodes": 10000,
+    "timeout_seconds": 30.0
+  },
+  "components": {
+    "behavior": "finite-behavior-v1",
+    "candidate": "typed-engineering-v1",
+    "catalog_date": "2026-01-01",
+    "composition": "connected-trace-v1",
+    "domain_evidence": "domain-evidence-v2",
+    "index": "local-lexical-v1",
+    "language": "order-language-v1",
+    "link_policy": "order-link-v9",
+    "package": "xlsx-package-v25",
+    "parser": "xlsx-values-v2",
+    "planner": "bounded-selection-v1",
+    "scoring": "typed-exact-v2",
+    "source_actions": "source-actions-v2",
+    "validator": "whole-order-v1"
+  },
+  "cutoffs": {
+    "default": 20,
+    "paired-beacons": 2,
+    "shelf-dial": 1
+  },
+  "discovery": [
+    "row",
+    "function",
+    "hybrid"
+  ],
+  "first_attempt": {
+    "development/manifest.json": "e5729efbafa91f2fd46c3187a3001ef634b04b7d46588a11c770a8b4de508e62",
+    "mandatory.json": "209cd755cce45c09c063ca4b07806c8f2ab73389576d9c13110aef4af1deac8b",
+    "protocol.json": "c4bda282f9063f6098d692fd17074b21ced3a3a1fdcc73481865a601ba3268a0",
+    "receipts.json": "e9459a9a39f350508fd7b9b4a0e968e1a7e5d71e5e092f658084652a31e7bb34",
+    "validation/manifest.json": "e6b7714ee0923487241a1338376278a56bb8b3a1c18d2c036c6a355a0e8c14b9"
+  },
+  "freeze": "b72de19e2b39078f3f45ff955c84628c649ba34fd580885cb3072d602a545132",
+  "mandatory": "209cd755cce45c09c063ca4b07806c8f2ab73389576d9c13110aef4af1deac8b",
+  "measurement_version": 2,
+  "model": "disabled",
+  "preparation_limit": 500,
+  "process_timeout_seconds": 300,
+  "quality": {
+    "gain": "complete order or measured human review effort, no regression in either",
+    "human_timing_available": false,
+    "max_critical_acceptances": 0,
+    "max_violations": 0,
+    "minimum_useful_plans_when_available": 1,
+    "missing_comparator": "retain function",
+    "no_new_critical": true,
+    "preserve_correct_abstention": true,
+    "tie_break": [
+      "complete order",
+      "human effort",
+      "per-order cost"
+    ]
+  },
+  "replay": [
+    "score",
+    "fixed"
+  ],
+  "resources": {
+    "elapsed_ns": 120000000000,
+    "model_calls": 0,
+    "nodes": 10000,
+    "process_ns": 300000000000,
+    "row_queries": 1024,
+    "total_input_tokens": 0,
+    "total_output_tokens": 0,
+    "unique_definitions": 500
+  },
+  "schema": "mica-experiment-1",
+  "source": {
+    "harness": {
+      "evals/__init__.py": "e8bd16422fe34f8d480d9d2187ff3d73ed2dade287b9fd119217812b8c8cc83a",
+      "evals/runners/__init__.py": "285e458e96de7e064062c134e6501e045e61d7bdc4a4dd7caf64232ba35b1a3f",
+      "evals/runners/ablate_retrieval.py": "0caf38771d4161c945928451112880fc9b775dd9e9d3d9c56e3fe3d42f2f7633",
+      "evals/runners/acquire.py": "430739c92b667bad5046f0a85eb3bf9925e78dc50df97ad7bf6b9079d01f4deb",
+      "evals/runners/advisory.py": "809f1c9cd0bab7bf2ecdb7be8912e1e18d31f4eedade077341ac0b0d6fe2b31e",
+      "evals/runners/candidate_evidence.py": "a5e16e83c8d69cdc62f58c7edd71124df9c3306044cd05981ba58fb27a5f3c93",
+      "evals/runners/compare_models.py": "976a22505ef428f8160af8d06095df9fe7e79e0d32b605ad9f2a4d637db8cc6f",
+      "evals/runners/comparison.py": "cdafa8cced15b3a7badeed5fa21218cf7846b69f2baf2177fa5d3389254cd93d",
+      "evals/runners/composition_evidence.py": "cfbac96f01be36c12e313993e9965f634d9e9a09ea3b0b818f7c9da8e96a9583",
+      "evals/runners/decision_inventory.py": "d91352ce2904e05db09f0e074fea69e3d228b2ca27aa567ac3c64e3578c0695a",
+      "evals/runners/decision_sources.py": "5c2dc430e0c8a4af4ed04e8ddbd0c0f831ee07199407f332cd41570031b2d89c",
+      "evals/runners/demand_evidence.py": "bfac5aa6ac69c9553f3a21492178ada78238ac1fad85d3db54469a624d6f4eac",
+      "evals/runners/disposition.py": "83fd34b458924197f7b776f620dd60ce3a2ce24c3f68268ac1c357a06b5fcfb0",
+      "evals/runners/experiment_report.py": "badfb8d8e019d468736975b1d40d41b393f1f281ca4cac7e2b4c9f101445f1fe",
+      "evals/runners/freeze.py": "68d6d01e86f1cee872829e700a95662898501ba388429ade6616ef974dabd12b",
+      "evals/runners/judge.py": "2122463e0430de53c73e02612039f516266ac603c7a2bd3de9cf01a0e5e2460e",
+      "evals/runners/link_evidence.py": "34b1af34136bdb10e03bb4f08c696f6f11fcab57ff68a9ab3b9351b4d6610ed2",
+      "evals/runners/local_evidence.py": "dbc948aa321593766e8814f288e042f82bdec46a496801ce4560488e4d4815d4",
+      "evals/runners/mandatory.py": "528b4f2581fe452c408411badb259210b5587418130a2e0b1325098b31df044a",
+      "evals/runners/measurement.py": "c1949c3dab94b3dfb73420dc5aca3aa7a2bbf75600fed4dc27d59c38406fd2ba",
+      "evals/runners/model_results.py": "aee4cbb718409371241c0b59d40ab7474466c4f08f49123d1db2eafd9726c6a3",
+      "evals/runners/native_clauses.py": "d1cc9fb60b28a666d6cb908100e7572fdc25f555c80ad7f05335e01dd5789dff",
+      "evals/runners/native_evidence.py": "a4fc6aadcf2bc258a00956de942c1beabc7a4b027d4708acc0976d1fedb9b09a",
+      "evals/runners/observations.py": "9438de4412c5c90f63f2af0115beaaa3574c010abb973751963bd49e49a53982",
+      "evals/runners/records.py": "7549c1cbfdbdc692c186bfcfc76c962f0b750312430af5a633c054bc91a07bb4",
+      "evals/runners/references.py": "6e50a84c1cca7cb1cd77a22c4ad4f4cac7b44e9f79146d3c719a7e8454e24104",
+      "evals/runners/row_evidence.py": "4db2c61a812f8af5640ee55a227eb51788de7df4dfe6558ee21e49544aa4e381",
+      "evals/runners/run_suite.py": "40c28838647116f6ac98fa1586ab2c794eb2f9e627c90b2751c601fc8f423104",
+      "evals/runners/search_evidence.py": "dcfabdc4fcfe5b8afaf0030c6320f7f7ed17e5ba6846305efef84d807ee3fab7",
+      "evals/runners/semantic_inputs.py": "cfd9d0b3fec434d60a63f246ad56275858fcae9828fd2d38cec3c7f887a367b4",
+      "evals/runners/source_issues.py": "82be9a3fb8da870b5949172c3d87b7551d92508214d1526e4b61162f54b22d2f",
+      "evals/runners/study.py": "992ffa4d4e32f8a5fabba9fb6c0d6bbd59773e0f3ca2c726bdead907a69fc2b2",
+      "evals/types.py": "2bcc5d5aa6aa14c8530ddcbebb1e271ea04ace9aa586c75b385cf020bfaf3511",
+      "scripts/capture_evaluation.py": "7a8ea3b755af4fa69eb0b96004e6924d95bf0fc80c358dadf96e01d7dee4f1cd",
+      "synthetic/__init__.py": "9a0d37f94e1b44c3c7c1fecd04794683f5575cc2fbf40409209e36cbebf1de28",
+      "synthetic/inputs.py": "70593923268ee157054c2cb6caba6e1fc05f2118926cbf5457633a9d17f6f0c2",
+      "synthetic/renderers/__init__.py": "b84b2ca9961a456414323fd974fd05d1651e0291c950d208a2f828b2720da33b",
+      "synthetic/renderers/ablations.py": "5ddd8d8d6697b08168f28a75232acb67e1b63c3834e49bbda5cc3d38d34ea0de",
+      "synthetic/renderers/assistance.py": "f673384859d8378fab4357f42b6d3d8ac447a891e64b2ead96ff20d5aebc85fb",
+      "synthetic/renderers/demo.py": "e3a8511d39a97c888951f55c5a5404ca473e81903fdb26d33c98f4ca80cd7e2a",
+      "synthetic/renderers/fixtures.py": "a5964798eb735abef15f7a853ee0ca843546b6c06305c57c463d3b7b22d9fbf6",
+      "synthetic/renderers/interlock.py": "36c6606a4cb3f3f560f85ecdb70327912a45f08288d572febb831b3e8e5afd2e",
+      "synthetic/renderers/pebble.py": "db3fdf4fe880c5603319e63d6e771e392b9c8e7f036b0385ae56798f3d719ea8",
+      "synthetic/renderers/review.py": "21cb252da443f6f1052df703b0978bacca17dc482d6d7c5e4f6bfea31697fe42"
+    },
+    "lock": "e47e70c1115bae1cc570c499d6503e3352343a8bb3e151b38d66c9834672f04a",
+    "protocol": "40de965a34969190a30349412c52ac55d7ba1ae489b4fa10657584ec294b4e06",
+    "runtime": "d36f31cb3f3c3144f59054f2666d1b1a460c4b053afdec306ea7ef52ff653865"
+  },
+  "weights": {
+    "TYPED_MATCH": 1,
+    "TYPED_MISMATCH": -1,
+    "other": 0
+  }
+}

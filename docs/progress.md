@@ -26,7 +26,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Register the reviewed second protocol and preserve the original failed validation. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Repeat 14 development orders and reconcile 112 observations with the first attempt. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -14929,6 +14929,39 @@ The 7,454-byte projection matched the reviewer and Linux digests.
 The new registration is the next step. Run development and validation
 as reused populations. The single test execution remains conditional
 on a separately committed decision and successful earlier steps.
+
+### T15.2 · Register the second measurement
+
+2026-12-20 UTC. I started on clean local commit
+`1c4b9e33f2c0d7a68d2fe42e0858524b0db4bfd7`.
+
+```sh
+test "$(git rev-parse HEAD)" = 1c4b9e33f2c0d7a68d2fe42e0858524b0db4bfd7
+test -z "$(git status --porcelain)"
+uv run --offline --frozen python -Bu - protocol 1c4b9e33f2c0d7a68d2fe42e0858524b0db4bfd7 < "$work/pin-v01.py"
+git diff --check
+```
+
+The [saved record](../evals/reports/v0.1/protocol.json) had SHA-256
+`32b4ec001e0b2e3d486001e1f69c904278c4a05f95fbf2fdb5c00b3f318284f9`.
+The receipt inventory after this step had SHA-256
+`781805614176c882f785fbef24ccdbe80bb0135fdb261cffe7a47f2b4353e5b1`.
+
+The stored bytes matched the 7,454-byte projection. I compared
+both JSON documents directly. Only `measurement_version`,
+`first_attempt` and `source` differ. Within source, the application,
+measurement harness and protocol document changed. The dependency
+lock and every control remain fixed. The registration binds all
+five first-attempt digests, including the failed validation
+`e6b7714ee0923487241a1338376278a56bb8b3a1c18d2c036c6a355a0e8c14b9`.
+
+The frozen input and reference inventory remains
+`b72de19e2b39078f3f45ff955c84628c649ba34fd580885cb3072d602a545132`.
+Use the reviewed runtime
+`d36f31cb3f3c3144f59054f2666d1b1a460c4b053afdec306ea7ef52ff653865`
+and all 44 registered measurement files. Repeat development first,
+with advice disabled and cutoffs 20, 1 and 2 as before. Do not open
+the single test execution until after the policy commit.
 
 ## Historical record through T07 implementation
 
