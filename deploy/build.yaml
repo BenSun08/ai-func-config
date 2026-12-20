@@ -1,0 +1,14 @@
+services:
+  build:
+    image: ${BUILD_TAG:?set a local build tag}
+    pull_policy: never
+    platform: linux/amd64
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      network: none
+      pull: false
+      additional_contexts:
+        wheels: ${WHEELHOUSE:?set a verified wheel directory}
+      args:
+        SOURCE_DATE_EPOCH: "1704067200"

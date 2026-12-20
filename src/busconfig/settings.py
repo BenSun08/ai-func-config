@@ -88,4 +88,8 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
             HttpUrl(settings.model_base_url)
         except ValidationError:
             raise SettingsError("Invalid settings: BUSCONFIG_MODEL_BASE_URL") from None
+    from busconfig.operations.config import deployment, validate
+
+    if deployment(environ):
+        validate(settings, environ)
     return settings

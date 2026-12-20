@@ -27,10 +27,220 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | T16.1 isolated deployment. T16.2 backup and recovery, then T16.3 handoff and independent review. |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16.1 · Build the isolated operations package
+
+2026-12-20 UTC. Start from verified main
+`4e22bd61a4488543c4f92c3f76c3c9590748bf70`.
+Four separate worktrees use the offline lock and Python 3.12.1.
+The release branch owns production configuration, image contents,
+the operator commands, deployment, recovery, documentation and
+integration checks. `codex/t16-smoke` owns the demo client and
+workbook comparison. `codex/t16-telemetry` owns the read-only queue
+and run diagnostics. `codex/t16-inventory` owns semantic checks of
+stored references. The last three use separate test files. Inspect
+and test their changes on `codex/t16-release-readiness` before any
+integration with main. The final candidate needs independent review.
+
+```sh
+uv sync --locked --offline
+uv run --offline --frozen python -V
+uv run --offline --frozen python -c "import busconfig,pathlib; assert pathlib.Path(busconfig.__file__).resolve().is_relative_to(pathlib.Path.cwd())"
+```
+
+All four imported their own package. Changed only the project's
+version in the manifest and lock to 0.1.1. No threshold or
+decision behavior changes. This build follows the single v0.1
+held-out execution. We reuse its report as historical evidence.
+It does not measure the new operations code.
+
+### T16.1 · Configuration boundary and build preflight
+
+The settings tests first reported 13 failures, one pass and eight
+deselected in 6.96 s. The package still identified as 0.1.0 and the
+development loader accepted incomplete or mixed production settings.
+After adding the isolated profile and the file credential tests, all
+46 settings checks passed in 8.27 s. The nine image and wheel checks
+failed before their implementation, then passed in 1.62 s.
+
+```sh
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_settings.py -k "not reviewer and not placeholder and not wrong_database" --junitxml=$work/zconfig-red.xml
+uv lock --check --offline
+uv sync --locked --offline
+uv run --offline --frozen ruff format src/busconfig/settings.py src/busconfig/api/auth.py src/busconfig/persistence/migrate.py src/busconfig/operations tests/unit/test_release_settings.py
+uv run --offline --frozen ruff check src/busconfig/settings.py src/busconfig/api/auth.py src/busconfig/persistence/migrate.py src/busconfig/operations tests/unit/test_release_settings.py
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_settings.py \
+  tests/unit/test_settings.py --junitxml=$work/zconfig-green.xml || exit $?
+git diff --check && git status -sb
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_build.py --junitxml=$work/zb-red.xml
+uv run --offline --frozen ruff format scripts/release_wheels.py src/busconfig/operations
+uv run --offline --frozen ruff check scripts/release_wheels.py src/busconfig/operations
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_build.py --junitxml=$work/zb-green.xml || exit $?
+git diff --check
+```
+
+An early host probe used the wrong PATH for `limactl`. I used the
+project binary and its dedicated home. The database image omitted
+the optional User field. Using a conditional inspection template
+confirmed the default. The Linux toolchain and lock check found
+32 verified wheel files, totaling 20,474,687 bytes. The independent
+host check matched all names, URLs and digests. The initial transfer
+guard refused the sample env file. I left the example off the input
+list and made a fresh 166-file private transfer. Both machines
+verified `e174167c16b7f95b178ef58631b8ef7a4c690f2e79afd2c97a3520ab1d5c412e`.
+The Linux build used a disposable local tag. I inspected its image ID
+before running any service. All 155 installed package files matched.
+
+```sh
+python3 -B -m scripts.release_wheels "$WHEELHOUSE"
+build=(sudo -n env BUILD_TAG="$BUILD_TAG" WHEELHOUSE="$WHEELHOUSE" docker compose -p "${BUILD_TAG##*:}" -f deploy/build.yaml)
+"${build[@]}" config --quiet
+"${build[@]}" --progress plain build
+image=$(sudo -n docker image inspect --format '{{.Id}}' "$BUILD_TAG")
+sudo -n docker run --rm --pull never --network none --read-only --cap-drop ALL "$image" python -IB -m busconfig.operations.image >software.json
+```
+
+Preflight image `sha256:d97a96de8bb1568c99614780dd3b131c82c05921c25b012df6577802491fa8ae`.
+The first database initialization failed because the strict extraction
+mask gave the non-secret SQL script mode 0600. I made just that script
+readable and created a second, empty Compose project. All six migrations
+ran in a separate job as UID 10001. The service checks went healthy but
+the Linux host connection was refused. Docker reported the requested
+port in HostConfig and null under NetworkSettings. An internal-only
+network did not publish the API. I added a second bridge for the API
+alone and tested the mapped port from the host. The database and worker
+still use the internal network only.
+
+```sh
+chmod 0444 deploy/init-release.sql
+dc=(sudo -n docker compose -p bc-preflight-g2nabp2 --env-file .env.retry.local -f deploy/compose.yaml)
+"${dc[@]}" config --quiet
+"${dc[@]}" up -d --pull never --wait --wait-timeout 90 db
+"${dc[@]}" run --no-deps --pull never --name bc-preflight-g2nabp2-migration -T migrate
+"${dc[@]}" up -d --pull never --wait --wait-timeout 95 api worker
+dc=(sudo -n docker compose -p bc-preflight-g2nabp2 --env-file .env.retry.local -f deploy/loopback.yaml)
+"${dc[@]}" up -d --no-deps --pull never --wait --wait-timeout 90 api
+"${dc[@]}" exec -T worker sh -ec 'id -u;stat -c "%u %g %a %n" /var/lib/busconfig /var/lib/busconfig/objects'
+```
+
+The preflight bridge file was the corrected Compose definition in the
+temporary build directory. Inspect now showed exactly 127.0.0.1:18095
+for 8000/tcp. Host `http.client.HTTPConnection` checks of live, ready,
+unauthenticated session and reviewer session returned 200, 200, 401
+and 200. Both directories belonged to UID and GID 10001 with mode 0700.
+These are early integration results. Rehearse from a fresh checkout
+again with the full operator commands and synthetic orders.
+
+### T16.1 · Protect the earlier release report across a version change
+
+The first wider regression stopped after 16 failures and 1,087 passes
+in 384.69 s. Every failure was in a test fixture that constructed its
+one-order report frame from the *current* checkout. The new project
+version changed the lock digest. The reader correctly rejected the
+mixed controls before reaching the intended assertion. I added a
+check against the software record in the validation manifest. It and
+the dedicated bridge check failed in 1.78 s. The synthetic frame
+now takes its controls from the sealed registration. I retained every
+negative test, including re-sealing an incorrect lock. The reader,
+all historical results, evaluator and scoring policy stayed unchanged.
+The 52 focused checks passed in 3.49 s and the report matched byte for
+byte. Run the first and last commands at the respective revisions.
+
+```sh
+uv run --offline --frozen pytest -q --tb=short tests/unit tests/integration/test_auth.py \
+  tests/integration/test_http_boundary.py \
+  tests/integration/test_workflow_api.py \
+  tests/integration/test_worker_advice.py \
+  tests/integration/test_worker_versions.py \
+  tests/integration/test_revision_repository.py \
+  tests/acceptance/test_experiment_archive.py \
+  tests/acceptance/test_release_report.py --junitxml=$work/zconfig-reg.xml || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_release_report.py::test_report_controls_come_from_the_measured_build tests/unit/test_release_build.py::test_no_runtime_service_can_build_or_pull_implicitly --junitxml=$work/zb2-red.xml
+uv run --offline --frozen ruff format tests/acceptance/test_release_report.py \
+  tests/unit/test_release_build.py
+uv run --offline --frozen ruff check tests/acceptance/test_release_report.py \
+  tests/unit/test_release_build.py
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_release_report.py \
+  tests/unit/test_release_build.py --junitxml=$work/zb2-green.xml || exit $?
+uv run --offline --frozen python -m scripts.release_report | cmp - evals/reports/release-v0.1.md
+git diff --quiet HEAD -- evals synthetic docs/evaluation-protocol.md
+uv run --offline --frozen pytest -q --tb=short tests/unit tests/integration/test_auth.py \
+  tests/integration/test_http_boundary.py \
+  tests/integration/test_workflow_api.py \
+  tests/integration/test_worker_advice.py \
+  tests/integration/test_worker_versions.py \
+  tests/integration/test_revision_repository.py \
+  tests/acceptance/test_experiment_archive.py \
+  tests/acceptance/test_release_report.py --junitxml=$work/zconfig-recheck.xml || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --exit-code --quiet HEAD -- evals synthetic docs/evaluation-protocol.md
+git diff --check
+```
+
+The wider repeat passed 1,113 tests in 401.12 s, including
+968 unit, 82 integration and 63 acceptance checks. No skips or failures.
+The draft, paired smoke, three earlier model captures, offline controls,
+both Mica registrations and exact report passed artifact verification.
+The study and reference paths were unchanged.
+
+### T16.1 · Reproduce a wheel and the complete runtime image
+
+Each build used a fresh private tag on the same host with the same
+32 wheels, no cache and no timestamped automatic attestation.
+These are preflight IDs only. No image or package was pushed.
+
+```sh
+"${build[@]}" --progress plain build --no-cache --provenance=false
+sudo -n docker image inspect --format '{{.Id}}' "$tag"
+sudo -n docker image inspect --format '{{json .RootFS.Layers}}' "$tag"
+sudo -n docker run --rm --pull never --read-only --cap-drop ALL --network none \
+  "$tag" python -IB -m busconfig.operations.image
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_build.py --junitxml=$work/zb-repro-red.xml
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_build.py \
+  tests/unit/test_release_settings.py --junitxml=$work/zb-repro-green.xml || exit $?
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+```
+
+The first pair had the same package inventory but three different
+layers. I compared hashes, timestamps, permissions and links on
+2,002 paths. Only two file contents differed. A directory install
+saved build times in `uv_cache.json` and its entry in `RECORD`.
+Fixing modification times alone still left those differences.
+
+After one failing build check and nine passes, I changed the build
+to install the locked dependencies, sync without the local project
+and install its separately built wheel without an index or dependency
+resolution. Keep the standard installation record. Normalize the
+output tree times. The fixed epoch controls layer metadata only.
+Use the actual verification dates for the work. The next pair
+produced identical digests with no differing layers.
+
+- Wheel SHA-256 `a1deacc2a4589cd4225c71b5b6e6ecfc35a2b45760a21b5118021f8085115c5e`.
+- Docker ID `sha256:fd6feb60e51d4fcecacb4d349dec18932f5eb7585ea0f98a71df41be94258350`.
+- Dockerfile SHA-256 `ba31a7da6f17d003f00af42c05c92643ef681d05fb9f09248d384d403e1f61f4`.
+- Compose SHA-256 `8a8da11b2d88379ec67d27b28a48613a3e034661b2d0de713123347fc89e2b52`.
+
+The last two matched the branch files. Checked PostgreSQL 16.16
+restore tooling, UID and GID 10001 and mode 0700. Isolated Python
+could not import tests, synthetic, evals, pytest, uv or scripts.
+The final focused repeat passed 32 checks in 1.39 s. Both Ruff
+checks passed with 387 formatted files.
+
+`docker compose down --volumes` initially left the stopped one-off
+migration attached to an empty volume. I checked project labels,
+image, exclusive ownership and exit status before removing the
+container and volume. Neither preflight project had any remaining
+containers or volumes. I removed only their temporary credentials.
+Preserve normal operator data across stops. Next, integrate the
+diagnostics and HTTP demonstration, automate the checks and verify
+worker interruption before closing T16.1. No feature review or
+deployment gate is claimed yet.
 
 ### VB-01 · Reconcile order values and joint requirements
 

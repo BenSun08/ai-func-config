@@ -1,0 +1,13 @@
+**
+!pyproject.toml
+!uv.lock
+!README.md
+!src/busconfig/**/*.py
+!src/busconfig/**/*.sql
+!src/busconfig/**/*.txt
+!src/busconfig/**/*.html
+!src/busconfig/**/*.js
+!src/busconfig/**/*.css
+!src/busconfig/**/*.svg
+**/__pycache__
+**/.*

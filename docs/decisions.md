@@ -1,5 +1,35 @@
 # Implementation decisions
 
+## T16.1 · A pinned single-user installation
+
+Use the same local image ID for schema migration, API, worker and
+maintenance. Build separately. Each runtime service refuses implicit
+builds and pulls. Inside Docker, listen on port 8000. Bind exactly one
+API port on the host loopback. Only that process joins a second bridge.
+The initial internal-only Compose experiment reported healthy services
+while the host port remained unbound. Require both the Docker mapping
+and a real authenticated round trip. The database and worker remain
+on the internal network. Never expose this profile to a shared network.
+
+Prefer a short maintenance window and a separately initialized recovery
+project over in-place downgrade. A database-specific identity marker,
+a dedicated PostgreSQL role and per-instance file credentials keep
+development and operator paths separate. The bootstrap account
+initializes the database and owns the instance marker. The application
+role can install its own schema objects. It has no cluster administration
+rights. Keep the administrator credential away from all app processes
+and the login token away from migration and the worker. Neither the
+model nor an external repository is required to read earlier decisions.
+
+This installation follows the measured v0.1 comparison. Version 0.1.1
+identifies the operational package. It keeps the chosen function policy
+and disables automatic advice. The study remains bound to the recorded
+runtime and dependency lock. Regenerating its control vector from a
+later package would turn an archival check into a different experiment.
+Use the original registration when exercising the report reader.
+The test families have been seen. This version makes no new claim
+of accuracy on those orders.
+
 ## T15.3 · Keep function discovery and disable automatic advice
 
 On 2026-12-20 UTC, before any held-out execution, we chose

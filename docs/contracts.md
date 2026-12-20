@@ -1794,6 +1794,29 @@ latest-file alias. A failure after the private write can leave an
 unattached object. It has no download route. Recovery inventory must
 still include the entire object store.
 
+## T16 · Private Linux release
+
+The application image runs under UID and GID 10001. Compose supplies
+`BUSCONFIG_ENV=production`, `BUSCONFIG_ACCESS=loopback`, a lowercase
+32-hex `BUSCONFIG_INSTANCE_ID`, a local `BUSCONFIG_IMAGE` SHA-256 ID
+and `BUSCONFIG_DATA_DIR=/var/lib/busconfig`. The default model mode is
+disabled. An explicit HTTP profile requires the existing exact model
+name and loopback endpoint. The server does not accept fake mode,
+an arbitrary host or an alternate database URL in this profile.
+Health checks test the schema and writable objects independently of
+inference. They cannot establish queue progress or host reachability.
+
+Database access uses the `database` credential file under
+`/run/secrets` for `busconfig` at `db:5432/busconfig`. The database
+must be PostgreSQL 16 with the configured marker and a nonadministrative
+role. API sessions use a different `reviewer` file. Each contains
+one generated 64-character lowercase hex value, optionally followed
+by a newline. Only the database service gets `bootstrap`. Never place
+the values in a URL passed on the command line, image, report or
+versioned file. Existing development and disposable test environments
+continue to use their own configuration. The release profile does
+not inherit these connection strings.
+
 ## T15 · Offline evaluation
 
 The independent [protocol](evaluation-protocol.md) and frozen inventories

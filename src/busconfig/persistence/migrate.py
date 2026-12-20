@@ -28,6 +28,10 @@ class Database:
 
     @classmethod
     def from_env(cls):
+        from busconfig.operations.config import database, deployment
+
+        if deployment(os.environ):
+            return database()
         return cls(os.environ.get("BUSCONFIG_DATABASE_URL", ""))
 
     def connect(self):

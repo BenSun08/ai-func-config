@@ -49,6 +49,10 @@ class Accounts:
 
     @classmethod
     def from_env(cls):
+        from busconfig.operations.config import deployment, reviewer
+
+        if deployment(os.environ):
+            return cls({"reviewer": reviewer()})
         return cls(
             {
                 role: value

@@ -1,6 +1,6 @@
 [project]
 name = "ai-func-config"
-version = "0.1.0"
+version = "0.1.1"
 description = "Evidence-backed bus function configuration using synthetic data"
 readme = "README.md"
 authors = [

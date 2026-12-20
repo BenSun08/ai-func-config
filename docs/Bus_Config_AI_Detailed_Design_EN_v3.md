@@ -1409,6 +1409,16 @@ For local development, bind to loopback. For a shared server, require authentica
 
 Uploads are parsed as data; do not execute macros, external links, arbitrary formulas, or expression strings. Validate archive/file sizes and types. Keep model endpoint credentials out of documents, prompts, exports, and repository history. Use only synthetic content for this independent project.
 
+For the [single-user Linux profile](contracts.md#t16--private-linux-release),
+the API alone publishes a host loopback port. PostgreSQL and the
+worker share only the internal network with the API. Use the same
+immutable application image and separate one-shot migration.
+Identify each installation independently of the application image.
+Keep instance credentials in private mounts and check database
+identity before applying migrations or starting either process.
+Host access, container readiness and optional model availability
+are separate observations.
+
 ### 19.3 Operations and observability
 
 Trace stages by run ID, snapshot IDs, function ID, candidate ID, attempt ID, and implementation version. Record typed outcomes rather than only log prose. Expose counts of unresolved functions, model failures, search limits, stale responses, and export failures.

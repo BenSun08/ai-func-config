@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from evals.runners.references import digest, encode, read_json
-from evals.runners.study import protocol
+from evals.runners.study import registration
 from scripts import release_report as report
 
 
@@ -193,7 +193,8 @@ def frame(tmp_path, monkeypatch):
         path.write_bytes(raw)
         return digest(raw)
 
-    spec = protocol()
+    # A later packaging build can have a different lock and application digest.
+    spec = registration()
     scores = dict(
         complete_order=[1, 1],
         useful_completion=[1, 1],
@@ -265,6 +266,14 @@ def frame(tmp_path, monkeypatch):
 
     seal()
     return tmp_path, spec, seal
+
+
+def test_report_controls_come_from_the_measured_build(frame):
+    _, spec, _ = frame
+    path = Path(__file__).resolve().parents[2] / "evals/reports/v0.1/validation/manifest.json"
+    recorded = read_json(path.read_bytes())["software"]
+    assert spec["source"]["lock"] == recorded["lock"]
+    assert spec["source"]["runtime"] == recorded["runtime"]
 
 
 def test_platform_and_hashes_stay_in_the_receipt_table(frame):
