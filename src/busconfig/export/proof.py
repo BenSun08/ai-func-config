@@ -95,8 +95,11 @@ def _connected(data, prepared):
 
 
 class CheckIndex:
-    def __init__(self, data, assessed):
-        if manual_report_mismatch(
+    def __init__(self, snapshot, assessed):
+        data = snapshot.artifacts
+        # A legacy manual conflict invalidates new use. The inventory must
+        # still match the exact checks and bytes of the registered original.
+        if snapshot.retained_receipt is None and manual_report_mismatch(
             data.evidence.order.context.review, data.decision.payload.selections, data.report
         ):
             raise Conflict("CHECK_MISMATCH")

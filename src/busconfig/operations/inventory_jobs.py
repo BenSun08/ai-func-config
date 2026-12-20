@@ -2,7 +2,7 @@
 
 from busconfig.domain.contracts import ExportManifest
 from busconfig.domain.serialization import canonical_hash
-from busconfig.export.workbook import verify_workbook
+from busconfig.export.workbook import verify_stored_export
 from busconfig.operations.inventory_sources import require
 from busconfig.persistence import exports
 from busconfig.persistence import transactions as tx
@@ -186,13 +186,14 @@ def workbooks(repo, c, objects):
         if item["status"] == "READY":
             manifest = ExportManifest.model_validate(item["manifest"])
             require(item["version"] in exports.READ_VERSIONS)
-            verify_workbook(
+            verify_stored_export(
                 objects.path(manifest.file_hash),
                 tx.revision(c, rid),
                 tx.report(c, rid, manifest.validation_hash),
                 manifest,
                 repo=repo,
                 scope=item["scope"],
+                version=item["version"],
             )
             objects.references.add(manifest.file_hash)
         result[row["id"]] = {

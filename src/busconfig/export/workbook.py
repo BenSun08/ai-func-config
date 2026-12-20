@@ -2,6 +2,7 @@
 
 import os
 import stat
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -73,6 +74,29 @@ def render_workbook(
             snapshot.check_current_scope(c)
             os.replace(staged, destination)
     return result
+
+
+def verify_stored_export(
+    path: Path,
+    decision: DecisionRevision,
+    report: ValidationReport,
+    manifest: ExportManifest,
+    *,
+    repo: PostgresRepository,
+    scope: str,
+    version: str,
+) -> None:
+    """Check original READY bytes for the private inventory. No reissue or approval."""
+    snapshot = resolve(repo, decision, report, manifest.label, scope, for_read=True)
+    data = _read(path)
+    name = object_name(manifest.file_hash)
+    if manifest != receipt(snapshot, data, name) or not has_receipt(repo, manifest, scope):
+        raise Conflict("MANIFEST_MISMATCH")
+    # Unlike a local download, this attachment has a recorded writer version.
+    original = replace(snapshot, retained_receipt=manifest)
+    projection = Projection(original, version=version).build()
+    matrices = physical(projection)
+    reopen(data, package(projection, matrices), projection, matrices)
 
 
 def verify_workbook(

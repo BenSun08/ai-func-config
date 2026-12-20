@@ -27,11 +27,60 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | First clean rehearsal exposed T16.3-UI1. Check historical recovery before rebuilding. Complete browser, recovery and live interruption checks, then independent review. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Historical exports and metadata checked. Apply remaining preflight repairs, repeat the clean handoff and obtain independent review. |
+| M4 | T16 Preflight after 3c7c977 | IN_PROGRESS | Resolve R01–06, PF-01–04 and W01–05 before final clean handoff. See [findings](reviews/findings.md#t16-preflight). |
 | M4 | T16.3-UI1 · workbook picker during script startup, after 3c7c977 | VERIFIED_LOCAL | Delayed-module import and role updates passed. Repeat against the packaged application during T16.3. |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16.2-R01 and R02 · Preserve historical originals and metadata
+
+2026-12-20 UTC on `codex/t16-release-readiness` at `3b847408f0b64ee87813865ebd503ea1bcccdcdd`.
+The [preflight](reviews/findings.md#t16-preflight) found two valid
+histories excluded from capture. Both reproduced with PostgreSQL.
+The first signed original raised `CHECK_MISMATCH` inside the ordinary
+comparison index. Unrelated pre-ledger metadata raised a validation
+error when decoded as the current order context. I reran the two
+failures with a temporary exception trace around the private
+inventory, recording function names and fixed codes only.
+
+The inventory now matches the bound original receipt and exactly
+regenerates its recorded writer version for verification. The
+earlier approval stays ineffective. A new approval or reprint
+still needs current manual proof. A typed source ledger remains
+mandatory when pinned. For earlier metadata, preserve its digest
+and check the complete historical documents recognized by migration
+003, even inside a mixed list. A real missing source still fails.
+See the [contract](contracts.md#historical-originals-and-pre-ledger-sources).
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_inventory_history.py -q --tb=short --junitxml=$work/zhistory-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_inventory_history.py -q --tb=short --junitxml=$work/zhistory-1.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_inventory_history.py::test_opaque_pre_web_fields_cannot_claim_references_or_block_capture -q --tb=short --junitxml=$work/zhistory-opaque-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_inventory_history.py \
+  tests/integration/test_release_inventory.py::test_valid_receipt_hash_cannot_authorize_unrelated_workbook_bytes -q --tb=short --junitxml=$work/zhistory-2.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_inventory_history.py \
+  tests/integration/test_release_inventory.py \
+  tests/integration/test_input_bindings.py \
+  tests/integration/test_manual_versions.py \
+  tests/integration/test_manual_report.py \
+  tests/integration/test_export_versions.py \
+  tests/integration/test_workbook_integrity.py -q --tb=short --junitxml=$work/zhistory-reg.xml || exit $?
+uv run --offline --frozen ruff check src/busconfig/export/workbook.py src/busconfig/export/snapshot.py src/busconfig/export/evidence.py src/busconfig/export/proof.py src/busconfig/operations/inventory_jobs.py src/busconfig/operations/inventory_sources.py tests/integration/test_inventory_history.py
+uv run --offline --frozen ruff format --check src/busconfig/export/workbook.py src/busconfig/export/snapshot.py src/busconfig/export/evidence.py src/busconfig/export/proof.py src/busconfig/operations/inventory_jobs.py src/busconfig/operations/inventory_sources.py tests/integration/test_inventory_history.py
+git diff --check
+```
+
+Ran each step separately. The initial two failures and one pass
+became three passes. The expanded partial header test failed once,
+then four targeted cases passed with the unrelated-file rejection.
+The extended regression ran 76 integration cases with no failures,
+skips or errors in 674.619 s. Lint, format and whitespace passed. Checked
+the original and a detached object copy against the same database.
+Separate Linux installation and restore checks remain due.
+R01 and R02 are FIXED_AND_VERIFIED locally, pending independent
+recheck. Continue with diagnostic coverage and clean assembly.
 
 ### T16.3-UI1 · Keep a workbook selection made during application startup
 

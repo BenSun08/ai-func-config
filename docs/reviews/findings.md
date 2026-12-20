@@ -5,6 +5,34 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## T16 preflight
+
+Three independent read-only reviewers examined
+`4e22bd61a4488543c4f92c3f76c3c9590748bf70` through
+`3c7c9775be71bae64c6b83e5ab4ec416b456c07c`. No reviewer changed files,
+ran tests or interacted with services. This pass preceded the new
+receipts. It excluded the pending UI repair. R05 and R06 corroborate
+other reports. The initial review requested changes on thirteen distinct issues.
+PF-03, PF-04 and the operational crash scenarios are hypotheses
+pending experiments. Other reports are source findings pending
+owner confirmation. Each resolution is tracked separately below or in the follow-up reviews.
+
+| ID | Priority | Reviewer | Location at review | Trigger, consequence and required check |
+|---|---|---|---|---|
+| T16.2-R01 | P1 | `preflight_recovery` | `inventory_jobs.py:186–197 → export/proof.py:99–102` | The signed_legacy_export history from manual_versions loses effective status. Current manual proof rules reject even the original READY workbook, blocking the entire backup. Check the bound original and exact bytes independently without authorizing new use. Test mismatched originals and a historical signature. |
+| T16.2-R02 | P1 | `preflight_recovery` | `inventory_sources.py:130–153` | A pre-ledger context with two header keys and opaque baselines fails OrderContext validation. Preserve untyped metadata and check the complete document shapes recognized by migration 003. Cover false, zero, null, incomplete fields and a genuine missing historical file. |
+| T16.2-R03 | P2 | `preflight_recovery` | `inventory.py:65–76,166–190` | An interrupted CLARIFY or its REVIEW can have a matching request identity with wrong parent evidence, changed values or a different knowledge version. A resumed operation might fail despite a successful inventory. Check parent-bound snapshots and replayability, including legitimate retired evidence. Requires a mixed write. No such normal HTTP transaction was observed. |
+| T16.2-R04 | P2 | `preflight_recovery` | `inventory_jobs.py:37–54` | The runner checks ASSESS and PLAN limits and provenance before publishing, but a mixed checkpoint on a later cancellation or failure can pass inventory. Check the recorded policy, limits and stage links, including older runs. Inject mismatches prior to cancellation. |
+| T16-PF-01 | P1 | `preflight_release` | `scripts/package_release.py:28–42,77–110` | The demo renderer reads a layout outside the Git identity comparison and can read another root. A harmless layout edit yields changed bytes marked clean. Bind renderer inputs and root. Exercise staged and unstaged changes and another tree. |
+| T16-PF-02 | P2 | `preflight_release` | `scripts/rehearsal.py:172–185` | Failure to discard one installation skips all remaining cleanup. Try each verified instance independently and fail the receipt. Cover first and middle failures. |
+| T16-PF-03 / T16.2-R05 | P2 | `preflight_release`, `preflight_recovery` | `scripts/restore.py:21–33, release_transfer.py:104–115` | A new copy under umask 077 can be readable by the operator but unreadable by UID 10001. Document the transfer modes and exercise restoration from an independently copied archive as a different UID. |
+| T16-PF-04 | P2 | `preflight_release` | `scripts/release.py:116–195` | A host-side interruption can release the local lock while a one-off maintenance job remains. Exclude unfinished jobs and unexpected volume users before starting admissions. Test a live maintenance container. Inconsistent output was not demonstrated. |
+| T16-W01 / T16.2-R06 | P1 | `preflight_workers`, `preflight_recovery` | `workflow/stages.py:106–125, api/knowledge.py:51–64, workflow/files.py:61–79` | A process killed during input parsing or before an object rename can leave a temporary file in the persistent store. Even after queue recovery this blocks subsequent backups. Isolate workspace and atomic writes. Retain unexpected bytes for investigation. Test hard loss during materialization, retry and restore. |
+| T16-W02 | P2 | `preflight_workers` | `scripts/release.py:318–322, scripts/demo_api.py:174–262` | Ordinary smoke with HTTP assistance creates knowledge and a run before rejecting the pin. Check the live profile before writing. Test zero new records or calls, keeping reprint separate. |
+| T16-W03 | P2 | `preflight_workers` | `scripts/drill_worker.py:193,241–251,295–302,339–355` | An unavailable tunnel or a single timeout can look like model shutdown after the relay is removed. Distinguish persistent unreachability from verified provider exit. Exercise transient failure, tunnel loss and a stopped process. |
+| T16-W04 | P2 | `preflight_workers` | `operations/monitor.py:35–63,335–349` | Known blockers, including ALLOCATION_FIELD_CONFLICT and RESIDUAL_DEMAND, collapse to OTHER. Check the first report through the CLI and preserve unknown-text redaction. |
+| T16-W05 | P2 | `preflight_workers` | `scripts/release.py:198–201,310–312` | An outstanding provider reply can outlast the 20-second stop even after cancellation. Checking only that no task is running can conceal forced loss. Verify exit status and allow in-flight work to finish. Test late completion and exit 137. |
+
 ## T15.2 · First validation measurement at 630cd00
 
 Independent reviewer `validation_citations` returned

@@ -1949,6 +1949,30 @@ one from a matching blob. Failure raises `INVENTORY_MISMATCH`
 without the offending data. Include the physical file directory
 and all database rows separately.
 
+#### Historical originals and pre-ledger sources
+
+An old approval can remain part of the audit history after a
+manual evidence conflict has removed its current authority.
+For a READY attachment the inventory resolves the original
+revision, typed report, selection rows and any signature event.
+It matches the content-addressed destination and actual bytes to
+a stored receipt for the same scope. It then reconstructs the
+**recorded** writer version, including local and connected check
+bindings, compares all bytes and reopens the workbook. The file
+can preserve what an earlier writer printed about a verification
+that is no longer acceptable. This check can neither issue a
+workbook nor validate that verification for a new action.
+The normal verifier, renderers and current-approval rules still
+apply their independent manual evidence checks.
+
+A native `linked_order_v1` snapshot requires its typed context.
+Pre-ledger metadata can contain a field named `baselines` with
+another meaning. Preserve that metadata through the snapshot
+digest. Follow well-formed snapshots and every complete source
+identity recognized by migration 003, including a document in a
+mixed metadata list. Do not claim incomplete metadata as a file.
+Missing or damaged referenced bytes still fail the inventory.
+
 ### Locked storage boundary
 
 Stop admission and drain workflows and exports before taking the

@@ -1169,6 +1169,8 @@ the held-out test split or describe synthetic success as field validation.
 
 **T16.3-UI1 · Deployment prerequisite.** In the first clean browser rehearsal, Chrome showed two workbooks without either role selector. Exercise the visible upload field before the script finishes loading, then check both role assignments, the import receipt and the next selection. Repeat the affected handoff steps after any runtime change.
 
+**Preflight corrections.** [Three independent checks](reviews/findings.md#t16-preflight) of the first handoff identified legacy inventory, stopped-service, diagnostics, transfer and build risks. Recheck valid histories and mixed records, all rendering inputs, forced loss before object publication, model availability and exit, independent copies and cleanup. Use the corrected source for the final clean installation and recheck the findings before integration.
+
 **Verification:** `uv run pytest tests/acceptance/test_deployment.py tests/acceptance/test_restore.py -q`; run the smoke procedure in §10. Expected: the release starts, survives restart, restores consistently, and keeps review usable without inference. **Evidence:** deployment/restore manifests and replayable demo.
 
 **Codex task prompt:**

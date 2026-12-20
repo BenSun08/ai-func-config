@@ -1,9 +1,12 @@
 """Trace explicit native object references without reading paths from documents."""
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 
-from busconfig.domain.contracts import OrderContext
+from pydantic import ValidationError
+
+from busconfig.domain.contracts import OrderContext, OrderSnapshot, SourceDocument
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.knowledge.snapshots import LAYOUT_FILE, MANIFEST_FILE, KnowledgeInputs
 from busconfig.workflow.files import MAX_OBJECT, BlobStore
@@ -129,34 +132,67 @@ def knowledge(history, objects):
 
 def _context(item):
     data = dict(item.context)
-    if "linked_order_v1" not in data and not (
-        data.get("order_snapshot_id") == item.snapshot_id
-        and isinstance(data.get("catalog_function_ids"), tuple)
-    ):
-        # Free-form, pre-web metadata may have an unrelated 'baselines' field.
-        return None
     data.pop("linked_order_v1", None)
     context = OrderContext.model_validate_json(canonical_json(data))
     require(context.order_snapshot_id == item.snapshot_id)
     return context
 
 
+_DOCUMENT_KEYS = {k for k, field in SourceDocument.model_fields.items() if field.is_required()}
+
+
+def _legacy_baselines(item, objects):
+    # As in migration 003, pre-ledger metadata is opaque apart from
+    # identifiable baseline snapshots. A field name alone is not a source.
+    context = item.context
+    candidates = context.get("baselines")
+    if (
+        context.get("order_snapshot_id") != item.snapshot_id
+        or not isinstance(context.get("catalog_function_ids"), tuple)
+        or not isinstance(candidates, tuple)
+    ):
+        return
+    for value in candidates:
+        if (
+            isinstance(value, Mapping)
+            and {"snapshot_id", "order_id", "input_generation", "context"} <= value.keys()
+            and isinstance(value.get("documents"), tuple)
+        ):
+            try:
+                baseline = OrderSnapshot.model_validate_json(canonical_json(value))
+            except ValidationError:
+                # Keep arbitrary metadata opaque. Even in a mixed list we must
+                # check each full source identity registered by migration 003.
+                for doc in value["documents"]:
+                    if (
+                        isinstance(doc, Mapping)
+                        and isinstance(doc.get("document_id"), str)
+                        and _DOCUMENT_KEYS <= doc.keys()
+                    ):
+                        objects.check(
+                            SourceDocument.model_validate_json(canonical_json(doc)).byte_hash
+                        )
+            else:
+                yield baseline
+
+
 def sources(item, objects):
     for document in item.documents:
         objects.check(document.byte_hash)
-    context = _context(item)
-    baselines = []
-    if context:
+    if "linked_order_v1" in item.context:
+        context = _context(item)
         documents = {d.document_id: d for d in item.documents}
         for choice in context.selection_sources:
             require(choice.document == documents[choice.document.document_id])
-        baselines = [sources(b, objects) for b in context.baselines]
+        baselines = context.baselines
+    else:
+        baselines = _legacy_baselines(item, objects)
     return {
         "input_generation": item.input_generation,
         "snapshot_id": item.snapshot_id,
         "snapshot_hash": canonical_hash(item),
         "documents": _documents(item.documents),
-        "baselines": baselines,
+        "baselines": [sources(b, objects) for b in baselines],
     }
 
 

@@ -74,7 +74,7 @@ class Evidence:
         self.excluded = {}
         self.rejected = defaultdict(dict)
         self.rejected_without_choice = defaultdict(list)
-        self._comparisons()
+        self._comparisons(snapshot)
         self._order_rows()
         self._library_rows()
         self._policies()
@@ -134,7 +134,7 @@ class Evidence:
                 blocks[key] = self.blocks[key]
         return lines(location(b.locator) for b in blocks.values())
 
-    def _comparisons(self):
+    def _comparisons(self, snapshot):
         for owner, packet in sorted(self.prep.packets.items()):
             for blocked in packet.candidates.exclusions:
                 cid = blocked.candidate.config_revision_id
@@ -175,7 +175,7 @@ class Evidence:
                     reason=item.reason,
                     scope="PREFILTER",
                 )
-        self.checks = CheckIndex(self.data, self.assessed)
+        self.checks = CheckIndex(snapshot, self.assessed)
         for item in sorted(
             self.checks.rows.values(), key=lambda c: (c.config_revision_id, c.check_id)
         ):

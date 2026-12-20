@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from busconfig.domain.contracts import DecisionRevision, ValidationReport
+from busconfig.domain.contracts import DecisionRevision, ExportManifest, ValidationReport
 from busconfig.domain.invariants import validate_selection_rows
 from busconfig.domain.serialization import canonical_json
 from busconfig.persistence import transactions as tx
@@ -18,6 +18,7 @@ class Snapshot:
     request: ExportRequest
     approval_event: Event | None
     run: dict | None
+    retained_receipt: ExportManifest | None = None
 
     @property
     def title(self):
