@@ -26,7 +26,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Pair the 23 deterministic function runs with separate loopback advice. Leave test sealed. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Record the validation decision and commit the single test policy before any test use. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -15115,6 +15115,79 @@ Neither alternative improved whole-order correctness. Neither
 established non-regression in human effort. Keep function as the
 baseline and measure optional advice on these two populations only.
 Record the policy decision in its own commit before test.
+
+### T15.2 · Measure separate local advice
+
+2026-12-20 UTC. I started on clean local commit
+`355273ffafa791ffb342d69d830ddcda004f6348`.
+
+```sh
+test "$(git rev-parse HEAD)" = 355273ffafa791ffb342d69d830ddcda004f6348
+test -z "$(git status --porcelain)"
+uv run --offline --frozen python -Bu -m evals.runners.advisory --output evals/reports/v0.1/advisory
+uv run --offline --frozen python -Bu - advisory 355273ffafa791ffb342d69d830ddcda004f6348 < "$work/pin-v01.py"
+python3 -B "$work/count-advice-pairs.py" evals/reports/v0.1
+git diff --check
+```
+
+The [saved record](../evals/reports/v0.1/advisory/observations.json.gz) had SHA-256
+`44414487dfe29a599d4f9fb58b24aac39edb2892acc21ac10214e7c20394ab50`.
+The receipt inventory after this step had SHA-256
+`6cce77077f834d186c6b26c25a401add8e582f41358c4888b75e007b27d94acd`.
+
+The first startup probe failed before acquisition. The initial
+`/v1/models` request raised `httpx.ConnectError` (connection
+refused, errno 61) while the child was still importing Python
+modules. The controller stopped that child. I checked the clean
+tree, unchanged receipt digest, absent advisory directory and
+released loopback port. No order or inference was attempted.
+
+I corrected the private launcher's preflight only. Allow up to
+100 seconds for the local listener to become ready. The first
+request tests the registered model, template and tokenizer.
+A separate startup check measured 33 tokens on a synthetic
+readiness message and stopped the server with status zero.
+It sent no inference request. I rechecked both archives and
+the 56 server files and links before the acquisition.
+
+```sh
+# Dedicated loopback listener managed for the duration of this phase
+uv run --offline --frozen python -B -m scripts.serve_model \
+  --server "$work/llama-b13170/llama-server" --weights "$work/qwen.gguf"
+```
+
+The model stayed on 127.0.0.1:18193 with CPU inference, one slot,
+the registered b13170 build, Qwen weights and an 8,192-token
+window. The launcher change did not affect the frozen application,
+model or evaluator. Each order allowed at most one request with
+a 30-second deadline, 512 output tokens and no retry.
+
+The server exited cleanly and the port was released. I compared
+the ordered application observations with the server timings and
+cancellations, then checked the records and counts independently.
+
+```sh
+python3 -B "$work/cross-advice-server.py" "$work/t15-advisory-acquisition-server.log"
+python3 -B "$work/count-advice-pairs.py" evals/reports/v0.1
+```
+
+The [model summary](../evals/reports/v0.1/advisory/summary.json)
+and all 47 journal entries reconcile with 23 pairs. Each population
+had seven distinct requests. Five on development and two on validation
+had recorded provider input and output and a non-transport result.
+The other seven requests timed out with unknown provider use.
+I matched all 14 server outcomes in order. Observed input and output
+were 16,885 and 2,728 tokens. Locally sized input was 50,479 tokens.
+Peak request size was 6,016 including the output reserve. The summed
+advice time was 377.563 seconds. No external service charges.
+
+Six orders had no comparison and three lacked a complete comparison.
+There were two invalid candidate IDs, two invalid requirement IDs and
+three incomplete replies among metered requests. No proposal passed.
+All 23 business records matched their deterministic baseline outside
+clock readings. No retries, schema repairs, follow-ups or cache hits
+were recorded. There was no inference on test orders. Commit the
+function default with advice disabled before the held-out run.
 
 ## Historical record through T07 implementation
 

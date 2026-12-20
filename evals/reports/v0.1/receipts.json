@@ -1,4 +1,9 @@
 {
+  "advisory": {
+    "attempt.jsonl": "3139d0a29de56eb1bce4b1232cdae9596ec2dc6ea4445daaf7383fb0ce2a9c15",
+    "observations.json.gz": "44414487dfe29a599d4f9fb58b24aac39edb2892acc21ac10214e7c20394ab50",
+    "summary.json": "7f71660b53785936544ba2bd53e46d0c148c092ee85773056126d2c9fe1376c7"
+  },
   "development": "c4f6ebd6ad6b453e4c4fa4fe9e1c4cd8c5657967e8eee0efb713ed16c60bdfb8",
   "protocol": "32b4ec001e0b2e3d486001e1f69c904278c4a05f95fbf2fdb5c00b3f318284f9",
   "validation": "e0ca4a4d59dde95206dff77f145199af3fb01aa03531bca370f526d81ad3cf9d"
