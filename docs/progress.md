@@ -32,6 +32,52 @@ each evidence commit. Local integration is distinct from remote CI or release.
 
 ## Current execution
 
+### T16.3 · Reproducible source kit
+
+2026-12-20 UTC. At `184100c98d108529c0cb582e39e4356e3ae9b918`,
+changing the archive path and clock changed the gzip header.
+Changing the native demo input could still produce a receipt
+claiming a clean checkout. Both regression tests failed.
+Use a fixed gzip header and compare the assembly inputs,
+templates and renderer sources against their committed Git
+objects, including staged changes. Leave authoring code and
+evaluation answers outside the kit.
+
+```sh
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_bundle.py -k 'clean_kit or package_checks' --junitxml=$work/zpack-red.xml
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_bundle.py -k 'clean_kit or package_checks' --junitxml=$work/zpack-1.xml
+set -eo pipefail
+uv run --offline --frozen ruff check --no-cache scripts/package_release.py \
+  tests/unit/test_release_bundle.py
+uv run --offline --frozen ruff format --check scripts/package_release.py \
+  tests/unit/test_release_bundle.py
+uv run --offline --frozen pytest tests/unit/test_release*.py \
+  tests/unit/test_{maintenance,recovery_drill,restart_drill}.py -q --tb=short --junitxml=$work/zpack-reg2.xml || exit $?
+git diff --check
+set -eo pipefail
+tmp=$(mktemp -d "$work/kit-check.XXXXXXXX")
+for seed in 1 29; do
+  PYTHONHASHSEED="$seed" uv run --offline --frozen python -B - "$tmp/$seed.tgz" <<'PY'
+from pathlib import Path
+import sys
+from scripts.package_release import package
+print(package(Path.cwd(),Path(sys.argv[1]),candidate=True))
+PY
+done
+cmp "$tmp/1.tgz" "$tmp/29.tgz"
+git diff --check
+```
+
+Both focused tests passed in 9.88 s. Ruff flagged an extra
+blank line after imports on the first regression attempt.
+After correction both Ruff checks and 98 operator tests
+passed in 14.21 s. Two separate Python processes, filenames
+and hash seeds produced byte-identical development archives
+(`447fff1a502a089dbd29a974dfc46b7ec8884d212eef8dbdcf56853e4aef4e58`).
+This test used the unpublished candidate flag. Repeat with
+the ordinary CLI and a clean source worktree after updating
+the [entry point](../README.md).
+
 ### T16.2 · Recover a populated installation and reproduce the signed export
 
 2026-12-20 UTC. `codex/t16-release-readiness` after

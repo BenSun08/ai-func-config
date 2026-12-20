@@ -1874,9 +1874,12 @@ checking that digest on the receiving host, extract into a fresh
 private directory. Compare every regular file with `kit/origin.json`
 and reject redirects or unknown files before building. The
 `busconfig-bundle-v1` receipt separates the runtime, operator and
-demo inputs. The synthetic input digest can change on each render.
-Only an exact match with committed application and operator files
-can use `candidate: false`. An unpublished acceptance candidate
+demo inputs. The native files, tar entries and gzip header use
+fixed timestamps. Gzip omits the output path. Compare bytes on
+the same locked assembly toolchain. A different native file or
+compression library can change the archive. Only a match with
+committed application, operator, packager, demo inputs, templates
+and renderer files can use `candidate: false`. An unpublished acceptance candidate
 records the base commit and the actual input hashes.
 
 ### Local installation and deployment checks

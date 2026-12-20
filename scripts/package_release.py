@@ -1,6 +1,7 @@
 """Package reviewed sources and four rendered synthetic orders for a local Linux host."""
 
 import argparse
+import gzip
 import hashlib
 import io
 import json
@@ -22,6 +23,23 @@ from scripts.release_files import (
     runtime_name,
 )
 from synthetic.renderers.review import export_review
+
+# These files generate the native demonstration but never enter the Linux kit.
+ASSEMBLY = (
+    "scripts/package_release.py",
+    "synthetic/__init__.py",
+    "synthetic/inputs.py",
+    "synthetic/renderers/__init__.py",
+    "synthetic/renderers/demo.py",
+    "synthetic/renderers/fixtures.py",
+    "synthetic/renderers/review.py",
+    "synthetic/worlds/core.yaml",
+    "synthetic/worlds/manifest.json",
+    "templates/composition_templates.yaml",
+    "templates/configuration_attributes.xlsx",
+    "templates/experience_rules.xlsx",
+    "templates/knowledge-inputs.json",
+)
 
 
 def demo_files():
@@ -57,16 +75,18 @@ def sources(root, candidate):
         "Use tracked runtime files only",
     )
     data = {name: regular(root / name).read_bytes() for name in (*FIXED, *tracked)}
-    # Compare the very bytes entering the archive with their Git object IDs.
+    # Check the bytes entering the archive and the code and inputs used for rendering.
+    assembly = {name: regular(root / name).read_bytes() for name in ASSEMBLY}
     recorded = {}
-    for row in git("ls-tree", "-rz", commit, "--", *FIXED, "src/busconfig").split("\0")[:-1]:
+    paths = (*FIXED, *ASSEMBLY, "src/busconfig")
+    for row in git("ls-tree", "-rz", commit, "--", *paths).split("\0")[:-1]:
         attrs, path = row.split("\t", 1)
         mode, kind, oid = attrs.split()
         require(kind == "blob" and mode == "100644", "Unexpected Git entry")
         recorded[path] = oid
     actual = {
         name: hashlib.sha1(f"blob {len(body)}\0".encode() + body, usedforsecurity=False).hexdigest()
-        for name, body in data.items()
+        for name, body in (data | assembly).items()
     }
     dirty = actual != recorded
     require(candidate or not dirty, "Deployment inputs differ from the named commit")
@@ -84,12 +104,17 @@ def package(root, output, *, candidate=False):
         raise FileExistsError("Use a new archive path")
     data, receipt = sources(root, candidate)
     demo = demo_files()
+    require(sources(root, candidate) == (data, receipt), "Inputs changed during assembly")
     receipt["demo"] = {name: digest(content) for name, content in demo.items()}
     data.update(demo)
     data["origin.json"] = encoded(receipt)
     with output.open("xb") as file:
         output.chmod(0o600)
-        with tarfile.open(fileobj=file, mode="w:gz") as archive:
+        # gzip defaults to the output basename and current time in the header.
+        with (
+            gzip.GzipFile(filename="", fileobj=file, mode="wb", mtime=0) as body,
+            tarfile.open(fileobj=body, mode="w") as archive,
+        ):
             for name, content in sorted(data.items()):
                 item = tarfile.TarInfo("kit/" + name)
                 item.mode = 0o444

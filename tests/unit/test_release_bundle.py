@@ -83,8 +83,23 @@ def test_release_verifier_checks_every_path(kit, case, tmp_path):
         verify_bundle(root)
 
 
-def test_package_checks_its_commit_without_admitting_local_files(tmp_path):
+def test_clean_kit_bytes_do_not_depend_on_output_name_or_wall_clock(tmp_path, monkeypatch):
+    import time
+
     from scripts.package_release import package
+
+    a = tmp_path / "first.tgz"
+    b = tmp_path / "another-location.tgz"
+    left = package(ROOT, a, candidate=True)
+    with monkeypatch.context() as m:
+        m.setattr(time, "time", lambda: 1_200_000_000)
+        right = package(ROOT, b, candidate=True)
+    assert left == right
+    assert a.read_bytes() == b.read_bytes()
+
+
+def test_package_checks_its_commit_without_admitting_local_files(tmp_path):
+    from scripts.package_release import ASSEMBLY, package
     from scripts.release_files import FIXED, ReleaseError
 
     def git(*args):
@@ -92,11 +107,12 @@ def test_package_checks_its_commit_without_admitting_local_files(tmp_path):
 
     # Minimal isolated input tree. Never add the local env or the unused workbook.
     git("init", "-q")
-    for name in [*FIXED, "src/busconfig/__init__.py"]:
+    for name in [*FIXED, *ASSEMBLY, "src/busconfig/__init__.py"]:
         file = tmp_path / name
         file.parent.mkdir(exist_ok=True, parents=True)
         file.write_bytes((ROOT / name).read_bytes())
-    git("add", "--", *FIXED, "src/busconfig")
+    source = tmp_path / "synthetic/worlds/core.yaml"
+    git("add", "--", *FIXED, *ASSEMBLY, "src/busconfig")
     git(
         "-c",
         "user.name=Synthetic",
@@ -121,6 +137,22 @@ def test_package_checks_its_commit_without_admitting_local_files(tmp_path):
     with pytest.raises(FileExistsError):
         package(tmp_path, archive)
     assert archive.read_bytes() == original
+
+    original_world = source.read_bytes()
+    for staged in (False, True):
+        source.write_bytes(original_world + b"\n")
+        if staged:
+            git("add", "--", "synthetic/worlds/core.yaml")
+        altered = tmp_path / "altered.tgz"
+        with pytest.raises(ReleaseError):
+            package(tmp_path, altered)
+        assert not altered.exists()
+        unpublished = tmp_path / f"working-{staged}.tgz"
+        package(tmp_path, unpublished, candidate=True)
+        with tarfile.open(unpublished) as stream:
+            assert json.load(stream.extractfile("kit/origin.json"))["candidate"] is True
+        source.write_bytes(original_world)
+        git("add", "--", "synthetic/worlds/core.yaml")
 
     (tmp_path / "pyproject.toml").write_text("changed")
     with pytest.raises(ReleaseError):
