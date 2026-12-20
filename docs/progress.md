@@ -20,7 +20,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
-| M4 | VB-01 · T09/T12–14 after the first T15 attempt | IN_REVIEW | Recheck VB-R2-01 across the order and both function pages before local integration. |
+| M4 | VB-01 · T09/T12–14 after the first T15 attempt | VERIFIED | ca34ae0 approved for integration. Verify the resulting main before returning to T15. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
@@ -290,6 +290,15 @@ files were formatted.
 Independently recheck the cross-function label. After
 local integration, verify the actual main and supply that build
 to T15 before registering the next measurement.
+
+### VB-01 · Independent approval of the display corrections
+
+The reviewer approved `ca34ae035cf44e9e662098c04251fea68c6df11a`
+after [checking the additional menu case and workbook history](reviews/findings.md#vb-01--label-recheck-at-ca34ae0).
+All three readability findings are verified. The compatibility
+observation concerns only an intermediate feature checkout.
+The cumulative change is ready for local integration. Recheck
+the resulting main before updating T15.
 
 ### M4 prerequisites · Earlier gate audit
 

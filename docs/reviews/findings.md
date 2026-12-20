@@ -144,6 +144,33 @@ to verify it. Preserve the receipt and exact reconstruction checks.
 Do not introduce a weaker readback or another supported version
 for this transient combination.
 
+## VB-01 · Label recheck at ca34ae0
+
+**APPROVED** for local integration. Independent reviewer
+`validation_behavior_gate` inspected `a266039..ca34ae0`. Eight
+focused cases passed in a separate archive with the two database
+cases excluded. Six native synthetic probes included single and
+double lamps, partial conflict, repeated fields across functions
+and typed Booleans. The reviewer rendered the actual templates
+and compared a correction with the original read-only revision.
+The reviewer also checked the failing browser record, three focused
+passes, the 114 UI results and 111 export results. Browser and
+database execution came from the implementation runs.
+
+**VB-R1-01, VB-R1-02 and VB-R2-01 · FIXED_AND_VERIFIED.**
+Three cards, two links and the correction menu agreed. Only the
+target fact changed. The other device retained its value. Further
+conflicts blocked approval. The reviewer packaged and reopened
+a draft. PULSE.1 kept the prefilter failure and an unknown joint
+comparison. STORE.1 retained a proven failure and its original text.
+
+**VB-R2-02 · REJECTED_WITH_RATIONALE** as a release regression.
+The reviewer confirmed the intermediate byte incompatibility,
+the absence of that issue on the prior main, identical tracked
+example receipts and the isolated test boundary. This does not
+establish the absence of private copies of the development build.
+Use its original reader for any such draft. No outstanding blocker.
+
 ## M0 · Native line endings at b4a8d33
 
 **APPROVED** for T01, T02 and M0 on 642b4a4..b4a8d33 and
