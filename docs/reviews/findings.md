@@ -206,6 +206,47 @@ The original cases and credit losses remain part of measurement
 history. Verify the updated observer independently against the
 integrated application before registering a second attempt.
 
+## T15.2 · Second registration review at e21ae4d
+
+**APPROVED for registration and paired development and validation.**
+Independent reviewer `t15_merged_pre_registration` reviewed the
+cumulative diff against fc9c38d. The reviewer checked the protocol,
+application boundary, recorded failures, new explanatory evidence,
+scoring and report tests. This approval covers the measurement code.
+The observed results and the policy decision need a separate review.
+
+The reviewer compared the working application with local main at
+`fc9c38d7e91138d20d2dcfcc845d0757403ca628` and the original
+archive with `630cd004a09439d0278c24981d104e98b7b79279`.
+The independent reconstruction checked all 184 observations
+and 370 journal entries. It recovered eight KeyError failures
+and one ValueError on the first validation. The 63 processing
+records for validation contained 1,424 checks. Only seven records
+on one order require two new questions each under the revised
+application.
+
+The isolated copy excluded the reserved test sources and answers.
+The reviewer ran all 87 focused checks and 24 additional native
+captures on synthetic development inputs. Two devices with equal values kept four
+distinct questions with 12 references apiece. Exchanging their
+positions did not transfer the facts. The checks distinguished
+zero from false. Cross-device substitutions and the removal of each
+of the 12 references were rejected even with updated digests.
+The attributes control kept the reason NO_REVIEWED_DEFINITION.
+It cannot establish an independent engineering exclusion.
+
+The reviewer checked `measurement.py:534–620`, `disposition.py:41–129`,
+`decision_inventory.py:326–335,396–398`, `comparison.py:247–269`
+and `study.py:499–583` in `evals/runners`. All 28 negative probes
+were rejected, including changes to the runtime and configuration
+versions, comparator and operands. There were no new P0–P3 findings.
+
+Reconcile the 184 new deterministic observations before measuring
+advice. Retain the first attempt as recorded, including the missing
+validation score. Investigate any change beyond the approved build,
+independently derived explanations, their dependent identities and
+measured clocks. Human effort is still UNKNOWN.
+
 ## EG and M0 · Cross-feature review at b4a8d33
 
 **CHANGES_REQUESTED** for the combination, EG-01–06 checks

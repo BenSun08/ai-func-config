@@ -26,7 +26,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_REVIEW | Recheck the evidence and application versions independently before the second registration. |
+| M4 | T15 evaluation after application and T02 | IN_PROGRESS | Register the reviewed second protocol and preserve the original failed validation. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -14865,6 +14865,70 @@ including format checks on 376 files.
 Verify the development archive on Linux. Obtain independent review
 of the combined candidate before registering the second attempt.
 Keep advisory acquisition and the single test run behind their gates.
+
+### T15.2 · Cross-check the combined reader on Linux
+
+On `e21ae4dc0d88355b4910c334afe06f7307b63ac1` I checked the operating
+system, interpreter, import roots, dependency lock, runtime
+and prospective second protocol. The Linux transfer contained
+735 files including the first attempt and its 32 development
+files. It excluded the validation and test answer files and
+synthetic scenario directory. The host and guest verified
+SHA-256 `74c2a13d0723afd1b0a5eafe909e59f0ea8688b894e082c6074bb6a2718f4be2`.
+The tests used the local image below without pulling anything.
+
+```sh
+python3 -B $work/audit-study-history-v4.py e21ae4dc0d88355b4910c334afe06f7307b63ac1
+# Inside the isolated VM with the archive supplied on stdin
+sudo docker run --rm -i --pull never --network none --read-only --cap-drop ALL \
+  --tmpfs /tmp:rw,exec,nosuid,size=512m -w /tmp \
+  sha256:e4c460bc6f8f8aede5a1411bce400972c3782d842507260858009b8a07fcfe93 \
+  /bin/sh -euc 'cat > input.tgz; echo 74c2a13d0723afd1b0a5eafe909e59f0ea8688b894e082c6074bb6a2718f4be2  input.tgz |sha256sum -c -;tar -xzf input.tgz;sh check.sh'
+```
+
+The check ran under UID 10001 on x86-64 Linux, Python 3.12.16.
+It verified the proposed protocol hash `32b4ec001e0b2e3d486001e1f69c904278c4a05f95fbf2fdb5c00b3f318284f9`.
+The archive reader used `study.verify` with the first development
+manifest digest. An audit hook prohibited starting subprocesses
+or making socket connections during readback.
+`/inspect/.venv/bin/python -IB compare-published-cases.py evals/reports/v0.1-first/development`
+independently checked 14 orders across four families, 42 strategy
+results, 57 metrics, 117 resource comparisons, 38 ablation checks
+and 28 replays. Complete-order counts remained 13/14 for function
+and hybrid, 12/14 for row. No new acquisition or model call.
+
+### T15.2 · Independent review before the second registration
+
+2026-12-20 UTC. The independent reviewer approved
+`e21ae4dc0d88355b4910c334afe06f7307b63ac1` for a new registration.
+The [review record](reviews/findings.md#t152--second-registration-review-at-e21ae4d)
+includes the independent adversarial cases. In a private archive with
+local imports, the reviewer ran the following command.
+
+```sh
+export PYTHONPATH="$PWD/src:$PWD" PYTHONDONTWRITEBYTECODE=1 BUSCONFIG_MODEL_MODE=disabled TMPDIR="$PWD/scratch"
+"$candidate"/.venv/bin/python -BP -m pytest -p no:cacheprovider -q --tb=short \
+  --basetemp="$PWD/scratch/t15rev_e21ae" \
+  tests/acceptance/test_joint_clarifications.py \
+  tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py
+```
+
+The 87 checks passed in 74.51 s. They overlap the acceptance run.
+The reviewer independently verified 151 application files and 44
+measurement files. I repeated the following checks on the clean tree.
+
+```sh
+git diff --check fc9c38d7e91138d20d2dcfcc845d0757403ca628 e21ae4dc0d88355b4910c334afe06f7307b63ac1
+python3 -B $work/audit-study-history-v4.py e21ae4dc0d88355b4910c334afe06f7307b63ac1
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled \
+  .venv/bin/python -BP $work/tc-projection-v2.py
+```
+
+The 7,454-byte projection matched the reviewer and Linux digests.
+The new registration is the next step. Run development and validation
+as reused populations. The single test execution remains conditional
+on a separately committed decision and successful earlier steps.
 
 ## Historical record through T07 implementation
 
