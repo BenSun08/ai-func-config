@@ -1092,6 +1092,15 @@ a fully bound alias, repeated condition fields on distinct devices
 and unallocated signal ports. Rehash mismatched citations. Verify
 simultaneous failures and a branch pruned before the second choice.
 
+The first validation stopped during measurement. Before a new
+registration, retain the failed archive and reproduce both diagnostic
+and evidence failures. In `test_validation_measurement.py` check
+optional issue lists, direct and jointly allocated values, citations,
+preparation stops and fixed pools. Reject substitutions in the earlier
+archive. Repeat development and validation under the reviewed reader,
+disclose the reuse and compare observations apart from timing.
+Keep the single test execution behind the original decision gate.
+
 Extend the M1 replay in `evals/runners/ablate_retrieval.py`. The planned command `uv run python -m evals.runners.ablate_retrieval --split validation` runs both §18.5 experiments. Write a pinned manifest, per-order JSON results and a summary with denominators, resource use, case regressions and the default decision. Test the runner on deliberately corrupted manifests, missing paired cases, misleading partial scores and a lost trailing exception. Freeze thresholds before validation and choose the release policy before opening test results.
 
 **Verification:** `uv run pytest tests/acceptance/test_release_gates.py -q`; `uv run python -m evals.runners.run_suite --split test`; `uv run python -m evals.runners.ablate_retrieval --split validation`. Expected: every scenario has an outcome, unknown denominators are explicit, and failures return a nonzero gate result. **Evidence:** frozen manifests, raw result JSON, readable experiment report.

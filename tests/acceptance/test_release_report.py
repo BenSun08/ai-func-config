@@ -77,7 +77,11 @@ def test_platform_and_hashes_stay_in_the_receipt_table(monkeypatch):
         "receipts.json": dict(
             protocol="protocol", decision=sha256(b"test").hexdigest(), test="cohort"
         ),
-        "protocol.json": {"source": {"runtime": "runtime"}},
+        "protocol.json": {
+            "source": {"runtime": "runtime"},
+            "measurement_version": 2,
+            "first_attempt": report.first_attempt(),
+        },
         "test/manifest.json": {
             "software": dict(
                 commit="c" * 40,
@@ -105,6 +109,9 @@ def test_platform_and_hashes_stay_in_the_receipt_table(monkeypatch):
     for name in ("grades", "replay", "advice_report", "invariant_report"):
         monkeypatch.setattr(report, name, lambda *args: "synthetic section")
     body = report.render()
+    assert "first validation attempt failed" in body
+    assert "v0.1-first/validation/manifest.json" in body
+    assert "Development and validation reused" in body
     table = body.split("| Input | Recorded value |\n", 1)[1].splitlines()
     assert len(table) == 9
     assert all(row.startswith("| ") and row.endswith(" |") and row.count("|") == 3 for row in table)

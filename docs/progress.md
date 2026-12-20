@@ -25,7 +25,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | CHANGES_REQUESTED | Archived the first protocol and failed validation. Repair measurement without changing sources, answers or policy. |
+| M4 | T15 evaluation after application and T02 | IN_REVIEW | Check the measuring code independently. Resolve VB-01 on the application and reconcile both versions before registration. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -14011,6 +14011,115 @@ development and validation can be reused. Keep the acquisition
 version, failure status and measured resource costs visible. Any
 new run needs a separately reviewed and registered evaluator. The
 six held-out cases remain reserved for a single declared candidate.
+
+### T15.2 · Reconcile the failed validation with the original evidence
+
+On 2026-12-20 start from `261aeb8038f16d512a82e566c92b810edc617608`.
+Keep the failed attempt and use the original approval and correctness
+criteria. Reconcile only the diagnostic codes, direct field checks,
+allocated requirements and resulting preparation stop. The reviewer
+found that the two latter errors masked each other. See
+[the read-only review](reviews/findings.md#t152--first-validation-measurement-at-630cd00).
+
+```sh
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_validation_measurement.py
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+.venv/bin/python -BPu "$work/tf-projection.py"
+.venv/bin/python -BPu "$work/tf-devprobes.py"
+.venv/bin/python -BPu "$work/tf-devprobes2.py"
+.venv/bin/python -BPu "$work/tf-devprobes3.py"
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_validation_measurement.py -k 'not first_failed'
+uv run --offline --frozen ruff check --no-cache evals/runners/{measurement,comparison,disposition,candidate_evidence}.py \
+  tests/acceptance/test_validation_measurement.py
+uv run --offline --frozen ruff format --check evals/runners/{measurement,comparison,disposition,candidate_evidence}.py \
+  tests/acceptance/test_validation_measurement.py
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_validation_measurement.py --junitxml=$work/tf-focused.xml
+```
+
+The first 12 tests failed in 11.39 s before the change and passed
+in 15.26 s after it. A private diagnostic on the 72 original captures
+found 3/9 complete orders and 5/6 correct abstentions for each policy.
+No official score was issued. In particular, alder-32 remained
+incorrect and ineligible for approval in every discovery arm.
+
+The private fixed-pool probe initially passed a dictionary where
+serialized row hits were required. With canonical bytes, nine probes
+and six additional controls passed. A truncated search with a second
+mandatory failure stopped for the unresolved search alone when the
+affected candidate was outside the pool. One of 20 extended tests
+expected a later failure. The source assignment check rejected the
+changed subject first. Tighten the test to that reason. After adjusting
+tuple formatting the focused set passed 29 tests in 33.65 s.
+
+```sh
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py -k 'first_measurement or second_protocol or platform_and_hashes'
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_report.py \
+  tests/acceptance/test_release_gates.py --junitxml=$work/tf-audit.xml
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+python3 -B "$work/tf-cost.py"
+python3 -B "$work/audit-study-history-v3.py" 261aeb8038f16d512a82e566c92b810edc617608
+```
+
+Before pinning the earlier archive, eight additional tests failed in
+1.73 s. With the new pins, report disclosure and a line length
+correction, all eight passed in 1.75 s. The broader set passed 121
+tests in 68.75 s. Lint, formatting of 373 files and the diff check
+passed. The archived tree still matches all 46 files from 630cd00.
+
+The original development run used 98 processes, 246.106 s in those
+processes and 82.358 s inside the pipelines. The unsuccessful validation
+used 63 processes, 270.537 s and 150.121 s respectively. Score replays
+took a separate 0.027 s and 0.217 s. Both runs made zero model calls.
+Keep these costs distinct from the repeated runs.
+
+I compared `study.protocol()` in memory with the earlier JSON.
+Only five harness files and the written protocol changed in the
+source map. The runtime still has SHA-256
+`10edbf2c198e511e5df2f1747ed514a0c3b60156b749d05083474df48be9488d`.
+The proposed 7,454-byte registration adds the earlier pins and a
+measurement version. Its projected SHA-256 is
+`fbbb37578334ea393628761826a21f4f7421fc3850dd8ef876d2c8a77a73b85d`.
+No threshold, answer, limit or application policy changed.
+
+The user paused the first acceptance regression after 58%. It
+stopped with exit 130. There was no XML result and the mandatory
+rerun had not started. After resumption I verified HEAD, the two
+worktrees, the nine pending file contents, the unchanged archive
+and the disposable PostgreSQL marker. I repeated the commands
+below from the beginning with the local browser and database.
+
+```sh
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest tests/acceptance -q --tb=short --junitxml=$work/tf-accept.xml
+uv run --offline --frozen python -m evals.runners.mandatory --output $work/tf-mandatory.json
+cmp $work/tf-mandatory.json evals/reports/v0.1/mandatory.json
+uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+```
+
+All 1,231 acceptance tests passed in 1,137.11 s with no skips.
+All 127 mandatory nodes passed in 146.83 s. The new receipt
+matched the original byte for byte with SHA-256
+`209cd755cce45c09c063ca4b07806c8f2ab73389576d9c13110aef4af1deac8b`.
+The artifact check reproduced the draft, paired evidence, scores
+and summary, verified three model captures and replayed the
+offline controls. Lint, formatting for 373 files and the diff check
+passed. Neither a new registration nor a test output exists.
+
+The projected protocol above is an intermediate reader check. Do
+not register it. The independent application review also confirmed
+VB-01, a missing clarification when native and jointly allocated
+values conflict. Recheck the measuring code here, integrate the
+separate reviewed correction and validate the new application and
+measurement identities together before repeating either population.
+The test orders remain reserved.
 
 ## Historical record through T07 implementation
 

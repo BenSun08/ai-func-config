@@ -1,5 +1,23 @@
 # Implementation decisions
 
+## T15.2 · Preserve the failed registration and both comparisons — 2026-12-20
+
+The first validation captured every arm but failed before aggregation.
+An optional diagnostic list was read unconditionally. One order
+also exposed a difference between a field as written and its value
+after allocating a joint requirement. Calling that observation corrupt
+would discard a genuine blocked order. Treating any unknown as proof
+of an exclusion could conceal an unsupported comparison.
+
+Keep the original protocol, development and failed validation together.
+Pin the first inventory in a new measurement version. Carry the
+direct mismatch's subject through the observer, check the allocated
+comparison independently and derive any preparation stop from the
+actual checked pool. Keep a refusal with the wrong explanation as a
+miss. Preserve the application, answers, resource bounds and adoption
+criteria. The repeated development and validation cases are known.
+The decision still precedes the single held-out run.
+
 ## T15.2 · Measure competing identities and branch failures — 2026-12-20
 
 A supported native order can leave the endpoints, a scalar condition

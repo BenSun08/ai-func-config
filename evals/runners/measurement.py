@@ -135,33 +135,11 @@ def packet(receipt, owner, packet, assignments, representatives):
         {i: key([knowledge["snapshot_id"], family[i], context.get("conditions", [])]) for i in ids},
         "Unbound family definition",
     )
-    verify_candidates(packet, family, knowledge)
+    mismatches = verify_candidates(packet, family, knowledge)
     delegated = _indexed(packet["assessments"], "config_revision_id")
     selected = source["plan"]["selections"].get(owner)
     require(not selected or selected in retained and selected in delegated, "Selected exclusion")
     checked = _indexed(source["preparation"]["assessments"][key(context)], "config_revision_id")
-    for exclusion in options.get("exclusions", []):
-        rev = exclusion["candidate"]["config_revision_id"]
-        require(exclusion["comparisons"], "Missing reason for exclusion")
-        for failure in exclusion["comparisons"]:
-            require(
-                failure["outcome"] == "FAIL" and failure["evidence_ids"], "Unsupported exclusion"
-            )
-            if rev in checked:
-                require(
-                    any(
-                        c["outcome"] == "FAIL"
-                        and c.get("decision_role", "REQUIRED_CONDITION") == "REQUIRED_CONDITION"
-                        and c.get("operands", {}).get("target") == failure["target"]
-                        and encode(c["operands"].get("candidate_value"))
-                        == encode(failure["candidate_value"])
-                        and encode(c["operands"].get("order_value"))
-                        == encode(failure["order_value"])
-                        and set(failure["evidence_ids"]) <= set(c["evidence_ids"])
-                        for c in checked[rev]["checks"]
-                    ),
-                    "Excluded without the cited failure",
-                )
     for field, name in (
         ("facts", "fact_id"),
         ("assertions", "assertion_id"),
@@ -183,6 +161,58 @@ def packet(receipt, owner, packet, assignments, representatives):
         verify_fields(
             receipt, packet, family[rev], assessment, specs, assignments.get(owner), representatives
         )
+
+    for rev, subject, failure in mismatches:
+        # A fixed replay does not check revisions outside its frozen pool.
+        if rev in checked:
+            _verify_exclusion(
+                checked[rev], subject, failure, assignments.get(owner), receipt["components"]
+            )
+
+
+def _verify_exclusion(assessment, subject, failure, assignment, versions):
+    """Compare an independently reconstructed native mismatch with its exact field check."""
+    revision = assessment["config_revision_id"]
+    target = failure["target"]
+    ident = _identifier("CHECK", versions["candidate"], revision, subject, target)
+    checks = _indexed(assessment["checks"], "check_id")
+    require(ident in checks, "Missing excluded field check")
+    check = checks[ident]
+    pair = check["operands"]
+    # verify_fields has already checked the allocated value, effective operands,
+    # issue reason and exact evidence for this instance against the source.
+    conflict = (
+        assignment is not None
+        and target in assignment.fields
+        and encode(failure["order_value"]) != encode(assignment.fields[target])
+    )
+    equal(
+        [
+            check["method"],
+            check.get("decision_role", "REQUIRED_CONDITION"),
+            pair["candidate_state"],
+            pair["candidate_value"],
+            pair["order_state"],
+            pair["order_value"],
+            check["outcome"],
+            check["reason"],
+        ],
+        [
+            "EXACT_FIELD",
+            "REQUIRED_CONDITION",
+            "KNOWN",
+            failure["candidate_value"],
+            "CONFLICT" if conflict else "KNOWN",
+            None if conflict else failure["order_value"],
+            "UNKNOWN" if conflict else "FAIL",
+            "ORDER_CONFLICT" if conflict else "EQ",
+        ],
+        "Excluded without the cited failure or conflicting allocation",
+    )
+    require(
+        set(failure["evidence_ids"]) <= set(check["evidence_ids"]),
+        "Missing native exclusion citations",
+    )
 
 
 def cell_ledger(order, observed, addresses, version):

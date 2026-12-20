@@ -1788,6 +1788,20 @@ Missing human measurements are null. An operational scenario receipt
 requires all phases of each pinned node and the successful process exit.
 Changing a frozen reference or split is a new experiment version.
 
+Measurement version 2 binds the original registration, receipts
+and both earlier manifests in `first_attempt`. Check the complete
+[earlier inventory](evaluation-protocol.md#measurement-history-and-reuse).
+Absent `required_issues` means no additional paper codes for the
+replay diagnostics. It never waives the per-function issue test.
+
+A direct mismatch names an instance through its source fact. On a
+checked revision, reconcile the exact field and citations with any
+allocated value. A different allocation requires an unknown result
+for a conflicting operand. Without another proven required failure
+that exclusion contributes its owner to the preparation stop. Include
+any unresolved retrieval in the same issue. Count only revisions
+actually assessed in the fixed replay.
+
 An offline audit arm also carries `native_receipts` from the unlinked
 input documents. Each normalization arm binds its own interpretation to
 that common digest. Verify the retained spans, native references, unresolved

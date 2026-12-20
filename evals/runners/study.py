@@ -492,10 +492,39 @@ def git_head():
     return value
 
 
+def first_attempt(root=ROOT / "evals/reports/v0.1-first"):
+    """Verify the complete earlier registration, including the failed validation."""
+    files = {"protocol.json", "mandatory.json", "receipts.json"}
+    splits = {"development", "validation"}
+    require(root.is_dir() and not root.is_symlink(), "First measurement missing")
+    require(
+        {p.name for p in root.iterdir()} == files | splits,
+        "First measurement inventory changed",
+    )
+    for split in splits:
+        folder = root / split
+        require(folder.is_dir() and not folder.is_symlink(), "First measurement split missing")
+    files.update(f"{split}/manifest.json" for split in splits)
+    payloads = {name: _artifact(root / name) for name in files}
+    pins = {name: digest(raw) for name, raw in payloads.items()}
+    equal(
+        digest(encode(pins)),
+        "6e62e4533a25b658f94805da6cda217254d16b289552340139e72899d8321904",
+        "First measurement changed",
+    )
+    for split in splits:
+        manifest = read_json(payloads[f"{split}/manifest.json"])
+        equal(manifest["gate"], split == "development", "First measurement status changed")
+        check_files(root / split, manifest["files"])
+    return pins
+
+
 def protocol():
     build = software("")
     return dict(
         schema="mica-experiment-1",
+        measurement_version=2,
+        first_attempt=first_attempt(),
         freeze=SNAPSHOT,
         mandatory=_mandatory(),
         source={k: build[k] for k in ("runtime", "harness", "lock", "protocol")},

@@ -249,6 +249,58 @@ removes the receiver obligation. Each has a separately hashed input and
 snapshot. Report any loss against the original paper, including required
 rules. Neither control is an operational policy.
 
+### Measurement history and reuse
+
+The [first registration](../evals/reports/v0.1-first/protocol.json)
+covered the [development run](../evals/reports/v0.1-first/development/summary.md)
+and the [failed validation](../evals/reports/v0.1-first/validation/manifest.json).
+The [journal](../evals/reports/v0.1-first/validation/attempt.jsonl)
+contains 72 captures. Eight orders hit an optional reference field
+that the replay diagnostic treated as mandatory. One hit a conflict
+between a workbook comparison and a joint requirement. No validation
+summary, application default or held-out result came from that attempt.
+Keep this failure even after an updated reader can interpret the bytes.
+
+Measurement version 2 registers a new evaluator and reuses both
+development and validation, including all orders with known misses.
+The application, lock, gold, input papers, decision policies, cutoffs,
+resource limits and acceptance criteria stay unchanged. Preserve both
+setups and compare the deterministic observations outside their clocks.
+Measure advice only against the corresponding new baselines. No test
+order was executed in measurement version 1. The single test execution
+still requires a prior decision.
+
+The new registration stores `measurement_version` and `first_attempt`.
+The latter fixes the five hashes for the earlier protocol, mandatory
+receipt, receipt file and both manifests. Verify their root digest,
+each complete inventory and the absence of a passing first validation.
+Do this before registration and when rendering the final report.
+
+### Direct evidence and joint obligations
+
+For both fixed replays, copy any required diagnostic codes from the
+independent paper. The absence of this optional list adds no extra
+codes. Keep the reference bytes unchanged. The judge still needs a
+specific, addressed reason for each open requirement.
+
+First reconstruct each hard exclusion from a known native fact,
+the original current assertions and a confirmed workbook value.
+For an assessed revision use that same instance, target and definition
+to check the engineering operands. When the reviewed allocation
+agrees or is absent, require the same typed failure. When it imposes
+a different value, require `CONFLICT` with no order value,
+`UNKNOWN` with reason `ORDER_CONFLICT`, and all the facts, definition,
+allocation and obligation evidence. A different unknown reason or
+an unrelated failure cannot explain the native comparison.
+
+If an assessed exclusion has no independently proven required failure
+on the revision, require its owner in `MISSING_ASSESSMENT_CONTEXT`
+alongside any incomplete retrieval. Check the exact reason, the
+preparation stop and zero visited nodes. An excluded revision outside
+the fixed pool cannot cause this stop. Do not give correct-abstention
+credit solely for blocking an approval. The registered reason must
+also hold for each affected function.
+
 ### Paired M4 protocol · version 0.1
 
 The versioned record in `evals/reports/v0.1/protocol.json` pins the

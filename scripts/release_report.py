@@ -7,7 +7,7 @@ from pathlib import Path
 from evals.runners.records import equal, require
 from evals.runners.references import GOLD, read_json
 from evals.runners.study import REPORTS as OUT
-from evals.runners.study import _artifact
+from evals.runners.study import _artifact, first_attempt
 
 
 def read(name):
@@ -451,6 +451,8 @@ def render():
     decision = read("decision.json")
     pins = read("receipts.json")
     protocol = read("protocol.json")
+    equal(protocol["measurement_version"], 2, "Unregistered measurement version")
+    equal(protocol["first_attempt"], first_attempt(), "Unbound earlier measurement")
     require(
         decision["policy"] == "function" and decision["model"] == "disabled", "Unexpected policy"
     )
@@ -491,6 +493,22 @@ diagnostic.
 
 The evaluation uses invented Mica orders only. It cannot estimate field accuracy, staffing
 effort or production latency. It makes no deployment or publication decision.
+
+## Measurement history
+
+The [first validation attempt failed](v0.1-first/validation/manifest.json).
+All 72 observations were saved. On eight orders the scorer treated an optional list of
+diagnostic codes as mandatory. On the ninth it required a workbook mismatch to remain the same
+failure after a joint assignment introduced a conflicting value. It also missed
+the resulting stop in preparation. No validation score was issued for that attempt.
+
+Development and validation reused the original orders in measurement version 2.
+The [first protocol](v0.1-first/protocol.json),
+[development results](v0.1-first/development/summary.md)
+and [validation journal](v0.1-first/validation/attempt.jsonl) are preserved. The corrected
+reader checks both evidence stages, the scope of the stop and the original failure archive.
+The application, answer files, limits and adoption criteria stayed fixed. Neither
+attempt used the held-out orders for policy selection.
 
 ## How to read the counts
 

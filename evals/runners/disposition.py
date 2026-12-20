@@ -45,8 +45,18 @@ def _retrieval_rejections(receipt):
         for q in trace["queries"]
     ) or any(not s["complete"] for s in trace.get("explorations", {}).values())
     rejected = []
-    if unresolved:
-        rejected.append(("MISSING_ASSESSMENT_CONTEXT", "preparation", ["unresolved-retrieval"]))
+    missing = {"unresolved-retrieval"} if unresolved else set()
+    # The observation audit verifies these projections before disposition.
+    # An exclusion needs a proven failure somewhere on the checked revision.
+    # A conflict on its only mismatched field can leave it unproven.
+    checked = receipt["observed"]["checks"]
+    for owner, packet in receipt["source"]["preparation"]["packets"].items():
+        for exclusion in packet["candidates"].get("exclusions", []):
+            rev = exclusion["candidate"]["config_revision_id"]
+            if rev in checked and not any(c["proven_failure"] for c in checked[rev]["checks"]):
+                missing.add(owner)
+    if missing:
+        rejected.append(("MISSING_ASSESSMENT_CONTEXT", "preparation", sorted(missing)))
     if receipt["pool"] is not None:
         rejected.append(("REPLAY_ONLY", "pool", sorted(receipt["pool"])))
     if receipt["missing"]:

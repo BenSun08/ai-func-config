@@ -5,6 +5,60 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## T15.2 · First validation measurement at 630cd00
+
+Independent reviewer `validation_citations` returned
+**CHANGES_REQUESTED**. The reviewer checked the original validation
+manifest and ten payloads. With inference disabled, the private
+`diagnose.py` examined 63 checked observations without running a
+new order. Among 132 exclusions and 138 direct comparisons, 132
+kept the same failure. The other six all concerned the input to
+PULSE.1 on alder-32. The review examined observation validity and
+the stop, without measuring adoption or opening the test cases.
+
+| ID | Evidence, trigger and impact | Remediation and verification target |
+| --- | --- | --- |
+| T15-VC01 · P1 | `measurement.py:143–164` demanded the same failure after allocation. The original supply value at logic!B4 differs from CALL-EDGE. RELAY.1 adds a conflicting input from logic!B5 and pins!B4. The combined operand has no single value. Six observations could not pass the reader. | Keep the mismatch. Reconstruct the exact field on its original instance with all seven citations, require the conflict and reject changed values, references, reason or owner. |
+| T15-VC02 · P1 | `disposition.py:37–62` only expected incomplete retrieval. `retrieval/preparation.py:79–102,115–126,148–166` also stops on an assessed exclusion without a proven failure. Even after repairing the field check, the F-LAMP stop was rejected. | Derive that issue and its affected owners independently. Check a concurrent truncated search, a second real failure, an unassessed fixed-pool revision, changed scope and spurious visits. |
+| T15-DIAG01 · P1 | First-party replay of `comparison.py:109` raised `KeyError` on eight orders without optional issue lists. No summary could be produced. | Mirror the optional paper field in both diagnostics. Exercise absent and populated lists and read the nine failed records with no application call. |
+| T15-VC03 · P2 | `selection/planner.py:396–417` leaves both functions at NEEDS_EVIDENCE on alder-32. The raw values are recoverable from the candidate checks, but the reported issue asks for missing context. The frozen paper requires a reasoned conflict. | Preserve the quality miss. The independent application investigation below confirms a need to explain the conflicting requirements. It does not justify asserting complete search. |
+
+The source investigation ran
+`env PYTHONPATH="$PWD" .venv/bin/python -BP "$work/reviews/validation_citations_private/diagnose.py"`
+on 630cd00. The six exceptional inputs were in row, function,
+hybrid, fixed, audit and rules. The disabled attribute control
+retained both candidates. The score replay had no engineering
+authority. Earlier and planned wiring could not support the current
+interface.
+
+Independent reviewer `validation_behavior_gate` examined the
+application contract on 261aeb8 with Git objects, an archive of
+`src/busconfig` and `python3 -I -B -S -`. The reviewer checked the
+runtime hashes, 145 journal entries, all 72 captures and 1,424
+candidate checks across 63 application runs. No business flow was
+repeated. **VB-01 · P2** confirms the missing explanation at
+`retrieval/preparation.py:89–127`, `selection/planner.py:396–417`,
+`pipeline.py:155–163` and `export/report.py:170–222,296–323`.
+The order and joint field values, retained citations and zero
+visits justified a stop. The unvisited SEND.1 branch could not
+activate FOLLOW.1 or establish infeasibility. The seven report issues
+did not identify the two contradictory fields. §§9.5 and 17.3
+require an actionable clarification. Reproduce with independent
+native cases. Check both sets of citations, approval denial,
+field correction, repeated validation and the resulting draft.
+
+**VB-02 · quality observation · REJECTED_WITH_RATIONALE** as
+a separate contract defect. On four blocked orders the planner
+retained no unconstrained partial selections without a feasible
+whole-order witness. On alder-84 the current interface was blank.
+Using a prior or planned connection would violate scope. These
+conservative results still lose plan or relation credit. Preserve
+the original expectations, limits and losses.
+
+T15-VC01, T15-VC02 and T15-DIAG01 await independent recheck on the
+measurement repair. Review the distinct VB-01 and T15-VC03 application
+work separately before binding a new measurement to that build.
+
 ## T15.2 · Competing claims at b5c07f6
 
 Independent reviewer `t15_merged_pre_registration` returned

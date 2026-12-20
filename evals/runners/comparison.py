@@ -106,7 +106,7 @@ def _choice(selections, ref):
         matches_plan=selections in plans,
         wrong=incorrect,
         missed=sorted(set(ref["unresolved"]) & set(selections)),
-        required_issues=ref["required_issues"],
+        required_issues=ref.get("required_issues", []),
         missing=sorted(set.intersection(*(set(p) for p in plans)) - set(selections)),
     )
 

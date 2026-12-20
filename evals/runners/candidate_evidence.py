@@ -66,7 +66,7 @@ def _mismatches(context, candidate, fields, supported, subjects):
         cell = candidate["attributes"]["configuration/" + prop]
         citations = set(cell["evidence_ids"])
         if citations and citations <= set(candidate["source_block_ids"]):
-            yield dict(
+            failure = dict(
                 comparator="typed-exact-v1",
                 target=prop,
                 outcome="FAIL",
@@ -74,6 +74,7 @@ def _mismatches(context, candidate, fields, supported, subjects):
                 order_value=fact["value"],
                 evidence_ids=sorted(refs | citations),
             )
+            yield subject, failure
 
 
 def _open(candidate, fields, facts, subjects, ambiguous, limits):
@@ -130,11 +131,13 @@ def verify_candidates(packet, family, knowledge):
     supported = set() if limits else set(_supported(context))
     eligible = set(inst) - weak - disputed - ambiguous
     kept, excluded, pending = [], [], []
+    mismatches = []
     for revision in sorted(family):
         candidate = family[revision]
         failures = list(_mismatches(context, candidate, fields, supported, eligible))
         if failures:
-            excluded.append(dict(candidate=candidate, comparisons=failures))
+            excluded.append(dict(candidate=candidate, comparisons=[f for _, f in failures]))
+            mismatches.extend((revision, subject, f) for subject, f in failures)
         else:
             kept.append(candidate)
             pending.extend(_open(candidate, fields, facts, inst, ambiguous, limits))
@@ -142,3 +145,4 @@ def verify_candidates(packet, family, knowledge):
     equal(options["candidates"], kept, "Changed candidate partition")
     equal(options.get("open_comparisons", []), pending, "Wrong open comparisons")
     equal(options["outcome"], "KNOWN_FAMILY" if kept else "NO_MATCH_FOUND", "Wrong family result")
+    return mismatches
