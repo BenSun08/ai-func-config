@@ -126,8 +126,12 @@ before publication so a trailing condition or exception cannot disappear.
 
 Use decimal numbers with a point, for example `0.0`, `1.25` or
 `1.0e-27`, for floating readings. Use `0` for integer zero and
-`false` for a Boolean. A quoted number is text. The authored
-float must be finite and have a round-trip decimal of the same
+`false` for a Boolean. A quoted number is text. For an unquoted
+floating reading in scientific notation, include both the point
+and an exponent sign. With the locked PyYAML version, `1.25e+2`
+is the number `125.0`. The spellings `1.25e2`, `1e-400` and
+`1.0e400` remain text. The loader does not infer a number from
+a string. A float must be finite and round-trip to the same decimal
 value. The loader rejects `1.0e-400`, `.nan` and `.inf` before
 writing any cells. Integers are written as integers. The writer
 also rejects magnitudes outside the finite range supported by

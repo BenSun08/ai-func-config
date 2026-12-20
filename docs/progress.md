@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W66 approved. Complete the combined repair review. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R19–21 confirmed. Recheck native numbers, Word line breaks and integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | VERIFIED | 58c4a89 approved. Repeat the combined checks on local main. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | VERIFIED | T01 identity and T02 isolation repairs independently verified. Repeat on main. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -8765,6 +8765,110 @@ fixture comparison, artifact checks, Ruff, format and diff
 passed. Next request independent follow-up on both findings
 and the combined repair before integration. Registration and
 both unseen splits remain pending.
+
+### Earlier gates · Verify the v25 distribution
+
+2026-12-20. Before integration I built the same application
+twice in separate clean directories from rehearsal 46. The
+runtime was the one reviewed through 642b4a4. The later T02
+changes live outside the distribution. I compared the actual
+wheel members to the source bytes and ran outside both
+checkouts. Here `$out` is a fresh private build root.
+
+```sh
+export UV_OFFLINE=1 UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
+# In each build directory with its own copy of the package and lock
+uv build --offline --wheel --out-dir "$out/$build/artifact"
+cmp "$out/one/artifact/"*.whl "$out/two/artifact/"*.whl
+shasum -a 256 "$out/one/artifact/"*.whl
+UV_PROJECT_ENVIRONMENT="$out/env" uv sync --offline --frozen --no-dev --no-install-project
+uv pip install --offline --python "$out/env/bin/python" --no-deps "$out/one/artifact/"*.whl
+uv pip check --offline --python "$out/env/bin/python"
+"$out/env/bin/python" -IB inspect46.py w43-new ai_func_config-0.1.0-py3-none-any.whl
+```
+
+Both wheels had SHA-256
+`b80aec096459125313dd6ecfcc4f934078bc99c8285a2f5a18af56d0458b0115`.
+I repeated the private probe in the isolated Linux guest,
+using `docker run --rm -i --pull never --network none --read-only
+--cap-drop ALL --tmpfs /tmp:rw,exec,nosuid,size=512m` with local
+test image `sha256:e4c460bc6f8f8aede5a1411bce400972c3782d842507260858009b8a07fcfe93`.
+The 385-file synthetic test archive had digest
+`0954924b15104dda9432ec9bc2ec4b6b4ea4164cd1e3ebe736a57625806da643`
+before and after transfer. Inside the container as uid 10001
+I used the frozen dependencies and ran
+
+```sh
+uv pip install --offline --no-index --no-deps --python /tmp/env/bin/python ai_func_config-0.1.0-py3-none-any.whl
+uv pip check --offline --python /tmp/env/bin/python
+/tmp/env/bin/python -IB inspect46.py w43-new ai_func_config-0.1.0-py3-none-any.whl
+cli=/tmp/env/bin/busconfig
+$cli doctor
+$cli knowledge compile --input bundle/knowledge --output work/release --publish
+$cli run --order isolated/orders/E01 --knowledge work/release --model disabled --output work/rejected
+$cli run --order bundle/orders/E01 --knowledge work/release --model disabled --output work/draft
+```
+
+macOS (Python 3.12.1) and Linux x86_64 (3.12.16) agreed on
+33 installed packages and all 151 application files including
+14 templates and six migrations. The wheel excluded test,
+synthetic and grading code. Both installations matched the
+280 native projections and 560 readbacks, another 56 native
+outputs and 112 stored scope checks. The six W66 inputs
+covered vertical, split and header cases with arrays and data
+tables in both readers. Numeric round trips, missing caches
+and the four retained report controls passed. The incomplete
+Linux inventory exited 2 and wrote no draft. With the complete
+inventory all five knowledge and eight E01 draft files matched
+byte for byte across platforms. This check of the installed
+package precedes the separate T16 deployment and restore.
+
+### Earlier gates · Independent approval at 58c4a89
+
+2026-12-20. The [combined review](reviews/findings.md#earlier-gates--integrated-disposition-at-58c4a89)
+records each earlier group, the export and parser approvals
+and both independent follow-ups. I verified the new fixture
+path and rechecked draft and approved exports, the signed
+history and actual browser interactions at clean HEAD
+`58c4a89b93be886e289241d49bc827e8592dbcf2` on
+`codex/fix-source-readback`.
+
+```sh
+set -eo pipefail
+test -z "$(git diff --name-only b4a8d33dca74e80feb564e99bd373b750b85e8c5..58c4a89b93be886e289241d49bc827e8592dbcf2 -- src evals scripts templates config uv.lock pyproject.toml tests/fixtures)" || exit 1
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . || exit $?
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_anchor_integrity.py \
+  tests/integration/test_native_precision.py -k 'numeric_fixture or yaml_precision or distinct_historical_numbers or word_has_one_break or engineering_units_survive' || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/browser/test_rejected_dependency_ui.py \
+  tests/browser/test_recovery.py::test_no_packet_keeps_an_independent_evidence_scope tests/browser/test_row_issue_evidence_ui.py::test_uncovered_requirement_keeps_the_order_link_outside_its_function tests/integration/test_export_versions.py::test_signed_connection_replays_at_original_and_historical_scope tests/browser/test_workbook_policy_ui.py::test_old_knowledge_shows_review_and_recovery tests/acceptance/test_workbook_examples.py \
+  tests/acceptance/test_m1_pipeline.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+```
+
+The two groups passed 26 in 30.46 s and 47 in 238.88 s. Both
+artifact replays, Ruff, formatting and diff checks passed.
+The fixture changes left the application, archived examples
+and recorded evaluation inputs intact. I also ran
+
+```sh
+uv run --offline --frozen pytest tests/unit -q --tb=short --junitxml=$work/eg-native-unit.xml
+```
+
+All 937 passed in 195.08 s. The XML contained zero failures,
+errors and skips. I followed up M0-YAML-NOTE-01 with a
+`.venv/bin/python -BP -` probe using a repinned M32-r1.
+PyYAML 6.0.3 and the reopened pins sheet agreed. B6
+`1.25e2`, D6 `1e-400` and E6 `1.0e400` were text. C6
+`1.25e+2` was numeric 125.0. I added these examples to the
+guide without changing the loader or the experiment.
+
+Next fast-forward local main from 452cc2a and repeat both
+groups from the b4a8d33 pre-merge check there. Keep T15
+registration, validation and held-out evaluation closed
+until the merged evaluator also passes review.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

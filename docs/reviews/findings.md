@@ -1853,6 +1853,190 @@ outside the supported adapter. An offline constructor check rejected
 the name before dispatch. The plan now points to the pinned local
 service and explicitly defers other backends.
 
+### Earlier gates · Integrated disposition at 58c4a89
+
+Findings below use their original review namespaces. In particular,
+the EG-01 K03 source claim and the joint K03 interpretation change
+have separate verification paths. The earlier requests for changes
+and their reproductions remain in this file. The final disposition
+for every repair group in this table is `FIXED_AND_VERIFIED`.
+For documentation findings the resolution describes the actual
+limits of the supported workflow.
+
+| Scope | Findings | Verification trail |
+| --- | --- | --- |
+| EG-01 | a, b, c and R1–6 | New native profiles, explicit scopes, device operands and behavior conflicts through `760642d`. |
+| EG-01 | C01–05, D01–04, E01–04, F01–04 | Current and historical signals, effective requirements, corrected fields and review persistence through `3c92b41`. |
+| EG-01 | G01–05, H01–04, I01–05 and J01–06 | Names, active claims, terminal identity, opposing evidence, assignments and export through `7de6d37`. |
+| EG-01 and joint | K01–03, joint K03 and K03-R, K03-D, L01–02 | Linked evidence, replacement and authority on retained decisions, including the recovery instructions, through `d6463f2`. |
+| EG-01 | M01–02 and N01 | Worker checks, baseline rows and validation citations at `fe8ef0e` and `6a28fb2`. |
+| EG-01 and joint | O01, S01–03 and JOINT-O-S02 | Mixed family retrieval, signed exclusions and active or conditional rule citations at `a23f44b` and `c931f41`. |
+| EG-01 | Q01, P01–02 and UI01 | Fixed-pool allocation guard at `4b0f022`. Separate rejected dependencies, actions, verified v1 readback and v2 export at `0d310e3`. Independent child demand and source block mapping with v1–v3 readback and scoped demand locators at `a73cd7b`. |
+| EG-02 and EG-04 | Both originals, V1–9 including V1b and V6b | Native knowledge authoring and corrective diagnostics. Independent acceptance at `8385381`, followed by the integrated tests. |
+| EG-03 | Original and R1–6, N1 | Private model evidence and refusal/timeout accounting. Independent acceptance at `a8ca331`, followed by the offline capture checks. |
+| EG-05 | Original, R and M | Fresh local commands at `3aa5826`, updated interpretation of measurements and endpoint setup at `234bf45`. |
+| EG-06 | W1–30 and V10-N1 | Package validity, hidden content, exact field display, choices, partial replacement and recovery through `a067c15`. |
+| EG-06 | W31–37, including V11-01, V12-01–03 and V13-01–03 | Effective row, named and default styles at `9e9297b`, `0ac772e` and `1ba5322`. |
+| EG-06 | W38–39, V14-N1 | Indexed colors, changed interpretations and operator advice about reusing an older publication at `adc76bc`. Retain historical releases. An operator still has to check older releases against current rules. |
+| EG-06 | W40–41, EG06-V15-01 and EG06-V15-02 | Title decorations and reused identities at `8daaf89`. |
+| EG-06 | W42–44 including EG06-V16-01 and W42-N1 | Actual title extent, display on blank positions, and styled table reach at `e245d59`. |
+| EG-06 | W45–48 including EG06-V17-01 to 03 | Independent title, scope and data checks, link-only rows and exact scope locations at `40ef44c`. |
+| EG-01 | P03–05 | At `a8bd753`, source-specific rejected choices, distinct role keys, missing-condition questions and v1–4 export readback. |
+| EG-06 | W49–51 including EG06-V18-01 and EG06-V18-02 | At `9ae0dd3`, caption margins, effective link positions and XFD bounds. Previous file and signature retention through v19. |
+| M0 | M0-01 | Number validation at `ce81929`. Check Python input types and the original decimal values before decision hashing. |
+| M0 | M0-02–04 | At `8c67060`, reserved input annotations, two related order pairs, native rows, column aliases and source scope. |
+| EG-01 | RK01–03 | Rule conditions, real issue operands and a stable changed-file diagnostic in 3567cbc. |
+| EG-06 | W52–54 including EG06-V19-01 to 03 | At cf36c81, refuse split collections and preserve missing cache types during read and upgrade. |
+| EG-06 | W55 | At cf36c81, distinguish a title-wide failure from a data cell obscured in isolation. Both inherited-style originals remain covered. |
+| M0 | M0-02R1, M0-02R2 and M0-PERF-01 | At 35f31c7, path keys, reserved labels in headings, scope checks and sparse native allocation. |
+| EG-01 | RK04 | At 53861b2, only include projected facts used by a cited condition or a direct reference. Preserve still-valid copies from earlier writers. |
+| EG-06 | W56–58 including EG06-V20-01 and EG06-V20-02 | At 8e74525, distinguish an absent owned result from an invalid index and verify the complete native claims. |
+| M0 | M0-02R3–6 and M0-TEST-01 | At d8eb549, recognize structural labels and evaluator paths and demonstrate isolation in the rendering child. |
+| EG-01 | RK05–06 | At 8e207a7, use eligible scalar projections in both views, keep independent issue support and reopen partial historical reports. |
+| EG-06 | W59–62 including EG06-V21-01 and EG06-V21-02 | At 76f0e33, count empty range outputs, protect merged followers and preserve the boundary before a later table at intake and first signature. |
+| M0 | M0-02R7–8 | At 6ae5a3c, guard structured assignments and individual headings or name components. |
+| EG-01 | RK07 | At 13d4856, preserve the file diagnostic when a historical writer cannot express a valid v5 issue citation. |
+| EG-06 | W63 including EG06-V22-01 | At 9de7e5a, keep a wrapped scope out of the current table. Check the new and historical signature paths and two installed systems. |
+| M0 | M0-02R9–10 | At cd41456, retain punctuation within quoted indexes and keep engineering units in the native files. |
+| M0 | M0-02R11–13 | At 0a0fc04, preserve the assignment inside qualifiers and retain unqualified engineering units. |
+| EG-06 | W64 including EG06-JW-01–02 | At e3d2c17, separate unverified outputs from literal boundaries and check absent versus empty Booleans. |
+| M0 | M0-02R14–16 | At 2e9d68e, retain a half-open interval and reject a qualified expectation across horizontal spacing. |
+| EG-06 | W65 including EG06-FC-01 | At a1e149e, keep structural scope and header checks aware of every range follower. |
+| M0 | M0-02R17–18 | At 63415a7, keep decimals and reject reserved fields inside quoted assignment keys. |
+| EG-06 | W66 including EG06-SC-01 | At 642b4a4, cite each formula heading once. Reopen v24 records under v25. |
+| M0 | M0-02R19–21 | At b4a8d33, bind multiline keys, decode units once and preserve successive readings. |
+| M0 and joint | EGJC-M0-N01 and M0-DOCX-CRLF-01 | At 58c4a89, preserve numeric types and values and logical Word breaks. Refuse unrepresentable inputs before publication. |
+
+### EG-01 · RK07 approval at 13d4856
+
+**APPROVED**. Independent `eg01_report_review` confirmed
+RK07 (P3) in `export/workbook.py:89–138` and
+`export/integrity.py:49–89,180–187`. With
+`python -B -m pytest -p no:cacheprovider -q -s --tb=short`
+on the candidate, the two repository cases and supplementary
+probe passed in 75.60 s. All three v5 originals verified.
+Altering A6 with an original or a fresh digest, or duplicating
+the selected row, gave the three expected diagnostics.
+
+The independent `rk07_signed.py` and `rk07_unsigned.py` checks
+passed three in 156.97 s with real PostgreSQL, HTTP and jobs.
+Four earlier modules matched a8bd753. Neither supplement
+allowed approval. Without issue support the original v4
+verified but v5 produced no new file. With support both had
+356 evidence rows, five issues and 11 lamp links. Comparing
+all five sheets with `python -B rk07_compare.py` found only
+the version change. Superseded receipts remained readable.
+Substituting reports and using a stale job failed.
+
+After clearing the choice, both signed files still had 13
+configurations, 354 evidence rows, no issues and only WAX.1.
+The wrong creation scope and changed bytes were refused.
+A fresh historical v5 matched the independent rendering.
+Ruff, formatting and diff checks passed. This review did not
+repeat v1–3, a complete older installation, browser, Excel or
+capacity tests.
+
+### EG-06 · W66 approval at 642b4a4
+
+**APPROVED**. Independent `eg06_heading_check` confirmed
+EG06-SC-01 is **FIXED_AND_VERIFIED** on 63415a7..642b4a4.
+At `ingest/xlsx_parser.py:307–329,566–577,687–705` the
+reader now records one unresolved block and issue per
+affected title, without granting authority at 513–514
+or 752–799. The two bounded heading rows are inspected once.
+
+The reviewer used `python -B -m pytest -p no:cacheprovider
+--tb=short -q` in an isolated archive. The prior failures,
+adjacent controls, test_formula_boundaries and version test
+passed 47 in 71.96 s. Nine new probes in test_independent.py
+passed in 19.51 s. A2:D3 contained a Boolean false, numeric
+zero, missing Boolean, missing number, formula-like text,
+error, empty text and date. All eight issues in the preview,
+stored order and downloaded workbook cited the correct
+source once. The export contained no executable formulas.
+Two earlier attempts had an incorrect expectation about
+a workbook containing #N/A. First signature returned
+409 WORKBOOK_POLICY_CHANGED. The detail view of an
+already ineligible revision had no source_problem field
+set. The reviewer confirmed refusal and no current approval.
+
+The independent `upgrade/run25.py` verified two application
+processes and one disposable schema, rejection of implicit
+replacement, generation two with additional sources and
+generation three signed after correction. The prior preview,
+evidence, signed receipt and v5 bytes stayed intact.
+`local/compare_v1.py` ran against both versions. All 16 v1
+reports and two unaffected v2 reports matched byte for byte.
+Fourteen affected v2 reports retained all prior blocks,
+assertions and issues. Ruff, format and diff checks passed.
+This review excluded the browser, full suite, model and
+held-out business evaluation.
+
+### M0 · Native approval at 58c4a89
+
+**APPROVED** by `m0_key_check` for T02 and M0.
+**M0-DOCX-CRLF-01** and **EGJC-M0-N01** are
+**FIXED_AND_VERIFIED**. In `synthetic/inputs.py:42–50,359–371`
+the decimal check is local to the fixture loader. At
+`synthetic/renderers/fixtures.py:34–49,138–140,240–263`
+the title and label produced identical Word files for
+LF and CRLF, each with a single break. XLSX kept the
+original characters in B4, D3 and C7.
+
+The reviewer used `python -B -m pytest -p no:cacheprovider
+-q --tb=short`. The focused 26, nine earlier probes, 125
+related anchor checks and 197 related regressions passed.
+Two database controls were outside this review. With
+`scratch/native_numbers.py`, 16 B6 and 16 D6 values each
+yielded 16 distinct file hashes, order IDs and linked order
+hashes. The reviewer checked raw XML, typed reopening and
+serialized reports at identical paths. Unusable numbers
+at B6 raised UNPARSED_REQUIREMENT. D6 never replaced
+DIAL-A. Twenty rejection probes preserved every prior
+file and left fresh destinations unpublished.
+
+The fixture command and the process without evals both
+matched 29 files. The reviewer checked 54 cells, 13 titles,
+M38 and M42. Ruff, formatting and diff checks passed. No
+Office GUI, full suite, database, model or held-out business
+evaluation was used by this reviewer.
+
+**M0-YAML-NOTE-01 (P3 suggestion, FIXED_AND_VERIFIED)**.
+The [authoring guide](../synthetic-data.md#inspecting-the-native-files)
+now distinguishes numeric and text exponent forms. A separate
+readback at 58c4a89 confirmed the suggested examples.
+
+### Earlier gates · Joint approval at 58c4a89
+
+**APPROVED** by `eg_joint_cache_check` for the local integration
+of 452cc2a..58c4a89. The reviewer followed up b4a8d33 in a
+fresh archive with local imports. **EGJC-M0-N01** (P2) and
+**M0-DOCX-CRLF-01** (P3) are **FIXED_AND_VERIFIED**.
+
+At `synthetic/inputs.py:42` and
+`synthetic/renderers/fixtures.py:34,240`, 12 distinct D6
+inputs retained separate world, XLSX, snapshot, assertion
+and linked order identities. The historical assertions
+never changed the current DIAL-A binding. Seven adverse
+scalars failed at all three entry points. One oversized
+integer failed on write. Bytes, inodes and modification
+times of every existing file stayed intact. The reviewer
+counted 1, 5, 1 and 5 physical Word breaks in the title,
+body, label and value with the exact original characters
+still present in the workbook.
+
+With `python -B -m pytest -p no:cacheprovider -q --tb=short`,
+54 tests passed including the nine numeric probes, six
+qualifier checks, four anchor groups and related precision
+tests. Two additional cases lacked a configured test database
+at setup. Both passed on rerun with isolated PostgreSQL.
+`python -Bu local/native_boundary.py`, fixture rendering,
+comparison of all 29 files, Ruff, format and cumulative
+diff checks passed. The reviewer retained the prior b4a8d33
+HTTP, browser, five workbook versions and upgrade results
+for the unchanged application. This review excluded the
+full suite, desktop Office, inference and both unseen splits.
+
 ## T07 · Retrieval
 
 Independent read-only review of `e9c0a3d..7e6fbbc` on 2026-12-15. The candidate
