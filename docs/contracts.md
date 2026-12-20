@@ -2046,6 +2046,27 @@ original project explicitly when safe. If recovery fails, keep
 the replacement offline. Check for a completed restore receipt
 before diagnosing a subsequent service startup failure.
 
+### Rehearsal and recovery proof
+
+From the verified kit, `python3 -B -m scripts.rehearsal
+--wheelhouse WHEELS --output NEW` accepts a new private
+directory only. Add `--sudo` when needed. It creates and
+owns four disposable installations and removes their containers,
+volumes and credentials. It does not attach to an existing
+instance. Retain the resulting archive privately. Distribute
+only inspected synthetic evidence. `rehearsal.json` records
+the build, restart, model outage, live observations, negative
+controls and recovery. Failed checks prevent a success receipt.
+
+Compare current and superseded approvals through the API.
+Recover the original workbook and manifest unchanged. Require
+a new export job with the same revision, validation, approval,
+source and knowledge hashes. Compare typed cells on every sheet
+and both manifests against their own bytes. A replay may change
+its file hash. The source instance keeps its original exports.
+Time fresh creation through readiness and through checked
+reproduction, excluding cold builds and refusal controls.
+
 ## T15 · Offline evaluation
 
 The independent [protocol](evaluation-protocol.md) and frozen inventories

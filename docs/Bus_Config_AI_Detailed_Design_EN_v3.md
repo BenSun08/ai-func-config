@@ -1780,7 +1780,7 @@ Start each task with its named behavior test, observe the intended failure, impl
 
 **Consumes:** Tested application, pinned dependencies, synthetic demo dataset. **Produces:** local/server deployment procedure and a restored reproducible example.
 
-- [ ] Write `test_restore_preserves_approved_revision` to compare decision hashes, selections, approval and export manifest before and after a restore.
+- [x] Write `test_restore_preserves_approved_revision` to compare decision hashes, selections, approval and export manifest before and after a restore.
 - [ ] Record actual machine resources and model access; configure isolated application/model environments and authenticated server access where needed.
 - [ ] Implement backup/restore instructions and the disposable restore harness. Run `uv run pytest tests/acceptance/test_restore.py -q` against a clean destination.
 - [x] Demonstrate one correct selection, one same-function composition rejection, one evidence conflict, and one reviewed replacement with fresh validation.

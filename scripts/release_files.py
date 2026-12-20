@@ -26,6 +26,7 @@ FIXED = (
     "scripts/backup.py",
     "scripts/restore.py",
     "scripts/rehearsal.py",
+    "scripts/recovery_drill.py",
     "scripts/drill_worker.py",
     "scripts/drill_relay.py",
     "scripts/drill_checkpoint.py",

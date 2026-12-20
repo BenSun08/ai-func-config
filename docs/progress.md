@@ -27,10 +27,81 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | T16.1 verified on the isolated candidate. T16.2 backup and recovery in progress. T16.3 handoff and independent review pending. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | T16.1 and T16.2 verified on an isolated candidate. Next T16.3 clean checkout, operator handoff and independent review. |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16.2 · Recover a populated installation and reproduce the signed export
+
+2026-12-20 UTC. `codex/t16-release-readiness` after
+`46ddd441cf41927711ced6d5ec9a20bb1d0c57cd`. The two identity and
+replay tests failed on the missing drill module, then passed
+in 0.10 s. The real deployment and recovery suite passed seven
+tests in 414.16 s. The related operator regression passed 51 in
+6.64 s. No skips. Use a private staging directory for the VM,
+cache and results. These variables select the local Lima guest
+and its verified wheelhouse.
+
+```sh
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_recovery_drill.py --junitxml=$work/zproof-red.xml
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_recovery_drill.py --junitxml=$work/zproof-1.xml
+set -eo pipefail
+export PATH="$work/lima/bin:$PATH"
+export LIMA_HOME=$work/vm
+export BUSCONFIG_RELEASE_LIMA_HOME=$work/home
+export XDG_CACHE_HOME=$work/cache
+export BUSCONFIG_RELEASE_LIMA=bc
+export BUSCONFIG_RELEASE_WHEELS=/tmp/bc-wheel-9355d81c.U29GZq/runtime-deps-amd64
+export BUSCONFIG_RELEASE_SUDO=1
+uv run --offline --frozen pytest tests/acceptance/test_deployment.py \
+  tests/acceptance/test_restore.py -q -s --tb=short  --junitxml=$work/zdep4.xml || exit $?
+git diff --check
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_recovery_drill.py \
+  tests/unit/test_maintenance.py \
+  tests/unit/test_release_host.py \
+  tests/unit/test_release_bundle.py --junitxml=$work/zproof-reg.xml || exit $?
+git diff --check
+```
+
+This was a **working tree** kit, SHA-256
+`8eee39627c8a7f876fd67c3d44678c918112666e1d96a9fa268c0ed1565718da`.
+Two fresh builds produced
+`sha256:fd98b2703dc9f0d2c2fb3f39a6e0ef99b3755cf922625cd7cea85237e280e37c`.
+The full Linux exercise ran for 411.508 s. The API stopped,
+both queues drained in 6.112 s and the worker stopped normally.
+Capture took 16.595 s, 33.271 s through restart. The independent
+manifest pin was
+`01ab5131b01a2ad76d7f25501eda3924316cd3acbc32779d4dddc8a61aa1c416`.
+PostgreSQL supplied 21 tables, 430 rows, two sequences and
+a 413,001-byte dump. All 34 objects (1,836,419 bytes) were
+referenced. No referenced file was absent.
+
+The active instance refused import. A modified dump failed before
+import into an empty destination. The database and file sentinels
+each prevented activation and survived the attempt. A fourth,
+fresh installation with separate volumes recovered four orders,
+four runs, one knowledge import, six revisions, two approvals and
+two exports. Import and checks took 12.038 s. From invocation of
+restore to authenticated readiness took 28.58 s, or 44.883 s
+including creation. From creation through replay took 70.575 s.
+These clock readings exclude the independent refusal controls
+and image build. Work after capture is outside this recovery point.
+
+The current WAX.1 and superseded INK.2 signatures, sources,
+selection, original file and manifest read back unchanged.
+The replacement added exactly one export with the same signed
+cells on five sheets. Both original and replay SHA-256 were
+`c7b0dc28be694c782c26e4a49969ccbf65b401776e29f79a6159d4da23777360`.
+No new run or inference occurred. The source retained its two
+exports. All four rehearsal installations were torn down.
+None of the 12 credential values appeared in the report.
+
+Next T16.3. Repeat on a clean commit, preserve that receipt and
+workbook, document limitations and review the cumulative change.
+Local main remains at `4e22bd6`.
 
 ### T16.2 · Coordinate capture, recovery and a second backup
 

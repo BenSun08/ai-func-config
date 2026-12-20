@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 from time import monotonic
 
+from scripts.recovery_drill import exercise
 from scripts.release import ensure_unused
 from scripts.release_engine import ENV, Docker
 from scripts.release_files import (
@@ -118,7 +119,7 @@ class Exercise:
     def run(self, target, command, *args):
         return invoke(self.sudo, command, "--state", target.root, *args)
 
-    def create(self, name):
+    def create(self, name, *, purpose=None):
         root = self.directory / name
         require(not root.exists(), "Choose a new rehearsal path")
         try:
@@ -128,7 +129,7 @@ class Exercise:
                 "--state",
                 root,
                 "--purpose",
-                name,
+                purpose or name,
                 "--build",
                 self.build,
                 "--port",
@@ -176,6 +177,7 @@ def rehearse(folder, wheels, sudo):
     trial = Exercise(folder, sudo)
     try:
         result = trial.demonstrate(wheels)
+        result["recovery"] = exercise(trial, trial.targets[0], result["demo"])
         result.update(credentials(trial.targets, result))
     finally:
         for target in reversed(trial.targets):
