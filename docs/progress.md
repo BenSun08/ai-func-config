@@ -32,6 +32,108 @@ each evidence commit. Local integration is distinct from remote CI or release.
 
 ## Current execution
 
+### T16.2 · Bind the PostgreSQL archive to an independent checksum
+
+2026-12-20 UTC. Storage boundary through `9b27056aeb34cfaf24bf736eb5036f78262eaafc`.
+The new CLI cases failed first on the unregistered backup command.
+Staged just the two new runtime modules to let the private kit
+builder enumerate them. The packaging tests require Git-tracked
+runtime files. These commands used a private temporary directory
+and disposable PostgreSQL schemas.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short -x tests/unit/test_recovery_commands.py \
+  tests/integration/test_archive_recovery.py --junitxml=$work/zrec-red.xml
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_recovery_commands.py \
+  tests/integration/test_archive_recovery.py --junitxml=$work/zrec-1.xml
+git add -- src/busconfig/operations/pgarchive.py src/busconfig/operations/recovery.py
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_settings.py \
+  tests/unit/test_release*.py \
+  tests/unit/test_archive_files.py \
+  tests/integration/test_recovery_boundary.py \
+  tests/integration/test_release_inventory.py --junitxml=$work/zrec-reg.xml || exit $?
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_recovery_commands.py \
+  tests/integration/test_archive_recovery.py -k 'detached_object_arriving or only_random' --junitxml=$work/zrec-red2.xml
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_recovery_commands.py \
+  tests/integration/test_archive_recovery.py --junitxml=$work/zrec-2.xml || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_settings.py \
+  tests/unit/test_release*.py \
+  tests/unit/test_archive_files.py \
+  tests/integration/test_recovery_boundary.py \
+  tests/integration/test_release_inventory.py --junitxml=$work/zrec-reg2.xml || exit $?
+git diff --check
+```
+
+34 focused and 141 regression checks passed. A separate fault
+injection then exposed a file arriving during the database dump.
+The initial implementation accepted this unattached file. Its
+business references had not changed. Pin the complete physical
+object inventory before the dump too. Reject a change before
+writing the manifest. A separate positive check varies only the
+random psql guard on schema dumps, then changes a table.
+After correction, 36 focused tests passed in 20.71 s and 141 regression
+checks passed in 121.68 s.
+A separate check of plan §5.5
+caught three wrong exit codes for invalid settings. Changed
+the configuration and control checks to return 2, while a
+failed maintenance operation still returns 3.
+
+```sh
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_recovery_commands.py -k 'maintenance_refuses_development or invalid_profile' --junitxml=$work/zrec-red3.xml
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_recovery_commands.py \
+  tests/integration/test_archive_recovery.py --junitxml=$work/zrec-3.xml || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_settings.py \
+  tests/unit/test_release_settings.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_archive_files.py \
+  tests/integration/test_recovery_boundary.py --junitxml=$work/zrec-reg3.xml || exit $?
+git diff --check
+```
+
+37 focused tests passed in 17.03 s. The affected
+regression set passed 81 tests in 27.17 s. Ruff check
+and format check passed on the five scoped files.
+
+The first Linux probe used the prior development kit
+`bc6294fa082a1827c9326ae1bf6aba8c71705456b292318fedd8534fd66aa127`
+at base `9b27056`, before the late-file check. In the isolated
+guest I used `scripts.release` build, create, up and smoke
+through the rehearsal helper with new private directories. After
+both queues drained I stopped the application services, used the
+maintenance image with dedicated transfer and control mounts and
+called the following two entry points. The second was run only
+on a new recovery installation with its own database marker.
+
+```sh
+busconfig backup --output /transfer/archive
+busconfig restore --input /transfer/archive --target-env /run/maintenance.json
+```
+
+The image was
+`sha256:bde044ea8dfbb1d1342675befee69001bc5ec8f52915678ed530adc77b481d5b`.
+Both operations returned the same manifest digest
+`cedd51e07b0d30779b2d2edb54173bc2fab28be00cf3ba2ccbcf9ebc8ee0898e`.
+21 tables, 430 rows, two sequences and 34 objects matched.
+The new export ID retained the same manifest, selection map,
+approval, payload, source hashes and five typed sheet digests.
+The receipt contained no matching credential values in six
+checks. Both disposable projects were removed.
+During a normal Compose stop, the idle worker exited 137 after
+the grace interval. Follow up before automating the maintenance
+window. Repeat the complete rehearsal on the corrected image.
+T16.2 is still open.
+
 ### T16.2 · Stop writers and verify every row and object
 
 2026-12-20 UTC. Semantic inventory through `2a255bb2d5ff04eca2317b03e3095dbe04830840`.

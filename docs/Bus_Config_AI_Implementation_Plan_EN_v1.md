@@ -362,8 +362,14 @@ Register `[project.scripts] busconfig = "busconfig.cli:main"` in T01; implement 
 | T13.1 | `uv run busconfig worker` | Polls durable jobs with leases and bounded concurrency |
 | T13.2 | `uv run uvicorn busconfig.api.app:app --factory --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --ws none` | API/UI reachable on loopback |
 | T15.1 | `uv run python -m evals.runners.run_suite --split test` | Case results, metrics, manifest; nonzero exit if a mandatory gate fails |
-| T16.2 | `uv run busconfig backup --output runtime/backups/demo` | Consistent DB/file backup and verified manifest |
-| T16.2 | `uv run busconfig restore --input runtime/backups/demo --target-env .env.restore.local` | Restores only to a verified empty, isolated target |
+| T16.2 | `busconfig backup --output /transfer/archive` | Consistent DB/file backup and verified manifest in the maintenance service |
+| T16.2 | `busconfig restore --input /transfer/archive --target-env /run/maintenance.json` | Restores only to a verified empty, isolated target |
+
+Use the [installed maintenance commands](contracts.md#maintenance-image-commands)
+within the same pinned image as the API and worker. Its final
+stage has the wheel and PostgreSQL tools. The host coordinates
+the write barrier and mounts the JSON control record. The
+development shell does not supply these release credentials.
 
 The T05 draft lacks several reviewed conditions and cannot serve as a T09
 release. Run the T09 commands in order after rendering the T02 anchors.

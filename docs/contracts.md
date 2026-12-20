@@ -1969,6 +1969,39 @@ and digests independently of the business references. Import
 requires an empty dedicated database and empty volume. Never
 initialize either by deleting existing data.
 
+### Maintenance image commands
+
+Use `busconfig backup --output /transfer/archive` and
+`busconfig restore --input /transfer/archive --target-env
+/run/maintenance.json` only through the isolated maintenance
+service with the model disabled. The JSON directive identifies
+the operation, immutable target installation, purpose, build
+commit, input hash, candidate flag and image. It never contains
+a database URL. Backup uses the fixed read-only control mount
+`/run/maintenance.json`. Restore requires the independent
+64-hex manifest digest, a different installation and purpose
+`recovery`. A backup of an already restored installation
+requires a new destination.
+
+The private `busconfig-backup-v1` directory contains just
+`database.dump`, `files/objects/` and `manifest.json`.
+Keep the kit, build receipt and digest independently. Reuse the
+exact kit since the pin includes the rendered demo inputs.
+The PostgreSQL 16 custom archive excludes identities and grants
+for database administration. Application roles come from the
+fresh, marked installation. The inventory includes the migration
+checksums and schema definition hash, every row digest grouped
+by table, sequences, domain evidence, object lengths by digest
+and archive checksum. The manifest limit is 128 MiB. The CLI
+returns aggregate counts and hashes only. Invalid profiles or
+directives return 2. A failed operation returns 3 and a fixed
+diagnostic. Reject unrecognized
+files, mismatched proofs and populated targets. Reopen and
+recheck the dump immediately before single-transaction import.
+Do not activate a project until all post-import comparisons pass.
+An interrupted attempt can leave private files or a loaded
+database offline. Use a new target for the next attempt.
+
 ## T15 · Offline evaluation
 
 The independent [protocol](evaluation-protocol.md) and frozen inventories

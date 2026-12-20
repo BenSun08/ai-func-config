@@ -1,5 +1,28 @@
 # Implementation decisions
 
+## T16.2 · Bind a full PostgreSQL dump and the object volume
+
+Use one short maintenance window for the dedicated project.
+Stop API admission, finish pending work, stop the worker and
+acquire SHARE locks on every application table. Export the
+transaction snapshot to PostgreSQL 16's `pg_dump`. Hold the
+locks through file and manifest readback. Keep a separate
+inventory of the logical evidence, all table rows, sequence
+state, schema and physical objects. A digest-named object can
+be a valid, unattached result after interruption. Retain its
+bytes without treating it as a published result.
+
+The trust boundary is a backup made by the operator and an
+independently retained digest. A PostgreSQL dump contains
+executable DDL. Do not restore an arbitrary submitted archive,
+even one accompanied by its own checksum. Require the exact
+application and fresh database role from a different, empty
+installation. Restore the bytes first and then load SQL in one
+transaction. The two stores have no shared commit operation.
+Keep a partially recovered installation offline and never
+delete existing data to make room. Verify the full inventories
+before serving requests. Retain the original instance.
+
 ## T16.1 · Separate build and instance identities
 
 Compose adds the project name to the final image labels. Two cold

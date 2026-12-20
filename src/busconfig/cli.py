@@ -128,6 +128,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="busconfig")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="Check local versions, settings and writable data directory")
+    backup = commands.add_parser("backup", help="Capture a stopped release under maintenance")
+    backup.add_argument("--output", type=Path, required=True)
+    restore = commands.add_parser("restore", help="Verify and load a separate empty installation")
+    restore.add_argument("--input", type=Path, required=True)
+    restore.add_argument("--target-env", type=Path, required=True)
     worker = commands.add_parser("worker", help="Process durable order stages and workbook exports")
     mode = worker.add_mutually_exclusive_group()
     mode.add_argument("--once", action="store_true", help="Process at most one stage")
@@ -149,6 +154,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--row-limit", type=int, default=20)
     run.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command in {"backup", "restore"}:
+        from busconfig.operations.recovery import command
+
+        return command(args)
     if args.command == "worker":
         from busconfig.workflow.worker import run_worker
 
