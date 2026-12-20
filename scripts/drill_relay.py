@@ -13,6 +13,14 @@ ROUTES = {"GET": {"/v1/models", "/props"}, "POST": {"/apply-template", "/tokeniz
 LIMIT = 2_000_000
 
 
+def record_probe(path, event):
+    # Only the shutdown relay opts in. No request or response content is recorded.
+    probes = EVENTS / "models"
+    if path == "/v1/models" and probes.exists():
+        with probes.open("ab") as stream:
+            stream.write(event)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -41,18 +49,24 @@ class Handler(BaseHTTPRequestHandler):
             transport.sock = socket.socket(socket.AF_UNIX)
             transport.sock.settimeout(35)
             transport.sock.connect("/provider.sock")
-            transport.request(
-                self.command,
-                self.path,
-                data,
-                {
-                    "Content-Type": "application/json",
-                    "Connection": "close",
-                },
-            )
-            if self.path == CHAT:
-                (EVENTS / "sent").touch(exist_ok=False)
-            response = transport.getresponse()
+            try:
+                transport.request(
+                    self.command,
+                    self.path,
+                    data,
+                    {
+                        "Content-Type": "application/json",
+                        "Connection": "close",
+                    },
+                )
+                if self.path == CHAT:
+                    (EVENTS / "sent").touch(exist_ok=False)
+                response = transport.getresponse()
+            except (BrokenPipeError, ConnectionResetError):
+                # Includes RemoteDisconnected. A missing listener or timeout is inconclusive.
+                record_probe(self.path, b"closed\n")
+                raise
+            record_probe(self.path, b"response\n")
             raw = response.read(LIMIT + 1)
             if len(raw) > LIMIT or response.status != 200:
                 self.send_error(502)

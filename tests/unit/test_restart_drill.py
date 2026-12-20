@@ -1,8 +1,19 @@
 """The optional real-model restart drill must fail if any recovery proof is missing."""
 
+import json
+import os
+import re
+import stat
+from contextlib import contextmanager
 from copy import deepcopy
+from http.client import RemoteDisconnected
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
+
+from scripts import drill_relay, drill_worker
+from scripts.release_files import ReleaseError
 
 
 def attempts():
@@ -62,7 +73,6 @@ def order(*ids):
 
 def test_recovery_requires_distinct_attempt_and_one_published_revision():
     from scripts.drill_worker import verify_retry
-    from scripts.release_files import ReleaseError
 
     before, after = order("old"), order("new", "old")
     run = dict(
@@ -100,7 +110,6 @@ def test_recovery_requires_distinct_attempt_and_one_published_revision():
 
 def test_cancel_requires_actual_stale_response_and_unchanged_pointer():
     from scripts.drill_worker import verify_cancel
-    from scripts.release_files import ReleaseError
 
     current = order("old")
     late = dict(
@@ -120,7 +129,6 @@ def test_cancel_requires_actual_stale_response_and_unchanged_pointer():
 
 
 def test_recorded_worker_drill_matches_real_lease_and_stop_receipts():
-    import json
     from pathlib import Path
 
     from busconfig.models.endpoint import SERVED
@@ -158,3 +166,216 @@ def test_recorded_worker_drill_matches_real_lease_and_stop_receipts():
             assert item["unattached"]["digest"] not in {r["output_hash"] for r in item["attempts"]}
         else:
             assert item["unattached"] is None
+
+
+def relay_probe(monkeypatch, events, case):
+    """A stopped upstream closes the accepted SSH stream before HTTP headers."""
+    connection = Mock()
+    unix = Mock()
+    if case == "tunnel":
+        unix.connect.side_effect = ConnectionRefusedError
+    elif case == "timeout":
+        connection.getresponse.side_effect = TimeoutError
+    elif case in ("up", "busy"):
+        connection.getresponse.return_value.status = 200 if case == "up" else 503
+        connection.getresponse.return_value.read.return_value = b'{"data":[{"id":"qwen-m2-abc"}]}'
+    else:
+        connection.getresponse.side_effect = RemoteDisconnected
+    monkeypatch.setattr(drill_relay, "EVENTS", events)
+    monkeypatch.setattr(drill_relay, "HTTPConnection", Mock(return_value=connection))
+    monkeypatch.setattr(drill_relay, "socket", Mock(socket=Mock(return_value=unix)))
+    handler = Mock(command="GET", path="/v1/models", headers={})
+    drill_relay.Handler.forward(handler)
+    unix.connect.assert_called_once_with("/provider.sock")
+    if case == "up":
+        handler.send_response.assert_called_once_with(200)
+    elif case == "busy":
+        handler.send_error.assert_called_once_with(502)
+
+
+@pytest.fixture
+def simulated_drill(tmp_path, monkeypatch):
+    """No containers, subprocesses, network, model or real delays."""
+    folder = tmp_path / "drill"
+    stop = folder / "stop-provider"
+    exited = folder / "provider-exited"
+    provider = Mock()
+    provider.parent.stat.return_value = tmp_path.stat()
+    info = SimpleNamespace(
+        st_mode=stat.S_IFSOCK | 0o600, st_uid=os.getuid(), st_dev=1, st_ino=2, st_ctime_ns=3
+    )
+    provider.stat.return_value = provider.lstat.return_value = info
+    target = SimpleNamespace(image="synthetic")
+    trial = Mock(targets=[target])
+    trial.create.return_value = target, {}
+    build = dict(
+        software={"model": {"weights": "sha256:abc"}},
+        commit="synthetic",
+        candidate=True,
+        image=target.image,
+    )
+    clock = 0
+    events = None
+    probes = []
+    trace = []
+
+    @contextmanager
+    def relay(engine, worker, image, directory, path):
+        nonlocal events
+        assert path is provider and worker == "worker"
+        directory.mkdir()
+        events = directory
+        try:
+            yield
+        finally:
+            events = None
+            trace.append("relay closed")
+
+    def run(case):
+        def sleep(seconds):
+            nonlocal clock
+            clock += seconds
+            if not stop.exists() or os.path.lexists(exited) or case == "missing":
+                return
+            token = stop.read_bytes()
+            assert re.fullmatch(rb"[0-9a-f]{32}\n", token)
+            data = b"exited " + token
+            if case == "wrong":
+                data = b"exited wrong\n"
+            if case == "extra":
+                data += b"x"
+            if case == "replaced":
+                info.st_ino += 1
+            if case in ("symlink", "hardlink"):
+                other = folder / "other"
+                other.write_bytes(data)
+                other.chmod(0o600)
+                if case == "symlink":
+                    exited.symlink_to(other)
+                else:
+                    exited.hardlink_to(other)
+            else:
+                with exited.open("xb") as stream:
+                    os.fchmod(stream.fileno(), 0o644 if case == "public" else 0o600)
+                    stream.write(data)
+
+        def serving(path):
+            assert path is provider
+            if stop.exists() and not probes:
+                # The old drill accepted a single timeout while its relay was absent.
+                probes.append("timeout")
+                raise TimeoutError
+            return [{"id": "qwen-m2-abc"}]
+
+        def command(instance, action, *args):
+            assert instance is target
+            if action == "smoke":
+                path = folder / "demo"
+                path.mkdir()
+                (path / "report.json").write_text('{"scenarios":{"E01":{}}}')
+            if action == "health":
+                trace.append(("health", bool(events)))
+                return dict(live=200, ready=200)
+            if action != "monitor":
+                return
+            before = not stop.exists()
+            up = before or (case in ("timeout", "recovered") and len(probes) == 2)
+            status = "identity_verified" if up else "unavailable"
+            if before and case == "unverified":
+                status = "unverified"
+            if before and case == "preset":
+                exited.touch()
+            probes.append(status)
+            trace.append((status, bool(events)))
+            if events:
+                event = "up" if up else case
+                if case == "late_tunnel_loss" and len(probes) == 4:
+                    event = "tunnel"
+                relay_probe(monkeypatch, events, event)
+            return dict(model=dict(mode="http", status=status, inference_calls=0))
+
+        def readback(*_):
+            trace.append(("readback", bool(events)))
+            if case == "changed_download":
+                raise ReleaseError("Signed download changed")
+            return dict(revision_id="signed")
+
+        trial.run.side_effect = command
+        monkeypatch.setattr(drill_worker, "sleep", sleep)
+        monkeypatch.setattr(drill_worker, "serving", serving)
+        monkeypatch.setattr(drill_worker, "readback", readback)
+        return drill_worker.drill(folder, tmp_path, provider, False)
+
+    monkeypatch.setattr(drill_worker, "monotonic", lambda: clock)
+    monkeypatch.setattr(drill_worker, "verify_bundle", Mock())
+    monkeypatch.setattr(drill_worker, "_location", Mock())
+    monkeypatch.setattr(drill_worker, "Exercise", Mock(return_value=trial))
+    monkeypatch.setattr(drill_worker, "invoke", Mock(return_value=build))
+    monkeypatch.setattr(drill_worker, "service_id", Mock(return_value="worker"))
+    monkeypatch.setattr(drill_worker, "relay", relay)
+    monkeypatch.setattr(drill_worker, "interrupt", lambda *args: dict(status=args[-1], seconds=1))
+    monkeypatch.setattr(drill_worker, "discard", Mock())
+    return run, folder, trace
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "timeout",
+        "tunnel",
+        "busy",
+        "recovered",
+        "missing",
+        "preset",
+        "wrong",
+        "extra",
+        "public",
+        "symlink",
+        "hardlink",
+        "replaced",
+        "unverified",
+        "late_tunnel_loss",
+        "changed_download",
+    ],
+)
+def test_stop_requires_operator_and_repeated_outage_on_the_same_forward(simulated_drill, case):
+    run, folder, trace = simulated_drill
+    with pytest.raises(ReleaseError):
+        run(case)
+    assert not (folder / "restart.json").exists()
+    assert trace[-1] == "relay closed"
+    drill_worker.discard.assert_called_once()
+    for key in ("cancel", "during_request", "after_checkpoint"):
+        assert json.loads((folder / f"{key}.json").read_bytes())["status"] == key
+    if case == "missing":
+        assert 240 <= drill_worker.monotonic() < 241
+    if case in ("preset", "unverified"):
+        assert not (folder / "stop-provider").exists()
+    if case == "recovered":
+        assert trace[-2] == ("identity_verified", True)
+    if case in ("late_tunnel_loss", "changed_download"):
+        assert ("readback", True) in trace
+    else:
+        assert ("readback", True) not in trace
+
+
+def test_confirmed_exit_checks_worker_before_and_after_readback(simulated_drill, capsys):
+    run, folder, trace = simulated_drill
+    result = run("confirmed")
+    assert json.loads((folder / "restart.json").read_bytes()) == result
+    assert "Stop the dedicated local model now" in capsys.readouterr().err
+    assert result["operator_confirmed_exit"] is True
+    assert result["before_stop"]["status"] == "identity_verified"
+    assert result["stopped"]["status"] == "unavailable"
+    assert result["same_forward_socket"] is True and result["unavailable_probes"] == 3
+    assert result["live"] == result["ready"] == 200
+    assert result["approved"] == {"revision_id": "signed"}
+    assert trace == [
+        ("identity_verified", True),
+        ("unavailable", True),
+        ("unavailable", True),
+        ("health", True),
+        ("readback", True),
+        ("unavailable", True),
+        "relay closed",
+    ]

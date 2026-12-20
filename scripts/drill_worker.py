@@ -13,6 +13,7 @@ from contextlib import closing, contextmanager
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from time import monotonic, sleep
+from uuid import uuid4
 
 from scripts.rehearsal import Exercise, discard, invoke, readback
 from scripts.release_engine import BASE_ARGS, ENV
@@ -302,18 +303,99 @@ def serving(socket_path):
         return json.loads(response.read(100000))["data"]
 
 
+def _forward_identity(provider):
+    _location(provider)
+    info = provider.lstat()
+    require(
+        stat.S_ISSOCK(info.st_mode)
+        and stat.S_IMODE(provider.parent.stat().st_mode) == 0o700
+        and info.st_uid == provider.parent.stat().st_uid == os.getuid()
+        and not stat.S_IMODE(info.st_mode) & 0o077,
+        "Use a private provider socket",
+    )
+    return info.st_dev, info.st_ino, info.st_ctime_ns
+
+
+def _wait_for_exit(folder):
+    # Only the operator can observe the workstation process from outside the VM.
+    confirmation = folder / "provider-exited"
+    require(not os.path.lexists(confirmation), "Unexpected early exit confirmation")
+    token = (uuid4().hex + "\n").encode("ascii")
+    expected = b"exited " + token
+    with (folder / "stop-provider").open("xb") as stream:
+        stream.write(token)
+    print("Stop the dedicated local model now", file=sys.stderr, flush=True)
+
+    def confirmed():
+        try:
+            fd = os.open(confirmation, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except FileNotFoundError:
+            return False
+        except OSError:
+            raise ReleaseError("Cannot open private exit confirmation") from None
+        try:
+            info = os.fstat(fd)
+            require(
+                stat.S_ISREG(info.st_mode)
+                and stat.S_IMODE(info.st_mode) == 0o600
+                and info.st_uid == os.getuid()
+                and info.st_nlink == 1,
+                "Expected a private exit confirmation",
+            )
+            value = os.read(fd, len(expected) + 1)
+        finally:
+            os.close(fd)
+        # Exclusive creation may be visible just before the operator's write.
+        require(expected.startswith(value), "Wrong exit confirmation")
+        return value == expected
+
+    until(confirmed, 240, "No operator confirmation of provider exit")
+
+
+def _outage(trial, target, folder, provider, identity, report):
+    worker = service_id(trial.engine, target, "worker")
+    events = folder / "outage"
+    with relay(trial.engine, worker, target.image, events, provider):
+        probes = events / "models"
+        probes.touch(exist_ok=False)
+
+        def observe(count):
+            model = trial.run(target, "monitor")["model"]
+            status = "unavailable" if count else "identity_verified"
+            require(
+                model == dict(mode="http", status=status, inference_calls=0)
+                and _forward_identity(provider) == identity
+                and probes.read_bytes() == b"response\n" + b"closed\n" * count,
+                "Cannot verify model status through the same provider forward",
+            )
+            return model
+
+        before = observe(0)
+        _wait_for_exit(folder)
+        observe(1)
+        sleep(2)
+        observe(2)
+        status = trial.run(target, "health")
+        approved = readback(target, report)
+        sleep(2)
+        stopped = observe(3)
+    return dict(
+        operator_confirmed_exit=True,
+        before_stop=before,
+        stopped=stopped,
+        same_forward_socket=True,
+        unavailable_probes=3,
+        approved=approved,
+        live=status["live"],
+        ready=status["ready"],
+    )
+
+
 def drill(folder, wheels, provider, sudo):
     start = monotonic()
     verify_bundle()
     _location(folder)
-    _location(provider)
-    require(
-        provider.is_socket()
-        and stat.S_IMODE(provider.parent.stat().st_mode) == 0o700
-        and provider.stat().st_uid == provider.parent.stat().st_uid == os.getuid()
-        and not stat.S_IMODE(provider.stat().st_mode) & 0o077,
-        "Use a private provider socket",
-    )
+    identity = _forward_identity(provider)
     folder.mkdir(mode=0o700)
     trial = Exercise(folder, sudo)
     build = invoke(sudo, "build", "--wheelhouse", wheels, "--output", trial.build)
@@ -336,22 +418,6 @@ def drill(folder, wheels, provider, sudo):
             print(
                 "Verified", case, result["status"], result["seconds"], file=sys.stderr, flush=True
             )
-        require(any(row["id"] == name for row in serving(provider)), "Model stopped too early")
-        (folder / "stop-provider").touch(exist_ok=False)
-        print("Stop the dedicated local model now", file=sys.stderr, flush=True)
-        end = monotonic() + 240
-        while monotonic() < end:
-            try:
-                serving(provider)
-            except (OSError, HTTPException):
-                break
-            sleep(2)
-        else:
-            raise ReleaseError("Provider was still running")
-        observation = trial.run(target, "monitor")
-        require(observation["model"]["status"] == "unavailable", "Unexpected inference service")
-        status = trial.run(target, "health")
-        approved = readback(target, report)
         output = dict(
             schema="busconfig-restart-v1",
             commit=build["commit"],
@@ -359,10 +425,7 @@ def drill(folder, wheels, provider, sudo):
             image=build["image"],
             provider=name,
             cases=results,
-            stopped=observation["model"],
-            approved=approved,
-            live=status["live"],
-            ready=status["ready"],
+            **_outage(trial, target, folder, provider, identity, report),
         )
     finally:
         for t in trial.targets:

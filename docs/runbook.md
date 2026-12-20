@@ -433,15 +433,43 @@ from the verified kit with the step 2 variables. Keep the model
 alive through cancellation, interruption during a real request
 and interruption after a checkpoint write. Stop only the dedicated
 model when the command prints `Stop the dedicated local model now`.
-Allow up to 240 seconds for that manual step. Stop the tunnel
-after the checks finish.
+Leave the forward and the VM running. You have 240 seconds
+from the prompt to stop the model and confirm its exit.
 
 ```bash
 python3 -B -m scripts.drill_worker "${access[@]}" --wheelhouse "$WHEELHOUSE" \
   --provider "$PROVIDER" --output "$work/interruption" > "$work/interruption-result.json"
 ```
 
-Inspect `interruption/restart.json`. A late reply after cancellation
+In the workstation terminal that launched the dedicated server,
+stop that process and wait until it exits. Verify the forward is
+still running. In a second VM terminal restore the same `work`
+path. Only after observing the process exit, acknowledge this
+specific prompt using the one-time marker.
+
+```bash
+python3 -B - "$work/interruption" <<'PY'
+import os
+import sys
+from pathlib import Path
+
+os.umask(0o077)
+folder = Path(sys.argv[1])
+marker = (folder / "stop-provider").read_bytes()
+with (folder / "provider-exited").open("xb") as out:
+    out.write(b"exited " + marker)
+PY
+```
+
+Wait for the exercise to finish before closing the forward. Check
+`operator_confirmed_exit`, `before_stop.status` (`identity_verified`),
+`same_forward_socket`, `unavailable_probes` (3) and `stopped.status`
+(`unavailable`) in `interruption/restart.json`. A connection timeout
+or broken local listener is inconclusive. The VM can observe the
+forward and responses. Only the operator on the workstation can
+confirm that the dedicated server actually exited.
+
+A late reply after cancellation
 must leave the working revision unchanged. Each recovered stage
 retains the input hash and uses a new attempt. Check the expired
 attempt, the new revision count, the unreferenced object and the

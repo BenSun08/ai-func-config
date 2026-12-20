@@ -1958,6 +1958,21 @@ keep the input hash and take a new attempt identity. A late
 reply after cancellation increments the stale counter. The
 prior working pointer and revision list must remain unchanged.
 
+For the outage check, keep a new worker relay attached. The
+monitor must first verify the pinned model name through that
+relay. At the prompt the operator has 240 seconds to stop the
+dedicated process, verify exit on the workstation and use the
+[one-time confirmation](runbook.md#optional-real-worker-interruption).
+Use the operator's own new, single-link, 0600 regular file.
+Three spaced probes must each connect to the same private forward
+and observe closure before receiving HTTP headers. Require a
+healthy application, the approved revision and the same workbook
+between the second and third probes. A timeout, a missing or changed
+socket, any HTTP response after confirmation, or an invalid marker
+withholds the successful receipt. The VM reports the operator
+attestation separately from its transport observations. It cannot
+determine why the far end closed.
+
 ### Recovery inventory
 
 `busconfig.operations.inventory.inventory(db, root)` reads the
