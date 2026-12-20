@@ -32,6 +32,44 @@ each evidence commit. Local integration is distinct from remote CI or release.
 
 ## Current execution
 
+### T16.2 · Recheck semantic evidence under maintenance
+
+2026-12-20 UTC. T16.1 through `3177be6bb2a395fdaa9c0e71b127d65805f56dbc`.
+A separate worktree at `4e22bd6` implemented the three inventory
+modules and their integration tests. The first focused run failed
+with the missing module. Two further failing cases exposed gaps
+in the draft checks for a resumed clarification and an advisory
+on a cancelled run. Rechecked both after binding the response to
+the question and the advisory to its original stage. Final isolated
+worker checks passed 14 integration and 111 contract and export
+tests. I read the entire patch against the repository, replay and
+workbook code. Copied those four files by checked digest to
+`codex/t16-release-readiness`. Repeated the tests there on
+disposable PostgreSQL schemas with the production model disabled.
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_release_inventory.py --junitxml=$work/zinv-focus.xml || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_export_worker.py \
+  tests/integration/test_review_approval.py \
+  tests/integration/test_workflow_api.py \
+  tests/integration/test_resume_clarification.py --junitxml=$work/zinv-reg.xml || exit $?
+git diff --check
+```
+
+14 inventory checks passed in 75.87 s. The four
+regression modules passed 55 tests in 278.54 s.
+Ruff check and format check passed on the four files. The
+comparison covers past and current decisions, approval and report
+bindings, imported originals, structured baselines, interrupted
+runs, all successful stage outputs and reopened exports. The
+reader does not freeze the database or invent references for
+unattached files. Next in T16.2, establish the storage boundary,
+then capture and restore real archives before enabling a new
+installation. Independent review of the complete feature remains
+pending.
+
 ### T16.1 · Real dispatch, interrupted publication and cancellation
 
 2026-12-20 UTC. Starting at `5ed4c80300b2f258ddda937a0ce0c83d9fb38aa7`.

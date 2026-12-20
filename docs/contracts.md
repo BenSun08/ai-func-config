@@ -1928,6 +1928,24 @@ keep the input hash and take a new attempt identity. A late
 reply after cancellation increments the stale counter. The
 prior working pointer and revision list must remain unchanged.
 
+### Recovery inventory
+
+`busconfig.operations.inventory.inventory(db, root)` reads the
+existing object store under a caller-held maintenance window.
+It returns private JSON for every order and input generation,
+compiled release and knowledge import, revision, approval, run
+and export. It compares both identity projections, replays the
+events against the stored pointers and checks the bindings of
+successful checkpoints even on failed or cancelled workflows.
+Workbook verification uses the stored manifest for the original
+scope. A later approval does not replace an earlier signature.
+The sorted `referenced_objects` list includes only objects traced
+to the stored inputs and outputs. A compiled snapshot installed
+without native intake has no native intake receipt. Never infer
+one from a matching blob. Failure raises `INVENTORY_MISMATCH`
+without the offending data. Include the physical file directory
+and all database rows separately.
+
 ## T15 · Offline evaluation
 
 The independent [protocol](evaluation-protocol.md) and frozen inventories
