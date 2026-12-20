@@ -20,7 +20,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
-| M4 | VB-01 · T09/T12–14 after the first T15 attempt | VERIFIED | ca34ae0 approved for integration. Verify the resulting main before returning to T15. |
+| M4 | VB-01 · T09/T12–14 after the first T15 attempt | MERGED_LOCAL | 802ce45 approved. 46 checks and artifact replay on main. Use this application for the new registration. |
 | M2 | T10 semantic assistance after M1 | MERGED_LOCAL | ee40219, two approvals, three real measurements, 232 checks and artifact replay on main. |
 | M3 | T11 persistence after T09 | MERGED_LOCAL | 245046b, R01–04 and C01–06 closed. 78 checks and migration replay on main. |
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
@@ -299,6 +299,38 @@ All three readability findings are verified. The compatibility
 observation concerns only an intermediate feature checkout.
 The cumulative change is ready for local integration. Recheck
 the resulting main before updating T15.
+
+### VB-01 · Verify the integrated application
+
+Local main advanced from `cf0b87a30fda4dc7c8ef106461e6113fe0ae042d`
+to `802ce45b6fc5907dac765328416f3c56d519ee2b`. I checked the
+reviewed branch, ancestry, cumulative diff and both clean working
+trees before the fast-forward. PostgreSQL and Chromium ran locally.
+
+```sh
+git merge --ff-only --no-edit --no-stat 802ce45b6fc5907dac765328416f3c56d519ee2b
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_worker_versions.py \
+  tests/integration/test_allocation_clarification.py \
+  tests/browser/test_allocation_clarification_ui.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_ui_values.py \
+  tests/integration/test_export_versions.py --junitxml=$work/vb-main.xml || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+```
+
+All 46 tests passed with zero skipped (13 unit, 30 integration,
+3 browser). Pytest reported 247.41 s. The native draft, paired
+cases, signed scores and all three offline model archives
+reproduced. Ruff reported no findings and 314 formatted files.
+The working tree remained clean at the verified commit.
+
+Bring this exact application into T15. Check the previously
+recorded observations and the new joint questions. Independently
+review the combination before preregistration.
 
 ### M4 prerequisites · Earlier gate audit
 
