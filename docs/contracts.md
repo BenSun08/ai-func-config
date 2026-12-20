@@ -1946,6 +1946,29 @@ one from a matching blob. Failure raises `INVENTORY_MISMATCH`
 without the offending data. Include the physical file directory
 and all database rows separately.
 
+### Locked storage boundary
+
+Stop admission and drain workflows and exports before taking the
+table locks. `locked_snapshot` requires the installed migration
+chain, all 21 tables and two sequences. It refuses pending work
+or any unfinished workflow attempt. The stored validation queue
+is part of the snapshot. It does not hold worker leases.
+The maintenance client exports the transaction snapshot and
+holds SHARE locks through readback. Every table has a row count
+and SHA-256 of the sorted fixed-width row digests. These are
+storage comparisons on this PostgreSQL version. They confer no
+domain authority. Compare both last value and initial-call state
+for each sequence. Sequences require an idle database even when
+tables are locked.
+
+The volume must contain only `objects/`. Each name is the raw
+SHA-256 of one regular single-link file up to the existing object
+limit. Reject surprises, including unfinished writes and links.
+Copy every object, reopen the new copy, and compare byte counts
+and digests independently of the business references. Import
+requires an empty dedicated database and empty volume. Never
+initialize either by deleting existing data.
+
 ## T15 · Offline evaluation
 
 The independent [protocol](evaluation-protocol.md) and frozen inventories

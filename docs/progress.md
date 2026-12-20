@@ -32,6 +32,45 @@ each evidence commit. Local integration is distinct from remote CI or release.
 
 ## Current execution
 
+### T16.2 · Stop writers and verify every row and object
+
+2026-12-20 UTC. Semantic inventory through `2a255bb2d5ff04eca2317b03e3095dbe04830840`.
+The write barrier test failed first because the boundary module
+was absent. After implementation the first 24 cases passed in
+12.46 s. Added a real export job and held its lease until expiry.
+Confirmed a queued, leased or expired job prevents capture until
+the next worker completes it. Execute in the marked disposable
+test database with a private output directory.
+
+```sh
+uv run --offline --frozen pytest -q --tb=short -x tests/integration/test_recovery_boundary.py \
+  tests/unit/test_archive_files.py --junitxml=$work/zcap-red.xml
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_recovery_boundary.py \
+  tests/unit/test_archive_files.py --junitxml=$work/zcap-1.xml
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_recovery_boundary.py \
+  tests/unit/test_archive_files.py --junitxml=$work/zcap-2.xml || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_repository.py \
+  tests/integration/test_revision_repository.py \
+  tests/integration/test_workflow_consistency.py \
+  tests/integration/test_release_monitor.py --junitxml=$work/zcap-reg.xml || exit $?
+git diff --check
+```
+
+25 focused tests passed in 23.64 s. The four
+regression modules passed 67 tests in 170.04 s.
+Ruff check and format check passed on the four scoped files.
+A second connection read the exported snapshot while a
+conflicting writer failed to take a lock. After release the same
+write lock succeeded. A change to a row with no change to the
+row count and a sequence advance without an insert were detected
+independently. File checks preserved unattached content and
+refused partially written or redirected trees. Remaining T16.2
+work includes the PostgreSQL utilities, operator commands, paired
+restore exercise, refusal tests and measurement.
+
 ### T16.2 · Recheck semantic evidence under maintenance
 
 2026-12-20 UTC. T16.1 through `3177be6bb2a395fdaa9c0e71b127d65805f56dbc`.
