@@ -589,6 +589,10 @@ result, a slash, a cached zero, a cached false and a cached
 caption. Verify both parser versions and first-signature
 revalidation. Compare the retained draft with the corrected
 reading, and replay a signed v23 control.
+For W65 put a cached string in a range follower in each of
+the scope, header and data rows. Use both an array and a data
+table. Check both readers, an unrelated literal, the original
+raw text and the retained structure and value reports.
 
 Check the fixed-pool prerequisite separately (EG-01 Q01, T09/T15).
 Replay a pending negative opposed by a required participant under

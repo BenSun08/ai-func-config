@@ -15,7 +15,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W64 addressed both joint findings. Resolve the structural follower at W65. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W64 confirmed. Review W65 and the combined repair. |
 | M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R11–13 confirmed. Review R14–16, then the combined repair. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
@@ -8260,6 +8260,93 @@ in 53.10 s, including the two PostgreSQL cases. All 29 files,
 artifact checks, Ruff, formatting and diff checks passed.
 Next independently repeat this repair and resolve the W65
 structural reader issue before the joint acceptance review.
+
+### EG-06 W65 · Preserve formula ownership in structural reports
+
+2026-12-20. I reproduced [EG06-FC-01](reviews/findings.md#eg-06--structural-formula-ownership-at-e3d2c17)
+in an isolated archive of e3d2c17. A cached Signed by in D3
+was enough to admit D4, despite C3 owning C3:D3. The report
+was incomplete. It carried no assertions. The same error
+affected a scope cell and a data cell.
+
+```sh
+set -eo pipefail
+cd $work/eg06-structural-owners
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import busconfig; assert Path(busconfig.__file__).resolve().is_relative_to(Path.cwd())'
+
+"$p" -B -m ruff format --no-cache tests/integration/test_formula_boundaries.py
+"$p" -BPu scratch/first.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_formula_boundaries.py -k range_followers
+```
+
+Before the repair six v1 cases failed and six v2 controls
+passed in 5.81 s. I kept the ownership map for both versions.
+The structural reader omits cache details and marks the
+dependent data unresolved. V2 keeps the metadata for review.
+
+```sh
+"$p" -B -m ruff check --no-cache src/busconfig/ingest/xlsx_parser.py \
+  tests/integration/test_formula_boundaries.py
+"$p" -B -m ruff format --check --no-cache src/busconfig/ingest/xlsx_parser.py \
+  tests/integration/test_formula_boundaries.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_formula_boundaries.py -k range_followers
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_xlsx_parser.py::test_pinned_structure_version_replays_its_original_report tests/integration/test_xlsx_parser.py::test_value_report_replay_retains_original_values_and_adds_control_header
+"$p" -BPu scratch/first.py
+```
+
+All 12 variants passed in 4.85 s. Four original report checks
+passed in 1.18 s. My original reproduction retained the
+signer text and returned UNRESOLVED in every variant.
+
+```sh
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_formula_boundaries.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_link_groups.py \
+  tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_xlsx_parts.py \
+  tests/integration/test_native_strings.py \
+  tests/integration/test_native_profiles.py || exit $?
+"$p" -B -m scripts.check_artifacts || exit $?
+printf 'Complete structural branch probe.\n'
+mkdir local
+for f in test_adjacent.py old.py;do cp $work/reviews/eg06_formula_check/local/"$f" local/;done
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short local/test_adjacent.py -s
+```
+
+The parser and layout regression passed 476 in 126.24 s.
+The archive check reproduced the draft, paired cases, signed
+scores, summary and three local model captures. The prior
+reviewer's probes passed 38 in 31.45 s on a temporary schema,
+including the earlier six failures and two HTTP controls.
+In the linked repair tree at 2e9d68e with both files compared
+byte for byte and the test database set only in the process, I ran
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_formula_boundaries.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_link_groups.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_visibility_upgrade.py \
+  tests/integration/test_native_order_policy.py::test_run_version_separates_order_marker_policy_from_legacy_value_identity tests/integration/test_native_profiles_http.py \
+  tests/browser/test_workbook_policy_ui.py::test_old_knowledge_shows_review_and_recovery tests/acceptance/test_workbook_examples.py || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'W65 integrated source checks complete'
+```
+
+The focused checks passed 236 in 67.69 s. The 24 integration,
+upgrade, workbook and browser checks passed in 223.83 s.
+Ruff, format, diff and artifact checks passed. Next recheck
+W65 independently, address the M0 reviewer’s decimal and
+quoted field examples and verify the combined repair. No
+registration, validation or held-out acquisition in this step.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

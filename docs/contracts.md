@@ -208,6 +208,11 @@ content. Only literal content can establish continuity.
 For formula outputs, a cached scope or header can warn of a
 second table. No expression or unverified result can overrule
 that boundary or authorize a field. Keep the cache as evidence.
+Respect every position covered by an array or data table.
+A cached follower that looks like a literal can never supply
+a scope, a field name or current evidence. Structural reports
+retain the original text and mark the affected data unresolved.
+Only the value reader adds cache metadata and value assertions.
 Use this rule in structural extraction, value extraction and
 the strict original check. When detecting a later scope or header, compare its
 entire text without whitespace or case distinctions. A manual

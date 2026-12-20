@@ -664,8 +664,9 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, own
     if len(data_rows) * len(columns) > limits.max_worksheet_cells:
         raise ArchiveGuardError("XLSX_WORKSHEET_LIMIT", limits, sheet.title)
     emit_values = source.parser_version == PARSER_VERSION
-    if not emit_values:
-        caches = {}
+    # Structural reports omit cache metadata and value assertions.
+    # Both readers must withhold every owned cell, including followers.
+    reported_caches = caches if emit_values else {}
     trailing_blocks = []
     for row in unresolved_rows:
         for column in sorted(rows[row]):
@@ -675,9 +676,9 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, own
                 metadata["formula_attributes"] = dict(cell.value)
             if cell.hyperlink:
                 metadata["hyperlink"] = cell.hyperlink.target or cell.hyperlink.location
-            metadata.update(caches.get(cell.coordinate, {}))
+            metadata.update(reported_caches.get(cell.coordinate, {}))
             block = _data_block(cell, source, metadata, True)
-            if cell.coordinate in caches:
+            if cell.coordinate in reported_caches:
                 extracted.formula_review(block)
             trailing_blocks.append(block)
     # These profiles declare no grouped data rows or merged field labels.
@@ -751,20 +752,19 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, own
             review = {"f": "formula requires value review", "e": "spreadsheet error"}.get(
                 cell.data_type
             )
-            is_formula = cell.coordinate in caches
-            if is_formula:
-                metadata.update(caches[cell.coordinate])
+            if cell.coordinate in caches:
+                metadata.update(reported_caches.get(cell.coordinate, {}))
                 review = "formula requires value review"
             elif emit_values and not _native_scalar(cell.value):
                 review = "native value requires type review"
             if _requires_format_review(cell, markers):
                 review = markers.marked.get((row, col), "effective text requires formatting review")
                 metadata["format_review"] = review
-            if review and not is_formula:
+            if review and cell.coordinate not in reported_caches:
                 extracted.unsupported_region(f"{sheet.title}!{cell.coordinate}", review)
             block = _data_block(cell, source, metadata, unresolved or bool(review))
             extracted.blocks.append(block)
-            if is_formula:
+            if cell.coordinate in reported_caches:
                 extracted.formula_review(block)
             if emit_values and not unresolved:
                 observations[(context["statement_scope"], context["header"])] = (block, cell.value)

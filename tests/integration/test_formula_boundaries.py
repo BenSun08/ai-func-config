@@ -89,6 +89,62 @@ def test_unsupported_table_cannot_gain_a_current_claim_from_a_formula(tmp_path, 
     assert Path(doc.original_path).read_bytes() == raw
 
 
+@pytest.mark.parametrize("version", ["xlsx-structure-v1", "xlsx-values-v2"])
+@pytest.mark.parametrize("method", ["array", "dataTable"])
+@pytest.mark.parametrize("region", ["scope", "header", "data"])
+def test_range_followers_never_supply_current_fields(tmp_path, version, method, region):
+    doc = scoped_trial(tmp_path)[0]
+    path = Path(doc.original_path)
+    with _edit(path, path) as (sheet, _):
+        if region == "scope":
+            sheet.remove(sheet.find(NS + "mergeCells"))
+            row = sheet.find(NS + "sheetData").find(NS + 'row[@r="2"]')
+            for address in ("B2", "C2", "D2"):
+                etree.SubElement(row, NS + "c", r=address)
+                _write_cell(sheet, address, "CURRENT_ORDER", kind="str")
+            source, ref, cached = "A2", "A2:D2", "CURRENT_ORDER"
+            expression = '{"CURRENT_ORDER","CURRENT_ORDER","CURRENT_ORDER","CURRENT_ORDER"}'
+        elif region == "header":
+            source, ref, cached = "C3", "C3:D3", "Socket"
+            expression = '{"Socket","Signed by"}'
+            _write_cell(sheet, "D3", "Signed by", kind="str")
+        else:
+            source, ref, cached = "C4", "C4:D4", "/"
+            expression = '{"/","prior desk"}'
+            _write_cell(sheet, "D4", "prior desk", kind="str")
+        _write_cell(
+            sheet,
+            source,
+            cached,
+            kind="str",
+            t=method,
+            ref=ref,
+            expression=expression if method == "array" else None,
+        )
+    result = _preview(_repin(doc).model_copy(update={"parser_version": version}))
+    assert not result.completeness.complete
+    assert ("trim!D" in result.completeness.mapped_columns) == (region == "data")
+    blocks = {b.locator.cells[0]: b for b in result.source_blocks}
+    signer = blocks["D4"]
+    assert signer.raw_text == ("prior desk" if region == "data" else "trim desk")
+    assert signer.effective_status == "UNRESOLVED"
+    assert "trim!D4" not in result.completeness.supported_regions
+    claims = assertions_by_cell(result)
+    if version == "xlsx-structure-v1":
+        assert not claims
+        assert all(i.code == "PARSE_INCOMPLETE" for i in result.issues)
+        for block in result.source_blocks:
+            assert {"cached_value", "cached_data_type", "formula_cell"}.isdisjoint(block.formatting)
+    elif region == "data":
+        assert claims["D4"].value_state == ValueState.MISSING
+        assert signer.formatting["cached_value"] == "prior desk"
+        assert signer.formatting["formula_cell"] == "C4"
+    else:
+        assert "D4" not in claims
+    if region != "scope":
+        assert blocks["A4"].effective_status == "CURRENT"
+
+
 def test_draft_keeps_only_the_original_unresolved_signer(site, release, tmp_path):
     docs = _history(tmp_path)
     repo = site.runner.repo

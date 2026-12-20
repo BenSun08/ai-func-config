@@ -5,6 +5,41 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## EG-06 · Structural formula ownership at e3d2c17
+
+**CHANGES_REQUESTED** by independent `eg06_formula_check`
+on 0a0fc04..e3d2c17. **EG06-JW-01 and JW-02 are
+FIXED_AND_VERIFIED**. The downloaded draft had 454 evidence
+rows. D11 survived only as unresolved text and context at
+[0, 17). Empty, invalid and whitespace Boolean payloads got
+422 before a generation was created. An absent value remained
+missing and an explicit false in B4 survived signature.
+
+The reviewer ran the prior reproductions, formula boundaries,
+policy version and earlier report controls (24 passed in
+49.76 s) and 29 native checks. Ruff, format and diff passed.
+In a separate local PostgreSQL database, `python -PBu
+upgrade/run24.py "$PWD/upgrade/check"` reproduced v23 to v24.
+The first signature returned WORKBOOK_POLICY_CHANGED. Reusing
+the original bytes gave IDENTITY_CONFLICT. Corrected inputs
+signed in generation two. Earlier evidence, draft, receipt
+and v5 export remained intact.
+
+**EG06-FC-01 (W65, P2)**. At `ingest/xlsx_parser.py:666–668`
+the structure reader cleared the ownership map. Header mapping
+at 506 and 697–705 then trusted an apparent literal. An array
+in C3:D3 with D3 cached as Signed by made trim!D4 CURRENT.
+Scope followers and data followers at 754–768 also reproduced.
+`pytest -p no:cacheprovider -q local/test_adjacent.py -s`
+passed 32 and failed six on e3d2c17. All six failures reproduced
+on 0a0fc04. This affected structure and provenance. The report
+remained incomplete with no assertions. The v2 and two HTTP
+controls passed. Preserve range ownership in both readers and
+test each region without adding cache metadata to v1.
+See the [repair evidence](../progress.md#eg-06-w65--preserve-formula-ownership-in-structural-reports).
+The review excluded browser, performance, full regression,
+model execution and split evaluation.
+
 ## M0 · Intervals and spaced paths at 0a0fc04
 
 **CHANGES_REQUESTED** by `m0_enclosed_check` for

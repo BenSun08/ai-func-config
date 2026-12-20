@@ -298,6 +298,10 @@ continuity or contradict a later caption. A cached scope or field
 name can warn of another table. Use this information only to
 stop extraction. Preserve literal false and zero as content,
 and retain the original types of both cached values for review.
+Apply formula ownership throughout each declared range, even
+where a result cell has no expression of its own. Both parsers
+must withhold scope, field and data authority at those positions.
+The structure report still omits cached value metadata and claims.
 Map a scope and field only on exact text.
 
 ### 6.2 Pin-definition source

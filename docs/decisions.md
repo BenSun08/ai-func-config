@@ -1,5 +1,20 @@
 # Implementation decisions
 
+## Earlier gate audit · Structural range ownership — 2026-12-20
+
+EG-06 W65. Separate the map of owned cells from the details
+each report exposes. Keep all owners for scope, header and data
+checks. Withhold cache metadata from xlsx-structure-v1 and
+keep its existing PARSE_INCOMPLETE issue convention. Affected
+data remains visible for review. Retain unaffected cells.
+
+Keep xlsx-package-v24. The change corrects only the legacy
+structure preview within this pending repair. HTTP ingestion
+pins xlsx-values-v2, as do current-reader checks and the
+workflow fingerprint (orders/native.py and workflow/jobs.py).
+The value reader uses the same ownership and metadata as W64.
+No published record, policy pin or stored report is rewritten.
+
 ## Earlier gate audit · Quoted member boundaries — 2026-12-20
 
 M0-02R14–16. Locate complete quoted members first. For
