@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | RK07 approved. Review W63 before joint review. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R7–8 confirmed. Review R9–10 before joint review. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W63 approved. Resolve joint EG06-JW-01/02 at W64 next. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R9–10 confirmed. Review R11–13, then the combined repair. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -7888,6 +7888,108 @@ and diff checks passed.
 Next, confirm both repairs independently and check the combined
 branch against the M3 baseline. Keep the experiment unregistered
 until its own review.
+
+### M0-02R11–13 · Check enclosed assignments
+
+2026-12-16 tests, reconciled on 2026-12-20. I used a private
+archive of cd41456 and the [independent review cases](reviews/findings.md#m0--enclosed-assignments-and-unit-context-at-cd41456).
+No evaluation observations or labels changed.
+
+```sh
+set -eo pipefail
+cd $work/m0-enclosed-paths
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import synthetic.inputs;assert Path(synthetic.inputs.__file__).resolve().is_relative_to(Path.cwd())'
+
+
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'explicit_annotation or business_identifiers'
+"$p" -BPu scratch/enclosed.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'engineering_expectation or business_identifiers or engineering_units'
+PYTHONPATH="$PWD/scratch:$PYTHONPATH" "$p" -BPu scratch/units.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'explicit_annotation or repinning_world'
+PYTHONPATH="$PWD/scratch:$PYTHONPATH" "$p" -BPu scratch/qualified_units.py
+```
+
+The three selections grew with the new examples. Respectively
+10 failed and 45 passed, 7 failed and 29 passed, and 18 failed
+and 98 passed. Both entry points reproduced the 9 enclosed
+assignment errors, 5 unit errors and six asymmetric paths
+(three keys and three assignments). The first change passed
+152 checks. A generated cross product still exposed 132 missed
+paths. `"$p" -B -m pytest -p no:cacheprovider -q --tb=short
+tests/acceptance/test_anchor_integrity.py -k 'tone or cap'`
+failed three before I separated opening delimiters from field
+names. I kept a whole subscript together before splitting.
+
+```sh
+"$p" -B -m ruff format --no-cache synthetic/inputs.py \
+  tests/acceptance/test_anchor_integrity.py
+"$p" -B -m ruff check --no-cache synthetic/inputs.py \
+  tests/acceptance/test_anchor_integrity.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'explicit_annotation or engineering_expectation or business_identifiers or repinning_world or engineering_units' || exit $?
+"$p" -BPu scratch/validpaths.py
+mkdir scratch/recheck
+for name in enclosed units qualified_units;do
+ sed "s@'scratch/@'scratch/recheck/@g" scratch/"$name".py >scratch/recheck/"$name".py
+done
+PYTHONPATH="$PWD/scratch/recheck:$PYTHONPATH" "$p" -BPu scratch/recheck/enclosed.py
+PYTHONPATH="$PWD/scratch/recheck:$PYTHONPATH" "$p" -BPu scratch/recheck/units.py
+PYTHONPATH="$PWD/scratch/recheck:$PYTHONPATH" "$p" -BPu scratch/recheck/qualified_units.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+"$p" -B -m synthetic.renderers.fixtures --suite anchors --output scratch/complete
+diff -qr tests/fixtures/anchors scratch/complete
+printf '%s\n' 'All fixture binaries agree.'
+
+```
+
+In the corrected archive 155 focused checks passed in 20.93 s
+and all 287 passed in 51.56 s. The three probes matched 15,
+15 and 19 expected outcomes. The 49 input packs and all
+successful controls common to both runs were byte identical.
+A private `"$p" -BPu -` check over 8 reserved paths, 17
+suffixes, 3 delimiters, 3 prefixes and 11 wrappers found zero
+escapes among 13,464 combinations. All 993 positive controls
+passed. Repeated delimiters through 8,000 pairs took up to
+0.022 s in that check. The long path probe through 32,767
+characters took at most 82.435 ms per call. These are local
+observations only.
+
+After placing the two tested files on the repair branch I ran
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_identity_contracts.py \
+  tests/unit/test_settings.py \
+  tests/unit/test_selection_contracts.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_review_demo.py \
+  tests/integration/test_knowledge_release.py::test_render_then_compile_and_replay_in_fresh_directory tests/integration/test_native_profiles.py::test_rendered_profile_bundle_is_repeatable_and_can_be_loaded tests/integration/test_native_precision.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved || exit $?
+test ! -e $work/mr7-linked-anchors
+uv run --offline --frozen python -m synthetic.renderers.fixtures --suite anchors --output $work/mr7-linked-anchors
+diff -qr tests/fixtures/anchors $work/mr7-linked-anchors
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'M0-02R11 through R13 integrated source recheck complete'
+```
+
+The retained log includes 287 passes in 76.07 s and 198 in
+54.82 s, matching fixtures and both artifact checks, through
+the final completion line. On resumption no command session
+remained. I matched the two file hashes against the tested
+archive and compared all 29 files again. No result relies
+on an assumed exit code. The linked main remains 452cc2a
+and the separate evaluation branch remains c5d361d.
+
+Next, independently review these changes. The interrupted
+cross-feature review also found a historical signer on a
+current draft and ambiguous documentation of an absent value
+element (EG06-JW-01 and 02). Resolve both at W64 and repeat
+the joint review before integration or evaluation registration.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

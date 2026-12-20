@@ -450,6 +450,11 @@ For M0-02R9 and R10 put an assignment separator or a bracket
 inside a quoted index. Test a parenthesized time and adjacent
 assignments. Reopen the sheet and DOCX to verify that common
 unit symbols, quotients and legitimate time keys survive.
+For R11–13 enclose those assignments in brackets or parentheses,
+including spaced paths. Retain standalone temperature signs
+and superscript powers. Check a unit before or inside a path
+as both a catalog key and a text assignment. Confirm that no
+rejected fixture is rendered.
 
 **Verification:** `uv run pytest tests/acceptance/test_anchor_integrity.py -q` and the fixture command. Expected: independent outcomes exist, the application bundle contains no answers, and native renderings match the authored values. **Evidence:** anchor review notes and fixture manifest.
 

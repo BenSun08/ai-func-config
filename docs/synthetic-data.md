@@ -70,7 +70,11 @@ Keep a standalone expectation with its unit, for example
 `Expected (°C): 3 °C`, `Expected (%): 30 %` or
 `Expected (m/s): 3 m/s`. No unit conversion takes place.
 The uppercase identifier `GOLDSTANDARD` can remain.
+This also applies inside parentheses or brackets. Preserve
+`Expected (℃)` and `Expected (m·s⁻²)` as standalone measurements.
 A qualified field such as `input[0].Expected` is reserved.
+Adding a unit to the field or placing the field and unit
+inside an index does not make a path a standalone reading.
 Choose unambiguous wording in notes. The automated check
 does not interpret arbitrary prose or expressions.
 

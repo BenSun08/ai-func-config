@@ -532,6 +532,14 @@ def repin_world(input_dir, world):
         (("functions", "F-LEVEL", "name"), "Dial — acceptablePlans", "evaluation field"),
         (("functions", "F-LEVEL", "name"), "Dial\nGoldStandard", "evaluation field"),
         (("functions", "F-LEVEL", "name"), "Dial\nExpected", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Expected (°C).F-LEVEL", "evaluation field"),
+        (("functions", "F-LEVEL", "name"), "Dial\nExpected (m/s)[0]", "evaluation field"),
+        (("tables", "logic", "B", "header"), "Expected (℃)[0]", "evaluation field"),
+        (
+            ("functions", "F-LEVEL", "revisions", "LEVEL-A.1", 'Expected (°C)["M31-r1"]'),
+            "LEVEL-A.1",
+            "evaluation field",
+        ),
         (
             ("functions", "F-LEVEL", "revisions", "LEVEL-A.1", " evals/splits.json "),
             "LEVEL-A.1",
@@ -602,6 +610,19 @@ def test_repinning_world_does_not_admit_answer_metadata(
         ("input.expected['M:31'].value = LEVEL-A.1", "evaluation field"),
         ("CorrectAnswer (M:31) = LEVEL-A.1", "evaluation field"),
         ("[CorrectAnswer: LEVEL-A.1]", "evaluation field"),
+        ('(input["answer"]["09:00"] = LEVEL-A.1)', "evaluation field"),
+        ("[CorrectAnswer (09:00): LEVEL-A.1]", "evaluation field"),
+        ('[input["answer"]["tone[3]"] . x : LEVEL-A.1]', "evaluation field"),
+        ('cap (([Expected (mm)[0]["09:00"] : LEVEL-A.1]))', "evaluation field"),
+        ('(input["Expected (°C)"]["tone[3]"] . x = LEVEL-A.1)', "evaluation field"),
+        ("[CorrectAnswer (M31=r1) = LEVEL-A.1]", "evaluation field"),
+        ('((input["answer"]["pin[0]:1"] = LEVEL-A.1))', "evaluation field"),
+        ('(outcome.acceptable_plans[0]["F：LEVEL"] = LEVEL-A.1)', "evaluation field"),
+        ("[channel (09:00) = 3 V, CorrectAnswer (09:00) = LEVEL-A.1]", "evaluation field"),
+        ("[[CorrectAnswer (09:00) = LEVEL-A.1]]", "evaluation field"),
+        ("[(CorrectAnswer (09:00) = LEVEL-A.1)]", "evaluation field"),
+        ('(input["answer"]["M31=r1"] = LEVEL-A.1)', "evaluation field"),
+        ('(channel["09:00"] = 3 V, input["answer"]["09:00"] = LEVEL-A.1)', "evaluation field"),
         ('{"value": "Dial [09:00]", "Gold": "LEVEL-A.1"}', "evaluation field"),
         ("[Answer]: LEVEL-A.1", "evaluation field"),
         ("CorrectAnswer (M31-r1): LEVEL-A.1", "evaluation field"),
@@ -612,6 +633,14 @@ def test_repinning_world_does_not_admit_answer_metadata(
         ("Voltage: 3 V, GoldStandard (M31-r1) = LEVEL-A.1", "evaluation field"),
         ("Use DIAL-A. Expected[0] = LEVEL-A.1", "evaluation field"),
         ("Expected (M31-r1) = LEVEL-A.1", "evaluation field"),
+        ("input[0].Expected (℃) = LEVEL-A.1", "evaluation field"),
+        ('input["Expected (°C)"]["09:00"] = LEVEL-A.1', "evaluation field"),
+        ("input['Expected (m/s)'] = LEVEL-A.1", "evaluation field"),
+        ('input["Expected (℃)"] = LEVEL-A.1', "evaluation field"),
+        ('Expected (°C)["M31-r1"] = LEVEL-A.1', "evaluation field"),
+        ("Expected (°C).F-LEVEL = LEVEL-A.1", "evaluation field"),
+        ("input.expected (s⁻¹) = LEVEL-A.1", "evaluation field"),
+        ("Expected (M31-r1) (℃) = LEVEL-A.1", "evaluation field"),
         ("input.expected = LEVEL-A.1", "evaluation field"),
         ("input. Expected = LEVEL-A.1", "evaluation field"),
         ('input [ "Expected" ] . F-LEVEL = LEVEL-A.1', "evaluation field"),
@@ -668,6 +697,13 @@ def test_only_statement_scopes_can_be_rendered(input_dir, world, tmp_path, scope
         "Expected (m/s²)",
         "Expected (N·m)",
         "Expected (kΩ)",
+        "Expected (℃)",
+        "Expected (℉): 3 ℉",
+        "Expected (℃): 3 ℃",
+        "Expected (s⁻¹)",
+        "Expected (s⁺¹)",
+        "Expected (m·s⁻²): 3 m·s⁻²",
+        "Expected (kg·m²/s³)",
         "Revision\nGOLDSTANDARD",
         "input.expected_voltage",
         "Expected voltage (M31-r1)",
@@ -699,6 +735,9 @@ def test_business_identifiers_and_prose_are_not_answer_labels(input_dir, world, 
         ' Print input["answer"]["09:00"]. Voltage: 3 V. channel["09:00"] = 3 V.'
         " Expected (°C): 3 °C. Expected (%): 30 %. Expected (m/s): 3 m/s."
         " See LOAM/J3.6. Expected: 3 V."
+        ' (channel["09:00"] = 3 V). [channel (09:00): 3 V].'
+        ' (channel["pin[0]:1"] = 3 V). [(Expected (°C): 3 °C)]'
+        " Expected (℃): 3 ℃. Expected (m·s⁻²): 3 m·s⁻²."
     )
     world["orders"]["M31-r1"]["rows"]["L31"]["cells"]["B"] = note
     repin_world(input_dir, world)

@@ -95,14 +95,19 @@ _FIELD_PART = re.compile(r"[^\r\n./\\|—\[\]()]+")
 # walking the adjacent field. A quote escape consumes one more character.
 _QUOTED = r"""(?:"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')"""
 _QUALIFIER = rf"\[[ \t]*{_QUOTED}[ \t]*\]|\[[^\[\]\r\n]*\]|\([^()\r\n]*\)"
-_ASSIGNMENT_PART = re.compile(rf"({_QUALIFIER}|[.,;，；|—\r\n])")
+# An unmatched opening delimiter here starts a new fragment. A complete
+# subscript has priority, including any spaces or brackets within quotes.
+_ASSIGNMENT_PART = re.compile(rf"({_QUALIFIER}|[\[(.,;，；|—\r\n])")
 _MARKER = r"[:：=]"
 _ASSIGNMENT_TOKEN = re.compile(rf"{_QUALIFIER}|{_MARKER}")
 # Recognize a unit shape, not an order ID (M31-r1) or a numbered subscript.
-_UNIT_ATOM = r"(?:[^\W\d_]|[°%‰])+(?:\^[+-]?\d+)?"
+_POWER = r"(?:\^[+−-]?\d+|[⁺⁻][⁰¹²³⁴⁵⁶⁷⁸⁹]+)"
+_UNIT_ATOM = rf"(?:[^\W\d_]|[°℃℉%‰‱])+(?:{_POWER})?"
 _UNIT = rf"\([ \t]*{_UNIT_ATOM}(?:[ \t]*[/·⋅×*][ \t]*{_UNIT_ATOM})*[ \t]*\)"
 _UNIT_SUFFIX = re.compile(_UNIT)
-_EXPECTATION = re.compile(rf"[ \t]*expected[ \t]*{_UNIT}[ \t]*", re.IGNORECASE)
+_EXPECTATION = re.compile(
+    rf"[ \t]*expected[ \t]*{_UNIT}[ \t]*(?=$|{_MARKER}|[\r\n])", re.IGNORECASE
+)
 _EVALUATOR_PATH = re.compile(
     r"(?<![\w.-])(?:evals|gold)[/\\]|[/\\](?:evals|gold)(?![\w.-])", re.IGNORECASE
 )
@@ -122,10 +127,12 @@ def _reference_name(label: str, words: str, *, allow_expected: bool = False) -> 
     return label in _REFERENCE_FIELDS or words == "gold_standard"
 
 
-def _check_label(name: str, *, mapping_key: bool = False) -> None:
+def _check_label(name: str, *, mapping_key: bool = False, qualified: bool = False) -> None:
     label, words = _spellings(name)
     if (
-        _reference_name(label, words, allow_expected=bool(_EXPECTATION.fullmatch(name)))
+        _reference_name(
+            label, words, allow_expected=not qualified and bool(_EXPECTATION.fullmatch(name))
+        )
         or _SINGLE_FIELD.search(name)
         or _FIELD.search(label)
         or _FIELD.search(words)
@@ -136,9 +143,11 @@ def _check_label(name: str, *, mapping_key: bool = False) -> None:
     for part in _FIELD_PART.finditer(name):
         if part[0] == name:
             continue
-        unit = _UNIT_SUFFIX.match(name, part.end())
-        bare = not part.start() or name[part.start() - 1] in "\r\n"
-        if _reference_name(*_spellings(part[0]), allow_expected=bare and bool(unit)):
+        # The exception belongs to a complete, standalone measurement.
+        # An indexed member keeps its context even after removing the brackets.
+        line_start = not part.start() or name[part.start() - 1] in "\r\n"
+        standalone = not qualified and line_start and _EXPECTATION.match(name, part.start())
+        if _reference_name(*_spellings(part[0]), allow_expected=bool(standalone)):
             raise ValueError(f"evaluation field in input: {name}")
 
 
@@ -160,7 +169,7 @@ def _ends_sentence(parts: list[str]) -> bool:
     index = len(parts) - 1
     while index >= 2:
         separator, member = parts[index - 1], parts[index]
-        subscript = separator[0] in "[(" and not member.strip()
+        subscript = len(separator) > 1 and not member.strip()
         if not subscript and not (separator == "." and member.isdecimal()):
             break
         index -= 2
@@ -185,8 +194,8 @@ def _check_assignment(left: str) -> None:
                 if _ends_sentence(parts) or (unit_suffix and member.casefold() == "expected"):
                     break
             _check_label(member)
-        elif separator[0] in "[(" and not member:
-            _check_label(separator[1:-1])
+        elif len(separator) > 1 and not member:
+            _check_label(separator[1:-1], qualified=True)
         else:
             break
         tail = parts.pop()
@@ -199,20 +208,20 @@ def _check_assignment(left: str) -> None:
 def _check_text(text: str) -> None:
     if _EVALUATOR_PATH.search(text):
         raise ValueError("evaluation path in fixture content")
-    # Keep "09:00" in input["answer"]["09:00"] until the outer assignment.
-    # Check inner assignments too, e.g. [CorrectAnswer: ...]. Both scans
-    # operate on disjoint pieces at their respective level.
-    start = 0
-    for token in _ASSIGNMENT_TOKEN.finditer(text):
-        value = token[0]
-        if value[0] in "[(":
-            inner = 1
-            for marker in re.finditer(_MARKER, value):
-                _check_assignment(value[inner : marker.start()])
-                inner = marker.end()
-        else:
-            _check_assignment(text[start : token.start()])
-            start = token.end()
+    # An inner assignment has the same grammar as the outer one.
+    # Scan each disjoint qualifier body with its own assignment boundary.
+    # Only a whole quoted member can contain brackets of the same kind.
+    pending = [text]
+    while pending:
+        scope = pending.pop()
+        start = 0
+        for token in _ASSIGNMENT_TOKEN.finditer(scope):
+            if token[0][0] in "[(":
+                if re.search(_MARKER, token[0]):
+                    pending.append(token[0][1:-1])
+            else:
+                _check_assignment(scope[start : token.start()])
+                start = token.end()
 
 
 def _check_reference_fields(value):

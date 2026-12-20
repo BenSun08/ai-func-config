@@ -5,6 +5,42 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## M0 · Enclosed assignments and unit context at cd41456
+
+**CHANGES_REQUESTED** by `m0_index_units_review` for
+`9de7e5a..cd41456` and T01–02 since 40ef44c. R9 and R10
+passed their original controls. The independent archive passed
+251 anchor tests (49.29 s), 130 related tests (17.36 s), Ruff,
+format, diff and 29 file comparisons. The reviewer verified
+54 source positions, 13 headings, both M38 submissions and
+M42 history. Failed retries retained 37 file sets. The 1,440
+negative and 720 positive direct checks and nine scaling controls
+passed. No evidence of contamination in the original pack.
+
+**M0-02R11 (P2, confirmed)**. In `synthetic/inputs.py:206–212`
+a bare separator split an inner assignment at the colon in
+`(input["answer"]["09:00"] = LEVEL-A.1)`. The re-pinned
+fixture loaded and reached E01 logic!B4. Nine of 15 private
+`enclosed.py` controls failed. Check the full adjacent field
+at every level while retaining ordinary time keys.
+
+**M0-02R12 (P2, confirmed)**. Lines 102–105, 128–141 and
+193–196 refused five legitimate `units.py` cases, including
+`Expected (℃)` and signed powers in notes, titles and headers.
+Check both spellings of degrees and powers. Reopen the sheet
+and document without applying a unit conversion.
+
+**M0-02R13 (P2, confirmed)**. Lines 125–142 and 188–195 lost
+the index context. The reviewer verified that an assignment
+to `input["Expected (°C)"]["09:00"]` reached logic!B4 while
+the key `Expected (°C)["M31-r1"]` reached ConfigAttributes!C7:D7
+and the first DOCX table. The opposite forms were refused.
+Check the complete field under both entry points and preserve
+a standalone reading. See [the reproduction and repair](../progress.md#m0-02r1113--check-enclosed-assignments).
+
+No Office UI, database, external services, model or held-out
+business evaluation was part of this review.
+
 ## M0 · Quoted indexes and units at 6ae5a3c
 
 **CHANGES_REQUESTED**. Independent `m0_qualified_review` reviewed

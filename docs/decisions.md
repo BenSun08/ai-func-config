@@ -1,5 +1,18 @@
 # Implementation decisions
 
+## Earlier gate audit · Enclosed assignments — 2026-12-20
+
+M0-02R11–13. Use the same qualifier and assignment rules for
+the outer field and each enclosed assignment. Keep a work list
+of disjoint bodies with assignment marks. Complete quoted
+members take precedence over surrounding delimiters, so a
+leading bracket cannot make an indexed path look like prose.
+No expression is executed. A unit exception applies only to a
+standalone expectation. Require a complete measurement label
+and keep the original path context when examining its parts.
+Accept common temperature symbols and signed superscript powers
+in place, without rewriting identifiers or converting units.
+
 ## Earlier gate audit · Delimiters in fixture fields — 2026-12-16
 
 M0-02R9 and R10. Use one definition of a quoted subscript

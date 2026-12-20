@@ -1216,7 +1216,11 @@ assignment, inspect the adjacent key, including its quoted
 subscripts and parenthesized qualifiers. Keep an engineering
 expectation with a unit, including a symbol or a quotient.
 An assignment mark or nested bracket in a quoted index does
-not end the outer field. Validate the worksheet scope band separately
+not end the outer field. Apply the same check to assignments
+within brackets. A standalone expectation may use a temperature
+symbol or a signed superscript power. A unit on a qualified
+field cannot exempt the field from inspection. Preserve the
+original spelling. Validate the worksheet scope band separately
 from free-form policy descriptions. Review authored prose and
 dynamic titles for implied answers. Check the known related order
 pairs independently of their family names and partitions.
