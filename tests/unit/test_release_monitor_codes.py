@@ -77,3 +77,29 @@ def test_cli_errors_are_json_without_inputs(monkeypatch, capsys, args):
     out, err = capsys.readouterr()
     assert not err and "private" not in out
     assert json.loads(out)["error"] == ("INVALID_ARGUMENTS" if args else "MONITOR_UNAVAILABLE")
+
+
+def test_operator_issue_codes_keep_recorded_details_and_mask_untrusted_text():
+    from busconfig.operations.monitor import _issue_code
+
+    for code in (
+        "FORMULA_CACHE_UNVERIFIED",
+        "UNMAPPED_REQUIREMENT",
+        "CATALOG_UNKNOWN_REQUIREMENT",
+        "SIGNAL_DEFINITION_MISSING",
+        "MISSING_RULE_CONTEXT",
+        "UNVERIFIED_BEHAVIOR",
+        "COMPOSITION_FAILED",
+        "UNWANTED_SHARED_OUTPUT",
+        "COVERAGE_REPLAY_MISMATCH",
+    ):
+        assert _issue_code(code) == code
+    for untrusted in (
+        "PRIVATE_LABEL",
+        "RESIDUAL_DEMAND_PRIVATE_LABEL",
+        " ALLOCATION_FIELD_CONFLICT",
+        "SOURCE_CONFLICT\nprivate-clause",
+        "unknown",
+        None,
+    ):
+        assert _issue_code(untrusted) == "OTHER"

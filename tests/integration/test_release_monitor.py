@@ -267,3 +267,48 @@ def test_monitor_bounds_recent_rows_without_hiding_totals_or_leaking_untrusted_e
     assert state["run"]["error_code"] == "OTHER"
     assert state["run"]["model_error_code"] == "MODEL_ERROR"
     assert "private-" not in json.dumps(state)
+
+
+def test_monitor_preserves_initial_workflow_blockers_after_a_later_report(
+    db, release, tmp_path, monkeypatch, capsys
+):
+    from busconfig.operations import monitor
+    from tests.integration.test_allocation_clarification import BOTH
+    from tests.integration.test_native_profiles import read
+    from tests.integration.test_negative_activation import _relay
+
+    def load(name):
+        folder = tmp_path / "orders" / name
+        folder.mkdir(parents=True)
+        return read(release, *_relay(folder, BOTH + "\nprivate-clause", "v1"))
+
+    runner, request = setup_run(db, release, tmp_path, load, tmp_path / "objects", "joint")
+    result = execute_run(runner, request)
+    assert result.status == "WAITING_REVIEW"
+    initial = runner.repo.report(result.result_revision_id)
+    codes = {issue.code for issue in initial.issues}
+    assert {
+        "ALLOCATION_FIELD_CONFLICT",
+        "MISSING_ASSESSMENT_CONTEXT",
+        "INCOMPLETE_PREPARATION",
+        "RESIDUAL_DEMAND",
+        "UNPARSED_REQUIREMENT",
+    } <= codes
+    later = initial.model_copy(update={"report_id": "later", "issues": (), "report_hash": None})
+    runner.repo.attach_report(request.order_id, later)
+    assert runner.repo.report(result.result_revision_id) == later
+
+    monkeypatch.setattr(monitor.Database, "from_env", classmethod(lambda cls: db))
+    monkeypatch.setattr(monitor, "load_settings", Settings)
+    assert monitor.main(["--run-id", result.run_id]) == 0
+    out, err = capsys.readouterr()
+    assert not err and "private-clause" not in out and "F-LAMP" not in out
+    assert json.loads(out)["run"]["issue_codes"] == sorted(codes)
+
+    # An older monitor must mask all unfamiliar codes, even plausible uppercase names.
+    newer = {"ALLOCATION_FIELD_CONFLICT", "RESIDUAL_DEMAND"}
+    monkeypatch.setattr(monitor, "_ISSUES", monitor._ISSUES - newer)
+    assert monitor.main(["--run-id", result.run_id]) == 0
+    out, err = capsys.readouterr()
+    assert not err and all(code not in out for code in newer)
+    assert json.loads(out)["run"]["issue_codes"] == sorted((codes - newer) | {"OTHER"})

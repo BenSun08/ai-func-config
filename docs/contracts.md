@@ -1834,6 +1834,11 @@ stage. See `recent_runs` and `recent_exports` for up to 20 jobs each.
 excluded candidates. Unknown and conflicting counts may overlap.
 With a run ID, `run` includes the stage attempts, their hashes,
 the original verdict and up to 100 checks with a truncation flag.
+`run.issue_codes` gives distinct recognized codes from that first
+report, including `ALLOCATION_FIELD_CONFLICT`, `RESIDUAL_DEMAND`,
+`MISSING_ASSESSMENT_CONTEXT` and `INCOMPLETE_PREPARATION`.
+Return `OTHER` for any code outside the fixed list. A later
+review report does not replace this workflow observation.
 Compare stable hashes to correlate private order, function and
 configuration labels. The working scope can change after review.
 Keep these reports private. Preserve original attempt timestamps.

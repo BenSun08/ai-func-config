@@ -27,12 +27,40 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Historical exports and metadata checked. Apply remaining preflight repairs, repeat the clean handoff and obtain independent review. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Diagnostics verified. Check assembly inputs and resolve remaining preflight findings before the clean deployment and review. |
+| M4 | T16-W04 · First workflow verdict | VERIFIED_LOCAL | 28 checks passed including the later-report and redaction controls. |
 | M4 | T16 Preflight after 3c7c977 | IN_PROGRESS | Resolve R01–06, PF-01–04 and W01–05 before final clean handoff. See [findings](reviews/findings.md#t16-preflight). |
 | M4 | T16.3-UI1 · workbook picker during script startup, after 3c7c977 | VERIFIED_LOCAL | Delayed-module import and role updates passed. Repeat against the packaged application during T16.3. |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-W04 · Keep operational blockers identifiable
+
+2026-12-20 UTC. Integrated the three-file change from
+`codex/t16-monitor-codes` at `3b847408f0b64ee87813865ebd503ea1bcccdcdd`
+into the T16 worktree at `7d81d069893b6d07c76974fa1d1494bf5d1ffa6c`.
+Reviewed the source and tests. The isolated developer's
+PostgreSQL test selected with `-k initial_workflow_blockers`
+first failed. The diagnostic had collapsed four recorded
+reasons into OTHER. The expanded list and redaction checks
+passed there. Repeated on the combined candidate as follows.
+
+```bash
+uv run --offline --frozen pytest tests/unit/test_release_monitor_codes.py \
+  tests/integration/test_release_monitor.py \
+  tests/integration/test_allocation_clarification.py -q --tb=short --junitxml=$work/zfix-monitor.xml || exit $?
+uv run --offline --frozen ruff check --no-cache src/busconfig/operations/monitor.py tests/unit/test_release_monitor_codes.py tests/integration/test_release_monitor.py
+uv run --offline --frozen ruff format --check src/busconfig/operations/monitor.py tests/unit/test_release_monitor_codes.py tests/integration/test_release_monitor.py
+git diff --check
+```
+
+28 passed (12 unit, 16 PostgreSQL), no skips or errors, 64.988 s.
+Formatting, lint and whitespace passed. The real CLI read the
+original workflow report even after a newer one was attached.
+New or untrusted strings were masked, including uppercase
+lookalikes. W04 is FIXED_AND_VERIFIED locally, pending independent
+review. Next verify the renderer and Git identity of the package.
 
 ### T16.2-R01 and R02 · Preserve historical originals and metadata
 

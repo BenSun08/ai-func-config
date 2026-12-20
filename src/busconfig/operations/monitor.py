@@ -35,23 +35,57 @@ _ERRORS = (
 # Issue.code permits free text. Publish only recognised operational diagnostics.
 _ISSUES = {
     "PARSE_INCOMPLETE",
+    "FORMULA_CACHE_MISSING",
+    "FORMULA_CACHE_UNVERIFIED",
+    "IDENTITY_INCOMPLETE",
+    "MISSING_ORDER_FIELD",
+    "CURRENT_DESCRIPTION_MISSING",
+    "CONNECTION_MODE_UNKNOWN",
+    "SIGNAL_DEFINITION_MISSING",
+    "SUBMISSION_REVIEW_REQUIRED",
+    "UNVERIFIED_ORDER_SCOPE",
+    "SOURCE_REPLAY_MISMATCH",
+    "LINK_SCOPE_LIMIT",
     "UNPARSED_REQUIREMENT",
+    "UNMAPPED_REQUIREMENT",
+    "CATALOG_UNKNOWN_REQUIREMENT",
+    "RESIDUAL_DEMAND",
     "BASELINE_MISSING",
     "AMBIGUOUS_JOIN",
     "SOURCE_CONFLICT",
     "ATTRIBUTE_BODY_CONFLICT",
     "UNKNOWN_REQUIRED_FIELD",
     "UNSUPPORTED_BEHAVIOR_CHECK",
+    "UNVERIFIED_BEHAVIOR",
+    "ALLOCATION_FIELD_CONFLICT",
+    "COMPOSITION_FAILED",
     "UNSUPPORTED_COMPOSITION",
     "MULTIPLE_CONFIGS_FOR_FUNCTION",
     "CONFIG_FUNCTION_MISMATCH",
     "CONFIG_NOT_IN_SNAPSHOT",
+    "UNKNOWN_CONFIG_REVISION",
+    "SNAPSHOT_MISMATCH",
+    "ASSESSMENT_MISMATCH",
+    "PREFERENCE_MISMATCH",
+    "DEPENDENCY_REPLAY_MISMATCH",
+    "COVERAGE_REPLAY_MISMATCH",
+    "REVIEW_CHOICE_MISMATCH",
+    "UNVERIFIED_REVIEW",
     "RULE_CARDINALITY_CONFLICT",
     "SAME_FUNCTION_COMPOSITION_FORBIDDEN",
     "DEPENDENCY_CONFLICT",
+    "UNSTABLE_DEPENDENCY",
+    "UNVERIFIED_RESOURCE",
+    "UNWANTED_SHARED_OUTPUT",
     "RESOURCE_CONFLICT",
     "UNCOVERED_REQUIREMENT",
     "UNJUSTIFIED_SELECTION",
+    "INELIGIBLE_SELECTION",
+    "EXCLUDED_FUNCTION_SELECTED",
+    "SELECTION_CLEARED",
+    "MISSING_RULE_CONTEXT",
+    "MISSING_ASSESSMENT_CONTEXT",
+    "INCOMPLETE_PREPARATION",
     "PREPARATION_LIMIT_REACHED",
     "SEARCH_LIMIT_REACHED",
     "INCOMPLETE_SELECTION",
@@ -89,6 +123,10 @@ def _identity(value):
 
 def _error(code):
     return code if code is None or code in _ERRORS else "OTHER"
+
+
+def _issue_code(code):
+    return code if code in _ISSUES else "OTHER"
 
 
 def _model_error(code):
@@ -335,7 +373,7 @@ def _trace(c, run_id, observed):
     # The worker publishes the first report atomically. Later reports belong to review.
     trace["issue_codes"] = sorted(
         {
-            row["code"] if row["code"] in _ISSUES else "OTHER"
+            _issue_code(row["code"])
             for row in c.execute(
                 """
             SELECT item->>'code' AS code FROM (
