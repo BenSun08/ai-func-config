@@ -455,6 +455,12 @@ including spaced paths. Retain standalone temperature signs
 and superscript powers. Check a unit before or inside a path
 as both a catalog key and a text assignment. Confirm that no
 rejected fixture is rendered.
+For R14–16 place half-open intervals in single and double
+quotes. Separate the parts of an indexed assignment with
+spaces on either side of a period. Use different horizontal
+spaces in a temperature header and unit-bearing title. Verify
+the exact source values after reopening the native files.
+Retain ordinary prose followed by a measurement.
 
 **Verification:** `uv run pytest tests/acceptance/test_anchor_integrity.py -q` and the fixture command. Expected: independent outcomes exist, the application bundle contains no answers, and native renderings match the authored values. **Evidence:** anchor review notes and fixture manifest.
 

@@ -5,6 +5,41 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## M0 · Intervals and spaced paths at 0a0fc04
+
+**CHANGES_REQUESTED** by `m0_enclosed_check` for
+cd41456..0a0fc04. T01 had no new blocking issue. R11–13
+reproductions passed, as did 287 anchor checks, 49 public
+probes, 29 byte comparisons, 1,440 reserved and 720 ordinary
+controls. The reviewer verified 54 source positions, 13
+revision headings, M38 submissions, M42 history and retained
+file identity after rejected retries. The first broader run
+had 195 passes and two database setup errors, with the review
+demo checked separately. The independent non-database group
+passed 196, with two database cases left for the integrating
+run. Ruff, format and diff checks passed. No model, external
+service, Office GUI or held-out business evaluation was used.
+
+**M0-02R14 (P2)**. At `synthetic/inputs.py:97,102,218–224`,
+a closing parenthesis inside a quoted half-open interval
+ended an outer group. In `interval_cases.py` both entry points
+accepted `(input["answer"]["[09:00,10:00)"] = LEVEL-A.1)`.
+E01 logic!B4 retained the annotation. The reviewer found
+81 missed paths in 720 combinations. Recognize the whole
+quoted index before enclosing punctuation.
+
+**M0-02R15 (P2)**. Lines 192–195,202–204 treated a spaced
+dot as a full stop even after an index. `review_cases.py`
+reproduced an assignment to `input [ 0 ] . Expected (℃)`
+in the sheet. The catalog key was rejected. Preserve the
+adjacent path, and allow ordinary prose followed by a reading.
+
+**M0-02R16 (P2)**. Lines 108–110,148–151 rejected a nonbreaking
+space before a unit or reading, including a working header
+and title from cd41456. A regular note survived. Accept single
+line horizontal spacing without removing meaningful breaks.
+All three findings are confirmed. See [the repair and native controls](../progress.md#m0-02r1416--preserve-intervals-and-spaced-paths).
+
 ## EG-06 · Joint review of formula boundaries at cd41456
 
 Independent `eg_joint_wrapped_review` compared the branch with

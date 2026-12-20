@@ -75,6 +75,10 @@ This also applies inside parentheses or brackets. Preserve
 A qualified field such as `input[0].Expected` is reserved.
 Adding a unit to the field or placing the field and unit
 inside an index does not make a path a standalone reading.
+For example `input [ 0 ] . Expected (℃)` still names a field.
+Spaces in a standalone measurement can include nonbreaking
+spaces. An interval in a quoted subscript such as
+`channel["[09:00,10:00)"]` stays intact inside parentheses.
 Choose unambiguous wording in notes. The automated check
 does not interpret arbitrary prose or expressions.
 

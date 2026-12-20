@@ -1,5 +1,18 @@
 # Implementation decisions
 
+## Earlier gate audit · Quoted member boundaries — 2026-12-20
+
+M0-02R14–16. Locate complete quoted members first. For
+boundary checks only, replace the interior with equal-length
+spaces. Use the offsets to inspect the original text, including
+any inner assignments. Preserve all output values verbatim.
+Allow horizontal spacing on a single measurement line,
+including before its unit and reading. A measurement after
+a complete sentence can stand alone. An indexed path keeps
+its following member even when spaces surround the dot.
+This is a structural check, with prose still subject to
+independent review.
+
 ## Earlier gate audit · Formula outputs at a separator — 2026-12-20
 
 EG-06 W64. Separate literal continuity from clues that can stop

@@ -94,19 +94,21 @@ _FIELD_PART = re.compile(r"[^\r\n./\\|—\[\]()]+")
 # Match the same whole qualifier when locating an assignment and when
 # walking the adjacent field. A quote escape consumes one more character.
 _QUOTED = r"""(?:"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')"""
-_QUALIFIER = rf"\[[ \t]*{_QUOTED}[ \t]*\]|\[[^\[\]\r\n]*\]|\([^()\r\n]*\)"
-# An unmatched opening delimiter here starts a new fragment. A complete
-# subscript has priority, including any spaces or brackets within quotes.
-_ASSIGNMENT_PART = re.compile(rf"({_QUALIFIER}|[\[(.,;，；|—\r\n])")
+_GAP = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]*"
+_QUOTED_MEMBER = re.compile(rf"\[{_GAP}{_QUOTED}{_GAP}\]|\({_GAP}{_QUOTED}{_GAP}\)")
+_QUALIFIER = r"\[[^\[\]\r\n]*\]|\([^()\r\n]*\)"
+_ASSIGNMENT_PART = re.compile(rf"{_QUALIFIER}|[\[(.,;，；|—\r\n]")
 _MARKER = r"[:：=]"
 _ASSIGNMENT_TOKEN = re.compile(rf"{_QUALIFIER}|{_MARKER}")
 # Recognize a unit shape, not an order ID (M31-r1) or a numbered subscript.
 _POWER = r"(?:\^[+−-]?\d+|[⁺⁻][⁰¹²³⁴⁵⁶⁷⁸⁹]+)"
 _UNIT_ATOM = rf"(?:[^\W\d_]|[°℃℉%‰‱])+(?:{_POWER})?"
-_UNIT = rf"\([ \t]*{_UNIT_ATOM}(?:[ \t]*[/·⋅×*][ \t]*{_UNIT_ATOM})*[ \t]*\)"
+_UNIT = rf"\({_GAP}{_UNIT_ATOM}(?:{_GAP}[/·⋅×*]{_GAP}{_UNIT_ATOM})*{_GAP}\)"
 _UNIT_SUFFIX = re.compile(_UNIT)
+# Permit a reading or descriptive text after the unit. A following path
+# separator, with or without intervening spaces, still qualifies the field.
 _EXPECTATION = re.compile(
-    rf"[ \t]*expected[ \t]*{_UNIT}[ \t]*(?=$|{_MARKER}|[\r\n])", re.IGNORECASE
+    rf"{_GAP}expected{_GAP}{_UNIT}(?=$|\s|{_MARKER})(?!{_GAP}[./\\|—\[(])", re.IGNORECASE
 )
 _EVALUATOR_PATH = re.compile(
     r"(?<![\w.-])(?:evals|gold)[/\\]|[/\\](?:evals|gold)(?![\w.-])", re.IGNORECASE
@@ -131,7 +133,7 @@ def _check_label(name: str, *, mapping_key: bool = False, qualified: bool = Fals
     label, words = _spellings(name)
     if (
         _reference_name(
-            label, words, allow_expected=not qualified and bool(_EXPECTATION.fullmatch(name))
+            label, words, allow_expected=not qualified and bool(_EXPECTATION.match(name))
         )
         or _SINGLE_FIELD.search(name)
         or _FIELD.search(label)
@@ -162,7 +164,7 @@ def _reserved_suffix(name: str, *, qualified: bool = False) -> bool:
     )
 
 
-def _ends_sentence(parts: list[str]) -> bool:
+def _ends_sentence(parts: list[str], *, measurement: bool) -> bool:
     # A spaced dot can follow a field (input[0]. value) or prose
     # (Print input[0]. Voltage: ...). Look back over adjacent subscripts
     # and numeric suffixes such as the 6 in "See LOAM/J3.6. Expected: ...".
@@ -173,15 +175,39 @@ def _ends_sentence(parts: list[str]) -> bool:
         if not subscript and not (separator == "." and member.isdecimal()):
             break
         index -= 2
-    return re.fullmatch(r"[\w-]*", parts[index].strip()) is None
+    if re.fullmatch(r"[\w-]*", parts[index].strip()) is None:
+        return True
+    # A complete parenthesized reading can precede a new measurement.
+    # An actual field before a qualifier still belongs to the path.
+    if (
+        measurement
+        and not parts[index].strip()
+        and index + 2 < len(parts)
+        and parts[index + 1].startswith("(")
+        and re.search(_MARKER, parts[index + 1])
+    ):
+        return True
+    # A short reply can end in "now. Expected (V): ...". An adjacent
+    # subscript or a space before the dot still indicates a structured path.
+    return (
+        measurement
+        and index == len(parts) - 1
+        and not parts[index][-1:].isspace()
+        and (index < 2 or parts[index - 1] != ".")
+    )
 
 
-def _check_assignment(left: str) -> None:
+def _check_assignment(left: str, layout: str) -> None:
     if _reserved_suffix(left):
         raise ValueError("evaluation field in input text")
     # Walk just the trailing path, e.g. input["answer"][0].F-LEVEL or
     # CorrectAnswer (M31-r1). A sentence or intervening prose ends the path.
-    parts = _ASSIGNMENT_PART.split(left)
+    parts = []
+    start = 0
+    for token in _ASSIGNMENT_PART.finditer(layout):
+        parts.extend((left[start : token.start()], left[token.start() : token.end()]))
+        start = token.end()
+    parts.append(left[start:])
     tail = parts.pop()
     qualified = False
     unit_suffix = False
@@ -189,10 +215,9 @@ def _check_assignment(left: str) -> None:
         separator = parts.pop()
         member = tail.strip().strip("'\"‘’“”").strip()
         if separator == "." and re.fullmatch(r"[\w-]+", member):
-            if tail[:1].isspace():
-                # "Expected (V)" can also begin a new sentence after a short reply.
-                if _ends_sentence(parts) or (unit_suffix and member.casefold() == "expected"):
-                    break
+            measurement = unit_suffix and member.casefold() == "expected"
+            if tail[:1].isspace() and _ends_sentence(parts, measurement=measurement):
+                break
             _check_label(member)
         elif len(separator) > 1 and not member:
             _check_label(separator[1:-1], qualified=True)
@@ -205,6 +230,13 @@ def _check_assignment(left: str) -> None:
         raise ValueError("evaluation field in input text")
 
 
+def _member_layout(match: re.Match[str]) -> str:
+    # Keep the offsets and the outside delimiters. An interval such as
+    # ["[09:00,10:00)"] must not close an enclosing assignment at the ")".
+    member = match[0]
+    return member[0] + " " * (len(member) - 2) + member[-1]
+
+
 def _check_text(text: str) -> None:
     if _EVALUATOR_PATH.search(text):
         raise ValueError("evaluation path in fixture content")
@@ -214,13 +246,15 @@ def _check_text(text: str) -> None:
     pending = [text]
     while pending:
         scope = pending.pop()
+        layout = _QUOTED_MEMBER.sub(_member_layout, scope)
         start = 0
-        for token in _ASSIGNMENT_TOKEN.finditer(scope):
+        for token in _ASSIGNMENT_TOKEN.finditer(layout):
             if token[0][0] in "[(":
-                if re.search(_MARKER, token[0]):
-                    pending.append(token[0][1:-1])
+                body = scope[token.start() + 1 : token.end() - 1]
+                if re.search(_MARKER, body):
+                    pending.append(body)
             else:
-                _check_assignment(scope[start : token.start()])
+                _check_assignment(scope[start : token.start()], layout[start : token.start()])
                 start = token.end()
 
 

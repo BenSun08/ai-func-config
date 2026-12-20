@@ -15,8 +15,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | --- | --- | --- | --- |
 | M0 | T01 contracts → T02 native anchors | MERGED_LOCAL | Through 556b6a9, see M0 repairs below. 171 foundation checks repeated locally. |
 | M1 | T03–T06 parsing, knowledge and order linking after M0 | MERGED_LOCAL | Through e9c0a3d, see individual evidence below. |
-| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W63 approved. Recheck W64 and both joint findings. |
-| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R11–13 confirmed. Resolve R14–16 before integration. |
+| M4 | EG-01–06 after T14, before T15 freeze | IN_REVIEW | W64 addressed both joint findings. Resolve the structural follower at W65. |
+| M0 | M0-01–04 · T01 and T02 after 40ef44c | IN_REVIEW | R11–13 confirmed. Review R14–16, then the combined repair. |
 | M1 | T07 retrieval after T05–T06 | MERGED_LOCAL | 3afb549, R01–14 closed, 175 checks after integration. |
 | M1 | T08 checks after T05–T07 | MERGED_LOCAL | 6df2fd4, R01–21 closed, 206 checks after integration. |
 | M1 | T09 planning after T01–T08 | MERGED_LOCAL | fe5552a, two reviews approved, 87 checks and artifact replay on main. |
@@ -8111,6 +8111,155 @@ The focused suite passed 185 in 189.95 s, related tests
 and artifact checks passed. Next independently review W64,
 finish M0-02R14–16 and repeat the joint review. Registration,
 validation and the held-out business run are still pending.
+
+### M0-02R14–16 · Preserve intervals and spaced paths
+
+2026-12-20. I took a private archive of 0a0fc04 to reproduce
+[the review findings](reviews/findings.md#m0--intervals-and-spaced-paths-at-0a0fc04).
+In this directory project imports were checked against the
+archive. The prior comparison used cd41456.
+
+```sh
+set -eo pipefail
+cd $work/m0-quoted-members
+export PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled PYTHONDONTWRITEBYTECODE=1
+p=$repo/.venv/bin/python
+"$p" -BP -c 'from pathlib import Path; import synthetic.inputs;assert Path(synthetic.inputs.__file__).resolve().is_relative_to(Path.cwd())'
+
+first=0
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'explicit_annotation or engineering_expectation or business_identifiers' || first=$?
+PYTHONPATH="$PWD/scratch:$PYTHONPATH" "$p" -BPu scratch/review_cases.py
+exit "$first"
+```
+
+Seventeen failed and 101 passed in 27.69 s. The first change
+kept offsets into the original text while locating complete
+quoted members. It passed 173 focused cases and all 305
+anchors then present. I ran the review probes and the original
+render and compared the inspected native files.
+
+```sh
+for f in interval_cases boundary_matrix; do cp $work/reviews/m0_enclosed_check/scratch/"$f".py scratch/;done
+export PYTHONPATH="$PWD/scratch:$PYTHONPATH"
+"$p" -BPu scratch/boundary_matrix.py
+"$p" -BPu scratch/interval_cases.py
+mkdir scratch/positive
+sed "s@'scratch/rereview'@'scratch/positive/rereview'@g" scratch/review_cases.py >scratch/positive/review.py
+"$p" -BPu scratch/positive/review.py
+mkdir scratch/recheck
+for name in enclosed units qualified_units;do
+ sed "s@'scratch/@'scratch/recheck/@g" scratch/"$name".py >scratch/recheck/"$name".py
+done
+PYTHONPATH="$PWD/scratch/recheck:$PYTHONPATH" "$p" -BPu scratch/recheck/enclosed.py
+PYTHONPATH="$PWD/scratch/recheck:$PYTHONPATH" "$p" -BPu scratch/recheck/units.py
+PYTHONPATH="$PWD/scratch/recheck:$PYTHONPATH" "$p" -BPu scratch/recheck/qualified_units.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+"$p" -B -m synthetic.renderers.fixtures --suite anchors --output scratch/complete
+diff -qr tests/fixtures/anchors scratch/complete
+printf '%s\n' 'All fixture binaries agree.'
+"$p" -BPu scratch/verify.py
+"$p" -BPu - <<'CONTROL'
+from pathlib import Path
+from itertools import product
+from synthetic import inputs as subject
+heads=['input["answer"]','outcome.acceptable_plans[0]','input[0].Expected','CorrectAnswer','input["GoldStandard"]','input["Expected (°C)"]','input.Expected','Expected (mm)[0]']
+indexes=['["09:00"]',"['09：00']", '["a=b"]', '["name[0]"]', '["[2]:x"]', '["[a]=b"]', ' (M31:r1)', " ('09：00')", '["tone[3]"] . x', '["pin[:9]"]', '["sw(0):2"]', '["pin):21"]', '["pin(:21"]', '["pin]:21"]', '["pin[:21"]', '["(2)"]=x', ' (M31:09)']
+markers=[':','：','=']
+prefixes=['', 'Voltage: 3 V, ', 'channel["09:00"] = 3 V, ']
+wraps=['{}','({})','[{}]','[({})]','([{}])','(({}))','[[{}]]','cap (([{}]))','[({})] : 3','(read: {})','[channel = 4, {}]']
+bad=[]
+pos=[]
+for pre,h,post,k,w in product(prefixes,heads,indexes,markers,wraps):
+    line=w.format(pre+h+post+' '+k+' LEVEL-A.1')
+    try:subject._check_text(line)
+    except ValueError as exc:assert 'evaluation field' in str(exc)
+    else:bad.append((h,post,w,line))
+print("qualified paths",len(prefixes)*len(heads)*len(indexes)*len(markers)*len(wraps),"unexpectedly passed",len(bad))
+for j in range(3):print("mismatch",j,sorted(set(a[j] for a in bad)))
+print([a[-1] for a in bad][:7])
+units=["°","°C","%","‰","m/s","m/s²","kg/m^3","N·m","kΩ","mA","V","°F","℃","℉","m·s⁻²","s⁺¹","mm·m⁻¹","S/m"]
+good=0
+for unit,pre,wrap in product(units,['', 'Print input["answer"]["09:00"]. ', 'See LOAM/J3.6. '],wraps[:8]):
+    x=wrap.format(pre+'Expected ('+unit+'): 3 '+unit)
+    try:subject._check_text(x);subject._check_label('Expected ('+unit+')')
+    except ValueError:pos.append(x)
+    good+=1
+for pre,post,w in product(prefixes,indexes,wraps):
+    x=w.format(pre+'channel'+post+' = 3 V')
+    try:subject._check_text(x)
+    except ValueError:pos.append(x)
+    good+=1
+print("engineering positives",good,len(pos),"mismatches",pos[:6])
+assert not bad and not pos
+CONTROL
+```
+
+The final private retry probe initially lacked two previous
+directories. I copied the corresponding synthetic control
+directories from `m0_index_units_review`, used the nested
+recheck outputs and reran `"$p" -BPu scratch/verify.py`
+and an expanded `"$p" -BPu scratch/retry.py`. All 47 then
+77 rejected retries preserved every file, time and inode.
+The two explicit matrices covered 720 interval combinations
+and 1,296 qualified unit combinations. The original 1,440
+negative and 720 positive controls also passed.
+
+I added native reopening checks for horizontal spaces and
+half-open intervals. In the original archive the first pytest
+selection below failed three and passed two. With the initial
+change one still failed because a complete parenthesized
+reading before a new sentence looked like a field. I limited
+that exception to a complete reading without a path prefix.
+
+```sh
+"$p" -B -m ruff format --no-cache synthetic/inputs.py \
+  tests/acceptance/test_anchor_integrity.py
+"$p" -B -m ruff check --no-cache synthetic/inputs.py \
+  tests/acceptance/test_anchor_integrity.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'engineering_units or (explicit_annotation and (u2009 or u00a0))'
+"$p" -B -m ruff format --no-cache synthetic/inputs.py \
+  tests/acceptance/test_anchor_integrity.py
+"$p" -B -m ruff check --no-cache synthetic/inputs.py \
+  tests/acceptance/test_anchor_integrity.py
+"$p" -B -m pytest -p no:cacheprovider -q --tb=short tests/acceptance/test_anchor_integrity.py -k 'explicit_annotation or engineering_expectation or business_identifiers or repinning_world or engineering_units' || exit $?
+"$p" -BPu scratch/validpaths.py
+PYTHONPATH="$PWD/scratch:$PYTHONPATH" "$p" -BPu scratch/boundary_matrix.py
+```
+
+The final selections passed five in 4.96 s and 177 in 36.81 s.
+The private `"$p" -BP -` cross product from R11 also passed
+with 13,464 negatives and 993 positives. The two newer matrices
+had no discrepancies. Tests compare the raw DOCX title and
+XLSX header and body, including U+00A0, U+2009, U+202F and
+U+3000. No business material, labels or partitions changed.
+
+I applied the two verified files to e3d2c17 and ran
+
+```sh
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled RAYON_NUM_THREADS=2
+uv run --offline --frozen ruff check --no-cache . && uv run --offline --frozen ruff format --check src synthetic evals tests scripts && git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_anchor_integrity.py || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_identity_contracts.py \
+  tests/unit/test_settings.py \
+  tests/unit/test_selection_contracts.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_review_demo.py \
+  tests/integration/test_knowledge_release.py::test_render_then_compile_and_replay_in_fresh_directory tests/integration/test_native_profiles.py::test_rendered_profile_bundle_is_repeatable_and_can_be_loaded tests/integration/test_native_precision.py \
+  tests/integration/test_xlsx_parser.py::test_hidden_column_or_merged_scope_origin_is_unresolved || exit $?
+test ! -e $work/mr8-linked-anchors
+uv run --offline --frozen python -m synthetic.renderers.fixtures --suite anchors --output $work/mr8-linked-anchors
+diff -qr tests/fixtures/anchors $work/mr8-linked-anchors
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+git diff --check
+printf '%s\n' 'M0-02R14 through R16 integrated source recheck complete'
+```
+
+All 309 anchors passed in 76.62 s, then 198 related tests
+in 53.10 s, including the two PostgreSQL cases. All 29 files,
+artifact checks, Ruff, formatting and diff checks passed.
+Next independently repeat this repair and resolve the W65
+structural reader issue before the joint acceptance review.
 
 ### 2026-12-15 · Initial reconciliation and T07 review
 

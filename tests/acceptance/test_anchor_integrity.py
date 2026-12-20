@@ -612,6 +612,19 @@ def test_repinning_world_does_not_admit_answer_metadata(
         ("[CorrectAnswer: LEVEL-A.1]", "evaluation field"),
         ('(input["answer"]["09:00"] = LEVEL-A.1)', "evaluation field"),
         ("[CorrectAnswer (09:00): LEVEL-A.1]", "evaluation field"),
+        ('(input["answer"]["[09:00,10:00)"] = LEVEL-A.1)', "evaluation field"),
+        ('(input["answer"]["[09:00,10:00)"].pin = LEVEL-A.1)', "evaluation field"),
+        ("(input['answer']['[09:00,10:00)']：LEVEL-A.1)", "evaluation field"),
+        ('[CorrectAnswer ("(09:00,10:00]") = LEVEL-A.1]', "evaluation field"),
+        ('(input["answer"]["09:00) spare"] = LEVEL-A.1)', "evaluation field"),
+        ('(input["answer"]["limit=A)"] = LEVEL-A.1)', "evaluation field"),
+        ("(input [ 0 ] . Expected (℃) = LEVEL-A.1)", "evaluation field"),
+        ("(input [ 0 ] . Expected (s⁻¹) = LEVEL-A.1)", "evaluation field"),
+        ('input["M31-r1"] . Expected (℃) = LEVEL-A.1', "evaluation field"),
+        ("input[0]. Expected (°C) = LEVEL-A.1", "evaluation field"),
+        ("Expected (°C)\u00a0[0] = LEVEL-A.1", "evaluation field"),
+        ("input\u2009[0]\u00a0.\u3000Expected\u202f(°C) = LEVEL-A.1", "evaluation field"),
+        ("Expected\u3000(℃)\u2009.F-LEVEL = LEVEL-A.1", "evaluation field"),
         ('[input["answer"]["tone[3]"] . x : LEVEL-A.1]', "evaluation field"),
         ('cap (([Expected (mm)[0]["09:00"] : LEVEL-A.1]))', "evaluation field"),
         ('(input["Expected (°C)"]["tone[3]"] . x = LEVEL-A.1)', "evaluation field"),
@@ -704,6 +717,13 @@ def test_only_statement_scopes_can_be_rendered(input_dir, world, tmp_path, scope
         "Expected (s⁺¹)",
         "Expected (m·s⁻²): 3 m·s⁻²",
         "Expected (kg·m²/s³)",
+        "Expected\u00a0(°C)",
+        "Expected (°C)\u00a0",
+        "Expected (°C)\u00a0: 3 °C",
+        "Expected (°C) ≤ 3 °C",
+        "Expected (m/s) ≥ 3 m/s",
+        "Expected (°C) 3 °C",
+        "Expected (°C) and measured (°C)",
         "Revision\nGOLDSTANDARD",
         "input.expected_voltage",
         "Expected voltage (M31-r1)",
@@ -738,6 +758,9 @@ def test_business_identifiers_and_prose_are_not_answer_labels(input_dir, world, 
         ' (channel["09:00"] = 3 V). [channel (09:00): 3 V].'
         ' (channel["pin[0]:1"] = 3 V). [(Expected (°C): 3 °C)]'
         " Expected (℃): 3 ℃. Expected (m·s⁻²): 3 m·s⁻²."
+        ' (channel["[09:00,10:00)"] = 3 V).'
+        " Read the first input[0]. Expected (°C): 3 °C."
+        " Read the sensor. Expected\u00a0(°C): 3 °C."
     )
     world["orders"]["M31-r1"]["rows"]["L31"]["cells"]["B"] = note
     repin_world(input_dir, world)
@@ -752,11 +775,29 @@ def test_business_identifiers_and_prose_are_not_answer_labels(input_dir, world, 
     assert load_workbook(destination / "orders/E01/logic.xlsx").active["B4"].value == note
 
 
-def test_engineering_units_survive_the_native_handoff(input_dir, world, tmp_path):
-    world["functions"]["F-LEVEL"]["name"] = "Expected (%): 30 %"
-    world["tables"]["logic"]["D"] = {"header": "Expected (°C)", "scope": "CURRENT_ORDER"}
+@pytest.mark.parametrize(
+    "title, header, note",
+    [
+        ("Expected (%): 30 %", "Expected (°C)", 'channel["09:00"] = 3 V. Expected (m/s): 3 m/s'),
+        (
+            "Expected (°C)\u00a0: 3 °C",
+            "Expected\u00a0(°C)",
+            '(channel["[09:00,10:00)"] = 3 V). Expected\u2009(°C): 3 °C',
+        ),
+        (
+            "Expected\u3000(m/s): 3 m/s",
+            "Expected\u202f(°C)",
+            "Read the first input[0]. Expected (°C): 3 °C.",
+        ),
+    ],
+)
+def test_engineering_units_survive_the_native_handoff(
+    input_dir, world, tmp_path, title, header, note
+):
+    world["functions"]["F-LEVEL"]["name"] = title
+    world["tables"]["logic"]["D"] = {"header": header, "scope": "CURRENT_ORDER"}
     cells = world["orders"]["M31-r1"]["rows"]["L31"]["cells"]
-    cells["B"] = 'channel["09:00"] = 3 V. Expected (m/s): 3 m/s'
+    cells["B"] = note
     cells["D"] = "3 °C"
     repin_world(input_dir, world)
     order = load_order_input(input_dir, "M31-r1")["orders"]["M31-r1"]
@@ -764,11 +805,11 @@ def test_engineering_units_survive_the_native_handoff(input_dir, world, tmp_path
     destination = tmp_path / "native"
     render(destination, input_dir)
     library = Document(destination / "knowledge/function-library.docx")
-    assert library.paragraphs[1].text == "F-LEVEL — Expected (%): 30 %"
+    assert library.paragraphs[1].text == f"F-LEVEL — {title}"
     book = load_workbook(destination / "orders/E01/logic.xlsx")
     try:
         assert book.active["B4"].value == cells["B"]
-        assert (book.active["D3"].value, book.active["D4"].value) == ("Expected (°C)", "3 °C")
+        assert (book.active["D3"].value, book.active["D4"].value) == (header, "3 °C")
     finally:
         book.close()
 
