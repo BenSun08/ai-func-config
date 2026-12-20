@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Check the target of a repeated correction before rebuilding the operator kit. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Independently recheck the two corrections and repeat the clean operator handoff. |
+| M4 | T16.2-R03c · Repeated corrections | VERIFIED_LOCAL | 163 PostgreSQL, 78 unit and 14 browser cases. Reject superseded targets and resume the current answer. |
 | M4 | T16.3-B1-R1a · Malformed installation records | VERIFIED_LOCAL | Five CLI reproductions and 199 unit checks. Reject all non-object JSON roots without creating a site. |
 | M4 | T16.3-B1-R1, W03a, W02a, UI1a · Installation and shutdown | VERIFIED_LOCAL | 194 unit and 11 browser checks. Require the matching second build and check for any response before inferring disconnection. |
 | M4 | T16.2-R02b–04b · Historical bindings | VERIFIED_LOCAL | 101 combined integration and 98 unit checks. Match registered originals, valid answers and attempt provenance. |
@@ -44,6 +45,66 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16.2-R03c · A second answer must name the effective field
+
+2026-12-20 UTC. The [second targeted recheck](reviews/findings.md#targeted-recheck-at-7d965e2)
+closed the original five P2 findings and two P3 items. The
+additional CLI diagnostic is in `94ab5eb`. On that commit a
+PostgreSQL integration test reproduced R03c in `review-missing`.
+First fill the blank `Socket` with `slate`. For the next change to
+`chalk`, use the current parent, generation, source claim and
+request hash, but inject the old ID on a low-level advance.
+Resume rejected this request with `INVALID_FACT`. Inventory
+accepted it. The control using the actual `socket` ID succeeded.
+The failing case does not describe normal HTTP behavior.
+
+Both operations now resolve the target using the same parent
+facts, prior answers and source identifiers. Current input
+restrictions still run on new edits. Historical checks keep the
+recorded linking policy. Inventory rejects the inconsistent
+request and permits the correctly addressed second answer both
+before and after real resume. The unchanged command and its
+original assertions remain available.
+
+The two initial controls returned one failure and one pass.
+Both passed after the fix. These invocations ran separately.
+Only the reproduction returned 1. The trace check enumerated
+118 named tests and 29 directly specified files, all present.
+The 42 scenario descriptions and their owners matched. T16.3
+is still open. This inventory does not imply current execution
+of every registered scenario.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_inventory_commands.py -k second_answer_must_address -q --tb=short --junitxml=$work/zslot-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_inventory_commands.py -k second_answer_must_address -q --tb=short --junitxml=$work/zslot-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_inventory_commands.py \
+  tests/integration/test_inventory_lineage.py \
+  tests/integration/test_release_inventory.py \
+  tests/integration/test_review_evidence.py \
+  tests/integration/test_resume_clarification.py \
+  tests/integration/test_review_http.py \
+  tests/integration/test_retired_review.py \
+  tests/integration/test_missing_fields_review.py \
+  tests/integration/test_binding_placeholders.py \
+  tests/integration/test_connection_reviews.py -q --tb=short --junitxml=$work/zslot-pg.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_review_values.py \
+  tests/unit/test_selection_contracts.py \
+  tests/unit/test_order_validation.py -q --tb=short --junitxml=$work/zslot-unit.xml || exit $?
+uv run --offline --frozen pytest tests/browser/test_pending_review.py \
+  tests/browser/test_review_eligibility.py \
+  tests/browser/test_review_flow.py -q --tb=short --junitxml=$work/zslot-ui.xml || exit $?
+uv run --offline --frozen ruff check --no-cache src/busconfig/operations/inventory_lineage.py src/busconfig/review/clarifications.py tests/integration/test_inventory_commands.py
+uv run --offline --frozen ruff format --check src/busconfig/operations/inventory_lineage.py src/busconfig/review/clarifications.py tests/integration/test_inventory_commands.py
+git diff --check
+python3 -B "$work/m4-plan-trace-v2.py" "$work/zslot-trace.json"
+```
+
+JUnit recorded 163 PostgreSQL cases in 794.866 s, 78 unit cases
+in 24.761 s and 14 Chrome cases in 263.274 s. No errors or skips.
+Lint, formatting, whitespace and local links passed. Next,
+recheck R03c and B1-R1a independently, assemble again from
+a clean source and repeat the Linux and browser exercises.
 
 ### T16.3-B1-R1a · Diagnose the receipt before reading fields
 

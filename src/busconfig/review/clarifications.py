@@ -41,20 +41,26 @@ def fact_corrections_blocked(packet):
     )
 
 
-def _target(order, facts, reviews, fact_id):
+def recorded_fact_target(order, facts, reviews, fact_id):
+    """Resolve a correction against its parent before applying any new input policy."""
     previous = reviews.get(fact_id)
     source = facts.get(previous.source_fact_id if previous else fact_id)
     if not source or not source.assertion_ids or source.value_state == ValueState.NOT_APPLICABLE:
         return None
     key = source.property
-    if key in mica_v2.NATIVE_ONLY and mica_v2.extended_order(order):
-        return None
     if source.value_state == ValueState.MISSING and order.context.language_profile == "mica-v1":
         key = MISSING_MICA.get(key, key)
     identifier = order_id("FACT", order.order_snapshot_id, source.subject_id, key)
     if identifier in facts and identifier != source.fact_id and not previous:
         return None
     return source, key, identifier
+
+
+def _target(order, facts, reviews, fact_id):
+    target = recorded_fact_target(order, facts, reviews, fact_id)
+    if target and target[0].property in mica_v2.NATIVE_ONLY and mica_v2.extended_order(order):
+        return None
+    return target
 
 
 def correctable_facts(order, packet, instances):

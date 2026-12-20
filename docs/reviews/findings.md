@@ -66,6 +66,31 @@ their receipts were outside this pass.
 | T16.3-UI1a · P3 risk | `tests/browser/test_native_profiles_ui.py:19–27` could inspect the intercepted route before the browser requested the module. No failing run was observed at this point. | Wait for the request, verify the held route, select both files before continuing and check the result with Chromium. |
 | T16-W02a · P3 guidance | `docs/contracts.md:1855–1868` describes an internal client that expects its callers to have checked the model profile. | Direct operators to the checked host command. Bound the lower-level invocation to the client container. |
 
+### Targeted recheck at 7d965e2
+
+The same three reviewers independently compared
+`7d965e29a426d7b5ad5809d9560e7df754e7e6b9` to `9b27e4a` and the
+T16 base. They read the source, design, tests and contracts and
+used in-process synthetic probes. None ran pytest, touched a live
+service or edited the checkout. The following dispositions apply
+to the findings at `9b27e4a`.
+
+| Reviewer | Disposition | Evidence |
+|---|---|---|
+| `t16_lineage_recheck` | R02b, R03b, R04b · FIXED_AND_VERIFIED | Migration 003 and the old headers agreed in eight probes. The wrong Boolean, hard failure and resolved demand were refused. Seven additional attempt probes and both sides of `ff3d726` explain the two v2 formats. See [owner checks](../progress.md#t162-r02b04b--reconcile-the-backup-with-the-recorded-generation). |
+| `t16_engine_recheck` | B1-R1, W02a · FIXED_AND_VERIFIED | Approved. Each installation purpose rejected 19 malformed records before allocation. Valid double build and independent stop passed. Three mixed model profiles refused ordinary smoke before any write. Both host and worker commands now require two builds. |
+| `t16_loss_recheck` | W03a, UI1a · FIXED_AND_VERIFIED | Approved. Eleven relay probes and 16 exit sequences distinguished the first response byte from a closed connection. The browser test holds the exact pending script and selects both files before release. See [owner checks](../progress.md#t163-b1-r1-w03a-and-follow-up-operator-checks). |
+
+The lineage reviewer requested changes on R03c. The engine
+reviewer also found a new diagnostic issue. Both reproduced
+locally. Neither observation proves a bad record was produced
+through the standard interface.
+
+| ID and severity | Evidence at `7d965e2` | Correction and required regression |
+|---|---|---|
+| T16.2-R03c · P2 | `operations/inventory_lineage.py:45–61` missed the projected fact check in `review/clarifications.py:54–56`. An interrupted second answer addressing the original `Socket` instead of `socket` could pass inventory but fail resume. The reviewer reproduced this with a linked order and a condition substitute. | Share the recorded target check. Require rejection with the old ID and successful readback and resume with the effective ID. Use actual PostgreSQL, matching request and snapshot hashes, and a valid parent in both cases. |
+| T16.3-B1-R1a · P3 | `scripts/release_engine.py:200` read a field of a non-object JSON root. Installation failed before creation but `scripts/release.py:407–414` did not catch AttributeError. | Check the root type. The [CLI regression](../progress.md#t163-b1-r1a--diagnose-the-receipt-before-reading-fields) at `94ab5eb` checks fixed diagnostics and no new instance for null, Boolean, number, list and string. |
+
 ## T15.2 · First validation measurement at 630cd00
 
 Independent reviewer `validation_citations` returned

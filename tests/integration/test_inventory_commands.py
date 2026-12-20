@@ -7,7 +7,7 @@ from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.persistence.evidence import input_snapshot
 from busconfig.persistence.records import Conflict
 from busconfig.review.clarifications import apply_answer
-from busconfig.review.service import resume_clarification
+from busconfig.review.service import clarify_fact, resume_clarification
 from busconfig.settings import Settings
 from busconfig.workflow import advice, jobs
 from busconfig.workflow.files import BlobStore
@@ -70,6 +70,41 @@ def test_pending_answer_type_must_match_the_recorded_parent_condition(
         with pytest.raises(Conflict, match="INVALID_FACT"):
             resume_clarification(change, repo)
         rejected(db, tmp_path)
+
+
+@pytest.mark.parametrize("stale", [True, False])
+def test_second_answer_must_address_the_effective_fact(
+    db, release, review_case, review_bundle, tmp_path, monkeypatch, stale
+):
+    store = BlobStore(tmp_path)
+    order = review_case("review-missing")
+    repo, first = start_order(db, release, order)
+    _store_inputs(store, review_bundle, "review-missing", repo.snapshot("DRAFT", 0))
+    blank = fact(first, "Socket", owner="F-TAG", order=order)
+    parent = clarify_fact(correction(first, blank, "slate"), repo)
+    current = fact(parent, "socket")
+    assert current.fact_id != blank.fact_id and current.assertion_ids == blank.assertion_ids
+    command = correction(parent, current, "chalk", "again")
+    request = (
+        correction(parent, blank, "chalk", "again").mutation() if stale else command.mutation()
+    )
+    proof = repo.evidence(parent.decision_revision_id)
+    with monkeypatch.context() as writer:
+        # Model a mixed writer that recorded a second answer under the
+        # original blank's request, with all derived hashes matching it.
+        if stale:
+            writer.setattr(type(command), "mutation", lambda self: request)
+        updated, _ = apply_answer(command, proof, release)
+    repo.advance(request, input_snapshot("DRAFT", 2, updated))
+    if stale:
+        with pytest.raises(Conflict, match="INVALID_FACT"):
+            resume_clarification(request, repo)
+        rejected(db, tmp_path)
+    else:
+        saved = inspect(db, tmp_path)["orders"]["DRAFT"]
+        assert saved["pending_clarification"] == canonical_hash(request)
+        resume_clarification(request, repo)
+        assert inspect(db, tmp_path)["orders"]["DRAFT"]["pending_clarification"] is None
 
 
 def test_resolved_exclusion_does_not_authorize_a_new_confirmation(

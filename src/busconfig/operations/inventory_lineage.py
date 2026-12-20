@@ -8,16 +8,13 @@ from busconfig.domain.contracts import (
     ReviewedDemand,
     ReviewedFact,
     ReviewState,
-    ValueState,
 )
 from busconfig.domain.order_linking import derive_links
-from busconfig.domain.order_sources import order_id
-from busconfig.domain.reviews import MISSING_MICA
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.operations.inventory_sources import require
 from busconfig.orders.mica_v2 import effective_source_issues
 from busconfig.persistence.evidence import input_snapshot
-from busconfig.review.clarifications import fact_corrections_blocked
+from busconfig.review.clarifications import fact_corrections_blocked, recorded_fact_target
 from busconfig.review.commands import ClarifyFactCommand, ConfirmDemandCommand
 from busconfig.review.lineage import recorded_answer
 from busconfig.validation.candidate import valid_order_value
@@ -43,26 +40,26 @@ def _answer(request, parent):
     state = order.context.review or ReviewState()
     identity = _identity(request)
     if isinstance(cmd, ClarifyFactCommand):
-        prior = next((r for r in state.facts if r.fact_id == cmd.fact_id), None)
-        source_id = prior.source_fact_id if prior else cmd.fact_id
-        fact = next(f for f in order.facts if f.fact_id == source_id)
+        target = recorded_fact_target(
+            order,
+            {f.fact_id: f for f in order.facts},
+            {r.fact_id: r for r in state.facts},
+            cmd.fact_id,
+        )
+        require(target is not None)
+        fact, key, identifier = target
         owner = next(i.function_id for i in order.instances if i.instance_id == fact.subject_id)
-        key = fact.property
-        if fact.value_state == ValueState.MISSING and order.context.language_profile == "mica-v1":
-            key = MISSING_MICA.get(key, key)
         packet = parent.preparation.packets[owner]
         conditions = [s for s in packet.context.conditions if s.target == key]
         require(
-            fact.assertion_ids
-            and fact.value_state != ValueState.NOT_APPLICABLE
-            and not fact_corrections_blocked(packet)
+            not fact_corrections_blocked(packet)
             and conditions
             and all(valid_order_value(s, cmd.value) for s in conditions)
         )
         record = ReviewedFact(
             **identity,
-            source_fact_id=source_id,
-            fact_id=order_id("FACT", order.order_snapshot_id, fact.subject_id, key),
+            source_fact_id=fact.fact_id,
+            fact_id=identifier,
             function_id=owner,
             subject_id=fact.subject_id,
             property=key,

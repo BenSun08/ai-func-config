@@ -2037,7 +2037,11 @@ policy, preparation, budget, order and knowledge bindings even
 if the workflow subsequently failed or was cancelled.
 
 Verify the answer against the conditions and demand state of
-the parent. A manual result must refer to a scoped, unresolved
+the parent. When a correction gives a missing native field a
+different effective ID, later edits must target that effective
+ID. Keep the original assertion IDs and source field. For
+example, after filling the blank `Socket`, retain that blank
+and submit subsequent changes against `socket`. A manual result must refer to a scoped, unresolved
 behavior check with confirmed requirement evidence and no
 disqualifying parent failure. Do not reparse a historical
 document using a different current reader to grant authority.
