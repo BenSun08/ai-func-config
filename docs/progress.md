@@ -27,10 +27,179 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | T16.1 isolated deployment. T16.2 backup and recovery, then T16.3 handoff and independent review. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | T16.1 verified on the isolated candidate. T16.2 backup and recovery in progress. T16.3 handoff and independent review pending. |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16.1 · Real dispatch, interrupted publication and cancellation
+
+2026-12-20 UTC. Starting at `5ed4c80300b2f258ddda937a0ce0c83d9fb38aa7`.
+The drill lives outside the installed application. Only a new
+disposable synthetic project may enter the destructive test. Neither
+a pre-existing state directory nor the address of a shared system
+is an input. The caller supplies a private Unix socket for an
+independently launched loopback model. The disposable relay shares
+the worker network namespace. It permits the five pinned HTTP
+operations. It records dispatch markers and provider token counts,
+never request or response text. No service has a Docker socket.
+
+The two verifier tests both failed without the driver in 0.10 s.
+After adding it, Ruff fixed an import ordering issue and both passed
+in 0.09 s. The 56 related checks passed in 7.02 s. All 97 worker,
+monitoring, delivery and model adapter checks passed against the
+private test database in 237.09 s. The latter ran concurrently with
+the real drill in its own separate database.
+
+```sh
+uv run --offline --frozen pytest -q --tb=short runtime/t16-red/test_restart_drill.py --junitxml=$work/zdrill-red.xml
+set -eo pipefail
+uv run --offline --frozen ruff format scripts/drill_worker.py scripts/drill_relay.py scripts/drill_checkpoint.py \
+  tests/unit/test_restart_drill.py scripts/release_host.py scripts/release_files.py
+uv run --offline --frozen ruff check --no-cache --fix scripts/drill_worker.py scripts/drill_relay.py scripts/drill_checkpoint.py \
+  tests/unit/test_restart_drill.py scripts/release_host.py scripts/release_files.py
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_restart_drill.py --junitxml=$work/zdrill-green.xml || exit $?
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_release_host.py \
+  tests/unit/test_release_bundle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_release_monitor_codes.py --junitxml=$work/zdrill-reg.xml || exit $?
+git diff --check
+set -eo pipefail
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen ruff format --check scripts/drill_worker.py scripts/drill_relay.py scripts/drill_checkpoint.py \
+  tests/unit/test_restart_drill.py scripts/release_host.py scripts/release_files.py
+uv run --offline --frozen ruff check --no-cache scripts/drill_worker.py scripts/drill_relay.py scripts/drill_checkpoint.py \
+  tests/unit/test_restart_drill.py scripts/release_host.py scripts/release_files.py
+uv run --offline --frozen pytest -q --tb=short tests/integration/test_worker_advice.py \
+  tests/integration/test_workflow_api.py \
+  tests/integration/test_release_monitor.py \
+  tests/integration/test_delivery_smoke.py \
+  tests/integration/test_model_adapter.py --junitxml=$work/zdrill-broad.xml || exit $?
+git diff --check
+test ! -e $work/zwd1.tgz
+uv run --offline --frozen python -B - <<'KIT'
+from pathlib import Path
+from scripts.package_release import package
+print(package(Path.cwd(),Path('$work/zwd1.tgz'),candidate=True))
+KIT
+```
+
+I verified Qwen GGUF
+`74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db`
+and the local llama-server
+`83e211eeb61dc75f459b0e0f1b95af286ecf7eca054471201a71f341a6fd618c`
+(build 13170, b03a763b5). A sandboxed process listing was denied.
+After approved read-only inspection I confirmed the exact model
+and forward processes. The VM reported mode 0700 on the socket
+directory, 0600 on the socket and the expected model name. The
+following uses variables for those temporary directories and
+separate local terminals. No external host was used.
+
+```sh
+shasum -a 256 "$work/qwen.gguf" "$work/llama-b13170/llama-server"
+"$work/llama-b13170/llama-server" --version
+.venv/bin/python -B -m scripts.serve_model --server "$work/llama-b13170/llama-server" --weights "$work/qwen.gguf" >/dev/null 2>&1
+ssh -F "$work/vm/bc/ssh.config" -S none -o ExitOnForwardFailure=yes -o ServerAliveInterval=45 -NT -R "$provider:127.0.0.1:18193" lima-bc
+```
+
+In the VM I verified the input archive
+`d6dc0ddca1c9d5ce9ac066660de6b4cc782640078a4bcdec85d53c8b9c28f7f5`, entered a new
+private directory, extracted and ran the following. The provider
+socket never entered the bundle.
+
+```sh
+cd kit
+find . -type d -exec chmod 0755 {} +
+find . -type f -exec chmod 0444 {} +
+test -d "$WHEELHOUSE"
+test -S "$provider"
+host=$(dirname "$PWD")
+python3 -B -m scripts.drill_worker --sudo --provider "$provider" --wheelhouse "$WHEELHOUSE" --output "$host/trial" >"$host/restart-result.json"
+cmp <(python3 -B -c 'import json;print(json.dumps(json.load(open("../trial/restart.json")),sort_keys=True))') "$host/restart-result.json"
+echo 'Verified the restart receipt and persisted copy'
+```
+
+The operator created and approved a separate demo revision before
+the drill. All three exercise runs used E01 on its own order and
+a fresh idempotency key. The relay passed the real request to the
+server before raising the dispatch marker. The application was
+unmodified. A second connection held the ASSESS run row only for
+the file-before-commit interruption. It matched the new object to
+the same run, stage, input hash and attempt ID before killing the
+worker. Neither lease was shortened. Only a fresh worker could
+attach an output after the original 180-second lease.
+
+During the exercise I also checked BuildKit usage on the dedicated
+host. The initial description filter needed a pattern without
+literal spaces. A first exact-ID filter retained the last layers and
+freed nothing. The next filter traced all 16 application COPY steps
+to reclaimable, unshared cache entries. Only the 122 confirmed IDs
+were removed with `docker buildx prune --force --filter "$ids"`.
+The post-check verified the subset and 3.232 GB freed. The image,
+15 local image records, five containers and four volumes remained.
+The Linux filesystem showed 7.8 GiB available. Do not use a global
+prune command to reproduce this housekeeping.
+
+| Interruption | Host time | Observed outcome |
+| --- | ---: | --- |
+| Cancel | 26.888 s | CANCELLED, one late response, zero added revisions and the same working pointer |
+| While inference was in flight | 187.299 s | ASSESS 1 expired, 2 succeeded on the same input. One new revision reached WAITING_REVIEW. |
+| After the checkpoint file was written | 187.175 s | ASSESS 1 expired. Its object stayed unattached. Attempt 2 committed a different object. One new revision reached WAITING_REVIEW. |
+
+All three provider replies recorded 2,419 prompt and 319 completion
+tokens each. The unattached file had INVALID_CANDIDATE_ID. The
+fresh worker had no relay and recorded MODEL_UNAVAILABLE during
+each recovery. No model advice entered the deterministic choice.
+I confirmed the dedicated model command line again, stopped only
+that process with SIGINT, then verified live and ready both 200,
+the same approved revision and seven evidence blocks, and the same
+workbook digest. The model reported unavailable. After teardown I
+closed only the separate socket forward. Both processes exited 0.
+The private disposable PostgreSQL test tunnel remained separate.
+
+Linux recorded 578.573 s including build and cleanup. The [worker
+restart receipt](examples/operations/worker-restart.json) and
+[deployment and smoke report](examples/operations/deployment.json)
+were transferred back with SHA-256
+`b41ad29309a1bdcb1eb047236cb71f4f9183d5fc3469f8d8e9ab204efd1eb78d`
+and `70cc5db2bd4a786a9378c9ced327fdcd3ebddbf2dadb864a76867b4b0098b27f`
+respectively. Both are marked candidate and used the same runtime
+image. Their commit fields identify the base of each development
+transfer. The driver changes had not been committed at transfer time.
+
+```sh
+set -eo pipefail
+uv run --offline --frozen ruff format tests/unit/test_restart_drill.py
+uv run --offline --frozen ruff check --no-cache scripts/drill_worker.py scripts/drill_relay.py scripts/drill_checkpoint.py \
+  tests/unit/test_restart_drill.py scripts/release_host.py scripts/release_files.py
+uv run --offline --frozen pytest -q --tb=short tests/unit/test_restart_drill.py \
+  tests/unit/test_release_host.py \
+  tests/unit/test_release_bundle.py --junitxml=$work/zwd-receipt.xml || exit $?
+git diff --check
+test "$(shasum -a 256 docs/examples/operations/deployment.json |cut -c1-64)" = 70cc5db2bd4a786a9378c9ced327fdcd3ebddbf2dadb864a76867b4b0098b27f
+uv run --offline --frozen python -B - <<'CHECK'
+import json
+from pathlib import Path
+from busconfig.domain.serialization import canonical_hash
+d=json.loads(Path("docs/examples/operations/deployment.json").read_bytes())
+w=json.loads(Path("docs/examples/operations/worker-restart.json").read_bytes())
+assert d['build']['image']==w['image']==d['install']['image']
+assert d['build']['candidate'] is True and w['candidate'] is True
+assert d['outage']['approval']==d['demo']['approval']
+assert d['outage']['file_hash']==d['demo']['file_hash']
+assert d['credentials_found']==0 and d['cleaned']
+for r in (d['demo'],d['demo']['history']):
+    assert canonical_hash(r['manifest'])==r['manifest_hash']
+print("Both installation checks used the same image. Original and replaced manifests match.")
+CHECK
+```
+
+The 38 checks passed in 6.26 s including the saved interruption
+receipt. Separate checks matched both installation image IDs and
+the original and superseding approval export manifests. T16.1
+verified on a development candidate. Next T16.2. Repeat the
+deployment and restore from a clean commit for T16.3 before
+independent review of this entire feature.
 
 ### T16.1 · Install and exercise an isolated Linux project
 

@@ -8,6 +8,7 @@ import secrets
 import stat
 from dataclasses import dataclass
 from pathlib import Path
+from uuid import uuid4
 
 from scripts.release_engine import IMAGE
 from scripts.release_files import ROOT, read_json, regular, require, write_json
@@ -214,14 +215,19 @@ def inspect(engine, target, name, db_image):
     return info
 
 
-def request(target, path, *, authenticated=False, expected=200, binary=False):
+def request(target, path, *, authenticated=False, expected=200, binary=False, payload=None):
     conn = http.client.HTTPConnection("127.0.0.1", target.port, timeout=10)
     headers = {}
     if authenticated:
         token = (target.private / "reviewer").read_text("ascii").strip()
         headers["Authorization"] = "Bearer " + token
     try:
-        conn.request("GET", path, headers=headers)
+        if payload is None:
+            conn.request("GET", path, headers=headers)
+        else:
+            headers["Content-Type"] = "application/json"
+            headers["Idempotency-Key"] = uuid4().hex
+            conn.request("POST", path, json.dumps(payload), headers=headers)
         response = conn.getresponse()
         require(response.status == expected, "Unexpected response on the local port")
         limit = 8 * 1024 * 1024

@@ -1911,6 +1911,23 @@ instances. It checks the generated credentials against the reports.
 Only after tearing down the project and confirming its resources
 are gone may it retire those generated files.
 
+### Optional worker interruption exercise
+
+Use `python3 -B -m scripts.drill_worker` on the operator host.
+It accepts a wheel directory, a new output directory and the
+private model socket. It creates its own installation and refuses
+an existing output directory. Run it only with a dedicated local
+model process that can be stopped at the prompt. Keep the provider
+on loopback. The temporary relay holds a real reply in memory
+while the driver cancels a run, interrupts the worker or verifies
+a file not yet attached to the database. The receipt identifies
+the attempt and provider usage separately from its business
+outcome. An abandoned object has no database attachment. An
+expired attempt cannot publish its output. Reclaimed attempts
+keep the input hash and take a new attempt identity. A late
+reply after cancellation increments the stale counter. The
+prior working pointer and revision list must remain unchanged.
+
 ## T15 · Offline evaluation
 
 The independent [protocol](evaluation-protocol.md) and frozen inventories
