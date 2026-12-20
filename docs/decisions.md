@@ -1,5 +1,16 @@
 # Implementation decisions
 
+## T15.2 · Bind the standalone report to the recorded experiment — 2026-12-20
+
+A stale threshold can leave a polished but incorrect account of a
+measurement. A check elsewhere in the CLI cannot establish which
+bytes the report used. Check each bounded input against its immediate
+parent, parse those bytes and reuse that value in the text and tables.
+Compare the lock and all controls with the first registration. An
+application correction must remain visible alongside the original
+runtime. Keep the aggregate receipt check and offline replay as a
+separate gate for the whole archive.
+
 ## T15.2 · Preserve the failed registration and both comparisons — 2026-12-20
 
 The first validation captured every arm but failed before aggregation.

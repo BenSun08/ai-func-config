@@ -1788,6 +1788,15 @@ Missing human measurements are null. An operational scenario receipt
 requires all phases of each pinned node and the successful process exit.
 Changing a frozen reference or split is a new experiment version.
 
+The standalone report binds the current protocol, decision,
+manifests and advisory summary to the same receipt file. Compare
+digests before decoding, including the summary and case files in
+each manifest and the required test evidence in the protocol.
+Compare the entire control set and lock with the first registration.
+Show both runtime digests. The report checks its own inputs. The
+full archive check separately binds the receipt root and reconciles
+raw observations against the measured outcomes.
+
 Measurement version 2 binds the original registration, receipts
 and both earlier manifests in `first_attempt`. Check the complete
 [earlier inventory](evaluation-protocol.md#measurement-history-and-reuse).

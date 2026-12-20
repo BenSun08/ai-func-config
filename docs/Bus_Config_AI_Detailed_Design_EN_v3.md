@@ -1351,6 +1351,11 @@ different devices cannot supply a unique guard operand. A dependency
 alone does not authorize two revisions to share an interconnecting
 signal. Verify allocation, direction and port evidence separately.
 
+The report must display the application digest for each registration.
+Check the bytes of each input before using it and compare frozen
+controls across both attempts. A new seal alone does not establish
+that the original criteria were preserved.
+
 A direct field exclusion and the assessment after allocation answer
 different questions. Verify the original mismatch first, then the
 same instance and field with its effective requirements. A conflicting

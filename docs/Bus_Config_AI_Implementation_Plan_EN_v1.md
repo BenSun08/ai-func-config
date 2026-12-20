@@ -1100,6 +1100,10 @@ preparation stops and fixed pools. Reject substitutions in the earlier
 archive. Repeat development and validation under the reviewed reader,
 disclose the reuse and compare observations apart from timing.
 Keep the single test execution behind the original decision gate.
+In `test_release_report.py`, verify the exact protocol bytes, reject
+replaced controls even under new seals, and distinguish two different
+application builds. Check summary, case, mandatory and advisory inputs
+against their parent records before rendering.
 
 Extend the M1 replay in `evals/runners/ablate_retrieval.py`. The planned command `uv run python -m evals.runners.ablate_retrieval --split validation` runs both §18.5 experiments. Write a pinned manifest, per-order JSON results and a summary with denominators, resource use, case regressions and the default decision. Test the runner on deliberately corrupted manifests, missing paired cases, misleading partial scores and a lost trailing exception. Freeze thresholds before validation and choose the release policy before opening test results.
 

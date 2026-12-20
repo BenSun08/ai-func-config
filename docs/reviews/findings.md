@@ -118,6 +118,40 @@ passed 37 checks in 114.90 s with `-p no:cacheprovider -q --tb=short`.
 This recheck used development data only. It did not run a database,
 server, model or full CI. Restart protection used simulated archives.
 
+## T15.2 · Measurement recheck at b3ec1f2
+
+Independent reviewer `validation_citations` examined
+`261aeb8..b3ec1f2` in an isolated archive. The reviewer matched
+46 files, 145 and 225 journal events, 72 first-validation observations
+and 14 development grades. All 209 targeted tests passed and all 19
+additional mutations were rejected. The largest decompressed
+validation record was 18,423,009 bytes. The oversized control failed.
+
+**T15-VC01, T15-VC02 and T15-DIAG01 · FIXED_AND_VERIFIED.**
+The review confirmed 132 checked exclusions and six transitions
+from a direct mismatch to a joint conflict. Only a checked revision
+with no other proven failure contributes its owner to the stop.
+A missing optional list never waives the question for each open
+function. The failed archive remains failed. Offline diagnostic
+counts for the three policies were 3/9 complete and 5/6 correct
+abstentions each. The original refusal on alder-32 lost credit.
+This review did not cover the separate VB-01 application change.
+
+**T15-MR-REPORT01 · P2 · CHANGES_REQUESTED.** In
+`scripts/release_report.py:450–467,505–511,590–591`, changing
+the critical acceptance threshold from zero to one left an
+existing report valid with a stale receipt. Replacing the
+runtime and recalculating its dependent seals also left an
+unconditional claim that the application stayed fixed. The
+reviewer reproduced both using a development-only synthetic
+report of 24,170 bytes. Registration separately refused the
+stale protocol. No real held-out result had been issued.
+
+Verify the exact protocol before interpreting it. Compare every
+fixed control with its first value and show both runtimes.
+Repeat the two mutations and check substitutions of each
+intermediate report input. Recheck the correction independently.
+
 ## EG and M0 · Cross-feature review at b4a8d33
 
 **CHANGES_REQUESTED** for the combination, EG-01–06 checks

@@ -9,9 +9,14 @@ from evals.runners.references import GOLD, read_json
 from evals.runners.study import REPORTS as OUT
 from evals.runners.study import _artifact, first_attempt
 
+FIRST = OUT.with_name("v0.1-first")
 
-def read(name):
-    return read_json(_artifact(OUT / name))
+
+def _sealed(path, pin):
+    """Parse exactly the bytes whose digest was checked."""
+    raw = _artifact(path)
+    equal(sha256(raw).hexdigest(), pin, f"Changed {path.name} seal")
+    return read_json(raw)
 
 
 def count(r):
@@ -55,12 +60,16 @@ def families(rows, arms):
     return tab(columns, totals)
 
 
-def checked(split):
-    root = Path(split)
-    data = read(root / "summary.json")
-    manifest = read(root / "manifest.json")
+def checked(split, manifest):
+    root = OUT / split
+    files = manifest["files"]
+    data = _sealed(root / "summary.json", files["summary.json"])
     require(data["split"] == split and data["gate"] is True, "Unverified split")
-    rows = {key: read(root / (key + ".json")) for key in sorted(manifest["orders"])}
+    rows = {}
+    for key in sorted(manifest["orders"]):
+        name = key + ".json"
+        require(Path(name).name == name, "Invalid report case")
+        rows[key] = _sealed(root / name, files[name])
     require(data["orders"] == len(rows), "Population drift")
     for arm, result in data["discovery"].items():
         for metric, values in result["metrics"].items():
@@ -307,14 +316,14 @@ def replay(name, summary):
     return "\n\n".join(lines)
 
 
-def invariant_report():
-    matrix = read_json(_artifact(GOLD / "mandatory.json"))
-    receipt = read("mandatory.json")
+def invariant_report(receipt):
+    raw = _artifact(GOLD / "mandatory.json")
+    matrix = read_json(raw)
     require(
         receipt["gate"] and set(receipt["scenarios"]) == set(matrix), "Mandatory group mismatch"
     )
     require(
-        receipt["manifest_sha256"] == sha256(_artifact(GOLD / "mandatory.json")).hexdigest(),
+        receipt["manifest_sha256"] == sha256(raw).hexdigest(),
         "Mandatory manifest drift",
     )
     require(len(receipt["nodes"]) == 127 and len(matrix) == 52, "Mandatory inventory changed")
@@ -355,8 +364,7 @@ def invariant_report():
     )
 
 
-def advice_report():
-    data = read("advisory/summary.json")
+def advice_report(data):
     rows = []
     counts = []
     outcomes = []
@@ -447,25 +455,59 @@ def advice_report():
     )
 
 
-def render():
-    decision = read("decision.json")
-    pins = read("receipts.json")
-    protocol = read("protocol.json")
+def _controls(pins):
+    protocol = _sealed(OUT / "protocol.json", pins["protocol"])
     equal(protocol["measurement_version"], 2, "Unregistered measurement version")
-    equal(protocol["first_attempt"], first_attempt(), "Unbound earlier measurement")
+    earlier = first_attempt()
+    equal(protocol["first_attempt"], earlier, "Unbound earlier measurement")
+    original = _sealed(FIRST / "protocol.json", earlier["protocol.json"])
+    # Only the execution code, written protocol and registration history can change.
+    current = {
+        k: v
+        for k, v in protocol.items()
+        if k not in {"source", "measurement_version", "first_attempt"}
+    }
+    equal(
+        current,
+        {k: v for k, v in original.items() if k != "source"},
+        "Changed measurement controls",
+    )
+    equal(protocol["source"]["lock"], original["source"]["lock"], "Changed measurement controls")
+    return protocol, original["source"]["runtime"]
+
+
+def render():
+    receipts = _artifact(OUT / "receipts.json")
+    pins = read_json(receipts)
+    protocol, prior_runtime = _controls(pins)
+    decision = _sealed(OUT / "decision.json", pins["decision"])
     require(
         decision["policy"] == "function" and decision["model"] == "disabled", "Unexpected policy"
     )
     require(
         decision["runtime"] == protocol["source"]["runtime"]
-        and decision["protocol"] == pins["protocol"],
+        and decision["protocol"] == pins["protocol"]
+        and decision["validation_sha256"] == pins["validation"]
+        and decision["mandatory"] == protocol["mandatory"]
+        and decision["freeze"] == protocol["freeze"],
         "Unbound decision",
     )
-    require(
-        sha256(_artifact(OUT / "decision.json")).hexdigest() == pins["decision"],
-        "Changed decision seal",
-    )
-    splits = {p: checked(p) for p in ("development", "validation", "test")}
+    manifests = {}
+    splits = {}
+    for split in ("development", "validation", "test"):
+        manifest = _sealed(OUT / split / "manifest.json", pins[split])
+        require(
+            manifest["split"] == split
+            and manifest["gate"] is True
+            and manifest["policy"] == decision["policy"]
+            and manifest["freeze"] == protocol["freeze"]
+            and manifest["mandatory"] == protocol["mandatory"],
+            "Unbound split",
+        )
+        source = {k: manifest["software"][k] for k in protocol["source"]}
+        equal(source, protocol["source"], "Unbound acquisition software")
+        manifests[split] = manifest
+        splits[split] = checked(split, manifest)
     test = splits["test"][0]["discovery"]["function"]
     require(list(splits["test"][0]["discovery"]) == ["function"], "Unexpected held-out arm")
     require(
@@ -507,8 +549,13 @@ The [first protocol](v0.1-first/protocol.json),
 [development results](v0.1-first/development/summary.md)
 and [validation journal](v0.1-first/validation/attempt.jsonl) are preserved. The corrected
 reader checks both evidence stages, the scope of the stop and the original failure archive.
-The application, answer files, limits and adoption criteria stayed fixed. Neither
-attempt used the held-out orders for policy selection.
+The frozen inputs, answers, dependency lock, limits and adoption criteria stayed fixed.
+Neither attempt used the held-out orders for policy selection.
+
+| Application | SHA-256 |
+| --- | --- |
+| First runtime | `{prior_runtime}` |
+| Current runtime | `{protocol["source"]["runtime"]}` |
 
 ## How to read the counts
 
@@ -548,11 +595,11 @@ did not compete to become the default."""
         [
             why,
             *[replay(p, splits[p][0]) for p in ("development", "validation")],
-            advice_report(),
-            invariant_report(),
+            advice_report(_sealed(OUT / "advisory/summary.json", pins["advisory"]["summary.json"])),
+            invariant_report(_sealed(OUT / "mandatory.json", protocol["mandatory"])),
         ]
     )
-    software = read("test/manifest.json")["software"]
+    software = manifests["test"]["software"]
     platform = f"Python {software['python']} on {software['system']} {software['architecture']}"
     appendix = f"""## Reproduce the checks
 
@@ -582,7 +629,7 @@ validation replays. Any future reuse of these held-out families must be disclose
 | Protocol | `{pins["protocol"]}` |
 | Candidate decision | `{pins["decision"]}` |
 | Held-out manifest | `{pins["test"]}` |
-| Receipt file | `{sha256(_artifact(OUT / "receipts.json")).hexdigest()}` |"""
+| Receipt file | `{sha256(receipts).hexdigest()}` |"""
     data.append(appendix)
     return "\n\n".join(data) + "\n"
 

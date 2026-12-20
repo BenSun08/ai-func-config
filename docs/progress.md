@@ -25,7 +25,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T12 review after T09/T11 | MERGED_LOCAL | fac20a2, R01–05 and C01–03 closed. 68 checks on main. |
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
-| M4 | T15 evaluation after application and T02 | IN_REVIEW | Check the measuring code independently. Resolve VB-01 on the application and reconcile both versions before registration. |
+| M4 | T15 evaluation after application and T02 | IN_REVIEW | Recheck T15-MR-REPORT01 and VB-01 independently before reconciling the new evidence. |
 | M4 | T16 operations after M3 and T15 gate | TODO | T16.1 isolated packaging |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
@@ -14120,6 +14120,107 @@ values conflict. Recheck the measuring code here, integrate the
 separate reviewed correction and validate the new application and
 measurement identities together before repeating either population.
 The test orders remain reserved.
+
+### T15.2 · Cross-platform readback and standalone report checks
+
+2026-12-20 UTC. After committing the first measurement correction at
+`b3ec1f2d6774fed62f9c8f30e0f7a0793b85110a`, I verified its source
+and the intact archived failure. I used the local Linux image from
+the earlier development readback. The private bundle with 735 files
+included the original archive, development labels, mandatory evidence,
+locked dependencies and check script. It omitted validation and test
+labels and the release scenario directory.
+
+```sh
+python3 -B "$work/audit-study-history-v3.py" b3ec1f2d6774fed62f9c8f30e0f7a0793b85110a
+```
+
+The isolated read-only Docker invocation used `--pull never`,
+`--network none`, `--cap-drop ALL` and a 512 MiB temporary
+filesystem. The checked input archive had SHA-256
+`5a6c501eb8ca6ee50cd8af114586ccfd03530efd1291fad013c70d7f86b30a25`. The script in the container
+confirmed UID 10001 and the dependency lock, then performed
+the following checks with no matcher, service or inference calls.
+
+```sh
+/inspect/.venv/bin/python -BPu - <<'RUN'
+from pathlib import Path
+from evals.runners import study
+from evals.runners.references import digest
+assert digest(study._pretty(study.protocol()))=='fbbb37578334ea393628761826a21f4f7421fc3850dd8ef876d2c8a77a73b85d'
+out=study.verify(Path("evals/reports/v0.1-first/development"),'development',expected_digest='e5729efbafa91f2fd46c3187a3001ef634b04b7d46588a11c770a8b4de508e62')
+assert out['gate'] and out['orders']==14
+RUN
+/inspect/.venv/bin/python -IB compare-published-cases.py evals/reports/v0.1-first/development
+```
+
+Linux x86-64, Python 3.12.16, independently reopened 14 orders in
+four families. Arithmetic agreed for 42 discovery records, 57 metrics,
+117 resource checks, 38 ablations and 28 replays. The
+[independent measurement recheck](reviews/findings.md#t152--measurement-recheck-at-b3ec1f2)
+closed three findings and raised T15-MR-REPORT01.
+
+```sh
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled
+.venv/bin/python -BPu "$work/report-unchanged.py"
+uv run --offline --frozen ruff format tests/acceptance/test_release_report.py
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_release_report.py --junitxml=$work/trm-red.xml
+```
+
+I independently reproduced the stale threshold with a miniature
+report. The first regression had 14 failures and 10 passes in 3.35 s.
+After checking the same bytes that supply the text, the initial
+lint check requested an import separator. I corrected it and reran.
+
+```sh
+uv run --offline --frozen ruff check --no-cache --fix --select I001 scripts/release_report.py
+uv run --offline --frozen ruff format scripts/release_report.py \
+  tests/acceptance/test_release_report.py
+uv run --offline --frozen ruff check --no-cache scripts/release_report.py \
+  tests/acceptance/test_release_report.py
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_release_report.py --junitxml=$work/trm-green.xml
+.venv/bin/python -BPu "$work/trm-check.py"
+```
+
+All 24 checks passed in 4.02 s. My larger private control used
+development records in all three columns, invented advice totals
+and temporary seals. All sections rendered and verified in 24,401
+bytes. An edited threshold failed the protocol digest. A freshly
+sealed threshold failed comparison with the first controls.
+Changing the runtime produced two distinct identifiers and rejected
+the original Markdown. This was a synthetic report test only.
+
+I added three independently resealed inconsistencies in the
+decision and manifests, then ran the related suites.
+
+```sh
+export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen ruff format scripts/release_report.py \
+  tests/acceptance/test_release_report.py
+uv run --offline --frozen ruff check --no-cache scripts/release_report.py \
+  tests/acceptance/test_release_report.py
+git diff --check
+uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_release_report.py \
+  tests/acceptance/test_experiment_archive.py \
+  tests/acceptance/test_validation_measurement.py \
+  tests/acceptance/test_release_gates.py --junitxml=$work/trm-reg.xml || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts || exit $?
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+git diff --check
+```
+
+All 157 tests passed in 65.50 s without skips, including 27
+report, 18 archive, 36 validation measurement and 76 release gate
+checks. Artifact replay, lint, formatting for 373 files and the
+diff check passed. Neither a registration nor a test directory
+was created.
+
+Recheck T15-MR-REPORT01 independently. Integrate the reviewed
+application fix after its own verification. Reconcile the actual
+combined evidence before a new registration. The six test orders
+remain reserved.
 
 ## Historical record through T07 implementation
 
