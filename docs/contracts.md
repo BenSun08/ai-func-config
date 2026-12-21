@@ -102,7 +102,12 @@ cell, table, paragraph or run and its revision against each locator.
 Check the full body in order, including uncited blocks. A discrepancy
 blocks attribute import with `LIBRARY_UNRESOLVED` and invalidates
 the snapshot even if the supplied pin matches its serialized data.
-[DOCX profile and feature support](docx-profile.md)
+Require a single traversal of the reported XML tree. Check sibling
+positions within each tag and parent, heading ancestry and the
+metadata of each physical insertion or deletion. A run stream
+requires an inline revision, even in the final paragraph. See
+[order checks on effective reports](docx-profile.md#order-checks-on-a-complete-effective-report)
+and [DOCX profile and feature support](docx-profile.md).
 
 ## Values, issues and evidence
 

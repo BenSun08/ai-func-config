@@ -33,10 +33,12 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | M4-T15-CLI1 · Paired CLI after 1fc907c | IN_REVIEW | 13 focused, 209 related and 41 integrated checks. Refuse a missing archive without starting a new acquisition. |
 | M4 | M4-T10-REPLAY · Model controls after 1b9f3a4 | CHANGES_REQUESTED | Artifact check and pinned replay fail on two link cases. Preserve the three earlier measurements. Verify the additional questions under current controls. |
 | M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | CHANGES_REQUESTED | Match ownership across accepted links. Block an unresolved instance from borrowing a property. Verify through the public pipeline. |
-| M4 | T05-PUB-02-R · T04–05 after 75dc325 | IN_REVIEW | 31 focused, 587 related and 119 worktree checks passed. Verify every native locator before accepting fields. |
+| M4 | T06-LINK-04 · Reviewed fitment after 1b9f3a4 | CHANGES_REQUESTED | An extra label lost the signed Boolean on the custom intake path. Exercise both Boolean values, corroborating and competing policies. |
+| M4 | T05-PUB-02-R · T04–05 after 75dc325 | VERIFIED_LOCAL | Approved on 270023b. 31 focused, 587 related and 119 worktree checks. Verify every native locator before accepting fields. |
+| M4 | T05-PUB-02-R2 / R1 · T04–05 sequence after 270023b | IN_REVIEW | 15 new negative controls. 134 focused, 602 adjacent and 134 worktree checks. Check ancestor and sibling order and revision attributes. |
 | M4 | T06-LINK-01, T06-LINK-02 · Order ownership after T05 | IN_REVIEW | 69 focused cases, 512 unit and 282 integration checks. Require compatible labels, usable scopes and an owner for current properties. |
 | M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
-| M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | IN_REVIEW | 17 targeted and 278 related checks. Verify final labels and all active declarations on disk and in the native import. |
+| M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | VERIFIED_LOCAL | Approved on 270023b. Check final labels and all active declarations on disk and in the native import. |
 | M4 | T16-W07-R1 · Timing of worker loss | IN_PROGRESS | 90 focused and 157 adjacent checks passed. Confirm the held request before expiry on Linux. |
 | M4 | T16-W07 · Proof of an actual reply | IN_PROGRESS | 77 focused and 406 adjacent checks passed. Confirm the worker-side evidence with the dedicated local model. |
 | M4 | T16-W06 · Current status on download | VERIFIED_LOCAL | 129 application and 95 operator regression checks. Reclassify the file without changing the approved workbook. |
@@ -57,6 +59,53 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T05-PUB-02-R2 and R1 · Verify the Word block sequence
+
+2026-12-21 UTC. Both source reviewers approved the individual
+locator, lifecycle and revised field checks at `270023b`.
+They independently found the same cross-block inconsistency.
+See [the two reports](reviews/findings.md#m4-source-and-knowledge-checks).
+
+In the private `270023b` copy five order variants, a skipped
+run and six revision metadata variants incorrectly loaded with
+recomputed pins. The first correction passed 131 focused and
+599 related checks. Three more probes reproduced a fabricated
+heading ancestor and plain paragraphs represented as runs, one
+at the very end. Check the parent stack through the last block.
+The final correction passed 134 focused and 602 related checks.
+The worktree repeated 134. Both attribute import and a separately
+pinned readback rejected each new variant. The original pin still
+failed independently. These tests check consistency of retained
+evidence. Continue to preserve and authenticate the native source.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py -k individual_blocks -q --tb=short --junitxml=$work/zmseq-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py -k skip_its_first -q --tb=short --junitxml=$work/zmseq-gap-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py -k physical_revision -q --tb=short --junitxml=$work/zmseq-meta-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py -k 'plain_paragraph or invent_a_parent' -q --tb=short --junitxml=$work/zmseq-body-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_docx_parser.py -q --tb=short --junitxml=$work/zmseq-body-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py \
+  tests/integration/test_docx_parser.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_assignments.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_retrieval.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_candidate_validation.py -q --tb=short --junitxml=$work/zmseq-body-adj.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py tests/integration/test_knowledge_release.py tests/integration/test_docx_parser.py -q --tb=short --junitxml=$work/zmseq-current.xml
+uv run --offline --frozen ruff check src/busconfig/ingest/docx_parser.py tests/integration/test_knowledge_locators.py
+uv run --offline --frozen ruff format --check src/busconfig/ingest/docx_parser.py tests/integration/test_knowledge_locators.py
+git diff --check
+```
+
+Next obtain both independent rechecks and repeat the clean handoff
+from the corrected source once outstanding findings are resolved.
 
 ### M4-T15-DEV and M4-T15-CLI1 · Make readback explicit
 

@@ -629,7 +629,65 @@ _BODY = "#/w:document/w:body/"
 _POSITION = re.compile(r"w:(tbl|tr|tc|p|ins|del|r)\[([1-9][0-9]{0,9})\]")
 
 
-def _native_position(path):
+class _BodyOrder:
+    """Track open XML ancestors and each parent's last ordinal per child tag."""
+
+    def __init__(self):
+        self.annotations = {}
+        self.previous = []
+        self.children = [{}]
+
+    def close(self, depth=0):
+        # The reader splits a paragraph into runs only for inline revisions.
+        for level, (tag, _) in enumerate(self.previous[depth:], depth + 1):
+            children = self.children[level]
+            if tag == "p" and children and not {"ins", "del"}.intersection(children):
+                raise ValueError("Split DOCX paragraph without an inline revision")
+        del self.children[depth + 1 :]
+
+    def visit(self, nodes, formatting):
+        shared = 0
+        for before, after in zip(self.previous, nodes, strict=False):
+            if before != after:
+                break
+            shared += 1
+        if shared == len(nodes) or (
+            self.previous and shared == len(self.previous) and self.previous[-1][0] != "tbl"
+        ):
+            raise ValueError("A DOCX paragraph cannot be both whole and split into runs")
+
+        # A revision may wrap several siblings. Its attributes belong to
+        # that one wrapper even if a different revision reuses the same ID.
+        notes = {k: v for k, v in formatting.items() if k.startswith("revision_")}
+        if len(nodes) > 1 and nodes[-2][0] in {"ins", "del"}:
+            if (
+                notes.keys() - {"revision_kind", "revision_id", "revision_author", "revision_date"}
+                or any(type(v) is not str for v in notes.values())
+                or (shared >= len(nodes) - 1 and notes != self.annotations)
+            ):
+                raise ValueError("Inconsistent DOCX revision metadata")
+            self.annotations = notes
+        elif notes:
+            raise ValueError("Unexpected DOCX revision metadata")
+
+        # Only a table emits its own marker before any descendants.
+        # Once we leave a subtree we may never re-enter it.
+        self.close(shared)
+        for depth in range(shared, len(nodes)):
+            tag, index = nodes[depth]
+            if tag == "tbl" and depth != len(nodes) - 1:
+                raise ValueError("Missing DOCX table marker")
+            prior = self.children[-1].get(tag, -1)
+            # Empty rows and cells may have no descendant blocks. Every other
+            # supported element has a marker, text block or revision content.
+            if index <= prior or (tag not in {"tr", "tc"} and index != prior + 1):
+                raise ValueError("DOCX source order contradicts sibling positions")
+            self.children[-1][tag] = index
+            self.children.append({})
+        self.previous = nodes
+
+
+def _native_position(path, order, formatting):
     """Decode the paths emitted by _Reader.walk without resolving a document."""
     part, marker, tail = path.partition(_BODY)
     if not marker or not part.startswith("/") or "#" in part:
@@ -641,6 +699,7 @@ def _native_position(path):
             raise ValueError("Invalid DOCX paragraph or table position")
         nodes.append((match[1], int(match[2]) - 1))
 
+    order.visit(nodes, formatting)
     tables = []
     cell = None
     pos = 0
@@ -676,6 +735,7 @@ def validate_effective_docx_blocks(library: ParseResult) -> None:
         raise ValueError("Missing or repeated DOCX block locations")
     root = None
     headings = ()
+    order = _BodyOrder()
     for index, block in enumerate(library.source_blocks):
         loc = block.locator
         if (
@@ -684,7 +744,9 @@ def validate_effective_docx_blocks(library: ParseResult) -> None:
             or loc.block_index != index
         ):
             raise ValueError("DOCX block order differs from the source inventory")
-        part, tables, cell, kind, revision, paragraph = _native_position(loc.xml_path)
+        part, tables, cell, kind, revision, paragraph = _native_position(
+            loc.xml_path, order, block.formatting
+        )
         if root is None:
             root = part
         if (
@@ -694,7 +756,13 @@ def validate_effective_docx_blocks(library: ParseResult) -> None:
             and block.formatting.get("kind") == "heading"
         ):
             kind = "heading"
-            if not loc.heading_path or loc.heading_path[-1] != block.raw_text:
+            ancestors = loc.heading_path[:-1]
+            if (
+                not loc.heading_path
+                or len(loc.heading_path) > len(_HEADINGS)
+                or ancestors != headings[: len(ancestors)]
+                or loc.heading_path[-1] != block.raw_text
+            ):
                 raise ValueError("Invalid DOCX heading")
             headings = loc.heading_path
         span = loc.text_span
@@ -711,6 +779,7 @@ def validate_effective_docx_blocks(library: ParseResult) -> None:
             or (kind != "table" and (span is None or span.start or span.end != len(block.raw_text)))
         ):
             raise ValueError("DOCX paragraph or table evidence differs from its native locator")
+    order.close()
 
 
 def parse_docx(

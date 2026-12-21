@@ -83,6 +83,24 @@ The parser retains “pulse twice” and the nested-cell “West” as deleted e
 The current clause reads “On contact, pulse once.” The following wrapped
 paragraph reads “Wait for the return signal.”
 
+### Order checks on a complete effective report
+
+At attribute import and snapshot readback, check the retained
+Word paths in block order. A table marker precedes its contents.
+The next paragraph, run, table or revision of the same kind under
+one parent has the next numbered position. Empty rows or cells
+can leave gaps. Closing a paragraph or cell ends that subtree.
+A complete paragraph cannot also be a stream of runs. The reader
+emits such a stream only for an inline revision.
+
+All children of one physical revision share the supplied ID,
+author and date. Distinct wrappers may reuse the same ID. A
+heading may keep an existing prefix of the preceding title path
+and append its own text. It cannot add unseen ancestors.
+These checks detect contradictions inside a report. Ordinals
+of different element types alone cannot determine their relative
+order. Keep the pinned original for native inspection.
+
 ## Structural replay in v1
 
 The pinned T04.1 profile and hierarchy JSON replay with `docx-structure-v1`.

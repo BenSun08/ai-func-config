@@ -42,6 +42,8 @@ def revised(tmp_path_factory):
     note = value.add_paragraph("Inspect before use.")._p
     note.addnext(insertion)
     insertion.append(note)
+    doc.add_heading("Service notes", level=8)
+    doc.add_paragraph("Read the service entry.")
     _save_library(bundle, manifest, doc)
     out = root / "release"
     assert compile_command(bundle, out, publish=True) == 0
@@ -168,3 +170,177 @@ def test_uncited_native_structure_is_checked_before_field_filtering(revised, tmp
     else:
         data = _update_locator(data, field, block_index=0)
     _reject(tmp_path / "snapshot.json", data)
+
+
+@pytest.fixture(scope="module")
+def mixed_runs(tmp_path_factory):
+    from tests.integration.test_knowledge_release import _track
+
+    root = tmp_path_factory.mktemp("word-order")
+    bundle = shutil.copytree(ANCHORS, root / "input")
+    _change_reset_field(bundle, "other")
+    manifest = read(bundle / "knowledge-inputs.json")
+    doc = Document(bundle / manifest["library"]["original_path"])
+    paragraph = doc.tables[4].rows[-1].cells[0].paragraphs[0]
+    paragraph._p.remove(paragraph._p.find(qn("w:ins")))
+    _track(paragraph, "del", "OLD")
+    paragraph.add_run("on_click")
+    _save_library(bundle, manifest, doc)
+    out = root / "release"
+    assert compile_command(bundle, out, publish=True) == 0
+    return bundle, out / "snapshot.json"
+
+
+def _exchange(data, left, right):
+    library = data["contents"]["library"]
+    bodies = next(c for c in library["configurations"] if c["config_revision_id"] == "GLINT.1")
+    config = next(c for c in data["config_revisions"] if c["config_revision_id"] == "GLINT.1")
+    i = left["locator"]["block_index"]
+    j = right["locator"]["block_index"]
+    first, second = left["block_id"], right["block_id"]
+    for entries in (bodies["body_block_ids"], config["source_block_ids"]):
+        a, b = entries.index(first), entries.index(second)
+        entries[a], entries[b] = second, first
+    for entries in (library["source_blocks"], library["completeness"]["supported_regions"]):
+        entries[i], entries[j] = entries[j], entries[i]
+    data = _update_locator(data, left, block_index=j)
+    return _update_locator(data, data["contents"]["library"]["source_blocks"][i], block_index=i)
+
+
+@pytest.mark.parametrize("operation", ["backwards", "whole", "split", "before-marker", "return"])
+def test_consistent_individual_blocks_cannot_contradict_xml_order(mixed_runs, tmp_path, operation):
+    bundle, path = mixed_runs
+    data = read(path)
+    library = data["contents"]["library"]
+    prefix = _block(data, "resets_")
+    i = prefix["locator"]["block_index"]
+    deleted, tail, value = library["source_blocks"][i + 1 : i + 4]
+    assert deleted["effective_status"] == "DELETED" and deleted["raw_text"] == "OLD"
+    assert tail["raw_text"] == "on_click" and value["raw_text"] == "True"
+    unit = next(c for c in data["config_revisions"] if c["config_revision_id"] == "GLINT.1")
+    assert "resets_on_click\nTrue" in unit["behavior"]
+    if operation == "backwards":
+        tail["raw_text"] = "on_clear"
+        unit["behavior"] = unit["behavior"].replace("resets_on_click", "on_clearresets_")
+        data = _exchange(data, prefix, tail)
+    elif operation == "return":
+        unit["behavior"] = unit["behavior"].replace(
+            "resets_on_click\nTrue", "resets_\nTrue\non_click"
+        )
+        data = _exchange(data, tail, value)
+    elif operation == "before-marker":
+        # A cell names a table with no earlier table marker at this position.
+        target = value["locator"]["xml_path"].replace("/w:tbl[5]", "/w:tbl[6]")
+        assert target != value["locator"]["xml_path"]
+        library["completeness"]["supported_regions"][i + 3] = target
+        data = _update_locator(data, value, xml_path=target, table_path=[5])
+    else:
+        # The value would be both a complete paragraph and a series of runs.
+        tail["raw_text"] = "on_clear"
+        paragraph = value["locator"]["xml_path"]
+        target = paragraph + "/w:r[1]"
+        tail["formatting"]["paragraph_path"] = paragraph
+        library["completeness"]["supported_regions"][i + 2] = target
+        unit["behavior"] = unit["behavior"].replace(
+            "resets_on_click\nTrue", "resets_\non_clearTrue"
+        )
+        data = _update_locator(data, tail, xml_path=target, cell=value["locator"]["cell"])
+        if operation == "split":
+            unit = next(c for c in data["config_revisions"] if c["config_revision_id"] == "GLINT.1")
+            unit["behavior"] = unit["behavior"].replace("on_clearTrue", "Trueon_clear")
+            data = _exchange(data, *data["contents"]["library"]["source_blocks"][i + 2 : i + 4])
+    _reject(tmp_path / "snapshot.json", data)
+    _reject_import(bundle, data)
+
+
+def _reject_import(bundle, data):
+    report = ParseResult.model_validate_json(canonical_json(data["contents"]["library"]))
+    source = SourceDocument.model_validate(data["contents"]["inputs"]["attributes"])
+    actual = source.model_copy(update={"original_path": str(bundle / source.original_path)})
+    assert "LIBRARY_UNRESOLVED" in {i.code for i in import_attributes(actual, report).issues}
+
+
+def test_run_cannot_skip_its_first_sibling(mixed_runs, tmp_path):
+    bundle, path = mixed_runs
+    data = read(path)
+    tail = _block(data, "on_click")
+    loc = tail["locator"]
+    assert loc["xml_path"].endswith("/w:r[2]")
+    changed = loc["xml_path"].replace("/w:r[2]", "/w:r[3]")
+    data["contents"]["library"]["completeness"]["supported_regions"][loc["block_index"]] = changed
+    data = _update_locator(data, tail, xml_path=changed)
+    _reject(tmp_path / "snapshot.json", data)
+    _reject_import(bundle, data)
+
+
+@pytest.fixture(scope="module")
+def repeated_wrapper_id(tmp_path_factory):
+    from tests.integration.test_knowledge_release import _track
+
+    root = tmp_path_factory.mktemp("word-wrappers")
+    bundle = shutil.copytree(ANCHORS, root / "input")
+    _change_reset_field(bundle, "other")
+    manifest = read(bundle / "knowledge-inputs.json")
+    doc = Document(bundle / manifest["library"]["original_path"])
+    paragraph = doc.tables[4].rows[-1].cells[0].paragraphs[0]
+    ins = paragraph._p.find(qn("w:ins"))
+    ins.set(qn("w:author"), "editor")
+    ins.set(qn("w:date"), "2026-01-01T00:00:00Z")
+    ins.find(qn("w:r")).find(qn("w:t")).text = "on_"
+    ins.append(paragraph.add_run("click")._r)
+    # A different wrapper may use the same id with other optional attributes.
+    _track(paragraph, "ins", "_extra")
+    _save_library(bundle, manifest, doc)
+    out = root / "release"
+    assert compile_command(bundle, out, publish=True) == 0
+    return bundle, out / "snapshot.json"
+
+
+@pytest.mark.parametrize("change", ["id", "author", "date", "missing", "plain", "number"])
+def test_each_physical_revision_has_one_set_of_annotations(repeated_wrapper_id, tmp_path, change):
+    bundle, path = repeated_wrapper_id
+    data = read(path)
+    first = _block(data, "on_")["formatting"]
+    last = _block(data, "click")["formatting"]
+    extra = _block(data, "_extra")["formatting"]
+    assert first == last and first["revision_id"] == extra["revision_id"] == "50"
+    assert "revision_author" not in extra
+    if change == "plain":
+        _block(data, "resets_")["formatting"]["revision_author"] = "editor"
+    elif change == "missing":
+        last.pop("revision_date")
+    elif change == "number":
+        extra["revision_id"] = 50
+    else:
+        last["revision_" + change] = "other"
+    _reject(tmp_path / "snapshot.json", data)
+    _reject_import(bundle, data)
+
+
+@pytest.mark.parametrize("text", ["annual", "Read the service entry."])
+def test_plain_paragraph_cannot_claim_a_run_stream_without_revisions(revised, tmp_path, text):
+    bundle, path = revised
+    data = read(path)
+    block = _block(data, text)
+    loc = block["locator"]
+    paragraph = loc["xml_path"]
+    block["formatting"] = {"kind": "run", "paragraph_path": paragraph}
+    target = paragraph + "/w:r[1]"
+    data["contents"]["library"]["completeness"]["supported_regions"][loc["block_index"]] = target
+    data = _update_locator(data, block, xml_path=target)
+    _reject(tmp_path / "snapshot.json", data)
+    _reject_import(bundle, data)
+
+
+def test_nested_heading_cannot_invent_a_parent(revised, tmp_path):
+    bundle, path = revised
+    data = read(path)
+    for text in ("Service notes", "Read the service entry."):
+        block = _block(data, text)
+        trail = block["locator"]["heading_path"]
+        assert trail[-1] == "Service notes"
+        data = _update_locator(
+            data, block, heading_path=[*trail[:-1], "Unreported heading", trail[-1]]
+        )
+    _reject(tmp_path / "snapshot.json", data)
+    _reject_import(bundle, data)

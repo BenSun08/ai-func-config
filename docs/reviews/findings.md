@@ -178,7 +178,28 @@ The repair verifies the ordered inventory, part, paragraph, run,
 table and cell before deriving a candidate or extracting a value.
 The owner verified rejection of an inconsistent separately pinned
 snapshot, rejection during attribute import and successful replay
-of the valid nested and inserted content. Independent review pending.
+of the valid nested and inserted content.
+
+**M4-T04-R1, M4-T04-R2 / T05-PUB-02 and T05-PUB-02-R ·
+APPROVED · FIXED_AND_VERIFIED.** `knowledge_release_review`
+and `native_release_review` independently checked `270023b`
+including `7881bf1` and `75dc325`. Tests included 15 malformed
+locator variants, ten lifecycle cases, 17 field checks and ten
+snapshot cases. Six inconsistent snapshots failed and four valid
+controls passed. Nested tables and inserted text survived the
+71-block native example. The earlier engineering definition check
+remained approved.
+
+**T05-PUB-02-R2 / T05-PUB-02-R1 · P2 · CHANGES_REQUESTED.**
+The reviewers independently found the same order defect in
+`ingest/docx_parser.py:632–713` at `270023b`. Positions were
+checked one by one. A run numbered two could precede run one,
+with an intervening deletion. The reconstructed label differed
+from the native order and an inconsistent separately pinned
+catalog could allow `A.1`. The original pin still refused changes.
+The owner reproduced reverse order, re-entry, paragraph overlap,
+a missing marker and inconsistent metadata on one wrapper.
+Verify the entire stream before projecting a label. Recheck pending.
 
 ### T06-LINK-01 and T06-LINK-02 · Owner verification
 
