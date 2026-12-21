@@ -28,6 +28,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
 | M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Recheck the six source findings, then repeat the clean deployment, interrupted clarification and live worker recovery. |
+| M4 | T05-PUB-01 · T05/T07 after 7881bf1 | IN_REVIEW | Four targeted and 389 related checks. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
 | M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | IN_REVIEW | 17 targeted and 278 related checks. Verify final labels and all active declarations on disk and in the native import. |
 | M4 | T16-W07-R1 · Timing of worker loss | IN_PROGRESS | 90 focused and 157 adjacent checks passed. Confirm the held request before expiry on Linux. |
 | M4 | T16-W07 · Proof of an actual reply | IN_PROGRESS | 77 focused and 406 adjacent checks passed. Confirm the worker-side evidence with the dedicated local model. |
@@ -49,6 +50,48 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T05-PUB-01 · Check the definition before releasing a claim
+
+2026-12-21 UTC. Reproduced the [engineering supplement finding](reviews/findings.md#m4-source-and-knowledge-checks)
+on `7881bf1`. In four separately compiled demo bundles, add only a
+definition for `awake_step` in the attribute workbook. Refresh the
+input hash. For each, call `compile_command(..., publish=True)`, load
+the local snapshot and run E01. Before the fix all four published.
+Three stopped at `Conflicting attribute definitions in one family`.
+The compatible Boolean requirement selected LEVEL-A.1 without
+granting whole-order approval. After repair the three conflicts
+gave code 2 and a reviewable draft. The control returned 0 and
+yielded the same decision. The four new tests each failed as
+expected before repair and then passed. The related checks passed
+389 cases, 210 integration and 179 unit, without skips.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_knowledge_release.py -k engineering_claim -q --tb=short --junitxml=$work/zmpub-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_release.py -k engineering_claim -q --tb=short --junitxml=$work/zmpub-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_release.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_assignments.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_retrieval.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_candidate_validation.py -q --tb=short --junitxml=$work/zmpub-adj.xml || exit $?
+uv run --offline --frozen ruff check src/busconfig/knowledge/compiler.py src/busconfig/retrieval/evidence.py src/busconfig/knowledge/engineering.py src/busconfig/knowledge/snapshots.py tests/integration/test_knowledge_release.py
+uv run --offline --frozen ruff format --check src/busconfig/knowledge/compiler.py src/busconfig/retrieval/evidence.py src/busconfig/knowledge/engineering.py src/busconfig/knowledge/snapshots.py tests/integration/test_knowledge_release.py
+git diff --check
+```
+
+Separately the grouped run on earlier clean `6fef1fd` finished at
+01:57:49 UTC. `uv lock --offline --check` and `bash scripts/verify.sh`
+passed 1,153 unit, 2,946 integration, 113 browser and 1,296
+acceptance cases. Integration emitted 25 known openpyxl conditional
+formatting warnings. The three model captures and frozen study
+readback passed. This historical check predates the current repairs.
+
+Local change `fix(knowledge): reject engineering claims that conflict with global definitions`.
+Next recheck both knowledge commits and address M4-T03-R1. On this
+branch an adjacent second table can still change an undecided demand.
 
 ### M4-T04-R1, R2 and T05-PUB-02 · Read a complete final label
 

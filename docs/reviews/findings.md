@@ -34,6 +34,26 @@ custom profiles. The fixed Mica entry point blocked the corresponding
 controls. The initial table records the review requests. Each owner
 reproduction, fix and subsequent independent decision is tracked separately.
 
+### M4 knowledge repairs before recheck
+
+Owner at `dc176fd` confirmed M4-T04-R1 and the shared
+M4-T04-R2 / T05-PUB-02 finding. Change `7881bf1` checks
+the complete catalog before filtering and uses one current
+paragraph view for behavior and label recognition. Both padded active
+declarations and conflicting revised labels now block the release.
+A unique revised label keeps its original block IDs.
+
+For T05-PUB-01 the owner reproduced three crashes on disk
+after `7881bf1`. The supplement declared `awake_step` for
+LEVEL-A.1. Adding the global definition alone sufficed. A Boolean
+preference, display-only Boolean and required string each let a
+reviewed release through and then failed discovery. The repair
+checks the projected comparison contract in the shared catalog
+enrichment step. All three now yield `ENGINEERING_REVIEW_INVALID`
+with the revision and code, and a compatible release reaches the
+planner. Reject a mismatched role again on pinned replay. These
+repairs await independent recheck.
+
 ## T16 preflight
 
 Three independent read-only reviewers examined

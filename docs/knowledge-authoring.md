@@ -374,6 +374,12 @@ revision once. Each reviewed Boolean interpretation of prose, typed port
 and finite behavior cites the full effective source text by block ID.
 Only the revision body and its own function preamble are eligible. Adding
 a Boolean interpretation cannot replace a normalized workbook entry.
+Its code may appear in the global definitions only with the same
+comparison contract, a Boolean required condition using `EQ`. This
+also applies to codes with no rows in `ConfigAttributes`. For example,
+registering the reviewed `awake_step` condition as a preference would
+give the same field two roles. Resolve the definition and review it
+again before publication.
 The compiler and published-snapshot loader repeat the projection and
 membership checks. A changed source, mismatched owner or missing revision
 requires a new review.

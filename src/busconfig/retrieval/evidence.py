@@ -6,7 +6,6 @@ from functools import cached_property
 
 from busconfig.domain.contracts import (
     AssessmentPreparation,
-    AttributeSpec,
     CandidateAssessment,
     CandidateSet,
     EvidenceExcerpt,
@@ -295,22 +294,14 @@ def _conditions(family, knowledge, *, mica_endpoints):
         for key in revision.attributes:
             scope, _, code = key.partition("/")
             if d := definitions.get(code):
-                declared.append(
-                    AttributeSpec(
-                        attribute_code=d.attribute_code,
-                        scope=scope,
-                        value_type=d.value_type,
-                        comparison_operator=d.comparison_operator,
-                        decision_role=d.decision_role,
-                        unit=d.unit,
-                        domain=d.domain,
-                        binding_fields=mica_v2.BINDING_FIELDS
-                        if mica_endpoints
-                        and key == "configuration/bindings"
-                        and d.value_type == "BINDING_LIST"
-                        else (),
-                    )
+                bindings = (
+                    mica_v2.BINDING_FIELDS
+                    if mica_endpoints
+                    and key == "configuration/bindings"
+                    and d.value_type == "BINDING_LIST"
+                    else ()
                 )
+                declared.append(d.comparison_spec(scope, binding_fields=bindings))
         for spec in declared:
             if canonical_hash(specs.setdefault(spec.key, spec)) != canonical_hash(spec):
                 raise ValueError("Conflicting attribute definitions in one family")

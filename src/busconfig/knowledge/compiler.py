@@ -11,6 +11,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 from pydantic import ValidationError
 
 from busconfig.domain.contracts import (
+    AttributeSpec,
     AttributeValue,
     CatalogConfiguration,
     DocxLocator,
@@ -56,6 +57,19 @@ class AttributeDefinition(VersionedModel):
     order_evidence_hints: Nonblank
     definition_evidence: Nonblank
     missing_policy: Literal["UNKNOWN"]
+
+    def comparison_spec(self, scope: str, *, binding_fields=()) -> AttributeSpec:
+        """Project the same reviewed contract for publication and order evidence."""
+        return AttributeSpec(
+            attribute_code=self.attribute_code,
+            scope=scope,
+            value_type=self.value_type,
+            comparison_operator=self.comparison_operator,
+            decision_role=self.decision_role,
+            unit=self.unit,
+            domain=self.domain,
+            binding_fields=binding_fields,
+        )
 
 
 class AttributeAssertion(AttributeValue, CatalogConfiguration):

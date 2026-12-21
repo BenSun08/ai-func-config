@@ -809,6 +809,13 @@ and each port retain their own citations. Legacy snapshots omit the new
 fields. The [authoring contract](knowledge-authoring.md#reviewed-engineering-supplement)
 also defines `ONE_OF` on an enumerated property.
 
+The supplement and retrieval use the same `AttributeDefinition.comparison_spec`
+for a given scope. A supplement can introduce a Boolean required field.
+Where its code has a global definition, the projected contracts must
+agree even when no workbook value references that definition. A mismatch
+blocks compilation with `ENGINEERING_REVIEW_INVALID` and prevents disk
+replay. A matching definition still cannot replace a workbook value.
+
 ### Native handoff to assessment preparation
 
 - `OrderContext.language_profile` selects an opt-in order language.

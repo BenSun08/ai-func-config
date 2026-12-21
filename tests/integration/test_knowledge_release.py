@@ -179,6 +179,82 @@ def test_disk_replay_checks_final_field_paragraph_against_locator(bundle, tmp_pa
         snapshots.load_published_snapshot(path, expected_snapshot_id=pin)
 
 
+def _declare_wake_step(native_bundle, tmp_path, kind, role):
+    bundle = shutil.copytree(native_bundle / "knowledge", tmp_path / "input")
+    manifest = read(bundle / "knowledge-inputs.json")
+    attrs = bundle / manifest["attributes"]["original_path"]
+    book = load_workbook(attrs)
+    sheet = book["AttributeDefinitions"]
+    # Engineering supplies the claim. The workbook only defines the field.
+    assert all(row[2] != "awake_step" for row in book["ConfigAttributes"].values)
+    definition = {
+        "attribute_code": "awake_step",
+        "value_type": kind,
+        "unit": None,
+        "domain": None,
+        "applicability_predicate": "always",
+        "comparison_operator": "EQ",
+        "decision_role": role,
+        "order_evidence_hints": "Level wake input",
+        "definition_evidence": "Reviewed step",
+        "missing_policy": "UNKNOWN",
+        "schema_version": "1.0",
+    }
+    sheet.append([definition[c.value] for c in sheet[1]])
+    book.save(attrs)
+    book.close()
+    manifest["attributes"]["byte_hash"] = digest(attrs)
+    save(bundle / "knowledge-inputs.json", manifest)
+    return bundle
+
+
+@pytest.mark.parametrize(
+    "kind,role",
+    [
+        ("BOOLEAN", "PREFERENCE"),
+        ("BOOLEAN", "DISPLAY_ONLY"),
+        ("STRING_ID", "REQUIRED_CONDITION"),
+    ],
+)
+def test_engineering_claim_checks_global_definition_before_release(
+    native_bundle, tmp_path, kind, role
+):
+    bundle = _declare_wake_step(native_bundle, tmp_path, kind, role)
+    out = tmp_path / "release"
+    assert compile_command(bundle, out, publish=True) == 2
+    [issue] = read(out / "issues.json")
+    assert issue["code"] == "ENGINEERING_REVIEW_INVALID"
+    assert "awake_step" in issue["message"]
+    assert "LEVEL-A.1" in issue["message"]
+    assert read(out / "draft.json")["contents"]["issues"] == [issue]
+    assert not (out / "snapshot.json").exists()
+
+
+def test_compatible_engineering_claim_reaches_retrieval_and_rechecks_on_reload(
+    native_bundle, tmp_path
+):
+    from busconfig.orders.native import load_native_order
+    from busconfig.pipeline import run_pipeline
+
+    bundle = _declare_wake_step(native_bundle, tmp_path, "BOOLEAN", "REQUIRED_CONDITION")
+    out = tmp_path / "release"
+    assert compile_command(bundle, out, publish=True) == 0
+    path = out / "snapshot.json"
+    data = read(path)
+    snap = snapshots.load_published_snapshot(path, expected_snapshot_id=data["snapshot_id"])
+    order = load_native_order(native_bundle / "orders" / "E01", snap)
+    draft = run_pipeline(order, snap)
+    draft.check_binding()
+    assert draft.plan.selections == {"F-LEVEL": "LEVEL-A.1"}
+
+    definitions = data["contents"]["attributes"]["definitions"]
+    field = next(d for d in definitions if d["attribute_code"] == "awake_step")
+    field["decision_role"] = "PREFERENCE"
+    pin = _repin(path, data)
+    with pytest.raises(ValueError, match="awake_step"):
+        snapshots.load_published_snapshot(path, expected_snapshot_id=pin)
+
+
 def test_render_then_compile_and_replay_in_fresh_directory(tmp_path):
     subprocess.run(
         [

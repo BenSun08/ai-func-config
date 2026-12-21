@@ -63,7 +63,7 @@ def parent_material(library):
     return result
 
 
-def enrich_catalog(review: EngineeringReview | None, library, configs):
+def enrich_catalog(review: EngineeringReview | None, library, configs, *, attributes_report):
     if review is None:
         return configs
     if review.library_hash != library.document.byte_hash:
@@ -76,6 +76,9 @@ def enrich_catalog(review: EngineeringReview | None, library, configs):
     units = {u.config_revision_id: u for u in library.configurations}
     parent = parent_material(library)
     blocks = {b.block_id: b for b in library.source_blocks}
+    workbook = (
+        {d.attribute_code: d for d in attributes_report.definitions} if attributes_report else {}
+    )
     result = []
     for c in configs:
         record = entries[c.config_revision_id]
@@ -95,6 +98,14 @@ def enrich_catalog(review: EngineeringReview | None, library, configs):
             spec = AttributeSpec(attribute_code=clause.attribute_code, value_type="BOOLEAN")
             if spec.key in attributes or "/" in clause.attribute_code:
                 raise ValueError("Engineering claim cannot replace a workbook field")
+            # Every attribute key uses the global definition during retrieval, even
+            # if there is no workbook value for this field in any revision.
+            definition = workbook.get(clause.attribute_code)
+            if definition and definition.comparison_spec(spec.scope) != spec:
+                raise ValueError(
+                    f"{c.config_revision_id} engineering claim {clause.attribute_code} "
+                    "conflicts with the reviewed attribute definition"
+                )
             definitions.append(spec)
             attributes[spec.key] = AttributeValue(
                 value_state=ValueState.KNOWN,

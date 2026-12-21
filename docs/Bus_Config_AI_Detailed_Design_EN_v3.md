@@ -419,6 +419,11 @@ whitespace and case. The reviewed membership still binds the exact text.
 | `definition_evidence` | Why the candidate's own value is believed correct |
 | `missing_policy` | Required comparison with missing evidence returns unknown |
 
+When an engineering supplement names a field in the global attribute
+dictionary, its comparison contract must agree with that definition.
+Check this at compilation and again on load, including fields without
+any normalized value rows.
+
 Do not treat all attributes as equal-weight scoring features. A confirmed required-condition failure rejects eligibility regardless of preferences. Colors may be display-only for one function and decision-relevant for another.
 
 Binding sets must retain signal roles and associations. For example, two sensors wired to two pins must not become two independent unordered lists that lose which sensor uses which pin.

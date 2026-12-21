@@ -170,7 +170,10 @@ class SnapshotCompilation(KnowledgeCompilation):
         functions = _function_ids(contents.profile)
         eligible = _eligible_units(inputs, contents.profile, library)
         configs = enrich_catalog(
-            inputs.engineering, library, _catalog(library, attributes, eligible)
+            inputs.engineering,
+            library,
+            _catalog(library, attributes, eligible),
+            attributes_report=attributes,
         )
         _validate_sources(inputs, library, attributes, rules)
         if any(
@@ -408,7 +411,9 @@ def compile_knowledge(
             failed("ATTRIBUTE_IMPORT_INVALID", inputs.attributes.original_path, exc)
         configs = _catalog(library, attributes, eligible)
         try:
-            configs = enrich_catalog(inputs.engineering, library, configs)
+            configs = enrich_catalog(
+                inputs.engineering, library, configs, attributes_report=attributes
+            )
         except errors as exc:
             failed("ENGINEERING_REVIEW_INVALID", inputs.library.original_path, exc)
         owners = {c.config_revision_id: c.function_id for c in configs}
