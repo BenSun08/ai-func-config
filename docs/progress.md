@@ -36,7 +36,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Preserve independent statements and compatible observations. 563 unit and 282 integration checks passed. |
 | M4 | T06-LINK-04 · Reviewed fitment after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Check both Boolean values and retain policy citations. Included in the same 845 checks. |
 | M4 | T06-LINK-05–07 and PERF-01 · Custom orders after b05c754 | VERIFIED_LOCAL | Independent approval on 22a2d2a. 176 focused, 619 unit and 282 integration checks. Verify the development tokens against their producer commits. |
-| M4 | T06-NA-01 · Identity applicability after 22a2d2a | IN_PROGRESS | Document the conservative identity boundary and exercise signed exclusions with and without a reviewed alias. |
+| M4 | T06-NA-01 · Identity applicability after 22a2d2a | IN_REVIEW | Document identity versus connection applicability. Run both direct and alias cases with and without a declared basis. |
 | M4 | T05-PUB-02-R · T04–05 after 75dc325 | VERIFIED_LOCAL | Approved on 270023b. 31 focused, 587 related and 119 worktree checks. Verify every native locator before accepting fields. |
 | M4 | T05-PUB-02-R2 / R1 · T04–05 sequence after 270023b | VERIFIED_LOCAL | 15 new negative controls. 134 focused, 602 adjacent and 134 worktree checks. Both reviewers approved the sequence checks on 89d7d4e. |
 | M4 | T05-PUB-02-R3 · Word heading structure after 89d7d4e | VERIFIED_LOCAL | Both reviewers approved the R3 cases at b44ac57. 148 targeted, 655 worktree checks. Byte-identical CLI and import examples. |
@@ -64,6 +64,27 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T06-NA-01 · Explain inapplicable identity evidence
+
+2026-12-21 UTC. The prior runtime already blocks assignment and
+signed exclusion when an identity assertion has explicit evidence
+of inapplicability. Document that boundary. On a private archive
+the 25 controls passed on the first run. Five connection and
+signal cases preserve the signed exclusion. For five identity
+columns check both a direct label and a reviewed alias, with
+and without a declared basis. Check both source references and
+round-trip each decision. On the T16 worktree all 313 unit cases
+passed. No runtime change. Next, independently recheck these
+examples and verify M2 on the current order interpretation.
+
+```sh
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -k "explicit_inapplicability or inapplicable_identity" -q --tb=short --junitxml=$work/zmna-boundary.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_model_sources.py -q --tb=short --junitxml=$work/zmna-current.xml || exit $?
+```
 
 ### T05-PUB-02-R4–R6 · Determine where each Word configuration ends
 

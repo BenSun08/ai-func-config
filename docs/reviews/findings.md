@@ -413,6 +413,17 @@ on the catalog root. The independent run passed 473 tests.
 Forty-five cases using shared inputs were excluded. T06-NA-01
 is a separate low-priority recommendation on applicability.
 
+### T06-NA-01 · P3 · Applicability evidence
+
+In `domain/order_sources.py:260–282` at `22a2d2a`, a typed
+inapplicable pin on a signed unfitted device allows a reviewed
+exclusion. The same marker on its location or other identity
+columns requires review. The independent reviewer requested a
+clear boundary and controls. The owner confirmed both cases,
+including the unqualified alias, and preserved the conservative
+interpretation. Document the conditional blank rule and require
+both citations. No runtime change. Independent recheck pending.
+
 ## T16 preflight
 
 Three independent read-only reviewers examined

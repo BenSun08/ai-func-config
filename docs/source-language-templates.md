@@ -94,7 +94,12 @@ address even when a signal is present. For any supplied signal
 field, provide the other three. For example, `CTRL/K.` lacks the
 pin. A missing signal and a signal marked inapplicable under a
 reviewed rule keep distinct cell evidence. Neither establishes
-a structural link.
+a structural link. For an unfitted device, a reviewed
+`blank_inapplicable_if_false` rule can mark a pin or signal
+as inapplicable and preserve a valid signed exclusion. If the
+rule instead marks a location, ID or device label inapplicable,
+clarify the identity first, even for a signed item or a
+reviewed alias. A blank without that rule supplies no assertion.
 See [custom order ownership](contracts.md#custom-order-ownership).
 
 Load the review records in [config/aliases.yaml](../config/aliases.yaml) as an

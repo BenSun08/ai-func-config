@@ -1469,6 +1469,17 @@ label against its own reviewed fitment policy and signer. Retain
 all contributing policy references. A second column cannot erase
 a signed false or turn a different signer into an accepted one.
 
+On a custom schedule, an explicit `NOT_APPLICABLE` is a typed
+assertion with a basis. If an unfitted device needs no connection
+or signal, those inapplicable fields supply no structural match.
+An otherwise valid signed exclusion can still hold. If a location,
+component ID, function ID or device label is marked inapplicable,
+the identity itself needs clarification. Preserve both the cell
+and the controlling fitment reference. Withhold the assignment and
+any signed exclusion, including a location-free alias. Ordinary
+missing cells provide no claim. An exclusion still requires the
+reviewed subject, signer and Boolean false.
+
 #### Mica order ownership
 
 The optional `OrderContext.link_policy` field is absent on earlier

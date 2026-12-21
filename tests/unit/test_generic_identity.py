@@ -70,14 +70,12 @@ def test_unlabelled_fact_retains_a_separate_question_for_a_shared_cell(
         assert any(i.code == code and other.clause_id in i.evidence_ids for i in order.issues)
 
 
-@pytest.mark.parametrize(
-    "field", ["Current connection", "Network ID", "Frame format", "Frame ID", "Signal ID"]
-)
-def test_signed_absence_preserves_explicit_inapplicability(tmp_path, field):
+def _signed_absence(tmp_path, field, *, marked=True, alias=False):
     from busconfig.domain.contracts import CompletenessPolicy, LayoutProfile
     from busconfig.ingest.xlsx_parser import parse_xlsx
 
-    data = {"Item": TAG, "Fitted": False, "Signed by": "trim desk", field: "/"}
+    label = "Key" if alias else TAG
+    data = {"Item": label, "Fitted": False, "Signed by": "trim desk", field: "/"}
     src = source(tmp_path, "TRIM", [data], role="trim").document
     doc = parse_xlsx(
         src,
@@ -87,28 +85,61 @@ def test_signed_absence_preserves_explicit_inapplicability(tmp_path, field):
             sheet="trim",
             preamble_rows=1,
             required_headers={"CURRENT_ORDER": tuple(data)},
-            blank_inapplicable_if_false={"CURRENT_ORDER": {field: "Fitted"}},
+            blank_inapplicable_if_false={"CURRENT_ORDER": {field: "Fitted"}} if marked else {},
         ),
     )
     policy = CompletenessPolicy(
         policy_id="P",
         layout_profile=src.layout_profile,
-        subject=TAG,
+        subject=label,
         function_id=TAG,
         signer="trim desk",
         reviewer="reviewer",
         source_ref="TRIM",
     )
+    matching = ALIAS.model_copy(update={"layout_profile": src.layout_profile})
     order = resolve_links(
         interpret(doc, catalog=(TAG,), rule_scope="mica", rule_as_of=date(2026, 1, 1)),
-        AliasRegistry(completeness_policies=(policy,)),
+        AliasRegistry(completeness_policies=(policy,), aliases=(matching,) if alias else ()),
     )
+    assert replay_linked_order(canonical_json(order), order.registry) == order
+    return order
+
+
+@pytest.mark.parametrize(
+    "field", ["Current connection", "Network ID", "Frame format", "Frame ID", "Signal ID"]
+)
+def test_signed_absence_preserves_explicit_inapplicability(tmp_path, field):
+    order = _signed_absence(tmp_path, field)
     [cell] = [a for a in order.assertions if a.property == field]
     assert cell.value_state == "NOT_APPLICABLE" and len(cell.source_block_ids) == 2
     [root] = order.root_demands
     assert root.demand_state == "NOT_REQUIRED" and root.resolution == "EXCLUDED"
     assert not order.issues and not order.residual_demands
-    assert replay_linked_order(canonical_json(order), order.registry) == order
+
+
+@pytest.mark.parametrize(
+    "field", ["Location", "Component ID", "Function ID", "Device", "Component"]
+)
+@pytest.mark.parametrize("marked", [True, False])
+@pytest.mark.parametrize("alias", [True, False])
+def test_inapplicable_identity_requires_clarification_before_exclusion(
+    tmp_path, field, marked, alias
+):
+    order = _signed_absence(tmp_path, field, marked=marked, alias=alias)
+    [cell] = [a for a in order.assertions if a.property == field]
+    [root] = order.root_demands
+    if not marked:
+        assert cell.value_state == "MISSING"
+        assert (root.demand_state, root.resolution) == ("NOT_REQUIRED", "EXCLUDED")
+        assert not order.issues
+        return
+    assert cell.value_state == "NOT_APPLICABLE" and len(cell.source_block_ids) == 2
+    assert root.demand_state == "UNDETERMINED"
+    [issue] = [i for i in order.issues if i.code == "IDENTITY_INCOMPLETE"]
+    assert issue.severity == "BLOCKING" and set(cell.source_block_ids) <= set(issue.evidence_ids)
+    assert all(i.function_id is None for i in order.instances)
+    assert ALIAS.source_ref not in issue.evidence_ids
 
 
 def _library():
