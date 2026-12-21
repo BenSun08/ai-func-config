@@ -1,5 +1,21 @@
 # Implementation decisions
 
+## M4-T03-R1 · A scope caption can touch the prior record
+
+An unfamiliar set of column names under an adjacent historical
+caption allowed a signed absence to count as current. Withhold the
+ambiguous section when a later row contains multiple fields. Keep
+a single pending position during the existing bounded scan. Allow
+an adjoining one-column literal where the surrounding rows give
+no evidence of a second table. Notes beside the caption and
+unverified formula output cannot cancel the warning.
+
+Advance the workbook policy to v26. The scalar reader, document ID
+rules and existing signatures stay intact. Current development
+tests pin the new policy independently. The registered M4 study
+still uses its original code, component vector and measurements.
+See the [study boundary](evaluation-protocol.md).
+
 ## T16.3 · Verify delivery to an interrupted worker
 
 The stale-response counter covers successful and failed attempts

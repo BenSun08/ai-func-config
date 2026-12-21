@@ -149,7 +149,7 @@ field and scope headings. The first cited block locates the observed value.
 An empty cell or a whole-cell slash token yields `MISSING`. Whitespace around
 the slash is allowed, and the block retains the original text and span.
 
-The native package check `xlsx-package-v25` runs before worksheet
+The native package check `xlsx-package-v26` runs before worksheet
 decoding. Both importers require the file's content types, relationships
 and the reader's choices to identify the same workbook, sheets,
 styles, theme, shared strings and Excel tables. A relocated string table can qualify
@@ -214,6 +214,15 @@ To detect a second table, use the cells with content. An empty
 cell, whitespace or a slash cannot bridge a separator or disprove
 a new row of scope names or headers. Zero and Boolean false are
 content. Only literal content can establish continuity.
+An adjacent scope caption followed by a wider record can also
+introduce a new table. Preserve the earliest such caption and the
+remaining positions as unresolved. A caption can carry adjacent
+notes. Only a complete leading scope token counts, allowing for
+presentation whitespace. A substring in prose is insufficient.
+An ordinary adjoining one-column note can still remain in the
+first table when there is no structural evidence of a second one.
+These checks withhold authority. The first scope and fields must
+still match the exact reviewed profile.
 For formula outputs, a cached scope or header can warn of a
 second table. No expression or unverified result can overrule
 that boundary or authorize a field. Keep the cache as evidence.

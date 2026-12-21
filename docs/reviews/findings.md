@@ -54,6 +54,42 @@ with the revision and code, and a compatible release reaches the
 planner. Reject a mismatched role again on pinned replay. These
 repairs await independent recheck.
 
+### M4 source follow-up at 75dc325
+
+`knowledge_release_review` re-ran native DOCX, XLSX and the order
+pipeline on `dc176fd..75dc325`, with historical modules from
+`dc176fd` as controls. This was an independent read-only check
+with in-memory fictional files. The T03 worksheet changes in
+progress were outside the checked paths.
+
+- **T05-PUB-01 · APPROVED · FIXED_AND_VERIFIED.** Cross-function,
+  unused and conflicting definitions fail before publication and
+  again on replay. Compatible Boolean requirements can still select
+  A.1 and B.1. Changing one to false prevents approval.
+- **M4-T04-R1 · APPROVED by the knowledge reviewer.** The test
+  exercised mixed case, tabs, full-width space and a nonbreaking
+  space. The complete library also blocks a second active revision
+  outside the release. A historical or omitted lifecycle still works.
+- **T05-PUB-02 / M4-T04-R2 · original case verified.** The reviewer
+  recompiled both old conflicting snapshots from the historical code.
+  Both were refused on replay. New inserts, deletes, replacements,
+  repeated fields across tables, valid longer names, scoped labels
+  with units and split values behaved as intended.
+- **T05-PUB-02-R · P2 · CHANGES_REQUESTED.** At
+  `knowledge/compiler.py:271–307` and `snapshots.py:171–183`,
+  the new check still accepts a separately pinned snapshot where the
+  second field run says it is a paragraph or names a different cell.
+  Recomputing the changed references, projection and pin can hide
+  a contradictory second label. The original pin blocks the modified
+  data. Check the physical XML location against the stored form,
+  including uncited fields. Retest nested tables and inserted paragraphs.
+
+For **M4-T03-R1** the owner confirmed that old or planned signatures
+could appear in a complete current table. The first repair still allowed
+a second note cell beside the caption. Both cases now require review.
+See the [implementation record](../progress.md#current-execution) for
+the version change and rechecks. The independent disposition is pending.
+
 ## T16 preflight
 
 Three independent read-only reviewers examined

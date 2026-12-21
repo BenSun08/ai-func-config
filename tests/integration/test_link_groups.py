@@ -516,6 +516,209 @@ def test_only_exact_labels_can_authorize_the_first_table(tmp_path, cell, caption
     assert "D4" not in assertions_by_cell(result)
 
 
+def _adjacent_trim(tmp_path, caption, *, heading="multiple", fitted=False):
+    from openpyxl import load_workbook
+
+    docs = scoped_trial(tmp_path)
+    path = Path(docs[0].original_path)
+    book = load_workbook(path)
+    sheet = book["trim"]
+    assert sheet["A7"].value == "Call lamp"
+    sheet.delete_rows(7)
+    if caption:
+        sheet.append([caption])
+        if heading == "multiple":
+            sheet.append(["Historic item", "Old fitment", None, "Historic signatory"])
+        elif heading == "single":
+            sheet.append(["Prior instruction"])
+        elif heading == "gap":
+            sheet.append([None, "/", None, " "])
+        sheet.append(["Call lamp", fitted, None, "trim desk"])
+    book.save(path)
+    book.close()
+    docs[0] = _repin(docs[0])
+    return docs
+
+
+@pytest.mark.parametrize(
+    "caption,heading,fitted",
+    [
+        ("HISTORICAL_REFERENCE", "multiple", False),
+        ("PLANNED_USE", "multiple", True),
+        ("HISTORICAL_REFERENCE with a note", "multiple", False),
+        ("PLANNED_\nUSE next season", "multiple", False),
+        ("  HistORICAL_\nREFERENCE  ", "multiple", False),
+        ("HISTORICAL_REFERENCE", "single", True),
+        ("HISTORICAL_REFERENCE", "gap", False),
+        ("HISTORICAL_REFERENCE", "none", False),
+    ],
+)
+def test_adjacent_scope_cannot_supply_current_signed_fitment(
+    tmp_path, release, caption, heading, fitted
+):
+    from busconfig.pipeline import run_pipeline
+
+    docs = _adjacent_trim(tmp_path, caption, heading=heading, fitted=fitted)
+    order, receipts = inspect_order_sources(docs, release)
+    result = next(p for p in receipts if p.document.role == "trim")
+    assert not result.completeness.complete
+    assert {i.code for i in result.issues} == {"PARSE_INCOMPLETE"}
+    last = 8 if heading == "none" else 9
+    assert f"trim!A7:D{last}" in result.completeness.unsupported_regions
+    cells = {b.locator.cells[0]: b for b in result.source_blocks}
+    assert cells["A7"].raw_text == caption
+    assert cells["A7"].locator.text_span.end == len(caption)
+    assert cells[f"B{last}"].raw_text == str(fitted)
+    for cell in ("A7", f"A{last}", f"B{last}", f"D{last}"):
+        assert cells[cell].effective_status == "UNRESOLVED"
+        assert cells[cell].formatting["statement_scope"] is None
+        assert cell not in assertions_by_cell(result)
+    assert assertions_by_cell(result)["B6"].value is False
+    lamp = next(d for d in order.root_demands if d.function_id == "F-LAMP")
+    assert lamp.demand_state == "UNDETERMINED"
+    assert not run_pipeline(order, release).validation.approval_eligible
+    raw = Path(docs[0].original_path).read_bytes()
+    check_stored_workbook(raw, ArchiveLimits(), require_visible=False, profile=mica_layout("trim"))
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        check_stored_workbook(raw, ArchiveLimits(), profile=mica_layout("trim"))
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["HISTORICAL_REFERENCE_extra", "note about HISTORICAL_REFERENCE", "Signe\nd by the trim desk"],
+)
+def test_partial_text_with_another_record_keeps_its_field(tmp_path, label):
+    docs = _adjacent_trim(tmp_path, label, heading="none")
+    result = _preview(docs[0])
+    assert result.completeness.complete
+    assert assertions_by_cell(result)["A7"].raw_text == label
+    assert assertions_by_cell(result)["B8"].value is False
+    raw = Path(docs[0].original_path).read_bytes()
+    check_stored_workbook(raw, ArchiveLimits(), profile=mica_layout("trim"))
+
+
+@pytest.mark.parametrize("caption", ["HISTORICAL_REFERENCE", "PLANNED_USE next season"])
+def test_adjacent_scope_keeps_caption_side_notes_unresolved(tmp_path, caption):
+    from openpyxl import load_workbook
+
+    doc = _adjacent_trim(tmp_path, caption)[0]
+    path = Path(doc.original_path)
+    book = load_workbook(path)
+    book["trim"]["D7"] = "From 2025"
+    book.save(path)
+    book.close()
+    for version in ("xlsx-structure-v1", doc.parser_version):
+        result = _preview(_repin(doc).model_copy(update={"parser_version": version}))
+        assert not result.completeness.complete
+        cells = {b.locator.cells[0]: b for b in result.source_blocks}
+        assert cells["D7"].raw_text == "From 2025"
+        assert cells["B9"].raw_text == "False"
+        for cell in ("A7", "D7", "A8", "B9", "D9"):
+            assert cells[cell].effective_status == "UNRESOLVED"
+            assert cells[cell].formatting["statement_scope"] is None
+            assert cell not in assertions_by_cell(result)
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        check_stored_workbook(path.read_bytes(), ArchiveLimits(), profile=mica_layout("trim"))
+
+
+def _blocked_schedule_signature(site, decision, *, preflight):
+    from tests.integration.test_export_api import export_request
+
+    url = "/decisions/" + decision["decision_revision_id"]
+    current = site.get(url)
+    # Only an otherwise approvable draft gets an extra workbook preflight on GET.
+    # The approval endpoint always inspects the original again.
+    assert current["source_problem"] == preflight
+    assert not current["can_approve"]
+    command = export_request(decision)
+    del command["kind"], command["scope"]
+    command["reason"] = "Verify only current signatures"
+    blocked = site.post(url + "/approvals", "first", command, 409)
+    assert blocked["code"] == "WORKBOOK_POLICY_CHANGED"
+    assert site.runner.repo.current_approval("TRIAL") is None
+
+
+def test_adjacent_scope_correction_needs_a_new_current_schedule(site, release, tmp_path):
+    from tests.http_cases import create
+    from tests.integration.test_export_api import approve_request
+    from tests.integration.test_visibility_upgrade import _run, _upload
+
+    repo = site.runner.repo
+    repo.install(release)
+    create(site, release.snapshot_id)
+    original = _adjacent_trim(tmp_path, "HISTORICAL_REFERENCE")
+    _upload(site, original, "two-tables")
+    preview = site.get("/orders/TRIAL/imports/IN-1")
+    assert not preview["complete"]
+    first = _run(site, release, 1)
+    assert not first["approval_eligible"]
+    _blocked_schedule_signature(site, first, preflight=None)
+    rid = first["decision_revision_id"]
+    evidence = repo.evidence(rid)
+    old = next(
+        b
+        for b in evidence.order.source_blocks
+        if b.locator.sheet == "trim" and b.locator.cells == ("B9",)
+    )
+    assert old.raw_text == "False" and old.effective_status == "UNRESOLVED"
+    assert old.formatting["data_type"] == "b"
+
+    folder = tmp_path / "corrected"
+    folder.mkdir()
+    corrected = scoped_trial(folder)
+    upload = _upload(site, corrected, "single-table", 1, rid, full=True)
+    assert upload["input_generation"] == 2
+    assert site.get("/orders/TRIAL/imports/IN-2")["complete"]
+    second = _run(site, release, 2, rid)
+    assert second["can_approve"]
+    assert approve_request(site, second)["validation_hash"] == second["validation_hash"]
+    assert site.get("/orders/TRIAL/imports/IN-1") == preview
+    assert repo.evidence(rid) == evidence
+
+
+@pytest.mark.parametrize("signed", [False, True])
+def test_adjacent_scope_recheck_distinguishes_new_and_recorded_signature(
+    site, release, tmp_path, monkeypatch, signed
+):
+    from busconfig.ingest import xlsx_parser
+    from tests.http_cases import create
+    from tests.integration.test_export_api import approve_request
+    from tests.integration.test_visibility_upgrade import _run, _upload
+
+    docs = _adjacent_trim(tmp_path, "HISTORICAL_REFERENCE")
+    repo = site.runner.repo
+    repo.install(release)
+    create(site, release.snapshot_id)
+    with monkeypatch.context() as old:
+        # Only simulate the former table boundary and the corresponding package pin.
+        old.setattr(xlsx_parser, "PACKAGE_VERSION", "xlsx-package-v25")
+        old.setattr(
+            xlsx_parser,
+            "_table_rows",
+            lambda sheet, rows, header, profile, caches: (
+                sorted(r for r in rows if r > header),
+                [],
+            ),
+        )
+        _upload(site, docs, "import")
+        prior = _run(site, release, 1)
+        assert prior["can_approve"]
+        if signed:
+            approval = approve_request(site, prior)
+    rid = prior["decision_revision_id"]
+    original = repo.evidence(rid)
+    if signed:
+        assert approve_request(site, prior) == approval
+        assert (
+            site.get("/orders/TRIAL")["current_approval"]["validation_hash"]
+            == approval["validation_hash"]
+        )
+    else:
+        _blocked_schedule_signature(site, prior, preflight="WORKBOOK_POLICY_CHANGED")
+    assert repo.evidence(rid) == original
+    assert site.get("/orders/TRIAL/imports/IN-1")["complete"]
+
+
 def test_wrapped_body_text_does_not_end_a_table_on_a_partial_match(tmp_path):
     doc = scoped_trial(tmp_path)[0]
     path = Path(doc.original_path)

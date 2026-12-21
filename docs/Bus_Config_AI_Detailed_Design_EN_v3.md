@@ -292,7 +292,12 @@ does not join a later scope band to the first table. Recheck
 this boundary before allowing a first signature. Compare possible later
 captions and field names across changes in whitespace and case.
 Compare the whole label, including when a line break splits
-one word. Preserve the exact original text and span.
+one word. For a possible second table, a complete leading scope
+token may have a note beside it. Where a multi-column record
+follows, withhold that section from the current table even
+without a separating row or known column names. A single-column
+body note alone does not suffice. Preserve the exact original
+text and span.
 A formula expression or its unverified output cannot establish
 continuity or contradict a later caption. A cached scope or field
 name can warn of another table. Use this information only to

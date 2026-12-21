@@ -7,7 +7,8 @@ import pytest
 from evals.runners import observations
 from evals.runners.acquire import capture
 from evals.runners.freeze import materialize
-from evals.runners.study import COMPONENTS, protocol
+from evals.runners.study import COMPONENTS, protocol, registration
+from tests.acceptance.development_pins import DEVELOPMENT_COMPONENTS
 
 
 def test_acquisition_hashes_the_native_input_and_anchor_modules():
@@ -29,14 +30,17 @@ def test_versions_in_a_real_observation_are_registered(tmp_path):
     source = tmp_path / "inputs"
     materialize("development", source)
     result = capture(source, "complete", "function", limit=20)
+    assert result["components"] == DEVELOPMENT_COMPONENTS
+    assert result["components"]["package"] == "xlsx-package-v26"
+    assert COMPONENTS == registration()["components"] == protocol()["components"]
+    assert COMPONENTS["package"] == "xlsx-package-v25"
+    assert {k for k in COMPONENTS if result["components"][k] != COMPONENTS[k]} == {"package"}
     for key, value in {
-        "package": "xlsx-package-v25",
         "link_policy": "order-link-v9",
         "source_actions": "source-actions-v2",
         "domain_evidence": "domain-evidence-v2",
     }.items():
-        assert result["components"].get(key) == value
-    assert result["components"] == COMPONENTS == protocol()["components"]
+        assert result["components"][key] == value
     observations.verify_observations(result)
 
 

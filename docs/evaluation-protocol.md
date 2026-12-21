@@ -481,12 +481,20 @@ released definition, subject, evidence, operands, comparator and result.
 The measurement covers the typed Mica comparisons in this frozen
 catalog. An unsupported comparator requires a new protocol.
 
-The acquisition component vector includes the workbook reader
+The archived v0.1 acquisition component vector includes the workbook reader
 (`xlsx-values-v2`), package checks (`xlsx-package-v25`), row links
 (`order-link-v9`), joint actions (`source-actions-v2`) and reviewed
 domain evidence (`domain-evidence-v2`). Require these values for all
 arms. Derive the expected report identifier and version separately for
 each order. A simple case can still have a `whole-order-v1` report.
+
+Current development regression tests exercise a later workbook
+package policy, `xlsx-package-v26`. They use a separate expectation in
+`tests/acceptance/development_pins.py` for development inputs only.
+The comparison still requires the exact expected component vector.
+Interchanging those observations and the historical v25 contract
+in either direction fails. No archived measurement is attributed
+to v26. A fresh release study requires its own registration.
 
 Reconstruct row ownership from the original label, explicit statements
 and registered vocabulary. Preserve unassigned rows, scope, blank

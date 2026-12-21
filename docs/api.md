@@ -45,7 +45,7 @@ row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
 link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
 the canonical SHA-256 of the reviewed Mica registry,
-workbook package policy and value parser (`xlsx-package-v25/xlsx-values-v2`).
+workbook package policy and value parser (`xlsx-package-v26/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
 lease fails that attempt. Completed earlier runs and idempotent receipts
 remain readable. If an unfinished earlier run fails with
@@ -57,7 +57,7 @@ the service. A fresh run of a formerly accepted template fails with
 `INVALID_DOCUMENT`. Replace it with a standard workbook under the
 same role and run the new generation.
 
-Package v25 checks that the workbook, sheets, styles, theme, tables and shared strings
+Package v26 checks that the workbook, sheets, styles, theme, tables and shared strings
 used by the reader agree with the file's declarations and relationships.
 Each worksheet has one grid. A disagreement returns 422 on order intake
 and leaves the generation unchanged. The same applies when a title
@@ -91,7 +91,14 @@ replace all documents together. This starts a new generation
 and still blocks signature. To resolve the issue, supply a
 corrected workbook with verified literal headings.
 
-Keep a single table per order worksheet. An empty link between
+Keep a single table per order worksheet. Since v26, even a caption
+touching the previous record can mark a second table. A later
+multi-column record after a scope caption requires review, including
+when a note accompanies the caption or the new field names are
+unfamiliar. The preview retains the cells from that caption onward
+as unresolved. A new draft can be reviewed. An attempted signature
+returns HTTP 409 `WORKBOOK_POLICY_CHANGED` when the original fails
+this check. An empty link between
 tables or beside a caption cannot attach a later table to the
 first. Extra spaces, wrapping and changed case do not make the
 second set of headers safe to use. This includes line breaks

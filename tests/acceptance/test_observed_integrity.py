@@ -9,7 +9,8 @@ from evals.runners.comparison import compare, measure, signed
 from evals.runners.freeze import materialize
 from evals.runners.observations import inspect_audit, key
 from evals.runners.references import digest, encode, scoring_references
-from evals.runners.study import collect_case, inputs, software
+from evals.runners.study import collect_case, software
+from tests.acceptance.development_pins import development_inputs
 
 
 @pytest.fixture(scope="module")
@@ -17,7 +18,7 @@ def records(tmp_path_factory):
     work = tmp_path_factory.mktemp("integrity")
     folder = work / "native"
     materialize("development", folder)
-    pins = inputs("development", folder, work, software("b" * 40))
+    pins = development_inputs(folder, work, software("b" * 40))
     refs = scoring_references("development")
     records = {}
     for name in ("complete", "M40-r1", "E01", "M32-r1", "M36-r1"):
@@ -456,7 +457,7 @@ def test_incomplete_preparation_cannot_claim_a_completed_search(tmp_path):
     work = tmp_path
     folder = work / "native"
     materialize("development", folder)
-    pins = inputs("development", folder, work, software("b" * 40))["M38-r1"]
+    pins = development_inputs(folder, work, software("b" * 40))["M38-r1"]
     ref = scoring_references("development")["M38-r1"]
     data = capture(folder, "M38-r1", "hybrid", limit=pins["k"], audit=False)
     assert not measure(pins, data, "hybrid", ref)["correct"]
@@ -528,7 +529,7 @@ def test_source_blocker_stops_search_even_when_completion_flags_agree(tmp_path):
     work = tmp_path
     folder = work / "native"
     materialize("development", folder)
-    pins = inputs("development", folder, work, software("a" * 40))["M38-r1"]
+    pins = development_inputs(folder, work, software("a" * 40))["M38-r1"]
     ref = scoring_references("development")["M38-r1"]
     data = capture(folder, "M38-r1", "hybrid", limit=pins["k"], audit=False)
     source = data["source"]

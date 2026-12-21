@@ -9,7 +9,22 @@ from evals.runners.comparison import measure
 from evals.runners.decision_sources import read_sources, verify_sources
 from evals.runners.freeze import materialize
 from evals.runners.references import encode, read_json, scoring_references
-from evals.runners.study import inputs, software
+from evals.runners.study import software
+from tests.acceptance.development_pins import development_inputs
+
+
+def test_current_capture_and_frozen_package_versions_are_not_interchangeable(development):
+    from evals.runners.study import registration
+
+    _, records = development
+    pins, receipt, reference = records["M38-r1"]
+    sealed = registration()["components"]
+    assert pins["components"]["package"] == "xlsx-package-v26"
+    assert sealed["package"] == "xlsx-package-v25"
+    with pytest.raises(ValueError, match="Uncontrolled factor"):
+        measure({**pins, "components": sealed}, receipt, "hybrid", reference)
+    with pytest.raises(ValueError, match="Uncontrolled factor"):
+        measure(pins, {**receipt, "components": sealed}, "hybrid", reference)
 
 
 @pytest.fixture(scope="module")
@@ -17,7 +32,7 @@ def development(tmp_path_factory):
     work = tmp_path_factory.mktemp("decision-sources")
     folder = work / "native"
     materialize("development", folder)
-    cases = inputs("development", folder, work, software("b" * 40))
+    cases = development_inputs(folder, work, software("b" * 40))
     refs = scoring_references("development")
     records = {}
     for name in ("M38-r1", "M42-r2"):

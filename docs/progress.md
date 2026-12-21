@@ -28,7 +28,9 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
 | M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Recheck the six source findings, then repeat the clean deployment, interrupted clarification and live worker recovery. |
-| M4 | T05-PUB-01 · T05/T07 after 7881bf1 | IN_REVIEW | Four targeted and 389 related checks. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
+| M4 | M4-T03-R1 · T03 and T11–13 after 75dc325 | IN_REVIEW | v26 detects adjoining scope captions. Verify the affected original at first signature and preserve signed history. Development capture checks continue. |
+| M4 | T05-PUB-02-R · T04–05 after 75dc325 | IN_PROGRESS | Check run, paragraph and cell metadata against native locators on a newly pinned snapshot. |
+| M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
 | M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | IN_REVIEW | 17 targeted and 278 related checks. Verify final labels and all active declarations on disk and in the native import. |
 | M4 | T16-W07-R1 · Timing of worker loss | IN_PROGRESS | 90 focused and 157 adjacent checks passed. Confirm the held request before expiry on Linux. |
 | M4 | T16-W07 · Proof of an actual reply | IN_PROGRESS | 77 focused and 406 adjacent checks passed. Confirm the worker-side evidence with the dedicated local model. |
@@ -50,6 +52,86 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### M4-T03-R1 · Separate adjacent schedules
+
+2026-12-21 UTC. At `75dc325` the [source check](reviews/findings.md#m4-source-and-knowledge-checks)
+reproduced on a full Mica order. With no Call lamp signature, demand
+was undetermined. A row immediately below the three current exclusions
+introduced historical or planned fitment. The unfamiliar header below
+that and a later signed Boolean were taken as current. B9 supplied
+false, the original passed the strict check and the draft became
+approvable. Wrapped and annotated captions also reproduced. A second
+note cell beside the caption reproduced after the first patch.
+All of these now retain B9 as unresolved with its original type.
+
+The first run had eight expected failures and one pass, the already
+signed control. Two more caption cases failed and three ordinary text
+controls passed. The first patch passed 14 focused and 317 related
+tests. Two known openpyxl conditional formatting warnings occurred
+in the latter. After two additional failing side-note tests the
+final parser passed 16 focused and 234 adjacent cases. This includes
+the one-column literal control, false and zero, cached outputs,
+unrecognized headings, alternate layout positions and strict readback.
+
+A separate HTTP/PostgreSQL exercise initially expected a generic
+approval block and then expected the preflight reason on a draft
+that was already ineligible. Both assertions failed. Inspection of
+`api/views.py` and `workflow/stages.py` confirmed that GET checks
+the original only for an otherwise eligible draft. POST repeats
+the original check. The three final service cases passed with
+HTTP 409 `WORKBOOK_POLICY_CHANGED` for an attempted new signature,
+a successful replay of the recorded signature and a successful
+second generation after a corrected complete upload. The original
+import preview and decision evidence were unchanged.
+
+Changing only package admission to v26 exposed an expected version
+mismatch and a setup error in development capture tests. A separate
+test-only development vector now requires v26 exactly. Both directions
+of exchange with historical v25 are rejected. 23 focused acceptance
+checks passed. A wider development check started from the isolated
+index tree `b6de93a03bf39a7a3143df0cf4c4e50006d24777` before the additional
+service test. All runtime files and the ten affected acceptance modules
+are identical to this repair. No study, synthetic input, registered
+component, scoring rule, policy or archived outcome changed.
+
+Each command used a separate JUnit file under private `$work`.
+```bash
+uv run --offline --frozen pytest tests/integration/test_link_groups.py \
+  tests/integration/test_native_order_policy.py -k "adjacent_scope or run_version_separates" -q --tb=short --junitxml=$work/zmtrim-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_link_groups.py -k "another_record or (adjacent_scope and (note or season))" -q --tb=short --junitxml=$work/zmtrim-edge-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_link_groups.py \
+  tests/integration/test_native_order_policy.py -k "adjacent_scope or partial_text_with_another or run_version_separates" -q --tb=short --junitxml=$work/zmtrim-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_link_groups.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_formula_boundaries.py \
+  tests/integration/test_native_grid.py \
+  tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_visibility_upgrade.py -q --tb=short --junitxml=$work/zmtrim-adj.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_link_groups.py -k adjacent_scope_keeps_caption -q --tb=short --junitxml=$work/zmtrim-side-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_link_groups.py \
+  tests/integration/test_native_order_policy.py -k "adjacent_scope or partial_text_with_another or run_version_separates" -q --tb=short --junitxml=$work/zmtrim-plus-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_link_groups.py \
+  tests/integration/test_formula_boundaries.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_scope_anchors.py -q --tb=short --junitxml=$work/zmtrim-plus-adj.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_link_groups.py -k adjacent_scope_correction -q --tb=short --junitxml=$work/zmtrim-service.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_link_groups.py -k 'adjacent_scope_correction or adjacent_scope_recheck' -q --tb=short --junitxml=$work/zmtrim-service2.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_link_groups.py -k 'adjacent_scope_correction or adjacent_scope_recheck' -q --tb=short --junitxml=$work/zmtrim-service3.xml || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_observation_versions.py::test_versions_in_a_real_observation_are_registered tests/acceptance/test_observed_integrity.py -k "versions_in_a_real or approved_plan_requires_the_recorded" -x -q --tb=short --junitxml=$work/zmtrim-vectors-red.xml || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_decision_sources.py -x -q --tb=short --junitxml=$work/zmtrim-measure-red.xml || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_observation_versions.py::test_versions_in_a_real_observation_are_registered tests/acceptance/test_decision_sources.py -q --tb=short --junitxml=$work/zmtrim-vectors-green.xml || exit $?
+git diff --exit-code --quiet 4e22bd61a4488543c4f92c3f76c3c9590748bf70 -- evals synthetic scripts/capture_evaluation.py
+git diff --check
+git diff --cached --check
+```
+
+Local change `fix(ingest): withhold adjacent scope bands from current orders`.
+Next review this boundary, finish the development check and
+repair the newly reported T05-PUB-02-R. The independent recheck
+of T05-PUB-01 approved `75dc325`. T06-LINK-01 and 02 remain open.
 
 ### T05-PUB-01 · Check the definition before releasing a claim
 

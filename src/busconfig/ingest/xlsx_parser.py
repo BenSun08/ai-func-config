@@ -45,7 +45,7 @@ from busconfig.ingest.xlsx_tables import TABLE_REVIEW
 _STRUCTURE_VERSION = "xlsx-structure-v1"
 PARSER_VERSION = "xlsx-values-v2"
 # Version admission and evidence checks independently of the scalar reader.
-PACKAGE_VERSION = "xlsx-package-v25"
+PACKAGE_VERSION = "xlsx-package-v26"
 
 _NS = f"{{{SHEET_MAIN_NS}}}"
 _RANGE_GROUPS = {_NS + "mergeCells": _NS + "mergeCell", _NS + "hyperlinks": _NS + "hyperlink"}
@@ -389,22 +389,36 @@ def _boundary_label(text):
     return "".join(text.split()).casefold()
 
 
-def _boundary_values(sheet, row, columns, caches):
+def _starts_with_scope(text, scopes):
+    """Match a complete leading token, allowing a wrapped caption and a separate note."""
+    if "_" not in text:
+        return False
+    prefix = ""
+    for word in text.split():
+        prefix += word.casefold()
+        if prefix in scopes:
+            return True
+        if not any(scope.startswith(prefix) for scope in scopes):
+            return False
+    return False
+
+
+def _boundary_values(sheet, row, columns, caches, scopes):
     # A cache can warn of a second table, but cannot attest continuity
     # or contradict a caption. Keep its type and value in the evidence.
     literals = []
     hints = []
+    caption = False
     for column in columns:
         cell = sheet.cell(row, column)
-        if caches and (cache := caches.get(cell.coordinate)):
-            value = cache["cached_value"]
-            if isinstance(value, str):
-                hints.append(_boundary_label(value))
-        else:
-            label = _boundary_label(_raw_text(cell))
+        cache = caches.get(cell.coordinate)
+        text = cache["cached_value"] if cache else _raw_text(cell)
+        if isinstance(text, str):
+            label = _boundary_label(text)
             if label not in ("", "/"):
-                literals.append(label)
-    return literals, hints
+                (hints if cache else literals).append(label)
+                caption = caption or _starts_with_scope(text, scopes)
+    return literals, hints, caption
 
 
 def _table_rows(sheet, rows, header_row, profile, caches):
@@ -417,17 +431,27 @@ def _table_rows(sheet, rows, header_row, profile, caches):
     # Grid positions retain evidence. Only authored content can join
     # adjacent records or disprove a row of scope or header labels.
     content_rows = {header_row}
+    pending_caption = None
     for index, row in enumerate(data_rows):
-        values, hints = _boundary_values(sheet, row, rows[row], caches)
+        values, hints, caption = _boundary_values(sheet, row, rows[row], caches, scopes)
         if values:
             content_rows.add(row)
         scope_count = sum(value in scopes for value in values + hints)
+        # A scope word can be an ordinary one-column note. A subsequent
+        # multi-column record makes its scope uncertain even when the caption
+        # has an annotation or the new headings differ from the first table.
+        if pending_caption is not None and len(values) + len(hints) > 1:
+            return data_rows[:pending_caption], data_rows[pending_caption:]
+        if pending_caption is None and caption:
+            pending_caption = index
         separate_band = all(value in scopes for value in values) and (
             row - 1 not in content_rows or scope_count > 1
         )
         known_header = False
         if scope_count and not separate_band and row + 1 in rows:
-            next_values, next_hints = _boundary_values(sheet, row + 1, rows[row + 1], caches)
+            next_values, next_hints, _ = _boundary_values(
+                sheet, row + 1, rows[row + 1], caches, scopes
+            )
             known_header = any(value in labels for value in next_values + next_hints)
         repeated_headers = all(value in labels for value in values) and (
             bool(values) or any(value in labels for value in hints)

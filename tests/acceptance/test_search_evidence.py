@@ -225,11 +225,12 @@ def test_only_conflicts_from_visited_paths_without_a_winner_reach_the_report(
     from evals.runners.decision_inventory import verify_decision_inventory
     from evals.runners.observations import inspect_audit
     from evals.runners.references import scoring_references
-    from evals.runners.study import inputs, software
+    from evals.runners.study import software
+    from tests.acceptance.development_pins import development_inputs
     from tests.acceptance.test_native_clauses import _inject
 
     name = "M41-r1"
-    pins = inputs("development", development_bundle, tmp_path, software("c" * 40))[name]
+    pins = development_inputs(development_bundle, tmp_path, software("c" * 40))[name]
     ref = scoring_references("development")[name]
 
     def timeout(visits):

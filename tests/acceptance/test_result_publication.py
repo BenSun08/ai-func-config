@@ -7,6 +7,7 @@ import pytest
 from evals.runners import study
 from evals.runners.acquire import capture
 from evals.runners.references import read_json, scoring_references
+from tests.acceptance.development_pins import development_inputs
 
 
 @pytest.fixture(scope="module")
@@ -15,7 +16,7 @@ def measured(tmp_path_factory):
     folder = work / "native"
     study.materialize("development", folder)
     revision = study.software("d" * 40)
-    case = study.inputs("development", folder, work, revision)["E01"]
+    case = development_inputs(folder, work, revision)["E01"]
     refs = {"E01": scoring_references("development")["E01"]}
     data = {}
     for phase in study._phases("development", "function"):
