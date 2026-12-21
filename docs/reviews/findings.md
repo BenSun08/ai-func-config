@@ -146,7 +146,28 @@ measurement of an exhausted search, despite the reduced fixture
 tests passing. P2. Bind the correct expectation in the runner
 and check the old controls independently on archive readback.
 The implementation removed the temporary fixture override.
-Independent review pending.
+
+**M4-T15-DEV and M4-T03-DOC1 · APPROVED · FIXED_AND_VERIFIED.**
+`study_release_followup` checked `4e22bd6..1fc907c`,
+including `25416e1` and `cf3f934`. The reviewer compared
+the fixed study objects, protocol, receipt and manifest pins,
+mandatory evidence, three split inventories and advisory hashes.
+Nine in-memory probes exercised control swaps, missing or wrong
+digests and the quality gate. A two-row probe retained the timeout
+and refused the regression from two correct orders to one.
+This independent review did not rerun any frozen acquisition.
+The corrected source report separates the three eligibility
+changes from the five controls without a change.
+
+**M4-T15-CLI1 · P3 · CHANGES_REQUESTED.** At `1fc907c`,
+`evals/runners/study.py:623–633` chose execution when the
+paired directory was absent. A missing development directory
+could cause fresh measurement during a readback. Validation
+would hit the different registration first. The held-out runner
+remained read-only. The owner reproduced the dispatch with
+a stop before acquisition. Default to readback even for a missing
+directory. Refuse explicit paired output anywhere under the
+reports tree. Independent recheck pending.
 
 ### T05-PUB-02-R · Owner verification
 

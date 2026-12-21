@@ -214,3 +214,69 @@ def test_artifact_command_checks_the_report_after_the_receipts(artifact_command,
     with pytest.raises(ValueError, match="Release report differs from records"):
         check.main()
     assert checked == ["development", "validation", "test", "advisory"]
+
+
+@pytest.mark.parametrize("split", ["development", "validation"])
+@pytest.mark.parametrize("missing", ["directory", "manifest", "pin"])
+def test_default_paired_readback_never_replaces_missing_evidence(
+    tmp_path, monkeypatch, split, missing
+):
+    root = tmp_path / "reports" / "v0.1"
+    root.mkdir(parents=True)
+    monkeypatch.setattr(study, "REPORTS", root)
+    receipts = root / "receipts.json"
+    receipts.write_bytes(encode({} if missing == "pin" else {split: "b" * 64}))
+    if missing == "manifest":
+        (root / split).mkdir()
+
+    def stop(*args):
+        pytest.fail("Readback attempted fresh acquisition")
+
+    monkeypatch.setattr(study, "git_head", stop)
+    monkeypatch.setattr(study, "execute", stop)
+    with pytest.raises(ValueError, match="Not a regular artifact|Missing archive pin"):
+        study.run_paired(split)
+    assert (root / split).exists() == (missing == "manifest")
+    assert not (root / split / "manifest.json").exists()
+
+
+@pytest.mark.parametrize("where", ["default", "test", "other", "auxiliary", "sibling", "link"])
+def test_explicit_development_output_cannot_fill_a_hole_in_the_archive(
+    tmp_path, monkeypatch, where
+):
+    reports = tmp_path / "reports"
+    root = reports / "v0.1"
+    root.mkdir(parents=True)
+    monkeypatch.setattr(study, "REPORTS", root)
+    (root / "receipts.json").write_bytes(encode({"development": "b" * 64, "test": "c" * 64}))
+    linked = tmp_path / "alias"
+    linked.symlink_to(root, target_is_directory=True)
+    out = {
+        "default": root / "development",
+        "test": root / "test",
+        "other": root / "validation",
+        "auxiliary": root / "extra",
+        "sibling": reports / "v0.1-first" / "development",
+        "link": linked / "development",
+    }[where]
+    monkeypatch.setattr(study, "git_head", lambda: pytest.fail("Reached acquisition"))
+    with pytest.raises(ValueError, match="archive"):
+        study.run_paired("development", out)
+    assert not out.exists()
+
+
+def test_explicit_fresh_development_path_uses_current_controls(tmp_path, monkeypatch):
+    out = tmp_path / "fresh"
+    calls = []
+    monkeypatch.setattr(study, "git_head", lambda: "f" * 40)
+
+    def record(*args):
+        calls.append(args)
+        return True
+
+    monkeypatch.setattr(study, "execute", record)
+    study.run_paired("development", out)
+    assert calls == [("development", out, "f" * 40)]
+    with pytest.raises(ValueError, match="No paired test run"):
+        study.run_paired("test", out)
+    assert len(calls) == 1

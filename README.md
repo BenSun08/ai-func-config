@@ -151,6 +151,12 @@ uv run --frozen python -m evals.runners.ablate_retrieval --split validation
 uv run --frozen python -m evals.runners.run_suite --split test
 ```
 
+Both paired commands fail if any required archive is missing.
+To measure the current code on the 14 development orders, use a
+fresh directory outside `evals/reports`. Follow the
+[paired protocol](docs/evaluation-protocol.md#paired-m4-protocol--version-01).
+Keep the new measurement separate from v0.1.
+
 To repeat the mandatory scenarios, start the isolated test services
 described above and follow the [matrix procedure](docs/evaluation-protocol.md#reproduce-the-mandatory-matrix).
 It writes a new receipt at a fresh path. Keep the frozen reports

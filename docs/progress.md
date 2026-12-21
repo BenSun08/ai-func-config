@@ -29,7 +29,10 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
 | M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Recheck the six source findings, then repeat the clean deployment, interrupted clarification and live worker recovery. |
 | M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | VERIFIED_LOCAL | Independent approval on cf3f934. 12 focused and 403 related checks. The three unsafe signature cases now fail preflight. |
-| M4 | M4-T15-DEV · Development controls after 25416e1 | IN_REVIEW | 62 focused and 529 related checks. The current development runner uses v26. Pinned v0.1 readback retains v25. |
+| M4 | M4-T15-DEV · Development controls after 25416e1 | VERIFIED_LOCAL | Approved 1fc907c. Actual v26 capture and readback of all 14 development orders. Retain the pinned v25 archive. |
+| M4 | M4-T15-CLI1 · Paired CLI after 1fc907c | IN_REVIEW | 13 focused, 209 related and 41 integrated checks. Refuse a missing archive without starting a new acquisition. |
+| M4 | M4-T10-REPLAY · Model controls after 1b9f3a4 | CHANGES_REQUESTED | Artifact check and pinned replay fail on two link cases. Preserve the three earlier measurements. Verify the additional questions under current controls. |
+| M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | CHANGES_REQUESTED | Match ownership across accepted links. Block an unresolved instance from borrowing a property. Verify through the public pipeline. |
 | M4 | T05-PUB-02-R · T04–05 after 75dc325 | IN_REVIEW | 31 focused, 587 related and 119 worktree checks passed. Verify every native locator before accepting fields. |
 | M4 | T06-LINK-01, T06-LINK-02 · Order ownership after T05 | IN_REVIEW | 69 focused cases, 512 unit and 282 integration checks. Require compatible labels, usable scopes and an owner for current properties. |
 | M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
@@ -54,6 +57,66 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### M4-T15-DEV and M4-T15-CLI1 · Make readback explicit
+
+2026-12-21 UTC. A clean local clone of `1fc907c` with no remote
+executed and read back the development split. All 14 orders and 31
+referenced files matched the current controls. Whole-order success
+was 13 for function, 13 for hybrid and 12 for row discovery. This
+is a development check. It changes no validation or test result.
+Independent review approved the v26 acquisition, v25 readback
+and the corrected eligibility count.
+
+The reviewer also found an implicit acquisition path on a missing
+directory. The owner used disposable reports with acquisition
+stopped. Ten cases failed and three controls passed. The revised
+dispatch passed 13, then 209 related checks on the isolated copy
+and 41 in the feature worktree. The artifact check passed on the
+isolated command correction over `270023b`. In the combined tree
+it stopped at M2. Running the remaining three commands separately
+verified both paired archives and reproduced the release report
+byte for byte. No held-out order was executed.
+
+M4-T10-REPLAY remains open. The original `1b9f3a4` without the CLI
+change failed the M2 replay too. The nine-case offline comparison
+isolated four records. Both disabled and scripted arms on forward
+and unlocated retained the original advice, packets, selection
+and eligibility. Two unassigned connections per order changed the
+questions, input, payload and report hashes. Preserve the original
+captures and their pins. Verify current controls independently.
+
+The T06 reviewer also reported T06-LINK-02-R and T06-LINK-03.
+Owner checks at
+`1b9f3a4` confirmed three incorrect approvals on accepted component
+links with a competing function ID, label or reviewed alias and a
+fourth with no assignment. Two rows alone reproduce the second
+failure. Equal component IDs pass correctly. With distinct IDs
+the assigned control correctly required the missing property. Recheck the generic reader before
+recording the new M2 controls. Next obtain independent CLI recheck,
+finish Word sequencing and address both open regressions.
+
+```sh
+# Clean 1fc907c clone, followed by an explicit study.verify readback
+uv sync --offline --frozen
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split study-dev --output $work/study-release-1fc907c-dev
+# Disposable archive probes and local feature checks
+uv run --offline --frozen pytest tests/acceptance/test_experiment_archive.py -k 'paired_readback or fill_a_hole or fresh_development_path' -q --tb=short --junitxml=$work/zmcli-red.xml || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_experiment_archive.py -k 'paired_readback or fill_a_hole or fresh_development_path' -q --tb=short --junitxml=$work/zmcli-green.xml || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_experiment_archive.py \
+  tests/acceptance/test_experiment_size.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_observation_versions.py -q --tb=short --junitxml=$work/zmcli-adj.xml || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_experiment_archive.py tests/acceptance/test_experiment_size.py -q --tb=short --junitxml=$work/zmcli-current.xml
+# Original 1b9f3a4 fails this test without any change to the paired CLI
+uv run --offline --frozen pytest tests/integration/test_model_comparison_report.py::test_real_m2_capture_is_integrity_pinned_and_replayed -q --tb=short --junitxml=$work/zm2-replay-red.xml || exit $?
+# Separate commands, with outcomes above
+uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen python -m scripts.release_report | cmp - evals/reports/release-v0.1.md
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split study-dev
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split validation
+```
 
 ### T06-LINK-01 and T06-LINK-02 · Keep the full scope of custom orders
 

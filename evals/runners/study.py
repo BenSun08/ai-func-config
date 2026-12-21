@@ -622,12 +622,18 @@ def decision():
 
 def run_paired(split, output=None):
     require(split in {"development", "validation"}, "No paired test run")
-    out = output or REPORTS / split
-    if out.exists() and output is None:
+    if output is None:
+        # A missing directory is a failed readback, never an acquisition request.
+        out = REPORTS / split
         pin = archive_pin(split)
         verify(out, split, expected_digest=pin)
         print("Verified archived paired measurements without re-running", out)
         return
+    out = Path(output)
+    require(
+        not out.resolve().is_relative_to(REPORTS.parent.resolve()),
+        "Use a fresh output directory outside the reports archive",
+    )
     if not execute(split, out, git_head()):
         raise SystemExit(f"Study failed. See {out / 'manifest.json'}")
     print(out / "summary.md")

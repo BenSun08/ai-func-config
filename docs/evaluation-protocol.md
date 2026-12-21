@@ -339,22 +339,36 @@ outside this scope requires investigation before proceeding.
 
 The versioned record in `evals/reports/v0.1/protocol.json` pins the
 implementation and these criteria. The split hashes predate the study.
-Each release command uses a clean committed tree and writes to a new
-directory. A fresh acquisition and a check of historical output are
-different operations. For a historical validation rerun use the recorded
-source commit and an empty output path. Previously seen cases remain seen.
+Use a clean, committed checkout. Without `--output` both commands
+verify the reviewed reports in `evals/reports/v0.1`. They check native
+readback, inventory, byte pins, pair bindings and recomputed metrics.
+If a directory, manifest or pin is missing, stop and recover the
+original evidence. The reader never tries to regenerate it.
 
 ```sh
-uv run python -m evals.runners.ablate_retrieval --split study-dev
-uv run python -m evals.runners.ablate_retrieval --split validation
-uv run python -m evals.runners.ablate_retrieval --split validation --output runtime/validation-reuse
+uv run --frozen python -m evals.runners.ablate_retrieval --split study-dev
+uv run --frozen python -m evals.runners.ablate_retrieval --split validation
 ```
 
-The first two commands use the reviewed reports in `evals/reports/v0.1`.
-When an archive already exists, the command verifies the native readback,
-file inventory, byte pins, pair bindings and recomputed metrics. The third
-command intentionally repeats the paired validation run. The original
-M1 `--split dev` and `--split development` commands keep their smoke scope.
+To collect a new development measurement, choose an unused directory
+outside `evals/reports`, including after resolving filesystem links.
+The command below executes the 14 development orders using the
+current controls. Inspect `summary.md` and `manifest.json` in that
+directory. Keep the acquisition separate from the registered study.
+
+```sh
+uv run --frozen python -m evals.runners.ablate_retrieval --split study-dev --output runtime/development-check
+```
+
+For a historical repeat of the v0.1 validation only, use a separate
+clean checkout of `0bead8848e2602e11c4fcc090d3fd5247e60bacb`, the
+recorded validation source. There the command was
+`uv run --frozen python -m evals.runners.ablate_retrieval --split validation --output runtime/validation-reuse`.
+It requires an unused output path. The current build differs from
+that registration and rejects a fresh v0.1 validation. Previously
+seen cases remain seen. Keep the one-time test sealed.
+The original M1 `--split dev` and `--split development` commands
+keep their smoke scope.
 A failed worker gets an error entry, including all dependent experiments
 that could not run. An incomplete ledger has no passing summary and the
 command exits nonzero.
