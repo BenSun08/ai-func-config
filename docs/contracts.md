@@ -1427,6 +1427,21 @@ demand question explaining it. A disputed row remains searchable
 without a resolved owner or an exact match credit. A fact conflict
 and an unmapped observation can each require a separate answer.
 
+Check the declarations on the complete linked component. A
+declaration cannot claim another function's component. A demand
+on an unassigned ID, location, endpoint or signal needs an owner.
+An unassigned label cannot use an observation assigned to the
+same function on another instance. Function-only statements
+without physical evidence can name several functions. Suppress
+exact owner credit across a disputed component while preserving
+comparisons on independently valid observations.
+
+An alternate signal or connection must itself have a usable
+identity even if the other key is complete. Check each distinct
+label against its own reviewed fitment policy and signer. Retain
+all contributing policy references. A second column cannot erase
+a signed false or turn a different signer into an accepted one.
+
 #### Mica order ownership
 
 The optional `OrderContext.link_policy` field is absent on earlier

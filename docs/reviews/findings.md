@@ -184,7 +184,16 @@ output at `study.py:632–637,435`.
   the pre-command listing. Repeat via a link.
 
 The owner independently reproduced both problems with a private
-folder and verified the repair. Independent recheck pending.
+folder and verified the repair.
+
+**M4-T15-CLI1a and M4-T15-CLI1b · APPROVED ·
+FIXED_AND_VERIFIED.** The independent reviewer reproduced
+the issues on `1b7e384` and `89d7d4e`. On `a44ac23`, 23 explicit
+paths and 14 missing default inputs covered case variants on the
+test volume, indirect parent traversal and dangling output links.
+Archive contents, file identities and modes survived the checks.
+This does not establish resistance to a concurrent filesystem
+change. The probes did not run the study.
 
 ### T05-PUB-02-R · Owner verification
 
@@ -233,7 +242,44 @@ Distinct sets of labels with no single name both compared as
 empty, and a shared unknown marker could serve as a controller
 or signal ID. The correction retains the full label sets and
 blocks incomplete identities. All affected tests use artificial
-order and knowledge inputs. Independent recheck pending.
+order and knowledge inputs.
+
+**T06-LINK-01 and T06-LINK-02 · APPROVED ·
+FIXED_AND_VERIFIED** for the original identity and single-row
+cases. `knowledge_release_review` checked `1b9f3a4` against
+`270023b` with 116 and 118 checks and 16 earlier receipts.
+All 16 replayed exactly. Twelve required reinterpretation for
+fresh approval. Three Mica orders and a simple custom control
+retained their original policies.
+
+### T06 cross-row and signed claims
+
+The same independent review requested changes on three new
+P1 cases at `1b9f3a4`. Each could make a synthetic decision
+eligible despite missing or contradictory evidence. The owner
+reproduced all three through deterministic validation.
+
+- **T06-LINK-02-R.** `domain/order_demands.py:313–357`.
+  A component owned by F-WATER had another row declaring
+  F-TAG required. A third row supplied trim for F-TAG.
+  All six row orders allowed A.1. Check the declaration against
+  every owner on the accepted component, including labels and
+  aliases. Reject conflicting exclusion as well as activation.
+- **T06-LINK-03.** `domain/order_linking.py:504–516`,
+  `retrieval/evidence.py:448–450` and
+  `validation/candidate.py:461–485`. An unassigned TAG-1 with a
+  demand used TAG-2's trim. A matching ID is valid. With different
+  IDs require an assignment and coverage for the right instance.
+- **T06-LINK-04.** `domain/order_linking.py:95–130`,
+  `domain/order_demands.py:112–138`. An extra device label
+  erased the signed false fitment for F-TAG. A compatible true
+  fitment could also fail. Check each reviewed subject with its
+  own signer and test both column orders.
+
+The owner also verified the reviewer's concern about alternate
+identities. An unusable signal or connection could disappear
+when the other key was complete. Test false, zero and whitespace
+on both paths. Independent recheck pending.
 
 ## T16 preflight
 

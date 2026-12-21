@@ -112,19 +112,21 @@ def _policy_claims(order, registry, native, observations, canonical, functions, 
     for raw_subject, obs in observations.items():
         subject = canonical.get(raw_subject, raw_subject)
         function = functions.get(subject)
-        policy = policies.get((obs.profile, obs.label, function))
         fitted, signed = (fields[raw_subject].get(k) for k in ("Fitted", "Signed by"))
         signed_fact = fact_lookup.get((subject, "Signed by"))
         if (
-            not policy
-            or not signed
-            or signed.value != policy.signer
+            not signed
             or signed_fact.value_state != ValueState.KNOWN
+            or not fitted
+            or type(fitted.value) is not bool
         ):
             continue
-        # Retain both signed observations of a disputed fitment. The resolved
-        # conflict blocks exclusion below, including when prose also says ABSENT.
-        if fitted and type(fitted.value) is bool:
+        # Each exact label carries its own reviewed policy. A second column
+        # neither cancels a signature nor substitutes for a missing one.
+        for label in sorted(obs.labels):
+            policy = policies.get((obs.profile, label, function))
+            if not policy or signed.value != policy.signer:
+                continue
             if fitted.assertion_id not in cited:
                 raise ValueError("Fitment requires its native source clause")
             claims[function].append(
@@ -295,6 +297,57 @@ def _uncatalogued_rows(order, native, canonical, functions, catalog, residual, i
         )
 
 
+def _custom_ownership(order, observations, canonical, issues, conflicts):
+    """A function demand alone cannot assign an observed physical component."""
+    groups = defaultdict(list)
+    for row in observations.values():
+        groups[canonical.get(row.subject, row.subject)].append(row)
+    declarations = defaultdict(list)
+    for clause in order.clauses:
+        if (
+            clause.statement_scope == "CURRENT_ORDER"
+            and clause.disposition == "PARSED"
+            and clause.function_id
+            and (clause.requirement_id or clause.kind == "DEMAND")
+        ):
+            key = canonical.get(clause.subject_id, clause.subject_id)
+            if key in groups:
+                declarations[key].append(clause)
+    incomplete = {i.resolution_target for i in issues if i.code == "IDENTITY_INCOMPLETE"}
+    assigned = {row.function_id for row in observations.values() if row.function_id}
+    for subject, clauses in sorted(declarations.items()):
+        rows = groups[subject]
+        evidence = {ref for row in rows for ref in row.evidence}
+        if not evidence:
+            continue  # A function-level statement without a physical identity.
+        owners = {owner for row in rows for owner in row.owner_claims}
+        names = owners | {clause.function_id for clause in clauses}
+        for clause in clauses:
+            evidence.update((clause.clause_id, clause.source_span.block_id, *clause.assertion_ids))
+        if owners and len(names) > 1:
+            for name in names:
+                conflicts[name].update(evidence)
+            if len(owners) > 1:
+                continue  # The native row already has an identity dispute.
+            code = "SOURCE_CONFLICT"
+            question = "Resolve the function claims on this component before assigning its facts."
+        elif (
+            not owners
+            and subject not in incomplete
+            and (
+                not names.isdisjoint(assigned)
+                or any(row.entity_id or row.location or row.endpoint or row.signal for row in rows)
+            )
+        ):
+            # Unscoped prose may list several independent functions. A named
+            # component cannot use facts assigned to another instance.
+            code = "IDENTITY_INCOMPLETE"
+            question = "Which function owns the component named with this demand?"
+        else:
+            continue
+        issues.append(issue(code, order.order_snapshot_id, subject, evidence, question))
+
+
 def build_demands(
     order, registry, native, observations, canonical, instances, facts, issues, source_issues
 ):
@@ -304,6 +357,8 @@ def build_demands(
     baselines, residual = set(), []
     claims = defaultdict(list)
     conflicts = defaultdict(set)
+    if order.context.link_policy == CUSTOM_LINK_POLICY:
+        _custom_ownership(order, observations, canonical, issues, conflicts)
     if order.context.link_policy in V9_OR_LATER:
         for row in observations.values():
             if len(row.owner_claims) > 1:
@@ -335,10 +390,8 @@ def build_demands(
             # Before v8 the extended layouts marked only the row itself.
             row = observations.get(clause.subject_id)
             if (
-                (
-                    order.context.language_profile == "mica-v1"
-                    or order.context.link_policy == CUSTOM_LINK_POLICY
-                )
+                order.context.language_profile == "mica-v1"
+                and order.context.link_policy != CUSTOM_LINK_POLICY
                 and order.context.link_policy in V5_OR_LATER
                 and clause.function_id
                 and row

@@ -59,8 +59,7 @@ _MAX_LINK_GROUP = 128
 class Observation:
     subject: str
     profile: str
-    label: str | None
-    structural_labels: frozenset[str]
+    labels: frozenset[str]
     location: str | None
     native_id: str | None
     alias_id: str | None
@@ -144,7 +143,6 @@ def _observations(order, registry, native):
             Observation(
                 subject,
                 profile,
-                label,
                 frozenset(labels) if custom or label else frozenset(),
                 location,
                 native_id,
@@ -180,7 +178,7 @@ def _compare(left, right):
     if left.signal and right.signal and left.signal != right.signal:
         return "REJECTED", "DISTINCT_SIGNAL_SCOPE"
     # Two different sets of labels can both lack a single policy subject.
-    if left.structural_labels == right.structural_labels:
+    if left.labels == right.labels:
         if left.endpoint and left.endpoint == right.endpoint:
             return "ACCEPTED", "SCOPED_ENDPOINT"
         if left.signal and left.signal == right.signal:
@@ -194,7 +192,7 @@ def _link_rows(order, observations, disputed):
     for obs in observations.values():
         for kind, key in (
             ("entity", obs.entity_id),
-            *(("label", label) for label in sorted(obs.structural_labels)),
+            *(("label", label) for label in sorted(obs.labels)),
             ("endpoint", obs.endpoint),
             ("signal", obs.signal),
         ):

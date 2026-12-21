@@ -644,6 +644,7 @@ def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
             owners
             if (
                 not competing[row_id]
+                and row_id not in order.disputed_rows
                 and len(owners) == 1
                 and order.subject(row_id) not in order.uncertain
             )

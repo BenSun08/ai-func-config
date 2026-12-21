@@ -31,14 +31,14 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | VERIFIED_LOCAL | Independent approval on cf3f934. 12 focused and 403 related checks. The three unsafe signature cases now fail preflight. |
 | M4 | M4-T15-DEV · Development controls after 25416e1 | VERIFIED_LOCAL | Approved 1fc907c. Actual v26 capture and readback of all 14 development orders. Retain the pinned v25 archive. |
 | M4 | M4-T15-CLI1 · Paired CLI after 1fc907c | VERIFIED_LOCAL | Default readback approved on 1b7e384. Explicit output path follow-ups tracked below. |
-| M4 | M4-T15-CLI1a and CLI1b · Output after 1b7e384 | IN_REVIEW | 20 targeted, 216 related and 48 worktree checks. Use filesystem identity and create only the checked path. |
+| M4 | M4-T15-CLI1a and CLI1b · Output after 1b7e384 | VERIFIED_LOCAL | 20 targeted, 216 related and 48 worktree checks. Independent approval on a44ac23 for physical destination and traversal. |
 | M4 | M4-T10-REPLAY · Model controls after 1b9f3a4 | CHANGES_REQUESTED | Artifact check and pinned replay fail on two link cases. Preserve the three earlier measurements. Verify the additional questions under current controls. |
-| M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | CHANGES_REQUESTED | Match ownership across accepted links. Block an unresolved instance from borrowing a property. Verify through the public pipeline. |
-| M4 | T06-LINK-04 · Reviewed fitment after 1b9f3a4 | CHANGES_REQUESTED | An extra label lost the signed Boolean on the custom intake path. Exercise both Boolean values, corroborating and competing policies. |
+| M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | IN_REVIEW | Check owners across the entire component. Preserve independent statements and compatible observations. 563 unit and 282 integration checks passed. |
+| M4 | T06-LINK-04 · Reviewed fitment after 1b9f3a4 | IN_REVIEW | Compare each reviewed subject and its signer. Check both Boolean values and retain policy citations. Included in the same 845 checks. |
 | M4 | T05-PUB-02-R · T04–05 after 75dc325 | VERIFIED_LOCAL | Approved on 270023b. 31 focused, 587 related and 119 worktree checks. Verify every native locator before accepting fields. |
 | M4 | T05-PUB-02-R2 / R1 · T04–05 sequence after 270023b | IN_REVIEW | 15 new negative controls. 134 focused, 602 adjacent and 134 worktree checks. Check ancestor and sibling order and revision attributes. |
 | M4 | T05-PUB-02-R3 · Word heading structure after 89d7d4e | CHANGES_REQUESTED | Check active function ancestors, level restrictions and counts before accepting a configuration boundary. |
-| M4 | T06-LINK-01, T06-LINK-02 · Order ownership after T05 | IN_REVIEW | 69 focused cases, 512 unit and 282 integration checks. Require compatible labels, usable scopes and an owner for current properties. |
+| M4 | T06-LINK-01, T06-LINK-02 · Order ownership after T05 | VERIFIED_LOCAL | 69 focused cases, 512 unit and 282 integration checks. Original identity and single-row cases approved on 1b9f3a4. Follow-ups tracked separately. |
 | M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
 | M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | VERIFIED_LOCAL | Approved on 270023b. Check final labels and all active declarations on disk and in the native import. |
 | M4 | T16-W07-R1 · Timing of worker loss | IN_PROGRESS | 90 focused and 157 adjacent checks passed. Confirm the held request before expiry on Linux. |
@@ -61,6 +61,73 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T06-LINK-02-R, 03 and 04 · Check the component and the signature
+
+2026-12-21 UTC. Independent recheck approved the original T06
+cases on `1b9f3a4` and both CLI fixes on `a44ac23`. See the
+[review record](reviews/findings.md#t06-cross-row-and-signed-claims)
+for the three new P1 cases. The owner reproduced cross-row
+conflicts, borrowed trim and loss of a signed fitment. Of 46
+new controls, 36 initially failed. After the first fix, 115
+targeted cases passed. Two of 558 unit checks then failed.
+A function-only statement can name several functions. An
+independent comparable observation on a known instance must
+also keep its score. Separate the decision about physical
+identity from exact owner credit. Keep both comparison controls.
+
+The next 154 checks passed. Three of five extra controls then
+showed that an unidentified label could still use another
+instance. Check that case whenever the named function has
+an assigned instance. All 159 passed. The feature worktree
+passed 563 unit and 282 integration checks. No signed database
+action or held-out measurement was involved. Next obtain the
+independent recheck, finish the Word heading repair and verify
+M2 on the resulting code before making a new kit.
+
+```sh
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -k "whole_accepted or cannot_borrow or signed_policy or invalid_alternate" -q --tb=short --junitxml=$work/zmj-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_retrieval.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_candidate_validation.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_planner.py \
+  tests/unit/test_source_behavior.py \
+  tests/unit/test_model_comparison.py \
+  tests/unit/test_model_sources.py \
+  tests/unit/test_identity_contracts.py -q --tb=short --junitxml=$work/zmj-unit.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py \
+  tests/unit/test_retrieval.py -q --tb=short --junitxml=$work/zmj-select.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -k unassigned_label -q --tb=short --junitxml=$work/zmj-label-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py \
+  tests/unit/test_retrieval.py -q --tb=short --junitxml=$work/zmj-select2.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_retrieval.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_candidate_validation.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_planner.py \
+  tests/unit/test_source_behavior.py \
+  tests/unit/test_model_comparison.py \
+  tests/unit/test_model_sources.py \
+  tests/unit/test_identity_contracts.py -q --tb=short --junitxml=$work/zmjoined-current.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_extended_demands.py \
+  tests/integration/test_function_labels.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_assignments.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_negative_activation.py \
+  tests/integration/test_unassigned_rows.py -q --tb=short --junitxml=$work/zmjoined-int.xml || exit $?
+uv run --offline --frozen ruff check src/busconfig/domain/order_sources.py src/busconfig/domain/order_linking.py src/busconfig/domain/order_demands.py src/busconfig/retrieval/evidence.py tests/unit/test_generic_identity.py src/busconfig/retrieval/candidates.py
+uv run --offline --frozen ruff format --check src/busconfig/domain/order_sources.py src/busconfig/domain/order_linking.py src/busconfig/domain/order_demands.py src/busconfig/retrieval/evidence.py tests/unit/test_generic_identity.py src/busconfig/retrieval/candidates.py
+git diff --check
+```
 
 ### M4-T15-CLI1a and CLI1b · Verify the output directory
 

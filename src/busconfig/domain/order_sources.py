@@ -261,10 +261,15 @@ def _shared_fitment_scope(order, registry):
 def invalid_identity(claim):
     """A supplied but unusable identity cannot stand for an absent field."""
     name = claim.property
-    if name in {"Network ID", "Frame ID", "Frame format", "Signal ID"}:
-        return placeholder(claim.value)
-    if name == "Current connection" and type(claim.value) is str:
-        return any(placeholder(part) for part in re.split(r"[/@.]", claim.value))
+    if name in {"Network ID", "Frame ID", "Frame format", "Signal ID", "Current connection"}:
+        if claim.value_state == "MISSING":
+            return False
+        value = claim.value
+        if type(value) is not str or not value.strip():
+            return True
+        if name == "Current connection":
+            return any(placeholder(part) for part in re.split(r"[/@.]", value))
+        return placeholder(value)
     if (
         name not in (*LABEL_FIELDS, "Location", "Component ID", "Function ID")
         or claim.value_state == "MISSING"

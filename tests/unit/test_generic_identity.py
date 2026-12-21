@@ -428,3 +428,176 @@ def test_partial_unknown_cannot_supply_an_exact_structural_match(tmp_path, scope
         i.instance_id for i in order.instances
     }
     _verify(order, blocked=True)
+
+
+@pytest.mark.parametrize("owner", ["Function ID", "label", "alias"])
+@pytest.mark.parametrize("status", ["REQUIRED", "ABSENT"])
+@pytest.mark.parametrize("layout", ["together", "separate"])
+def test_declarations_agree_with_the_whole_accepted_component(tmp_path, owner, status, layout):
+    from busconfig.retrieval.candidates import discover_candidates
+
+    aliases = (ALIAS.model_copy(update={"function_id": "F-WATER"}),) if owner == "alias" else ()
+    labels = (
+        {"Function ID": "F-WATER"}
+        if owner == "Function ID"
+        else {"Item": "Key" if owner == "alias" else "F-WATER"}
+    )
+    declaration = f"FUNCTION F-TAG {status}"
+    rows = [
+        {"Component ID": "TAG-1", "Function ID": None, "Item": None, "Logic": None, **labels},
+        {"Component ID": "TAG-1", "Logic": declaration},
+        {"Component ID": "TAG-2", "Item": TAG, "Logic": "SET trim = lilac"},
+    ]
+    if layout == "together":
+        docs = [source(tmp_path, "ALL", rows)]
+    else:
+        docs = [source(tmp_path, f"PART-{i}", [row]) for i, row in enumerate(rows)]
+    order = _trial(*docs, aliases=aliases)
+    assert canonical_json(order) == canonical_json(_trial(*reversed(docs), aliases=aliases))
+    [link] = [v for v in order.links if v.disposition == "ACCEPTED"]
+    assert link.method == "EXACT_COMPONENT_ID"
+    _verify(order, blocked=True)
+    [root] = order.root_demands
+    assert (root.demand_state, root.resolution) == ("UNDETERMINED", "CONFLICT")
+    [claim] = [c for c in order.clauses if c.raw_text == declaration]
+    [conflict] = [
+        i for i in order.issues if i.code == "SOURCE_CONFLICT" and i.resolution_target == TAG
+    ]
+    assert {*link.evidence_ids, claim.clause_id, claim.source_span.block_id} <= set(
+        conflict.evidence_ids
+    )
+    if aliases:
+        assert ALIAS.source_ref in conflict.evidence_ids
+    for policy in ("row", "hybrid"):
+        trace = discover_candidates(order, _library(), policy=policy)
+        group = {link.source_entity_id, link.target_entity_id}
+        hits = [q for q in trace.queries if any(c.subject_id in group for c in q.clauses)]
+        assert len(hits) == 2 and all(q.resolved_owner is None for q in hits)
+        if policy == "row":
+            [third] = [q for q in trace.queries if q not in hits]
+            assert third.resolved_owner == TAG
+
+
+@pytest.mark.parametrize("evidence", [{}, {"Item": "Tag"}, {"Item": TAG}, {"Function ID": TAG}])
+@pytest.mark.parametrize("second", ["TAG-1", "TAG-2"])
+def test_explicit_component_demand_cannot_borrow_a_different_instance(tmp_path, evidence, second):
+    primary = source(
+        tmp_path, "A", [{"Component ID": "TAG-1", **evidence, "Logic": "FUNCTION F-TAG REQUIRED"}]
+    )
+    prop = source(
+        tmp_path, "B", [{"Component ID": second, "Item": TAG, "Logic": "SET trim = lilac"}]
+    )
+    order = _trial(primary, prop)
+    result = _verify(order, blocked=second != "TAG-1")
+    if second == "TAG-1":
+        assert len(order.instances) == 1 and not order.issues
+    else:
+        assert len(order.instances) == 2
+        if TAG in evidence.values():
+            assert "UNCOVERED_REQUIREMENT" in {i.code for i in result.validation.issues}
+        else:
+            [problem] = [i for i in order.issues if i.code == "IDENTITY_INCOMPLETE"]
+            assert {b.block_id for b in primary.source_blocks} <= set(problem.evidence_ids)
+            assert problem.severity == "BLOCKING"
+
+
+@pytest.mark.parametrize("fitted", [True, False])
+@pytest.mark.parametrize("which", ["first", "second", "both", "other-signer", "opposed"])
+@pytest.mark.parametrize("reverse", [True, False])
+def test_signed_policy_keeps_each_matching_label(tmp_path, fitted, which, reverse):
+    from busconfig.domain.contracts import CompletenessPolicy
+
+    first = CompletenessPolicy(
+        policy_id="P1",
+        layout_profile="test-trim",
+        subject=TAG,
+        function_id=TAG,
+        signer="trim desk",
+        reviewer="team",
+        source_ref="SIGNED-TAG",
+    )
+    second = first.model_copy(
+        update={
+            "policy_id": "P2",
+            "subject": "Tag",
+            "source_ref": "SIGNED-OTHER",
+            "signer": "other" if which == "other-signer" else "trim desk",
+            "function_id": "F-WATER" if which == "opposed" else TAG,
+        }
+    )
+    policies = (first,) if which == "first" else (second,) if which == "second" else (first, second)
+    labels = {"Component": TAG, "Device": "Tag"}
+    if reverse:
+        labels = dict(reversed(labels.items()))
+    doc = source(
+        tmp_path,
+        "TRIM",
+        [{**labels, "Fitted": fitted, "Signed by": "trim desk", "Logic": DEMAND}],
+        role="trim",
+    )
+    registry = AliasRegistry(completeness_policies=policies)
+    order = resolve_links(
+        interpret(doc, catalog=(TAG,), rule_scope="mica", rule_as_of=date(2026, 1, 1)), registry
+    )
+    blocked = not fitted or which == "opposed"
+    _verify(order, blocked=blocked)
+    [root] = order.root_demands
+    assert (root.resolution == "CONFLICT") is blocked
+    [basis] = order.demand_evidence
+    refs = set(basis.evidence_ids)
+    if which == "opposed":
+        assert {"SIGNED-TAG", "SIGNED-OTHER"} <= refs
+        return
+    applicable = [p for p in policies if p.signer == "trim desk"]
+    assert refs & {"SIGNED-TAG", "SIGNED-OTHER"} == {p.source_ref for p in applicable}
+    assert basis.policy_id == (applicable[0].policy_id if len(applicable) == 1 else None)
+    assert {
+        a.assertion_id for a in order.assertions if a.property in {"Fitted", "Signed by"}
+    } <= refs
+    assert not order.residual_demands
+
+
+@pytest.mark.parametrize("value", [False, 0, "  "])
+@pytest.mark.parametrize(
+    "scope,other",
+    [
+        ({"Current connection": "CTRL-A/K2.7@R1"}, "Signal ID"),
+        (_FULL_SIGNAL, "Current connection"),
+    ],
+)
+def test_invalid_alternate_identity_is_not_ignored(tmp_path, value, scope, other):
+    rows = [
+        {
+            "Device": "Tag",
+            "Function ID": TAG,
+            **scope,
+            other: value,
+            "Logic": "FUNCTION F-TAG REQUIRED",
+        },
+        {"Device": "Tag", "Function ID": None, **scope, other: None, "Logic": "SET trim = lilac"},
+    ]
+    order = _read(tmp_path, rows)
+    _verify(order, blocked=True)
+    [link] = order.links
+    assert link.disposition == "UNCERTAIN"
+    assert len(order.instances) == 2
+    [problem] = [i for i in order.issues if i.code == "IDENTITY_INCOMPLETE"]
+    [raw] = [a for a in order.assertions if a.property == other and a.value_state == "KNOWN"]
+    assert (
+        type(raw.value) is type(value)
+        and raw.value == value
+        and set(raw.source_block_ids) <= set(problem.evidence_ids)
+    )
+
+
+@pytest.mark.parametrize("label", ["Item", "Component", "Device", "Location", None])
+def test_unassigned_label_cannot_be_dropped_when_another_instance_is_known(tmp_path, label):
+    row = {label: "Upper"} if label else {}
+    row["Logic"] = "FUNCTION F-TAG REQUIRED"
+    a = source(tmp_path, "A", [row])
+    b = source(tmp_path, "B", [{"Item": TAG, "Logic": "SET trim = lilac"}])
+    order = _trial(a, b)
+    _verify(order, blocked=label is not None)
+    if label is not None:
+        [problem] = [i for i in order.issues if i.code == "IDENTITY_INCOMPLETE"]
+        assert {b.block_id for b in a.source_blocks} <= set(problem.evidence_ids)

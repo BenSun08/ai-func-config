@@ -173,6 +173,21 @@ class OrderIndex:
         self.uncertain = self.disputed_rows | {
             issue.resolution_target for issue in order.issues if issue.code == "AMBIGUOUS_JOIN"
         }
+        if order.context.link_policy == CUSTOM_LINK_POLICY:
+            # A known component can have a disputed demand without losing
+            # comparable observations in its other rows. Suppress exact-owner
+            # bonuses for this group independently of physical join ambiguity.
+            contested = {
+                i.resolution_target
+                for i in order.issues
+                if i.code == "SOURCE_CONFLICT"
+                and i.resolution_target in self.rows
+                and any(
+                    ref in self.clauses and self.clauses[ref].function_id for ref in i.evidence_ids
+                )
+            }
+            contested.update(self.subject(row) for row in self.disputed_rows)
+            self.disputed_rows.update(row for row in self.rows if self.subject(row) in contested)
         for issue in order.issues:
             if issue.code == "LINK_SCOPE_LIMIT":
                 self.uncertain.update(
