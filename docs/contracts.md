@@ -1469,6 +1469,18 @@ label against its own reviewed fitment policy and signer. Retain
 all contributing policy references. A second column cannot erase
 a signed false or turn a different signer into an accepted one.
 
+For identity, cite a matching completeness policy only when
+the same row includes a current native Fitted assertion. A
+cited blank can locate the row. It cannot assert presence or
+absence. Historical and planned fields and values derived
+from SET clauses do not supply this identity evidence.
+
+A v11 function declaration identifies its own demand. If a
+neighbouring fact has no linked owner, retain its native span,
+assertion and question. Mark that excerpt unresolved in the
+saved packet. An assertion for a different device cannot
+support the declared function.
+
 On a custom schedule, an explicit `NOT_APPLICABLE` is a typed
 assertion with a basis. If an unfitted device needs no connection
 or signal, those inapplicable fields supply no structural match.

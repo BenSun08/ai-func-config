@@ -728,6 +728,115 @@ def test_context_pins_released_family_even_if_candidate_digest_is_replaced(tmp_p
             build_comparison_packet(ctx, changed, [])
 
 
+@pytest.mark.parametrize("label", [{}, {"Item": None}, {"Item": "Key"}])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_current_fact_needs_a_device_owner_even_beside_a_function(tmp_path, mica, label, reverse):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.candidates import discover_candidates
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    claim = "FUNCTION F-BEACON REQUIRED"
+    fact = "SET resets_on_clear = FALSE"
+    rows = [{**label, "Logic": "\n".join([fact, claim] if reverse else [claim, fact])}]
+    order = link(interpret(source(tmp_path, "ORPHAN", rows), catalog=mica.function_ids))
+    assert order.context.link_policy == "order-link-v11"
+    assert all(not instance.function_id for instance in order.instances)
+    [orphan] = [r for r in order.residual_demands if r.code == "UNMAPPED_REQUIREMENT"]
+    ctx = build_order_evidence(order, Function(function_id="F-BEACON"), mica)
+    excerpts = {e.clause.raw_text: e for e in ctx.excerpts}
+    assert excerpts[claim].role == "SUPPORT"
+    assert excerpts[fact].role == "UNRESOLVED"
+    [question] = [q for q in ctx.issues if q.resolution_target == orphan.clause_id]
+    assert set(excerpts[fact].clause.assertion_ids) <= set(question.evidence_ids)
+    assert excerpts[fact].clause.source_span.block_id in question.evidence_ids
+    for policy in ("row", "hybrid"):
+        trace = discover_candidates(order, mica, policy=policy)
+        assert "F-BEACON" in trace.confirmed_function_ids
+        [query] = trace.queries
+        assert query.resolved_owner is None
+        assert not any(m.candidate_field == "exact_owner" for h in query.hits for m in h.matches)
+        assert {trace.scores[k] for k in ("GLINT.1", "SHADE.1")} == {0}
+        assert {(c.sign, c.reason) for h in query.hits for c in h.contributions} == {
+            (0, "OUT_OF_SCOPE")
+        }
+    [query] = discover_candidates(order, mica, policy="hybrid", row_limit=1).queries
+    assert query.trigger == "RESIDUAL_DEMAND"
+    assert [s.limit for s in query.search.passes] == [1, 100]
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_unassigned_property_cannot_offset_an_independent_device_score(tmp_path, mica, reverse):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.candidates import discover_candidates, score_row_hits
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    a = source(tmp_path, "CURRENT", [{"Item": "F-BEACON", "Logic": "SET resets_on_clear = TRUE"}])
+    b = source(
+        tmp_path,
+        "UNASSIGNED",
+        [{"Logic": "FUNCTION F-BEACON REQUIRED\nSET resets_on_clear = FALSE"}],
+    )
+    order = link(interpret(*([b, a] if reverse else [a, b]), catalog=mica.function_ids))
+    ctx = build_order_evidence(order, Function(function_id="F-BEACON"), mica)
+    assert {e.clause.raw_text: e.role for e in ctx.excerpts if e.clause.projects_values} == {
+        "SET resets_on_clear = TRUE": "SUPPORT",
+        "SET resets_on_clear = FALSE": "UNRESOLVED",
+    }
+    trace = discover_candidates(order, mica, policy="row")
+    assert trace.scores["GLINT.1"] == -1 and trace.scores["SHADE.1"] == 1
+    assert trace.scores == score_row_hits(trace.queries[::-1])
+
+
+@pytest.mark.parametrize("name", ["F-CALL", "F-WATER"])
+def test_other_device_fact_is_not_evidence_for_the_declared_function(tmp_path, mica, name):
+    from busconfig.domain.contracts import Function
+    from busconfig.retrieval.evidence import build_order_evidence
+
+    row = {"Item": name, "Logic": "FUNCTION F-BEACON REQUIRED\nSET resets_on_clear = FALSE"}
+    order = link(interpret(source(tmp_path, "COMPETING", [row]), catalog=mica.function_ids))
+    ctx = build_order_evidence(order, Function(function_id="F-BEACON"), mica)
+    [fact] = [e for e in ctx.excerpts if e.clause.projects_values]
+    assert fact.role == "UNRESOLVED"
+    if name in mica.function_ids:
+        own = build_order_evidence(order, Function(function_id=name), mica)
+        [local] = [e for e in own.excerpts if e.clause.projects_values]
+        assert local.role == "SUPPORT"
+
+
+@pytest.mark.parametrize("policy", ["function", "row", "hybrid"])
+def test_unowned_current_property_stays_open_in_saved_draft(tmp_path, mica, policy):
+    from busconfig.domain.contracts import AssessmentPreparation
+    from busconfig.orders.replay import NativeEvidence
+    from busconfig.pipeline import run_pipeline, write_draft
+
+    row = {"Logic": "FUNCTION F-BEACON REQUIRED\nSET resets_on_clear = FALSE"}
+    order = link(interpret(source(tmp_path, "ORPHAN", [row]), catalog=mica.function_ids))
+    draft = run_pipeline(order, mica, policy=policy)
+    draft.check_binding()
+    folder = tmp_path / "draft"
+    write_draft(draft, folder)
+    preparation = AssessmentPreparation.model_validate_json(
+        (folder / "preparation.json").read_bytes()
+    )
+    packet = preparation.packets["F-BEACON"]
+    ctx = packet.context
+    native = NativeEvidence(ctx)
+    [requirement] = ctx.requirements
+    assert native.intact and native.verified(requirement)
+    [fact] = [f for f in ctx.facts if f.property == "resets_on_clear"]
+    assert not any(native.supports_fact(ref, fact) for ref in fact.assertion_ids)
+    checks = [
+        check
+        for a in packet.assessments
+        for check in a.checks
+        if check.operands and check.operands.target.endswith("resets_on_clear")
+    ]
+    assert {c.config_revision_id for c in checks} == {"GLINT.1", "SHADE.1"}
+    assert all(c.outcome == "UNKNOWN" and c.reason == "ORDER_MISSING" for c in checks)
+    assert not draft.validation.approval_eligible
+    assert {"UNMAPPED_REQUIREMENT", "RESIDUAL_DEMAND"} <= {i.code for i in draft.validation.issues}
+
+
 def test_out_of_scope_copy_cannot_erase_a_comparable_observation(tmp_path, mica):
     from busconfig.retrieval.candidates import discover_candidates, score_row_hits
 

@@ -70,6 +70,77 @@ def test_unlabelled_fact_retains_a_separate_question_for_a_shared_cell(
         assert any(i.code == code and other.clause_id in i.evidence_ids for i in order.issues)
 
 
+@pytest.mark.parametrize(
+    "scope", ["absent", "HISTORICAL_REFERENCE", "PLANNED_USE", "CURRENT_ORDER", "blank", "text"]
+)
+def test_fitment_identity_citation_requires_native_current_fitted_field(tmp_path, scope):
+    from busconfig.domain.contracts import CompletenessPolicy
+    from busconfig.retrieval.candidates import discover_candidates
+
+    policy = CompletenessPolicy(
+        policy_id="P",
+        layout_profile="test-logic",
+        subject="Key",
+        function_id=TAG,
+        signer="trim desk",
+        reviewer="reviewer",
+        source_ref="POLICY-ONLY",
+    )
+    row = {"Item": TAG, "Device": "Key", "Logic": DEMAND}
+    fields = {"CURRENT_ORDER": tuple(row)}
+    if scope in ("HISTORICAL_REFERENCE", "PLANNED_USE"):
+        row.update({"Fitted": True, "Signed by": "trim desk"})
+        fields[scope] = ("Fitted", "Signed by")
+    elif scope in ("CURRENT_ORDER", "blank"):
+        row.update({"Fitted": True if scope == "CURRENT_ORDER" else None, "Signed by": "trim desk"})
+        fields["CURRENT_ORDER"] = tuple(row)
+    elif scope == "text":
+        row["Logic"] += "\nSET Fitted = TRUE"
+    doc = source(tmp_path, "IDENTITY", [row], scopes=fields)
+    order = resolve_links(
+        interpret(doc, catalog=(TAG,), rule_scope="mica", rule_as_of=date(2026, 1, 1)),
+        AliasRegistry(completeness_policies=(policy,)),
+    )
+    expected = (policy.source_ref,) if scope in ("CURRENT_ORDER", "blank") else ()
+    ctx = build_order_evidence(order, Function(function_id=TAG), _library())
+    [query] = discover_candidates(order, _library(), policy="row").queries
+    assert ctx.identity_sources == query.identity_sources == expected
+    if scope in ("absent", "HISTORICAL_REFERENCE", "PLANNED_USE"):
+        prior = _verify(_trial(doc), blocked=False)
+        actual = _verify(order, blocked=False)
+        assert actual.decision.payload_hash == prior.decision.payload_hash
+        assert actual.validation.report_hash == prior.validation.report_hash
+        assert policy.source_ref not in actual.validation.evidence_ids
+
+
+def test_fitment_identity_cannot_borrow_field_from_joined_row(tmp_path):
+    from busconfig.domain.contracts import CompletenessPolicy
+    from busconfig.retrieval.candidates import discover_candidates
+
+    policy = CompletenessPolicy(
+        policy_id="P",
+        layout_profile="test-logic",
+        subject="Key",
+        function_id=TAG,
+        signer="trim desk",
+        reviewer="reviewer",
+        source_ref="POLICY-ONLY",
+    )
+    device = {"Item": TAG, "Component ID": "TAG-A"}
+    one = source(tmp_path, "ONE", [{**device, "Device": "Key", "Logic": DEMAND}])
+    two = source(tmp_path, "TWO", [{**device, "Fitted": True, "Signed by": "trim desk"}])
+    order = resolve_links(
+        interpret(one, two, catalog=(TAG,), rule_scope="mica", rule_as_of=date(2026, 1, 1)),
+        AliasRegistry(completeness_policies=(policy,)),
+    )
+    assert len(order.instances) == 1 and any(link.disposition == "ACCEPTED" for link in order.links)
+    queries = discover_candidates(order, _library(), policy="row").queries
+    assert len(queries) == 2
+    assert not any(q.identity_sources for q in queries)
+    ctx = build_order_evidence(order, Function(function_id=TAG), _library())
+    assert not ctx.identity_sources
+
+
 def _signed_absence(tmp_path, field, *, marked=True, alias=False):
     from busconfig.domain.contracts import CompletenessPolicy, LayoutProfile
     from busconfig.ingest.xlsx_parser import parse_xlsx

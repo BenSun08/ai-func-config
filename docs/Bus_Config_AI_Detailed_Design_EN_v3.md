@@ -703,6 +703,13 @@ row query in hybrid discovery. A literal unknown marker does not
 supply a function ID. A label without a competing claim does not
 create a dispute.
 
+On a custom schedule a declaration identifies a function demand.
+A device fact in the same cell still needs its own linked owner.
+Keep unassigned facts visible as unresolved evidence across all
+three policies. They cannot supply an exact match or a vote in
+either direction. Cite a completeness policy for identity only
+if the same source row supplied the current native Fitted field.
+
 ~~~mermaid
 flowchart LR
     O["Order blocks with source scope"] --> R["Row queries"]

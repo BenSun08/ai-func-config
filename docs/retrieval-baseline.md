@@ -44,6 +44,14 @@ Retain the residual query for a declaration outside it. This
 affects which rows can be scored and which families are prepared.
 The numeric weights and the frozen M1 baseline stay unchanged.
 
+On custom schedules a declaration beside a SET clause can
+establish a demand while the fact still lacks an owner.
+The fact stays unresolved in all three preparations. Its
+row gets no exact-owner match and the observation scores
+zero. In hybrid discovery the open mapping triggers the
+wider search. An independently assigned fact retains its
+own score even when both observations name the same field.
+
 `build_order_evidence(order, Function(function_id=...), knowledge)` projects
 the requirements, facts, links, source versions and excerpt spans for that
 assessment. Contrary evidence is scoped to the conflicting assertion or

@@ -585,7 +585,9 @@ def _row_contributions(order, catalog, clauses, revision):
         sign, reason = _comparison(definition, state, value, attribute)
         if subject in order.uncertain:
             sign, reason = 0, "AMBIGUOUS_JOIN"
-        elif order.owners.get(clause.subject_id) != {revision.function_id}:
+        elif clause.subject_id in order.unassigned_rows or order.owners.get(clause.subject_id) != {
+            revision.function_id
+        }:
             sign, reason = 0, "OUT_OF_SCOPE"
         lineage = canonical_hash(
             (order.lineages[clause.subject_id], assertion.property, state, value)
@@ -645,6 +647,7 @@ def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
             if (
                 not competing[row_id]
                 and row_id not in order.disputed_rows
+                and row_id not in order.unassigned_rows
                 and len(owners) == 1
                 and order.subject(row_id) not in order.uncertain
             )

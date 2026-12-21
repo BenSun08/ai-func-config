@@ -835,6 +835,12 @@ as first-class unresolved records that later stages cannot discard.
 
 Use indexed order blocks and the linked order to discover leads before family retrieval. Return the discovery trace and tentative function/revision leads to assessment preparation. Keep uncertain leads separate from confirmed mappings. Test repeated hits on one revision, copy-invariant scores, unretrieved members of a resolved family and the residual-demand trigger in hybrid mode.
 
+The M4 recheck of T07.1–2 follows the custom linking changes.
+Use `test_unowned_current_property_stays_open_in_saved_draft`
+for all three discovery policies and
+`test_fitment_identity_citation_requires_native_current_fitted_field`
+to check that unused policy references leave validation unchanged.
+
 **Verification:** `uv run pytest tests/unit/test_retrieval.py -q`. Expected: all alternatives of a known family are accounted for, and truncation is explicit. **Evidence:** candidate/difference matrix and support–conflict–missing packet.
 
 **Codex task prompt:**

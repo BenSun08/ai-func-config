@@ -24,6 +24,7 @@ from busconfig.domain.order_sources import (
     V8_OR_LATER,
     V9_OR_LATER,
     order_id,
+    projected_assertion_ids,
 )
 from busconfig.domain.serialization import canonical_hash
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
@@ -70,7 +71,20 @@ class OrderIndex:
                 owner = clause.function_id or self.functions.get(self.subject(key))
                 if owner:
                     self.owners[key].add(owner)
+        # A FUNCTION clause owns its demand. The linker can leave a
+        # neighbouring observation on the same row without a catalog owner.
+        self.unassigned_rows = set()
+        if order.context.link_policy == CUSTOM_LINK_POLICY:
+            catalog = set(order.context.catalog_function_ids)
+            for residual in order.residual_demands:
+                row = self.row_ids[residual.clause_id]
+                if (
+                    residual.code in {"UNMAPPED_REQUIREMENT", "CATALOG_UNKNOWN_REQUIREMENT"}
+                    and self.functions.get(self.subject(row)) not in catalog
+                ):
+                    self.unassigned_rows.add(row)
         self.identity_sources = defaultdict(set)
+        fitment_rows = self._fitment_rows() if order.registry.completeness_policies else set()
         self.lineages = {}
         for subject, clauses in self.rows.items():
             canonical = self.subject(subject)
@@ -96,7 +110,8 @@ class OrderIndex:
                         self.identity_sources[canonical].add(alias.source_ref)
                 for policy in order.registry.completeness_policies:
                     if (
-                        policy.layout_profile == profile
+                        subject in fitment_rows
+                        and policy.layout_profile == profile
                         and policy.subject in labels
                         and policy.function_id == self.functions.get(canonical)
                     ):
@@ -196,6 +211,20 @@ class OrderIndex:
                     if c.source_span.block_id in issue.evidence_ids
                 )
 
+    def _fitment_rows(self):
+        # The presence of the current native field permits identification.
+        # A signed exclusion still needs a Boolean value and an exact signer.
+        projected = projected_assertion_ids(self.order)
+        return {
+            a.subject_id
+            for a in self.order.assertions
+            if a.property == "Fitted"
+            and a.assertion_id not in projected
+            and a.statement_scope == "CURRENT_ORDER"
+            and a.review_state != "REJECTED"
+            and all(self.blocks[ref].effective_status == "CURRENT" for ref in a.source_block_ids)
+        }
+
     @cached_property
     def current_clause_ids(self):
         """Locate each cited span even when another participant supplied the assertion."""
@@ -271,9 +300,19 @@ class OrderIndex:
             if link.disposition == "UNCERTAIN"
             for endpoint in (link.source_entity_id, link.target_entity_id)
         } - selected
+
+        def needs_owner(key, clause):
+            subject = self.subject(key)
+            if key in competing or subject in self.uncertain:
+                return True
+            if order.context.link_policy != CUSTOM_LINK_POLICY or clause.kind != "FACT":
+                return False
+            actual = self.functions.get(subject)
+            return key in self.unassigned_rows or (actual is not None and actual != function_id)
+
         excerpts = sorted(
             (
-                self.excerpt(c, competing=key in competing or self.subject(key) in self.uncertain)
+                self.excerpt(c, competing=needs_owner(key, c))
                 for key in selected | competing
                 for c in self.rows.get(key, ())
                 if c.function_id in (None, function_id)

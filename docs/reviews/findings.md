@@ -463,6 +463,52 @@ in both directions and make a fresh [development measurement](../model-endpoint.
 Validate the two changed inputs and issue lists separately from
 the complete replay. Exercise edits to each capture, directory
 redirection and changes to unrelated decisions and packets.
+**APPROVED · FIXED_AND_VERIFIED.** A fresh independent reviewer
+checked `62ba61f..e463383` and ran 108 passing comparison tests.
+Each of `2fd23e9`, `9cd6a22`, `e51dfd3` and `39ac1da` reproduced
+its 18 offline controls under the original runner. The code, records
+and reference digests and all three file pins agreed. The original
+unlocated-to-front error remains visible. On both link orders
+the new questions cite `pins!A4` with `C4` and `pins!A5` with `C5`.
+The v10 to v11 step changed the policy field, with dependent
+input and report hashes. The reviewer found six stable record
+changes across all three modes and rejected 20 coordinated edits
+after recalculating hashes and summaries. They checked the saved
+HTTP records. Only the owner ran the new live experiment.
+
+### T07-M1-OBS-01 · P2 · A declaration does not assign a nearby fact
+
+A fresh reviewer examined `dc176fd..e463383`. In
+`retrieval/evidence.py` (owner index and function excerpts)
+and `retrieval/candidates.py` (row scores and exact matches),
+a custom logic cell containing `FUNCTION F-BEACON REQUIRED`
+and `SET resets_on_clear = FALSE` with no device owner gave a
+unit of support to GLINT.1 and a penalty to SHADE.1. A separate
+assigned TRUE could lose its vote. All three saved preparations
+treated FALSE as support. The candidate and order checks still
+required clarification. Confirmed on the original commit.
+
+Use the v11 residual and the linked instance to separate the
+declaration from the fact. Preserve the cited question and both
+candidates. Keep absent, blank and unregistered labels neutral.
+An observation owned by another device can support its actual
+family. Test both line and document orders, expansion at a limit
+of one, and deserialization of all three preparations.
+Independent recheck pending.
+
+### T07-M1-REF-02 · P3 · Unused completeness source
+
+The reviewer also flagged a provenance risk between
+`domain/order_linking.py::_observations`,
+`retrieval/evidence.py::OrderIndex` and `validation/order.py`.
+Confirmed by adding a policy for the second label Key on a
+custom F-TAG row without a current native Fitted field. The
+decision stayed the same but the policy reference changed the
+validation report hash. Reproduced with the field missing,
+historical or planned. Require current native evidence on the
+same row for an identity citation. Exercise those three cases,
+a projected SET and positive controls for both a Boolean and
+a blank field. The signed fitment rule stays separate.
 Independent recheck pending.
 
 ## T16 preflight

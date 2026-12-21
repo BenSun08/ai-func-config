@@ -32,7 +32,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | M4-T15-DEV · Development controls after 25416e1 | VERIFIED_LOCAL | Approved 1fc907c. Actual v26 capture and readback of all 14 development orders. Retain the pinned v25 archive. |
 | M4 | M4-T15-CLI1 · Paired CLI after 1fc907c | VERIFIED_LOCAL | Default readback approved on 1b7e384. Explicit output path follow-ups tracked below. |
 | M4 | M4-T15-CLI1a and CLI1b · Output after 1b7e384 | VERIFIED_LOCAL | 20 targeted, 216 related and 48 worktree checks. Independent approval on a44ac23 for physical destination and traversal. |
-| M4 | M4-T10-REPLAY · Model controls after 1b9f3a4 | IN_REVIEW | Pinned a fourth live comparison on 39ac1da after the two link changes. 27 focused and 326 adjacent checks. Verify current and historical controls independently. |
+| M4 | M4-T10-REPLAY · Model controls after 1b9f3a4 | VERIFIED_LOCAL | Independent approval at e463383. 27 focused and 326 adjacent checks. Four sets of original controls and 20 joint mutations checked independently. |
+| M4 | T07-M1-OBS-01 / T07-M1-REF-02 · Evidence projection after e463383 | IN_REVIEW | Keep an unassigned fact unresolved under every policy and omit unused fitment sources. See [checks](#order-evidence-after-linking). Independent recheck before final handoff. |
 | M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Preserve independent statements and compatible observations. 563 unit and 282 integration checks passed. |
 | M4 | T06-LINK-04 · Reviewed fitment after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Check both Boolean values and retain policy citations. Included in the same 845 checks. |
 | M4 | T06-LINK-05–07 and PERF-01 · Custom orders after b05c754 | VERIFIED_LOCAL | Independent approval on 22a2d2a. 176 focused, 619 unit and 282 integration checks. Verify the development tokens against their producer commits. |
@@ -64,6 +65,128 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### Order evidence after linking
+
+2026-12-21 UTC. The new cross-feature check of
+`dc176fd..e463383` requested changes on T07-M1-OBS-01
+and reported T07-M1-REF-02 as a risk. The reviewer ran
+342 tests and replayed eight older orders. Six approvals
+remained refused and two remained valid. The 4, 8, 16 and
+32 additional family declarations gave 7, 11, 19 and 35
+roots respectively. See the [findings](reviews/findings.md)
+for both reproductions and acceptance criteria.
+
+Used isolated trees for the original and corrected cases.
+The focused tests failed 14 times with two positive controls
+passing at `e463383`. All 16 then passed. The 543 adjacent
+unit checks passed. With the same demand and assertion in
+one cell, three additional saved-preparation checks failed
+on the original and passed after the repair. Independently
+reopened all seven draft outputs for each policy. The
+requirement stayed verified, the fact stayed unresolved
+and both revisions returned `UNKNOWN` with `ORDER_MISSING`.
+The residual still blocks approval. The first inspection
+tried a nonexistent direct check target. Reading
+`operands.target` gave the two comparisons.
+
+Also compared two registries, differing only in the unused
+policy, on three orders with absent, historical and planned
+fitment fields. Previously all three added POLICY-ONLY and
+changed the report hash, despite identical decision hashes.
+After the repair both hashes stayed equal in each pair and
+the unused evidence was absent. Current Boolean and blank
+fields still permit identity citations.
+
+In the feature worktree the two updated modules passed 254
+checks. An additional probe joined two rows by native component
+ID and varied source order and the scope of the first row's
+Fitted field. All eight pairs kept the policy on the correct
+source. Even an accepted link cannot borrow a field from the
+other row to justify the label. The regression for that case
+failed on the original and passed after the change.
+Rerunning both modules gave 255 passes. The PostgreSQL and acceptance selection passed
+all 309 cases (273 integration and 36 acceptance, no skips).
+Three openpyxl warnings came from the deliberate x14
+conditional formatting samples. Both blocked a new signature.
+Format and lint checks passed. Read back the frozen study,
+all four M2 captures and the release report. The report
+matched byte for byte. These suites overlap.
+
+```sh
+uv run --offline --frozen pytest tests/unit/test_retrieval.py \
+  tests/unit/test_generic_identity.py -k "needs_a_device_owner or unassigned_property_cannot_offset or other_device_fact or fitment_identity_citation" -q --tb=short --junitxml=$work/zobs-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_retrieval.py \
+  tests/unit/test_generic_identity.py -k "needs_a_device_owner or unassigned_property_cannot_offset or other_device_fact or fitment_identity_citation" -q --tb=short --junitxml=$work/zobs-focus.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_retrieval.py \
+  tests/unit/test_generic_identity.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_candidate_validation.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_composition.py \
+  tests/unit/test_planner.py \
+  tests/unit/test_model_sources.py -q --tb=short --junitxml=$work/zobs-unit.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_retrieval.py -k unowned_current_property -q --tb=short --junitxml=$work/zobs-persist-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_retrieval.py -k unowned_current_property -q --tb=short --junitxml=$work/zobs-persist-green.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_retrieval.py \
+  tests/unit/test_generic_identity.py -q --tb=short --junitxml=$work/zobs-current.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -k cannot_borrow_field -q --tb=short --junitxml=$work/zobs-joined-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -k cannot_borrow_field -q --tb=short --junitxml=$work/zobs-joined-focus.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_retrieval.py \
+  tests/unit/test_generic_identity.py -q --tb=short --junitxml=$work/zobs-full.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_native_order_markers.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_domain_evidence.py \
+  tests/integration/test_persistent_identity.py \
+  tests/integration/test_review_evidence.py \
+  tests/integration/test_row_issue_evidence.py \
+  tests/integration/test_workflow_evidence.py \
+  tests/integration/test_model_comparison_report.py \
+  tests/acceptance/test_m1_pipeline.py -q --tb=short --junitxml=$work/zobs-int.xml || exit $?
+uv run --offline --frozen ruff format --check src/busconfig/retrieval/evidence.py src/busconfig/retrieval/candidates.py \
+  tests/unit/test_retrieval.py \
+  tests/unit/test_generic_identity.py
+uv run --offline --frozen ruff check .
+export BUSCONFIG_MODEL_MODE=disabled
+test ! -e tests/training_set
+git diff --exit-code --quiet e46338308aa1be5cfa1c0f486a1f0a449b40855e HEAD -- evals synthetic scripts
+git diff --exit-code --quiet HEAD -- evals synthetic scripts
+uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen python -m scripts.release_report | cmp - evals/reports/release-v0.1.md
+```
+
+#### Development control before the T07 recheck
+
+In a separate, clean local clone of `e463383`, acquired
+development only with the current v26 package reader.
+Read back the entire 14-order comparison against its producer
+and all 31 file entries. Manifest SHA-256
+`f38b34a1e8331e2010af1e2c373e567b14f9e166ad91f9bfa7a97dd94d5a131b`.
+The invariant and resource gate passed. Checked row completed
+12/14, function and hybrid 13/14. All missed M38-r1, with an
+additional miss on complete for row. Each policy had 0/13
+wrong acceptances. These are development observations only.
+Keep the original decision and the frozen v25 evaluation.
+
+```sh
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split study-dev --output $work/study-release-e463383-dev
+```
+
+An automated approval check rejected one proposed combined
+archive command before execution. It included the split CLIs
+with a possible first-acquisition path. Replaced that check
+with direct archive validation. Verified the six original Git
+transitions, both histories including failed validation, the
+frozen seals and all recorded split, advice and policy results.
+The regenerated Markdown report matched byte for byte. There
+was no further held-out execution.
+
+These results and the successful `e463383` installation are
+earlier observations. Next, obtain independent recheck of
+both T07 changes, verify development on the corrected source
+and repeat the clean handoff before the T16 review.
 
 ### M4-T10-REPLAY · Verify current and earlier M2 measurements
 
