@@ -519,8 +519,6 @@ def import_attributes(
         except ValueError as exc:
             raise _Invalid("LIBRARY_UNRESOLVED", str(exc)) from exc
         units = {u.config_revision_id: u for u in library.configurations}
-        if len(units) != len(library.configurations):
-            raise _Invalid("LIBRARY_UNRESOLVED", "Ambiguous configuration revision")
         with authoring_book(workbook) as book:
             rows = read_authoring_rows(
                 book, "AttributeDefinitions", AttributeDefinition.model_fields, issues

@@ -111,6 +111,10 @@ a label such as `emit_delay_ms` for `ms`, or `delay [ms]` for code `delay`. Use
 `ratio [1]` for a dimensionless quantity. Units are compared without conversion.
 The [library profile](../config/layouts/mica-function-library-v1.json) maps
 native headings to owners and revisions and requests the final Word text.
+Before indexing rows, the reader checks all units, including uncited
+ones, for [body boundaries and conflicting identities](docx-profile.md#order-checks-on-a-complete-effective-report).
+For example, changing the owner of a later revision invalidates the
+library even if every cited row concerns the first revision.
 Free prose and unresolved, ambiguous or unsupported source structures require
 review outside this import profile.
 

@@ -32,6 +32,7 @@ from busconfig.domain.invariants import (
     validate_source_ids,
 )
 from busconfig.domain.serialization import canonical_hash, canonical_json
+from busconfig.ingest.docx_headings import catalog_function_ids
 from busconfig.ingest.docx_parser import parse_docx, validate_effective_docx_blocks
 from busconfig.knowledge.compiler import (
     AttributeImportReport,
@@ -167,7 +168,7 @@ class SnapshotCompilation(KnowledgeCompilation):
             != {c.config_revision_id: c.function_id for c in snapshot.config_revisions}
         ):
             raise ValueError("KNOWLEDGE_SOURCE_MISMATCH")
-        functions = _function_ids(contents.profile)
+        functions = catalog_function_ids(contents.profile)
         eligible = _eligible_units(inputs, contents.profile, library)
         configs = enrich_catalog(
             inputs.engineering,
@@ -225,13 +226,6 @@ def _issue(code, target, message, evidence=()):
     )
 
 
-def _function_ids(profile):
-    ids = tuple(sorted(f.function_id for f in profile.functions.values()))
-    if len(ids) != len(set(ids)):
-        raise ValueError("Duplicate function identity in the library layout")
-    return ids
-
-
 def _eligible_units(inputs, profile, library):
     validate_effective_docx_blocks(library, profile)
     membership = inputs.release_membership
@@ -239,25 +233,7 @@ def _eligible_units(inputs, profile, library):
         raise ValueError(
             "Supply reviewed release_membership with the eligible revisions and lifecycles"
         )
-    units = {}
-    identities = set()
-    owners = {}
-    active = set()
-    for unit in library.configurations:
-        identity = (unit.configuration_id, unit.revision)
-        if (
-            unit.config_revision_id in units
-            or identity in identities
-            or owners.setdefault(unit.configuration_id, unit.function_id) != unit.function_id
-        ):
-            raise ValueError("Configuration identity differs from its pinned catalog heading")
-        # Recheck the full parsed library, including revisions outside release membership.
-        if unit.declares_active:
-            if unit.configuration_id in active:
-                raise ValueError("Multiple active revisions of the same configuration")
-            active.add(unit.configuration_id)
-        units[unit.config_revision_id] = unit
-        identities.add(identity)
+    units = {unit.config_revision_id: unit for unit in library.configurations}
     selected = []
     for revision, lifecycle in membership.eligible_revisions.items():
         unit = units.get(revision)
@@ -383,7 +359,7 @@ def compile_knowledge(
             or any(i.severity == "BLOCKING" for i in library.issues)
         ):
             raise ValueError("Supply a complete effective library with configuration revisions")
-        functions = _function_ids(profile)
+        functions = catalog_function_ids(profile)
         eligible = _eligible_units(inputs, profile, library)
     except errors as exc:
         failed("LIBRARY_INVALID", inputs.library.original_path, exc)

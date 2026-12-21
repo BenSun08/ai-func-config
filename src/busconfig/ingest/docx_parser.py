@@ -27,7 +27,7 @@ from busconfig.domain.contracts import (
     TextSpan,
 )
 from busconfig.domain.invariants import source_block_id
-from busconfig.ingest.docx_headings import LEVELS, validate_heading_tree
+from busconfig.ingest.docx_headings import LEVELS, configuration_conflicts, validate_heading_tree
 from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
 
 _STRUCTURE_VERSION = "docx-structure-v1"
@@ -157,6 +157,14 @@ class _Unit:
             configuration_heading_id=self.heading.block_id,
             body_block_ids=tuple(b.block_id for b in self.body),
         )
+
+
+def _has_body(blocks):
+    return any(
+        b.raw_text.strip()
+        for b in blocks
+        if b.formatting["kind"] in {"paragraph", "run"} and b.effective_status != "DELETED"
+    )
 
 
 class _Reader:
@@ -493,33 +501,10 @@ class _Reader:
                     )
 
     def review_identities(self):
-        revisions = Counter(u.entry.config_revision_id for u in self.units)
-        versions = Counter((u.entry.configuration_id, u.entry.revision) for u in self.units)
-        owners = defaultdict(set)
-        active = Counter()
-        for unit in self.units:
-            entry = unit.entry
-            owners[entry.configuration_id].add(unit.function_id)
-            if entry.declares_active:
-                active[entry.configuration_id] += 1
-
-        for unit in self.units:
-            entry = unit.entry
-            if revisions[entry.config_revision_id] > 1:
-                reason = f"Repeated revision ID {entry.config_revision_id}."
-            elif versions[entry.configuration_id, entry.revision] > 1:
-                reason = (
-                    f"Repeated configuration {entry.configuration_id} revision {entry.revision}."
-                )
-            elif len(owners[entry.configuration_id]) > 1:
-                reason = f"Configuration {entry.configuration_id} has conflicting function owners."
-            elif entry.declares_active and active[entry.configuration_id] > 1:
-                reason = (
-                    f"Multiple definitions declare configuration {entry.configuration_id} active."
-                )
-            else:
-                continue
-            self.issue(reason, unit.heading, "DUPLICATE_CONFIG_ID", unit.heading.block_id)
+        entries = [(unit.entry, unit.function_id) for unit in self.units]
+        for index, reason in configuration_conflicts(entries):
+            heading = self.units[index].heading
+            self.issue(reason, heading, "DUPLICATE_CONFIG_ID", heading.block_id)
 
     def count_structure(self, body):
         # Count physical headings independently of catalog lookup and unit construction.
@@ -577,11 +562,7 @@ class _Reader:
             self.issue("No mapped configuration heading under a mapped function.")
             self.mandatory_found = False
         for unit in self.units:
-            if not any(
-                b.raw_text.strip()
-                for b in unit.body
-                if b.formatting["kind"] in {"paragraph", "run"} and b.effective_status != "DELETED"
-            ):
+            if not _has_body(unit.body):
                 self.issue(
                     "Configuration has no nonblank body paragraph.",
                     unit.heading,
@@ -784,6 +765,10 @@ def validate_effective_docx_blocks(
             raise ValueError("DOCX paragraph or table evidence differs from its native locator")
     order.close()
     validate_heading_tree(library, profile)
+    by_id = {b.block_id: b for b in library.source_blocks}
+    for unit in library.configurations:
+        if not _has_body(by_id[key] for key in unit.body_block_ids):
+            raise ValueError("DOCX configuration has no nonblank body paragraph")
 
 
 def parse_docx(

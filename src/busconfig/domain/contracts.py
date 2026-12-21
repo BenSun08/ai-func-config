@@ -711,6 +711,13 @@ class ParseResult(VersionedModel):
                         if (
                             not isinstance(block.locator, DocxLocator)
                             or block.locator.heading_path[: len(heading_path)] != heading_path
+                            # A new heading at this depth closes the previous
+                            # occurrence even when both labels are identical.
+                            or (
+                                block.formatting.get("kind") == "heading"
+                                and not block.locator.table_path
+                                and len(block.locator.heading_path) == len(heading_path)
+                            )
                         ):
                             break
                         expected.append(position)

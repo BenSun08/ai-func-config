@@ -1,9 +1,15 @@
 """Check a retained Word outline against the levels allowed by its reader."""
 
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from itertools import combinations
 
-from busconfig.domain.contracts import DocxLayoutProfile, ParseResult, SourceBlock
+from busconfig.domain.contracts import (
+    CatalogConfiguration,
+    DocxLayoutProfile,
+    ParseResult,
+    SourceBlock,
+)
 
 LEVELS = range(1, 10)
 
@@ -14,8 +20,42 @@ class _Heading:
     children: list["_Heading"] = field(default_factory=list)
 
 
+def catalog_function_ids(profile: DocxLayoutProfile) -> tuple[str, ...]:
+    ids = tuple(sorted(f.function_id for f in profile.functions.values()))
+    if len(ids) != len(set(ids)):
+        raise ValueError("Duplicate DOCX function identity in the library layout")
+    return ids
+
+
+def configuration_conflicts(entries: list[tuple[CatalogConfiguration, str]]):
+    """Report every conflicting occurrence before filtering by release membership."""
+    revisions = Counter(entry.config_revision_id for entry, _ in entries)
+    versions = Counter((entry.configuration_id, entry.revision) for entry, _ in entries)
+    owners = defaultdict(set)
+    active = Counter()
+    for entry, owner in entries:
+        owners[entry.configuration_id].add(owner)
+        if entry.declares_active:
+            active[entry.configuration_id] += 1
+
+    for index, (entry, _) in enumerate(entries):
+        if revisions[entry.config_revision_id] > 1:
+            yield index, f"Repeated revision ID {entry.config_revision_id}."
+        elif versions[entry.configuration_id, entry.revision] > 1:
+            yield (
+                index,
+                f"Repeated configuration {entry.configuration_id} revision {entry.revision}.",
+            )
+        elif len(owners[entry.configuration_id]) > 1:
+            yield index, f"Configuration {entry.configuration_id} has conflicting function owners."
+        elif entry.declares_active and active[entry.configuration_id] > 1:
+            yield index, f"Multiple active revisions of configuration {entry.configuration_id}."
+
+
 def _outline(library, functions, units, profile):
     roots, stack = [], []
+    titles, names = {}, {}
+    config_titles = set()
     found = set()
     for block in library.source_blocks:
         if block.formatting.get("kind") != "heading":
@@ -32,6 +72,19 @@ def _outline(library, functions, units, profile):
             )
             if parent is None:
                 raise ValueError("DOCX configuration refers to a closed function heading")
+            # Even when the caller has no layout, the complete report
+            # cannot give one title two IDs or one ID two different titles.
+            if (
+                titles.setdefault(unit.function_id, parent.raw_text) != parent.raw_text
+                or names.setdefault(parent.raw_text, unit.function_id) != unit.function_id
+            ):
+                raise ValueError("DOCX function titles disagree with their identifiers")
+            # A layout maps each nonblank title under one function to a
+            # single revision. Reusing that key would repeat that revision.
+            title = (unit.function_id, block.raw_text)
+            if not block.raw_text.strip() or title in config_titles:
+                raise ValueError("Invalid or repeated DOCX configuration title")
+            config_titles.add(title)
             if profile is not None:
                 function = profile.functions.get(parent.raw_text)
                 entry = function.configurations.get(block.raw_text) if function else None
@@ -89,6 +142,11 @@ def validate_heading_tree(library: ParseResult, profile: DocxLayoutProfile | Non
         library.effective_content_policy,
     ):
         raise ValueError("DOCX layout differs from the source receipt")
+    if profile is not None:
+        catalog_function_ids(profile)
+    conflicts = configuration_conflicts([(u, u.function_id) for u in library.configurations])
+    if first := next(conflicts, None):
+        raise ValueError(f"Invalid DOCX configuration. {first[1]}")
     functions = {u.function_heading_id for u in library.configurations}
     units = {u.configuration_heading_id: u for u in library.configurations}
     if not units or len(units) != len(library.configurations):
@@ -114,7 +172,9 @@ def validate_heading_tree(library: ParseResult, profile: DocxLayoutProfile | Non
         def allowed(block):
             if block.block_id in units:
                 return (configuration,)
-            mapped = profile is None or block.raw_text in profile.functions
+            mapped = bool(block.raw_text.strip()) and (
+                profile is None or block.raw_text in profile.functions
+            )
             if block.block_id in functions:
                 return (function,) if mapped else ()
             # An unreferenced function may have zero configurations. An

@@ -109,6 +109,18 @@ after a configuration closes it but keeps the function open.
 With functions at 1 and configurations at 2, a level 3 addendum
 remains part of the configuration.
 
+A repeated title does not reopen the earlier occurrence. For
+example, when DC.1 has style Heading 3, a subsequent Heading 2
+also called DC.1 closes the configuration. The following note
+belongs outside its body. A Heading 4 in the same position
+remains inside it. Only headings outside a table can end a unit.
+
+A complete configuration needs nonblank current text in a
+paragraph or run. A section title, table marker, deleted text
+or whitespace alone cannot supply it. This condition also
+applies to configurations with no cited attributes and to
+versions outside release membership.
+
 Use the declared levels and exact catalog entries at publication,
 on reload and when passing `profile=` to
 [`import_attributes`](knowledge-authoring.md). Require the

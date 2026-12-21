@@ -254,8 +254,48 @@ empty function, levels 2 and 4 with an intervening heading, skipped
 levels, a path through level nine and a legacy report with no
 counts. The owner also found that the draft import's new optional
 profile argument needed the same owner and revision checks as
-publication. Both gates now share the check. Independent recheck
-pending.
+publication. Both gates now share the check.
+
+**T05-PUB-02-R3 · APPROVED · FIXED_AND_VERIFIED.**
+On `b44ac57`, both reviewers independently rejected the original
+cases. The native reviewer exercised all 36 layout level pairs,
+59,049 five-heading sequences, 9,072 count checks and 11 earlier
+snapshots from each of two commits. Five valid documents were
+published and reloaded. Three conflicting ones blocked. The
+knowledge reviewer verified 2,520 outline checks, the 13-unit
+example byte for byte and 193 tests, excluding five tests
+requiring additional shared inputs. A standalone report lacking
+a layout can admit more than one possible style assignment.
+
+### T05-PUB-02-R4–R6 · Configuration boundaries and validity
+
+The knowledge reviewer requested changes at `b44ac57`. The
+owner confirmed all three. A separately pinned input is needed
+for the snapshot cases. The original pin rejected changed bytes.
+
+- **R4 · P1.** `domain/contracts.py:708–720` treated a same-title
+  sibling as a descendant. With configuration level 3, an
+  immediate level 2 heading also named DC.1 closed that unit.
+  The native result failed validation, yet a separately pinned
+  projection could include the external paragraph. Use the
+  heading occurrence and depth when checking the exact body.
+  Repeat with a sibling, a genuine deeper subheading and no
+  legacy counts. A table cell cannot end a configuration.
+- **R5 · P2.** `ingest/docx_parser.py:579–590,732–786`.
+  An empty body or one space failed on native import but passed
+  independently pinned replay. Check for current, nonblank
+  text in a paragraph or run, including on uncited units.
+  Include deletion-only, subheading-only and insertion controls.
+- **R6 · P2.** `knowledge/compiler.py:516–523` checked only
+  revision IDs. Direct import accepted GLINT under two functions,
+  two PULSE versions with the same revision or two active
+  declarations. The ordinary publication gate already rejected
+  them. Apply the whole-library check before indexing attributes.
+  Include legal distinct revisions under one function, missing
+  layout, function and heading key consistency.
+
+The owner checked native publication, direct imports with and
+without a layout and disk readback. Independent recheck pending.
 
 ### T06-LINK-01 and T06-LINK-02 · Owner verification
 
@@ -359,7 +399,19 @@ The two incompatible builds are confined to an unmerged branch.
   256 residuals. These are counts of references, not bytes.
   No exhaustion or timeout was observed.
 
-Independent recheck pending for these four changes.
+**T06-LINK-05, 06, 07 and T06-PERF-01 · APPROVED ·
+FIXED_AND_VERIFIED.** `knowledge_release_review` rechecked
+`22a2d2a`. Invalid secondary keys blocked completion. Complete
+or omitted alternatives and evidence on separate components
+remained valid. The mixed-line cases retained the source
+questions. The reviewer checked 53 actual synthetic ledgers
+from three older commits. The application refused all 26 private
+v10 ledgers, reproduced the other 27 byte for byte and identified
+13 requiring new interpretation for fresh validation. In the
+reviewer's case all 256 residuals remained with 260 references
+on the catalog root. The independent run passed 473 tests.
+Forty-five cases using shared inputs were excluded. T06-NA-01
+is a separate low-priority recommendation on applicability.
 
 ## T16 preflight
 

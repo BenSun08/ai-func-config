@@ -9,7 +9,7 @@ from openpyxl import load_workbook
 
 from busconfig.domain.contracts import DocxLayoutProfile, DocxLocator, ParseResult, SourceDocument
 from busconfig.domain.invariants import source_block_id
-from busconfig.domain.serialization import canonical_json
+from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.knowledge.command import compile_command
 from busconfig.knowledge.compiler import import_attributes
 from busconfig.knowledge.snapshots import load_published_snapshot
@@ -18,6 +18,7 @@ from tests.integration.test_knowledge_release import (
     ANCHORS,
     _repin,
     _save_library,
+    _track,
     digest,
     read,
     save,
@@ -163,6 +164,214 @@ def test_an_empty_heading_after_a_function_cannot_be_a_deeper_sibling(tmp_path, 
         return
     _reject(tmp_path / "snapshot.json", data)
     assert {i.code for i in _profile_import(bundle, data).issues} == {"LIBRARY_UNRESOLVED"}
+
+
+@pytest.mark.parametrize("conflict", ["owner", "pair", "active", "repeated", "valid"])
+def test_whole_catalog_identity_precedes_attribute_lookup(repeated, tmp_path, conflict):
+    bundle, path = repeated
+    data = read(path)
+    contents = data["contents"]
+    units = contents["library"]["configurations"]
+    profile = contents["profile"]
+    targets = [u for u in units if u["config_revision_id"] in ("PULSE.1", "DC.1")]
+    assert [u["config_revision_id"] for u in targets] == ["PULSE.1", "DC.1"]
+    lamp = next(f for f in profile["functions"].values() if f["function_id"] == "F-LAMP")
+    pulse, dc = targets
+    dc.update(configuration_id="PULSE", revision="2")
+    if conflict == "owner":
+        dc["configuration_id"] = "GLINT"
+    elif conflict == "pair":
+        dc["revision"] = "1"
+    elif conflict == "active":
+        pulse["lifecycle"] = "active"
+        dc["lifecycle"] = " Active "
+    elif conflict == "repeated":
+        dc["config_revision_id"] = "PULSE.1"
+    for key, u in zip(("PULSE.1", "DC.1"), targets, strict=True):
+        record = lamp["configurations"][key]
+        for col in ("configuration_id", "config_revision_id", "revision", "lifecycle"):
+            record[col] = u[col]
+    if conflict == "valid":
+        assert not _profile_import(bundle, data).blocked
+        return
+    _reject_import(bundle, data)
+    assert {i.code for i in _profile_import(bundle, data).issues} == {"LIBRARY_UNRESOLVED"}
+    _reject(tmp_path / "snapshot.json", data)
+
+
+@pytest.mark.parametrize("conflict", ["same-title", "second-title", "same-function"])
+def test_a_single_function_label_and_id_must_agree_throughout_the_library(repeated, conflict):
+    bundle, path = repeated
+    data = read(path)
+    contents = data["contents"]
+    if conflict == "same-function":
+        contents["profile"]["functions"]["extra"] = {"function_id": "F-LAMP", "configurations": {}}
+        assert {i.code for i in _profile_import(bundle, data).issues} == {"LIBRARY_UNRESOLVED"}
+    else:
+        tail = contents["library"]["configurations"][-1]
+        tail["function_id"] = "F-CALL" if conflict == "second-title" else "F-DIFFERENT"
+        _reject_import(bundle, data)
+
+
+@pytest.mark.parametrize("title", ["PULSE.1", " ", "blank function"])
+def test_standalone_import_requires_possible_profile_keys(repeated, title):
+    bundle, path = repeated
+    data = read(path)
+    library = data["contents"]["library"]
+    function = title == "blank function"
+    depth = 0 if function else 1
+    header = _headings(data)[-3 if function else -1]
+    assert header["raw_text"].startswith("F-LAMP" if function else "DC.1")
+    title = " " if function else title
+    header["raw_text"] = title
+    header["locator"]["text_span"]["end"] = len(title)
+    group = library["source_blocks"][header["locator"]["block_index"] :]
+    data = _change_trail(data, group, lambda t: [*t[:depth], title, *t[depth + 1 :]])
+    _reject_import(bundle, data)
+
+
+def test_catalog_has_no_duplicate_version_in_native_and_standalone_use(tmp_path):
+    # Two distinct headings refer to the same physical configuration revision.
+    bundle = shutil.copytree(ANCHORS, tmp_path / "input")
+    manifest = read(bundle / "knowledge-inputs.json")
+    layout = bundle / "library-layout.json"
+    profile = read(layout)
+    lamp = next(f for f in profile["functions"].values() if f["function_id"] == "F-LAMP")
+    lamp["configurations"]["DC.1"]["configuration_id"] = "PULSE"
+    save(layout, profile)
+    manifest["layout_profile_hash"] = digest(layout)
+    save(bundle / "knowledge-inputs.json", manifest)
+    out = tmp_path / "negative"
+    assert compile_command(bundle, out, publish=True) != 0
+    assert not (out / "snapshot.json").exists()
+    assert sum(i["code"] == "DUPLICATE_CONFIG_ID" for i in read(out / "issues.json")) == 2
+
+
+def _short_last_body(tmp_path, mode):
+    from docx.oxml.ns import qn
+
+    bundle = shutil.copytree(ANCHORS, tmp_path / "input")
+    manifest = read(bundle / "knowledge-inputs.json")
+    doc = Document(bundle / manifest["library"]["original_path"])
+    current = next(p for p in doc.paragraphs if p.text == "DC.1")
+    for child in list(current._p.itersiblings()):
+        if child.tag != qn("w:sectPr"):
+            doc.element.body.remove(child)
+    if mode == "heading":
+        doc.add_heading("Annex", 3)
+    if mode == "deleted":
+        _track(doc.add_paragraph(), "del", "Previous instruction")
+    if mode == "inserted":
+        _track(doc.add_paragraph(), "ins", "X")
+    else:
+        doc.add_paragraph("X")
+    _save_library(bundle, manifest, doc)
+    out = tmp_path / "release"
+    assert compile_command(bundle, out, publish=True) == 0
+    admitted = read(out / "snapshot.json")
+    assert not _profile_import(bundle, admitted).blocked
+    assert load_published_snapshot(
+        out / "snapshot.json", expected_snapshot_id=admitted["snapshot_id"]
+    )
+    last = doc.paragraphs[-1]
+    if mode == "space":
+        last.text = " "
+    else:
+        doc.element.body.remove(last._p)
+    empty = shutil.copytree(bundle, tmp_path / "empty")
+    _save_library(empty, manifest, doc)
+    assert compile_command(empty, tmp_path / "must-block", publish=True) != 0
+    assert any(
+        "no nonblank body paragraph" in issue["message"]
+        for issue in read(tmp_path / "must-block/issues.json")
+    )
+    return bundle, admitted
+
+
+@pytest.mark.parametrize("mode", ["none", "space", "heading", "deleted", "inserted"])
+def test_effective_body_needs_a_nonblank_current_paragraph_or_run(tmp_path, mode):
+    bundle, data = _short_last_body(tmp_path, mode)
+    library = data["contents"]["library"]
+    unit = library["configurations"][-1]
+    config = next(c for c in data["config_revisions"] if c["config_revision_id"] == "DC.1")
+    tail = library["source_blocks"][-1]
+    assert tail["raw_text"] == "X" and tail["effective_status"] == "CURRENT"
+    if mode == "space":
+        tail["raw_text"] = config["behavior"] = " "
+    else:
+        assert library["source_blocks"].pop() is tail
+        assert library["completeness"]["supported_regions"].pop() == tail["locator"]["xml_path"]
+        assert unit["body_block_ids"].pop() == config["source_block_ids"].pop() == tail["block_id"]
+        config["behavior"] = "Annex" if mode == "heading" else ""
+    _reject(tmp_path / "snapshot.json", data)
+    _reject_import(bundle, data)
+    assert {i.code for i in _profile_import(bundle, data).issues} == {"LIBRARY_UNRESOLVED"}
+
+
+def _final_section(tmp_path, title, level):
+    bundle = shutil.copytree(ANCHORS, tmp_path / "input")
+    manifest = read(bundle / "knowledge-inputs.json")
+    layout = bundle / "library-layout.json"
+    profile = read(layout)
+    profile["configuration_level"] = 3
+    save(layout, profile)
+    manifest["layout_profile_hash"] = digest(layout)
+    doc = Document(bundle / manifest["library"]["original_path"])
+    for p in doc.paragraphs:
+        if p.style.name == "Heading 2":
+            p.style = "Heading 3"
+    doc.add_heading(title, level)
+    doc.add_paragraph("A separate service note")
+    _save_library(bundle, manifest, doc)
+    out = tmp_path / "release"
+    assert compile_command(bundle, out, publish=True) == 0
+    data = read(out / "snapshot.json")
+    unit = data["contents"]["library"]["configurations"][-1]
+    assert unit["config_revision_id"] == "DC.1"
+    config = next(c for c in data["config_revisions"] if c["config_revision_id"] == "DC.1")
+    return bundle, out, data, unit, config
+
+
+@pytest.mark.parametrize("level", [2, 4])
+@pytest.mark.parametrize("title", ["DC.1", "AAAA"])
+def test_native_sibling_ends_a_unit_even_with_the_same_title(tmp_path, level, title):
+    bundle, out, data, unit, config = _final_section(tmp_path, title, level)
+    last = data["contents"]["library"]["source_blocks"][-2:]
+    assert [b["raw_text"] for b in last] == [title, "A separate service note"]
+    included = level == 4
+    for block in last:
+        assert (block["block_id"] in unit["body_block_ids"]) is included
+        assert (block["block_id"] in config["source_block_ids"]) is included
+    assert ("A separate service note" in config["behavior"]) is included
+    assert not _profile_import(bundle, data).blocked
+    assert load_published_snapshot(out / "snapshot.json", expected_snapshot_id=data["snapshot_id"])
+
+
+@pytest.mark.parametrize("counts", [True, False])
+def test_repeated_sibling_cannot_extend_the_previous_configuration(tmp_path, counts):
+    bundle, _, data, unit, config = _final_section(tmp_path, "AAAA", 2)
+    library = data["contents"]["library"]
+    if not counts:
+        library["completeness"].pop("docx_structure")
+    last = library["source_blocks"][-2:]
+    last[0]["raw_text"] = "DC.1"
+    for entries in (unit["body_block_ids"], config["source_block_ids"]):
+        entries.extend(b["block_id"] for b in last)
+    config["behavior"] += "\nDC.1\nA separate service note"
+    data = _change_trail(data, last, lambda t: [*t[:-1], "DC.1"])
+    original = data.pop("snapshot_id")
+    pin = data["snapshot_id"] = canonical_hash(data)
+    assert pin != original
+    path = tmp_path / "snapshot.json"
+    path.write_bytes(canonical_json(data) + b"\n")
+    path.with_suffix(".sha256").write_text(f"{digest(path)[7:]}  snapshot.json\n")
+    # The malformed body is rejected while decoding the library itself.
+    with pytest.raises(ValueError, match="entire native body"):
+        load_published_snapshot(path, expected_snapshot_id=pin)
+    with pytest.raises(ValueError, match="entire native body"):
+        _profile_import(bundle, data)
+    with pytest.raises(ValueError, match="entire native body"):
+        ParseResult.model_validate_json(canonical_json(data["contents"]["library"]))
 
 
 def _insert_table(bundle, manifest, doc, *, deep):

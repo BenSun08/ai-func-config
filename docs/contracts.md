@@ -118,6 +118,15 @@ it whenever available. A standalone call without a layout can
 rule out impossible outlines but cannot recover a missing style.
 A complete published snapshot always requires the layout.
 
+Check the entire configuration inventory before filtering by
+release or joining an attribute row. A sibling closes the previous
+unit even if the title repeats. Require a nonblank current body
+paragraph or run and one owner per configuration. Check unique
+revision IDs, unique configuration and revision pairs and at most
+one active revision per configuration. The same function title and
+ID must agree across occurrences. Within a function each exact
+configuration title can map only once.
+
 ## Values, issues and evidence
 
 Facts use exactly `KNOWN`, `MISSING`, `NOT_APPLICABLE`, and `CONFLICT`. `KNOWN`

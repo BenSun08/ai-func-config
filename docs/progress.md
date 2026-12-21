@@ -35,11 +35,12 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | M4-T10-REPLAY · Model controls after 1b9f3a4 | CHANGES_REQUESTED | Artifact check and pinned replay fail on two link cases. Preserve the three earlier measurements. Verify the additional questions under current controls. |
 | M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Preserve independent statements and compatible observations. 563 unit and 282 integration checks passed. |
 | M4 | T06-LINK-04 · Reviewed fitment after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Check both Boolean values and retain policy citations. Included in the same 845 checks. |
-| M4 | T06-LINK-05–07 and PERF-01 · Custom orders after b05c754 | IN_REVIEW | Use v11. 176 focused, 619 unit and 282 integration checks. Verify the development tokens against their producer commits. |
+| M4 | T06-LINK-05–07 and PERF-01 · Custom orders after b05c754 | VERIFIED_LOCAL | Independent approval on 22a2d2a. 176 focused, 619 unit and 282 integration checks. Verify the development tokens against their producer commits. |
+| M4 | T06-NA-01 · Identity applicability after 22a2d2a | IN_PROGRESS | Document the conservative identity boundary and exercise signed exclusions with and without a reviewed alias. |
 | M4 | T05-PUB-02-R · T04–05 after 75dc325 | VERIFIED_LOCAL | Approved on 270023b. 31 focused, 587 related and 119 worktree checks. Verify every native locator before accepting fields. |
 | M4 | T05-PUB-02-R2 / R1 · T04–05 sequence after 270023b | VERIFIED_LOCAL | 15 new negative controls. 134 focused, 602 adjacent and 134 worktree checks. Both reviewers approved the sequence checks on 89d7d4e. |
 | M4 | T05-PUB-02-R3 · Word heading structure after 89d7d4e | VERIFIED_LOCAL | Both reviewers approved the R3 cases at b44ac57. 148 targeted, 655 worktree checks. Byte-identical CLI and import examples. |
-| M4 | T05-PUB-02-R4–R6 · Word units after b44ac57 | CHANGES_REQUESTED | Separate a sibling with the same title, require current body text and recheck cross-unit ownership on direct import. |
+| M4 | T05-PUB-02-R4–R6 · Word units after b44ac57 | IN_REVIEW | 171 targeted and 779 feature checks. Enforce real section boundaries, current body text and catalog-wide identity checks. |
 | M4 | T06-LINK-01, T06-LINK-02 · Order ownership after T05 | VERIFIED_LOCAL | 69 focused cases, 512 unit and 282 integration checks. Original identity and single-row cases approved on 1b9f3a4. Follow-ups tracked separately. |
 | M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
 | M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | VERIFIED_LOCAL | Approved on 270023b. Check final labels and all active declarations on disk and in the native import. |
@@ -63,6 +64,78 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T05-PUB-02-R4–R6 · Determine where each Word configuration ends
+
+2026-12-21 UTC. Private copies of `b44ac57` reproduced three
+failures in six sibling probes and five failures in five empty
+body probes. One native document was wrongly rejected and two
+separately pinned projections wrongly included external text.
+Check the occurrence of each heading and require nonblank body
+evidence using the same rule as native parsing. All 11 passed.
+
+On cross-unit identity, six inconsistent imports were accepted.
+A seventh probe failed on the prior rejection's message. The valid
+distinct-revision control passed. Share the native conflict scan
+with import and disk readback, before filtering by membership.
+The first broader run passed 167 and failed one. A malformed
+heading inside a table was closing a configuration at decode.
+Only body headings can close one. The position validator still
+rejects the malformed cell. Three more direct-import tests
+reproduced blank or repeated profile keys. Require a possible
+one-to-one function title mapping and distinct configuration
+headings inside the same function, even without a layout.
+
+The corrected checks ran on the combined code including the v11
+policy from `22a2d2a`. All 171 targeted tests passed.
+The feature worktree then passed 779 checks, 451 unit and 328
+integration. The draft, published snapshot and authoring report
+again matched the recorded examples byte for byte. The T06
+reviewer approved `22a2d2a`. Next recheck the Word repairs,
+record the T06-NA-01 boundary and repeat M2 with current orders.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py -k "native_sibling or repeated_sibling" -q --tb=short --junitxml=$work/zmtrail-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py -k effective_body_needs -q --tb=short --junitxml=$work/zmtext-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py -k "repeated_sibling or native_sibling or effective_body_needs" -q --tb=short --junitxml=$work/zmtrail-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py -k "whole_catalog_identity or single_function_label" -q --tb=short --junitxml=$work/zmident-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py \
+  tests/integration/test_knowledge_locators.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_docx_parser.py -q --tb=short --junitxml=$work/zmident-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py -k possible_profile_keys -q --tb=short --junitxml=$work/zmkeys-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py \
+  tests/integration/test_knowledge_locators.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_docx_parser.py -q --tb=short --junitxml=$work/zmident-green2.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py \
+  tests/integration/test_docx_parser.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_assignments.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_retrieval.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_candidate_validation.py \
+  tests/integration/test_knowledge_headings.py \
+  tests/unit/test_rules.py \
+  tests/unit/test_identity_contracts.py \
+  tests/unit/test_selection_contracts.py -q --tb=short --junitxml=$work/zmtrail-current.xml || exit $?
+test ! -e $work/zmtrail-generated
+mkdir -m 700 $work/zmtrail-generated
+uv run --offline --frozen python -m synthetic.renderers.fixtures --suite anchors --output $work/zmtrail-generated/anchors
+uv run --offline --frozen busconfig knowledge compile --input $work/zmtrail-generated/anchors/knowledge --output $work/zmtrail-generated/knowledge
+uv run --offline --frozen busconfig knowledge compile --input $work/zmtrail-generated/anchors/knowledge --output $work/zmtrail-generated/release --publish
+(cd $work/zmtrail-generated/release && shasum -a 256 -c snapshot.sha256)
+cmp $work/zmtrail-generated/release/snapshot.json docs/examples/mica-knowledge/snapshot.json
+cmp $work/zmtrail-generated/knowledge/draft.json docs/examples/mica-knowledge/snapshot.json
+wc -c docs/examples/mica-knowledge/snapshot.json
+uv run --offline --frozen ruff check src/busconfig/domain/contracts.py src/busconfig/ingest/docx_parser.py tests/integration/test_knowledge_headings.py src/busconfig/knowledge/snapshots.py src/busconfig/knowledge/compiler.py src/busconfig/ingest/docx_headings.py
+uv run --offline --frozen ruff format --check src/busconfig/domain/contracts.py src/busconfig/ingest/docx_parser.py tests/integration/test_knowledge_headings.py src/busconfig/knowledge/snapshots.py src/busconfig/knowledge/compiler.py src/busconfig/ingest/docx_headings.py
+git diff --check
+```
 
 ### T06-LINK-05–07 and PERF-01 · Read every supplied identity
 
