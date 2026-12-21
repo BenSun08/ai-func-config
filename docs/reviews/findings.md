@@ -159,6 +159,23 @@ The owner verified rejection of an inconsistent separately pinned
 snapshot, rejection during attribute import and successful replay
 of the valid nested and inserted content. Independent review pending.
 
+### T06-LINK-01 and T06-LINK-02 · Owner verification
+
+The public interpreter and deterministic pipeline reproduced
+both P1 reports. With an unqualified alias, a supplied false or
+zero location could lead to `A.1`. Two differently typed devices
+could collapse at one endpoint. A label of `F-WATER` could also
+disappear behind `F-TAG`. The same eligibility error occurred
+with an outside-catalog declaration or an unowned property.
+These checks stopped at the validation report.
+
+Additional owner checks found two ways to lose physical scope.
+Distinct sets of labels with no single name both compared as
+empty, and a shared unknown marker could serve as a controller
+or signal ID. The correction retains the full label sets and
+blocks incomplete identities. All affected tests use artificial
+order and knowledge inputs. Independent recheck pending.
+
 ## T16 preflight
 
 Three independent read-only reviewers examined

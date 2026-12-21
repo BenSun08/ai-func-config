@@ -34,8 +34,12 @@ NATIVE_FIELDS = frozenset(
     }
 )
 LABEL_FIELDS = ("Item", "Device", "Component")
+CUSTOM_OBSERVATIONS = NATIVE_FIELDS.difference(
+    {*LABEL_FIELDS, "Component ID", "Location", "Function ID", "Fitted", "Signed by"}
+)
 LINK_POLICY = "order-link-v9"
-V9_OR_LATER = frozenset({LINK_POLICY})
+CUSTOM_LINK_POLICY = "order-link-v10"
+V9_OR_LATER = frozenset({LINK_POLICY, CUSTOM_LINK_POLICY})
 V8_OR_LATER = V9_OR_LATER | {"order-link-v8"}
 V7_OR_LATER = V8_OR_LATER | {"order-link-v7"}
 V6_OR_LATER = V7_OR_LATER | {"order-link-v6"}
@@ -254,8 +258,54 @@ def _shared_fitment_scope(order, registry):
     return False
 
 
+def invalid_identity(claim):
+    """A supplied but unusable identity cannot stand for an absent field."""
+    name = claim.property
+    if name in {"Network ID", "Frame ID", "Frame format", "Signal ID"}:
+        return placeholder(claim.value)
+    if name == "Current connection" and type(claim.value) is str:
+        return any(placeholder(part) for part in re.split(r"[/@.]", claim.value))
+    if (
+        name not in (*LABEL_FIELDS, "Location", "Component ID", "Function ID")
+        or claim.value_state == "MISSING"
+    ):
+        return False
+    value = claim.value
+    if type(value) is not str or not value.strip() or placeholder(value):
+        return True
+    return name in {"Component ID", "Function ID"} and not re.fullmatch(NATIVE_ID, value)
+
+
+def _custom_scope(order):
+    if not order.context or not order.source_documents:
+        return False
+    if order.context.language_profile == "mica-v1" and all(
+        d.layout_profile in {f"mica-{d.role}-v1", f"mica-{d.role}-v2"}
+        for d in order.source_documents
+    ):
+        return False
+    if any(
+        c.statement_scope == "CURRENT_ORDER" and (c.function_id or c.projects_values)
+        for c in order.clauses
+    ):
+        return True
+    labels = set()
+    for a in order.assertions:
+        if a.statement_scope != "CURRENT_ORDER" or a.review_state == "REJECTED":
+            continue
+        if invalid_identity(a) or a.property == "Function ID" or a.property in CUSTOM_OBSERVATIONS:
+            return True
+        if a.property in LABEL_FIELDS and a.value_state == "KNOWN":
+            if a.subject_id in labels:
+                return True
+            labels.add(a.subject_id)
+    return False
+
+
 def link_policy(order, registry=None):
-    """Only change receipts whose interpretation uses the new engineering rules."""
+    """Select the reader from the native source profile before resolving owners."""
+    if _custom_scope(order):
+        return CUSTOM_LINK_POLICY
     if any(
         c.kind == "DEMAND"
         and not c.requirement_id

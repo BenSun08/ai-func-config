@@ -804,6 +804,8 @@ source/review fields. Publish only immutable, validated snapshots.
 - [x] **T06.2 — Link entities with scope.** Use controller plus pin, component identity/location, signal identifiers, and reviewed aliases. `test_same_pin_on_different_controllers_is_not_merged` and `test_front_rear_ambiguity_requires_review` reject unsafe joins. Preserve alternatives and their evidence; do not select a link merely because it yields a convenient candidate. Deliver accepted/rejected/uncertain link records.
 - [x] **T06.3 — Build root demand and conflicts.** `test_current_sources_conflict_without_silent_precedence`, `test_missing_baseline_is_blocking`, and `test_catalog_unknown_requirement_is_retained` cover E19/E20/E23. Explicit absence can support not-required only under the reviewed completeness policy. Missing mention stays unknown. Deliver linked order JSON, residual-demand inventory, and clarification questions.
 
+**M4 prerequisite · T06-LINK-01 and T06-LINK-02.** Exercise custom profiles through the public interpreter, linker, retrieval, replay and independent validator. In `tests/unit/test_generic_identity.py` check false versus zero, multi-column labels, unknown addresses, unassigned current facts, competing functions and the positive exact-component control. Keep the existing Mica inputs and historical receipts replayable.
+
 **Verification:** `uv run pytest tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py -q`. Expected: root requirements can be inspected without candidate descriptions; unknown and conflicting requirements remain visible. **Evidence:** clause ledger and link report.
 
 **Codex task prompt:**

@@ -1,0 +1,430 @@
+"""Custom XLSX profiles follow the same ownership and scope rules as native schedules."""
+
+from datetime import date
+
+import pytest
+from test_candidate_validation import reviewed
+from test_order_interpretation import interpret, source
+from test_retrieval import catalog, config
+
+from busconfig.domain.contracts import AliasRegistry, AttributeSpec, Function, ReviewedAlias
+from busconfig.domain.serialization import canonical_json
+from busconfig.orders.linker import replay_linked_order, resolve_links
+from busconfig.pipeline import run_pipeline
+from busconfig.retrieval.evidence import build_order_evidence
+
+TAG = "F-TAG"
+DEMAND = "FUNCTION F-TAG REQUIRED\nSET trim = lilac"
+ALIAS = ReviewedAlias(
+    label="Key",
+    layout_profile="test-logic",
+    location=None,
+    entity_id="TAG-1",
+    function_id=TAG,
+    reviewer="design",
+    source_ref="SOURCE-KEY",
+)
+
+
+def _library():
+    a = config("A.1", TAG).model_copy(
+        update={
+            "applicability": "always",
+            "source_block_ids": ("K-1",),
+            "conditions": (AttributeSpec(attribute_code="trim"),),
+            "attributes": {"configuration/trim": reviewed("lilac")},
+        }
+    )
+    return catalog([a], TAG)
+
+
+def _trial(*docs, aliases=()):
+    return resolve_links(
+        interpret(*docs, catalog=(TAG,), rule_scope="mica", rule_as_of=date(2026, 1, 1)),
+        AliasRegistry(aliases=aliases),
+    )
+
+
+def _read(tmp_path, rows, *, aliases=()):
+    return _trial(source(tmp_path, "LOG", rows), aliases=aliases)
+
+
+def _verify(order, *, blocked):
+    assert replay_linked_order(canonical_json(order), order.registry) == order
+    draft = run_pipeline(order, _library())
+    assert draft.validation.approval_eligible is (not blocked)
+    if not blocked:
+        assert dict(draft.decision.payload.selections) == {TAG: "A.1"}
+    return draft
+
+
+@pytest.mark.parametrize(
+    "value", [None, "/", False, 0, 1, "   ", "UNKNOWN", "未知", "rear", "front"]
+)
+def test_location_free_alias_never_consumes_a_supplied_location(tmp_path, value):
+    named = ALIAS.model_copy(update={"location": "front", "source_ref": "SOURCE-FRONT"})
+    order = _read(
+        tmp_path, [{"Item": "Key", "Location": value, "Logic": DEMAND}], aliases=(ALIAS, named)
+    )
+    [claim] = [a for a in order.assertions if a.property == "Location"]
+    blank = value is None or value == "/"
+    if blank:
+        assert claim.value_state == "MISSING"
+    else:
+        assert (
+            claim.value_state == "KNOWN"
+            and type(claim.value) is type(value)
+            and claim.value == value
+        )
+    expected = ALIAS if blank else named if value == "front" else None
+    _verify(order, blocked=expected is None)
+    [instance] = order.instances
+    assert instance.function_id == (TAG if expected else None)
+    ctx = build_order_evidence(order, Function(function_id=TAG), _library())
+    assert ctx.identity_sources == ((expected.source_ref,) if expected else ())
+    if expected is None and value != "rear":
+        [problem] = [i for i in order.issues if i.code == "IDENTITY_INCOMPLETE"]
+        assert problem.resolution_target == claim.subject_id and problem.severity == "BLOCKING"
+        assert set(claim.source_block_ids) <= set(problem.evidence_ids)
+        assert ALIAS.source_ref not in problem.evidence_ids
+        assert any(q.issue_id == problem.issue_id for q in order.clarifications)
+
+
+@pytest.mark.parametrize("value", [False, 0, "  ", "UNKNOWN"])
+def test_invalid_location_cannot_join_an_alias_to_an_exact_component(tmp_path, value):
+    logic = source(tmp_path, "LOG", [{"Item": "Key", "Location": value, "Logic": DEMAND}])
+    pins = source(
+        tmp_path,
+        "PINS",
+        [{"Device": "Tag", "Component ID": "TAG-1", "Function ID": TAG}],
+        role="pins",
+    )
+    order = _trial(logic, pins, aliases=(ALIAS,))
+    assert not any(item.disposition == "ACCEPTED" for item in order.links)
+    assert len(order.instances) == 2
+    assert sum(ins.function_id == TAG for ins in order.instances) == 1
+    assert canonical_json(order) == canonical_json(_trial(pins, logic, aliases=(ALIAS,)))
+    _verify(order, blocked=True)
+
+
+@pytest.mark.parametrize(
+    "field", ["Device", "Item", "Component", "Location", "Component ID", "Function ID"]
+)
+@pytest.mark.parametrize(
+    "scope",
+    [
+        {"Current connection": "CTRL-A/K2.7@R1"},
+        {"Network ID": "BUS", "Frame ID": "11", "Frame format": "standard", "Signal ID": "READY"},
+    ],
+)
+def test_nonnumeric_identity_fields_never_collapse_false_and_zero(tmp_path, field, scope):
+    standard = {"Device": "Key", "Function ID": TAG}
+    rows = [
+        {**standard, **scope, field: False, "Logic": "FUNCTION F-TAG REQUIRED"},
+        {**standard, **scope, "Function ID": None, field: 0, "Logic": "SET trim = lilac"},
+    ]
+    order = _read(tmp_path, rows)
+    [link] = order.links
+    assert link.disposition == "UNCERTAIN"
+    assert len(order.instances) == 2
+    refs = {b for a in order.assertions if a.property == field for b in a.source_block_ids}
+    assert len(refs) == 2 and refs <= set(link.evidence_ids)
+    assert {i.resolution_target for i in order.issues if i.code == "IDENTITY_INCOMPLETE"} == {
+        i.instance_id for i in order.instances
+    }
+    _verify(order, blocked=True)
+
+
+@pytest.mark.parametrize("status", ["REQUIRED", "ABSENT"])
+@pytest.mark.parametrize("owner", ["Function ID", "declaration", "alias", "additional label"])
+def test_native_label_and_competing_owner_survive_catalog_filtering(tmp_path, owner, status):
+    from busconfig.retrieval.candidates import discover_candidates
+
+    statement = f"FUNCTION F-TAG {status}"
+    row = {"Item": "F-WATER", "Logic": statement + "\nSET trim = amber"}
+    aliases = ()
+    if owner == "Function ID":
+        row["Function ID"] = TAG
+    elif owner == "additional label":
+        row["Device"] = TAG
+    elif owner == "alias":
+        aliases = (ALIAS.model_copy(update={"label": "F-WATER"}),)
+    # Supplying the only compatible trim on a distinct row must not hide
+    # the opposing record, even if F-WATER is absent from this snapshot.
+    order = _read(
+        tmp_path,
+        [
+            {
+                "Item": TAG,
+                "Logic": "SET trim = lilac",
+                **{k: None for k in row.keys() - {"Item", "Logic"}},
+            },
+            row,
+        ],
+        aliases=aliases,
+    )
+    [claim] = [c for c in order.clauses if c.raw_text == statement]
+    [label] = [c for c in order.clauses if c.raw_text == "F-WATER"]
+    [root] = order.root_demands
+    assert (root.demand_state, root.resolution) == ("UNDETERMINED", "CONFLICT")
+    [issue] = [
+        i for i in order.issues if i.code == "SOURCE_CONFLICT" and i.resolution_target == TAG
+    ]
+    assert {label.source_span.block_id, claim.source_span.block_id, claim.clause_id} <= set(
+        issue.evidence_ids
+    )
+    for policy in ("row", "hybrid"):
+        trace = discover_candidates(order, _library(), policy=policy)
+        [query] = [
+            q for q in trace.queries if any(c.clause_id == claim.clause_id for c in q.clauses)
+        ]
+        assert query.resolved_owner is None
+        assert not any(
+            m.candidate_field == "exact_owner" for hit in query.hits for m in hit.matches
+        )
+    assert not _verify(order, blocked=True).plan.selections
+
+
+@pytest.mark.parametrize("label", ["F-WATER", "Unmapped", None])
+def test_unassigned_projected_property_cannot_disappear(tmp_path, label):
+    order = _read(
+        tmp_path, [{"Item": TAG, "Logic": DEMAND}, {"Item": label, "Logic": "SET trim = amber"}]
+    )
+    _verify(order, blocked=True)
+    [fact] = [c for c in order.clauses if c.raw_text == "SET trim = amber"]
+    [residual] = order.residual_demands
+    assert residual.code == (
+        "CATALOG_UNKNOWN_REQUIREMENT" if label == "F-WATER" else "UNMAPPED_REQUIREMENT"
+    )
+    assert any(
+        i.resolution_target == residual.clause_id and fact.source_span.block_id in i.evidence_ids
+        for i in order.issues
+    )
+
+
+@pytest.mark.parametrize("label", ["F-WATER", "Key"])
+def test_old_approval_inputs_replay_but_cannot_support_a_new_report(tmp_path, monkeypatch, label):
+    from busconfig.domain.order_sources import outdated_links
+    from busconfig.orders import linker
+    from busconfig.validation.order import report_version
+
+    row = {"Item": label, "Logic": DEMAND}
+    if label == "Key":
+        row["Location"] = False
+    else:
+        row["Function ID"] = TAG
+    doc = source(tmp_path, "LOG", [row])
+    with monkeypatch.context() as old:
+        old.setattr(linker, "link_policy", lambda *_: None)
+        prior = _trial(doc, aliases=(ALIAS,))
+    assert not prior.issues
+    assert prior.instances[0].function_id == TAG
+    assert outdated_links(prior)
+    historical = _verify(prior, blocked=True)
+    assert "SOURCE_REPLAY_MISMATCH" in {i.code for i in historical.validation.issues}
+    current = _trial(doc, aliases=(ALIAS,))
+    assert (
+        current.assertions == prior.assertions and current.context.link_policy == "order-link-v10"
+    )
+    assert not outdated_links(current)
+    assert report_version(current) != "whole-order-v1"
+    _verify(current, blocked=True)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"Logic": "SET trim = amber"},
+        {"Component ID": "OTHER", "Logic": "SET trim = amber"},
+        {"Device": "F-WATER", "Current connection": "CTRL-A/K2.7"},
+        {"Frame ID": "33", "Signal ID": "OPEN"},
+    ],
+)
+def test_unowned_current_fields_need_a_review_even_without_a_label_column(tmp_path, extra):
+    primary = source(tmp_path, "LOG", [{"Item": TAG, "Logic": DEMAND}])
+    other = source(tmp_path, "EXT", [extra], role="pins")
+    order = _trial(primary, other)
+    _verify(order, blocked=True)
+    [item] = order.residual_demands
+    issue = next(
+        i for i in order.issues if i.code == item.code and i.resolution_target == item.clause_id
+    )
+    assert item.code in {"CATALOG_UNKNOWN_REQUIREMENT", "UNMAPPED_REQUIREMENT"}
+    assert all(
+        b.block_id in issue.evidence_ids
+        for b in other.source_blocks
+        if b.formatting["header"] != "Component ID"
+    )
+
+
+@pytest.mark.parametrize("scope", ["HISTORICAL_REFERENCE", "PLANNED_USE"])
+def test_unowned_noncurrent_fields_cannot_change_identity(tmp_path, scope):
+    primary = source(tmp_path, "LOG", [{"Item": TAG, "Logic": DEMAND}])
+    other = source(
+        tmp_path,
+        "EXT",
+        [{"Location": False, "Logic": "SET trim = amber"}],
+        role="pins",
+        scopes={scope: ("Location", "Logic")},
+    )
+    order = _trial(primary, other)
+    assert not order.residual_demands and not order.issues
+    _verify(order, blocked=False)
+
+
+@pytest.mark.parametrize(
+    "label,device,reviewed,blocked",
+    [
+        ("F-WATER", "Front lamp", None, True),
+        ("Front lamp", "F-WATER", None, True),
+        ("Key", "F-TAG", "F-WATER", True),
+        ("F-TAG", "Key", "F-WATER", True),
+        ("F-TAG", "Route tag", None, False),
+        ("Route tag", "F-TAG", None, False),
+        ("Key", "F-TAG", "F-TAG", False),
+    ],
+)
+def test_multiple_label_columns_retain_each_claim(tmp_path, label, device, reviewed, blocked):
+    aliases = (ALIAS.model_copy(update={"function_id": reviewed}),) if reviewed else ()
+    # One row holds the compatible property. A second document supplies the demand.
+    other = source(
+        tmp_path,
+        "OTHER",
+        [
+            {
+                "Item": label,
+                "Device": device,
+                "Component ID": "TAG-1",
+                "Logic": "FUNCTION F-TAG REQUIRED",
+            }
+        ],
+    )
+    primary = source(
+        tmp_path, "LOG", [{"Item": TAG, "Component ID": "TAG-1", "Logic": "SET trim = lilac"}]
+    )
+    order = _trial(primary, other, aliases=aliases)
+    if blocked:
+        [root] = order.root_demands
+        assert root.resolution == "CONFLICT"
+        [issue] = [
+            i for i in order.issues if i.code == "SOURCE_CONFLICT" and i.resolution_target == TAG
+        ]
+        assert {b.block_id for b in other.source_blocks} <= set(issue.evidence_ids)
+        if reviewed:
+            assert ALIAS.source_ref in issue.evidence_ids
+    else:
+        assert not order.issues
+    _verify(order, blocked=blocked)
+
+
+@pytest.mark.parametrize("identity", [None, "TAG-2"])
+def test_another_tag_instance_cannot_supply_the_missing_property(tmp_path, identity):
+    primary = source(
+        tmp_path, "LOG", [{"Item": TAG, "Component ID": "TAG-1", "Logic": "SET trim = lilac"}]
+    )
+    other = source(
+        tmp_path,
+        "OTHER",
+        [
+            {
+                "Item": TAG,
+                "Device": "Route tag",
+                "Component ID": identity,
+                "Logic": "FUNCTION F-TAG REQUIRED",
+            }
+        ],
+    )
+    order = _trial(primary, other)
+    assert len(order.instances) == 2
+    [link] = order.links
+    if identity is None:
+        assert (link.method, link.disposition) == ("INSUFFICIENT_SCOPE", "UNCERTAIN")
+        assert {i.code for i in order.issues} == {"AMBIGUOUS_JOIN"}
+        assert {i.resolution_target for i in order.issues} == {
+            i.instance_id for i in order.instances
+        }
+    else:
+        assert not order.issues
+        assert (link.method, link.disposition) == ("DISTINCT_COMPONENT_SCOPE", "REJECTED")
+    assert {i.function_id for i in order.instances} == {TAG}
+    result = _verify(order, blocked=True)
+    assert "UNCOVERED_REQUIREMENT" in {i.code for i in result.validation.issues}
+
+
+def test_link_conflicts_and_unowned_observations_are_independent_blockers(tmp_path):
+    rows = [
+        {"Device": "Tag", "Component ID": "TAG-1", "Current connection": "CTRL-A/K2.7"},
+        {"Device": "Tag", "Component ID": "TAG-1", "Current connection": "CTRL-B/K2.7"},
+    ]
+    order = _read(tmp_path, rows)
+    assert len(order.residual_demands) == 2
+    for code, message in [
+        ("SOURCE_CONFLICT", "conflicting fact requires a blocking issue"),
+        ("UNMAPPED_REQUIREMENT", "residual demand requires its source clause"),
+    ]:
+        assert any(i.code == code for i in order.issues)
+        with pytest.raises(ValueError, match=message):
+            order.model_copy(update={"issues": tuple(i for i in order.issues if i.code != code)})
+
+
+_FULL_SIGNAL = {
+    "Network ID": "V1",
+    "Frame ID": "32",
+    "Frame format": "standard",
+    "Signal ID": "HERO",
+}
+
+
+@pytest.mark.parametrize("scope", [{"Current connection": "CTRL-A/K2.7@R1"}, _FULL_SIGNAL])
+@pytest.mark.parametrize("second", [None, "West", "East"])
+def test_structural_match_compares_all_native_labels(tmp_path, scope, second):
+    a = source(
+        tmp_path,
+        "A",
+        [
+            {
+                "Item": "Tag",
+                "Device": "West",
+                "Function ID": TAG,
+                **scope,
+                "Logic": "FUNCTION F-TAG REQUIRED",
+            }
+        ],
+    )
+    labels = {"Component": "Tag", "Item": second} if second else {}
+    b = source(tmp_path, "B", [{**labels, **scope, "Logic": "SET trim = lilac"}])
+    order = _trial(a, b)
+    [link] = order.links
+    assert link.disposition == ("ACCEPTED" if second == "West" else "UNCERTAIN")
+    if second != "West":
+        assert any(i.code == "AMBIGUOUS_JOIN" for i in order.issues)
+    assert {
+        block.block_id
+        for doc in (a, b)
+        for block in doc.source_blocks
+        if block.formatting["header"] != "Logic"
+    } <= set(link.evidence_ids)
+    _verify(order, blocked=second != "West")
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        {"Current connection": v}
+        for v in ("UNKNOWN/K2.7@R1", "CTRL-A/unknown.7", "CTRL-A/K2.UNKNOWN", "CTRL-A/K2.7@UNKNOWN")
+    ]
+    + [{**_FULL_SIGNAL, k: "未知"} for k in _FULL_SIGNAL],
+)
+def test_partial_unknown_cannot_supply_an_exact_structural_match(tmp_path, scope):
+    rows = [
+        {"Device": "Tag", "Function ID": TAG, **scope, "Logic": "FUNCTION F-TAG REQUIRED"},
+        {"Device": "Tag", "Function ID": None, **scope, "Logic": "SET trim = lilac"},
+    ]
+    order = _read(tmp_path, rows)
+    [link] = order.links
+    assert link.disposition == "UNCERTAIN"
+    assert len(order.instances) == 2
+    assert {i.resolution_target for i in order.issues if i.code == "IDENTITY_INCOMPLETE"} == {
+        i.instance_id for i in order.instances
+    }
+    _verify(order, blocked=True)

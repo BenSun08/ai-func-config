@@ -1220,6 +1220,7 @@ class OrderContext(VersionedModel):
             "order-link-v7",
             "order-link-v8",
             "order-link-v9",
+            "order-link-v10",
         ]
         | None
     ) = Field(default=None, exclude_if=lambda v: v is None)
@@ -1458,6 +1459,13 @@ class LinkedOrder(OrderInterpretation):
             raise ValueError("Root demand inventory must retain every catalog function")
         if len(self.residual_demands) != len({item.clause_id for item in self.residual_demands}):
             raise ValueError("Duplicate residual demand")
+        conflicts = {
+            item.resolution_target for item in self.issues if item.code == "SOURCE_CONFLICT"
+        }
+        if any(
+            f.value_state == ValueState.CONFLICT and f.fact_id not in conflicts for f in self.facts
+        ):
+            raise ValueError("A conflicting fact requires a blocking issue")
         residuals = {item.clause_id: item for item in self.residual_demands}
         issue_evidence = {
             (item.code, ref)
@@ -1485,13 +1493,6 @@ class LinkedOrder(OrderInterpretation):
                 or (residual.code, residual.clause_id) not in issue_evidence
             ):
                 raise ValueError("A residual demand requires its source clause and blocking issue")
-        conflicts = {
-            item.resolution_target for item in self.issues if item.code == "SOURCE_CONFLICT"
-        }
-        if any(
-            f.value_state == ValueState.CONFLICT and f.fact_id not in conflicts for f in self.facts
-        ):
-            raise ValueError("A conflicting fact requires a blocking issue")
         blockers = {item.issue_id for item in self.issues if item.severity == "BLOCKING"}
         if (
             set(self.unresolved_items) != blockers

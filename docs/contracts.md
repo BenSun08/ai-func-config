@@ -1391,6 +1391,39 @@ The [native field rules](source-language-templates.md#extended-mica-workbooks)
 define which cells supply current facts and which require clarification.
 Restore replays source blockers as well as clause and assertion identities.
 
+#### Custom order ownership
+
+The Python interface accepts profiles other than the fixed Mica
+schedules. Select `order-link-v10` if a current clause names a
+function or projects properties, or if the current assertions include
+a dedicated function ID, multiple labels for a row, an unusable
+identity, or one of the native observation fields in
+`domain/order_sources.py`. Select the reader before linking or
+catalog lookup. The same version applies at validation. A stored
+order replays under its own policy. If a new interpretation needs
+v10, replay alone cannot authorize a fresh report on an old link.
+
+For a custom row compare all native labels, reviewed references,
+function claims and the scoped component ID. Keep distinct
+outside-catalog claims when testing agreement. A blank location
+or the profile's missing marker permits an alias without a
+location. Preserve whitespace, Boolean, number and unknown
+assertions. An unusable device or location leaves the row
+unassigned with `IDENTITY_INCOMPLETE`. A marker in a signal
+identity or part of a pin address also blocks a structural match.
+Keep each affected cell in the question. Compare the sets of
+device labels when relating two rows through an endpoint or a
+signal. A common label alone creates at most an alternative.
+
+Check current native observations and projected properties even
+on a row with no label column. Preserve a residual with its clause
+and source evidence when it has no catalog owner and no existing
+demand question explaining it. A disputed row remains searchable
+without a resolved owner or an exact match credit. A fact conflict
+and an unmapped observation can each require a separate answer.
+
+#### Mica order ownership
+
 The optional `OrderContext.link_policy` field is absent on earlier
 receipts. A new order uses `order-link-v9` for repeated behavior
 outputs, multiple explicit resets and the following Mica inputs.
@@ -1639,8 +1672,8 @@ The latter compares the recorded validation version with the running
 whole-order validator. `report_version(order)` binds the order, typed
 candidate, finite behavior and connected trace implementations. For two
 or more typed source actions it also binds `source-actions-v2`. For
-a versioned link ledger append `order-link-v9` after any action
-component. Derive the required policy from the retained evidence
+a versioned link ledger append the required policy (for example
+`order-link-v9` or `order-link-v10`) after any action component. Derive the required policy from the retained evidence
 as specified above, including when a retired receipt omitted it.
 For orders with a typed behavior and explicit input domain citations,
 finally append `domain-evidence-v2`.

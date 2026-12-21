@@ -16,6 +16,7 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.order_demands import build_demands
 from busconfig.domain.order_sources import (
+    CUSTOM_LINK_POLICY,
     LABEL_FIELDS,
     NATIVE_FIELDS,
     NATIVE_ID,
@@ -26,6 +27,7 @@ from busconfig.domain.order_sources import (
     V8_OR_LATER,
     V9_OR_LATER,
     empty_review_slot,
+    invalid_identity,
     is_explicit_function_id,
     is_function_id,
     issue,
@@ -58,6 +60,7 @@ class Observation:
     subject: str
     profile: str
     label: str | None
+    structural_labels: frozenset[str]
     location: str | None
     native_id: str | None
     alias_id: str | None
@@ -93,10 +96,20 @@ def _observations(order, registry, native):
         label = next(iter(labels)) if len(labels) == 1 else None
         profile = profiles[next(iter(fields.values())).source_block_ids[0]]
         location = text("Location")
-        alias = reviewed.get((profile, label, location))
+        custom = order.context.link_policy == CUSTOM_LINK_POLICY
+        invalid = custom and any(invalid_identity(a) for a in fields.values())
+        # Multiple label columns can supply independent owner claims. Keep all
+        # applicable references until their entity and function scopes agree.
+        names = () if invalid else sorted(labels) if custom else (label,)
+        aliases = [item for name in names if (item := reviewed.get((profile, name, location)))]
+        alias_ids = {item.entity_id for item in aliases}
+        row_policies = [
+            item
+            for name in names
+            if subject in fitment_rows and (item := policies.get((profile, name)))
+        ]
         native_id = text("Component ID")
         native_id = native_id if native_id and re.fullmatch(NATIVE_ID, native_id) else None
-        policy = policies.get((profile, label)) if subject in fitment_rows else None
         supplied_function = text("Function ID")
         # An unknown token passes the identifier grammar but supplies no owner.
         if order.context.link_policy in V8_OR_LATER and placeholder(supplied_function):
@@ -108,38 +121,42 @@ def _observations(order, registry, native):
             if is_function_id(label)
             else None
         )
-        reviewed_functions = {item.function_id for item in (alias, policy) if item}
+        reviewed_functions = {item.function_id for item in (*aliases, *row_policies)}
         owners = reviewed_functions | ({function} if function else set())
         # A dedicated ID is wider than the F-* label syntax. It cannot
         # erase a second native identifier from the same current row.
-        if order.context.link_policy in V9_OR_LATER and is_function_id(label):
+        if custom:
+            owners.update(name for name in labels if is_function_id(name))
+        elif order.context.link_policy in V9_OR_LATER and is_function_id(label):
             owners.add(label)
-        disputed = len(owners) > 1
-        disputed |= bool(alias and native_id and native_id != alias.entity_id)
+        disputed = len(owners) > 1 or len(alias_ids) > 1
+        disputed |= bool(native_id and alias_ids and native_id not in alias_ids)
         endpoint = text("Current connection")
         signal = tuple(text(k) for k in ("Network ID", "Frame ID", "Frame format", "Signal ID"))
         evidence = {
             ref
             for a in fields.values()
-            if a.value_state is ValueState.KNOWN
+            if invalid or a.value_state is ValueState.KNOWN
             for ref in a.source_block_ids
         }
-        evidence.update(item.source_ref for item in (alias, policy) if item)
+        evidence.update(item.source_ref for item in (*aliases, *row_policies))
         yield (
             Observation(
                 subject,
                 profile,
                 label,
+                frozenset(labels) if custom or label else frozenset(),
                 location,
                 native_id,
-                alias.entity_id if alias else None,
-                function or next(iter(sorted(reviewed_functions)), None),
+                next(iter(alias_ids)) if len(alias_ids) == 1 else None,
+                function or next(iter(sorted(owners)), None),
                 frozenset(owners),
                 endpoint if endpoint and _ENDPOINT.fullmatch(endpoint) else None,
                 signal if all(signal) else None,
                 tuple(sorted(evidence)),
             ),
             disputed,
+            invalid,
         )
 
 
@@ -162,7 +179,8 @@ def _compare(left, right):
         return "REJECTED", "DISTINCT_ENDPOINT"
     if left.signal and right.signal and left.signal != right.signal:
         return "REJECTED", "DISTINCT_SIGNAL_SCOPE"
-    if left.label == right.label:
+    # Two different sets of labels can both lack a single policy subject.
+    if left.structural_labels == right.structural_labels:
         if left.endpoint and left.endpoint == right.endpoint:
             return "ACCEPTED", "SCOPED_ENDPOINT"
         if left.signal and left.signal == right.signal:
@@ -176,7 +194,7 @@ def _link_rows(order, observations, disputed):
     for obs in observations.values():
         for kind, key in (
             ("entity", obs.entity_id),
-            ("label", obs.label),
+            *(("label", label) for label in sorted(obs.structural_labels)),
             ("endpoint", obs.endpoint),
             ("signal", obs.signal),
         ):
@@ -448,7 +466,18 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
     observations, issues = {}, list(source_issues)
     # Repeated placeholders cannot establish an exact identity across sheets.
     disputed = {i.resolution_target for i in issues if i.code == "IDENTITY_INCOMPLETE"}
-    for obs, identity_disputed in _observations(order, aliases, native):
+    for obs, identity_disputed, invalid in _observations(order, aliases, native):
+        if invalid:
+            disputed.add(obs.subject)
+            issues.append(
+                issue(
+                    "IDENTITY_INCOMPLETE",
+                    order.order_snapshot_id,
+                    obs.subject,
+                    obs.evidence,
+                    "Confirm the device, location and any endpoint or signal IDs on this row.",
+                )
+            )
         if identity_disputed:
             disputed.add(obs.subject)
             issues.append(

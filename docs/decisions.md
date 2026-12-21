@@ -1,5 +1,21 @@
 # Implementation decisions
 
+## T06-LINK-01 and T06-LINK-02 · Custom profile identities
+
+The generic reader discarded nontext identities before alias lookup.
+It could also lose a second label or a demand outside the catalog.
+Keeping only the first owner made the result depend on column order.
+Retain all native claims and diagnose conflicts before considering
+available configurations. On an ambiguous link preserve the devices,
+current evidence and alternatives for the reviewer. The validator
+still needs evidence for each instance under the single function slot.
+
+Use [v10](contracts.md#custom-order-ownership) for affected custom
+orders. Pin this interpretation in new reports. Reuse the historical
+policy for old receipts and keep the existing Mica policies. A global
+version change would invalidate unrelated reports and obscure the
+difference between replay and a fresh interpretation.
+
 ## M4-T03-R1 · A scope caption can touch the prior record
 
 An unfamiliar set of column names under an adjacent historical

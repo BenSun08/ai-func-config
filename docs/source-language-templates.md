@@ -81,6 +81,16 @@ not establish an identity. Ambiguous evidence yields link alternatives and
 a blocking question. Joined rows keep every assertion. Incompatible current
 assertions yield a conflict rather than a preferred source.
 
+When supplying a custom layout through Python, give each device a
+text label and use the same location spelling as the reviewed alias.
+For example, a Boolean false in `Location` needs a correction. It
+cannot select an alias with no location. Supply every known
+endpoint part. An address such as `UNKNOWN/K2.7` leaves the
+device unresolved. If both `Device` and `Item` appear, the
+reader checks both claims, including functions missing from the
+catalog. A separate `Function ID` cannot silence either one.
+See [custom order ownership](contracts.md#custom-order-ownership).
+
 Load the review records in [config/aliases.yaml](../config/aliases.yaml) as an
 `AliasRegistry`. They document fictional Mica scope. The trim policy covers
 an exact profile and subject and requires the current signer and a typed

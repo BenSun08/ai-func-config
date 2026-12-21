@@ -534,6 +534,12 @@ A link record contains both entities, relationship type, evidence IDs, method, a
 
 Current-order actual endpoints have a different semantic role from planned-use labels. An apparent disagreement is not resolved by averaging them: it may be a real planning-versus-wiring difference requiring review.
 
+The [custom profile reader](contracts.md#custom-order-ownership)
+keeps a supplied, unusable identity distinct from an empty cell.
+Check every native ownership claim before catalog filtering.
+Keep a disputed row available for clarification, including when
+a different row supplies a complete candidate for the same function.
+
 ### 9.2 Source conflict handling
 
 There is no global “pin table always wins” or “longest description wins” rule. Apply only reviewed field-specific authority or explicit supersession relationships. Record the selected interpretation and rejected/superseded assertion when such a relationship exists. Otherwise retain `CONFLICT` and block affected decisions.

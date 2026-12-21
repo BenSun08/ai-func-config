@@ -11,6 +11,8 @@ from busconfig.domain.contracts import (
     ValueState,
 )
 from busconfig.domain.order_sources import (
+    CUSTOM_LINK_POLICY,
+    CUSTOM_OBSERVATIONS,
     LABEL_FIELDS,
     SIGNAL_PROPERTIES,
     TERMINAL_PROPERTIES,
@@ -197,7 +199,10 @@ def pending_negatives(order):
 
 def _uncatalogued_rows(order, native, canonical, functions, catalog, residual, issues):
     """Keep one residual per source row with no catalog owner for its facts."""
-    if order.context.language_profile != "mica-v1":
+    if (
+        order.context.language_profile != "mica-v1"
+        and order.context.link_policy != CUSTOM_LINK_POLICY
+    ):
         return
     owners = {}
     for a in native:
@@ -217,6 +222,29 @@ def _uncatalogued_rows(order, native, canonical, functions, catalog, residual, i
             continue
         if subject not in owners or a.property == "Function ID":
             owners[subject] = a, function
+    anchors = {}
+    observations = set()
+    if order.context.link_policy == CUSTOM_LINK_POLICY:
+        # A custom table can have properties without any label column.
+        # Use its first substantive source clause if no native owner exists.
+        by_block = {a.source_block_ids[0]: a for a in native}
+        for clause in order.clauses:
+            a = by_block.get(clause.source_span.block_id)
+            if (
+                a is None
+                or clause.kind != "FACT"
+                or not (
+                    clause.projects_values
+                    or (a.property in CUSTOM_OBSERVATIONS and a.value_state == ValueState.KNOWN)
+                )
+            ):
+                continue
+            observations.add(clause.clause_id)
+            key = a.subject_id
+            function = functions.get(canonical.get(key, key))
+            if key not in owners and function not in catalog:
+                owners[key] = a, function
+                anchors[key] = clause.clause_id
     if not owners:
         return
     # An incomplete component identity already has a blocking row question.
@@ -224,7 +252,6 @@ def _uncatalogued_rows(order, native, canonical, functions, catalog, residual, i
     incomplete = {i.resolution_target for i in issues if i.code == "IDENTITY_INCOMPLETE"}
     pending = defaultdict(list)
     explained = set()
-    anchors = {}
     for clause in order.clauses:
         key = clause.subject_id
         if key not in owners or clause.statement_scope != "CURRENT_ORDER":
@@ -239,7 +266,7 @@ def _uncatalogued_rows(order, native, canonical, functions, catalog, residual, i
                 or (not function and key in incomplete and clause.function_id in catalog)
             ):
                 explained.add(key)
-        elif clause.projects_values and clause.kind == "FACT":
+        elif clause.kind == "FACT" and (clause.projects_values or clause.clause_id in observations):
             pending[key].append(clause)
     for key, clauses in pending.items():
         if key in explained:
@@ -308,7 +335,10 @@ def build_demands(
             # Before v8 the extended layouts marked only the row itself.
             row = observations.get(clause.subject_id)
             if (
-                order.context.language_profile == "mica-v1"
+                (
+                    order.context.language_profile == "mica-v1"
+                    or order.context.link_policy == CUSTOM_LINK_POLICY
+                )
                 and order.context.link_policy in V5_OR_LATER
                 and clause.function_id
                 and row

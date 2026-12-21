@@ -18,7 +18,13 @@ from busconfig.domain.contracts import (
     XlsxLocator,
     family_digest,
 )
-from busconfig.domain.order_sources import LABEL_FIELDS, V8_OR_LATER, V9_OR_LATER, order_id
+from busconfig.domain.order_sources import (
+    CUSTOM_LINK_POLICY,
+    LABEL_FIELDS,
+    V8_OR_LATER,
+    V9_OR_LATER,
+    order_id,
+)
 from busconfig.domain.serialization import canonical_hash
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
 from busconfig.orders import mica_v2
@@ -155,9 +161,12 @@ class OrderIndex:
             and (
                 i.code == "SOURCE_CONFLICT"
                 or i.code == "IDENTITY_INCOMPLETE"
-                and any(
-                    c.source_span.block_id in disputed_labels
-                    for c in self.rows[i.resolution_target]
+                and (
+                    order.context.link_policy == CUSTOM_LINK_POLICY
+                    or any(
+                        c.source_span.block_id in disputed_labels
+                        for c in self.rows[i.resolution_target]
+                    )
                 )
             )
         }

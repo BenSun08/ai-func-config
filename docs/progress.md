@@ -31,7 +31,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | VERIFIED_LOCAL | Independent approval on cf3f934. 12 focused and 403 related checks. The three unsafe signature cases now fail preflight. |
 | M4 | M4-T15-DEV · Development controls after 25416e1 | IN_REVIEW | 62 focused and 529 related checks. The current development runner uses v26. Pinned v0.1 readback retains v25. |
 | M4 | T05-PUB-02-R · T04–05 after 75dc325 | IN_REVIEW | 31 focused, 587 related and 119 worktree checks passed. Verify every native locator before accepting fields. |
-| M4 | T06-LINK-01, T06-LINK-02 · Order ownership after T05 | IN_PROGRESS | Separate invalid identity from missing evidence. Check generic labels, aliases and explicit demand before catalog lookup. |
+| M4 | T06-LINK-01, T06-LINK-02 · Order ownership after T05 | IN_REVIEW | 69 focused cases, 512 unit and 282 integration checks. Require compatible labels, usable scopes and an owner for current properties. |
 | M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
 | M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | IN_REVIEW | 17 targeted and 278 related checks. Verify final labels and all active declarations on disk and in the native import. |
 | M4 | T16-W07-R1 · Timing of worker loss | IN_PROGRESS | 90 focused and 157 adjacent checks passed. Confirm the held request before expiry on Linux. |
@@ -54,6 +54,72 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T06-LINK-01 and T06-LINK-02 · Keep the full scope of custom orders
+
+2026-12-21 UTC. The owner confirmed both approval errors on the
+Python route. In private synthetic copies the first run had 32
+failures and seven positive controls. The first correction passed
+39. A broader run passed 481 with one regression in the report
+version of a simple order. Narrowing the version change to the
+affected inputs preserved that report.
+
+Eight more cases failed out of 13 for secondary labels and native
+or projected facts without an owner. The next run passed 51 and
+failed two new positive controls. A direct comparison showed the
+controls described separate devices. Giving them the same ID and
+adding distinct and missing ID cases produced 55 passes. Of the
+following 779 checks one failed. Removing both blockers from a
+conflicting fact reported the new residual before the original
+conflict. Diagnose the conflict first and check each removal
+separately. The focused rerun passed 160. In the feature worktree
+498 unit and 282 integration cases passed.
+
+The owner then varied the label sets and unknown address parts.
+Twelve unsafe matches reproduced alongside two valid controls.
+After correcting structural matching, 68 passed and one new test
+expected no questions for a shared label with an absent ID. The
+direct pipeline confirmed two uncertain devices with a missing
+ID, one accepted device with matching IDs and two distinct devices
+with different IDs. Assert the exact method, disposition and
+clarification targets. All 69 passed, then 512 unit and 282
+integration cases passed. No model or signed database decision
+was needed to demonstrate eligibility. The integration run used
+the isolated PostgreSQL test environment.
+
+```sh
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -q --tb=short --junitxml=$work/zmgen-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -k 'unowned or multiple_label' -q --tb=short --junitxml=$work/zmgen-more-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_entity_linking.py::test_conflict_cannot_lose_its_blocker_when_copied -q --tb=short --junitxml=$work/zmgen-order-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -k structural_match -q --tb=short --junitxml=$work/zmcustom-scope-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -q --tb=short --junitxml=$work/zmcustom-scope-fixed.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_retrieval.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_candidate_validation.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_planner.py \
+  tests/unit/test_source_behavior.py \
+  tests/unit/test_model_comparison.py \
+  tests/unit/test_model_sources.py \
+  tests/unit/test_identity_contracts.py -q --tb=short --junitxml=$work/zmcustom-unit2.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_extended_demands.py \
+  tests/integration/test_function_labels.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_assignments.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_negative_activation.py \
+  tests/integration/test_unassigned_rows.py -q --tb=short --junitxml=$work/zmcustom-int2.xml || exit $?
+uv run --offline --frozen ruff check src/busconfig/domain/contracts.py src/busconfig/domain/order_sources.py src/busconfig/domain/order_linking.py src/busconfig/domain/order_demands.py src/busconfig/retrieval/evidence.py tests/unit/test_generic_identity.py
+uv run --offline --frozen ruff format --check src/busconfig/domain/contracts.py src/busconfig/domain/order_sources.py src/busconfig/domain/order_linking.py src/busconfig/domain/order_demands.py src/busconfig/retrieval/evidence.py tests/unit/test_generic_identity.py
+git diff --check
+```
+
+Next obtain the independent T06 recheck. Resolve the paired archive
+command and Word sequencing observations before building a new kit.
 
 ### T05-PUB-02-R · Check Word positions before extracting claims
 
