@@ -412,6 +412,14 @@ The service reads and compiles the same private objects again and
 requires the same digest. Release membership and reviewer receipt
 commit together. `GET /knowledge/releases` also lists releases
 installed directly by a local operator, without a web reviewer.
+The list covers up to 50 installations. Web releases come first,
+newest first, with the snapshot ID as a tie breaker. Other installations
+follow in ID order. The application checks the stored bytes on each
+visit. The first page after a restart can take longer to load.
+A change to the active knowledge checks invalidates previously
+displayed statuses. If this happens during the read, reload after
+HTTP 409 `KNOWLEDGE_CONTENT_CONFLICT`. For deployment always stop
+earlier processes before starting the new application.
 The web receipt remains readable if a source object fails its digest
 check or cannot be read. The page shows a warning and withholds the
 definitions and publish action. Reading `/contents` or attempting a new

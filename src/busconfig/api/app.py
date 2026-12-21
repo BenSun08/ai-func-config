@@ -27,6 +27,7 @@ def create_app(runner, accounts):
     check_current(runner.repo.db)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
     app.state.runner = runner
+    app.state.release_list = knowledge.ReleaseList(runner.repo)
     app.add_middleware(Boundary, accounts=accounts)
 
     async def invalid(_, exc):

@@ -1,5 +1,28 @@
 # Implementation decisions
 
+## T16-PICKER · Reuse only a display result
+
+Showing eligibility for a full release page repeated 50 knowledge
+checks on each visit. A snapshot ID alone cannot detect a change in
+storage, and retaining whole catalogs would keep potentially large
+native evidence in memory. Use the database digest of the exact bytes
+and the ID together. Invalidate that page when the v2 checks change,
+even if the caller and database are unchanged. A browser left open
+across an upgrade showed why the ID and bytes alone were insufficient.
+The program compares the active checks within a single application.
+This is a display optimization. Restart processes on deployment and
+keep new interpretation rules in `installed_knowledge_checks`.
+When deriving the ID, pass the same typed contents as the compiler
+to the canonical encoder. This avoids a second traversal.
+
+Each application retains at most one page of status values and fills
+it under a lock. Other visitors can wait for that first read. A restart
+discards all entries. The next read always gets fresh reviewer metadata
+and any new or changed records must pass verification before the page
+is served. If the checks change while it is being assembled, reject the
+whole page. All commands, order projections and recovery still verify
+their own inputs. See the [observed costs](progress.md#t16-picker--display-installed-releases-across-pages).
+
 ## T16-FR01/02 · Retain installed knowledge and require a new association for use
 
 Two compilers emitted knowledge v2. The earlier one compared active

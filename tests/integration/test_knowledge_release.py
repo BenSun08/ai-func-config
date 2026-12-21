@@ -54,6 +54,17 @@ def _save_library(bundle, manifest, doc):
     save(bundle / "knowledge-inputs.json", manifest)
 
 
+def test_snapshot_hash_covers_the_complete_exported_payload(release):
+    record = json.loads(canonical_json(release))
+    pin = record.pop("snapshot_id")
+    assert pin == canonical_hash(record)
+    record["contents"]["inputs"]["release_membership"]["source_ref"] += " (changed)"
+    with pytest.raises(ValueError, match="KNOWLEDGE_SNAPSHOT_HASH_MISMATCH"):
+        snapshots.CompiledKnowledgeSnapshot.model_validate_json(
+            canonical_json({"snapshot_id": pin, **record})
+        )
+
+
 def _recorded_problem(path):
     snapshot = snapshots.CompiledKnowledgeSnapshot.model_validate_json(path.read_bytes())
     return snapshots.SnapshotCompilation(

@@ -4,6 +4,7 @@ import json
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
 from uuid import uuid4
 from zipfile import ZipFile
 
@@ -20,6 +21,7 @@ from busconfig.knowledge.snapshots import (
     LAYOUT_FILE,
     KnowledgeInputs,
     compile_knowledge,
+    installed_knowledge_checks,
     snapshot_bytes,
 )
 from busconfig.persistence import catalog
@@ -245,14 +247,43 @@ def release(request: Request):
 
 @router.get("/knowledge/releases")
 def releases(request: Request):
-    return releases_view(request.app.state.runner.repo.db)
+    return request.app.state.release_list()
 
 
-def releases_view(db):
-    with db.connect() as c:
-        items = c.execute("""SELECT k.id AS snapshot_id,r.reviewer,r.import_id,r.created_at,
-            r.reason FROM knowledge_snapshot k LEFT JOIN knowledge_release r ON r.snapshot_id=k.id
-            ORDER BY r.created_at DESC NULLS LAST,k.id LIMIT 50""").fetchall()
-        for item in items:
-            item["knowledge_problem"] = catalog.read_recorded(c, item["snapshot_id"]).problem
-    return {"releases": items}
+class ReleaseList:
+    """Reuse display status for one page of identical installations in this app only."""
+
+    def __init__(self, repo):
+        self._repo = repo
+        self._checks = None
+        self._last: dict[tuple[str, str], str | None] = {}
+        self._lock = Lock()
+
+    def __call__(self):
+        # One cold check at a time. Take the database snapshot after waiting.
+        with self._lock:
+            checks = installed_knowledge_checks()
+            previous = self._last if self._checks == checks else {}
+            current = {}
+            with self._repo.history() as history:
+                # Digest the stored bytes and read any misses in the same
+                # repeatable-read transaction. Never retain a parsed catalog.
+                items = history.connection.execute("""
+                    SELECT k.id AS snapshot_id,content_hash(k.body) AS body_hash,
+                           r.reviewer,r.import_id,r.created_at,r.reason
+                      FROM knowledge_snapshot k LEFT JOIN knowledge_release r ON r.snapshot_id=k.id
+                     ORDER BY r.created_at DESC NULLS LAST,k.id LIMIT 50
+                """).fetchall()
+                for item in items:
+                    pin = item["snapshot_id"]
+                    key = (pin, item.pop("body_hash"))
+                    if key in previous:
+                        problem = previous[key]
+                    else:
+                        problem = history.recorded_knowledge(pin).problem
+                    item["knowledge_problem"] = current[key] = problem
+            if checks != installed_knowledge_checks():
+                raise Conflict("KNOWLEDGE_CONTENT_CONFLICT")
+            self._checks = checks
+            self._last = current
+        return {"releases": items}

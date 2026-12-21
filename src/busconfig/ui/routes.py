@@ -79,7 +79,7 @@ def dashboard(request: Request, offset: int = 0):
         "订单工作台",
         page=orders.order_rows(repo, offset),
         offset=offset,
-        **knowledge.releases_view(repo.db),
+        **knowledge.releases(request),
     )
 
 
@@ -87,7 +87,7 @@ def dashboard(request: Request, offset: int = 0):
 def catalog(request: Request):
     db = request.app.state.runner.repo.db
     return _page(
-        request, "knowledge", "知识库", **knowledge.imports_view(db), **knowledge.releases_view(db)
+        request, "knowledge", "知识库", **knowledge.imports_view(db), **knowledge.releases(request)
     )
 
 
@@ -162,7 +162,7 @@ def sources(request: Request, order_id: PublicId):
         "订单资料",
         order=order,
         receipt=data,
-        **knowledge.releases_view(runner.repo.db),
+        **knowledge.releases(request),
     )
 
 

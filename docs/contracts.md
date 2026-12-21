@@ -1753,6 +1753,17 @@ Null means there is no recorded restriction, including when an order
 is unbound. A historical decision can therefore have a different
 value from its current order. `approval_eligible` belongs to a report.
 `can_approve` also requires an eligible release.
+
+The API and server-rendered release lists use a single repeatable-read
+snapshot per request. An application may reuse a displayed
+`knowledge_problem` from its last successful page of at most 50 records
+only for the same ID, SHA-256 of the stored bytes and the same
+installed knowledge checks. The active lifecycle reader, Word and
+attribute evidence checks, engineering enrichment and publication
+and history checks define this interpretation. A change during a
+read gives `KNOWLEDGE_CONTENT_CONFLICT`. All reviewer metadata is
+fresh. A failed read cannot populate the page. Restarting the
+process clears it. The listing never grants a right to use a release.
 A document generation can predate the web mapping receipt. Project a
 non-null `import_id` only for an event with a recorded mapping reference.
 A missing object keeps its reference and does not erase the inventory or

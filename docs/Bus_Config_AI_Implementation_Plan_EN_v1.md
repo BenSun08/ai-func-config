@@ -1197,6 +1197,8 @@ workbooks across knowledge policy changes. Include the same-key
 retry, recovery from an empty order and separate restored target.
 Keep T16.3 open through correction, recheck and a fresh installation.
 
+**T16-PICKER · Installed release list.** Checking eligibility added repeated full validation to every page visit. Compare fresh and repeat reads on the same installations. Prove that a change of bytes or checks, a restart, a new receipt and a subsequent order command all receive the required checks. See the [timings and regressions](progress.md#t16-picker--display-installed-releases-across-pages).
+
 **T16-REPLAY · Retained custom orders.** The cumulative gate exposed a rejected knowledge change for current v11 inputs. Check exact replay, a real partial upload and the behavior of a queued job missing the custom policy. Include a mismatched current policy as a negative control. See the [verification record](progress.md#t16-replay--reader-version-on-a-retained-order).
 
 **T16.3-UI1 · Deployment prerequisite.** In the first clean browser rehearsal, Chrome showed two workbooks without either role selector. Exercise the visible upload field before the script finishes loading, then check both role assignments, the import receipt and the next selection. Repeat the affected handoff steps after any runtime change.

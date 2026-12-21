@@ -12,6 +12,7 @@ from pydantic import Field, model_validator
 from busconfig.domain.contracts import (
     ArchiveLimits,
     AttributeValue,
+    CatalogConfiguration,
     ConfigRevision,
     Digest,
     DocxLayoutProfile,
@@ -123,7 +124,10 @@ class CompiledKnowledgeSnapshot(KnowledgeSnapshot):
     def verify_content_hash(self) -> Self:
         if self.composition_templates:
             raise ValueError("Compiled templates must come from released contents")
-        payload = self.model_dump(mode="json", exclude={"snapshot_id"})
+        # Hand the typed contents to canonical_json just as the compiler does.
+        # Otherwise it recursively walks a second copy of every exported block.
+        payload = self.model_dump(mode="json", exclude={"snapshot_id", "contents"})
+        payload["contents"] = self.contents
         if self.snapshot_id != canonical_hash(payload):
             raise ValueError("KNOWLEDGE_SNAPSHOT_HASH_MISMATCH")
         return self
@@ -216,6 +220,24 @@ class SnapshotCompilation(KnowledgeCompilation):
             for key, value in expected.items()
         ):
             raise ValueError("KNOWLEDGE_MEMBERSHIP_MISMATCH")
+
+
+def installed_knowledge_checks():
+    """Identify the active v2 interpretation for short-lived display results.
+
+    Two readers can share the same stored schema and disagree on lifecycle,
+    Word evidence or engineering claims. Keep the checks alongside _verify.
+    These process-local identities are never written to a snapshot or a job.
+    """
+    return (
+        SnapshotCompilation.recorded_problem,
+        SnapshotCompilation.validated_snapshot,
+        CatalogConfiguration.declares_active,
+        validate_effective_docx_blocks,
+        verify_recorded_v2_blocks,
+        validate_attribute_sources,
+        enrich_catalog,
+    )
 
 
 def snapshot_bytes(snapshot: CompiledKnowledgeSnapshot) -> bytes:

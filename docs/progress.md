@@ -31,6 +31,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | T16-FW-01/02 and SHIP-OBS1/2 after 196a4f5 | IN_REVIEW | 121 worktree checks passed. Verify the probe deadline, fallback reason, build receipt and directory ownership in the next clean rehearsal. |
 | M4 | T16-FR01/02 after 196a4f5 | IN_REVIEW | [Existing evidence and new uploads](#t16-fr01-and-t16-fr02--knowledge-history-and-first-upload) verified in PostgreSQL and Chrome. Recheck independently and restore to an empty installation. |
 | M4 | T16-REPLAY · Retained custom orders after 196a4f5 | IN_REVIEW | [Rebind, partial upload and queue](#t16-replay--reader-version-on-a-retained-order) checked together with knowledge recovery. Verify independently and repeat T16.3. |
+| M4 | T16-PICKER · Repeated release lists after bd78dde | IN_REVIEW | [Display costs and controls](#t16-picker--display-installed-releases-across-pages) include cold reads, byte changes, concurrent use and restarts. Check independently before handoff. |
 | M4 | T16-LH-S01 · Interrupted clarification across restoration | VERIFIED_LOCAL | Five-order exercise. Replayed the same answer twice, added exactly one review and retained the pending event on the original. |
 | M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | VERIFIED_LOCAL | Independent approval on cf3f934. 12 focused and 403 related checks. The three unsafe signature cases now fail preflight. |
 | M4 | M4-T15-DEV · Development controls after 25416e1 | VERIFIED_LOCAL | Approved 1fc907c. Actual v26 capture and readback of all 14 development orders. Retain the pinned v25 archive. |
@@ -69,6 +70,170 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-PICKER · Display installed releases across pages
+
+The knowledge repair adds a status check to each release in the
+workbench. On a page of 50 synthetic installations this repeated
+more than eight seconds of work on every request. The private
+PostgreSQL probe changed only the reviewed source reference for
+each installation. The inputs totaled 9,746,241 canonical bytes.
+It requested `/app` after starting the local server and then read
+`/knowledge/releases` and `/app` three times each. Each response
+had to show all 50 IDs. The API also had to report no restrictions.
+
+**Measurement on 2026-12-21.** Timings below are local observations
+in milliseconds. Other regression groups were active. Only the repeated
+reads have three samples in each row of this first table. Every first
+read still verifies all 50 installations.
+
+| Attempt | First workbench | Median API | Median workbench | Full checks on each repeat |
+|---|---:|---:|---:|---:|
+| Original display on the knowledge repair | 8,764 | 8,357 | 8,317 | 50 |
+| Reuse display status by ID and byte digest | 13,479 | 144 | 220 | 0 |
+| Add typed contents, still keyed only by ID and bytes | 8,637 | 88 | 140 | 0 |
+| Require the same v2 checks throughout each read | 8,450 | 100 | 134 | 0 |
+
+I investigated the slower first visit before accepting the change.
+The first crossover used eight fresh servers on one isolated schema. Each served the
+workbench twice, then the API. The old and revised implementations
+ran in the order ABBA BAAB. All API records including metadata
+matched. Four first visits per version gave medians of 8,549.5 and
+11,148.5 ms. Six separate pairs of direct cold reads took 8,248 and
+8,899.5 ms, with thread CPU medians of 6,813.5 and 7,135 ms.
+
+A profile of four reads pointed to the conversion of already exported
+contents during the snapshot ID check. The private traversal check
+failed at 7,344 recursive visits. Passing typed contents, just as in
+the compiler, reduced that to 906 and retained the same ID. Five
+batches of twenty ID checks took 399.2 and 189.2 ms of median thread
+CPU time. An independent comparison hashes the entire exported
+payload except its ID and rejects a changed source reference.
+
+**Rejected reuse by stored bytes alone.** The typed version with
+only an ID and byte digest passed the timing checks. Its four paired
+first opens took 8,895 ms against 9,420.5 ms originally. The median
+repeat visit fell from 8,286.5 to 168 ms. In the next
+306 related tests, 305 passed and one existing Chromium test failed.
+After leaving an old approval tab open and switching the lifecycle
+rule, the signature was denied. The upload page nevertheless
+treated the retired installation as an available replacement and
+omitted the instruction to register a new one. A separate API test
+returned a null restriction for the same warm page.
+
+Discarded this keying rule. The [display rule](decisions.md#t16-picker--reuse-only-a-display-result)
+also requires the active v2 checks to match. Both unchanged Chrome
+cases and the new API case passed in 33.787 s. A further test changed
+the attribute checker during a read. It initially got 200. Rejecting
+the mixed result with 409 and retrying from fresh evidence passed
+alongside the other eight checks in 46.439 s. This exercises a local
+change of interpretation. An actual upgrade still requires a process restart. The timing scripts
+ran again on this implementation.
+
+The final crossover repeated the same sequence using the original
+snapshot reader and the complete repair. Each version returned the
+same JSON list on every comparison. The six direct pairs alternate
+which version runs first. Each direct read starts with no prior
+statuses. Both readers checked all 50 records each time.
+
+| Median, milliseconds | Original listing | Final change |
+|---|---:|---:|
+| First workbench on four fresh servers | 7,506 | 7,001 |
+| Second workbench | 7,486.5 | 121 |
+| API after both workbench requests | 7,708.5 | 71 |
+| Direct cold read, elapsed | 7,710 | 6,703 |
+| Direct cold read, thread CPU | 6,422.5 | 5,548 |
+
+The first page still takes seconds and the elapsed ranges overlap.
+The repeat visits showed a clear reduction in both latency and
+verification work. Retained both changes. The cold and repeated
+cases use the same stored bytes.
+
+These synthetic measurements give no production latency guarantee.
+
+**Reproduction.** Private timing scripts were run in a detached offline
+copy containing the verified knowledge fix. The comparison uses the
+same original listing function and loads the earlier snapshot module
+from `bd78dde`. Separate JUnit files identify each invocation. The
+first three runs below use the identical list script before, between
+and after the two changes. The variable `private` denotes the local
+evidence directory.
+
+```bash
+uv run --offline --frozen pytest verify_release_list.py -s -q --tb=short --junitxml="$private/zfr-list-base.xml"
+uv run --offline --frozen pytest verify_release_list.py -s -q --tb=short --junitxml="$private/zfr-list-fast.xml"
+uv run --offline --frozen pytest verify_release_list.py -s -q --tb=short --junitxml="$private/zfr-list-walk.xml"
+uv run --offline --frozen pytest verify_picker_pair.py -s -q --tb=short --junitxml="$private/zfr-list-pair.xml"
+uv run --offline --frozen pytest verify_list_cold.py -s -q --tb=short --junitxml="$private/zfr-list-cold.xml"
+uv run --offline --frozen python -B verify_list_walk.py
+uv run --offline --frozen pytest verify_walk_pair.py verify_walk_cold.py -s -q --tb=short --junitxml="$private/zfr-list-compare.xml"
+uv run --offline --frozen pytest verify_release_list.py verify_walk_pair.py verify_walk_cold.py -s -q --tb=short --junitxml="$private/zfr-policy-metrics.xml"
+```
+
+**Permanent tests.** The first affected run used the module list below
+with the earlier four picker cases and `zfr-picker-wide.xml`.
+For the two regressions and the final focused check I used
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_release_picker.py::test_picker_rechecks_a_warm_page_under_the_active_policy -q --tb=short --junitxml="$private/zfr-list-policy-red.xml"
+uv run --offline --frozen pytest tests/integration/test_release_picker.py::test_picker_rechecks_a_warm_page_under_the_active_policy tests/browser/test_knowledge_recovery_ui.py -q --tb=short --junitxml="$private/zfr-policy-checks.xml"
+uv run --offline --frozen pytest tests/integration/test_release_picker.py::test_picker_does_not_return_a_page_checked_under_two_rules -q --tb=short --junitxml="$private/zfr-policy-switch-red.xml"
+uv run --offline --frozen pytest tests/integration/test_release_picker.py tests/browser/test_knowledge_recovery_ui.py tests/integration/test_knowledge_release.py::test_snapshot_hash_covers_the_complete_exported_payload -q --tb=short --junitxml="$private/zfr-policy-final.xml"
+```
+
+Before reuse, the original list test observed
+three proofs where it expected one. The other two cases passed.
+Afterward all three passed. An expanded four-case run with concurrent
+requests and a new reviewer receipt passed in 24.110 s. The tests
+use an isolated temporary table to observe a changed byte under the
+same ID. Two consecutive requests must fail closed. A restarted
+application checks the installed record under its own policy.
+
+I checked all 681 source, test, packaging and study files in
+the isolated comparison against the worktree and the six intended
+changes. The worktree on `efdd18b` then received those same
+files. The marked test schemas, model disabled setting and distinct
+browser evidence directories applied to both runs.
+
+```bash
+uv run --offline --frozen pytest \
+  tests/integration/test_release_picker.py \
+  tests/integration/test_http_api.py \
+  tests/integration/test_http_boundary.py \
+  tests/integration/test_auth.py \
+  tests/integration/test_inventory_knowledge.py \
+  tests/integration/test_knowledge_recovery.py \
+  tests/browser/test_knowledge_history.py \
+  tests/browser/test_knowledge_recovery_ui.py \
+  tests/browser/test_knowledge_diagnostics.py \
+  tests/browser/test_native_profiles_ui.py \
+  tests/integration/test_knowledge_release.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/unit/test_knowledge_compiler.py \
+  -q --tb=short --junitxml="$private/zfr-policy-wide.xml"
+git diff --check
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+uv run --offline --frozen pytest \
+  tests/integration/test_release_picker.py \
+  tests/integration/test_knowledge_release.py::test_snapshot_hash_covers_the_complete_exported_payload \
+  tests/integration/test_knowledge_recovery.py \
+  tests/integration/test_inventory_knowledge.py \
+  tests/integration/test_legacy_context.py \
+  tests/integration/test_worker_versions.py \
+  tests/browser/test_knowledge_recovery_ui.py \
+  tests/browser/test_knowledge_history.py \
+  -q --tb=short --junitxml="$private/zfr-picker-combined.xml"
+```
+
+The isolated run passed 308 tests in 558.414 s, including 182 unit,
+96 integration and 30 Chrome tests. The worktree passed the diff,
+lint and format checks (448 files). All 49 cases passed in 380.242 s,
+including 45 integration and 4 Chrome cases. No skips or errors.
+
+**Next.** Request independent rechecks of the cumulative T16 changes.
+Use a clean build for the Linux rehearsal and a separate recovery of
+earlier, signed evidence.
 
 ### T16-REPLAY · Reader version on a retained order
 
