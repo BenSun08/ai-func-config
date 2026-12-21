@@ -481,9 +481,16 @@ must agree with the relay. Require `elapsed_ms` strictly below
 insufficient. For `during_request`, expect null because the worker
 was killed. The provider may still have charged for that call.
 
+For that case also compare `request_window.submit_to_exit_seconds`
+with `request_window.timeout_seconds`. The first must be strictly
+smaller. This interval includes the initial submission, preflight
+and the check that the worker exited. If the check expires, inspect
+the host load and provider latency. Repeat in a fresh directory
+with the same timeout.
+
 A late reply after cancellation must leave the working revision
-unchanged. Each recovered stage
-retains the input hash and uses a new attempt. Check the expired
+unchanged. Each recovered stage retains the input hash and uses
+a new attempt. Check the expired
 attempt, the new revision count, the unreferenced object and the
 readback of the signed workbook after model shutdown. A live model
 can fail the semantic checks even when transport succeeds.

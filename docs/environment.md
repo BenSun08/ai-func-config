@@ -193,8 +193,8 @@ bash scripts/verify.sh
 uv run --frozen pytest tests -q
 ```
 
-The first command isolates the seven Linux checks. The last two
-are alternative grouped and single-run routes through all tests.
+The first command isolates Linux deployment and recovery. The last
+two are grouped and single-run routes through all tests.
 Each full invocation performs its own two builds, synthetic orders
 and restore. Expect private archives and local image caches to
 consume space. No shared application should use this Docker host.

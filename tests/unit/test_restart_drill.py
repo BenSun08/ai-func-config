@@ -173,10 +173,15 @@ def interruption(monkeypatch, tmp_path):
     state = SimpleNamespace(
         rows=[row],
         sample=sample,
+        prior=dict(sample, attempt_id="cancelled"),
         usage=usage,
         cancelled=cancelled,
         run=run,
         early=False,
+        preflight=0,
+        stop=0,
+        inspect=0,
+        fault=None,
         checkpoint=checkpoint,
         clock=0,
         released=False,
@@ -197,8 +202,6 @@ def interruption(monkeypatch, tmp_path):
     @contextmanager
     def relay(*_):
         events.mkdir()
-        (events / "sent").touch()
-        (events / "reply.json").write_text(json.dumps(usage))
         yield
 
     @contextmanager
@@ -218,13 +221,23 @@ def interruption(monkeypatch, tmp_path):
             if not state.early and not state.released:
                 return ""
             return "\n".join(json.dumps(item) for item in state.rows)
+        if action == "stop":
+            state.clock += state.stop
+            if state.fault:
+                (events / state.fault).touch()
         if action == "inspect":
+            state.clock += state.inspect
             return "137"
         if action == "start":
             state.restarted = True
         assert action in ("stop", "start")
 
     def request(target, path, **kwargs):
+        if path.endswith("/runs"):
+            state.clock += state.preflight
+            (events / "sent").touch()
+            (events / "reply.json").write_text(json.dumps(usage))
+            return run
         if path.endswith("/cancel"):
             assert not (events / "release").exists()
             state.confirmed = True
@@ -253,9 +266,75 @@ def interruption(monkeypatch, tmp_path):
 
     def interrupt(case="cancel"):
         state.checkpoint_case = case == "after_checkpoint"
-        return drill_worker.interrupt(trial, Mock(), order("old"), events, Mock(), case)
+        return drill_worker.interrupt(
+            trial, Mock(), order("old"), events, Mock(), case, cancel_sample=state.prior
+        )
 
     return interrupt, state
+
+
+@pytest.mark.parametrize(
+    ("preflight", "stop", "inspect"),
+    [(29.95, 0.2, 0), (29.75, 0.25, 0), (0.25, 30, 0), (10, 0.75, 19.25)],
+)
+def test_in_flight_proof_includes_preflight_and_kill_confirmation(
+    interruption, preflight, stop, inspect
+):
+    interrupt, state = interruption
+    state.preflight = preflight
+    state.stop = stop
+    state.inspect = inspect
+    with pytest.raises(ReleaseError):
+        interrupt("during_request")
+    assert not state.restarted
+
+
+@pytest.mark.parametrize("fault", ["interrupted", "returned", "release", "diagnostic"])
+def test_in_flight_proof_requires_a_held_reply_and_no_worker_result(interruption, fault):
+    interrupt, state = interruption
+    if fault == "diagnostic":
+        state.early = True
+    else:
+        state.fault = fault
+    with pytest.raises(ReleaseError):
+        interrupt("during_request")
+    assert not state.restarted
+
+
+@pytest.mark.parametrize(
+    "budget",
+    [
+        None,
+        {"model_pin": "wrong"},
+        {"timeout_seconds": 4},
+        {"timeout_seconds": True},
+        {"timeout_seconds": 31},
+        {"attempt_id": "early"},
+    ],
+)
+def test_in_flight_proof_uses_the_profile_of_the_verified_call(interruption, budget):
+    interrupt, state = interruption
+    state.preflight = 4.75
+    state.stop = 0.25
+    if budget is None:
+        state.prior = None
+    else:
+        state.prior.update(budget)
+    with pytest.raises(ReleaseError):
+        interrupt("during_request")
+    assert not state.restarted
+
+
+def test_in_flight_proof_records_upper_bound_without_claiming_a_reply(interruption):
+    interrupt, state = interruption
+    state.preflight = 4
+    state.stop = 0.75
+    state.inspect = 0.25
+    result = interrupt("during_request")
+    assert state.restarted and not state.released
+    assert result["model_sample"] is None and result["unattached"] is None
+    assert result["revisions_added"] == 1
+    assert result["request_window"] == {"submit_to_exit_seconds": 5, "timeout_seconds": 30}
 
 
 @pytest.mark.parametrize("case", ["cancel", "after_checkpoint"])
@@ -609,7 +688,13 @@ def simulated_drill(tmp_path, monkeypatch):
     monkeypatch.setattr(drill_worker, "invoke", Mock(return_value=build))
     monkeypatch.setattr(drill_worker, "service_id", Mock(return_value="worker"))
     monkeypatch.setattr(drill_worker, "relay", relay)
-    monkeypatch.setattr(drill_worker, "interrupt", lambda *args: dict(status=args[-1], seconds=1))
+
+    def interrupt(*args, cancel_sample):
+        case = args[-1]
+        assert cancel_sample == ({"timeout_seconds": 30} if case == "during_request" else None)
+        return dict(status=case, seconds=1, model_sample={"timeout_seconds": 30})
+
+    monkeypatch.setattr(drill_worker, "interrupt", interrupt)
     monkeypatch.setattr(drill_worker, "discard", Mock())
     return run, folder, trace
 

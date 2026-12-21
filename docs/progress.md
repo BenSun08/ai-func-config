@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Recheck W07 and repeat the clean handoff, including recovery with an interrupted clarification. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Recheck W07-R1 and repeat the clean deployment, interrupted clarification and live worker recovery. |
+| M4 | T16-W07-R1 · Timing of worker loss | IN_PROGRESS | 90 focused and 157 adjacent checks passed. Confirm the held request before expiry on Linux. |
 | M4 | T16-W07 · Proof of an actual reply | IN_PROGRESS | 77 focused and 406 adjacent checks passed. Confirm the worker-side evidence with the dedicated local model. |
 | M4 | T16-W06 · Current status on download | VERIFIED_LOCAL | 129 application and 95 operator regression checks. Reclassify the file without changing the approved workbook. |
 | M4 | T16.2-R03c · Repeated corrections | VERIFIED_LOCAL | 163 PostgreSQL, 78 unit and 14 browser cases. Reject superseded targets and resume the current answer. |
@@ -47,6 +48,63 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-W07-R1 · Locate the interruption before timeout
+
+2026-12-21 UTC. The independent [handoff recheck](reviews/findings.md#handoff-rechecks)
+at `397d43a` confirmed W07's delivered-reply branches and found a
+separate risk for the worker killed with a request in flight. In
+a controlled reproduction all eight incorrect cases passed through
+the old driver. Four covered slow preflight, a delayed exit and
+the exact deadline. Three showed a released, returned or broken
+relay. One included a completed worker diagnostic. A ninth test
+exposed the missing upper bound. The first command below failed
+all nine with these expected diagnostics.
+
+Time the interruption from just before submitting the run
+through confirmation of the worker's exit. The preceding call
+supplies a measured profile and its timeout. The profile pin
+covers the client settings. Require a different attempt and
+the same profile. Before restart, confirm the relay did not
+release the reply and the worker has no completed assessment.
+Keep this interval separate from the provider's billing and
+the later recovery time. The change affects the operator drill
+and its receipt. It leaves inference and application state
+unchanged.
+
+The new driver passed all nine plus six profile and deadline
+checks. The focused suite passed 90. The affected suite passed
+157 (147 unit and 10
+integration), including real PostgreSQL. The tests for timing
+and the worker signal use controlled clocks and transports.
+The remaining commands returned 0. Collection for M4-EV-01
+found nine Linux checks. See the [two M4 cross-feature
+checks](reviews/findings.md#m4-evaluation-and-delivery-boundary).
+
+```bash
+uv run --offline --frozen pytest tests/unit/test_restart_drill.py -k in_flight_proof -q --tb=short --junitxml=$work/z8-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_restart_drill.py -k in_flight_proof -q --tb=short --junitxml=$work/z8-green.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_restart_drill.py \
+  tests/unit/test_worker_receipt.py -q --tb=short --junitxml=$work/z8-focus.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_release_host.py \
+  tests/unit/test_release_bundle.py \
+  tests/unit/test_release_lifecycle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_advice_telemetry.py \
+  tests/unit/test_model_contracts.py \
+  tests/integration/test_worker_advice.py \
+  tests/integration/test_worker_shutdown.py -q --tb=short --junitxml=$work/z8-aff.xml || exit $?
+uv run --offline --frozen pytest --collect-only tests/acceptance/test_deployment.py \
+  tests/acceptance/test_restore.py -q
+uv run --offline --frozen ruff format scripts/drill_worker.py tests/unit/test_restart_drill.py
+uv run --offline --frozen ruff check --no-cache scripts/drill_worker.py tests/unit/test_restart_drill.py
+uv run --offline --frozen ruff format --check scripts/drill_worker.py tests/unit/test_restart_drill.py
+git diff --check
+```
+
+Next obtain the targeted independent recheck and repeat the
+clean kit exercise, including the live model and both kinds
+of interruption. The `397d43a` assembly preceded this change.
 
 ### T16-W07 · Distinguish a late reply from a late failure
 

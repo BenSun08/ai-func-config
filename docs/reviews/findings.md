@@ -166,6 +166,77 @@ second requested changes before integration.
   and PostgreSQL tests](../progress.md#t16-w06--verify-the-displayed-approval-again-on-transfer)
   exercised real browser and application behavior separately.
 
+- **T16-W07 · corrected in `397d43a`**. `handoff_integrity`
+  independently compared `f9ddeb0..397d43a`. The previous code
+  had accepted 19 invalid samples in each of the cancellation
+  and unattached checkpoint branches. The new driver refused
+  all 38, accepted five delivered replies in each branch and
+  kept rejection of a proposal distinct from transport failure.
+  The review included seven timing and diagnostic checks, nine
+  missing or mismatched bindings and five relay comparisons.
+  The reviewer found no additional business writes or model
+  text in diagnostics. The operator still needs to confirm
+  delivery on the dedicated model.
+- **T16-W07-R1 · P2 · reproduced**. The same independent reviewer
+  requested changes to `scripts/drill_worker.py:287–319,339–355,366–374`.
+  At `397d43a`, starting the request after 29.95 seconds of preflight,
+  timing out at 30 seconds and killing the worker 0.15 seconds
+  later still passed the simulated request interruption. A kill
+  during checkpoint publication could be misclassified. No
+  change to a published decision or misclassification in a real
+  drill was observed. Bound the full interval through confirmed
+  exit using the verified profile. Exclude early release and
+  completed assessments. Exercise the exact deadline and delayed
+  exit observation. Both W07 checks used fixed Git objects and
+  in-memory simulations. The reviewer did not operate a service.
+
+### M4 evaluation and delivery boundary
+
+`m4_cross_evidence` independently approved `4e22bd6..397d43a`
+for T15 and its T16 interface. The check covered source and report
+identities, the protocol, the two archived application versions,
+default and runtime settings, evaluation isolation, packaging,
+the scenario register and the learning example. The reviewer
+read Git objects and independently decoded the saved reports
+without executing the application, the model or the held-out set.
+The new operator receipts and live installation were outside
+this check.
+
+- Initial validation retained all 72 observations, eight
+  `KeyError` and one `ValueError` and no aggregate score. The
+  corresponding 161 pairs across both rounds kept their
+  choices, candidate pools, search completion and approval
+  eligibility. Recomputed denominators and sums matched the
+  archive. Three strategies achieved 3/9 on validation. The
+  committed decision preceded the 5/6 held-out measurement.
+  The checker confirmed 52 groups and 381 passed phases on the
+  archived matrix. Repeat the mandatory scenarios on main.
+- The v0.1 and handoff versions have different source digests.
+  The operational inventory includes the source prefix and uses
+  a different JSON representation from the evaluation collector.
+  The latter cannot measure the new application retrospectively.
+- **M4-EV-01 · P3 · FIXED_AND_VERIFIED**. The hard-coded count in
+  `docs/environment.md:190–197` omitted two cases. The owner
+  collected six deployment and three recovery nodes, including
+  maintenance exclusion and file loss. Describe the command by
+  purpose. Count its results from each run.
+
+### M4 order and review boundary
+
+`m4_cross_domain` independently approved the T07–T14 paths used
+by the four orders in `4e22bd6..397d43a`. This pass checked
+selection cardinality, branch planning and independent validation,
+model isolation, evidence retention, human replacement, approval
+invalidation and the workbook reader. The reviewer decoded the
+original E01 and M35-r1 cells from Git, including `logic!B4` and
+`logic!B7/C7`. Both earlier TRIAL workbooks had the five expected
+sheets and thirteen configuration rows. The signed example had
+one `INK.2` and verified coverage. The cleared draft had no
+selection and three blockers. Both matched their stored hashes.
+This static check and independent readback used no services or
+test runner. The later WAX.1 demonstration and new operator
+receipts have separate checks.
+
 ## T15.2 · First validation measurement at 630cd00
 
 Independent reviewer `validation_citations` returned

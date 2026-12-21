@@ -2000,7 +2000,20 @@ the new object's attempt binding with the active row locked and use
 its sample. For a worker killed during the request, the sample is
 null. The provider can still finish that request.
 
-The relay must complete its write within 30 seconds of dispatch.
+Only `during_request` has a non-null `request_window`. Record
+`submit_to_exit_seconds` from just before the run POST through
+inspection of exit 137 on the disposable worker. This includes
+ingestion, preflight and process control. It bounds the time the
+client spent on the call. Use the previous verified cancellation
+sample's `timeout_seconds` only with the same model profile and a
+different attempt. The profile covers the client's timeout. Check
+that the interval is positive and strictly below that deadline,
+that the relay is still holding the response and that no ASSESS
+result for the run appears in the stopped worker's log. Otherwise
+the interruption phase is uncertain. Withhold the receipt.
+
+For delivered responses the relay must finish its write within
+30 seconds of dispatch.
 A worker sample must independently match the attempt, profile, both
 positive provider token counts and a received-response verdict.
 Client elapsed time must be positive and strictly below the configured

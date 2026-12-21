@@ -242,7 +242,7 @@ def barrier(engine, api, rid, attempt):
                 p.terminate()
 
 
-def interrupt(trial, t, scenario, events, provider, case):
+def interrupt(trial, t, scenario, events, provider, case, *, cancel_sample=None):
     engine = trial.engine
     route = "/orders/" + scenario["order_id"]
 
@@ -265,9 +265,12 @@ def interrupt(trial, t, scenario, events, provider, case):
     orphan = None
     checkpoint = None
     sample = None
+    request_window = None
     cancelled = case == "cancel"
     print("Exercising", case, file=sys.stderr, flush=True)
     with relay(engine, worker, t.image, events, provider):
+        # Model timing includes tokenizer preflight. Submission precedes even INGEST.
+        submitted = monotonic()
         admitted = post(
             route + "/runs",
             dict(
@@ -299,12 +302,14 @@ def interrupt(trial, t, scenario, events, provider, case):
             "Expected first assessment in flight",
         )
 
+        def held():
+            return not any(
+                (events / name).exists() for name in ("returned", "release", "interrupted")
+            )
+
         def release():
             require(
-                monotonic() - observed < 30
-                and not any(
-                    (events / name).exists() for name in ("returned", "release", "interrupted")
-                ),
+                monotonic() - observed < 30 and held(),
                 "Reply was not held for this active attempt",
             )
             (events / "release").touch(exist_ok=False)
@@ -337,7 +342,25 @@ def interrupt(trial, t, scenario, events, provider, case):
             )
             release()
         elif case == "during_request":
+            # Reuse the verified client's deadline only for the identical model profile.
+            # The relay holds its response even if the provider finishes immediately.
+            limit = cancel_sample.get("timeout_seconds") if cancel_sample else None
+            require(
+                type(limit) in (int, float)
+                and 0 < limit <= 30
+                and cancel_sample.get("model_pin") == admitted["model_pin"]
+                and cancel_sample.get("attempt_id") != active["attempt_id"]
+                and monotonic() - submitted < limit
+                and held(),
+                "Cannot establish the active request deadline",
+            )
             halt()
+            elapsed = monotonic() - submitted
+            require(
+                0 < elapsed < limit and held() and _worker_sample(engine, worker, rid) is None,
+                "Cannot confirm worker exit during the held request",
+            )
+            request_window = dict(submit_to_exit_seconds=elapsed, timeout_seconds=limit)
         else:
             with barrier(engine, api, rid, active) as wait:
                 release()
@@ -415,6 +438,7 @@ def interrupt(trial, t, scenario, events, provider, case):
         recovery_model_error=run["model_error_code"],
         provider=tokens,
         model_sample=sample,
+        request_window=request_window,
         unattached=checkpoint,
         seconds=round(monotonic() - started, 3),
     )
@@ -539,7 +563,15 @@ def drill(folder, wheels, provider, sudo):
         trial.run(target, "up", "--local-model")
         for case in ("cancel", "during_request", "after_checkpoint"):
             result = interrupt(
-                trial, target, report["scenarios"]["E01"], folder / case, provider, case
+                trial,
+                target,
+                report["scenarios"]["E01"],
+                folder / case,
+                provider,
+                case,
+                cancel_sample=results["cancel"]["model_sample"]
+                if case == "during_request"
+                else None,
             )
             results[case] = result
             write_json(folder / (case + ".json"), result)
