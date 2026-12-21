@@ -2,18 +2,28 @@
 
 import re
 from collections import defaultdict
+from dataclasses import dataclass
 from functools import cached_property
 
 from busconfig.domain.contracts import (
     AssessmentPreparation,
     CandidateAssessment,
     CandidateSet,
+    Clarification,
+    EntityLink,
     EvidenceExcerpt,
     EvidencePacket,
     Function,
+    FunctionInstance,
+    Issue,
     KnowledgeSnapshot,
     LinkedOrder,
     OrderEvidenceContext,
+    Requirement,
+    ResolvedFact,
+    SourceAssertion,
+    SourceBlock,
+    SourceDocument,
     ValueState,
     XlsxLocator,
     family_digest,
@@ -385,12 +395,24 @@ def _released_knowledge(knowledge: KnowledgeSnapshot) -> KnowledgeSnapshot:
     return knowledge
 
 
-def _build_order_evidence(
-    index: OrderIndex, function: Function, knowledge: KnowledgeSnapshot
-) -> OrderEvidenceContext:
-    index.require_catalog(knowledge)
+@dataclass(frozen=True)
+class FunctionSources:
+    subjects: frozenset[str]
+    links: tuple[EntityLink, ...]
+    excerpts: tuple[EvidenceExcerpt, ...]
+    facts: tuple[ResolvedFact, ...]
+    requirements: tuple[Requirement, ...]
+    assertions: tuple[SourceAssertion, ...]
+    issues: tuple[Issue, ...]
+    clarifications: tuple[Clarification, ...]
+    source_blocks: tuple[SourceBlock, ...]
+    source_documents: tuple[SourceDocument, ...]
+    instances: tuple[FunctionInstance, ...]
+
+
+def function_sources(index: OrderIndex, function_id: str) -> FunctionSources:
+    """Project recorded order evidence without building a candidate or comparison."""
     order = index.order
-    function_id = function.function_id
     subjects, links, excerpts = index.evidence_for(function_id)
     facts = tuple(f for f in order.facts if f.subject_id in subjects)
     requirement_ids = {e.clause.requirement_id for e in excerpts}
@@ -431,11 +453,34 @@ def _build_order_evidence(
     clarifications = tuple(q for q in order.clarifications if q.issue_id in issue_ids)
     blocks = tuple(index.blocks[ref] for ref in sorted(block_ids))
     documents = tuple(index.documents[ref] for ref in sorted({b.document_id for b in blocks}))
-    questions = {q.question for q in clarifications}
+    return FunctionSources(
+        frozenset(subjects),
+        links,
+        excerpts,
+        facts,
+        requirements,
+        assertions,
+        issues,
+        clarifications,
+        blocks,
+        documents,
+        tuple(i for i in order.instances if i.instance_id in subjects),
+    )
+
+
+def _build_order_evidence(
+    index: OrderIndex, function: Function, knowledge: KnowledgeSnapshot
+) -> OrderEvidenceContext:
+    index.require_catalog(knowledge)
+    order = index.order
+    function_id = function.function_id
+    sources = function_sources(index, function_id)
+    instances = sources.instances
+    issue_ids = {i.issue_id for i in sources.issues}
+    questions = {q.question for q in sources.clarifications}
     for assessment in order.root_demands:
         if assessment.function_id == function_id:
             questions.update(assessment.unresolved_questions)
-    instances = tuple(i for i in order.instances if i.instance_id in subjects)
     for definition in _required_fields(function_id, knowledge):
         for subject in comparison_scopes(instances, function_id):
             fact = index.facts.get((subject, definition.attribute_code))
@@ -451,15 +496,15 @@ def _build_order_evidence(
     family_hash = None
     family = ()
     if function_id in knowledge.function_ids:
-        sources = LibrarySources(knowledge)
+        library = LibrarySources(knowledge)
         family = tuple(c for c in knowledge.config_revisions if c.function_id == function_id)
-        family_hash = family_digest(family, (s for c in family if (s := sources.source(c))))
+        family_hash = family_digest(family, (s for c in family if (s := library.source(c))))
     # Only the current native group declares the Mica endpoint schema. Never
     # infer required fields from the keys present on a candidate or order.
     mica_endpoints = order.context.language_profile == "mica-v1" and any(
         item.clause.template_id == "mica.endpoints.2"
         and item.clause.statement_scope == "CURRENT_ORDER"
-        for item in excerpts
+        for item in sources.excerpts
     )
     conditions = _conditions(family, knowledge, mica_endpoints=mica_endpoints)
     review = order.context.review
@@ -480,20 +525,20 @@ def _build_order_evidence(
         order_content_hash=index.order_hash,
         knowledge_snapshot_id=knowledge.snapshot_id,
         function_id=function_id,
-        facts=facts,
-        requirements=requirements,
+        facts=sources.facts,
+        requirements=sources.requirements,
         instances=instances,
         identity_sources=tuple(
-            sorted({ref for key in subjects for ref in index.identity_sources[key]})
+            sorted({ref for key in sources.subjects for ref in index.identity_sources[key]})
         ),
-        links=links,
+        links=sources.links,
         unresolved_items=tuple(i for i in order.unresolved_items if i in issue_ids),
-        issues=issues,
-        clarifications=clarifications,
-        source_documents=documents,
-        source_blocks=blocks,
-        assertions=assertions,
-        excerpts=excerpts,
+        issues=sources.issues,
+        clarifications=sources.clarifications,
+        source_documents=sources.source_documents,
+        source_blocks=sources.source_blocks,
+        assertions=sources.assertions,
+        excerpts=sources.excerpts,
         unanswered_questions=tuple(sorted(questions)),
     )
     return context.model_copy(update={"projection_hash": context.projection_digest()})

@@ -367,7 +367,11 @@ conflict, 413 denotes excessive size and 422 denotes invalid input.
 
 Send this body to `POST /orders`. Optionally supply a published
 `knowledge_snapshot_id`. A successful creation returns HTTP 201
-and generation zero. `GET /orders?offset=0` returns up to 50 orders
+and generation zero. Retrying an earlier CREATE with its original
+actor, order, key and inputs returns the same generation-zero receipt
+even if the release is now restricted. Changing the actor or inputs
+under that key returns HTTP 409 `IDEMPOTENCY_CONFLICT`. Read the order
+detail for its current state. `GET /orders?offset=0` returns up to 50 orders
 and the next offset if another page exists.
 
 ## Native knowledge and order data
@@ -422,15 +426,31 @@ still returns its original result.
 
 **Using an earlier published snapshot**
 
-An order binds to the contents approved at publication. A new
-association does not recompile the original knowledge files or
-withdraw a prior release. After a software upgrade, check the
-source import and its `/contents` before selecting that snapshot.
-For an installed snapshot, recheck the original bundle with the
-current compiler. If the check fails or the originals are unavailable,
-use a separately verified release for new work. The order creation
-and change forms both display a reminder. This is an operator check.
-The service can still accept the ID of a previously published snapshot.
+An association uses the verified compiled record. After an upgrade,
+inspect the web import and its `/contents` before selecting it.
+For an operator installation, check the original bundle with the
+current compiler. The compiled record alone cannot reveal every issue
+in the original files. Use a separately reviewed release if the
+originals are unavailable or fail the check.
+
+Each entry in `GET /knowledge/releases`, the order detail, decision
+and function views report `knowledge_problem` for the corresponding
+snapshot. A null value alone does not establish that an order has a
+binding. If the installed record passes only the previous v2 checks,
+the value is `KNOWLEDGE_REVIEW_REQUIRED`. The application omits this
+release from pickers. A new association, run, decision edit or
+signature on it is blocked. An otherwise valid request receives HTTP
+409 with that code. A queued job can fail with it or with a version
+mismatch. Retrying a recorded request with the same actor, key and
+inputs still returns its recorded result.
+
+Check `can_approve` before offering a new signature. A historical
+report can retain `approval_eligible=true`. The restriction alone does
+not revoke a valid signature. Existing downloads and reprints remain
+subject to the original report, generation and export scope. See
+[how to recover](#recover-an-order-after-a-knowledge-change).
+
+**Upload workbooks**
 
 `POST /orders/{order_id}/documents` takes multipart form data. Supply
 one `metadata` JSON field plus .xlsx workbooks named by role. The
@@ -480,7 +500,8 @@ earlier working decision. Existing reports and approvals remain
 historical. A real change starts a new review lineage. Repeating a
 recorded request with the original key and body returns the receipt.
 Rebinding the same knowledge or using a new key to upload an equivalent
-inventory returns HTTP 409 `UNCHANGED_INPUT`. A label-only change
+inventory without changing policy or knowledge returns HTTP 409
+`UNCHANGED_INPUT`. A label-only change
 counts as equivalent. Comparison covers the final set of roles,
 document IDs, byte digests, business revisions, parser versions and
 layout profiles, including retained documents. This preserves earlier
@@ -497,8 +518,10 @@ For a retired link policy, an old unsigned draft shows
 `source_problem=WORKBOOK_READER_CHANGED`. A stale signature request
 on an eligible report returns `REPORT_REPLAY_MISMATCH`. An ineligible
 report still returns `APPROVAL_BLOCKED`. Re-uploading all original
-roles for an upgrade is the exception to the equivalent inventory
-rule. Replaying the original upload key still returns the old receipt.
+roles for an upgrade can therefore advance the generation. A
+[replacement release](#recover-an-order-after-a-knowledge-change) can also
+change the generation with identical files. Replaying the original
+upload key still returns the old receipt.
 
 A changed alias registry can make the saved interpretation
 unreproducible even on the same link version. A partial upload or
@@ -590,6 +613,41 @@ Recheck the imported roles, versions and any prior manual corrections
 before running. Prior reviews remain in the history. If the complete
 upload fails too, ask the operator to check the original context.
 Never discard a missing or damaged original to force replay.
+
+### Recover an order after a knowledge change
+
+Check the order detail and original approvals. Choose another reviewed
+release with no `knowledge_problem`. If the existing documents can be
+read again, send the ordinary `POST /orders/{order_id}/context` with
+that release and a reason. Inspect the new mapping before starting a run.
+
+An order without documents cannot take a context-only change. If
+the current association reports `KNOWLEDGE_REVIEW_REQUIRED`, send
+`POST /orders/{order_id}/documents` with **all** desired files and add
+three fields to the ordinary `metadata` object. This also works when
+the old workbook reader and the old knowledge both need replacement.
+
+| Field | Required value for this operation |
+| --- | --- |
+| `replacement_knowledge_snapshot_id` | Full digest of the eligible release from the list |
+| `replace_all` | JSON `true` |
+| `reason` | Explicit nonblank explanation of the change |
+
+Include the expected generation, working parent and file revisions.
+Submit a fresh key. In the browser select **替代知识库** and enter
+**换库原因**. Only the selected files enter the new generation.
+Include unchanged roles that should remain. The one upload records
+the new association and reason. Earlier decisions and approvals stay
+in history. Verify the mapping, review past corrections and run the
+new generation. An exact retry returns the original upload receipt.
+
+Omit the replacement field for ordinary uploads. A replacement with
+no explicit reason or without full replacement returns HTTP 422.
+An unbound order or an eligible current association returns HTTP 409
+`CONTEXT_CHANGE_REQUIRED` for this special request. Use the ordinary
+context route after uploading documents in those cases.
+
+### Bind an unassigned order and run
 
 A user can inspect an import before choosing knowledge. In that case
 `POST /orders/{order_id}/context` with the expected generation and

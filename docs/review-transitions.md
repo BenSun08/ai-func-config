@@ -190,6 +190,15 @@ A model response or a self-asserted reviewer digest cannot supply a missing
 event. The independent validator replays all required checks and inventory
 and must reproduce the complete passing report.
 
+If the decision shows `knowledge_problem=KNOWLEDGE_REVIEW_REQUIRED`,
+the report still describes its original validation. Block fresh edits
+and signatures. An exact retry can return a signature already on file.
+The policy change alone leaves a valid current approval in effect.
+Choosing a replacement and saving the new input generation makes that
+approval historical. Recheck the order and approve a new result.
+[Recover the association](api.md#recover-an-order-after-a-knowledge-change)
+before running again.
+
 The expensive operations occur before the short write transaction. The
 transaction locks the same order as uploads and edits, checks the key,
 rereads the current working revision, input generation and exact payload

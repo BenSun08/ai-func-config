@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import APIRouter, Request
-from pydantic import Field
+from pydantic import Field, model_validator
 from starlette.concurrency import run_in_threadpool
 
 from busconfig.api.boundary import Problem, PublicId, read
@@ -51,6 +51,18 @@ class Upload(Expected):
     replace_all: bool = False
     order_revision: PublicId | None = None
     reason: Nonblank = "Register native documents"
+    # Omit absent values so requests saved before this field keep their exact identity.
+    replacement_knowledge_snapshot_id: Digest | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+
+    @model_validator(mode="after")
+    def explicit_replacement(self):
+        if self.replacement_knowledge_snapshot_id and (
+            not self.replace_all or "reason" not in self.model_fields_set
+        ):
+            raise ValueError("Changing a retired pin requires a full replacement and a reason")
+        return self
 
 
 class Rebind(Expected):
@@ -227,6 +239,7 @@ def _prior(history, request, action, fingerprint):
 
 def _store(runner, order, actor, key, command, parts):
     action = "UPLOAD" if parts else "CONTEXT"
+    replacement = command.replacement_knowledge_snapshot_id if parts else None
     labels = sorted((p.role, p.name, p.byte_hash) for p in parts)
     fingerprint = canonical_hash((actor, order, command, labels))
     base = Mutation(
@@ -247,7 +260,13 @@ def _store(runner, order, actor, key, command, parts):
         tx.check_expected(base, root)
         existing = h.snapshot(order, generation)
         pin = current_source(h.connection, root).pin
-        if not parts:
+        if replacement:
+            # A first upload and a simultaneous workbook upgrade cannot use the
+            # normal rebind route. Never reinterpret a retained role implicitly.
+            if not pin or not h.recorded_knowledge(pin).problem:
+                raise Conflict("CONTEXT_CHANGE_REQUIRED")
+            pin = replacement
+        elif not parts:
             if pin == command.knowledge_snapshot_id:
                 raise Conflict("UNCHANGED_INPUT")
             pin = command.knowledge_snapshot_id
@@ -294,7 +313,11 @@ def _store(runner, order, actor, key, command, parts):
                 for receipt in receipts:
                     if receipt.document.role in updates:
                         history.check_alternate(receipt)
-        if parts and _inventory(existing.documents) == _inventory(documents.values()):
+        if (
+            parts
+            and not replacement
+            and _inventory(existing.documents) == _inventory(documents.values())
+        ):
             # An explicit complete re-import can upgrade the policy for the
             # same bytes. Never erase reviews via relabeling or a partial retry.
             unchanged = existing.context.get("link_policy") == linked.context.link_policy

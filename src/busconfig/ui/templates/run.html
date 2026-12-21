@@ -39,6 +39,8 @@
     <p class="note">
       {% if historical %}当时的运行未完成 · {{ job.error_code }}。请查看当前订单。
       {% elif not editor %}运行未完成 · {{ job.error_code }}。请联系资料编辑员或审核员核对。
+      {% elif job.error_code == 'KNOWLEDGE_REVIEW_REQUIRED' %}
+        关联知识库已停用 · {{ job.error_code }}。请更换已复核的知识版本，再重新运行。
       {% elif job.error_code == 'WORKBOOK_READER_CHANGED' %}
         工作簿读取版本已更新 · {{ job.error_code }}。请重新上传全部订单工作簿后再运行。
         <a href="/app/orders/{{ order.order_id|part }}/sources">核对工作簿</a>

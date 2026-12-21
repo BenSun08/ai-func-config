@@ -5,7 +5,6 @@ from collections import defaultdict
 from fastapi import APIRouter, Request
 
 from busconfig.api.boundary import FunctionSegment, PublicId
-from busconfig.domain.contracts import Function
 from busconfig.domain.diagnostics import public_issue_code
 from busconfig.domain.order_sources import LABEL_FIELDS
 from busconfig.domain.reviews import manual_report_mismatch
@@ -13,7 +12,7 @@ from busconfig.domain.serialization import canonical_hash
 from busconfig.orders.native import review_problem
 from busconfig.persistence.artifacts import load_artifacts
 from busconfig.persistence.records import Conflict, Missing
-from busconfig.retrieval.evidence import build_order_evidence
+from busconfig.retrieval.evidence import OrderIndex, function_sources
 from busconfig.review.clarifications import (
     can_confirm_gap,
     correctable_facts,
@@ -160,6 +159,7 @@ def decision_summary(a, store):
         state = "APPROVED"
     elif (
         not source_problem
+        and not a.knowledge_problem
         and a.report.approval_eligible
         and not a.approval
         and not outdated
@@ -186,6 +186,7 @@ def decision_summary(a, store):
         manual_mismatch=manual_mismatch,
         signed_manual_mismatch=a.signed_manual_mismatch,
         source_problem=source_problem,
+        knowledge_problem=a.knowledge_problem,
         current=a.current,
         can_approve=state == "REVIEW_READY" and not a.approval,
         actor=a.event.request.actor,
@@ -245,11 +246,12 @@ def function_detail(a, function_id):
         raise Missing("UNKNOWN_FUNCTION")
     proof = a.evidence
     packet = proof.preparation.packets.get(function_id)
-    context = (
-        packet.context
-        if packet
-        else build_order_evidence(proof.order, Function(function_id=function_id), a.knowledge)
-    )
+    if packet:
+        context = packet.context
+    else:
+        index = OrderIndex(proof.order)
+        index.require_catalog(a.knowledge)
+        context = function_sources(index, function_id)
     review = proof.order.context.review
     if review:
         review = review.model_copy(
@@ -264,7 +266,7 @@ def function_detail(a, function_id):
     search = packet.candidates.search if packet else None
     search_hash = canonical_hash(search) if search else None
     problem = review_problem(proof.order) if a.current else None
-    editable = a.current and not problem
+    editable = a.current and not problem and not a.knowledge_problem
     can_confirm = bool(
         editable and search_hash and can_confirm_gap(proof, function_id, a.knowledge, search_hash)
     )
@@ -308,7 +310,9 @@ def function_detail(a, function_id):
         requirements=context.requirements,
         facts=context.facts,
         review_problem=problem,
-        fact_corrections_blocked=bool(problem) or fact_corrections_blocked(packet),
+        knowledge_problem=a.knowledge_problem,
+        fact_corrections_blocked=bool(problem or a.knowledge_problem)
+        or fact_corrections_blocked(packet),
         correctable_facts=correctable_facts(proof.order, packet, instances) if editable else {},
         differences=_checks(packet, editable=editable),
         excluded_checks=_excluded_checks(packet, proof.preparation),

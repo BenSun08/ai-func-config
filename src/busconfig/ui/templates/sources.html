@@ -3,10 +3,14 @@
 {% block badge %}{% if receipt %}<span class="status {{ 'PASS' if receipt.complete else 'FAIL' }}">{{ '资料解析完整' if receipt.complete else '资料解析不完整' }}</span>{% endif %}{% endblock %}
 {% block content %}
 {% set existing = order.documents %}
+{% set releases = releases|rejectattr('knowledge_problem')|list %}
+{% set retired = order.knowledge_problem %}
 {% set change_note = '人工更正仅保留在历史记录中，请重新核对事实。' %}
 <div class="columns">
 <div>
-{% if editor %}
+{% if editor and retired and not releases %}
+<p class="note">请先登记可用的知识版本。<a href="/app/knowledge">查看知识库</a></p>
+{% elif editor %}
 <details class="panel" {% if not existing %}open{% endif %}>
   <summary>{{ '更新订单工作簿' if existing else '上传合成资料' }}</summary>
   <p>同时选择本单的 .xlsx 文件。可按文件名识别角色，请在导入前复核。业务版本须与表头一致。</p>
@@ -16,7 +20,15 @@
     <label>订单工作簿<input type="file" required multiple name="workbooks" accept=".xlsx"></label>
     <div id="roles"></div>
     <label>业务版本<input name="business" required maxlength="128" placeholder="例如 Mica-review-tag-R1"></label>
-    {% if existing %}
+    {% if retired %}
+      <p class="note">本次导入将替换全部订单资料并更换知识库。请选齐需要保留的工作簿。</p>
+      <input type="hidden" name="replace" value="true">
+      <label>替代知识库<select aria-label="替代知识库" name="replacement" required>
+        <option value="">请选择已复核的版本</option>
+        {% for item in releases %}<option value="{{ item.snapshot_id }}">{{ item.snapshot_id|short }} · {{ item.created_at|stamp if item.created_at else '已安装' }}</option>{% endfor %}
+      </select></label>
+      {{ reason('换库原因') }}
+    {% elif existing %}
       <label>更新范围<select aria-label="更新范围" name="replace"><option value="false">替换同角色文件，保留其余资料</option>
         <option value="true">以本次上传的文件替换全部资料</option></select></label>
       {{ reason('更新原因') }}
@@ -50,7 +62,7 @@
     <p class="note">资料映射暂不可用。请联系管理员恢复导入回执后刷新页面。</p>
   {% else %}
     <p class="note">这批资料没有网页导入回执。请先核对文件指纹，确认原件已存入本地资料库。
-    {% if editor and order.pending_clarification %}请由提交更正的审核员继续校验。
+    {% if retired %}请先核对关联的知识库。{% elif editor and order.pending_clarification %}请由提交更正的审核员继续校验。
     {% elif editor and order.knowledge_snapshot_id %}请核对已关联的知识版本。原件齐全后可重新运行。
     {% elif editor %}可关联知识库以重新检查，或在资料变更后更新工作簿。
     {% else %}请联系资料编辑员或审核员核对。{% endif %}</p>
@@ -69,7 +81,8 @@
   <p>{{ pending.actor|name }} · {{ pending.reason }}</p>
   {{ raw("查看已保存的内容",pending.inputs) }}
   <p class="note">继续校验会沿用本次更正。更新工作簿或更换知识库会启用新资料，已保存的更正仅保留在历史记录中。</p>
-  {% if reviewer and user.actor==pending.actor %}
+  {% if retired %}<p>旧知识版本不能继续校验。请在更换知识库后重新核对更正记录。</p>
+  {% elif reviewer and user.actor==pending.actor %}
     <form method="post" data-operation="resume" data-resume-key="{{ pending.resume_key }}">
       <button>继续校验已保存的更正</button>
     </form>
@@ -77,7 +90,8 @@
   <hr>
 {% endif %}
 <h2>运行选配</h2>
-<p>从本次订单资料及指定知识库生成新提案。成功后当前批件将移入历史。</p>
+{% if retired %}<p>更换知识库后才能运行。保存新的关联后，当前批件将移入历史。</p>
+{% else %}<p>从本次订单资料及指定知识库生成新提案。成功后当前批件将移入历史。</p>{% endif %}
 {% if order.knowledge_snapshot_id %}<code class="fingerprint">{{ order.knowledge_snapshot_id }}</code>
 {% elif not editor %}<p class="note">尚未关联知识库。请联系资料编辑员或审核员。</p>
 {% elif not existing %}<p class="note">请在导入资料后关联知识库。</p>
@@ -86,11 +100,11 @@
 {% if order.signal_ids %}<p>可用信号　{{ order.signal_ids|join(" · ") }}</p>{% endif %}
 {% if editor %}
   <form method="post" data-operation="start" data-snapshot="{{ order.knowledge_snapshot_id or '' }}">
-    <button {% if pending or not existing or (order.import_id and not receipt) or not order.knowledge_snapshot_id %}disabled{% endif %}>开始运行</button>
+    <button {% if retired or pending or not existing or (order.import_id and not receipt) or not order.knowledge_snapshot_id %}disabled{% endif %}>开始运行</button>
   </form>
   {% set alternatives = releases|rejectattr('snapshot_id','equalto',order.knowledge_snapshot_id)|list %}
   {% if existing and alternatives %}
-  <details class="receipt" {% if not order.knowledge_snapshot_id %}open{% endif %}><summary>更改知识库</summary>
+  <details class="receipt" {% if retired or not order.knowledge_snapshot_id %}open{% endif %}><summary>更改知识库</summary>
     <form method="post" data-operation="rebind">
       {{ pin(alternatives) }}{{ reason('关联原因') }}
       <p>将重新解析资料、更新资料版本并停用当前审批。{{ change_note }}</p><button class="secondary">保存关联</button>

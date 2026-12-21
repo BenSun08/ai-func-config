@@ -291,7 +291,7 @@ def effective_paragraphs(body):
         yield "".join(b.raw_text for b in runs)
 
 
-def _body_fact(body, row, definition):
+def _body_fact(body, row, definition, *, prior_v2=False):
     # A simple two-cell library row binds a scoped field label to one value.
     # Taking only the cited text could corroborate an unrelated equal value.
     label = row["attribute_code"]
@@ -309,7 +309,10 @@ def _body_fact(body, row, definition):
                 cells[table_row][c].append(block)
     matches = []
     for pair in cells.values():
-        labels = tuple(effective_paragraphs(pair.get(0, ())))
+        # The previous v2 compiler matched runs separately. This interpretation
+        # is used only for checking the evidence of an existing installation.
+        cell = pair.get(0, ())
+        labels = tuple(b.raw_text for b in cell) if prior_v2 else tuple(effective_paragraphs(cell))
         if any(field.partition(" [")[0] == label for field in labels):
             matches.append((pair, labels))
     if len(matches) == 1:
@@ -413,7 +416,7 @@ def _check_body_value(block, d, state, value, *, from_workbook=False):
     return value
 
 
-def validate_attribute_sources(report, library):
+def validate_attribute_sources(report, library, *, prior_v2=False):
     """Recheck stored assertions against the complete effective library on replay."""
     definitions = {d.attribute_code: d for d in report.definitions}
     if not definitions or len(definitions) != len(report.definitions) or not report.assertions:
@@ -453,6 +456,7 @@ def validate_attribute_sources(report, library):
                 "source_path": fact.body_block.locator.xml_path,
             },
             definition,
+            prior_v2=prior_v2,
         )
         if block != fact.body_block or fact.evidence_ids != (block.block_id,):
             raise ValueError("Attribute evidence differs from the effective library block")

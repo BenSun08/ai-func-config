@@ -249,6 +249,9 @@ class History:
             raise Conflict("IDENTITY_CONFLICT")
         return True
 
+    def recorded_knowledge(self, snapshot_id):
+        return catalog.read_recorded(self.connection, snapshot_id)
+
     def knowledge(self, snapshot_id):
         return catalog.read_snapshot(self.connection, snapshot_id)
 

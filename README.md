@@ -37,6 +37,9 @@ The [worker guide](docs/api.md) covers the durable queue, restart
 demonstration, model fallback and shared artifact directory.
 The [interactive demo](docs/review-demo.md) walks through local sign-in,
 native import, evidence comparison, replacement, approval and export in a browser.
+
+For a release that needs review after an upgrade, follow the
+[order recovery steps](docs/api.md#recover-an-order-after-a-knowledge-change).
 Compare a [draft](tests/fixtures/exports/draft.xlsx) and the
 [earlier approval](tests/fixtures/exports/approved.xlsx) using the
 [workbook guide](docs/export-columns.md).

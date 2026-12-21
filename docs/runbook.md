@@ -420,6 +420,15 @@ backup with its matching image, verify the signed contents and
 review any intervening work before directing the reviewer to the
 replacement. Never apply a guessed reverse migration.
 
+If an order reports `KNOWLEDGE_REVIEW_REQUIRED`, verify the original
+receipt, decision, approval and workbook in the restored copy. The
+installation may contain releases that passed earlier checks. A
+successful restore preserves these records without allowing new work
+on them. A damaged record or a missing required object still stops
+verification. Keep both installations separate and investigate a
+mismatch before admitting users. Use [a reviewed replacement](api.md#recover-an-order-after-a-knowledge-change)
+for further work and check the new generation separately.
+
 The recovery point is the recorded capture boundary. Later
 commits can be lost when switching to that backup. No automatic
 incremental archive or point-in-time recovery is provided. Schedule

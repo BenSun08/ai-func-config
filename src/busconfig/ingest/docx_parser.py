@@ -714,6 +714,15 @@ def validate_effective_docx_blocks(
     library: ParseResult, profile: DocxLayoutProfile | None = None
 ) -> None:
     """Require a complete library's block metadata to agree with its physical locations."""
+    _check_blocks(library, profile, prior_v2=False)
+
+
+def verify_recorded_v2_blocks(library: ParseResult, profile: DocxLayoutProfile) -> None:
+    """Compare a stored report with the old active spelling and the full native outline."""
+    _check_blocks(library, profile, prior_v2=True)
+
+
+def _check_blocks(library, profile, *, prior_v2):
     paths = library.completeness.supported_regions
     if len(paths) != len(library.source_blocks) or len(set(paths)) != len(paths):
         raise ValueError("Missing or repeated DOCX block locations")
@@ -764,7 +773,7 @@ def validate_effective_docx_blocks(
         ):
             raise ValueError("DOCX paragraph or table evidence differs from its native locator")
     order.close()
-    validate_heading_tree(library, profile)
+    validate_heading_tree(library, profile, prior_v2=prior_v2)
     by_id = {b.block_id: b for b in library.source_blocks}
     for unit in library.configurations:
         if not _has_body(by_id[key] for key in unit.body_block_ids):

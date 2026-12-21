@@ -69,6 +69,7 @@ def order_view(repo, order_id):
             "label": source.label,
             "signal_ids": snapshot.context.get("signal_ids", ()),
             "knowledge_snapshot_id": source.pin,
+            "knowledge_problem": h.recorded_knowledge(source.pin).problem if source.pin else None,
             "snapshot_id": snapshot.snapshot_id,
             "import_id": f"IN-{source.receipt_generation}"
             if source.receipt_generation is not None

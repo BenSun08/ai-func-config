@@ -54,6 +54,13 @@ def _save_library(bundle, manifest, doc):
     save(bundle / "knowledge-inputs.json", manifest)
 
 
+def _recorded_problem(path):
+    snapshot = snapshots.CompiledKnowledgeSnapshot.model_validate_json(path.read_bytes())
+    return snapshots.SnapshotCompilation(
+        draft_snapshot=snapshot, issues=snapshot.contents.issues
+    ).recorded_problem()
+
+
 def _repin(path, data):
     data.pop("snapshot_id")
     data["snapshot_id"] = canonical_hash(data)
@@ -134,6 +141,7 @@ def test_final_field_uses_only_current_runs_in_one_paragraph(bundle, tmp_path, m
     snap = snapshots.load_published_snapshot(path, expected_snapshot_id=read(path)["snapshot_id"])
     unit = next(c for c in snap.config_revisions if c.config_revision_id == "GLINT.1")
     assert expected in unit.behavior
+    assert _recorded_problem(path) is None
     assert unit.attributes["configuration/resets_on_clear"].value is False
     runs = [b for b in snap.contents.library.source_blocks if b.formatting.get("paragraph_path")]
     assert runs
@@ -157,6 +165,7 @@ def test_disk_replay_detects_duplicate_final_field_in_revision_runs(bundle, tmp_
     pin = _repin(path, data)
     with pytest.raises(ValueError, match="Expected one exact scoped library field"):
         snapshots.load_published_snapshot(path, expected_snapshot_id=pin)
+    assert _recorded_problem(path) == "KNOWLEDGE_REVIEW_REQUIRED"
 
 
 @pytest.mark.parametrize("change", ["missing", "elsewhere"])
@@ -177,6 +186,8 @@ def test_disk_replay_checks_final_field_paragraph_against_locator(bundle, tmp_pa
     pin = _repin(path, data)
     with pytest.raises(ValueError, match="paragraph"):
         snapshots.load_published_snapshot(path, expected_snapshot_id=pin)
+    with pytest.raises(ValueError, match="paragraph"):
+        _recorded_problem(path)
 
 
 def _declare_wake_step(native_bundle, tmp_path, kind, role):
@@ -253,6 +264,7 @@ def test_compatible_engineering_claim_reaches_retrieval_and_rechecks_on_reload(
     pin = _repin(path, data)
     with pytest.raises(ValueError, match="awake_step"):
         snapshots.load_published_snapshot(path, expected_snapshot_id=pin)
+    assert _recorded_problem(path) == "KNOWLEDGE_REVIEW_REQUIRED"
 
 
 def test_render_then_compile_and_replay_in_fresh_directory(tmp_path):
@@ -423,6 +435,8 @@ def test_matching_hash_and_pin_still_require_consistent_projections(tmp_path, de
     )
     with pytest.raises(ValueError):
         snapshots.load_published_snapshot(path, expected_snapshot_id=pin)
+    with pytest.raises(ValueError):
+        _recorded_problem(path)
 
 
 def test_reader_and_writer_share_inclusive_snapshot_budget(bundle, tmp_path, monkeypatch):

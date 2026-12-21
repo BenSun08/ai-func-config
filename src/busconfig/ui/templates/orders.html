@@ -2,6 +2,7 @@
 {% from 'macros.html' import pin %}
 {% block content %}
 {% if editor %}
+  {% set releases = releases|rejectattr('knowledge_problem')|list %}
   <details class="panel create">
     <summary>新建订单</summary>
     <form method="post" data-operation="create" class="fields">

@@ -29,7 +29,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
 | M4 | T16 operations after M3 and T15 gate | CHANGES_REQUESTED | Installed and exercised `2bed79d`. Resolve the [cumulative review](reviews/findings.md#t16-cumulative-review) of `196a4f5`, then repeat the clean handoff and gates. |
 | M4 | T16-FW-01/02 and SHIP-OBS1/2 after 196a4f5 | IN_REVIEW | 121 worktree checks passed. Verify the probe deadline, fallback reason, build receipt and directory ownership in the next clean rehearsal. |
-| M4 | T16-FR01/02 after 196a4f5 | CHANGES_REQUESTED | Separate readback from knowledge eligibility. Recheck historical signatures, export, recovery and exact command replay. |
+| M4 | T16-FR01/02 after 196a4f5 | IN_REVIEW | [Existing evidence and new uploads](#t16-fr01-and-t16-fr02--knowledge-history-and-first-upload) verified in PostgreSQL and Chrome. Recheck independently and restore to an empty installation. |
 | M4 | T16-LH-S01 · Interrupted clarification across restoration | VERIFIED_LOCAL | Five-order exercise. Replayed the same answer twice, added exactly one review and retained the pending event on the original. |
 | M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | VERIFIED_LOCAL | Independent approval on cf3f934. 12 focused and 403 related checks. The three unsafe signature cases now fail preflight. |
 | M4 | M4-T15-DEV · Development controls after 25416e1 | VERIFIED_LOCAL | Approved 1fc907c. Actual v26 capture and readback of all 14 development orders. Retain the pinned v25 archive. |
@@ -68,6 +68,132 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-FR01 and T16-FR02 · Knowledge history and first upload
+
+The 2026-12-21 repair follows the operator changes in `13d55c2`.
+Keep the [original claim](reviews/findings.md#t16-cumulative-review)
+separate from proof of [current eligibility](contracts.md#installed-knowledge-across-upgrades).
+These tests use only the marked PostgreSQL database, temporary
+directories, loopback services and synthetic data. `private` names the
+local evidence directory. In each pytest command I used a separate
+JUnit path, `--tb=short` and `-q`.
+
+**Reproduce and repair.** I copied the previous runtime at
+`4e22bd61a4488543c4f92c3f76c3c9590748bf70` from local Git. All 151
+source files matched the recorded blobs. I used the previous program
+in a subprocess to compile, install and sign, then switched programs
+while keeping each isolated schema and object directory. A separate
+test fixture reproduces the earlier active spelling rule. Both routes
+produced exactly the same release.
+
+- Snapshot ID `sha256:d5475eb84f71f47de85d0569a8a52bd3cd08aefaf9b2d57efd91e3845334668b`
+- Canonical record `sha256:aa95879d70d08af0abc3c8314225b61a91595de18b82f69ff95cfe5b8c0f5ae7`
+
+The first five private probes failed on two prior releases. One
+contained two active declarations distinguished by whitespace.
+The other had a repeated effective Word label across insertion runs.
+The normal, distinct and deleted-label controls passed. Clarified
+that an earlier valid approval stays current until actually
+superseded. All five probes then passed. The expanded ten-case run
+also exercised web publication, a connected draft and signature,
+a queued run and an empty order. I fixed two harness errors before
+the run, a local variable shadow and an import unavailable in the
+earlier runtime. All ten cases passed in 413.175 s. The old queued
+job failed with `VERSION_MISMATCH` and published no revision.
+
+```bash
+uv run --offline --frozen pytest verify_old.py -s -q --tb=short --junitxml="$private/zfr-live-green.xml"
+uv run --offline --frozen pytest verify_legacy.py -s -q --tb=short --junitxml="$private/zfr-live-final3.xml"
+```
+
+Those two scripts are private cross-version probes. Use the following
+repository modules to repeat the permanent regressions. The first
+four inventory tests failed before repair. The initial replacement
+fixture reused an immutable ID and correctly hit `IDENTITY_CONFLICT`.
+A separate reviewed attribute source and release membership allowed
+all three recovery cases to reach the intended failures. I corrected
+a duplicated source type name after the first implementation attempt.
+The seven cases then passed together. Two more failures exposed a new
+abstract revision on a restricted release and a check inside the order
+lock. The repaired tests use real PostgreSQL `FOR UPDATE NOWAIT`.
+Both passed with five other tests deselected.
+
+Two Chrome cases first failed on a stale approval form and a release
+picker. I also corrected the replacement picker's accessible name.
+Both passed in 32.802 s. Inspected the 390 × 844 capture with the
+selected files, full replacement warning, reviewed release, reason
+and submit button. A separate check of the headings, locations,
+release projections, corruption and composition paths passed 159
+cases. Recomputing a supplied digest could not authorize a damaged
+projection.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_inventory_knowledge.py tests/integration/test_knowledge_recovery.py -q --tb=short --junitxml="$private/zfr-archive-green2.xml"
+uv run --offline --frozen pytest tests/integration/test_inventory_knowledge.py -k 'retired_installation or job_admission' -q --tb=short --junitxml="$private/zfr-protection-green.xml"
+uv run --offline --frozen pytest tests/browser/test_knowledge_recovery_ui.py -q --tb=short --junitxml="$private/zfr-browser-green2.xml"
+uv run --offline --frozen pytest tests/integration/test_knowledge_release.py tests/integration/test_knowledge_headings.py tests/integration/test_knowledge_locators.py tests/integration/test_inventory_knowledge.py::test_history_rechecks_exact_bytes_pin_and_previous_active_spelling tests/unit/test_composition.py -q --tb=short --junitxml="$private/zfr-v2-projections.xml"
+```
+
+**Worktree and affected suites.** I checked each of the 33 source
+and test files against the tested copy. On the repair worktree
+`ruff check --no-cache .`, `git diff --check` and the repository
+format scope passed, including 447 code files. The five modules
+below passed 99 distinct checks in 366.221 s, with 34 unit, 63
+integration and two browser cases. Inspected the new mobile capture.
+
+```bash
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+uv run --offline --frozen pytest tests/integration/test_inventory_knowledge.py tests/integration/test_knowledge_recovery.py tests/browser/test_knowledge_recovery_ui.py tests/integration/test_knowledge_release.py tests/unit/test_composition.py -q --tb=short --junitxml="$private/zfr-repair-pg.xml"
+```
+
+The broader run used those same file contents in the private copy.
+I set `BUSCONFIG_MODEL_MODE=disabled` and a separate
+`BUSCONFIG_UI_EVIDENCE_DIR` per run.
+
+```bash
+uv run --offline --frozen pytest \
+  tests/unit/test_release_monitor_codes.py \
+  tests/unit/test_restart_drill.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/unit/test_composition.py \
+  tests/unit/test_retrieval.py \
+  tests/integration/test_inventory_knowledge.py \
+  tests/integration/test_knowledge_recovery.py \
+  tests/integration/test_release_inventory.py \
+  tests/integration/test_inventory_commands.py \
+  tests/integration/test_inventory_history.py \
+  tests/integration/test_inventory_lineage.py \
+  tests/integration/test_repository.py \
+  tests/integration/test_concurrency.py \
+  tests/integration/test_http_api.py \
+  tests/integration/test_workflow_api.py \
+  tests/integration/test_workflow_evidence.py \
+  tests/integration/test_workflow_consistency.py \
+  tests/integration/test_worker_versions.py \
+  tests/integration/test_export_versions.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_review_approval.py \
+  tests/integration/test_review_service.py \
+  tests/integration/test_review_preconditions.py \
+  tests/integration/test_review_http.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_release_monitor.py \
+  tests/browser/test_knowledge_recovery_ui.py \
+  tests/browser/test_workbook_policy_ui.py \
+  tests/browser/test_receipt_recovery.py \
+  -q --tb=short --junitxml="$private/zfr-affected.xml"
+```
+
+All 677 tests passed in 2451.687 s by JUnit time. The 385 unit,
+278 PostgreSQL integration and 14 browser cases had no skips or errors.
+
+**Next.** Recheck current custom order associations after a full
+upload, then request independent re-review on the committed changes.
+Repeat the clean build, handoff and a separate recovery from empty
+storage before closing the review.
 
 ### T16 cumulative review and operator checks
 

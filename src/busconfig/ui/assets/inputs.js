@@ -76,6 +76,7 @@ function documents(fields) {
   parts.append("metadata", JSON.stringify({
     ...base, revisions, order_revision: business, replace_all: fields.get("replace") === "true",
     ...(Object.keys(layouts).length ? {layout_profiles: layouts} : {}),
+    ...(fields.get("replacement") ? {replacement_knowledge_snapshot_id: fields.get("replacement")} : {}),
     reason: fields.get("reason") || "登记原始工作簿",
   }));
   return parts;

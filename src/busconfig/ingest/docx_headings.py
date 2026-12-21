@@ -29,13 +29,22 @@ def catalog_function_ids(profile: DocxLayoutProfile) -> tuple[str, ...]:
 
 def configuration_conflicts(entries: list[tuple[CatalogConfiguration, str]]):
     """Report every conflicting occurrence before filtering by release membership."""
+    return _conflicts(entries, prior_v2=False)
+
+
+def _conflicts(entries, *, prior_v2):
+    def declares_active(entry):
+        if prior_v2:
+            return (entry.lifecycle or "").casefold() == "active"
+        return entry.declares_active
+
     revisions = Counter(entry.config_revision_id for entry, _ in entries)
     versions = Counter((entry.configuration_id, entry.revision) for entry, _ in entries)
     owners = defaultdict(set)
     active = Counter()
     for entry, owner in entries:
         owners[entry.configuration_id].add(owner)
-        if entry.declares_active:
+        if declares_active(entry):
             active[entry.configuration_id] += 1
 
     for index, (entry, _) in enumerate(entries):
@@ -48,7 +57,7 @@ def configuration_conflicts(entries: list[tuple[CatalogConfiguration, str]]):
             )
         elif len(owners[entry.configuration_id]) > 1:
             yield index, f"Configuration {entry.configuration_id} has conflicting function owners."
-        elif entry.declares_active and active[entry.configuration_id] > 1:
+        elif declares_active(entry) and active[entry.configuration_id] > 1:
             yield index, f"Multiple active revisions of configuration {entry.configuration_id}."
 
 
@@ -134,7 +143,9 @@ def _counts(nodes, allowed, function_level):
     return prefix
 
 
-def validate_heading_tree(library: ParseResult, profile: DocxLayoutProfile | None):
+def validate_heading_tree(
+    library: ParseResult, profile: DocxLayoutProfile | None, *, prior_v2=False
+):
     """Require one consistent assignment of native levels across the whole outline."""
     if profile and (profile.profile_id, profile.role, profile.effective_content_policy) != (
         library.document.layout_profile,
@@ -144,7 +155,7 @@ def validate_heading_tree(library: ParseResult, profile: DocxLayoutProfile | Non
         raise ValueError("DOCX layout differs from the source receipt")
     if profile is not None:
         catalog_function_ids(profile)
-    conflicts = configuration_conflicts([(u, u.function_id) for u in library.configurations])
+    conflicts = _conflicts([(u, u.function_id) for u in library.configurations], prior_v2=prior_v2)
     if first := next(conflicts, None):
         raise ValueError(f"Invalid DOCX configuration. {first[1]}")
     functions = {u.function_heading_id for u in library.configurations}

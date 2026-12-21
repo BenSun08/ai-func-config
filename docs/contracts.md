@@ -1164,7 +1164,10 @@ content digests. Ownership never follows from an ID prefix.
   historical approved pointer in one query. `snapshot(order_id, generation)`
   returns the original input. `install(release)` accepts a validated
   compiled snapshot, pins all configuration owners and memberships and
-  returns its ID. `knowledge(snapshot_id)` reconstructs and verifies it.
+  returns its ID. `knowledge(snapshot_id)` reconstructs the release and
+  verifies current eligibility. A binding at creation, an advance and
+  new decision publication all require this check, including for an
+  order without native documents.
 - `advance(command, snapshot) -> OrderSnapshot` installs the next input
   generation under the root lock and records its change event. Previous
   revisions stay readable. Generation mismatch prevents current approval
@@ -1192,6 +1195,13 @@ content digests. Ownership never follows from an ID prefix.
   returns the recorded result even after later changes. A changed request
   returns a conflict. Generated IDs, server timestamps and computed
   results do not change the user command.
+
+For an exact CREATE retry the repository returns generation zero,
+even when that release can no longer be used. Run admission checks
+for a prior result and verifies immutable knowledge before it takes
+the order lock. Under the lock it rechecks the command identity,
+generation and expected parent. Replaying an existing run returns its
+identity. It does not restart the worker.
 
 No file parsing, inference, planning or independent validation runs
 inside the root lock. Recheck version pins and authorization for every
@@ -1660,6 +1670,29 @@ without owning the transaction. The web publisher uses it to commit
 the reviewer receipt with the release. `repo.install` still owns its
 own transaction for an operator installation. See [request shapes](api.md).
 
+An upload may supply `replacement_knowledge_snapshot_id` only to
+replace a recorded release marked `KNOWLEDGE_REVIEW_REQUIRED`.
+Require explicit `replace_all=true`, a nonblank reason and a complete
+new set of roles. The editor chooses the set. Omitted roles do not
+carry over. Recheck the selected release, rebuild the ledger and
+commit the UPLOAD with one new generation. Include the replacement
+in the command fingerprint. An absent or null option leaves earlier
+fingerprints unchanged. See [the recovery steps](api.md#recover-an-order-after-a-knowledge-change).
+
+### Installed knowledge across upgrades
+
+`catalog.read_recorded` accepts only a stored body at its original
+ID. Verify typed parsing, canonical bytes and the content digest.
+`SnapshotCompilation.recorded_problem()` returns null for an
+eligible snapshot. If current checks fail, require the complete
+earlier v2 interpretation of active spelling, DOCX labels and
+engineering fields together. Retain the common checks on structure,
+source pins, effective blocks, native locations, declared owners,
+values, rules, projections and membership. Only a verified earlier
+record receives `KNOWLEDGE_REVIEW_REQUIRED`. A mismatch under both
+policies prevents readback and inventory. The recovery path never
+installs a file, publishes a draft or changes a release.
+
 ### Decision projections and outputs
 
 `load_artifacts(repo, revision_id, report_hash=None)` reads one order,
@@ -1668,6 +1701,13 @@ requested or latest report, approval and effective approval together.
 It verifies the decision and evidence binding. Historical approval,
 currency and report eligibility are different predicates. A subsequent
 write always checks the current order state in its own transaction.
+
+For recorded decisions use the exact verified installation.
+`replay_composition` checks the original selection, template and
+recorded verifier version. New validation uses `verify_composition`
+with current publication checks. For a function without a packet,
+display its linked requirements and facts directly. Do not synthesize
+a search result or a new candidate list.
 
 `ExportRequest` identifies one decision's generation, payload, report,
 label and scope. The route supplies the decision ID and the server
@@ -1700,6 +1740,13 @@ and remains the expected parent for processing newer inputs. The
 latter is null until the working revision matches the current input
 generation. Neither identifies an approval. `current_approval`
 requires the separate, matching approval and latest report.
+
+An order detail, each release in the release list, a decision and a
+function detail carry `knowledge_problem` for their own association.
+Null means there is no recorded restriction, including when an order
+is unbound. A historical decision can therefore have a different
+value from its current order. `approval_eligible` belongs to a report.
+`can_approve` also requires an eligible release.
 A document generation can predate the web mapping receipt. Project a
 non-null `import_id` only for an event with a recorded mapping reference.
 A missing object keeps its reference and does not erase the inventory or
@@ -2297,6 +2344,11 @@ storage comparisons on this PostgreSQL version. They confer no
 domain authority. Compare both last value and initial-call state
 for each sequence. Sequences require an idle database even when
 tables are locked.
+
+Inventory uses the [installed knowledge check](#installed-knowledge-across-upgrades)
+for every release, including unused releases. It still checks native
+web release objects, decision proofs, approvals and export bytes.
+Installation history grants no permission to skip a missing object.
 
 The volume must contain only `objects/`. Each name is the raw
 SHA-256 of one regular single-link file up to the existing object

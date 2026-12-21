@@ -1,5 +1,7 @@
 """Install a verified knowledge release and its exact set of owners."""
 
+from dataclasses import dataclass
+
 from busconfig.domain.serialization import canonical_json
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
 from busconfig.persistence.records import Conflict
@@ -56,5 +58,24 @@ def read_bytes(connection, identity):
     )["body"]
 
 
+@dataclass(frozen=True)
+class RecordedKnowledge:
+    snapshot: CompiledKnowledgeSnapshot
+    problem: str | None
+
+
+def read_recorded(connection, identity) -> RecordedKnowledge:
+    """Read only the exact, append-only installation. Never admit a file or draft here."""
+    raw = read_bytes(connection, identity)
+    release = CompiledKnowledgeSnapshot.model_validate_json(raw)
+    if release.snapshot_id != identity or canonical_json(release) != raw:
+        raise Conflict("KNOWLEDGE_CONTENT_CONFLICT")
+    compilation = SnapshotCompilation(draft_snapshot=release, issues=release.contents.issues)
+    return RecordedKnowledge(release, compilation.recorded_problem())
+
+
 def read_snapshot(connection, identity):
-    return checked(CompiledKnowledgeSnapshot.model_validate_json(read_bytes(connection, identity)))
+    record = read_recorded(connection, identity)
+    if record.problem:
+        raise Conflict(record.problem)
+    return record.snapshot

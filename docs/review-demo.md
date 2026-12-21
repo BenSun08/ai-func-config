@@ -149,6 +149,15 @@ See [database setup](database.md) for stopping the local database.
   source no longer passes. Check the warning and import corrected
   files separately. When **发布受阻** identifies a reused version,
   keep the existing record and issue a new version for changed content.
+- If you see **此知识版本仅供追溯**, open **核对知识库**. Check the
+  existing approval and its workbook first. With reusable documents,
+  choose **更改知识库** and save the reviewed association. For the
+  first import or when the old files need replacement, select all
+  required workbooks, **替代知识库** and **换库原因** together. Include
+  unchanged files you need. Inspect the new mapping and review prior
+  corrections before running. If the list is empty, arrange a new
+  reviewed release first.
+
 - **已登记的原件** lists recorded source identities when an earlier
   order lacks a web receipt or its mapping cannot be read. Check document
   fingerprints. Restore damaged receipts from backup. A native order

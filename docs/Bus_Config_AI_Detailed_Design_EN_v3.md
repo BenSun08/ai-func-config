@@ -1148,6 +1148,16 @@ signature requires a fresh current-state and source check. Native
 documents remain identifiable when a web mapping was never created or
 its stored preview needs repair.
 
+Publication eligibility can change after installation. Preserve the
+exact verified knowledge used by a decision, including a draft with
+no preparation packet. A stricter publication check cannot revoke a
+signature by itself. Disallow new use of a release that fails that check.
+An editor must select an eligible reviewed replacement before new
+work. The editor can register it with a complete first upload or a
+full workbook replacement. Record the reason and advance
+the input generation once. Existing signatures and files then belong
+to the earlier generation. See [upgrade recovery](api.md#recover-an-order-after-a-knowledge-change).
+
 An accepted material answer can outlive a browser tab. The order read
 identifies pending evidence. Resume it without accepting replacement
 values. The [recovery contract](api.md#decision-and-review-routes) also

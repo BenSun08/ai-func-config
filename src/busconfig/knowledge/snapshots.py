@@ -33,7 +33,11 @@ from busconfig.domain.invariants import (
 )
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.docx_headings import catalog_function_ids
-from busconfig.ingest.docx_parser import parse_docx, validate_effective_docx_blocks
+from busconfig.ingest.docx_parser import (
+    parse_docx,
+    validate_effective_docx_blocks,
+    verify_recorded_v2_blocks,
+)
 from busconfig.knowledge.compiler import (
     AttributeImportReport,
     AuthoringReviewRequired,
@@ -135,6 +139,25 @@ class SnapshotCompilation(KnowledgeCompilation):
         return self
 
     def validated_snapshot(self) -> CompiledKnowledgeSnapshot:
+        self._verify(prior_v2=False)
+        return self.draft_snapshot
+
+    def recorded_problem(self) -> str | None:
+        """Verify an installed record without granting authority to publish or use it.
+
+        Both builds wrote knowledge-v2. A record rejected today must pass a
+        *single* earlier interpretation across all three changed checks. The
+        immutable profile, native positions, owners, reviewed values, source
+        identifiers and derived membership are checked in both cases.
+        """
+        try:
+            self.validated_snapshot()
+        except ValueError:
+            self._verify(prior_v2=True)
+            return "KNOWLEDGE_REVIEW_REQUIRED"
+        return None
+
+    def _verify(self, *, prior_v2: bool) -> None:
         if any(issue.severity == "BLOCKING" for issue in self.issues):
             raise ValueError("KNOWLEDGE_PUBLICATION_BLOCKED")
         snapshot = self.draft_snapshot
@@ -169,19 +192,19 @@ class SnapshotCompilation(KnowledgeCompilation):
         ):
             raise ValueError("KNOWLEDGE_SOURCE_MISMATCH")
         functions = catalog_function_ids(contents.profile)
-        eligible = _eligible_units(inputs, contents.profile, library)
+        eligible = _eligible_units(inputs, contents.profile, library, prior_v2=prior_v2)
         configs = enrich_catalog(
             inputs.engineering,
             library,
             _catalog(library, attributes, eligible),
-            attributes_report=attributes,
+            attributes_report=None if prior_v2 else attributes,
         )
         _validate_sources(inputs, library, attributes, rules)
         if any(
             b.block_id != source_block_id(inputs.library, b.locator) for b in library.source_blocks
         ):
             raise ValueError("KNOWLEDGE_SOURCE_MISMATCH")
-        validate_attribute_sources(attributes, library)
+        validate_attribute_sources(attributes, library, prior_v2=prior_v2)
         for rule in rules.rules:
             validate_authoring_locator(rule.locator, "Rules", len(RULE_COLUMNS))
         if known_rule_conflicts(rules):
@@ -193,7 +216,6 @@ class SnapshotCompilation(KnowledgeCompilation):
             for key, value in expected.items()
         ):
             raise ValueError("KNOWLEDGE_MEMBERSHIP_MISMATCH")
-        return snapshot
 
 
 def snapshot_bytes(snapshot: CompiledKnowledgeSnapshot) -> bytes:
@@ -226,8 +248,11 @@ def _issue(code, target, message, evidence=()):
     )
 
 
-def _eligible_units(inputs, profile, library):
-    validate_effective_docx_blocks(library, profile)
+def _eligible_units(inputs, profile, library, *, prior_v2=False):
+    if prior_v2:
+        verify_recorded_v2_blocks(library, profile)
+    else:
+        validate_effective_docx_blocks(library, profile)
     membership = inputs.release_membership
     if membership is None:
         raise ValueError(

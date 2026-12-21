@@ -7,6 +7,7 @@ from busconfig.domain.order_sources import LINK_POLICY
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest import xlsx_parser
 from busconfig.orders import native
+from busconfig.persistence import catalog
 from busconfig.persistence import transactions as tx
 from busconfig.persistence.records import Conflict, Mutation
 from busconfig.retrieval import candidates
@@ -91,30 +92,41 @@ def status(connection, run_id):
     return RunStatus(**data, attempts=attempts)
 
 
+def _prior_run(connection, request, server_budgets):
+    prior = connection.execute(
+        """SELECT id,request,request_hash FROM workflow_run
+           WHERE order_id=%s AND idempotency_key=%s""",
+        (request.order_id, request.key),
+    ).fetchone()
+    if prior:
+        if server_budgets:
+            # HTTP callers never supplied these fields. Preserve the first admission.
+            original = StartRun.model_validate_json(prior["request"])
+            request = request.model_copy(
+                update={
+                    "preparation_limit": original.preparation_limit,
+                    "budget": original.budget,
+                }
+            )
+        if prior["request_hash"] != canonical_hash(request):
+            raise Conflict("IDEMPOTENCY_CONFLICT")
+        return status(connection, prior["id"])
+    return None
+
+
 def enqueue(db, request, capacity, model_pin, *, server_budgets=False):
     request = StartRun.model_validate(request)
     run_id = "RUN-" + uuid4().hex
     command = mutation(run_id, request)
     with tx.transaction(db) as connection:
+        # Inspect the immutable release before locking the order. A retry
+        # returns its durable job even after the release has retired.
+        if prior := _prior_run(connection, request, server_budgets):
+            return prior
+        catalog.read_snapshot(connection, request.knowledge_snapshot_id)
         order = tx.state(connection, request.order_id, lock=True)
-        prior = connection.execute(
-            """SELECT id,request,request_hash FROM workflow_run
-               WHERE order_id=%s AND idempotency_key=%s""",
-            (request.order_id, request.key),
-        ).fetchone()
-        if prior:
-            if server_budgets:
-                # HTTP callers never supplied these fields. Preserve the first admission.
-                original = StartRun.model_validate_json(prior["request"])
-                request = request.model_copy(
-                    update={
-                        "preparation_limit": original.preparation_limit,
-                        "budget": original.budget,
-                    }
-                )
-            if prior["request_hash"] != canonical_hash(request):
-                raise Conflict("IDEMPOTENCY_CONFLICT")
-            return status(connection, prior["id"])
+        if prior := _prior_run(connection, request, server_budgets):
+            return prior
         tx.check_expected(command, order)
         snapshot = tx.snapshot(connection, request.order_id, request.expected_generation)
         if not snapshot.documents or "linked_order_v1" not in snapshot.context:

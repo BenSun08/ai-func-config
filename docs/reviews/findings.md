@@ -34,6 +34,21 @@ reviewer used real domain projections and substitute database rows.
 The operator and reviewer checks of archived receipts do not
 establish a new live installation.
 
+### T16 knowledge repair under re-review
+
+T16-FR01 now distinguishes a verified earlier installation from
+authority to make a new decision. Inventory, decision pages, functions
+without packets, connected traces and signed or draft workbooks can
+read the exact original. A mismatched digest, native reference,
+projection, membership or workbook still prevents verification.
+New publication, associations, edits, signatures and runs require
+an eligible release. T16-FR02 now checks prior commands first and
+permits [explicit replacement](../api.md#recover-an-order-after-a-knowledge-change)
+with the first or complete upload. Retained roles cannot be silently
+reinterpreted. The [repair evidence](../progress.md#t16-fr01-and-t16-fr02--knowledge-history-and-first-upload)
+includes failures, permanent regressions and probes using the prior
+program. Independent verification and empty recovery remain open.
+
 ## M4 source and knowledge checks
 
 Two fresh read-only reviewers checked the early features across their

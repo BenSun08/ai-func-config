@@ -76,7 +76,9 @@ def _revision(history, event, source, parent):
     proof = None
     if row:
         proof = history.evidence(rid)
-        proof.check(source, revision, history.knowledge(payload.knowledge_snapshot_id))
+        proof.check(
+            source, revision, history.recorded_knowledge(payload.knowledge_snapshot_id).snapshot
+        )
         check_revision(event.request, source, parent, proof)
     else:
         require(not source.documents and "linked_order_v1" not in source.context)

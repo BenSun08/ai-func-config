@@ -97,7 +97,7 @@ def knowledge(history, objects):
              ORDER BY k.id"""
     ):
         identity = row["id"]
-        release = history.knowledge(identity)
+        release = history.recorded_knowledge(identity).snapshot
         require(identity == release.snapshot_id and canonical_hash(release) == row["snapshot_hash"])
         inputs = release.contents.inputs
         if row["import_id"] is not None:

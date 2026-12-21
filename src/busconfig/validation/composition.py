@@ -649,25 +649,27 @@ def verify_composition(
     order: LinkedOrder,
     knowledge: KnowledgeSnapshot,
 ) -> CompositionCheck:
+    if isinstance(knowledge, CompiledKnowledgeSnapshot):
+        SnapshotCompilation(
+            draft_snapshot=knowledge, issues=knowledge.contents.issues
+        ).validated_snapshot()
     return _trace_v1(template, selections, order, knowledge, VERSION)
 
 
 def replay_composition(template, selections, order, knowledge, *, version: str) -> CompositionCheck:
     """Historical proof only. Normal validation always runs the active implementation."""
-    if version == VERSION:
-        return verify_composition(template, selections, order, knowledge)
-    if version == _TRACE_V1:
-        return _trace_v1(template, selections, order, knowledge, _TRACE_V1)
-    raise ValueError("Unknown composition verifier")
+    if version not in {VERSION, _TRACE_V1}:
+        raise ValueError("Unknown composition verifier")
+    if isinstance(knowledge, CompiledKnowledgeSnapshot):
+        SnapshotCompilation(
+            draft_snapshot=knowledge, issues=knowledge.contents.issues
+        ).recorded_problem()
+    return _trace_v1(template, selections, order, knowledge, version)
 
 
 def _trace_v1(template, selections, order, knowledge, version):
     if not isinstance(selections, Mapping) or any(type(v) is not str for v in selections.values()):
         raise ValueError("One scalar selection required per function")
-    if isinstance(knowledge, CompiledKnowledgeSnapshot):
-        SnapshotCompilation(
-            draft_snapshot=knowledge, issues=knowledge.contents.issues
-        ).validated_snapshot()
     revisions = {c.config_revision_id: c for c in knowledge.config_revisions}
     selected = {}
     for owner, ref in selections.items():

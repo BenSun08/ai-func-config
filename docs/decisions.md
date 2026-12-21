@@ -1,5 +1,25 @@
 # Implementation decisions
 
+## T16-FR01/02 · Retain installed knowledge and require a new association for use
+
+Two compilers emitted knowledge v2. The earlier one compared active
+spelling without trimming spaces, read each DOCX label run separately
+and did not compare every engineering claim with the attribute index.
+Applying the latest rules to every read blocked backup of unrelated
+orders. Trusting an ID alone would hide a broken receipt. Recompiling
+in place could silently change a signed decision.
+
+Check the exact installed record against one complete interpretation.
+Require today's rules for publication, new associations, validation
+and signatures. Keep history, existing approval currency, export scope
+and exact command retries independent of that policy change.
+An empty order cannot take a release-only change without source files.
+Allow an editor to provide an eligible replacement, reason and all
+workbooks in one upload. Use the same operation when the original
+workbook policy has also changed. Advance once and preserve the old
+generation. See [contracts](contracts.md#installed-knowledge-across-upgrades)
+and the [review findings](reviews/findings.md#t16-cumulative-review).
+
 ## T06-LINK-07 · Development receipts
 
 Two different private builds, `1b9f3a4` and `b05c754`, called

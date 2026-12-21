@@ -34,8 +34,6 @@ class NewOrder(DomainModel):
 def create_order(request: Request):
     command = read(request, NewOrder)
     repo = request.app.state.runner.repo
-    if command.knowledge_snapshot_id:
-        repo.knowledge(command.knowledge_snapshot_id)
     context = command.context.model_dump(mode="json")
     context["knowledge_snapshot_id"] = command.knowledge_snapshot_id
     initial = OrderSnapshot(

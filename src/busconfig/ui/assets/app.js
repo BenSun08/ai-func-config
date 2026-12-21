@@ -37,6 +37,7 @@ const explanations = {
   REPLACEMENT_REQUIRED: "业务版本变更时，请一并更新全部资料。",
   UNSUPPORTED_ORDER_CONTEXT: "无法按原有规则和审核记录还原本次资料。若部分更新无法还原资料，请一并上传全部订单工作簿，选择“以本次上传的文件替换全部资料”，再核对并运行。如仍失败，请联系管理员核对历史版本。",
   UNCHANGED_INPUT: "资料和关联知识库未变化，已保留当前审核记录。",
+  KNOWLEDGE_REVIEW_REQUIRED: "此知识版本仅供追溯。请核对订单资料并关联已复核的版本，再重新运行。",
   KNOWLEDGE_CONTENT_CONFLICT: "此版本未通过当前校验。请返回版本列表，核对原始文件并重新导入。已保留发布依据。",
   IDENTITY_CONFLICT: "标识与既有内容冲突，请核对标识和版本。",
   KNOWLEDGE_PUBLICATION_BLOCKED: "此版本不能发布。请返回版本列表，检查问题后重新导入。",
@@ -85,7 +86,8 @@ function reviewFailure(form, error) {
     mark.textContent = duplicate ? "同内容已发布" : "发布受阻";
   } else {
     const approved = error.code === "ALREADY_APPROVED";
-    const policy = ["WORKBOOK_POLICY_CHANGED", "WORKBOOK_READER_CHANGED"].includes(error.code);
+    const retired = error.code === "KNOWLEDGE_REVIEW_REQUIRED";
+    const policy = retired || ["WORKBOOK_POLICY_CHANGED", "WORKBOOK_READER_CHANGED"].includes(error.code);
     if (!(approved || policy || storage || error.stale || error.code === "REPORT_REPLAY_MISMATCH")) return;
     const verdict = $("#report-verdict");
     if (verdict) verdict.textContent = "原报告通过。已排除的功能无需选择。";
@@ -95,7 +97,7 @@ function reviewFailure(form, error) {
       $("#latest").hidden = false;
       if (policy) {
         $("#latest").href = "/app" + root + "/sources";
-        $("#latest").textContent = "核对工作簿";
+        $("#latest").textContent = retired ? "核对知识库" : "核对工作簿";
       }
     }
   }

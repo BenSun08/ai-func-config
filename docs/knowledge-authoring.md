@@ -350,6 +350,15 @@ Keep the original pinned input files for source replay. The CLI's `--publish`
 writes local files only. For an authenticated reviewer and a durable release
 receipt, use the [knowledge import and release API](api.md#native-knowledge-and-order-data).
 
+An earlier v2 release may remain visible in the database even when
+the current compiler rejects it. Review active declarations across
+the entire library, labels split across Word runs and engineering
+values against the shared definitions. Verify the originals and
+issue new identities for changed sources and revisions. Do not edit
+the installed body, remove old receipts or copy the old ID into a
+new draft. Follow [order recovery](api.md#recover-an-order-after-a-knowledge-change)
+once an eligible alternative is available.
+
 The compiler catches a catalog-wide prohibition that overlaps a demand with the
 same typed equality condition during any interval without a potential reviewed
 exception. A numeric operand of 1 and 1.0 has the same meaning on a NUMBER path.

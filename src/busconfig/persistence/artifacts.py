@@ -25,6 +25,7 @@ class DecisionArtifacts:
     current_approval: Approval | None
     latest_report_hash: str
     signed_manual_mismatch: bool
+    knowledge_problem: str | None = None
 
     @property
     def current(self):
@@ -76,7 +77,8 @@ def load_artifacts(repo, revision_id, report_hash=None):
             )
         )
         evidence = h.evidence(revision_id)
-        knowledge = h.knowledge(decision.payload.knowledge_snapshot_id)
+        record = h.recorded_knowledge(decision.payload.knowledge_snapshot_id)
+        knowledge = record.snapshot
         source = h.snapshot(order, decision.payload.input_generation)
         # A later report and the signed report can disagree on the same revision.
         signed_mismatch = False
@@ -102,4 +104,5 @@ def load_artifacts(repo, revision_id, report_hash=None):
         current,
         latest.report_hash,
         signed_mismatch,
+        record.problem,
     )

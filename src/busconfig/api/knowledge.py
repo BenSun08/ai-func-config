@@ -253,4 +253,6 @@ def releases_view(db):
         items = c.execute("""SELECT k.id AS snapshot_id,r.reviewer,r.import_id,r.created_at,
             r.reason FROM knowledge_snapshot k LEFT JOIN knowledge_release r ON r.snapshot_id=k.id
             ORDER BY r.created_at DESC NULLS LAST,k.id LIMIT 50""").fetchall()
+        for item in items:
+            item["knowledge_problem"] = catalog.read_recorded(c, item["snapshot_id"]).problem
     return {"releases": items}

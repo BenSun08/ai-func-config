@@ -21,9 +21,10 @@
   {% else %}<p class="empty">尚无导入记录</p>{% endfor %}
 </section>
 <section class="panel">
-  <h2>可用版本</h2>
+  <h2>已登记版本</h2>
   {% for item in releases %}
     <details class="receipt"><summary>{{ item.snapshot_id }}</summary>
+      {% if item.knowledge_problem %}<p class="note">仅供追溯。请复核原件并登记新版本。</p>{% endif %}
       <p>{{ item.reason or '管理员安装' }} · {{ item.reviewer|name if item.reviewer else '本地' }}</p>
       {% if item.import_id %}<a href="/app/knowledge/{{ item.import_id|part }}">核对原始导入</a>{% endif %}
     </details>

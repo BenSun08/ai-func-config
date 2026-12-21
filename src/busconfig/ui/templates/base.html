@@ -71,6 +71,14 @@
       {% block badge %}{% endblock %}
     </div>
     {% if not editor or (d and not reviewer) %}<p class="note"><b>只读模式</b>　当前身份无权更改{{ '审核结论' if d else '资料' }}。</p>{% endif %}
+    {% if (d and d.knowledge_problem) or (not d and order and order.knowledge_problem) %}
+      <p class="note"><b>此知识版本仅供追溯</b>　原发布未通过当前知识检查。原报告、签批与导出记录保留，不能用它运行、修改决策或新增审批。
+        {% if editor and (not d or d.current) %}
+          {% if nav == 'sources' %}请关联已复核的版本。首次导入或原工作簿无法复用时，请同时提交全部工作簿和替代知识库。
+          {% else %}<a href="/app/orders/{{ order.order_id|part }}/sources">核对知识库</a>{% endif %}
+        {% elif not editor %}请联系资料编辑员或审核员核对。{% endif %}
+      </p>
+    {% endif %}
     {% if d and not d.current %}
       <p class="note"><b>历史版本</b>　此处保留原始证据与选择，变更请前往 <a href="/app/orders/{{ order.order_id|part }}">当前订单</a>。</p>
     {% elif d and d.source_problem in ('WORKBOOK_READER_CHANGED', 'UNSUPPORTED_ORDER_CONTEXT') %}

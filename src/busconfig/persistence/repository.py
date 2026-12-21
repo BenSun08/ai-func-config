@@ -83,6 +83,12 @@ class PostgresRepository:
             inputs={"snapshot_hash": canonical_hash(item)},
         )
         with tx.transaction(self.db) as connection:
+            # Match prior commands before validating today's eligibility. The
+            # unique insert below serializes two simultaneous first creations.
+            if (pin := item.context.get("knowledge_snapshot_id")) is not None:
+                if tx.prior(connection, command):
+                    return tx.snapshot(connection, item.order_id, 0)
+                catalog.read_snapshot(connection, pin)
             created = connection.execute(
                 "INSERT INTO order_root(id) VALUES(%s) ON CONFLICT(id) DO NOTHING",
                 (item.order_id,),
@@ -125,6 +131,9 @@ class PostgresRepository:
             or item.input_generation != command.expected_generation + 1
         ):
             raise Conflict("INVALID_GENERATION")
+        pin = command.inputs.get("knowledge_snapshot_id")
+        if pin is not None and not self.prior(command):
+            self.knowledge(pin)
         with tx.locked(self.db, command) as (connection, earlier):
             if earlier:
                 original = tx.snapshot(connection, command.order_id, earlier.generation)
@@ -164,13 +173,15 @@ class PostgresRepository:
             ):
                 raise Conflict("STALE_REVISION")
         encoded = None
-        if evidence is not None:
-            # Snapshots are immutable. Do all expensive rehydration before taking the root.
-            proof = RevisionEvidence.model_validate(evidence)
-            source = self.snapshot(command.order_id, data.input_generation)
+        # Abstract storage examples also need an eligible release. The locked
+        # transaction below checks for an intervening writer again.
+        if not self.prior(command):
             knowledge = self.knowledge(data.knowledge_snapshot_id)
-            proof.check(source, revision, knowledge)
-            encoded = (canonical_json(proof), canonical_hash(proof))
+            if evidence is not None:
+                proof = RevisionEvidence.model_validate(evidence)
+                source = self.snapshot(command.order_id, data.input_generation)
+                proof.check(source, revision, knowledge)
+                encoded = (canonical_json(proof), canonical_hash(proof))
         with tx.locked(self.db, command) as (connection, earlier):
             if earlier:
                 prior = tx.revision(connection, earlier.revision_id)

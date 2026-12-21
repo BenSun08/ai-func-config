@@ -9,7 +9,7 @@
   <div class="section-title"><h2>功能清单</h2><span>已选 {{ d.selections|length }} 项 / 共 {{ inventory|length }} 项</span></div>
   {% if d.manual_mismatch %}<p class="note">最新报告未能核对全部人工结论，不能用于审批或导出。请核对原始依据，重新生成决策。</p>
   {% elif blockers %}<p class="note">仍有 {{ blockers|length }} 项问题阻止审批，请先检查下方标记的功能或补充资料。</p>
-  {% elif d.approval_eligible %}<p class="ok" id="report-verdict">{{ '原报告' if d.validation_outdated or d.source_problem else '全单校验' }}通过。已排除的功能无需选择。</p>{% endif %}
+  {% elif d.approval_eligible %}<p class="ok" id="report-verdict">{{ '原报告' if d.validation_outdated or d.source_problem or d.knowledge_problem else '全单校验' }}通过。已排除的功能无需选择。</p>{% endif %}
   {% for a in inventory %}
     <a class="function-link" aria-label="审核 {{ a.function_id }}" href="/app/decisions/{{ d.decision_revision_id|part }}/functions/{{ a.function_id|segment|part }}">
       <div><strong>{{ a.function_id|name }}</strong><div class="line"><code>{{ a.function_id }}</code><small>{{ a.demand_state|name }}</small></div></div>
@@ -75,7 +75,7 @@
         <p><a href="/app/orders/{{ d.order_id|part }}/sources">核对工作簿</a></p>
       {% elif d.source_problem in ('ARTIFACT_MISMATCH', 'STORAGE_UNAVAILABLE') %}
         <p class="note">暂时无法验证原件。请联系管理员恢复原件后刷新页面。<br><code>{{ d.source_problem }}</code></p>
-      {% elif not d.can_approve and not d.source_problem %}<p>请先解决全部阻断项，再审批此版本。</p>{% endif %}
+      {% elif not d.can_approve and not d.source_problem and not d.knowledge_problem %}<p>请先解决全部阻断项，再审批此版本。</p>{% endif %}
       {% if d.can_approve and reviewer %}{{ reason("审批理由","说明已核对的范围和依据") }}{% endif %}
       <button {% if not reviewer or not d.can_approve %}disabled{% endif %}>批准此版本</button>
     </form>

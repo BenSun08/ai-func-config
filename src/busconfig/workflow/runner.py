@@ -31,6 +31,7 @@ _ERRORS = frozenset(
         "INVALID_REFERENCE",
         "IDENTITY_CONFLICT",
         "KNOWLEDGE_CONTENT_CONFLICT",
+        "KNOWLEDGE_REVIEW_REQUIRED",
         "REPORT_HASH_MISMATCH",
     }
 )
