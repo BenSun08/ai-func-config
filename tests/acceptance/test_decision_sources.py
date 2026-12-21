@@ -9,8 +9,7 @@ from evals.runners.comparison import measure
 from evals.runners.decision_sources import read_sources, verify_sources
 from evals.runners.freeze import materialize
 from evals.runners.references import encode, read_json, scoring_references
-from evals.runners.study import software
-from tests.acceptance.development_pins import development_inputs
+from evals.runners.study import inputs, software
 
 
 def test_current_capture_and_frozen_package_versions_are_not_interchangeable(development):
@@ -32,7 +31,7 @@ def development(tmp_path_factory):
     work = tmp_path_factory.mktemp("decision-sources")
     folder = work / "native"
     materialize("development", folder)
-    cases = development_inputs(folder, work, software("b" * 40))
+    cases = inputs("development", folder, work, software("b" * 40))
     refs = scoring_references("development")
     records = {}
     for name in ("M38-r1", "M42-r2"):

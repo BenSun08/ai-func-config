@@ -93,9 +93,9 @@ the version change and rechecks. The independent disposition is pending.
 ### M4 native recheck at 25416e1
 
 `native_release_review` independently compared the committed
-T03 paths with `dc176fd` via Git objects. All eight original
-two-function controls changed from allowing to refusing the
-unsafe signature. Seventeen boundaries, thirteen order eligibility
+T03 paths with `dc176fd` via Git objects. Across eight two-function
+cases, three unsafe approvals lost eligibility. The five other
+outcomes held. Seventeen boundaries, thirteen order eligibility
 checks and the value and formula probes supported the original fix.
 The reviewer requested two changes. No HTTP or database work was
 claimed by the reviewer.
@@ -112,7 +112,41 @@ claimed by the reviewer.
   paths. Include the stored receipt and unresolved formula output.
 
 The owner reproduced both. The corrected paths passed focused and
-related checks. Independent recheck pending.
+related checks.
+
+### M4-T03-R1, R1a and R1b · APPROVED · FIXED_AND_VERIFIED
+
+`native_release_review` repeated the independent read-only check at
+`cf3f934da474b2bf2f9ace08f3a3569f3fbd2605` against `dc176fd`
+and `25416e1`. All three false historical or planned approvals
+were refused, while the current signed exclusion still passed.
+Six follow-up caption cases retained A5:B8 and excluded DIAL-B
+from current facts. Five kinds of value in each parser retained
+visibility, one diagnostic per hidden row and the correct cache
+evidence. The reviewer used in-memory synthetic probes and
+read source code only. The reviewer did not run pytest, HTTP,
+PostgreSQL, a signature transaction or an evaluation.
+
+The implementation owner separately ran the 403-case regression,
+including service checks for first approval, correction and
+prior signature replay in `tests/integration/test_link_groups.py`.
+
+**M4-T03-DOC1 · P3 · FIXED_AND_VERIFIED.** The earlier entry
+at `cf3f934` lines 95–100 counted all eight controls as changed.
+Corrected it against the reviewer's comparison. Three lost
+eligibility. Five kept their original eligibility, including
+one historical positive now blocked earlier at structural review.
+
+### M4-T15-DEV · Owner regression
+
+At `25416e1` the development execution path in
+`evals/runners/study.py:105–142,438–464` still required the old
+package policy while the capture reported v26. This corrupted the
+measurement of an exhausted search, despite the reduced fixture
+tests passing. P2. Bind the correct expectation in the runner
+and check the old controls independently on archive readback.
+The implementation removed the temporary fixture override.
+Independent review pending.
 
 ## T16 preflight
 

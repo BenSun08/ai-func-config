@@ -11,9 +11,8 @@ from evals.runners.freeze import materialize
 from evals.runners.observations import inspect_audit
 from evals.runners.records import key
 from evals.runners.references import encode, read_json, scoring_references
-from evals.runners.study import software
+from evals.runners.study import inputs, software
 from synthetic.renderers.review import append_order
-from tests.acceptance.development_pins import development_inputs
 from tests.acceptance.test_capture_origin import _seal_controls, _seal_order
 from tests.acceptance.test_decision_inventory import _reseal
 
@@ -25,7 +24,7 @@ def development(tmp_path_factory):
     work = tmp_path_factory.mktemp("native-clauses")
     folder = work / "native"
     materialize("development", folder)
-    pins = development_inputs(folder, work, software("b" * 40))
+    pins = inputs("development", folder, work, software("b" * 40))
     refs = scoring_references("development")
     path = folder / "manifest.json"
     inventory = read_json(path.read_bytes())

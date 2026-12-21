@@ -609,13 +609,12 @@ def test_ready_evidence_requires_an_opaque_identifier(token):
 @pytest.fixture(scope="module")
 def controlled(tmp_path_factory):
     from evals.runners.freeze import materialize
-    from evals.runners.study import collect_case, software
-    from tests.acceptance.development_pins import development_inputs
+    from evals.runners.study import collect_case, inputs, software
 
     work = tmp_path_factory.mktemp("paired")
     folder = work / "native"
     materialize("development", folder)
-    setup = development_inputs(folder, work, software("a" * 40))
+    setup = inputs("development", folder, work, software("a" * 40))
     return {name: (setup[name], collect_case(folder, setup[name])) for name in ("M36-r1", "M32-r1")}
 
 

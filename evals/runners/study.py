@@ -47,7 +47,7 @@ LIBRARY = {
         "snapshot": "sha256:542d488d411825c2a3c7d8d9fa1a083c1979dbd86ae66bf9f7084b150b1fa7d3",
     },
 }
-COMPONENTS = {
+V01_COMPONENTS = {
     "behavior": "finite-behavior-v1",
     "candidate": "typed-engineering-v1",
     "catalog_date": "2026-01-01",
@@ -63,6 +63,9 @@ COMPONENTS = {
     "scoring": "typed-exact-v2",
     "validator": "whole-order-v1",
 }
+# Pin current acquisition independently of observations. The v0.1 archive
+# retains the exact controls registered before the scope-band correction.
+COMPONENTS = {**V01_COMPONENTS, "package": "xlsx-package-v26"}
 BUDGET = {"max_nodes": 10000, "timeout_seconds": 30.0}
 K = {"shelf-dial": 1, "paired-beacons": 2}
 HERE = Path(__file__).resolve().parent
@@ -102,7 +105,7 @@ def _library(folder, work, paired):
     return result
 
 
-def inputs(split, folder, work, revision):
+def inputs(split, folder, work, revision, *, archived=False):
     pins = frozen(split)
     refs = scoring_references(split)
     library = _library(folder, work, split != "test")
@@ -139,7 +142,7 @@ def inputs(split, folder, work, revision):
             freeze=SNAPSHOT,
             gold=pins["gold"],
             reference=digest(encode(refs[name])),
-            components=COMPONENTS,
+            components=V01_COMPONENTS if archived else COMPONENTS,
             k=K.get(family, 20),
             weights=WEIGHTS,
             budget=BUDGET,
@@ -448,7 +451,7 @@ def verify(output, split, *, revision=None, expected_digest=None):
     """Read back actual results. No matcher, planner or model rerun."""
     raw = _artifact(output / "manifest.json")
     ledger = read_json(raw)
-    if expected_digest:
+    if expected_digest is not None:
         require(digest(raw) == expected_digest, "Changed archived receipt")
     require(revision or expected_digest, "Supply the executing build or archival pin")
     check_files(output, ledger["files"])
@@ -461,7 +464,10 @@ def verify(output, split, *, revision=None, expected_digest=None):
         work = Path(tmp)
         folder = work / "native"
         materialize(split, folder)
-        cases = inputs(split, folder, work, revision)
+        if expected_digest is not None:
+            cases = inputs(split, folder, work, revision, archived=True)
+        else:
+            cases = inputs(split, folder, work, revision)
         expected = _header(split, revision, cases, policy)
     expected.update(files=ledger["files"], gate=True)
     equal(expected, ledger, "Release manifest disagreement")

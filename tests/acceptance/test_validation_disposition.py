@@ -6,8 +6,7 @@ from evals.runners import acquire
 from evals.runners.comparison import measure
 from evals.runners.freeze import materialize
 from evals.runners.references import scoring_references
-from evals.runners.study import software
-from tests.acceptance.development_pins import development_inputs
+from evals.runners.study import inputs, software
 from tests.acceptance.test_native_clauses import _inject
 
 
@@ -16,7 +15,7 @@ def refusal(tmp_path_factory):
     work = tmp_path_factory.mktemp("validation-decision")
     folder = work / "native"
     materialize("development", folder)
-    pins = development_inputs(folder, work, software("c" * 40))["E01"]
+    pins = inputs("development", folder, work, software("c" * 40))["E01"]
     ref = scoring_references("development")["E01"]
     baseline = acquire.capture(folder, "E01", "row", limit=pins["k"], audit=False)
     grade = measure(pins, baseline, "row", ref)
@@ -93,7 +92,7 @@ def test_unfilled_assembly_keeps_only_original_request_refs(tmp_path):
 
     folder = tmp_path / "native"
     materialize("development", folder)
-    case = development_inputs(folder, tmp_path, software("c" * 40))["M40-r1"]
+    case = inputs("development", folder, tmp_path, software("c" * 40))["M40-r1"]
     sample = study._execute_arm(folder, case, "attributes", {}, acquire.capture)
     source = sample["source"]
     assert not source["plan"]["selections"]
@@ -110,7 +109,7 @@ def test_independent_verification_timeout_survives_coverage_control(tmp_path, mo
 
     folder = tmp_path / "native"
     materialize("development", folder)
-    pins = development_inputs(folder, tmp_path, software("c" * 40))["complete"]
+    pins = inputs("development", folder, tmp_path, software("c" * 40))["complete"]
     ref = scoring_references("development")["complete"]
     baseline = acquire.capture(folder, "complete", "function", limit=pins["k"])
     assert measure(pins, baseline, "audit", ref)["correct"]
@@ -168,7 +167,7 @@ def test_planner_timeout_counts_as_a_failed_order(tmp_path, monkeypatch, within,
 
     folder = tmp_path / "native"
     materialize("development", folder)
-    pins = development_inputs(folder, tmp_path, software("c" * 40))["complete"]
+    pins = inputs("development", folder, tmp_path, software("c" * 40))["complete"]
     ref = scoring_references("development")["complete"]
     # Expire before the first visit, around expansion or after the last leaf.
     _inject(
@@ -226,7 +225,7 @@ def order_before_false_blocker(tmp_path_factory):
     materialize("development", folder)
     name = "M41-r1"
     build = software("d" * 40)
-    pin = development_inputs(folder, work, build)[name]
+    pin = inputs("development", folder, work, build)[name]
     refs = {name: scoring_references("development")[name]}
     records = {}
     for phase in study._phases("development", "function"):

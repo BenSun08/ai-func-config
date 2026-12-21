@@ -2384,6 +2384,9 @@ record without establishing the validity of what was measured. See
 Each observation carries an exact `components` map. Its `package`,
 `link_policy`, `source_actions` and `domain_evidence` identify the
 available checks. The report version names only the applicable ones.
+For Mica development captures require the current package vector.
+Pin v0.1 readback to its historical controls by verifying the stored
+manifest digest first. Fail on interchange in either direction.
 Verify the link field against the original context, including repeated
 outputs and resets, extended source fields, scope and negative claims.
 For a versioned report, hash the candidate, behavior and composition

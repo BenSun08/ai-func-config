@@ -11,8 +11,9 @@ no evidence of a second table. Notes beside the caption and
 unverified formula output cannot cancel the warning.
 
 Advance the workbook policy to v26. The scalar reader, document ID
-rules and existing signatures stay intact. Current development
-tests pin the new policy independently. The registered M4 study
+rules and existing signatures stay intact. New development acquisitions
+and their readbacks pin v26 in the runner. Archive verification uses
+the v25 controls only after a manifest digest check. The registered M4 study
 still uses its original code, component vector and measurements.
 See the [study boundary](evaluation-protocol.md).
 

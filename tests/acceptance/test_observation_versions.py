@@ -8,7 +8,6 @@ from evals.runners import observations
 from evals.runners.acquire import capture
 from evals.runners.freeze import materialize
 from evals.runners.study import COMPONENTS, protocol, registration
-from tests.acceptance.development_pins import DEVELOPMENT_COMPONENTS
 
 
 def test_acquisition_hashes_the_native_input_and_anchor_modules():
@@ -26,15 +25,29 @@ def test_acquisition_hashes_the_native_input_and_anchor_modules():
         assert harness.get(name) == sha256((root / name).read_bytes()).hexdigest()
 
 
+def test_current_verification_refuses_an_archived_component_vector():
+    from evals.runners import study
+    from evals.runners.references import read_json
+
+    output = study.REPORTS / "development"
+    ledger = read_json((output / "manifest.json").read_bytes())
+    # Even supplying the exact historical software description cannot
+    # make the archived measurements current. Replay needs the archive pin.
+    with pytest.raises(ValueError, match="Release manifest disagreement"):
+        study.verify(output, "development", revision=ledger["software"])
+    with pytest.raises(ValueError, match="Changed archived receipt"):
+        study.verify(output, "development", expected_digest="0" * 64)
+
+
 def test_versions_in_a_real_observation_are_registered(tmp_path):
     source = tmp_path / "inputs"
     materialize("development", source)
     result = capture(source, "complete", "function", limit=20)
-    assert result["components"] == DEVELOPMENT_COMPONENTS
-    assert result["components"]["package"] == "xlsx-package-v26"
-    assert COMPONENTS == registration()["components"] == protocol()["components"]
-    assert COMPONENTS["package"] == "xlsx-package-v25"
-    assert {k for k in COMPONENTS if result["components"][k] != COMPONENTS[k]} == {"package"}
+    sealed = registration()["components"]
+    assert result["components"] == COMPONENTS == protocol()["components"]
+    assert COMPONENTS["package"] == "xlsx-package-v26"
+    assert sealed["package"] == "xlsx-package-v25"
+    assert sealed == {**COMPONENTS, "package": "xlsx-package-v25"}
     for key, value in {
         "link_policy": "order-link-v9",
         "source_actions": "source-actions-v2",

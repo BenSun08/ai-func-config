@@ -28,8 +28,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
 | M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Recheck the six source findings, then repeat the clean deployment, interrupted clarification and live worker recovery. |
-| M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | IN_REVIEW | Check adjacent sections from the earliest caption. Retain hidden rows, columns and formatting. Preserve past signatures. |
-| M4 | M4-T15-DEV · Development controls after 25416e1 | IN_PROGRESS | Two failures in 500 acceptance cases. Align current acquisition and separate the v0.1 replay. |
+| M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | VERIFIED_LOCAL | Independent approval on cf3f934. 12 focused and 403 related checks. The three unsafe signature cases now fail preflight. |
+| M4 | M4-T15-DEV · Development controls after 25416e1 | IN_REVIEW | 62 focused and 529 related checks. The current development runner uses v26. Pinned v0.1 readback retains v25. |
 | M4 | T05-PUB-02-R · T04–05 after 75dc325 | IN_PROGRESS | Check run, paragraph and cell metadata against native locators on a newly pinned snapshot. |
 | M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
 | M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | IN_REVIEW | 17 targeted and 278 related checks. Verify final labels and all active declarations on disk and in the native import. |
@@ -53,6 +53,68 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### M4-T15-DEV · Separate development capture and archive replay
+
+2026-12-21 UTC. The development denominator failure reproduced
+with `-x`. On the isolated local copy two further controls failed
+before the repair. The real observation differed from the expected
+vector and a v25 archive passed current verification using only
+its historical software description. Use the explicit controls in
+[the runner](../evals/runners/study.py) for current execution
+and require the v0.1 vector after archive digest verification.
+The temporary test helper has been removed.
+
+All 62 focused tests passed. A full repeat of the original 500
+plus the new rejection case and 28 archive and size tests passed
+529/529. The latter run used a private extraction of index tree
+`3ae55eb59b90628589abaf452a2c31da71c341c5`, including the full parser
+from `cf3f934`. The first local copy could not hard-link Git objects.
+A separate local copy with `--no-hardlinks` and no configured
+remote supplied the focused controls and archive checks. The
+operator compared each affected file byte for byte before staging.
+
+Archive verification passed for all three splits, model receipts
+and both paired CLI readbacks. The generated release report
+matched byte for byte. All evaluation files except the runner,
+all synthetic inputs and the capture program are unchanged from
+`4e22bd6`. There was no validation or held-out acquisition.
+See the [T03 approval and corrected counts](reviews/findings.md#m4-source-and-knowledge-checks).
+Next, exercise fresh development acquisition against a committed
+local checkout and complete the native Word and identity repairs.
+
+Commands used separate private folders and JUnit paths.
+
+```bash
+uv run --offline --frozen pytest tests/acceptance/test_result_publication.py -k failed_search_is_in_the_written_denominator -x -q --tb=short --junitxml=$work/zmdev-red.xml || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_observation_versions.py -k "real_observation_are_registered or current_verification_refuses" -q --tb=short --junitxml=$work/zmpin-red.xml || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_observation_versions.py::test_versions_in_a_real_observation_are_registered tests/acceptance/test_decision_sources.py \
+  tests/acceptance/test_observation_versions.py::test_current_verification_refuses_an_archived_component_vector tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_experiment_archive.py \
+  tests/acceptance/test_experiment_size.py -q --tb=short --junitxml=$work/zmpin-green.xml || exit $?
+test -z "$(git remote)"
+git diff --exit-code --quiet 4e22bd61a4488543c4f92c3f76c3c9590748bf70 -- evals synthetic scripts/capture_evaluation.py ':!evals/runners/study.py'
+uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen python -m scripts.release_report | cmp - evals/reports/release-v0.1.md
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split study-dev
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split validation
+git diff --exit-code --quiet 4e22bd61a4488543c4f92c3f76c3c9590748bf70 -- evals synthetic scripts/capture_evaluation.py ':!evals/runners/study.py'
+cd $work/study-runner-v26 && export BUSCONFIG_MODEL_MODE=disabled
+uv sync --offline --frozen || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_search_evidence.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_decision_inventory.py \
+  tests/acceptance/test_validation_disposition.py \
+  tests/acceptance/test_decision_sources.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_native_values.py \
+  tests/acceptance/test_observation_versions.py \
+  tests/acceptance/test_experiment_archive.py \
+  tests/acceptance/test_experiment_size.py -q --tb=short --junitxml=$work/zmpin-all.xml || exit $?
+```
+
 
 ### M4-T03-R1a and R1b · Follow the earliest caption and retain visibility
 

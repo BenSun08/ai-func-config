@@ -488,9 +488,13 @@ domain evidence (`domain-evidence-v2`). Require these values for all
 arms. Derive the expected report identifier and version separately for
 each order. A simple case can still have a `whole-order-v1` report.
 
-Current development regression tests exercise a later workbook
-package policy, `xlsx-package-v26`. They use a separate expectation in
-`tests/acceptance/development_pins.py` for development inputs only.
+New development acquisition and its readback use `xlsx-package-v26`.
+The runner pins the expected controls before reading any worker output.
+A caller checking an archive supplies its expected manifest digest.
+After the digest check, reconstruct the historical cases with the
+v0.1 component vector. Supplying the old software description alone
+does not switch to historical verification. The registered protocol,
+freeze, grading policy, one-time test guard and receipts are unchanged.
 The comparison still requires the exact expected component vector.
 Interchanging those observations and the historical v25 contract
 in either direction fails. No archived measurement is attributed

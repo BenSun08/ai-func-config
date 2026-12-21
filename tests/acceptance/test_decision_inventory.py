@@ -11,9 +11,8 @@ from evals.runners.comparison import measure
 from evals.runners.observations import verify_observations
 from evals.runners.records import key
 from evals.runners.references import encode, scoring_references
-from evals.runners.study import _execute_arm, software
+from evals.runners.study import _execute_arm, inputs, software
 from tests.acceptance import test_evaluation_capture
-from tests.acceptance.development_pins import development_inputs
 from tests.acceptance.test_observed_integrity import _seal_report, _seal_trace
 
 development_bundle = test_evaluation_capture.bundle
@@ -179,7 +178,7 @@ def test_signed_exclusion_requires_complete_unreviewed_roots(draft, change):
 @pytest.fixture(scope="module")
 def passive(development_bundle):
     name = "M42-r2"
-    setup = development_inputs(development_bundle, development_bundle.parent, software("b" * 40))
+    setup = inputs("development", development_bundle, development_bundle.parent, software("b" * 40))
     pins, reference = setup[name], scoring_references("development")[name]
 
     @cache
@@ -286,7 +285,7 @@ def test_active_dependencies_require_the_selected_parent_and_cited_fact(draft, c
 
 
 def test_complete_decision_cannot_replace_a_stopped_row_search(draft, development_bundle, tmp_path):
-    pins = development_inputs(development_bundle, tmp_path, software("b" * 40))["complete"]
+    pins = inputs("development", development_bundle, tmp_path, software("b" * 40))["complete"]
     ref = scoring_references("development")["complete"]
     row, success = draft("complete", "row"), draft("complete", "function")
     assert not measure(pins, row, "row", ref)["correct"]
