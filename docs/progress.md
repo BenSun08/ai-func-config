@@ -35,10 +35,11 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | M4-T10-REPLAY · Model controls after 1b9f3a4 | CHANGES_REQUESTED | Artifact check and pinned replay fail on two link cases. Preserve the three earlier measurements. Verify the additional questions under current controls. |
 | M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Preserve independent statements and compatible observations. 563 unit and 282 integration checks passed. |
 | M4 | T06-LINK-04 · Reviewed fitment after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Check both Boolean values and retain policy citations. Included in the same 845 checks. |
-| M4 | T06-LINK-05–07 and PERF-01 · Custom orders after b05c754 | CHANGES_REQUESTED | Check malformed alternate scopes, multi-clause cells and development receipt versions. Avoid copying evidence to unused conflict sets. |
+| M4 | T06-LINK-05–07 and PERF-01 · Custom orders after b05c754 | IN_REVIEW | Use v11. 176 focused, 619 unit and 282 integration checks. Verify the development tokens against their producer commits. |
 | M4 | T05-PUB-02-R · T04–05 after 75dc325 | VERIFIED_LOCAL | Approved on 270023b. 31 focused, 587 related and 119 worktree checks. Verify every native locator before accepting fields. |
 | M4 | T05-PUB-02-R2 / R1 · T04–05 sequence after 270023b | VERIFIED_LOCAL | 15 new negative controls. 134 focused, 602 adjacent and 134 worktree checks. Both reviewers approved the sequence checks on 89d7d4e. |
-| M4 | T05-PUB-02-R3 · Word heading structure after 89d7d4e | IN_REVIEW | Check open ancestors, level order, profile and counts. 148 targeted, 655 worktree checks. Byte-identical CLI and import examples. |
+| M4 | T05-PUB-02-R3 · Word heading structure after 89d7d4e | VERIFIED_LOCAL | Both reviewers approved the R3 cases at b44ac57. 148 targeted, 655 worktree checks. Byte-identical CLI and import examples. |
+| M4 | T05-PUB-02-R4–R6 · Word units after b44ac57 | CHANGES_REQUESTED | Separate a sibling with the same title, require current body text and recheck cross-unit ownership on direct import. |
 | M4 | T06-LINK-01, T06-LINK-02 · Order ownership after T05 | VERIFIED_LOCAL | 69 focused cases, 512 unit and 282 integration checks. Original identity and single-row cases approved on 1b9f3a4. Follow-ups tracked separately. |
 | M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
 | M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | VERIFIED_LOCAL | Approved on 270023b. Check final labels and all active declarations on disk and in the native import. |
@@ -62,6 +63,93 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T06-LINK-05–07 and PERF-01 · Read every supplied identity
+
+2026-12-21 UTC. At `b05c754` the owner reproduced the alternate
+key and shared-cell failures. Nineteen of 26 scope cases and
+10 of 24 clause cases failed. Five signed absence controls also
+failed. All 55 passed after correcting the identity and clause
+checks. The adjacent unit run passed 618 tests. A disposable
+copy without a database ran 250 integration checks and could
+not set up 32 others. These 32 are not counted as passes.
+
+The owner generated 13 real synthetic receipts on each of
+`270023b`, `1b9f3a4` and `b05c754` using private git archives.
+All 39 replayed on their respective producers. The initial
+repair reloaded all 13 supported receipts but rejected six
+and two v10 examples from the latter two commits respectively.
+Only the unmerged T16 branch contained v10. No tag or retained
+example, fixture or evaluation file contained that policy.
+Reserve the conflicting token for the original builds. Three
+new tests failed before the change to v11. All 176 targeted
+cases passed after it. Rechecking the actual bytes rejected
+all 24 v10 receipts and replayed all 15 others identically.
+Of the original 13, twelve require reinterpretation for new use.
+
+For one device with 16, 64 or 256 outside-catalog declarations,
+conflict references fell from 323, 4,355 and 66,563 to 19, 67
+and 259. All residuals survived replay. The two pinned earlier
+v2 M2 captures verify against each other. Current offline
+control differences still concern only the two link cases.
+The feature worktree passed 619 unit checks and all 282
+integration checks with a disposable PostgreSQL schema and
+local HTTP server fixtures where required. Next independently
+recheck T06 and repair the three new Word findings from the
+knowledge review before repeating the development comparison.
+Both reviewers approved the original R3 Word cases on `b44ac57`.
+
+```sh
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -k partial_alternate -q --tb=short --junitxml=$work/zmalt-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -k unlabelled_fact -q --tb=short --junitxml=$work/zmsolo-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -k explicit_inapplicability -q --tb=short --junitxml=$work/zmna-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -k "partial_alternate or unlabelled_fact or explicit_inapplicability" -q --tb=short --junitxml=$work/zmalt-green.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_retrieval.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_candidate_validation.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_planner.py \
+  tests/unit/test_source_behavior.py \
+  tests/unit/test_model_comparison.py \
+  tests/unit/test_model_sources.py \
+  tests/unit/test_identity_contracts.py -q --tb=short --junitxml=$work/zmalt-unit.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_extended_demands.py \
+  tests/integration/test_function_labels.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_assignments.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_negative_activation.py \
+  tests/integration/test_unassigned_rows.py -q --tb=short --junitxml=$work/zmalt-int.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -k "preflight_link_token or old_approval" -q --tb=short --junitxml=$work/zmalt-token-red.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py -q --tb=short --junitxml=$work/zmalt-token.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_generic_identity.py \
+  tests/unit/test_order_interpretation.py \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_retrieval.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_candidate_validation.py \
+  tests/unit/test_order_validation.py \
+  tests/unit/test_planner.py \
+  tests/unit/test_source_behavior.py \
+  tests/unit/test_model_comparison.py \
+  tests/unit/test_model_sources.py \
+  tests/unit/test_identity_contracts.py -q --tb=short --junitxml=$work/zmalt-current.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_extended_demands.py \
+  tests/integration/test_function_labels.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_native_assignments.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_negative_activation.py \
+  tests/integration/test_unassigned_rows.py -q --tb=short --junitxml=$work/zmalt-pg.xml || exit $?
+uv run --offline --frozen ruff check src/busconfig/domain/order_sources.py src/busconfig/domain/order_linking.py src/busconfig/domain/order_demands.py tests/unit/test_generic_identity.py src/busconfig/domain/contracts.py
+uv run --offline --frozen ruff format --check src/busconfig/domain/order_sources.py src/busconfig/domain/order_linking.py src/busconfig/domain/order_demands.py tests/unit/test_generic_identity.py src/busconfig/domain/contracts.py
+git diff --check
+```
 
 ### T05-PUB-02-R3 · Check the active Word heading occurrence
 

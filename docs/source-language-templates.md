@@ -89,6 +89,12 @@ endpoint part. An address such as `UNKNOWN/K2.7` leaves the
 device unresolved. If both `Device` and `Item` appear, the
 reader checks both claims, including functions missing from the
 catalog. A separate `Function ID` cannot silence either one.
+On a custom profile a supplied `Current connection` needs a full
+address even when a signal is present. For any supplied signal
+field, provide the other three. For example, `CTRL/K.` lacks the
+pin. A missing signal and a signal marked inapplicable under a
+reviewed rule keep distinct cell evidence. Neither establishes
+a structural link.
 See [custom order ownership](contracts.md#custom-order-ownership).
 
 Load the review records in [config/aliases.yaml](../config/aliases.yaml) as an

@@ -1408,14 +1408,16 @@ Restore replays source blockers as well as clause and assertion identities.
 #### Custom order ownership
 
 The Python interface accepts profiles other than the fixed Mica
-schedules. Select `order-link-v10` if a current clause names a
+schedules. Select `order-link-v11` if a current clause names a
 function or projects properties, or if the current assertions include
 a dedicated function ID, multiple labels for a row, an unusable
 identity, or one of the native observation fields in
 `domain/order_sources.py`. Select the reader before linking or
-catalog lookup. The same version applies at validation. A stored
-order replays under its own policy. If a new interpretation needs
-v10, replay alone cannot authorize a fresh report on an old link.
+catalog lookup. The same version applies at validation. Supported
+orders replay under their own policies. If a new interpretation
+needs v11, replay alone cannot authorize a fresh report on an
+old link. Read the [two provisional v10 builds](decisions.md#t06-link-07--development-receipts)
+only at the original commit. Never relabel their output.
 
 For a custom row compare all native labels, reviewed references,
 function claims and the scoped component ID. Keep distinct
@@ -1446,7 +1448,14 @@ exact owner credit across a disputed component while preserving
 comparisons on independently valid observations.
 
 An alternate signal or connection must itself have a usable
-identity even if the other key is complete. Check each distinct
+identity even if the other key is complete. Check every part of
+a supplied controller/connector.pin and the optional hardware
+revision. Any supplied signal field needs all four identity
+fields. Preserve missing values and explicit non-applicability
+with their distinct source evidence. A row with neither key
+can still have a scoped component ID. On an unlabelled row
+keep the selected fact separate from other lines of the same
+cell, including baseline and unknown text. Check each distinct
 label against its own reviewed fitment policy and signer. Retain
 all contributing policy references. A second column cannot erase
 a signed false or turn a different signer into an accepted one.
@@ -1702,7 +1711,7 @@ whole-order validator. `report_version(order)` binds the order, typed
 candidate, finite behavior and connected trace implementations. For two
 or more typed source actions it also binds `source-actions-v2`. For
 a versioned link ledger append the required policy (for example
-`order-link-v9` or `order-link-v10`) after any action component. Derive the required policy from the retained evidence
+`order-link-v9` or `order-link-v11`) after any action component. Derive the required policy from the retained evidence
 as specified above, including when a retired receipt omitted it.
 For orders with a typed behavior and explicit input domain citations,
 finally append `domain-evidence-v2`.

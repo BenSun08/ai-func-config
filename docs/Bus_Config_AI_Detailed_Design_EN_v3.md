@@ -536,7 +536,10 @@ Current-order actual endpoints have a different semantic role from planned-use l
 
 The [custom profile reader](contracts.md#custom-order-ownership)
 keeps a supplied, unusable identity distinct from an empty cell.
-Check every native ownership claim before catalog filtering.
+Check every native ownership claim across the linked component
+before catalog filtering. Require each supplied structural key
+to be complete. Keep the original lines of a multi-clause cell
+distinct when explaining an unmapped fact.
 Keep a disputed row available for clarification, including when
 a different row supplies a complete candidate for the same function.
 

@@ -9,6 +9,8 @@ from busconfig.domain.serialization import canonical_hash
 
 FUNCTION = r"F-[A-Z0-9][A-Z0-9_-]*"
 NATIVE_ID = r"[A-Za-z0-9_-]+"
+ENDPOINT = re.compile(rf"{NATIVE_ID}/{NATIVE_ID}\.{NATIVE_ID}(?:@{NATIVE_ID})?")
+SIGNAL_IDENTITY = ("Network ID", "Frame ID", "Frame format", "Signal ID")
 
 # Recognized fixed columns. Other mapped text still needs a controlled clause.
 NATIVE_FIELDS = frozenset(
@@ -20,10 +22,7 @@ NATIVE_FIELDS = frozenset(
         "Location",
         "Function ID",
         "Current connection",
-        "Signal ID",
-        "Network ID",
-        "Frame ID",
-        "Frame format",
+        *SIGNAL_IDENTITY,
         "Mechanism",
         "Preferred lens",
         "Switch model",
@@ -38,7 +37,7 @@ CUSTOM_OBSERVATIONS = NATIVE_FIELDS.difference(
     {*LABEL_FIELDS, "Component ID", "Location", "Function ID", "Fitted", "Signed by"}
 )
 LINK_POLICY = "order-link-v9"
-CUSTOM_LINK_POLICY = "order-link-v10"
+CUSTOM_LINK_POLICY = "order-link-v11"
 V9_OR_LATER = frozenset({LINK_POLICY, CUSTOM_LINK_POLICY})
 V8_OR_LATER = V9_OR_LATER | {"order-link-v8"}
 V7_OR_LATER = V8_OR_LATER | {"order-link-v7"}
@@ -261,14 +260,16 @@ def _shared_fitment_scope(order, registry):
 def invalid_identity(claim):
     """A supplied but unusable identity cannot stand for an absent field."""
     name = claim.property
-    if name in {"Network ID", "Frame ID", "Frame format", "Signal ID", "Current connection"}:
-        if claim.value_state == "MISSING":
+    if name in SIGNAL_IDENTITY or name == "Current connection":
+        if claim.value_state in {"MISSING", "NOT_APPLICABLE"}:
             return False
         value = claim.value
         if type(value) is not str or not value.strip():
             return True
         if name == "Current connection":
-            return any(placeholder(part) for part in re.split(r"[/@.]", value))
+            return not ENDPOINT.fullmatch(value) or any(
+                placeholder(part) for part in re.split(r"[/@.]", value)
+            )
         return placeholder(value)
     if (
         name not in (*LABEL_FIELDS, "Location", "Component ID", "Function ID")

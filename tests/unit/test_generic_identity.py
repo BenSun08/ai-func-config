@@ -26,6 +26,91 @@ ALIAS = ReviewedAlias(
 )
 
 
+@pytest.mark.parametrize(
+    "line,code",
+    [
+        ("FUNCTION F-TAG REQUIRED", None),
+        ("FUNCTION F-TAG ABSENT", None),
+        ("FUNCTION F-WATER REQUIRED", "CATALOG_UNKNOWN_REQUIREMENT"),
+        ("No registered instruction here", "UNPARSED_REQUIREMENT"),
+        ("BASELINE MICA-R0", "BASELINE_MISSING"),
+        ("SET sheen = satin", None),
+    ],
+)
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("label", [{}, {"Item": None}])
+def test_unlabelled_fact_retains_a_separate_question_for_a_shared_cell(
+    tmp_path, line, code, reverse, label
+):
+    lines = [line, "SET trim = lilac"]
+    if reverse:
+        lines.reverse()
+    doc = source(tmp_path, "LOG", [{**label, "Logic": "\n".join(lines)}])
+    order = _trial(doc)
+    _verify(order, blocked=True)
+    residuals = order.residual_demands
+    assert (
+        len({r.clause_id for r in residuals})
+        == len(residuals)
+        == 1 + int(code in {"UNPARSED_REQUIREMENT", "CATALOG_UNKNOWN_REQUIREMENT"})
+    )
+    [orphan] = [r for r in residuals if r.code == "UNMAPPED_REQUIREMENT"]
+    [target] = [c for c in order.clauses if c.clause_id == orphan.clause_id]
+    [question] = [
+        i for i in order.issues if i.code == orphan.code and i.resolution_target == target.clause_id
+    ]
+    if not label:
+        assert target.kind == "FACT" and target.raw_text.startswith("SET ")
+    assert target.clause_id in question.evidence_ids
+    for c in order.clauses:
+        if c.raw_text.startswith("SET "):
+            assert {c.source_span.block_id, *c.assertion_ids} <= set(question.evidence_ids)
+    if code:
+        [other] = [c for c in order.clauses if c.raw_text == line]
+        assert any(i.code == code and other.clause_id in i.evidence_ids for i in order.issues)
+
+
+@pytest.mark.parametrize(
+    "field", ["Current connection", "Network ID", "Frame format", "Frame ID", "Signal ID"]
+)
+def test_signed_absence_preserves_explicit_inapplicability(tmp_path, field):
+    from busconfig.domain.contracts import CompletenessPolicy, LayoutProfile
+    from busconfig.ingest.xlsx_parser import parse_xlsx
+
+    data = {"Item": TAG, "Fitted": False, "Signed by": "trim desk", field: "/"}
+    src = source(tmp_path, "TRIM", [data], role="trim").document
+    doc = parse_xlsx(
+        src,
+        LayoutProfile(
+            profile_id=src.layout_profile,
+            role=src.role,
+            sheet="trim",
+            preamble_rows=1,
+            required_headers={"CURRENT_ORDER": tuple(data)},
+            blank_inapplicable_if_false={"CURRENT_ORDER": {field: "Fitted"}},
+        ),
+    )
+    policy = CompletenessPolicy(
+        policy_id="P",
+        layout_profile=src.layout_profile,
+        subject=TAG,
+        function_id=TAG,
+        signer="trim desk",
+        reviewer="reviewer",
+        source_ref="TRIM",
+    )
+    order = resolve_links(
+        interpret(doc, catalog=(TAG,), rule_scope="mica", rule_as_of=date(2026, 1, 1)),
+        AliasRegistry(completeness_policies=(policy,)),
+    )
+    [cell] = [a for a in order.assertions if a.property == field]
+    assert cell.value_state == "NOT_APPLICABLE" and len(cell.source_block_ids) == 2
+    [root] = order.root_demands
+    assert root.demand_state == "NOT_REQUIRED" and root.resolution == "EXCLUDED"
+    assert not order.issues and not order.residual_demands
+    assert replay_linked_order(canonical_json(order), order.registry) == order
+
+
 def _library():
     a = config("A.1", TAG).model_copy(
         update={
@@ -202,6 +287,20 @@ def test_unassigned_projected_property_cannot_disappear(tmp_path, label):
     )
 
 
+def test_preflight_link_token_cannot_authorize_a_compatible_ledger(tmp_path):
+    import json
+
+    order = _read(tmp_path, [{"Function ID": TAG, "Logic": DEMAND}])
+    _verify(order, blocked=False)
+    payload = json.loads(canonical_json(order))
+    payload["context"]["link_policy"] = "order-link-v10"
+    # Two unreleased readers shared v10. Even a compatible result needs
+    # its original build for inspection and fresh intake for approval.
+    with pytest.raises(ValueError, match="link_policy"):
+        replay_linked_order(canonical_json(payload), order.registry)
+    assert order.context.link_policy == "order-link-v11"
+
+
 @pytest.mark.parametrize("label", ["F-WATER", "Key"])
 def test_old_approval_inputs_replay_but_cannot_support_a_new_report(tmp_path, monkeypatch, label):
     from busconfig.domain.order_sources import outdated_links
@@ -224,7 +323,7 @@ def test_old_approval_inputs_replay_but_cannot_support_a_new_report(tmp_path, mo
     assert "SOURCE_REPLAY_MISMATCH" in {i.code for i in historical.validation.issues}
     current = _trial(doc, aliases=(ALIAS,))
     assert (
-        current.assertions == prior.assertions and current.context.link_policy == "order-link-v10"
+        current.assertions == prior.assertions and current.context.link_policy == "order-link-v11"
     )
     assert not outdated_links(current)
     assert report_version(current) != "whole-order-v1"
@@ -555,6 +654,65 @@ def test_signed_policy_keeps_each_matching_label(tmp_path, fitted, which, revers
         a.assertion_id for a in order.assertions if a.property in {"Fitted", "Signed by"}
     } <= refs
     assert not order.residual_demands
+
+
+_PIN = {"Current connection": "CTRL/K.7@R1"}
+
+
+@pytest.mark.parametrize(
+    "primary, alternate, valid",
+    [
+        (_FULL_SIGNAL, {"Current connection": text}, False)
+        for text in (
+            "BROKEN",
+            "CTRL/K.",
+            "CTRL/.7",
+            "/K.7",
+            "CTRL/K.7@",
+            "CTRL/K.7@rev@2",
+            "controller/K. 7",
+        )
+    ]
+    + [(_PIN, {**_FULL_SIGNAL, k: None}, False) for k in _FULL_SIGNAL]
+    + [(_PIN, {k: v}, False) for k, v in _FULL_SIGNAL.items()]
+    + [(_PIN, {**_FULL_SIGNAL, k: "/"}, False) for k in _FULL_SIGNAL]
+    + [
+        (_PIN, {k: None for k in _FULL_SIGNAL}, True),
+        (_PIN, {k: "/" for k in _FULL_SIGNAL}, True),
+        (_FULL_SIGNAL, {"Current connection": "/"}, True),
+        (_FULL_SIGNAL, {"Current connection": None}, True),
+        (_FULL_SIGNAL, {"Current connection": "CTRL/K.7"}, True),
+        (_FULL_SIGNAL, _PIN, True),
+        (_PIN, _FULL_SIGNAL, True),
+    ],
+)
+def test_partial_alternate_key_cannot_drop_out_of_a_structural_join(
+    tmp_path, primary, alternate, valid
+):
+    rows = [
+        {
+            "Device": "Tag",
+            "Function ID": TAG,
+            **primary,
+            **alternate,
+            "Logic": "FUNCTION F-TAG REQUIRED",
+        },
+        {"Device": "Tag", **primary, "Logic": "SET trim = lilac"},
+    ]
+    order = _read(tmp_path, rows)
+    [link] = order.links
+    assert link.disposition == ("ACCEPTED" if valid else "UNCERTAIN")
+    _verify(order, blocked=not valid)
+    if not valid:
+        [problem] = [i for i in order.issues if i.code == "IDENTITY_INCOMPLETE"]
+        assert problem.severity == "BLOCKING"
+        assert {
+            b
+            for a in order.assertions
+            if a.property in alternate and a.subject_id == problem.resolution_target
+            for b in a.source_block_ids
+        } <= set(problem.evidence_ids)
+        assert len(order.instances) == 2
 
 
 @pytest.mark.parametrize("value", [False, 0, "  "])

@@ -1220,7 +1220,8 @@ class OrderContext(VersionedModel):
             "order-link-v7",
             "order-link-v8",
             "order-link-v9",
-            "order-link-v10",
+            # v10 was used by two incompatible development builds only.
+            "order-link-v11",
         ]
         | None
     ) = Field(default=None, exclude_if=lambda v: v is None)

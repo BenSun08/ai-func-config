@@ -1,5 +1,26 @@
 # Implementation decisions
 
+## T06-LINK-07 · Development receipts
+
+Two different private builds, `1b9f3a4` and `b05c754`, called
+their custom reader v10. Their physical scope and signed fitment
+rules differed. The earlier main and all retained release,
+study, fixture and example receipts precede that token. There
+was no merge, tag or deployment of either custom reader.
+
+Reserve v10 for inspection at its exact producer commit. Retain
+both commits. On an isolated checkout of that commit, pass the
+original bytes and reviewed registry to `replay_linked_order`.
+A v10 file alone cannot identify which semantics produced it.
+Choosing a reader by whichever result matches would let the
+submitted data pick a policy. The integrated application rejects
+that token even for otherwise compatible receipts. For current
+use, re-import the native inputs and obtain fresh validation.
+Use v11 for the corrected custom orders. Keep v9 and earlier
+supported receipts readable, including the unversioned cases.
+The Mica profile and fixed historical measurements keep their
+original versions.
+
 ## T06-LINK-01 and T06-LINK-02 · Custom profile identities
 
 The generic reader discarded nontext identities before alias lookup.
@@ -10,7 +31,7 @@ available configurations. On an ambiguous link preserve the devices,
 current evidence and alternatives for the reviewer. The validator
 still needs evidence for each instance under the single function slot.
 
-Use [v10](contracts.md#custom-order-ownership) for affected custom
+Use [v11](contracts.md#custom-order-ownership) for affected custom
 orders. Pin this interpretation in new reports. Reuse the historical
 policy for old receipts and keep the existing Mica policies. A global
 version change would invalidate unrelated reports and obscure the

@@ -259,7 +259,9 @@ def _uncatalogued_rows(order, native, canonical, functions, catalog, residual, i
         if key not in owners or clause.statement_scope != "CURRENT_ORDER":
             continue
         owner, function = owners[key]
-        if owner.assertion_id in clause.assertion_ids:
+        # Several clauses can share a raw source assertion. Keep the fact
+        # already chosen for an unlabelled row separate from its neighbours.
+        if key not in anchors and owner.assertion_id in clause.assertion_ids:
             anchors[key] = clause.clause_id
         if clause.requirement_id or clause.kind == "DEMAND":
             if (
@@ -297,7 +299,7 @@ def _uncatalogued_rows(order, native, canonical, functions, catalog, residual, i
         )
 
 
-def _custom_ownership(order, observations, canonical, issues, conflicts):
+def _custom_ownership(order, observations, canonical, catalog, issues, conflicts):
     """A function demand alone cannot assign an observed physical component."""
     groups = defaultdict(list)
     for row in observations.values():
@@ -325,7 +327,9 @@ def _custom_ownership(order, observations, canonical, issues, conflicts):
         for clause in clauses:
             evidence.update((clause.clause_id, clause.source_span.block_id, *clause.assertion_ids))
         if owners and len(names) > 1:
-            for name in names:
+            # Outside-catalog claims keep their own residuals. Only the
+            # catalog roots below need a copy of the conflict evidence.
+            for name in names & catalog:
                 conflicts[name].update(evidence)
             if len(owners) > 1:
                 continue  # The native row already has an identity dispute.
@@ -358,7 +362,7 @@ def build_demands(
     claims = defaultdict(list)
     conflicts = defaultdict(set)
     if order.context.link_policy == CUSTOM_LINK_POLICY:
-        _custom_ownership(order, observations, canonical, issues, conflicts)
+        _custom_ownership(order, observations, canonical, catalog, issues, conflicts)
     if order.context.link_policy in V9_OR_LATER:
         for row in observations.values():
             if len(row.owner_claims) > 1:

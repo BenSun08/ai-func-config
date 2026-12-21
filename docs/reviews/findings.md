@@ -323,6 +323,44 @@ development receipt compatibility. T06-PERF-01 concerns copies
 of evidence for functions outside the catalog. Track them
 separately before integration.
 
+### T06-LINK-05–07 and T06-PERF-01 · Scope, clause evidence and replay
+
+On `b05c754`, `knowledge_release_review` requested changes for
+three cases. The owner reproduced each and the allocation cost.
+The two incompatible builds are confined to an unmerged branch.
+
+- **T06-LINK-05 · P1.** `domain/order_sources.py:264–272` and
+  `domain/order_linking.py:133–185`. With a common four-field
+  signal, one row declared F-TAG and supplied `CTRL/K.`. Another
+  supplied its trim. A.1 was eligible. A complete endpoint and
+  only one signal field produced the same error. Use the same
+  endpoint grammar in recognition and validation. Check the
+  signal as a unit. Exercise partial, complete and absent keys.
+  Five additional owner tests distinguish signed inapplicability.
+- **T06-LINK-06 · P2.** `domain/order_demands.py:247–286`,
+  `domain/contracts.py:1460–1495`. A declaration and a SET on
+  separate lines in one unlabelled cell shared a native assertion.
+  The second pass could replace the selected fact with a demand or
+  reference. LinkedOrder rejected missing or duplicate residuals.
+  Preserve the first fact for that row. Check both line orders,
+  a blank label, outside-catalog text and a baseline.
+- **T06-LINK-07 · P2.** `domain/order_sources.py:40–42,310–313`,
+  `domain/contracts.py:1521–1523`. Four of ten provisional v10
+  ledgers made on `1b9f3a4` failed reconstruction on `b05c754`.
+  Six others and 16 pre-v10 receipts succeeded. Inspect transient
+  bytes with the original producer. Use v11 for the completed
+  reader and reject the ambiguous v10 token. See the
+  [support boundary](../decisions.md#t06-link-07--development-receipts).
+- **T06-PERF-01 · P3.** `domain/order_demands.py:327–329`
+  replicated the whole group's evidence even for functions with
+  no root in the catalog. The reviewer observed 66,820 references
+  for 256 outside-catalog names. The owner used one label and
+  measured 66,563 before and 259 after the fix, retaining all
+  256 residuals. These are counts of references, not bytes.
+  No exhaustion or timeout was observed.
+
+Independent recheck pending for these four changes.
+
 ## T16 preflight
 
 Three independent read-only reviewers examined

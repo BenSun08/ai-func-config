@@ -17,9 +17,11 @@ from busconfig.domain.contracts import (
 from busconfig.domain.order_demands import build_demands
 from busconfig.domain.order_sources import (
     CUSTOM_LINK_POLICY,
+    ENDPOINT,
     LABEL_FIELDS,
     NATIVE_FIELDS,
     NATIVE_ID,
+    SIGNAL_IDENTITY,
     SIGNAL_PROPERTIES,
     V4_OR_LATER,
     V6_OR_LATER,
@@ -37,7 +39,6 @@ from busconfig.domain.order_sources import (
 )
 from busconfig.domain.serialization import canonical_json
 
-_ENDPOINT = re.compile(rf"{NATIVE_ID}/{NATIVE_ID}\.{NATIVE_ID}(?:@{NATIVE_ID})?")
 _IDENTITY_FIELDS = frozenset(
     {
         *LABEL_FIELDS,
@@ -45,10 +46,7 @@ _IDENTITY_FIELDS = frozenset(
         "Component ID",
         "Function ID",
         "Current connection",
-        "Signal ID",
-        "Network ID",
-        "Frame ID",
-        "Frame format",
+        *SIGNAL_IDENTITY,
     }
 )
 _FACT_FIELDS = NATIVE_FIELDS.difference(LABEL_FIELDS)
@@ -96,7 +94,12 @@ def _observations(order, registry, native):
         profile = profiles[next(iter(fields.values())).source_block_ids[0]]
         location = text("Location")
         custom = order.context.link_policy == CUSTOM_LINK_POLICY
-        invalid = custom and any(invalid_identity(a) for a in fields.values())
+        signal = tuple(text(k) for k in SIGNAL_IDENTITY)
+        # The four fields form one scope. An omitted signal is fine, but
+        # partial evidence must not vanish behind a matching endpoint.
+        invalid = custom and (
+            any(invalid_identity(a) for a in fields.values()) or (any(signal) and not all(signal))
+        )
         # Multiple label columns can supply independent owner claims. Keep all
         # applicable references until their entity and function scopes agree.
         names = () if invalid else sorted(labels) if custom else (label,)
@@ -131,7 +134,6 @@ def _observations(order, registry, native):
         disputed = len(owners) > 1 or len(alias_ids) > 1
         disputed |= bool(native_id and alias_ids and native_id not in alias_ids)
         endpoint = text("Current connection")
-        signal = tuple(text(k) for k in ("Network ID", "Frame ID", "Frame format", "Signal ID"))
         evidence = {
             ref
             for a in fields.values()
@@ -149,7 +151,7 @@ def _observations(order, registry, native):
                 next(iter(alias_ids)) if len(alias_ids) == 1 else None,
                 function or next(iter(sorted(owners)), None),
                 frozenset(owners),
-                endpoint if endpoint and _ENDPOINT.fullmatch(endpoint) else None,
+                endpoint if endpoint and ENDPOINT.fullmatch(endpoint) else None,
                 signal if all(signal) else None,
                 tuple(sorted(evidence)),
             ),
