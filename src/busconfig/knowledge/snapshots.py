@@ -167,7 +167,6 @@ class SnapshotCompilation(KnowledgeCompilation):
             != {c.config_revision_id: c.function_id for c in snapshot.config_revisions}
         ):
             raise ValueError("KNOWLEDGE_SOURCE_MISMATCH")
-        validate_effective_docx_blocks(library)
         functions = _function_ids(contents.profile)
         eligible = _eligible_units(inputs, contents.profile, library)
         configs = enrich_catalog(
@@ -234,32 +233,20 @@ def _function_ids(profile):
 
 
 def _eligible_units(inputs, profile, library):
-    if (profile.profile_id, profile.role, profile.effective_content_policy) != (
-        library.document.layout_profile,
-        library.document.role,
-        library.effective_content_policy,
-    ):
-        raise ValueError("Library profile differs from the source receipt")
+    validate_effective_docx_blocks(library, profile)
     membership = inputs.release_membership
     if membership is None:
         raise ValueError(
             "Supply reviewed release_membership with the eligible revisions and lifecycles"
         )
-    blocks = {b.block_id: b for b in library.source_blocks}
     units = {}
     identities = set()
     owners = {}
     active = set()
     for unit in library.configurations:
-        function = profile.functions.get(blocks[unit.function_heading_id].raw_text)
-        heading = blocks[unit.configuration_heading_id].raw_text
-        entry = function.configurations.get(heading) if function else None
         identity = (unit.configuration_id, unit.revision)
         if (
-            entry is None
-            or function.function_id != unit.function_id
-            or entry.model_dump() != unit.model_dump(include=set(type(entry).model_fields))
-            or unit.config_revision_id in units
+            unit.config_revision_id in units
             or identity in identities
             or owners.setdefault(unit.configuration_id, unit.function_id) != unit.function_id
         ):
@@ -403,7 +390,7 @@ def compile_knowledge(
 
     if eligible is not None:
         try:
-            attributes = import_attributes(local(inputs.attributes), library)
+            attributes = import_attributes(local(inputs.attributes), library, profile=profile)
             attributes = attributes.model_copy(update={"workbook": inputs.attributes})
             issues.extend(
                 _issue(i.code, i.location, i.message, i.evidence_ids) for i in attributes.issues

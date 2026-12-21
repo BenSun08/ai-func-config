@@ -27,12 +27,13 @@ from busconfig.domain.contracts import (
     TextSpan,
 )
 from busconfig.domain.invariants import source_block_id
+from busconfig.ingest.docx_headings import LEVELS, validate_heading_tree
 from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
 
 _STRUCTURE_VERSION = "docx-structure-v1"
 PARSER_VERSION = "docx-effective-v2"
 _W = "{" + nsmap["w"] + "}"
-_HEADINGS = {f"Heading{i}": i for i in range(1, 10)}
+_HEADINGS = {f"Heading{i}": i for i in LEVELS}
 _TEXT = {"t", "delText", "instrText", "delInstrText"}
 _AMBIGUOUS_FORMAT = {"strike", "dstrike", "vanish", "webHidden", "specVanish", "color"}
 _BREAKS = {"tab": "\t", "br": "\n", "cr": "\n"}
@@ -728,7 +729,9 @@ def _native_position(path, order, formatting):
     return part, tuple(tables), cell, "run", revision, paragraph
 
 
-def validate_effective_docx_blocks(library: ParseResult) -> None:
+def validate_effective_docx_blocks(
+    library: ParseResult, profile: DocxLayoutProfile | None = None
+) -> None:
     """Require a complete library's block metadata to agree with its physical locations."""
     paths = library.completeness.supported_regions
     if len(paths) != len(library.source_blocks) or len(set(paths)) != len(paths):
@@ -780,6 +783,7 @@ def validate_effective_docx_blocks(library: ParseResult) -> None:
         ):
             raise ValueError("DOCX paragraph or table evidence differs from its native locator")
     order.close()
+    validate_heading_tree(library, profile)
 
 
 def parse_docx(

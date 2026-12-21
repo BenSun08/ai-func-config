@@ -14,6 +14,7 @@ from busconfig.domain.contracts import (
     AttributeSpec,
     AttributeValue,
     CatalogConfiguration,
+    DocxLayoutProfile,
     DocxLocator,
     DomainModel,
     Identifier,
@@ -491,7 +492,9 @@ def _validated_rows(rows, key_fields, sheet, validate, issues):
     return accepted
 
 
-def import_attributes(workbook: SourceDocument, library: ParseResult) -> AttributeImportReport:
+def import_attributes(
+    workbook: SourceDocument, library: ParseResult, *, profile: DocxLayoutProfile | None = None
+) -> AttributeImportReport:
     """Validate the attribute portion of a draft. Never publishes or changes order facts."""
     issues = []
     definitions = []
@@ -512,7 +515,7 @@ def import_attributes(workbook: SourceDocument, library: ParseResult) -> Attribu
             raise _Invalid("LIBRARY_UNRESOLVED", "Supply a complete effective function library")
         validate_source_ids([workbook, library.document], list(library.source_blocks))
         try:
-            validate_effective_docx_blocks(library)
+            validate_effective_docx_blocks(library, profile)
         except ValueError as exc:
             raise _Invalid("LIBRARY_UNRESOLVED", str(exc)) from exc
         units = {u.config_revision_id: u for u in library.configurations}

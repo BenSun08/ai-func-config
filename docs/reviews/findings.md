@@ -225,7 +225,37 @@ from the native order and an inconsistent separately pinned
 catalog could allow `A.1`. The original pin still refused changes.
 The owner reproduced reverse order, re-entry, paragraph overlap,
 a missing marker and inconsistent metadata on one wrapper.
-Verify the entire stream before projecting a label. Recheck pending.
+Verify the entire stream before projecting a label.
+
+**T05-PUB-02-R2 and T05-PUB-02-R1 · APPROVED ·
+FIXED_AND_VERIFIED.** On `89d7d4e` the two reviewers confirmed the
+order and revision fixes. The knowledge review rejected 23 invalid
+cases at both gates. The native review checked 10, 15 and 11
+contradictory variants, also at both gates. It compared 11 earlier
+libraries at each of `270023b` and `1b7e384`. The canonical bytes
+remained identical. Controls included nested tables, empty cells,
+repeated revision IDs and correctly ordered inline revisions.
+
+**T05-PUB-02-R3 · P2 · CHANGES_REQUESTED.** The native reviewer
+found a second boundary problem on `89d7d4e`.
+`ingest/docx_parser.py:731–782` compared the text of ancestors
+without verifying their occurrences or a consistent level assignment.
+A unit could cite an earlier function with the same title. The
+function count could be zero or exceed the available headings.
+An appendix could be detached from an open configuration even
+though the declared levels left no room for a boundary.
+
+The original pin rejected the modified bytes. A separately pinned
+report could drop a conflicting field that blocked native import.
+The owner reproduced this with a second `resets_on_clear` table
+after GLINT.1. Verify ancestor block IDs, function counts, sibling
+order and profile mappings before projecting fields. Include an
+empty function, levels 2 and 4 with an intervening heading, skipped
+levels, a path through level nine and a legacy report with no
+counts. The owner also found that the draft import's new optional
+profile argument needed the same owner and revision checks as
+publication. Both gates now share the check. Independent recheck
+pending.
 
 ### T06-LINK-01 and T06-LINK-02 · Owner verification
 
@@ -279,7 +309,19 @@ reproduced all three through deterministic validation.
 The owner also verified the reviewer's concern about alternate
 identities. An unusable signal or connection could disappear
 when the other key was complete. Test false, zero and whitespace
-on both paths. Independent recheck pending.
+on both paths.
+
+**T06-LINK-02-R, 03 and 04 · APPROVED · FIXED_AND_VERIFIED.**
+`knowledge_release_review` checked `b05c754` from `1b9f3a4`.
+The probes covered both signed Booleans, competing policies,
+two independent demands, same and different IDs, group owner
+conflict and exact credit on the independent row. The review
+passed 285 and 132 tests. The first adjacent attempt lacked
+45 shared fixture setups. No pass is claimed for those setups.
+T06-LINK-05–07 concern alternate addresses, shared cells and
+development receipt compatibility. T06-PERF-01 concerns copies
+of evidence for functions outside the catalog. Track them
+separately before integration.
 
 ## T16 preflight
 

@@ -178,7 +178,7 @@ library = parse_docx(
 workbook = source(
     "templates/configuration_attributes.xlsx", "attributes", "config-attributes-v1", "attributes-v1"
 )
-report = import_attributes(workbook, library)
+report = import_attributes(workbook, library, profile=profile)
 print(report.model_dump_json(indent=2))
 assert not report.blocked, report.issues
 ```

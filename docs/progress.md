@@ -33,11 +33,12 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | M4-T15-CLI1 · Paired CLI after 1fc907c | VERIFIED_LOCAL | Default readback approved on 1b7e384. Explicit output path follow-ups tracked below. |
 | M4 | M4-T15-CLI1a and CLI1b · Output after 1b7e384 | VERIFIED_LOCAL | 20 targeted, 216 related and 48 worktree checks. Independent approval on a44ac23 for physical destination and traversal. |
 | M4 | M4-T10-REPLAY · Model controls after 1b9f3a4 | CHANGES_REQUESTED | Artifact check and pinned replay fail on two link cases. Preserve the three earlier measurements. Verify the additional questions under current controls. |
-| M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | IN_REVIEW | Check owners across the entire component. Preserve independent statements and compatible observations. 563 unit and 282 integration checks passed. |
-| M4 | T06-LINK-04 · Reviewed fitment after 1b9f3a4 | IN_REVIEW | Compare each reviewed subject and its signer. Check both Boolean values and retain policy citations. Included in the same 845 checks. |
+| M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Preserve independent statements and compatible observations. 563 unit and 282 integration checks passed. |
+| M4 | T06-LINK-04 · Reviewed fitment after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Check both Boolean values and retain policy citations. Included in the same 845 checks. |
+| M4 | T06-LINK-05–07 and PERF-01 · Custom orders after b05c754 | CHANGES_REQUESTED | Check malformed alternate scopes, multi-clause cells and development receipt versions. Avoid copying evidence to unused conflict sets. |
 | M4 | T05-PUB-02-R · T04–05 after 75dc325 | VERIFIED_LOCAL | Approved on 270023b. 31 focused, 587 related and 119 worktree checks. Verify every native locator before accepting fields. |
-| M4 | T05-PUB-02-R2 / R1 · T04–05 sequence after 270023b | IN_REVIEW | 15 new negative controls. 134 focused, 602 adjacent and 134 worktree checks. Check ancestor and sibling order and revision attributes. |
-| M4 | T05-PUB-02-R3 · Word heading structure after 89d7d4e | CHANGES_REQUESTED | Check active function ancestors, level restrictions and counts before accepting a configuration boundary. |
+| M4 | T05-PUB-02-R2 / R1 · T04–05 sequence after 270023b | VERIFIED_LOCAL | 15 new negative controls. 134 focused, 602 adjacent and 134 worktree checks. Both reviewers approved the sequence checks on 89d7d4e. |
+| M4 | T05-PUB-02-R3 · Word heading structure after 89d7d4e | IN_REVIEW | Check open ancestors, level order, profile and counts. 148 targeted, 655 worktree checks. Byte-identical CLI and import examples. |
 | M4 | T06-LINK-01, T06-LINK-02 · Order ownership after T05 | VERIFIED_LOCAL | 69 focused cases, 512 unit and 282 integration checks. Original identity and single-row cases approved on 1b9f3a4. Follow-ups tracked separately. |
 | M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
 | M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | VERIFIED_LOCAL | Approved on 270023b. Check final labels and all active declarations on disk and in the native import. |
@@ -61,6 +62,95 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T05-PUB-02-R3 · Check the active Word heading occurrence
+
+2026-12-21 UTC. The reviewers approved the preceding sequence
+fix. The native reviewer found an impossible heading boundary
+on `89d7d4e`. In a private copy of `a44ac23`, one initial
+snapshot probe used the wrong output filename. Correcting it
+and adding the shallow case gave six false acceptances and two
+positive controls. Two more false acceptances involved a final
+empty function. A role mismatch was already rejected on reload
+with a different error. The first implementation passed 145
+of 146. It had checked only the first child, which may be deeper
+than the last. Check the shallowest child. All 146 passed, then
+614 adjacent tests and 146 in the feature worktree. An independent
+enumeration of the 256 four-heading sequences using levels 1–4
+produced 14 outlines. All 54,432 combinations of outline, allowed
+styles and function level had the expected set of possible counts.
+
+Two more cases showed that a supplied profile with the wrong owner
+or revision could still enter the draft. A native level 1 to 3
+control passed. Move the exact profile check to the shared reader.
+All 148 targeted cases passed. The CLI regenerated matching
+142,527-byte draft, published and example snapshots. The sidecar
+verified. Passing the layout to the authoring example reproduced
+all 11,410 bytes of its saved import report.
+The feature worktree passed 655 checks with real synthetic
+documents. Next independently review the Word fix and finish
+the T06 follow-ups identified at `b05c754`. The original
+T06-LINK-02-R, 03 and 04 now have independent approval.
+The current work remains on `codex/t16-release-readiness`.
+
+```sh
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py -q --tb=short --junitxml=$work/zmtree-red2.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py -k "sibling and not skip" -q --tb=short --junitxml=$work/zmtree-red3.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py \
+  tests/integration/test_knowledge_locators.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_docx_parser.py -q --tb=short --junitxml=$work/zmtree-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py \
+  tests/integration/test_knowledge_locators.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_docx_parser.py -q --tb=short --junitxml=$work/zmtree-green2.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py \
+  tests/integration/test_docx_parser.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_assignments.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_retrieval.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_candidate_validation.py \
+  tests/integration/test_knowledge_headings.py -q --tb=short --junitxml=$work/zmtree-adj.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py \
+  tests/integration/test_knowledge_locators.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_docx_parser.py -q --tb=short --junitxml=$work/zmtree-current.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py -k "wrong or skip" -q --tb=short --junitxml=$work/zmtree-mismatch.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_headings.py \
+  tests/integration/test_knowledge_locators.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_docx_parser.py -q --tb=short --junitxml=$work/zmtree-agree.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py \
+  tests/integration/test_docx_parser.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_assignments.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_retrieval.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_candidate_validation.py \
+  tests/integration/test_knowledge_headings.py \
+  tests/unit/test_rules.py -q --tb=short --junitxml=$work/zmtree-final.xml || exit $?
+test ! -e $work/zmtree-generated
+mkdir -m 700 $work/zmtree-generated
+uv run --offline --frozen python -m synthetic.renderers.fixtures --suite anchors --output $work/zmtree-generated/anchors
+uv run --offline --frozen busconfig knowledge compile --input $work/zmtree-generated/anchors/knowledge --output $work/zmtree-generated/knowledge
+uv run --offline --frozen busconfig knowledge compile --input $work/zmtree-generated/anchors/knowledge --output $work/zmtree-generated/release --publish
+(cd $work/zmtree-generated/release && shasum -a 256 -c snapshot.sha256)
+cmp $work/zmtree-generated/release/snapshot.json docs/examples/mica-knowledge/snapshot.json
+cmp $work/zmtree-generated/knowledge/draft.json docs/examples/mica-knowledge/snapshot.json
+wc -c docs/examples/mica-knowledge/snapshot.json
+uv run --offline --frozen ruff check src/busconfig/ingest/docx_headings.py src/busconfig/ingest/docx_parser.py src/busconfig/knowledge/compiler.py src/busconfig/knowledge/snapshots.py tests/integration/test_knowledge_headings.py
+uv run --offline --frozen ruff format --check src/busconfig/ingest/docx_headings.py src/busconfig/ingest/docx_parser.py src/busconfig/knowledge/compiler.py src/busconfig/knowledge/snapshots.py tests/integration/test_knowledge_headings.py
+git diff --check
+```
 
 ### T06-LINK-02-R, 03 and 04 · Check the component and the signature
 

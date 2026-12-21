@@ -97,6 +97,30 @@ All children of one physical revision share the supplied ID,
 author and date. Distinct wrappers may reuse the same ID. A
 heading may keep an existing prefix of the preceding title path
 and append its own text. It cannot add unseen ancestors.
+
+A configuration must cite the actual open function heading.
+Two identical titles in different paragraphs have distinct IDs.
+A child has a larger native level number than its parent.
+Sibling level numbers can stay the same or decrease as the
+reader encounters them. An increase would instead start a child.
+The numeric level need not equal path length. For example, with
+functions at level 2 and configurations at 4, a level 3 heading
+after a configuration closes it but keeps the function open.
+With functions at 1 and configurations at 2, a level 3 addendum
+remains part of the configuration.
+
+Use the declared levels and exact catalog entries at publication,
+on reload and when passing `profile=` to
+[`import_attributes`](knowledge-authoring.md). Require the
+reported number of function headings when present. A mapped
+function can have an empty occurrence. Every configuration
+heading must have its own unit. Earlier standalone reports
+have paths without numeric styles. Without a profile, the
+importer checks whether at least one of the 36 possible level
+pairs fits the **whole** document. An ambiguous path alone
+cannot establish a specific numeric style. Keep the layout
+and original document with the report.
+
 These checks detect contradictions inside a report. Ordinals
 of different element types alone cannot determine their relative
 order. Keep the pinned original for native inspection.

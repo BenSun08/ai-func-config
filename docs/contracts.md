@@ -109,6 +109,15 @@ requires an inline revision, even in the final paragraph. See
 [order checks on effective reports](docx-profile.md#order-checks-on-a-complete-effective-report)
 and [DOCX profile and feature support](docx-profile.md).
 
+Check the open function occurrence by its source block ID.
+Require one consistent assignment of levels for all headings and
+any reported counts. `import_attributes(workbook, library, *,
+profile=None)` accepts a layout for the same exact level, label,
+owner and revision checks used in the knowledge bundle. Supply
+it whenever available. A standalone call without a layout can
+rule out impossible outlines but cannot recover a missing style.
+A complete published snapshot always requires the layout.
+
 ## Values, issues and evidence
 
 Facts use exactly `KNOWN`, `MISSING`, `NOT_APPLICABLE`, and `CONFLICT`. `KNOWN`
