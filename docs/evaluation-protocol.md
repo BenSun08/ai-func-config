@@ -351,7 +351,10 @@ uv run --frozen python -m evals.runners.ablate_retrieval --split validation
 ```
 
 To collect a new development measurement, choose an unused directory
-outside `evals/reports`, including after resolving filesystem links.
+outside `evals/reports`. The command checks directory identities,
+including aliases on case-insensitive volumes. It creates only the
+normalized destination. An existing file or directory and a
+symbolic link in the final position are all invalid.
 The command below executes the 14 development orders using the
 current controls. Inspect `summary.md` and `manifest.json` in that
 directory. Keep the acquisition separate from the registered study.

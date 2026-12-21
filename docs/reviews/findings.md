@@ -167,7 +167,24 @@ would hit the different registration first. The held-out runner
 remained read-only. The owner reproduced the dispatch with
 a stop before acquisition. Default to readback even for a missing
 directory. Refuse explicit paired output anywhere under the
-reports tree. Independent recheck pending.
+reports tree.
+
+The independent recheck at `1b7e384` approved default readback
+(**M4-T15-CLI1 · FIXED_AND_VERIFIED**). Fourteen read failures
+left the inventory unchanged. Prior control and denominator tests
+still passed. Two related P2 changes were requested for explicit
+output at `study.py:632–637,435`.
+
+- **M4-T15-CLI1a.** A different capitalization referred to the
+  same real archive directory on the test volume. Compare actual
+  file identities along the existing path.
+- **M4-T15-CLI1b.** Parent traversal could leave a directory in
+  the archive even with a destination outside it. Create only
+  the checked path and verify the full archive inventory against
+  the pre-command listing. Repeat via a link.
+
+The owner independently reproduced both problems with a private
+folder and verified the repair. Independent recheck pending.
 
 ### T05-PUB-02-R · Owner verification
 

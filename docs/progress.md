@@ -30,12 +30,14 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Recheck the six source findings, then repeat the clean deployment, interrupted clarification and live worker recovery. |
 | M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | VERIFIED_LOCAL | Independent approval on cf3f934. 12 focused and 403 related checks. The three unsafe signature cases now fail preflight. |
 | M4 | M4-T15-DEV · Development controls after 25416e1 | VERIFIED_LOCAL | Approved 1fc907c. Actual v26 capture and readback of all 14 development orders. Retain the pinned v25 archive. |
-| M4 | M4-T15-CLI1 · Paired CLI after 1fc907c | IN_REVIEW | 13 focused, 209 related and 41 integrated checks. Refuse a missing archive without starting a new acquisition. |
+| M4 | M4-T15-CLI1 · Paired CLI after 1fc907c | VERIFIED_LOCAL | Default readback approved on 1b7e384. Explicit output path follow-ups tracked below. |
+| M4 | M4-T15-CLI1a and CLI1b · Output after 1b7e384 | IN_REVIEW | 20 targeted, 216 related and 48 worktree checks. Use filesystem identity and create only the checked path. |
 | M4 | M4-T10-REPLAY · Model controls after 1b9f3a4 | CHANGES_REQUESTED | Artifact check and pinned replay fail on two link cases. Preserve the three earlier measurements. Verify the additional questions under current controls. |
 | M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | CHANGES_REQUESTED | Match ownership across accepted links. Block an unresolved instance from borrowing a property. Verify through the public pipeline. |
 | M4 | T06-LINK-04 · Reviewed fitment after 1b9f3a4 | CHANGES_REQUESTED | An extra label lost the signed Boolean on the custom intake path. Exercise both Boolean values, corroborating and competing policies. |
 | M4 | T05-PUB-02-R · T04–05 after 75dc325 | VERIFIED_LOCAL | Approved on 270023b. 31 focused, 587 related and 119 worktree checks. Verify every native locator before accepting fields. |
 | M4 | T05-PUB-02-R2 / R1 · T04–05 sequence after 270023b | IN_REVIEW | 15 new negative controls. 134 focused, 602 adjacent and 134 worktree checks. Check ancestor and sibling order and revision attributes. |
+| M4 | T05-PUB-02-R3 · Word heading structure after 89d7d4e | CHANGES_REQUESTED | Check active function ancestors, level restrictions and counts before accepting a configuration boundary. |
 | M4 | T06-LINK-01, T06-LINK-02 · Order ownership after T05 | IN_REVIEW | 69 focused cases, 512 unit and 282 integration checks. Require compatible labels, usable scopes and an owner for current properties. |
 | M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
 | M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | VERIFIED_LOCAL | Approved on 270023b. Check final labels and all active declarations on disk and in the native import. |
@@ -59,6 +61,38 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### M4-T15-CLI1a and CLI1b · Verify the output directory
+
+2026-12-21 UTC. The reviewer verified default archive readback at
+`1b7e384`. A private copy of `89d7d4e` reproduced three unwanted
+directory creations. Case variants reached the development
+directory. A parent traversal with or without a symbolic link
+created a second directory inside the archive along the way.
+The probes substituted only directory creation for measurement.
+Four other controls passed. No real archive changed.
+
+Verify the existing directory identities. Create the output only
+at the checked destination, keeping the final path component
+unresolved so a dangling symlink cannot redirect the operation.
+Twenty targeted and 216 related checks passed, then 48 in the
+worktree. Next independently recheck those paths and complete
+the open T06, Word heading and M2 corrections.
+
+```sh
+uv run --offline --frozen pytest tests/acceptance/test_experiment_archive.py -k never_creates_intermediate -q --tb=short --junitxml=$work/zmcase-red.xml || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_experiment_archive.py -k 'never_creates_intermediate or paired_readback or fill_a_hole or fresh_development_path' -q --tb=short --junitxml=$work/zmcase-green.xml || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_experiment_archive.py \
+  tests/acceptance/test_experiment_size.py \
+  tests/acceptance/test_release_gates.py \
+  tests/acceptance/test_result_publication.py \
+  tests/acceptance/test_observation_versions.py -q --tb=short --junitxml=$work/zmcase-adj.xml || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_experiment_archive.py \
+  tests/acceptance/test_experiment_size.py -q --tb=short --junitxml=$work/zmcase-current.xml || exit $?
+uv run --offline --frozen ruff check evals/runners/study.py tests/acceptance/test_experiment_archive.py
+uv run --offline --frozen ruff format --check evals/runners/study.py tests/acceptance/test_experiment_archive.py
+git diff --check
+```
 
 ### T05-PUB-02-R2 and R1 · Verify the Word block sequence
 

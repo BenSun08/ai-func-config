@@ -280,3 +280,53 @@ def test_explicit_fresh_development_path_uses_current_controls(tmp_path, monkeyp
     with pytest.raises(ValueError, match="No paired test run"):
         study.run_paired("test", out)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "route", ["case", "alias", "parent", "nested-parent", "existing", "dangling", "valid"]
+)
+def test_paired_output_never_creates_intermediate_archive_entries(tmp_path, monkeypatch, route):
+    reports = tmp_path / "reports"
+    archive = reports / "v0.1"
+    archive.mkdir(parents=True)
+    (archive / "receipts.json").write_text("{}")
+    monkeypatch.setattr(study, "REPORTS", archive)
+    link = tmp_path / "archive-link"
+    link.symlink_to(archive, target_is_directory=True)
+    upper = tmp_path / "REPORTS"
+    if not upper.exists():
+        # Case-sensitive volume. Still exercise an alias of the existing directory.
+        upper.symlink_to(reports, target_is_directory=True)
+    assert upper.samefile(reports)
+    leaf = tmp_path / "leaf"
+    leaf.symlink_to(tmp_path / "absent")
+    outside = tmp_path / "fresh"
+    targets = {
+        "case": upper / "v0.1" / "development" / "out",
+        "alias": link / "new" / "out",
+        "parent": archive / "hole" / ".." / ".." / ".." / "fresh",
+        "nested-parent": link / "hole" / ".." / ".." / ".." / "fresh",
+        "existing": tmp_path,
+        "dangling": leaf,
+        "valid": tmp_path / "new" / "fresh",
+    }
+    seen = []
+    before = sorted(reports.rglob("*"))
+
+    def create(split, out, commit):
+        out.mkdir(exist_ok=False, parents=True)
+        seen.append(out)
+        return True
+
+    monkeypatch.setattr(study, "git_head", lambda: "e" * 40)
+    monkeypatch.setattr(study, "execute", create)
+    if route in {"case", "alias", "existing", "dangling"}:
+        with pytest.raises((ValueError, FileExistsError)):
+            study.run_paired("development", targets[route])
+        assert not seen
+    else:
+        study.run_paired("development", targets[route])
+        target = targets[route] if route == "valid" else outside
+        assert target.is_dir() and seen == [target.resolve()]
+    assert sorted(reports.rglob("*")) == before
+    assert not leaf.exists() and leaf.is_symlink()

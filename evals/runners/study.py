@@ -629,9 +629,17 @@ def run_paired(split, output=None):
         verify(out, split, expected_digest=pin)
         print("Verified archived paired measurements without re-running", out)
         return
-    out = Path(output)
+    path = Path(output)
+    # mkdir(parents=True) must never visit a discarded component of a
+    # path containing '..'. Preserve the leaf so a dangling link fails.
+    out = path.parent.resolve() / path.name
+    reports = REPORTS.parent.resolve(strict=True)
     require(
-        not out.resolve().is_relative_to(REPORTS.parent.resolve()),
+        path.name not in {"", ".."}
+        and not out.is_symlink()
+        and not out.is_relative_to(reports)
+        # A case-insensitive volume may spell the same directory differently.
+        and not any(p.exists() and p.samefile(reports) for p in (out, *out.parents)),
         "Use a fresh output directory outside the reports archive",
     )
     if not execute(split, out, git_head()):
