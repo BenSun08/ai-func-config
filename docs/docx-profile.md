@@ -41,6 +41,16 @@ The XML path disambiguates nested tables in different parent cells. Text spans
 use half-open character offsets into the preserved block text. A table marker
 has no text span. Empty paragraphs retain a zero-length span.
 
+For a complete effective library, attribute import and release replay
+verify every block against the ordered region list and its native
+XML address. The document part, table ordinals, nearest cell, block
+kind, text span and enclosing revision must agree. An inline run
+names its physical paragraph, even when a revision wraps the run.
+An insertion containing a whole paragraph still owns a paragraph.
+These checks include uncited and deleted evidence. They check the
+stored representation. Verifying the choice of snapshot still
+requires the separately reviewed pin.
+
 ## Effective content in v2
 
 Set `effective_content_policy` to `"WORD_FINAL"` in the declared profile to

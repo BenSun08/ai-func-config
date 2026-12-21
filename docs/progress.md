@@ -30,7 +30,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Recheck the six source findings, then repeat the clean deployment, interrupted clarification and live worker recovery. |
 | M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | VERIFIED_LOCAL | Independent approval on cf3f934. 12 focused and 403 related checks. The three unsafe signature cases now fail preflight. |
 | M4 | M4-T15-DEV · Development controls after 25416e1 | IN_REVIEW | 62 focused and 529 related checks. The current development runner uses v26. Pinned v0.1 readback retains v25. |
-| M4 | T05-PUB-02-R · T04–05 after 75dc325 | IN_PROGRESS | Check run, paragraph and cell metadata against native locators on a newly pinned snapshot. |
+| M4 | T05-PUB-02-R · T04–05 after 75dc325 | IN_REVIEW | 31 focused, 587 related and 119 worktree checks passed. Verify every native locator before accepting fields. |
+| M4 | T06-LINK-01, T06-LINK-02 · Order ownership after T05 | IN_PROGRESS | Separate invalid identity from missing evidence. Check generic labels, aliases and explicit demand before catalog lookup. |
 | M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
 | M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | IN_REVIEW | 17 targeted and 278 related checks. Verify final labels and all active declarations on disk and in the native import. |
 | M4 | T16-W07-R1 · Timing of worker loss | IN_PROGRESS | 90 focused and 157 adjacent checks passed. Confirm the held request before expiry on Linux. |
@@ -53,6 +54,59 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T05-PUB-02-R · Check Word positions before extracting claims
+
+2026-12-21 UTC. At `25416e1` the original snapshot pin refused all
+changes. After recomputing the references, projection, snapshot ID
+and sidecar, ten malformed cases loaded successfully. The row-only
+case failed later on the field check. The positive control for a
+nested table and inserted paragraph passed. Seven more inconsistent
+metadata cases then passed the old reader when they should have failed.
+
+The complete library now needs the same block order and native
+positions at attribute import and snapshot validation. Test this
+before filtering out uncited fields. No document or released
+snapshot was edited. The checks compare internal evidence and
+cannot establish authorship of a new pin.
+
+The two initial runs had 11 failures and one pass, then seven
+failures. All 31 focused cases passed after the change. The
+587-case regression passed on a private extraction of
+`3ae55eb59b90628589abaf452a2c31da71c341c5` with these four files
+applied. After byte comparison and transfer onto `1fc907c`,
+all 119 DOCX and knowledge release cases passed in the working
+tree. Ruff checks and formatting passed. The staged correction
+awaits two independent rechecks. Next, close the T06 ownership
+findings before the release rehearsal.
+
+Commands used the private test trees for the first four groups
+and the feature checkout for the last group.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py -q --tb=short --junitxml=$work/zmwordpath-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py -k complete_docx_claims -q --tb=short --junitxml=$work/zmwordmore-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py \
+  tests/integration/test_knowledge_release.py -k 'docx_claims or test_knowledge_locators or final_field or revised_label or disk_replay_checks_final' -q --tb=short --junitxml=$work/zmwordpath-green.xml || exit $?
+cd $work/word-locator-current && export BUSCONFIG_MODEL_MODE=disabled
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py \
+  tests/integration/test_docx_parser.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_native_demo.py \
+  tests/integration/test_native_profiles.py \
+  tests/integration/test_native_assignments.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_retrieval.py \
+  tests/unit/test_preparation.py \
+  tests/unit/test_candidate_validation.py -q --tb=short --junitxml=$work/zmwordpath-adj.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_locators.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_docx_parser.py -q --tb=short --junitxml=$work/zmwordr-current.xml || exit $?
+uv run --offline --frozen ruff check src/busconfig/ingest/docx_parser.py src/busconfig/knowledge/compiler.py src/busconfig/knowledge/snapshots.py tests/integration/test_knowledge_locators.py
+uv run --offline --frozen ruff format --check src/busconfig/ingest/docx_parser.py src/busconfig/knowledge/compiler.py src/busconfig/knowledge/snapshots.py tests/integration/test_knowledge_locators.py
+```
+
 
 ### M4-T15-DEV · Separate development capture and archive replay
 

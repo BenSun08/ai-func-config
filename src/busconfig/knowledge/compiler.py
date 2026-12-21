@@ -31,6 +31,7 @@ from busconfig.domain.serialization import (
     parse_representable_decimal,
     reject_duplicate_json_keys,
 )
+from busconfig.ingest.docx_parser import validate_effective_docx_blocks
 from busconfig.knowledge.authoring import authoring_book
 
 TYPES = {
@@ -510,6 +511,10 @@ def import_attributes(workbook: SourceDocument, library: ParseResult) -> Attribu
         ):
             raise _Invalid("LIBRARY_UNRESOLVED", "Supply a complete effective function library")
         validate_source_ids([workbook, library.document], list(library.source_blocks))
+        try:
+            validate_effective_docx_blocks(library)
+        except ValueError as exc:
+            raise _Invalid("LIBRARY_UNRESOLVED", str(exc)) from exc
         units = {u.config_revision_id: u for u in library.configurations}
         if len(units) != len(library.configurations):
             raise _Invalid("LIBRARY_UNRESOLVED", "Ambiguous configuration revision")

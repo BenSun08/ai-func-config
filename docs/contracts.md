@@ -96,6 +96,12 @@ heading counts and the extracted unit count. Earlier reports can omit it.
 A complete report requires matching configuration counts and every block in
 each native configuration body. The extracted count
 must match the serialized units even on an incomplete report.
+
+Before consuming a complete effective library, check the physical
+cell, table, paragraph or run and its revision against each locator.
+Check the full body in order, including uncited blocks. A discrepancy
+blocks attribute import with `LIBRARY_UNRESOLVED` and invalidates
+the snapshot even if the supplied pin matches its serialized data.
 [DOCX profile and feature support](docx-profile.md)
 
 ## Values, issues and evidence

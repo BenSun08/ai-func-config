@@ -148,6 +148,17 @@ and check the old controls independently on archive readback.
 The implementation removed the temporary fixture override.
 Independent review pending.
 
+### T05-PUB-02-R · Owner verification
+
+The owner reproduced the second label problem on `25416e1`
+at disk readback. The independent report concerned a
+different pin. The original pin rejected the changes throughout.
+The repair verifies the ordered inventory, part, paragraph, run,
+table and cell before deriving a candidate or extracting a value.
+The owner verified rejection of an inconsistent separately pinned
+snapshot, rejection during attribute import and successful replay
+of the valid nested and inserted content. Independent review pending.
+
 ## T16 preflight
 
 Three independent read-only reviewers examined

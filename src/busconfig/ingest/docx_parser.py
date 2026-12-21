@@ -1,5 +1,6 @@
 """Read structural evidence from a pinned Word function library in native block order."""
 
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from io import BytesIO
@@ -622,6 +623,94 @@ class _Reader:
                 unmapped_columns=(),
             ),
         )
+
+
+_BODY = "#/w:document/w:body/"
+_POSITION = re.compile(r"w:(tbl|tr|tc|p|ins|del|r)\[([1-9][0-9]{0,9})\]")
+
+
+def _native_position(path):
+    """Decode the paths emitted by _Reader.walk without resolving a document."""
+    part, marker, tail = path.partition(_BODY)
+    if not marker or not part.startswith("/") or "#" in part:
+        raise ValueError("Invalid DOCX body location")
+    nodes = []
+    for segment in tail.split("/"):
+        match = _POSITION.fullmatch(segment)
+        if not match:
+            raise ValueError("Invalid DOCX paragraph or table position")
+        nodes.append((match[1], int(match[2]) - 1))
+
+    tables = []
+    cell = None
+    pos = 0
+    while nodes[pos][0] == "tbl":
+        tables.append(nodes[pos][1])
+        if pos + 1 == len(nodes):
+            return part, tuple(tables), cell, "table", None, None
+        if pos + 3 >= len(nodes) or (nodes[pos + 1][0], nodes[pos + 2][0]) != ("tr", "tc"):
+            raise ValueError("Invalid DOCX table cell")
+        cell = (nodes[pos + 1][1], nodes[pos + 2][1])
+        pos += 3
+
+    names = [tag for tag, _ in nodes[pos:]]
+    revision = None
+    if names[0] in {"ins", "del"}:
+        revision = names.pop(0)
+        if names != ["p"]:
+            raise ValueError("Invalid DOCX paragraph revision")
+    if names == ["p"]:
+        return part, tuple(tables), cell, "paragraph", revision, None
+    if len(names) == 3 and names[1] in {"ins", "del"}:
+        revision = names.pop(1)
+    if names != ["p", "r"]:
+        raise ValueError("Invalid DOCX run position")
+    paragraph = path.rsplit("/", 2 if revision else 1)[0]
+    return part, tuple(tables), cell, "run", revision, paragraph
+
+
+def validate_effective_docx_blocks(library: ParseResult) -> None:
+    """Require a complete library's block metadata to agree with its physical locations."""
+    paths = library.completeness.supported_regions
+    if len(paths) != len(library.source_blocks) or len(set(paths)) != len(paths):
+        raise ValueError("Missing or repeated DOCX block locations")
+    root = None
+    headings = ()
+    for index, block in enumerate(library.source_blocks):
+        loc = block.locator
+        if (
+            not isinstance(loc, DocxLocator)
+            or paths[index] != loc.xml_path
+            or loc.block_index != index
+        ):
+            raise ValueError("DOCX block order differs from the source inventory")
+        part, tables, cell, kind, revision, paragraph = _native_position(loc.xml_path)
+        if root is None:
+            root = part
+        if (
+            kind == "paragraph"
+            and not tables
+            and not revision
+            and block.formatting.get("kind") == "heading"
+        ):
+            kind = "heading"
+            if not loc.heading_path or loc.heading_path[-1] != block.raw_text:
+                raise ValueError("Invalid DOCX heading")
+            headings = loc.heading_path
+        span = loc.text_span
+        if (
+            root != part
+            or tables != loc.table_path
+            or cell != loc.cell
+            or loc.heading_path != headings
+            or kind != block.formatting.get("kind")
+            or revision != block.formatting.get("revision_kind")
+            or paragraph != block.formatting.get("paragraph_path")
+            or block.effective_status != ("DELETED" if revision == "del" else "CURRENT")
+            or (kind == "table" and (block.raw_text or span is not None))
+            or (kind != "table" and (span is None or span.start or span.end != len(block.raw_text)))
+        ):
+            raise ValueError("DOCX paragraph or table evidence differs from its native locator")
 
 
 def parse_docx(

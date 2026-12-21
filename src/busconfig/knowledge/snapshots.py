@@ -32,7 +32,7 @@ from busconfig.domain.invariants import (
     validate_source_ids,
 )
 from busconfig.domain.serialization import canonical_hash, canonical_json
-from busconfig.ingest.docx_parser import parse_docx
+from busconfig.ingest.docx_parser import parse_docx, validate_effective_docx_blocks
 from busconfig.knowledge.compiler import (
     AttributeImportReport,
     AuthoringReviewRequired,
@@ -167,6 +167,7 @@ class SnapshotCompilation(KnowledgeCompilation):
             != {c.config_revision_id: c.function_id for c in snapshot.config_revisions}
         ):
             raise ValueError("KNOWLEDGE_SOURCE_MISMATCH")
+        validate_effective_docx_blocks(library)
         functions = _function_ids(contents.profile)
         eligible = _eligible_units(inputs, contents.profile, library)
         configs = enrich_catalog(
