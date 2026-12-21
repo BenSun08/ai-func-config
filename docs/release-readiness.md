@@ -1,6 +1,6 @@
 # Mica 0.1.1 local delivery record
 
-**Installation and restore verified locally. The complete T16 gate and final system review are pending.**
+**T16 verified on the feature branch. Local integration, final system review and the main regression remain open.**
 
 [Run the four orders](demo.md#four-orders) · [Install on private Linux](runbook.md) ·
 [Inspect the recovered workbook](examples/operations/approved.xlsx) ·
@@ -203,7 +203,7 @@ inputs. See the [separate quality comparison](../evals/reports/m2-comparison.md)
 | M1 · T03–09 | [Native draft](m1-demo.md) and [paired smoke](../evals/reports/m1/summary.md). All three checked strategies matched 4/4. Score alone proposed one wrong choice. |
 | M2 · T10 | [Nine paired orders](../evals/reports/m2-comparison.md). Deterministic outcomes held on all nine. Only the scripted client demonstrated a useful positive result. The [current CPU measurement](model-endpoint.md#current-custom-order-comparison) confirmed the negative result with the new owner questions. All seven live replies were rejected. Two orders required no inference. |
 | M3 · T11–14 | [Review walkthrough](review-demo.md) and [workbook checks](export-columns.md#screen-and-print-inspection). PostgreSQL revisions and evidence support review, approval, invalidation and export. |
-| M4 · T15–16 | [Frozen comparison](../evals/reports/release-v0.1.md), this clean handoff and the [learning exercise](demo.md#turn-a-review-into-a-reproducible-correction). The second installation recovered an [interrupted correction](progress.md#recover-an-interrupted-clarification). The full checks and integration are pending. |
+| M4 · T15–16 | [Frozen comparison](../evals/reports/release-v0.1.md), this clean handoff and the [learning exercise](demo.md#turn-a-review-into-a-reproducible-correction). The second installation recovered an [interrupted correction](progress.md#recover-an-interrupted-clarification). The [T16 verification](progress.md#t16-grouped-verification) passed. |
 
 ## Frozen results behind the default
 
@@ -282,5 +282,10 @@ retains earlier failures and identifies the checks repeated after the
 last change. The [test guide](environment.md#configure-the-full-test-suite)
 gives the Linux, PostgreSQL and Chromium prerequisites.
 
-The full T16 checks, independent evidence review, local integration,
-system review and verification of the integrated main remain open.
+The [handoff review](reviews/findings.md#t16-installation-and-handoff-review),
+[test repair](reviews/findings.md#t16-obs--acceptance-gate) and
+[grouped verification](progress.md#t16-grouped-verification) cover
+`1c686306e1ee7bc7dfe522cd60de78e93ba1c7d7`. All 6,012 tests passed
+without skips, including the deployment and recovery suite. The
+mandatory matrix reproduced all 381 phases. Local integration,
+final system review and the main regression remain open.

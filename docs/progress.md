@@ -27,8 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | CHANGES_REQUESTED | [Three handoff approvals](reviews/findings.md#t16-installation-and-handoff-review) on `aefb29e`. Resolve the two failures in the acceptance group before integration. |
-| M4 | T16-OBS · Owner fault injection after aefb29e | IN_REVIEW | [Reproduced and repaired the driver](#t16-obs--test-an-incorrect-instance-owner). Recheck independently, then repeat all groups. |
+| M4 | T16 operations after M3 and T15 gate | VERIFIED_LOCAL | [Handoff review](reviews/findings.md#t16-installation-and-handoff-review) and [grouped checks](#t16-grouped-verification) passed on `1c68630`. Local integration is next. |
+| M4 | T16-OBS · Owner fault injection after aefb29e | VERIFIED_LOCAL | [Independent recheck](reviews/findings.md#t16-obs--acceptance-gate) on `1c68630`, followed by all four [groups](#t16-grouped-verification). |
 | M4 | T16-FW-01/02 and SHIP-OBS1/2 after 196a4f5 | VERIFIED_LOCAL | Independent approvals on `fcdeb74`. Confirmed timing and failure codes in the new worker drill. |
 | M4 | T16-FR01/02 after 196a4f5 | VERIFIED_LOCAL | [Historical knowledge](#t16-fr01-and-t16-fr02--knowledge-history-and-first-upload) approved on `fcdeb74`, repeated in the [Linux upgrade](#upgrade-an-existing-installation). |
 | M4 | T16-REPLAY · Retained custom orders after 196a4f5 | VERIFIED_LOCAL | [Rebind, partial upload and queue](#t16-replay--reader-version-on-a-retained-order) reviewed across native and custom orders on `fcdeb74` and `95accef`. |
@@ -72,6 +72,56 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16 grouped verification
+
+The [three independent reviewers](reviews/findings.md#t16-installation-and-handoff-review)
+approved `aefb29e` before the [two failures](#t16-obs--test-an-incorrect-instance-owner).
+The [independent recheck](reviews/findings.md#t16-obs--acceptance-gate)
+covered the repair on `1c686306e1ee7bc7dfe522cd60de78e93ba1c7d7`.
+I ran the checks on that commit in the clean T16 worktree
+with the [full test environment](environment.md#configure-the-full-test-suite).
+On 21 December 2026 the gate ran from 12:47:08 to 15:26:06 UTC.
+I verified HEAD and a clean worktree before and after the run.
+
+```bash
+git diff --check 4e22bd6..HEAD
+uv lock --offline --check
+uv run --offline --frozen python -m scripts.release_report | cmp - evals/reports/release-v0.1.md
+uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen python -m evals.runners.mandatory --output "$work/zgroup11-mandatory.json"
+bash scripts/verify.sh
+```
+
+The archive, 165 runtime files, 27 operator files, 13 rendered
+examples and 14 assembly inputs matched `95accef`. Checks covered
+the six Git evidence pins and both registration histories. The
+17 measures matched all three frozen splits. No new validation or
+held-out observations were taken. All 120 named checks and 33
+test files were present. The 52 mandatory groups included 42
+design scenarios and ten additional groups. All 134 assignments
+resolved to 127 distinct tests. These passed in 174.89 s, with all
+381 phases matching the frozen receipt. The suite totals below
+count each test once.
+
+| Group | Passed | Seconds | Warnings |
+|---|---:|---:|---:|
+| Unit | 1456 | 258.54 | 0 |
+| Integration | 3117 | 6557.10 | 25 |
+| Browser | 117 | 966.03 | 0 |
+| Acceptance | 1322 | 1432.65 | 0 |
+
+All 6,012 checks passed with no skips, failures or errors.
+The 25 openpyxl warnings concern conditional formatting
+extensions in the synthetic fixtures. Lint, formatting for 448
+files, stored artifacts and the final whitespace check passed.
+The suites used real PostgreSQL, Chrome and Linux deployment
+and recovery. The [interruption exercise](#interruption-with-the-dedicated-cpu-model)
+used a separate local CPU model.
+
+**Next.** Integrate the verified T16 changes into local main. Check
+the actual integration with the full test command and independent
+system review, then close any findings before the final regression.
 
 ### T16-OBS · Test an incorrect instance owner
 

@@ -1860,7 +1860,7 @@ accepts a negative result and keeps inference optional.
 - [x] Record actual machine resources and model access; configure isolated application/model environments and authenticated server access where needed.
 - [x] Implement backup/restore instructions and the disposable restore harness. Run `uv run pytest tests/acceptance/test_restore.py -q` against a clean destination.
 - [x] Demonstrate one correct selection, one same-function composition rejection, one evidence conflict, and one reviewed replacement with fresh validation.
-- [ ] Commit the deployment/runbook materials. Gate: another engineer can reproduce the demonstration using synthetic data and understand every unresolved limitation.
+- [x] Commit the deployment/runbook materials. Gate: another engineer can reproduce the demonstration using synthetic data and understand every unresolved limitation.
 
 ### Learning checkpoints
 

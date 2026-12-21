@@ -1179,7 +1179,7 @@ the held-out test split or describe synthetic success as field validation.
 
 - [x] **T16.1 — Package and deploy to an isolated target.** Build with the frozen lockfile, non-root runtime user, persistent database/files, health checks, and a separate migration step. Pin image digests and record schema/model/prompt versions. `test_deployment_starts_from_clean_state`, `test_secrets_absent_from_manifest`, and `test_model_down_does_not_break_review_health` verify behavior. First use loopback/private access. See the [Linux candidate manifest and smoke log](examples/operations/deployment.json) and [real worker interruption receipt](examples/operations/worker-restart.json). T16.3 repeats the installation from a clean commit.
 - [x] **T16.2 — Prove backup and restore.** Quiesce writes and drain workers, capture database plus files at a consistent boundary, hash the inventory, and restore to a separate empty target. `test_restore_preserves_approved_revision` compares decision hash, selected map, approval, source hashes, and export manifest. `test_restore_refuses_nonempty_target` protects the original environment. Reproduce an approved export without a model call. Deliver backup/restore report and recovery duration measured on the actual machine. See the [measured recovery](progress.md#t162--recover-a-populated-installation-and-reproduce-the-signed-export).
-- [ ] **T16.3 — Rehearse the handoff.** Follow `docs/runbook.md` from a clean checkout, not the original development shell. Demonstrate a correct match, same-function composition rejection, evidence conflict, reviewer replacement, stale approval rejection, and restored export. Record remaining unsupported document/logic patterns. Deliver release tag/commit, demo script, environment inventory, measured limitations, and troubleshooting guide.
+- [x] **T16.3 — Rehearse the handoff.** Follow `docs/runbook.md` from a clean checkout, not the original development shell. Demonstrate a correct match, same-function composition rejection, evidence conflict, reviewer replacement, stale approval rejection, and restored export. Record remaining unsupported document/logic patterns. Deliver release tag/commit, demo script, environment inventory, measured limitations, and troubleshooting guide.
 
 **T16.3 evidence.** See the [clean rehearsal](progress.md#t163--reproduce-a-delivery-from-the-tested-source)
 and [delivery record](release-readiness.md). Check both operator receipts,
@@ -1195,7 +1195,9 @@ worker retries to show the expected outage. Cross-check the wheel plan,
 build project and host fields. Verify existing decisions and approved
 workbooks across knowledge policy changes. Include the same-key
 retry, recovery from an empty order and separate restored target.
-Keep T16.3 open through correction, recheck and a fresh installation.
+The [final handoff review](reviews/findings.md#t16-installation-and-handoff-review)
+and [verification log](progress.md#t16-grouped-verification) cover
+the corrected software, the new installation and the rehearsal.
 
 **T16-OBS · Instance ownership.** Include both native owner fault
 injections in the gate. Check the recorded wrong owners before

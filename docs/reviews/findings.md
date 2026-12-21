@@ -80,7 +80,22 @@ The [targeted repair](../progress.md#t16-obs--test-an-incorrect-instance-owner)
 preserves both flags and changes the owner and labels only in
 the synthetic worker. Require the recorded incorrect owners and
 the evaluator's native instance error. No change to the application,
-scoring or frozen data. Independent recheck and full gates pending.
+scoring or frozen data.
+
+**Independent recheck on `1c686306e1ee7bc7dfe522cd60de78e93ba1c7d7`.**
+`obs_scope_recheck` approved the repair for the next T16 gate.
+Using two separate Git archives, the reviewer reproduced both
+capture failures on `aefb29e` and passed the 21-test module on
+the candidate with the model disabled. Both original development
+orders scored correctly. `E01` remained ineligible for approval
+with four open items. The injected orders kept their assertions,
+sources, instance IDs, scopes, links and component versions.
+Both failed specifically at `link_evidence.verify_links` during
+measurement. Four further controls showed that either removing
+the injection or bypassing the owner check would fail the tests.
+There was no new finding.
+
+The reviewed commit passed all four [test groups](../progress.md#t16-grouped-verification), including both fault cases. **FIXED_AND_VERIFIED.**
 
 ### Independent recheck through 95accef
 
