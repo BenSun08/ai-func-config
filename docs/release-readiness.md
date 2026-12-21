@@ -1,6 +1,6 @@
 # Mica 0.1.1 local delivery record
 
-**Prior installation verified locally. The [T16 review](reviews/findings.md#t16-cumulative-review) requires a corrected build, rehearsal and integration.**
+**Installation and restore verified locally. The complete T16 gate and final system review are pending.**
 
 [Run the four orders](demo.md#four-orders) · [Install on private Linux](runbook.md) ·
 [Inspect the recovered workbook](examples/operations/approved.xlsx) ·
@@ -23,17 +23,17 @@ The [delivery inventory](examples/operations/kit.json) binds the
 runtime, operator tools, renderer inputs, sample files and outputs.
 
 ```bash
-export RELEASE_COMMIT=2bed79d88fe8a80d1c70cdd16216595740df7edb
-export KIT_SHA256=1ab892ff4b93ded73be2df7b8bce556580c4cb32f373020022cdb38d4d726c08
+export RELEASE_COMMIT=95accefc6844458f6375a7bf89950269b0d1bc10
+export KIT_SHA256=92c7a12316a44b4de8950c380d51e22629475182b71251f6744dd9b6e8dec511
 ```
 
 | Check | Observation |
 |---|---|
-| Source assembly | Two independent archives matched at 572,777 bytes on the recorded toolchain. |
+| Source assembly | Two independent archives matched at 575,977 bytes on the recorded toolchain. |
 | Offline installation | Both cold builds agreed on all 6 layers and all 165 installed application files. The worker drill produced the same image again. |
-| Local image | `sha256:012ce4ad8bddafa71415f78c110ed569fd3c0d7d8e7f2d40b87861fffcc0aee3` |
+| Local image | `sha256:a1530a5f75310cd0f1e9ee2946adeb14788b988df3eeda9d9e3d7f4ac49fe9e2` |
 | Runtime | Same immutable image for API and worker, UID 10001, dedicated PostgreSQL volumes, six separate migrations. See [deployment receipt](examples/operations/deployment.json). |
-| Browser | Four real Chrome sessions across two widths on the second installation. The [walkthrough](demo.md) and [inspection record](progress.md#second-installation-and-browser-walkthrough) include original, recovered and restarted sites. |
+| Browser | Four real Chrome sessions across two widths on the second installation. The [walkthrough](demo.md) and [inspection record](progress.md#second-installation-and-browser-walkthrough) cover original, recovered and restarted sites. |
 | Earlier deployment evidence | [T16.1 and T16.2](progress.md#t162--recover-a-populated-installation-and-reproduce-the-signed-export) used development kits. The measurements below use the identified source. |
 
 The archive includes its source commit. Use the two exports above
@@ -112,13 +112,13 @@ ordered layers and installed application inventory.
 
 ## What survived recovery
 
-At `2026-12-21 05:03:33.712486+00` the operator had stopped admission,
+At `2026-12-21 08:38:30.064499+00` the operator had stopped admission,
 drained the queues and stopped the worker. The snapshot covered
 four orders, four runs, six revisions, two approvals and two
 exports. Inventory checked 430 rows across 21 tables and
-34 objects (1,836,422 bytes). All original referenced
+34 objects (1,836,428 bytes). All original referenced
 objects were present. The archive manifest SHA-256 was
-`4686295db07a055bbba7e9aef80628a94374d3c2090d2a48b4becf609d9e0fe5`.
+`052d187f7efd1e0c7e9bfc43530e53591b806883c2d8363f594b028a6b23f6bc`.
 
 A separate installation recovered the database and files from
 a verified copy. A changed archive, a running target and existing
@@ -129,16 +129,16 @@ and validation. A new export job reproduced all five typed sheets
 without another workflow run or model call.
 Open [the resulting workbook](examples/operations/approved.xlsx)
 and follow the [source-cell walkthrough](demo.md#inspect-the-export-and-replay).
-Its SHA-256 is `c08c35e38255ba0801b31bcc98836f1ba2a5bb6fe47e4a4ab4a3b1ee31d77be5`. The original and replay
+Its SHA-256 is `e2513d9158f28659528b96c9fa37c8e90ec64e7af4649a742bc9c169f35c9969`. The original and replay
 also matched byte for byte in this trial. Another export can have
 different ZIP metadata.
 
 | Interval on the disposable host | Seconds |
 |---|---:|
-| Source maintenance window | 45.55 |
-| New recovery installation through readiness | 58.535 |
-| Same start through verified export | 90.129 |
-| Whole automated exercise including builds and controls | 637.55 |
+| Source maintenance window | 48.184 |
+| New recovery installation through readiness | 67.805 |
+| Same start through verified export | 102.525 |
+| Whole automated exercise including builds and controls | 710.75 |
 
 Readiness and export times overlap. The last measurement includes
 a separate storage exercise. After hard process loss during order
@@ -149,7 +149,28 @@ snapshot only. Later work may be lost. Use the [maintenance
 instructions](runbook.md) to verify a backup before changing
 versions. Cross-version restore is unsupported.
 
+### Older knowledge after an upgrade
+
+A separate [upgrade exercise](progress.md#upgrade-an-existing-installation)
+restored three orders, five revisions, two signatures and four
+existing exports. Both approved workbooks printed again with the
+same bytes. An earlier knowledge release could still explain a
+signature but could not authorize a new order. Associating an
+eligible release advanced just the recovered order. See
+[recover an order](api.md#recover-an-order-after-a-knowledge-change)
+for the required actions. Use the same kit for backup and restore.
+This exercise tested data from earlier application logic in the
+current installation. It did not test restoring with a different
+kit or running a mixed-version cluster.
+
 ## Worker failure and recovery
+
+Three [earlier attempts](progress.md#interruption-with-the-dedicated-cpu-model)
+ended without a complete receipt. Two provider replies missed the
+30 s deadline. Another attempt lacked the third observation after
+shutdown. None produced a success report. The figures below
+cover a complete run with all checks enabled. They do not predict response times or
+recovery success rates.
 
 On the same isolated image, [the worker drill](examples/operations/worker-restart.json)
 exercised three real requests to the pinned local CPU model.
@@ -158,9 +179,9 @@ The limits stayed at one comparison and 30 seconds per attempt.
 
 | Event | Observation after intervention |
 |---|---|
-| Cancel, then release the held reply | The worker recorded `INVALID_CANDIDATE_ID` after 27.644 s. One stale response, no new revision, original pointer unchanged. |
-| Kill during the held request | Submission through confirmed exit took 3.144 s, including preflight. No client receipt. Recovered one revision in 187.771 s. |
-| Kill after file creation | The worker recorded `INVALID_CANDIDATE_ID` after 24.447 s. Its uncommitted digest remained unattached. Recovered one revision in 185.881 s. |
+| Cancel, then release the held reply | The worker recorded `INVALID_CANDIDATE_ID` after 27.744 s. One stale response, no new revision, original pointer unchanged. |
+| Kill during the held request | Submission through confirmed exit took 3.255 s, including preflight. No client receipt. Recovered one revision in 188.837 s. |
+| Kill after file creation | The worker recorded `INVALID_CANDIDATE_ID` after 25.873 s. Its uncommitted digest remained unattached. Recovered one revision in 185.605 s. |
 
 The recovery intervals include lease expiry. Each retry used
 a new attempt with the original input hash. With the relay
@@ -170,7 +191,7 @@ answer entered a decision. A separate health check saw the
 provider before shutdown. Confirmed process exit and kept the
 original private forward open. Three probes observed no response
 bytes. The application still served its signed evidence and
-workbook. The whole drill took 691.886 s, including two
+workbook. The whole drill took 688.117 s, including two
 cold builds. This exercise measures recovery with synthetic
 inputs. See the [separate quality comparison](../evals/reports/m2-comparison.md).
 
@@ -180,9 +201,9 @@ inputs. See the [separate quality comparison](../evals/reports/m2-comparison.md)
 |---|---|
 | M0 · T01–02 | [Scope and ledger](progress.md#persistent-goal-ledger) cover typed values, immutable identities, native anchors and isolation of expected answers. |
 | M1 · T03–09 | [Native draft](m1-demo.md) and [paired smoke](../evals/reports/m1/summary.md). All three checked strategies matched 4/4. Score alone proposed one wrong choice. |
-| M2 · T10 | [Nine paired orders](../evals/reports/m2-comparison.md). Deterministic outcomes held on all nine. Only the scripted client demonstrated a useful positive result. The [CPU measurement on `39ac1da`](model-endpoint.md#current-custom-order-comparison) included the new owner questions. All seven live replies were rejected. Two orders required no inference. The delivery source reproduced the offline controls. |
+| M2 · T10 | [Nine paired orders](../evals/reports/m2-comparison.md). Deterministic outcomes held on all nine. Only the scripted client demonstrated a useful positive result. The [current CPU measurement](model-endpoint.md#current-custom-order-comparison) confirmed the negative result with the new owner questions. All seven live replies were rejected. Two orders required no inference. |
 | M3 · T11–14 | [Review walkthrough](review-demo.md) and [workbook checks](export-columns.md#screen-and-print-inspection). PostgreSQL revisions and evidence support review, approval, invalidation and export. |
-| M4 · T15–16 | [Frozen comparison](../evals/reports/release-v0.1.md), this clean handoff and the [learning exercise](demo.md#turn-a-review-into-a-reproducible-correction). The second installation also recovered an [interrupted correction](progress.md#recover-an-interrupted-clarification). Cumulative review, main integration and the final gate remain open. |
+| M4 · T15–16 | [Frozen comparison](../evals/reports/release-v0.1.md), this clean handoff and the [learning exercise](demo.md#turn-a-review-into-a-reproducible-correction). The second installation recovered an [interrupted correction](progress.md#recover-an-interrupted-clarification). The full checks and integration are pending. |
 
 ## Frozen results behind the default
 
@@ -229,7 +250,7 @@ new observations. The 0.1.1 application has no new validation or
 held-out score.
 
 The [clean installation check](progress.md#t163--reproduce-a-delivery-from-the-tested-source)
-also compared `2bed79d` with `e463383` on development orders only.
+also compared `95accef` with `2bed79d` on development orders only.
 Both used the newer v26 spreadsheet reader. Function and hybrid
 each completed 13/14 orders and row completed 12/14. The fixes
 left all 42 sets of selections, approval eligibility, decision
@@ -254,12 +275,12 @@ the local assignment.
 
 ## Review and verification
 
-The [review log](reviews/findings.md#t16-preflight) records each
-finding and its recheck. The [operator log](progress.md#t163--reproduce-a-delivery-from-the-tested-source)
-includes the earlier failed cancellation, how the delivery
-check changed and the latest rehearsal. The [test guide](environment.md#configure-the-full-test-suite)
+The [software recheck](reviews/findings.md#independent-recheck-through-95accef)
+covers the [cumulative findings](reviews/findings.md#t16-cumulative-review).
+The [operator log](progress.md#t163--reproduce-a-delivery-from-the-tested-source)
+retains earlier failures and identifies the checks repeated after the
+last change. The [test guide](environment.md#configure-the-full-test-suite)
 gives the Linux, PostgreSQL and Chromium prerequisites.
 
-A cumulative T16 review, local integration, final independent
-system review and complete regression on the final main commit
-are PLANNED.
+The full T16 checks, independent evidence review, local integration,
+system review and verification of the integrated main remain open.

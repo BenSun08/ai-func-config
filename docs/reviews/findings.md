@@ -34,6 +34,41 @@ reviewer used real domain projections and substitute database rows.
 The operator and reviewer checks of archived receipts do not
 establish a new live installation.
 
+### Independent recheck through 95accef
+
+Three reviewers returned APPROVED on
+`95accefc6844458f6375a7bf89950269b0d1bc10` for the software changes
+after `fcdeb74`. The independent tests used isolated archives with
+synthetic files and in-memory repository boundaries. See the
+[PostgreSQL, HTTP and browser regressions](../progress.md#t16-fw-03--recheck-installed-readers)
+for the separate application runs.
+
+- **T16-FW-03 — FIXED_AND_VERIFIED.** The workflow reviewer
+  `t16_full_worker` repeated both earlier failures and ran 260
+  offline checks. Summary, detail, reassociation and clarification
+  agreed. Rejected answers performed no writes. A full upload
+  recovered the order once, including an exact retry. Old signatures,
+  prior generation links and the independent Python registry survived.
+- **T16-SHIP-OBS3, T16-SHIP-OBS4 and T16-SHIP-OBS5 —
+  FIXED_AND_VERIFIED.** The delivery reviewer `t16_full_ship`
+  ran 283 checks, verified the path limits and changed only the
+  compilation verifier. The list reflected both changes of eligibility.
+  A change during assembly rejected the read. Two reads each of
+  four bad records gave 409 and no partial result entered the cache.
+  Both HTML routes and the API agreed. Invalid request and storage
+  diagnostics stayed separate.
+- `t16_full_recover` ran 242 offline checks. Both v11 regressions
+  reproduced on `fcdeb74` and failed closed on `95accef`. Five
+  function views, v9 orders, original signatures under concurrent
+  knowledge restrictions and full replacement retained their
+  expected scope. Three reprints matched the original bytes.
+  Five damaged records each failed twice, then the intact list loaded.
+
+The software correction branch fast-forwarded into
+`codex/t16-release-readiness` from `196a4f5` to `95accef` with
+clean worktrees. Local main was still `4e22bd6` at that point.
+The following installation evidence has a separate review.
+
 ### Independent recheck through fcdeb74
 
 Three reviewers inspected the cumulative change from `4e22bd6` and
@@ -76,7 +111,7 @@ PostgreSQL, Chrome or the Linux host is recorded separately.
 | T16-SHIP-OBS5 · P3 | A changed installation with the same ID returned HTTP 422 for altered membership and truncated data, while trailing space returned 409. All three refused the bytes. | Treat invalid installed records as HTTP 409 on both release lists. Preserve underlying validation diagnostics outside this presentation boundary. |
 
 See the [new regressions](../progress.md#t16-fw-03--recheck-installed-readers).
-Independent confirmation of these four corrections remains open.
+Independent confirmation passed on `95accef` as recorded above.
 
 ### T16 knowledge repair after recheck
 

@@ -135,7 +135,7 @@ required at deployment time.
 |---|---|
 | Assembly | Intel macOS 26.7.4, Git 2.43.0, CPython 3.12.1, uv 0.13.8, local wheel and source cache |
 | Rehearsal | Dedicated Lima VM, Ubuntu 24.04 amd64, kernel 6.8.0-147-generic, no workstation mounts |
-| Resources | 2 virtual CPUs, 4,104,110,080 bytes reported RAM, 15 GiB root, 6.4 GiB free at the first check, 2.2 GiB during workbook inspection and about 2.9 GiB after closing Calc |
+| Resources | 2 virtual CPUs, 4,104,110,080 bytes reported RAM, 15 GiB root, 6.4 GiB free at the first check, 1.3 GiB during workbook inspection and 2,086 MiB after closing Calc |
 | Operator | Regular account, Python 3.12.3, Bash, GNU tar, sha256sum, local Docker socket via noninteractive sudo |
 | Engine | Docker 29.1.3 with the containerd image store and overlayfs, Compose 2.40.3+ds1-0ubuntu1~24.04.1 |
 | Containers | Python 3.12.16 slim Bookworm, PostgreSQL 16.16, uv 0.13.8 for building, 32 [locked wheels](../deploy/runtime-wheels.sha256) |
