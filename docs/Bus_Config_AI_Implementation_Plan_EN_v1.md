@@ -1177,6 +1177,8 @@ the held-out test split or describe synthetic success as field validation.
 
 **T16-W07-R1 · Interruption during a request.** Bound the time from run submission through confirmed worker exit by the verified client timeout. Reject a completed assessment, a released or interrupted relay, or a stop confirmed at the deadline. Rehearse the held request separately from the unattached checkpoint.
 
+**M4 source checks · T16.3 prerequisites.** The [independent checks](reviews/findings.md#m4-source-and-knowledge-checks) found paths where a native boundary, reviewed definition or owner could change publication or approval. At T04–05 require a unique final field label and check active declarations across the full library. At T05 recheck engineering claims against global definitions. At T03 and T06 retest adjacent scope captions and competing identities, including generic profiles and stored evidence. Repeat the clean rehearsal with the corrected source.
+
 **Preflight corrections.** [Three independent checks](reviews/findings.md#t16-preflight) of the first handoff identified legacy inventory, stopped-service, diagnostics, transfer and build risks. Recheck valid histories and mixed records, all rendering inputs, forced loss before object publication, model availability and exit, independent copies and cleanup. Use the corrected source for the final clean installation and recheck the findings before integration.
 
 **Verification:** `uv run pytest tests/acceptance/test_deployment.py tests/acceptance/test_restore.py -q`; run the smoke procedure in §10. Expected: the release starts, survives restart, restores consistently, and keeps review usable without inference. **Evidence:** deployment/restore manifests and replayable demo.

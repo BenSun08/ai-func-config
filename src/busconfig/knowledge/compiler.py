@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter, defaultdict
+from itertools import groupby
 from typing import Literal
 from zipfile import BadZipFile
 
@@ -253,6 +254,27 @@ def _typed(value, definition, *, native_text=False):
     return value
 
 
+def _paragraph_path(block):
+    path = block.locator.xml_path
+    declared = block.formatting.get("paragraph_path")
+    if block.formatting.get("kind") == "run":
+        # Inline insertions have a wrapper between the physical paragraph and run.
+        parent, marker, tail = path.rpartition("/w:p[")
+        index, end, _ = tail.partition("]/")
+        if not marker or not end or declared != f"{parent}/w:p[{index}]":
+            raise ValueError("Run paragraph differs from its native locator")
+        return declared
+    if declared is not None:
+        raise ValueError("Only runs may declare a paragraph path")
+    return path
+
+
+def effective_paragraphs(body):
+    """Join current Word runs in source order without changing the cited blocks."""
+    for _, runs in groupby(body, _paragraph_path):
+        yield "".join(b.raw_text for b in runs)
+
+
 def _body_fact(body, row, definition):
     # A simple two-cell library row binds a scoped field label to one value.
     # Taking only the cited text could corroborate an unrelated equal value.
@@ -269,15 +291,16 @@ def _body_fact(body, row, definition):
             table_row, marker, _ = loc.xml_path.rpartition("/w:tc[")
             if marker:
                 cells[table_row][c].append(block)
-    matches = [
-        pair
-        for pair in cells.values()
-        if any(b.raw_text.partition(" [")[0] == label for b in pair[0])
-    ]
+    matches = []
+    for pair in cells.values():
+        labels = tuple(effective_paragraphs(pair.get(0, ())))
+        if any(field.partition(" [")[0] == label for field in labels):
+            matches.append((pair, labels))
     if len(matches) == 1:
-        pair = matches[0]
-        if set(pair) == {0, 1} and len(pair[0]) == len(pair[1]) == 1:
-            field = pair[0][0].raw_text
+        pair, labels = matches[0]
+        # The source path still has to identify a single current value block.
+        if set(pair) == {0, 1} and len(labels) == len(pair[1]) == 1:
+            field = labels[0]
             if definition.value_type in {"INTEGER", "DECIMAL"}:
                 # A native suffix (emit_delay_ms) or an explicit unit (ratio [1])
                 # attests the unit independently of the two workbook columns.
@@ -288,7 +311,7 @@ def _body_fact(body, row, definition):
                     raise _Invalid(
                         "BODY_UNIT_MISMATCH",
                         "Unit differs from the native field",
-                        (pair[0][0].block_id,),
+                        tuple(b.block_id for b in pair[0]),
                     )
             elif field != label:
                 raise ValueError("Expected the exact native field label")

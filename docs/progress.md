@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Recheck W07-R1 and repeat the clean deployment, interrupted clarification and live worker recovery. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Recheck the six source findings, then repeat the clean deployment, interrupted clarification and live worker recovery. |
+| M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | IN_REVIEW | 17 targeted and 278 related checks. Verify final labels and all active declarations on disk and in the native import. |
 | M4 | T16-W07-R1 · Timing of worker loss | IN_PROGRESS | 90 focused and 157 adjacent checks passed. Confirm the held request before expiry on Linux. |
 | M4 | T16-W07 · Proof of an actual reply | IN_PROGRESS | 77 focused and 406 adjacent checks passed. Confirm the worker-side evidence with the dedicated local model. |
 | M4 | T16-W06 · Current status on download | VERIFIED_LOCAL | 129 application and 95 operator regression checks. Reclassify the file without changing the approved workbook. |
@@ -48,6 +49,55 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### M4-T04-R1, R2 and T05-PUB-02 · Read a complete final label
+
+2026-12-21 UTC. After `dc176fd`, the [independent source reviews](reviews/findings.md#m4-source-and-knowledge-checks)
+showed how two ambiguous catalogs passed. In separate anchor copies,
+`active` plus `AcTiVe` failed as expected. Two padded variants passed
+both publication and disk reload. A historical declaration and an
+omitted one also passed. Check the reserved word without changing
+the stored value. Both headings now get a conflict. Removing the
+second revision from reviewed membership cannot hide the conflict.
+
+In GLINT.1 the reviewed Boolean is false. The native addition of
+a second true row with the same final label escaped detection with
+insertion, deletion or replacement markup. A unique split label and a
+different longer label were both refused incorrectly. Import and
+snapshot projection now group current runs in physical paragraph
+order. Replay checks each run's paragraph against its native path.
+The workbook must still cite one current value block.
+
+The five lifecycle tests failed before repair and passed afterwards.
+Six of ten initial field cases failed on the older comparison, including
+a pinned replay. Two additional inconsistent paragraph paths were
+accepted before repair. All 17 focused checks and 278 related
+checks passed after repair, without skips. The native render and
+published example agree byte for byte. Ruff passed on six files.
+`$work` is private scratch space. Each test invocation stands alone.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_docx_parser.py \
+  tests/integration/test_knowledge_release.py -k "both_active or duplicate_active or rechecks_active" -q --tb=short --junitxml=$work/za-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_docx_parser.py \
+  tests/integration/test_knowledge_release.py -k "both_active or duplicate_active or rechecks_active" -q --tb=short --junitxml=$work/za-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_release.py -k "final_field" -q --tb=short --junitxml=$work/zb-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_knowledge_release.py -k final_field_paragraph -q --tb=short --junitxml=$work/zb-replay-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_docx_parser.py \
+  tests/integration/test_knowledge_release.py -k "both_active or duplicate_active or rechecks_active or final_field" -q --tb=short --junitxml=$work/zb-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_docx_parser.py \
+  tests/integration/test_knowledge_release.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_knowledge_visibility.py -q --tb=short --junitxml=$work/zmword-adj.xml || exit $?
+uv run --offline --frozen ruff check src/busconfig/domain/contracts.py src/busconfig/ingest/docx_parser.py src/busconfig/knowledge/snapshots.py tests/integration/test_docx_parser.py tests/integration/test_knowledge_release.py src/busconfig/knowledge/compiler.py
+uv run --offline --frozen ruff format --check src/busconfig/domain/contracts.py src/busconfig/ingest/docx_parser.py src/busconfig/knowledge/snapshots.py tests/integration/test_docx_parser.py tests/integration/test_knowledge_release.py src/busconfig/knowledge/compiler.py
+git diff --check
+```
+
+Local change `fix(knowledge): check active revisions and complete Word field labels`
+on the T16 branch. Next check T05-PUB-01 and the order boundaries.
+Request independent rechecks and replace the deployment evidence after
+the runtime changes. The test policy and stored evaluation remain frozen.
 
 ### T16-W07-R1 · Locate the interruption before timeout
 

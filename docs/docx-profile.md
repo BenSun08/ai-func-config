@@ -94,7 +94,9 @@ Each occurrence of an ambiguous catalog identity gets a blocking
 `DUPLICATE_CONFIG_ID` issue at its own heading. Conflicts include a repeated
 revision ID, repeated configuration ID and revision pair, multiple owners of
 one configuration, or two definitions explicitly declaring the same
-configuration ID `active` (case-insensitive). Both bodies stay in source
+configuration ID `active` (ignore case and surrounding whitespace only for
+status recognition). Retain the exact lifecycle spelling for release review.
+Check all parsed units before filtering membership. Both bodies stay in source
 order for inspection. Distinct revisions may coexist. An omitted lifecycle
 remains unknown. Neither heading order nor dates select a winner.
 

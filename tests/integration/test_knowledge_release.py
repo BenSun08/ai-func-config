@@ -38,6 +38,147 @@ def bundle(tmp_path):
     return shutil.copytree(ANCHORS, tmp_path / "input")
 
 
+def _save_library(bundle, manifest, doc):
+    path = bundle / manifest["library"]["original_path"]
+    doc.save(path)
+    manifest["library"]["byte_hash"] = digest(path)
+    attrs = bundle / manifest["attributes"]["original_path"]
+    book = load_workbook(attrs)
+    sheet = book["ConfigAttributes"]
+    col = next(c.column for c in sheet[1] if c.value == "document_hash")
+    for row in range(2, sheet.max_row + 1):
+        sheet.cell(row, col).value = digest(path)
+    book.save(attrs)
+    book.close()
+    manifest["attributes"]["byte_hash"] = digest(attrs)
+    save(bundle / "knowledge-inputs.json", manifest)
+
+
+def _repin(path, data):
+    data.pop("snapshot_id")
+    data["snapshot_id"] = canonical_hash(data)
+    path.write_bytes(canonical_json(data) + b"\n")
+    path.with_suffix(".sha256").write_text(f"{digest(path)[7:]}  snapshot.json\n")
+    assert snapshots.CompiledKnowledgeSnapshot.model_validate_json(path.read_bytes())
+    return data["snapshot_id"]
+
+
+def _track(paragraph, kind, text):
+    wrapper = OxmlElement(f"w:{kind}")
+    wrapper.set(qn("w:id"), "50" if kind == "ins" else "51")
+    run = paragraph.add_run(text)._r
+    if kind == "del":
+        run.find(qn("w:t")).tag = qn("w:delText")
+    wrapper.append(run)
+    paragraph._p.append(wrapper)
+
+
+def _change_reset_field(bundle, mode):
+    manifest = read(bundle / "knowledge-inputs.json")
+    doc = Document(bundle / manifest["library"]["original_path"])
+    table = doc.tables[4]
+    original = table.rows[3].cells
+    assert [c.text for c in original] == ["resets_on_clear", "False"]
+    if mode == "split-value":
+        original[1].text = "Fa"
+        _track(original[1].paragraphs[0], "ins", "lse")
+    elif mode == "unique":
+        original[0].text = "resets_"
+        _track(original[0].paragraphs[0], "ins", "on_clear")
+    else:
+        label, value = table.add_row().cells
+        value.text = "True"
+        p = label.paragraphs[0]
+        if mode == "deleted":
+            _track(p, "del", "resets_on_clear")
+        elif mode == "longer":
+            p.add_run("resets_on_clear")
+            _track(p, "ins", "_aux")
+        elif mode == "separate":
+            p.add_run("resets_")
+            _track(label.add_paragraph(), "ins", "on_clear")
+        else:
+            p.add_run("resets_")
+            if mode in ("delete", "replace"):
+                _track(p, "del", "old")
+            if mode in ("insert", "replace", "other"):
+                _track(p, "ins", "on_click" if mode == "other" else "on_clear")
+            else:
+                p.add_run("on_clear")
+    _save_library(bundle, manifest, doc)
+
+
+@pytest.mark.parametrize("mode", ["plain", "insert", "delete", "replace", "split-value"])
+def test_final_field_conflict_or_split_value_blocks_release(bundle, tmp_path, mode):
+    _change_reset_field(bundle, mode)
+    out = tmp_path / "release"
+    assert compile_command(bundle, out, publish=True) == 2
+    assert "BODY_SOURCE_UNRESOLVED" in {i["code"] for i in read(out / "issues.json")}
+    assert not (out / "snapshot.json").exists()
+
+
+@pytest.mark.parametrize(
+    "mode,expected",
+    [
+        ("unique", "resets_on_clear\nFalse"),
+        ("longer", "resets_on_clear_aux\nTrue"),
+        ("separate", "resets_\non_clear\nTrue"),
+        ("deleted", "lilac\nTrue"),
+    ],
+)
+def test_final_field_uses_only_current_runs_in_one_paragraph(bundle, tmp_path, mode, expected):
+    _change_reset_field(bundle, mode)
+    out = tmp_path / "release"
+    assert compile_command(bundle, out, publish=True) == 0
+    path = out / "snapshot.json"
+    snap = snapshots.load_published_snapshot(path, expected_snapshot_id=read(path)["snapshot_id"])
+    unit = next(c for c in snap.config_revisions if c.config_revision_id == "GLINT.1")
+    assert expected in unit.behavior
+    assert unit.attributes["configuration/resets_on_clear"].value is False
+    runs = [b for b in snap.contents.library.source_blocks if b.formatting.get("paragraph_path")]
+    assert runs
+    for block in runs:
+        assert (block.block_id in unit.source_block_ids) == (block.effective_status == "CURRENT")
+
+
+def test_disk_replay_detects_duplicate_final_field_in_revision_runs(bundle, tmp_path):
+    _change_reset_field(bundle, "other")
+    out = tmp_path / "release"
+    assert compile_command(bundle, out, publish=True) == 0
+    path = out / "snapshot.json"
+    data = read(path)
+    # A previously accepted snapshot with equal-length conflicting final text,
+    # consistent value citation, current body projection, checksum and content pin.
+    blocks = data["contents"]["library"]["source_blocks"]
+    next(b for b in blocks if b["raw_text"] == "on_click")["raw_text"] = "on_clear"
+    unit = next(c for c in data["config_revisions"] if c["config_revision_id"] == "GLINT.1")
+    assert "resets_on_click\nTrue" in unit["behavior"]
+    unit["behavior"] = unit["behavior"].replace("on_click", "on_clear")
+    pin = _repin(path, data)
+    with pytest.raises(ValueError, match="Expected one exact scoped library field"):
+        snapshots.load_published_snapshot(path, expected_snapshot_id=pin)
+
+
+@pytest.mark.parametrize("change", ["missing", "elsewhere"])
+def test_disk_replay_checks_final_field_paragraph_against_locator(bundle, tmp_path, change):
+    _change_reset_field(bundle, "other")
+    out = tmp_path / "release"
+    assert compile_command(bundle, out, publish=True) == 0
+    path = out / "snapshot.json"
+    data = read(path)
+    blocks = data["contents"]["library"]["source_blocks"]
+    formatting = next(b for b in blocks if b["raw_text"] == "on_click")["formatting"]
+    if change == "missing":
+        formatting.pop("paragraph_path")
+    else:
+        formatting["paragraph_path"] += "/w:ins[1]"
+    unit = next(c for c in data["config_revisions"] if c["config_revision_id"] == "GLINT.1")
+    unit["behavior"] = unit["behavior"].replace("resets_on_click", "resets_\non_click")
+    pin = _repin(path, data)
+    with pytest.raises(ValueError, match="paragraph"):
+        snapshots.load_published_snapshot(path, expected_snapshot_id=pin)
+
+
 def test_render_then_compile_and_replay_in_fresh_directory(tmp_path):
     subprocess.run(
         [
@@ -106,18 +247,7 @@ def test_release_preserves_inline_paragraphs_lifecycle_and_empty_families(bundle
     inserted.append(p.add_run("0")._r)
     p._p.append(inserted)
     p.add_run(" ms")
-    doc.save(path)
-    manifest["library"]["byte_hash"] = digest(path)
-    attrs = bundle / manifest["attributes"]["original_path"]
-    book = load_workbook(attrs)
-    sheet = book["ConfigAttributes"]
-    col = next(c.column for c in sheet[1] if c.value == "document_hash")
-    for row in range(2, sheet.max_row + 1):
-        sheet.cell(row, col).value = digest(path)
-    book.save(attrs)
-    book.close()
-    manifest["attributes"]["byte_hash"] = digest(attrs)
-    save(manifest_path, manifest)
+    _save_library(bundle, manifest, doc)
     out = tmp_path / "release"
     assert compile_command(bundle, out, publish=True) == 0
     result = snapshots.load_published_snapshot(
@@ -236,6 +366,64 @@ def test_reader_and_writer_share_inclusive_snapshot_budget(bundle, tmp_path, mon
         rejected = tmp_path / str(publish)
         assert compile_command(bundle, rejected, publish=publish) != 0
         assert not rejected.exists()
+
+
+def _ink_lifecycles(profile, inputs, first, second):
+    for function in profile["functions"].values():
+        for row in function["configurations"].values():
+            rid = row["config_revision_id"]
+            if rid in ("INK.1", "INK.2"):
+                row["lifecycle"] = first if rid == "INK.1" else second
+                inputs["release_membership"]["eligible_revisions"][rid] = row["lifecycle"]
+
+
+def test_duplicate_active_blocks_publication_before_membership_filtering(bundle, tmp_path):
+    inputs = read(bundle / "knowledge-inputs.json")
+    layout = bundle / "library-layout.json"
+    profile = read(layout)
+    _ink_lifecycles(profile, inputs, "active", " AcTiVe\t")
+    save(layout, profile)
+    inputs["layout_profile_hash"] = digest(layout)
+    members = inputs["release_membership"]["eligible_revisions"]
+    for folder in ("both", "only-one-reviewed"):
+        save(bundle / "knowledge-inputs.json", inputs)
+        out = tmp_path / folder
+        assert compile_command(bundle, out, publish=True) == 2
+        assert not (out / "snapshot.json").exists()
+        issues = read(out / "issues.json")
+        assert sum(i["code"] == "DUPLICATE_CONFIG_ID" for i in issues) == 2
+        members.pop("INK.2", None)
+
+
+def test_disk_replay_rechecks_active_status_from_all_catalog_entries(bundle, tmp_path):
+    inputs = read(bundle / "knowledge-inputs.json")
+    layout = bundle / "library-layout.json"
+    profile = read(layout)
+    _ink_lifecycles(profile, inputs, " Active ", "historical")
+    save(layout, profile)
+    inputs["layout_profile_hash"] = digest(layout)
+    save(bundle / "knowledge-inputs.json", inputs)
+    out = tmp_path / "release"
+    assert compile_command(bundle, out, publish=True) == 0
+    path = out / "snapshot.json"
+    data = read(path)
+    current = snapshots.load_published_snapshot(path, expected_snapshot_id=data["snapshot_id"])
+    assert [c.lifecycle for c in current.config_revisions if c.configuration_id == "INK"] == [
+        " Active ",
+        "historical",
+    ]
+
+    # An older reader accepted padded active declarations with a clean parse report.
+    contents = data["contents"]
+    _ink_lifecycles(profile, contents["inputs"], " Active ", "active")
+    save(layout, profile)
+    contents["inputs"]["layout_profile_hash"] = digest(layout)
+    _ink_lifecycles(contents["profile"], contents["inputs"], " Active ", "active")
+    for rows in (contents["library"]["configurations"], data["config_revisions"]):
+        next(c for c in rows if c["config_revision_id"] == "INK.2")["lifecycle"] = "active"
+    _repin(path, data)
+    with pytest.raises(ValueError, match="Multiple active"):
+        snapshots.load_published_snapshot(path, expected_snapshot_id=data["snapshot_id"])
 
 
 def test_manifest_without_membership_requires_review(bundle, tmp_path):

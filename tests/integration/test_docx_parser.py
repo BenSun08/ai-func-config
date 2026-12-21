@@ -665,6 +665,29 @@ def test_identity_conflicts_follow_catalog_ids_across_different_labels(conflict)
             result.effective_configuration_body(heading)
 
 
+@pytest.mark.parametrize("second", ["active", "\tAcTiVe ", "\u3000ACTIVE\u00a0"])
+def test_both_active_headings_are_blocked_regardless_of_spacing(second):
+    profile = load_layout_profile(FIXTURES / "e21.profile.json")
+    data = profile.model_dump()
+    configs = data["functions"]["Beacon"]["configurations"]
+    configs["Pulsed output"]["lifecycle"] = " Active"
+    configs["Earlier pulse"]["lifecycle"] = second
+    result = parse_docx(effective_parse(NATIVE).document, type(profile).model_validate(data))
+    first, prior, neighbor = result.configurations
+    assert [first.lifecycle, prior.lifecycle] == [" Active", second]
+    conflicts = [i for i in result.issues if i.code == "DUPLICATE_CONFIG_ID"]
+    assert len(conflicts) == 2
+    assert {i.evidence_ids for i in conflicts} == {
+        (first.configuration_heading_id,),
+        (prior.configuration_heading_id,),
+    }
+    assert not result.completeness.complete
+    assert result.effective_configuration_body(neighbor.configuration_heading_id)
+    for unit in (first, prior):
+        with pytest.raises(ValueError, match="unresolved"):
+            result.effective_configuration_body(unit.configuration_heading_id)
+
+
 def test_structural_counts_survive_report_replay_without_allowing_false_completeness():
     result = effective_parse(NATIVE)
     completeness = result.completeness

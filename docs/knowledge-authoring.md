@@ -101,7 +101,11 @@ no authority. Limits on package size and worksheet work still apply.
 
 The v1 importer checks an exact, two-cell row in the configuration's effective
 DOCX body. It requires a single current label paragraph and a single current value
-paragraph. A scoped label has the form `scope/attribute_code`. Neither identifier
+paragraph. Read the whole final label within its cell. For example, an
+insertion of `_aux` after `flag` makes `flag_aux`. Inserting `ag` after
+`fl` produces another `flag` and blocks a row already indexed as `flag`.
+Leave the value in one current block for the precise source citation.
+A scoped label has the form `scope/attribute_code`. Neither identifier
 can include a slash. For numeric properties the library declares the unit using
 a label such as `emit_delay_ms` for `ms`, or `delay [ms]` for code `delay`. Use
 `ratio [1]` for a dimensionless quantity. Units are compared without conversion.
@@ -298,7 +302,10 @@ pinned catalog, including JSON `null` when the source omits it. Record the
 reviewer and source reference alongside the map. A withdrawn revision stays in
 the source evidence. A historical revision can be explicitly included with its
 declared lifecycle. An unknown ID, changed lifecycle, or listed withdrawn revision
-blocks release. Every catalog function remains in the inventory, including a
+blocks release. Resolve duplicate active declarations throughout the source,
+including revisions outside the map. Case and surrounding spaces do not
+change the meaning of active or withdrawn. Keep the exact text in the map.
+Every catalog function remains in the inventory, including a
 function with zero eligible configurations.
 
 Render the example into a fresh directory. The renderer includes the native

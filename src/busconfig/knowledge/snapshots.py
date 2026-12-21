@@ -1,7 +1,6 @@
 """Validate and pin a complete local knowledge compilation."""
 
 import hashlib
-from itertools import groupby
 from pathlib import Path
 from typing import Literal, Self
 from zipfile import BadZipFile
@@ -37,6 +36,7 @@ from busconfig.ingest.docx_parser import parse_docx
 from busconfig.knowledge.compiler import (
     AttributeImportReport,
     AuthoringReviewRequired,
+    effective_paragraphs,
     import_attributes,
     validate_attribute_sources,
     validate_authoring_locator,
@@ -245,6 +245,7 @@ def _eligible_units(inputs, profile, library):
     units = {}
     identities = set()
     owners = {}
+    active = set()
     for unit in library.configurations:
         function = profile.functions.get(blocks[unit.function_heading_id].raw_text)
         heading = blocks[unit.configuration_heading_id].raw_text
@@ -259,6 +260,11 @@ def _eligible_units(inputs, profile, library):
             or owners.setdefault(unit.configuration_id, unit.function_id) != unit.function_id
         ):
             raise ValueError("Configuration identity differs from its pinned catalog heading")
+        # Recheck the full parsed library, including revisions outside release membership.
+        if unit.declares_active:
+            if unit.configuration_id in active:
+                raise ValueError("Multiple active revisions of the same configuration")
+            active.add(unit.configuration_id)
         units[unit.config_revision_id] = unit
         identities.add(identity)
     selected = []
@@ -272,15 +278,6 @@ def _eligible_units(inputs, profile, library):
             raise ValueError(f"Unknown, withdrawn or changed reviewed revision: {revision}")
         selected.append(unit)
     return selected
-
-
-def _behavior(body):
-    # Revision markup splits a native paragraph into individually cited runs.
-    # Ordinary paragraphs and structural markers each retain their own boundary.
-    def paragraph(block):
-        return block.formatting.get("paragraph_path") or block.locator.xml_path
-
-    return "\n".join("".join(b.raw_text for b in runs) for _, runs in groupby(body, paragraph))
 
 
 def _catalog(library, attributes, eligible):
@@ -304,7 +301,7 @@ def _catalog(library, attributes, eligible):
                 function_id=unit.function_id,
                 revision=unit.revision,
                 lifecycle=unit.lifecycle,
-                behavior=_behavior(body),
+                behavior="\n".join(effective_paragraphs(body)),
                 attributes=indexed.get(unit.config_revision_id, {}),
                 applicability="Review against the current order",
                 source_block_ids=(unit.configuration_heading_id, *(b.block_id for b in body)),

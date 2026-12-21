@@ -498,7 +498,7 @@ class _Reader:
         for unit in self.units:
             entry = unit.entry
             owners[entry.configuration_id].add(unit.function_id)
-            if (entry.lifecycle or "").casefold() == "active":
+            if entry.declares_active:
                 active[entry.configuration_id] += 1
 
         for unit in self.units:
@@ -511,9 +511,7 @@ class _Reader:
                 )
             elif len(owners[entry.configuration_id]) > 1:
                 reason = f"Configuration {entry.configuration_id} has conflicting function owners."
-            elif (entry.lifecycle or "").casefold() == "active" and active[
-                entry.configuration_id
-            ] > 1:
+            elif entry.declares_active and active[entry.configuration_id] > 1:
                 reason = (
                     f"Multiple definitions declare configuration {entry.configuration_id} active."
                 )

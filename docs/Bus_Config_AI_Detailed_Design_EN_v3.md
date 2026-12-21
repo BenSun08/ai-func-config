@@ -398,6 +398,13 @@ Each configuration belongs to exactly one configurable function. Category headin
 
 Attribute extraction produces a draft revision. Knowledge review checks its correspondence to the source. A change to source behavior invalidates derived attributes until they are revalidated. There is one authoritative representation per released fact, with traceable alternatives during conflict resolution.
 
+For the final Word view, read each field label as one effective paragraph
+inside its own table cell. Retain the original run citations and deleted
+text. A reviewed value must still identify a single current source block.
+Check duplicate active declarations across the entire library before
+selecting eligible revisions. Reserved lifecycle words ignore surrounding
+whitespace and case. The reviewed membership still binds the exact text.
+
 ### 7.3 Attribute definition contract
 
 | Field | Meaning |

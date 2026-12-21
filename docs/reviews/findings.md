@@ -5,6 +5,35 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## M4 source and knowledge checks
+
+Two fresh read-only reviewers checked the early features across their
+current boundaries at `dc176fd7528bcecd7c69137ea16fa432a45e6a50`.
+`native_release_review` covered T03–04 from
+`556b6a964b68d759a2a92761c7042656727d9178`.
+`knowledge_release_review` covered T05–06 from
+`b010c5d1dd1e4973880873db9eb91ba2b8794bc6`.
+Both compared the actual tree with the plan and design. They used
+in-memory fictional Office documents, reviewed catalog inputs, snapshot
+replay and the deterministic order pipeline. They reached validation
+eligibility without signing in a database. Neither ran the evaluation.
+Both requested changes. The two reports of a Word field conflict are
+one issue. See [owner checks](../progress.md#current-execution).
+
+| ID | Priority | Initial evidence at dc176fd and required action |
+|---|---|---|
+| M4-T04-R1 | P2 | Native review. `ingest/docx_parser.py:493–522`, `knowledge/snapshots.py:245–274`. Two active revisions survived when one spelling had surrounding whitespace. Check both headings and all units before membership while preserving historical inclusion. |
+| M4-T04-R2 / T05-PUB-02 | P1 | Both reviews. `knowledge/compiler.py:256–298,409–420` compared one run at a time. `snapshots.py:277–283` displayed both conflicting values. A citation of the first could allow approval. Check the final label within one physical paragraph during import and replay. |
+| T05-PUB-01 | P2 | Knowledge review. `knowledge/engineering.py:92–101` accepted a Boolean requirement with the same code as a globally defined preference. `retrieval/evidence.py:288–316` then raised on a valid order. Compare the contracts before publication and again on reload. |
+| M4-T03-R1 | P1 | Native review. `ingest/xlsx_parser.py:410–441,676–684`. A scope caption touching current data followed by unfamiliar column names let a signed historical or planned row decide current demand. Recheck the original before signing and retain the single-column literal control. |
+| T06-LINK-01 | P1 | Knowledge review. `domain/order_linking.py:88–98,165–169`. A custom profile matched false and numeric locations as absent. Different nontext device labels enabled a structural join. Preserve evidence and block invalid identities on import and replay. |
+| T06-LINK-02 | P1 | Knowledge review. `domain/order_sources.py:257–296`, `order_linking.py:100–117`, `order_demands.py:280–325`. The generic interface could hide an outside-catalog owner behind a dedicated ID or an explicit declaration. Check conflicts independently of unrelated actions and catalog availability. |
+
+The last two reproductions concern the public Python interface with
+custom profiles. The fixed Mica entry point blocked the corresponding
+controls. The initial table records the review requests. Each owner
+reproduction, fix and subsequent independent decision is tracked separately.
+
 ## T16 preflight
 
 Three independent read-only reviewers examined

@@ -261,6 +261,11 @@ class CatalogConfiguration(DomainModel):
     revision: Nonblank
     lifecycle: Nonblank | None = None
 
+    @property
+    def declares_active(self) -> bool:
+        """Interpret the declaration without changing the source or reviewed spelling."""
+        return (self.lifecycle or "").strip().casefold() == "active"
+
 
 class Function(DomainModel):
     function_id: FunctionId
