@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_REVIEW | Clean installation, restore and handoff on `95accef`. [Verify the receipts](#t163--reproduce-a-delivery-from-the-tested-source), repeat all groups and review before local integration. |
+| M4 | T16 operations after M3 and T15 gate | CHANGES_REQUESTED | [Three handoff approvals](reviews/findings.md#t16-installation-and-handoff-review) on `aefb29e`. Resolve the two failures in the acceptance group before integration. |
+| M4 | T16-OBS · Owner fault injection after aefb29e | IN_REVIEW | [Reproduced and repaired the driver](#t16-obs--test-an-incorrect-instance-owner). Recheck independently, then repeat all groups. |
 | M4 | T16-FW-01/02 and SHIP-OBS1/2 after 196a4f5 | VERIFIED_LOCAL | Independent approvals on `fcdeb74`. Confirmed timing and failure codes in the new worker drill. |
 | M4 | T16-FR01/02 after 196a4f5 | VERIFIED_LOCAL | [Historical knowledge](#t16-fr01-and-t16-fr02--knowledge-history-and-first-upload) approved on `fcdeb74`, repeated in the [Linux upgrade](#upgrade-an-existing-installation). |
 | M4 | T16-REPLAY · Retained custom orders after 196a4f5 | VERIFIED_LOCAL | [Rebind, partial upload and queue](#t16-replay--reader-version-on-a-retained-order) reviewed across native and custom orders on `fcdeb74` and `95accef`. |
@@ -71,6 +72,61 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-OBS · Test an incorrect instance owner
+
+**Candidate `aefb29e`.** On 21 December 2026 UTC the offline
+archive and all 17 measures matched the recorded source and
+study. All 381 phases for 127 mandatory tests matched in 154.13 s.
+Unit passed 1,456 in 265.01 s. Integration passed 3,117 in 5,596.13 s
+with 25 openpyxl warnings. Browser passed 117 in 971.60 s.
+Acceptance passed 1,320 and failed two in 1,604.16 s. The failures
+blocked integration despite the [three independent approvals](reviews/findings.md#t16-installation-and-handoff-review).
+
+```bash
+uv run --offline --frozen python -m evals.runners.mandatory --output "$work/zgroup10-mandatory.json"
+uv lock --offline --check
+bash scripts/verify.sh
+```
+
+**Reproduction and repair.** In a second checkout at the same
+commit, both cases failed with `too many values to unpack (expected 2)`.
+The [fault injection](reviews/findings.md#t16-obs--acceptance-gate)
+now follows the current three-value observation and set-valued
+labels and claims. It preserves both flags. The original inputs
+remain pinned. The test confirms that `complete` still appears
+eligible after swapping the two instance owners, and that the
+sole instance of `E01` points to `F-BEACON`. In both cases the
+independent scoring check must reject the native instance owner.
+
+```bash
+# Run the first selector before and after the repair. Use a fresh XML path per run.
+uv run --offline --frozen pytest tests/acceptance/test_observation_scope.py::test_wrong_instance_owner_cannot_agree_with_the_original_labels -q --tb=short --junitxml="$work/$run.xml"
+uv run --offline --frozen pytest tests/acceptance/test_observation_scope.py -q --tb=short --junitxml="$work/obs10-module.xml"
+uv run --offline --frozen pytest tests/acceptance/test_observation_versions.py \
+  tests/acceptance/test_native_clauses.py \
+  tests/acceptance/test_observed_integrity.py \
+  tests/acceptance/test_decision_sources.py \
+  tests/acceptance/test_native_values.py \
+  tests/acceptance/test_source_conflicts.py \
+  tests/acceptance/test_operations_evidence.py \
+  tests/unit/test_entity_linking.py \
+  tests/unit/test_generic_identity.py \
+  tests/unit/test_identity_contracts.py -q --tb=short --junitxml="$work/obs10-adjacent.xml"
+```
+
+Passed both cases, all 21 tests in their module, then 549
+related tests (277 acceptance and 272 unit).
+No skips. A separate model-free development control with
+`uv run --offline --frozen python -B -` called `acquire.capture`
+and `measure` without the injected worker. The original `Route tag`
+and `Call lamp` rows belonged to `F-TAG` and `F-LAMP` respectively.
+The single instance was `F-LEVEL`. Both native receipts passed
+scoring with references invisible to the runtime.
+
+The application, archived measurements, gold, scoring and kit inputs
+were unchanged. Next, obtain independent review of the
+test repair and repeat the full T16 gate on the reviewed candidate.
 
 ### T16-FW-03 · Recheck installed readers
 

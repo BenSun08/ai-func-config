@@ -34,6 +34,54 @@ reviewer used real domain projections and substitute database rows.
 The operator and reviewer checks of archived receipts do not
 establish a new live installation.
 
+### T16 installation and handoff review
+
+All three reviewers independently approved
+`4e22bd61a4488543c4f92c3f76c3c9590748bf70` through
+`aefb29e9bac6357f9b12b91d83dcc8be16d17177` for local integration.
+The 12 paths changed since `95accef` contain the handoff evidence
+and documentation. All three reconstructed the 575,977-byte
+archive with the digest in the [kit record](../examples/operations/kit.json).
+
+| Reviewer | Independent checks and result |
+|---|---|
+| `t16_full_ship` | Two packages from a clean clone matched. Installed a separate 0.1.1 wheel and verified 165 application files, six migrations and three prompts. Passed 96 unit and four evidence tests. Rejected 14 build-record changes and eight invalid installations. Checked 22 Bash blocks, 17 commands in both privilege modes, the 17 measures on all three frozen splits and the seven delivery files. |
+| `t16_full_recover` | Passed 66 checks of maintenance, history, recovery and receipts. Reproduced four initial revisions and 11 assertions. Four incorrect E19 resumptions failed. Two correct resumptions wrote one review. With old data from `4e22bd6`, two drafts and one signed workbook matched byte for byte. Rechecked empty-order retry and reassociation. |
+| `t16_full_worker` | Passed 123 checks. Verified twelve distinct attempts, the two expired leases, retry inputs and both outage diagnoses. The late reply added no revision. The 30 s budget held for the accepted run. Replayed four orders, including 11 original assertions. Verified historical and current approvals, the five sheets, correction and learning instructions. |
+
+The worker reviewer omitted one test requiring Git objects outside
+the source archive and compared the same inputs across two commits.
+The delivery reviewer and the implementation run executed that
+test with Git history. The version 0.1.0 metadata seen in the
+original development environment matched its older checkout.
+The deployment and candidate environments both used 0.1.1.
+
+These were offline reviews. Two reviewers applied the deployment
+and restore assertions to existing receipts. The recovery review used
+in-memory rows for the additional history checks. The [live exercises](../progress.md#t163--reproduce-a-delivery-from-the-tested-source)
+ran separately on private PostgreSQL, Chrome, Calc and Linux.
+The [cumulative findings](#t16-cumulative-review) remain
+FIXED_AND_VERIFIED. No new blocking or acceptance-related issue
+was found. Repeated listing is faster, but the cost of the first
+read still applies. See [measurements and limits](../progress.md#t16-picker--display-installed-releases-across-pages).
+
+### T16-OBS · Acceptance gate
+
+After that review, the full acceptance group found a test
+failure on the same commit. The group blocked integration.
+
+**T16-OBS · P2 · Confirmed.** In
+`tests/acceptance/test_observation_scope.py:49–69`, the fault
+injector expected two values and a single label. The linker now
+returns the invalid flag as well as the dispute flag and retains
+sets of labels and owner claims. Both `complete` and `E01` failed
+in capture before the evaluator could check the injected owner.
+The [targeted repair](../progress.md#t16-obs--test-an-incorrect-instance-owner)
+preserves both flags and changes the owner and labels only in
+the synthetic worker. Require the recorded incorrect owners and
+the evaluator's native instance error. No change to the application,
+scoring or frozen data. Independent recheck and full gates pending.
+
 ### Independent recheck through 95accef
 
 Three reviewers returned APPROVED on

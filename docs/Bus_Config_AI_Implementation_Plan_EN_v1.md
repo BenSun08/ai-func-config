@@ -1197,6 +1197,10 @@ workbooks across knowledge policy changes. Include the same-key
 retry, recovery from an empty order and separate restored target.
 Keep T16.3 open through correction, recheck and a fresh installation.
 
+**T16-OBS · Instance ownership.** Include both native owner fault
+injections in the gate. Check the recorded wrong owners before
+requiring independent rejection. See the [regression](progress.md#t16-obs--test-an-incorrect-instance-owner).
+
 **T16-FW-03 and SHIP-OBS3–5 · Installed readers.** Check both current
 review views and a new clarification on retained native layouts after
 a reader or registry change. Require no write and allow recovery by a

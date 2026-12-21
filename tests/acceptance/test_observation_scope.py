@@ -48,24 +48,32 @@ from busconfig.domain import order_linking
 from dataclasses import replace
 observe = order_linking._observations
 def misplaced(*args):
-    for row, disputed in observe(*args):
-        mapping = {"Route tag": ("Call lamp", "F-LAMP", "MICA-LIGHT"),
-                   "Call lamp": ("Route tag", "F-TAG", "MICA-TAG")}
-        if row.label in mapping:
-            label, owner, alias = mapping[row.label]
-            row = replace(row, label=label, function_id=owner, alias_id=alias)
+    mapping = {frozenset({"Route tag"}): ("Call lamp", "F-LAMP", "MICA-LIGHT"),
+               frozenset({"Call lamp"}): ("Route tag", "F-TAG", "MICA-TAG")}
+    for row, disputed, invalid in observe(*args):
+        if row.labels in mapping:
+            label, owner, alias = mapping[row.labels]
+            row = replace(row, labels=frozenset({label}), function_id=owner,
+                          owner_claims=frozenset({owner}), alias_id=alias)
         elif row.function_id == "F-LEVEL" and SINGLE:
-            row = replace(row, function_id="F-BEACON")
-        yield row, disputed
+            row = replace(row, function_id="F-BEACON", owner_claims=frozenset({"F-BEACON"}))
+        yield row, disputed, invalid
 order_linking._observations = misplaced
 """.replace("SINGLE", str(name == "E01"))
     pins, record, ref = _capture(name, development, tmp_path, monkeypatch, fault)
+    order = record["source"]["order"]
     if name == "complete":
         assert record["observed"]["approval_eligible"]
+        owners = {item["instance_id"]: item["function_id"] for item in order["instances"]}
+        assert {
+            a["value"]: owners[a["subject_id"]]
+            for a in order["assertions"]
+            if a["value"] in ("Route tag", "Call lamp")
+        } == {"Route tag": "F-LAMP", "Call lamp": "F-TAG"}
     else:
-        [item] = record["source"]["order"]["instances"]
+        [item] = order["instances"]
         assert item["function_id"] == "F-BEACON"
-    with pytest.raises(ValueError, match="instance scope"):
+    with pytest.raises(ValueError, match="Wrong native instance scope or owner"):
         measure(pins, record, "function", ref)
 
 
