@@ -69,9 +69,42 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | T16-W04 · First workflow verdict | VERIFIED_LOCAL | 28 checks passed including the later-report and redaction controls. |
 | M4 | T16 Preflight after 3c7c977 | VERIFIED_LOCAL | R01–06, PF-01–04 and W01–05 closed. See [dispositions](reviews/findings.md#preflight-dispositions). |
 | M4 | T16.3-UI1 · workbook picker during script startup, after 3c7c977 | VERIFIED_LOCAL | With the deployed script held back, selected both files. Verified the roles, receipt and corrected order in Chrome. |
+| M4 | T16-DOC-COUNT · Coverage after af6fe59 | IN_REVIEW | [Checked 35 distinct test files](#t16-doc-count--count-the-plan-and-design-paths-separately). The two extra paths passed 37 checks. Recheck the evidence description. |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-DOC-COUNT · Count the plan and design paths separately
+
+The [independent check](reviews/findings.md#t16-integration-review)
+identified an ambiguous file count in the handoff log. I compared
+the paths with the tracked tests at `196a4f5`, `95accef`, `1c68630`
+and `af6fe59`. All four had the same 33 plan paths, 19 design paths
+and 35 distinct files. The original count of 120 test names already
+included both documents. The file count had used the plan alone.
+Use full paths to reproduce the file comparison.
+
+```bash
+python3 -B - <<'PY'
+from pathlib import Path
+import re
+def direct(name):
+    return set(re.findall(r"tests/[\w/]+\.py", Path("docs", name).read_text()))
+plan = direct("Bus_Config_AI_Implementation_Plan_EN_v1.md")
+design = direct("Bus_Config_AI_Detailed_Design_EN_v3.md")
+assert (len(plan), len(design), len(plan | design)) == (33, 19, 35)
+assert all(Path(p).is_file() for p in plan | design)
+print(sorted(design - plan))
+PY
+uv run --offline --frozen pytest tests/unit/test_preparation.py \
+  tests/integration/test_revision_repository.py -q --tb=short --junitxml="$work/zfocus35paths.xml"
+```
+
+The two files unique to the design passed 11 preparation and 26
+PostgreSQL revision tests on `af6fe59` in 29.65 s, with no skips.
+These tests are already part of the 6,012. The final local check
+will also compare the full results with the union of both lists.
+Next, recheck this correction before local integration.
 
 ### T16 grouped verification
 
@@ -97,8 +130,9 @@ The archive, 165 runtime files, 27 operator files, 13 rendered
 examples and 14 assembly inputs matched `95accef`. Checks covered
 the six Git evidence pins and both registration histories. The
 17 measures matched all three frozen splits. No new validation or
-held-out observations were taken. All 120 named checks and 33
-test files were present. The 52 mandatory groups included 42
+held-out observations were taken. The design and plan named 120
+checks in total. All were present, as were the 33 test files cited
+directly in the plan. See the [35-file comparison](#t16-doc-count--count-the-plan-and-design-paths-separately). The 52 mandatory groups included 42
 design scenarios and ten additional groups. All 134 assignments
 resolved to 127 distinct tests. These passed in 174.89 s, with all
 381 phases matching the frozen receipt. The suite totals below
@@ -180,9 +214,9 @@ test repair and repeat the full T16 gate on the reviewed candidate.
 
 ### T16-FW-03 · Recheck installed readers
 
-**T16 gate on `196a4f5`.** The archived experiment, lock, lint,
-120 named checks and 33 directly cited test files passed their
-respective checks. The 52 mandatory groups matched 134 assignments
+**T16 gate on `196a4f5`.** The archived experiment, lock and lint
+checks passed. The run located the 120 tests named across the design
+and plan and the 33 test files cited directly in the plan. The 52 mandatory groups matched 134 assignments
 to 127 distinct tests with all 381 phases successful. The local
 mandatory run took 176.31 s. Unit passed 1,436 in 308.38 s.
 Integration passed 3,091 with 25 warnings and failed once in 7,389.76 s.
@@ -1307,8 +1341,9 @@ The original files stayed unchanged. The controls passed again.
 The earlier grouped run at `6fef1fd` passed 5,508 tests. Collection
 at `2bed79d` identified 5,965 tests. The [later grouped run](#t16-fw-03--recheck-installed-readers)
 on `196a4f5` stopped at a v11 rebind failure. Collection at
-`95accef` now found 6,012 distinct tests. The design and plan name
-120 checks and 33 test files. All were present. The 42 scenarios
+`95accef` found 6,012 distinct tests. I located all 120 checks
+named by the design and plan. The plan cited 33 test files directly.
+The design also cites [two more files](#t16-doc-count--count-the-plan-and-design-paths-separately). The 42 scenarios
 and 10 additional groups still matched 134 assignments to
 127 distinct tests. Collecting the 87 selectors returned exactly
 those tests. The grouped gate still needs to execute them.

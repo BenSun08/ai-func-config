@@ -34,6 +34,32 @@ reviewer used real domain projections and substitute database rows.
 The operator and reviewer checks of archived receipts do not
 establish a new live installation.
 
+### T16 integration review
+
+`t16_final_gate` approved
+`4e22bd61a4488543c4f92c3f76c3c9590748bf70` through
+`af6fe59bbce313150a804a962175cacdf6ed5882` for local integration.
+Only five documents changed after the grouped run on `1c68630`.
+The reviewer verified the two log digests, the counts and the
+25 warnings. The review reproduced the two old capture failures
+and passed 104 offline checks plus nine assertions on recorded
+deployment and recovery results. Two clean builds of the source
+archive matched at 575,977 bytes. In a package assembled from the
+later candidate, only the commit field of `origin.json` changed.
+Use the [original source and digest](../release-readiness.md#reproduce-this-installation).
+
+The reviewer checked the registration histories, six Git evidence
+pins, all 17 measures on each split, the restored approval and five
+worksheets, 12 worker attempts and two expired leases. This review
+did not repeat the live services or collect new evaluation data.
+
+**T16-DOC-COUNT · P3 · Confirmed.** At `af6fe59`,
+`docs/progress.md:100–101,184,1310–1312` paired the number of
+test names from both documents with the file count from the plan.
+That obscured the two additional design paths. The [recheck](../progress.md#t16-doc-count--count-the-plan-and-design-paths-separately)
+found both files in all four revisions and ran both modules.
+No test or score changed. Independent wording recheck pending.
+
 ### T16 installation and handoff review
 
 All three reviewers independently approved
