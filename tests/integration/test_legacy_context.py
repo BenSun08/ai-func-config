@@ -2,8 +2,10 @@
 
 import json
 from datetime import date
+from io import BytesIO
 
 import pytest
+from openpyxl import load_workbook
 
 from busconfig.domain.contracts import InputDomain
 from busconfig.domain.serialization import canonical_hash
@@ -135,13 +137,63 @@ def test_replacement_and_rebind_keep_material_context(site, release, review_case
     item = repo.snapshot("DRAFT", 2)
     assert item.snapshot_id != before.order_snapshot_id
     assert item.context["signal_ids"] == ("LAMP",)
+    assert item.context["link_policy"] == "order-link-v11"
     rev = associate_and_run(site, release, item)
     context = repo.evidence(rev).order.context
     for key, value in update.items():
         assert getattr(context, key) == value
     assert context.order_snapshot_id == item.snapshot_id
     assert context.catalog_function_ids == release.function_ids
+    assert context.link_policy == "order-link-v11"
     assert not site.get("/decisions/" + rev)["can_approve"]
+
+
+def test_custom_partial_upload_replays_the_old_catalog_and_registry(
+    site, release, review_case, review_bundle, monkeypatch
+):
+    from tests.integration.test_review_source_context import changed_registry
+
+    before = review_case("review-manual")
+    context = before.context.model_copy(update={"language_profile": None})
+    after = before.model_copy(update={"context": context})
+    native_update(site, release, review_bundle, "review-manual", before, after)
+    form = upload_items(review_bundle, "complete", generation=1)
+    meta = json.loads(form["data"]["metadata"])
+    form["data"]["metadata"] = json.dumps({**meta, "replace_all": True})
+    path = ORDER + "/documents"
+    site.request("POST", path, 201, key="full", **form)
+    repo = site.runner.repo
+    original = repo.snapshot("DRAFT", 2)
+    assert original.context["link_policy"] == "order-link-v11"
+    partial = upload_items(review_bundle, "complete", generation=2)
+    partial["files"] = [f for f in partial["files"] if f[0] == "logic"]
+    meta = json.loads(partial["data"]["metadata"])
+    del meta["revisions"]["trim"]
+    partial["data"]["metadata"] = json.dumps(meta)
+    with changed_registry(monkeypatch):
+        denied = site.request("POST", path, 409, key="try", **partial)
+        assert denied["code"] == "UNSUPPORTED_ORDER_CONTEXT"
+    retry = site.request("POST", path, 409, key="try", **partial)
+    assert retry["code"] == "UNCHANGED_INPUT"
+    assert repo.state("DRAFT").input_generation == 2
+    assert repo.snapshot("DRAFT", 2) == original
+
+    [(role, (label, data))] = partial["files"]
+    book = load_workbook(BytesIO(data))
+    book["logic"]["B4"] = "Check the controller against the signed drawing."
+    output = BytesIO()
+    book.save(output)
+    book.close()
+    partial["files"] = [(role, (label, output.getvalue()))]
+    result = site.request("POST", path, 201, key="changed", **partial)
+    assert result["input_generation"] == 3
+    assert site.request("POST", path, 201, key="changed", **partial) == result
+    fresh = repo.snapshot("DRAFT", 3)
+    assert {d.role for d in fresh.documents} == {"logic", "trim"}
+    trim = next(d for d in original.documents if d.role == "trim")
+    assert trim in fresh.documents
+    assert fresh.context["link_policy"] == "order-link-v11"
+    assert repo.snapshot("DRAFT", 2) == original
 
 
 @pytest.mark.parametrize("pending", [False, True], ids=["approved", "pending"])
@@ -192,7 +244,7 @@ def test_native_decision_pin_prevents_destructive_noop(
         assert repo.current_approval("DRAFT") == approval
 
 
-@pytest.mark.parametrize("failure", ["registry", "missing-pin", "invalid-context"])
+@pytest.mark.parametrize("failure", ["registry", "missing-pin", "invalid-context", "other-reader"])
 def test_library_only_change_cannot_replace_unreplayable_evidence(
     site, release, review_case, review_bundle, failure
 ):
@@ -208,7 +260,10 @@ def test_library_only_change_cannot_replace_unreplayable_evidence(
     item = input_snapshot("DRAFT", 0, order)
     if failure != "registry":
         context = dict(item.context)
-        context.pop("linked_order_v1" if failure == "missing-pin" else "rule_as_of")
+        if failure == "other-reader":
+            context["link_policy"] = "order-link-v11"
+        else:
+            context.pop("linked_order_v1" if failure == "missing-pin" else "rule_as_of")
         item = item.model_copy(update={"context": context})
     repo = site.runner.repo
     repo.install(release)
@@ -222,6 +277,8 @@ def test_library_only_change_cannot_replace_unreplayable_evidence(
         reason="Only associate knowledge",
     )
     result = site.post(ORDER + "/context", "bind", command, 409)
-    assert result["code"] == "UNSUPPORTED_ORDER_CONTEXT"
+    assert result["code"] == (
+        "WORKBOOK_READER_CHANGED" if failure == "other-reader" else "UNSUPPORTED_ORDER_CONTEXT"
+    )
     assert repo.events("DRAFT") == before
     assert repo.state("DRAFT").input_generation == 0

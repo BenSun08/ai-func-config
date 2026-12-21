@@ -49,6 +49,16 @@ reinterpreted. The [repair evidence](../progress.md#t16-fr01-and-t16-fr02--knowl
 includes failures, permanent regressions and probes using the prior
 program. Independent verification and empty recovery remain open.
 
+### T16-REPLAY · Cumulative test failure
+
+A current v11 order failed the rebind check on `196a4f5`. Its
+workbooks were reproducible. The early check in `workflow/stages.py`
+allowed only v9 and the job version omitted the custom reader.
+The [local repair](../progress.md#t16-replay--reader-version-on-a-retained-order)
+requires an exact replay for either policy and pins both in the
+queue. Verify independently that a mismatched policy, an alias
+change and a job with only one reader cannot pass as current.
+
 ## M4 source and knowledge checks
 
 Two fresh read-only reviewers checked the early features across their

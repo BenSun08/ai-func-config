@@ -1393,9 +1393,12 @@ predecessor by canonical bytes. The order envelope, trace, preparation,
 budget and final revision identity must match admission. Native
 document digests and current workbook package policy are checked
 again before workflow publication and new web approvals. The worker
-execution version binds both `PACKAGE_VERSION` and `PARSER_VERSION`.
-Change the former when the workbook admission rules change. An
-unfinished run without these pins must be submitted anew.
+execution version binds `PACKAGE_VERSION`, `PARSER_VERSION` and both
+current link policies. Change the package version when workbook
+admission rules change. Before the worker sees a particular order,
+its executable must support `order-link-v9` and `order-link-v11`, in
+that order in the version string. Resubmit unfinished runs missing
+any of these pins.
 
 ### Native workbook identities
 
@@ -1433,7 +1436,10 @@ a dedicated function ID, multiple labels for a row, an unusable
 identity, or one of the native observation fields in
 `domain/order_sources.py`. Select the reader before linking or
 catalog lookup. The same version applies at validation. Supported
-orders replay under their own policies. If a new interpretation
+orders replay under their own policies. Rebinding and partial uploads
+must reproduce the entire previous input with its original catalog,
+filenames and active answers. A current policy name alone cannot
+establish that the reader still produces that input. If a new interpretation
 needs v11, replay alone cannot authorize a fresh report on an
 old link. Read the [two provisional v10 builds](decisions.md#t06-link-07--development-receipts)
 only at the original commit. Never relabel their output.

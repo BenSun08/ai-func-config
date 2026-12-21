@@ -125,6 +125,23 @@ def test_recovery_rejects_different_worker_without_changing_request(
     assert fresh.version != queued.version
 
 
+def test_recovery_requires_both_link_readers_even_before_the_first_stage(work, monkeypatch):
+    runner, request = work
+    active = jobs.execution_version()
+    parts = active.split("/")
+    assert parts.count("order-link-v9") == parts.count("order-link-v11") == 1
+    earlier = "/".join(p for p in parts if p != "order-link-v11")
+    with monkeypatch.context() as prior:
+        prior.setattr(jobs, "execution_version", lambda: earlier)
+        queued = runner.enqueue(request)
+    assert runner.enqueue(request) == queued
+    assert runner.claim() is None
+    failed = runner.status(queued.run_id)
+    assert failed.error_code == "VERSION_MISMATCH" and not failed.attempts
+    assert not failed.result_revision_id
+    assert runner.enqueue(request.model_copy(update={"key": "fresh"})).version == active
+
+
 def test_worker_change_after_claim_fails_incompatible_attempt(work, monkeypatch):
     runner, request = work
     queued = runner.enqueue(request)

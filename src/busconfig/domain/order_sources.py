@@ -38,7 +38,9 @@ CUSTOM_OBSERVATIONS = NATIVE_FIELDS.difference(
 )
 LINK_POLICY = "order-link-v9"
 CUSTOM_LINK_POLICY = "order-link-v11"
-V9_OR_LATER = frozenset({LINK_POLICY, CUSTOM_LINK_POLICY})
+# This order is also part of the worker execution version.
+CURRENT_LINK_POLICIES = (LINK_POLICY, CUSTOM_LINK_POLICY)
+V9_OR_LATER = frozenset(CURRENT_LINK_POLICIES)
 V8_OR_LATER = V9_OR_LATER | {"order-link-v8"}
 V7_OR_LATER = V8_OR_LATER | {"order-link-v7"}
 V6_OR_LATER = V7_OR_LATER | {"order-link-v6"}

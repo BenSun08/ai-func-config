@@ -3,7 +3,7 @@
 from uuid import uuid4
 
 from busconfig.domain import behavior_evidence
-from busconfig.domain.order_sources import LINK_POLICY
+from busconfig.domain.order_sources import CURRENT_LINK_POLICIES
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest import xlsx_parser
 from busconfig.orders import native
@@ -40,7 +40,7 @@ def execution_version():
             composition.VERSION,
             order.VERSION,
             source_behavior.VERSION,
-            LINK_POLICY,
+            *CURRENT_LINK_POLICIES,
             behavior_evidence.VERSION,
             canonical_hash(native.reviewed_aliases()),
             xlsx_parser.PACKAGE_VERSION,

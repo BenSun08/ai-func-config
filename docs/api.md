@@ -43,7 +43,8 @@ may lack a participant's field conflict and its correction question.
 Do not resume an old checkpoint with this worker. The version includes the
 row and broad search limits (20 and 100), index and scoring versions,
 comparator, validator versions including the source-action check,
-link policy (`order-link-v9`), cited input domain policy (`domain-evidence-v2`),
+both link policies (`order-link-v9` and `order-link-v11`),
+cited input domain policy (`domain-evidence-v2`),
 the canonical SHA-256 of the reviewed Mica registry,
 workbook package policy and value parser (`xlsx-package-v26/xlsx-values-v2`).
 The worker checks compatibility on claim and on attachment. A change during an active
@@ -542,6 +543,9 @@ business revision and layout remain available. Repeating the new
 reading under a different request key returns `UNCHANGED_INPUT`.
 If a previously pinned alternate reading cannot be reproduced,
 a partial update can return `WORKBOOK_READER_CHANGED`.
+A supported custom order can keep its v11 interpretation across a
+partial upload or a knowledge change. Replay first has to reproduce
+the complete prior input with its own catalog and policy.
 
 If the new reading's block or assertion identifiers are already
 bound to unrelated records, the upload returns HTTP 409

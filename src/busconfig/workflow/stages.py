@@ -5,7 +5,12 @@ from tempfile import TemporaryDirectory
 
 from busconfig.domain.contracts import ArchiveLimits, OrderContext
 from busconfig.domain.decisions import decision_from_plan
-from busconfig.domain.order_sources import LINK_POLICY, order_id, outdated_links, reserved_review
+from busconfig.domain.order_sources import (
+    CURRENT_LINK_POLICIES,
+    order_id,
+    outdated_links,
+    reserved_review,
+)
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.file_guard import ArchiveGuardError
 from busconfig.ingest.xlsx_parser import check_stored_workbook
@@ -53,7 +58,7 @@ def _prior_context(snapshot):
 def retired_review(snapshot):
     """An old answer can be the sole reason the original interpretation is obsolete."""
     prior = _prior_context(snapshot)
-    return bool(prior and prior.link_policy != LINK_POLICY and reserved_review(prior))
+    return bool(prior and prior.link_policy not in CURRENT_LINK_POLICIES and reserved_review(prior))
 
 
 def replay_problem(snapshot, receipts, context):
@@ -61,7 +66,9 @@ def replay_problem(snapshot, receipts, context):
     prior = _prior_context(snapshot)
     if prior is None:
         raise Conflict("UNSUPPORTED_ORDER_CONTEXT")
-    if prior.link_policy and prior.link_policy != LINK_POLICY:
+    # A current custom order can carry a different policy from a Mica order.
+    # Only replay against the original catalog can establish the exact match.
+    if prior.link_policy and prior.link_policy not in CURRENT_LINK_POLICIES:
         return "WORKBOOK_READER_CHANGED"
     # On a deliberate full replacement these bytes can have new filenames.
     # Check the original display names and active answers before treating a

@@ -1197,6 +1197,8 @@ workbooks across knowledge policy changes. Include the same-key
 retry, recovery from an empty order and separate restored target.
 Keep T16.3 open through correction, recheck and a fresh installation.
 
+**T16-REPLAY · Retained custom orders.** The cumulative gate exposed a rejected knowledge change for current v11 inputs. Check exact replay, a real partial upload and the behavior of a queued job missing the custom policy. Include a mismatched current policy as a negative control. See the [verification record](progress.md#t16-replay--reader-version-on-a-retained-order).
+
 **T16.3-UI1 · Deployment prerequisite.** In the first clean browser rehearsal, Chrome showed two workbooks without either role selector. Exercise the visible upload field before the script finishes loading, then check both role assignments, the import receipt and the next selection. Repeat the affected handoff steps after any runtime change.
 
 **T16.3-B1 · Reproducible dependency installation.** Two cold builds of the same verified kit disagreed because every dependency recorded a changing installer timestamp. Keep lock export, wheel hashes and installation records intact. Build twice without cache or network and require the same image, layers and installed files before starting a site.

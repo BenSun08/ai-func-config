@@ -30,6 +30,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | T16 operations after M3 and T15 gate | CHANGES_REQUESTED | Installed and exercised `2bed79d`. Resolve the [cumulative review](reviews/findings.md#t16-cumulative-review) of `196a4f5`, then repeat the clean handoff and gates. |
 | M4 | T16-FW-01/02 and SHIP-OBS1/2 after 196a4f5 | IN_REVIEW | 121 worktree checks passed. Verify the probe deadline, fallback reason, build receipt and directory ownership in the next clean rehearsal. |
 | M4 | T16-FR01/02 after 196a4f5 | IN_REVIEW | [Existing evidence and new uploads](#t16-fr01-and-t16-fr02--knowledge-history-and-first-upload) verified in PostgreSQL and Chrome. Recheck independently and restore to an empty installation. |
+| M4 | T16-REPLAY · Retained custom orders after 196a4f5 | IN_REVIEW | [Rebind, partial upload and queue](#t16-replay--reader-version-on-a-retained-order) checked together with knowledge recovery. Verify independently and repeat T16.3. |
 | M4 | T16-LH-S01 · Interrupted clarification across restoration | VERIFIED_LOCAL | Five-order exercise. Replayed the same answer twice, added exactly one review and retained the pending event on the original. |
 | M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | VERIFIED_LOCAL | Independent approval on cf3f934. 12 focused and 403 related checks. The three unsafe signature cases now fail preflight. |
 | M4 | M4-T15-DEV · Development controls after 25416e1 | VERIFIED_LOCAL | Approved 1fc907c. Actual v26 capture and readback of all 14 development orders. Retain the pinned v25 archive. |
@@ -68,6 +69,85 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-REPLAY · Reader version on a retained order
+
+During the cumulative T16.3 run on `196a4f5`, a complete upload of
+custom sources succeeded. Rebinding their knowledge returned HTTP
+409 `WORKBOOK_READER_CHANGED` even with unchanged materials. The
+claim reproduced alone both before and after the knowledge repair.
+In a local copy of the earlier tree I added partial update and
+queue checks. All three single examples failed in 13.064 s. The guard
+in `workflow/stages.py` assumed every versioned upload used the Mica
+link policy. A queued job could also miss the custom policy entirely.
+
+Now both current readers can reach exact replay. That still requires
+the recomputed policy, alias registry, catalog, active answers and
+canonical bytes to agree with the saved snapshot. Only a deliberate
+new input changes an association. Runs include both readers in the
+execution version. Existing receipts keep their command identity.
+
+**Synthetic verification on 2026-12-21.** Used the marked PostgreSQL
+server with isolated schemas, the model disabled and private JUnit
+directories. The original three examples passed in 25.299 s. The four
+additional cases include a current but incorrect version. The partial
+update also changes the logic sheet, preserves the trim sheet and
+retries the same key.
+
+```bash
+uv run --offline --frozen pytest \
+  tests/integration/test_legacy_context.py::test_replacement_and_rebind_keep_material_context \
+  tests/integration/test_legacy_context.py::test_custom_partial_upload_replays_the_old_catalog_and_registry \
+  tests/integration/test_worker_versions.py::test_recovery_requires_both_link_readers_even_before_the_first_stage \
+  tests/integration/test_legacy_context.py::test_library_only_change_cannot_replace_unreplayable_evidence \
+  -q --tb=short --junitxml="$private/zfr-link-verified.xml"
+uv run --offline --frozen pytest \
+  tests/integration/test_legacy_context.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_retired_review.py \
+  tests/integration/test_description_scope.py \
+  tests/integration/test_review_source_context.py \
+  tests/integration/test_worker_versions.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_workflow_consistency.py \
+  -q --tb=short --junitxml="$private/zfr-link-wide.xml"
+```
+
+All seven focused cases passed in 41.005 s. All 145 integration
+cases passed in 1171.644 s. Both openpyxl warnings came from the
+x14 conditional formatting control. The obscured source remained
+blocked. Checked each of the five file changes against the worktree
+on `bd78dde`, including both changes to `jobs.py`. Repeated with the
+knowledge recovery scenarios and a separate Chrome evidence directory.
+
+```bash
+git diff --check
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+uv run --offline --frozen pytest \
+  tests/integration/test_legacy_context.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_retired_review.py \
+  tests/integration/test_description_scope.py \
+  tests/integration/test_review_source_context.py \
+  tests/integration/test_worker_versions.py \
+  tests/integration/test_native_order_policy.py \
+  tests/integration/test_workbook_policy.py \
+  tests/integration/test_workflow_consistency.py \
+  tests/integration/test_inventory_knowledge.py \
+  tests/integration/test_knowledge_recovery.py \
+  tests/browser/test_knowledge_recovery_ui.py \
+  -q --tb=short --junitxml="$private/zfr-link-combined.xml"
+```
+
+The diff and lint checks passed and 447 files passed the format check.
+All 157 tests passed in 1530.758 s by JUnit time, including 155
+PostgreSQL cases and 2 browser tests, with no skips or errors.
+Only the two expected x14 warnings appeared.
+
+**Next.** Check listing costs across installations, request independent
+verification of these corrections and repeat the complete T16.3 gate.
 
 ### T16-FR01 and T16-FR02 · Knowledge history and first upload
 
