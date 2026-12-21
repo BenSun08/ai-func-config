@@ -140,14 +140,15 @@ def model_status(settings: Settings) -> dict:
     if mode == "http":
         try:
             # Reuse the adapter's exact loopback policy, bounded reader and no redirects.
-            endpoint = Endpoint(settings, None)
             end = time.monotonic() + min(settings.model_timeout_seconds, 2.0)
+            endpoint = Endpoint(settings, None)
             with endpoint.connection() as client:
                 models = endpoint._json(client, end, "/v1/models").get("data")
             if isinstance(models, list) and any(
                 isinstance(m, dict) and m.get("id") == SERVED for m in models
             ):
-                status = "identity_verified"
+                # The HTTP timeout cannot account for decoding or closing the client.
+                status = "identity_verified" if time.monotonic() < end else "unavailable"
         except ModelFailure as exc:
             if exc.code in _UNAVAILABLE:
                 status = "unavailable"

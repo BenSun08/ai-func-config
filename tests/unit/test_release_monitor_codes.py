@@ -51,6 +51,69 @@ def test_model_identity_only(monkeypatch, mode, url, status_code, identity, expe
         assert max(request.extensions["timeout"].values()) <= 2
 
 
+@pytest.mark.parametrize("delay", ["decode", "close"])
+@pytest.mark.parametrize(
+    ("limit", "elapsed", "expected"),
+    [
+        (30, 1.99, "identity_verified"),
+        (30, 2, "unavailable"),
+        (30, 2.1, "unavailable"),
+        (0.8, 0.79, "identity_verified"),
+        (0.8, 0.8, "unavailable"),
+        (0.8, 0.81, "unavailable"),
+    ],
+)
+def test_identity_probe_must_finish_before_its_deadline(
+    monkeypatch, limit, elapsed, expected, delay
+):
+    from types import SimpleNamespace
+
+    from busconfig.models import endpoint
+    from busconfig.operations import monitor
+
+    clock = SimpleNamespace(now=0.0)
+    clock.monotonic = lambda: clock.now
+    monkeypatch.setattr(endpoint, "time", clock)
+    monkeypatch.setattr(monitor, "time", clock)
+    received = []
+
+    def serve(request):
+        received.append((request.method, request.url.path))
+        return httpx.Response(200, json={"data": [{"id": SERVED}]})
+
+    check = endpoint.reject_duplicate_json_keys
+
+    def decode(raw):
+        check(raw)
+        if delay == "decode":
+            clock.now = elapsed
+
+    class Transport(httpx.MockTransport):
+        def close(self):
+            super().close()
+            if delay == "close":
+                clock.now = elapsed
+
+    connect = Endpoint.connection
+
+    def local(self):
+        self.transport = Transport(serve)
+        return connect(self)
+
+    monkeypatch.setattr(endpoint, "reject_duplicate_json_keys", decode)
+    monkeypatch.setattr(Endpoint, "connection", local)
+    settings = Settings(
+        model_mode="http",
+        model_base_url="http://127.0.0.1:12345/v1",
+        model_name=SERVED,
+        model_timeout_seconds=limit,
+    )
+    status = monitor.model_status(settings)
+    assert received == [("GET", "/v1/models")]
+    assert clock.now == elapsed
+    assert status == {"mode": "http", "status": expected, "inference_calls": 0}
+
+
 def test_model_timeout_keeps_private_error_out_of_report(monkeypatch):
     from busconfig.operations.monitor import model_status
 

@@ -157,6 +157,11 @@ Use a complete, isolated Git checkout with the development
 dependencies. Configure a [marked disposable test database](database.md)
 and [local Chromium](#local-review-application-environment).
 Do not use an application or recovery database for pytest.
+If you set `TMPDIR` or `pytest --basetemp`, use a fresh private test directory
+owned by the current account and its primary group. On macOS a parent
+under `/private/tmp` can pass down a different group. Check `ls -ldn`
+against `id -u` and `id -g`. Choose a suitable parent for the test
+directory if the group differs. Keep the Linux ownership checks enabled.
 Prepare the Linux dependencies from [runbook step 2](runbook.md#2-verify-the-transfer-and-local-dependencies)
 on a dedicated local Docker host. Set the following variables in
 the **source checkout** shell.

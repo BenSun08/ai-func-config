@@ -82,6 +82,7 @@ def test_recovery_requires_distinct_attempt_and_one_published_revision():
         status="WAITING_REVIEW",
         attempts=attempts(),
         model_pin="model",
+        model_error_code="MODEL_UNAVAILABLE",
     )
     active = deepcopy(run["attempts"][1])
     active["outcome"] = "RUNNING"
@@ -106,6 +107,22 @@ def test_recovery_requires_distinct_attempt_and_one_published_revision():
     other["attempts"][1]["output_hash"] = "leaked"
     with pytest.raises(ReleaseError):
         verify_retry(before, after, other, active)
+
+
+@pytest.mark.parametrize("orphan", [None, "private"])
+@pytest.mark.parametrize("reason", [None, "MODEL_PROFILE_MISMATCH", "MODEL_TIMEOUT"])
+def test_restart_rejects_an_unverified_fallback(orphan, reason):
+    run = dict(
+        order_id="M4-case",
+        result_revision_id="new",
+        status="WAITING_REVIEW",
+        attempts=attempts(),
+        model_pin="model",
+        model_error_code=reason,
+    )
+    active = dict(run["attempts"][1], outcome="RUNNING")
+    with pytest.raises(ReleaseError, match="unavailable"):
+        drill_worker.verify_retry(order("old"), order("new", "old"), run, active, orphan=orphan)
 
 
 def test_cancel_requires_actual_stale_response_and_unchanged_pointer():
@@ -251,7 +268,13 @@ def interruption(monkeypatch, tmp_path):
         if path == "/decisions/new":
             return dict(selections={"F-LEVEL": "LEVEL-A.1"}, parent_revision_id="old")
         if state.restarted:
-            return dict(run, status="WAITING_REVIEW", attempts=attempts(), result_revision_id="new")
+            return dict(
+                run,
+                status="WAITING_REVIEW",
+                attempts=attempts(),
+                result_revision_id="new",
+                model_error_code="MODEL_UNAVAILABLE",
+            )
         if state.confirmed and not state.checkpoint_case:
             return dict(cancelled, stale_responses=1)
         return run

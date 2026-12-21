@@ -5,6 +5,35 @@ the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
 reviewed version. The [progress ledger](../progress.md) records verification runs.
 
+## T16 cumulative review
+
+Three independent read-only reviews of
+`4e22bd61a4488543c4f92c3f76c3c9590748bf70` through
+`196a4f52f0e2327161a0754c0175db86e7d69700` requested the
+following checks. All reproductions use synthetic data. A reader
+can find the [repair runs](../progress.md#t16-cumulative-review-and-operator-checks)
+in the T16 ledger.
+
+| ID and severity | Evidence at the reviewed commit | Disposition and required recheck |
+| --- | --- | --- |
+| T16-FW-01 · P2 | `operations/monitor.py:136–156` could accept the served name at or beyond the deadline after JSON processing or connection close. A delayed match falsely confirmed the provider. | Start the clock before setup and check after close and matching. Exercise both limits, equality, late completion and a timely positive. |
+| T16-FW-02 · P3 | `scripts/drill_worker.py:127–159` accepted an otherwise successful retry with no model diagnosis or a mismatched profile. | Require `MODEL_UNAVAILABLE` on the completed retry in both interruption cases. Check a timeout separately. |
+| T16-SHIP-OBS1 · P3 | `tests/acceptance/test_operations_evidence.py:63–100` accepted removal or substitution of reported host, wheel and build-project data. | Check the fixed platform, valid host fields, exact wheel plan and build identity derived from the runtime. The receipt alone cannot independently measure a machine. |
+| T16-SHIP-OBS2 · P3 | A private macOS pytest directory inherited group 0. Two operator tests failed until the reviewer used the intended primary group. | Added the directory precondition to [environment setup](../environment.md#configure-the-full-test-suite). Keep the ownership checks. |
+| T16-FR01 · P1 | `operations/inventory_sources.py:100` and `persistence/artifacts.py:79` called the current publication check for prior installations. This blocked backup, decisions, packetless function pages and connected workbook verification. | Require exact archived knowledge and evidence without granting authority for new work. Test native and API releases, approvals, mixed inventories, drafts and damaged files. |
+| T16-FR02 · P2 | `api/orders.py:37–38` checked eligibility before matching the CREATE key. `api/intake.py:249–265` denied both the first upload and an empty rebind. | Return the original exact receipt. Reject a changed actor or body for the same key. Offer an explicit, audited way to submit all documents with a replacement pin. |
+
+`t16_full_ship` approved the delivery path with two suggestions.
+The reviewer ran 270 offline checks, compared two 572,777-byte
+archives and checked the CLI, E01 and retained measurements.
+`t16_full_worker` requested corrections after 235 checks,
+including work on correction history and effective scope.
+`t16_full_recover` requested changes after 327 offline checks,
+a separate source proof and nine receipt assertions. The recovery
+reviewer used real domain projections and substitute database rows.
+The operator and reviewer checks of archived receipts do not
+establish a new live installation.
+
 ## M4 source and knowledge checks
 
 Two fresh read-only reviewers checked the early features across their

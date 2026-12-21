@@ -1189,6 +1189,14 @@ empty engine with the same pinned inputs. Retain the interrupted
 clarification on the original installation while verifying a
 single resumed review on the restored installation.
 
+**T16 cumulative checks.** The [handoff review](reviews/findings.md#t16-cumulative-review)
+requires the identity probe to finish before its deadline and both
+worker retries to show the expected outage. Cross-check the wheel plan,
+build project and host fields. Verify existing decisions and approved
+workbooks across knowledge policy changes. Include the same-key
+retry, recovery from an empty order and separate restored target.
+Keep T16.3 open through correction, recheck and a fresh installation.
+
 **T16.3-UI1 · Deployment prerequisite.** In the first clean browser rehearsal, Chrome showed two workbooks without either role selector. Exercise the visible upload field before the script finishes loading, then check both role assignments, the import receipt and the next selection. Repeat the affected handoff steps after any runtime change.
 
 **T16.3-B1 · Reproducible dependency installation.** Two cold builds of the same verified kit disagreed because every dependency recorded a changing installer timestamp. Keep lock export, wheel hashes and installation records intact. Build twice without cache or network and require the same image, layers and installed files before starting a site.

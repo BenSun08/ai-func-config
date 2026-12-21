@@ -1,6 +1,6 @@
 # Mica 0.1.1 local delivery record
 
-**Clean installation and recovery verified locally. Cumulative T16 review and integration pending.**
+**Prior installation verified locally. The [T16 review](reviews/findings.md#t16-cumulative-review) requires a corrected build, rehearsal and integration.**
 
 [Run the four orders](demo.md#four-orders) · [Install on private Linux](runbook.md) ·
 [Inspect the recovered workbook](examples/operations/approved.xlsx) ·

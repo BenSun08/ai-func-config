@@ -27,7 +27,9 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_REVIEW | Verified installation, interruption and recovery at `2bed79d`. Review the cumulative T16 changes and run the grouped checks. |
+| M4 | T16 operations after M3 and T15 gate | CHANGES_REQUESTED | Installed and exercised `2bed79d`. Resolve the [cumulative review](reviews/findings.md#t16-cumulative-review) of `196a4f5`, then repeat the clean handoff and gates. |
+| M4 | T16-FW-01/02 and SHIP-OBS1/2 after 196a4f5 | IN_REVIEW | 121 worktree checks passed. Verify the probe deadline, fallback reason, build receipt and directory ownership in the next clean rehearsal. |
+| M4 | T16-FR01/02 after 196a4f5 | CHANGES_REQUESTED | Separate readback from knowledge eligibility. Recheck historical signatures, export, recovery and exact command replay. |
 | M4 | T16-LH-S01 · Interrupted clarification across restoration | VERIFIED_LOCAL | Five-order exercise. Replayed the same answer twice, added exactly one review and retained the pending event on the original. |
 | M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | VERIFIED_LOCAL | Independent approval on cf3f934. 12 focused and 403 related checks. The three unsafe signature cases now fail preflight. |
 | M4 | M4-T15-DEV · Development controls after 25416e1 | VERIFIED_LOCAL | Approved 1fc907c. Actual v26 capture and readback of all 14 development orders. Retain the pinned v25 archive. |
@@ -66,6 +68,51 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16 cumulative review and operator checks
+
+2026-12-21 UTC. Three independent reviewers read
+`4e22bd6..196a4f5`. [Findings and evidence](reviews/findings.md#t16-cumulative-review)
+cover delivery, worker interruption and recovery. I retained the
+original checkout for the grouped run and tested changes in a
+private offline copy. The repair branch
+`codex/fix-t16-upgrade-readback` starts at the reviewed commit.
+
+Before changing the implementations, I ran these new controls.
+
+```bash
+uv run --offline --frozen pytest tests/unit/test_release_monitor_codes.py::test_identity_probe_must_finish_before_its_deadline -q
+uv run --offline --frozen pytest tests/unit/test_restart_drill.py::test_restart_rejects_an_unverified_fallback -q
+```
+
+The first had eight failures and four passes. The second accepted
+six wrong or missing diagnostics. After the fixes the monitor module
+passed all 24 cases. The restart and evidence modules passed 97.
+A local in-memory check of the committed deployment receipt deleted
+or substituted the host, project and wheel fields one at a time.
+All 19 substitutions passed the earlier receipt test. The revised
+test rejected all 19. No retained example changed.
+
+On the repair branch I compared all six transferred files with
+the tested bytes, then repeated the three modules together.
+
+```bash
+uv sync --offline --locked --quiet
+uv lock --offline --check
+git diff --check
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+uv run --offline --frozen pytest tests/unit/test_release_monitor_codes.py tests/unit/test_restart_drill.py tests/acceptance/test_operations_evidence.py --junitxml="$private/zfr-workops.xml" --tb=short -q
+```
+
+All 117 unit and four acceptance cases passed with no skips.
+The lock, lint and 443 source formatting checks passed. A broader
+`ruff format --check .` found a single historical Python transcript
+in this ledger. I kept that transcript verbatim and ran the
+formatting scope in `scripts/verify.sh`. The retained installation
+records still describe the preceding build. Next, close the
+history and recovery findings, repeat independent review and
+rebuild from the corrected commit.
 
 ### T16.3 · Reproduce a delivery from the tested source
 

@@ -131,6 +131,10 @@ def verify_retry(before, after, run, active, *, orphan=None):
         "Wrong recovered stage sequence",
     )
     first, second = steps[1:3]
+    require(
+        run.get("model_error_code") == "MODEL_UNAVAILABLE",
+        "Expected the retried worker to find the model unavailable",
+    )
     rid = run["result_revision_id"]
     require(
         run["status"] == "WAITING_REVIEW"

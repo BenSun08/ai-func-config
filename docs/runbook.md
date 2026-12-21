@@ -228,6 +228,10 @@ search limits, stale responses and export failures. A worker
 health check establishes access to its dependencies. Compare
 successive attempt records to check actual progress. Never enable
 raw request or model trace logging for normal operation.
+A served-name match is valid only before the probe deadline,
+at most two seconds including decoding and close. A late match
+appears as `unavailable`. Inspect the provider and local latency
+before relying on the installation for model assistance.
 
 ## 5. Back up a running installation
 
@@ -485,6 +489,11 @@ or broken local listener is inconclusive. Even a partial response
 after confirmation invalidates the check. The VM can observe the
 forward and responses. Only the operator on the workstation can
 confirm that the dedicated server actually exited.
+
+For `during_request` and `after_checkpoint`, require
+`recovery_model_error=MODEL_UNAVAILABLE` and one new review
+revision per order. A timeout or profile mismatch leaves this
+part of the drill unproved.
 
 For `cancel` and `after_checkpoint`, check `model_sample` against
 the original worker attempt and model pin. Its two provider counts

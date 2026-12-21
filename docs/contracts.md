@@ -1988,8 +1988,12 @@ Keep these reports private. Preserve original attempt timestamps.
 A negative wall-clock interval has null elapsed milliseconds.
 
 `model` is sampled after closing the database snapshot. HTTP mode
-allows at most two seconds for the served-name check. A verified
-identity does not establish inference availability. Disabled mode
+uses the smaller of the configured timeout and two seconds.
+A matching name earns `identity_verified` only if setup, read,
+decode, client close and comparison all finish strictly before
+the monotonic deadline. A late match is `unavailable`. This
+bounds acceptance of the result. A synchronous call can return
+later. A verified identity does not establish inference availability. Disabled mode
 does not open a connection. Use the health endpoints for regular
 polling. Historical aggregation here scales with stored evidence.
 
@@ -2114,7 +2118,10 @@ a file not yet attached to the database. The receipt identifies
 the attempt and provider usage separately from its business
 outcome. An abandoned object has no database attachment. An
 expired attempt cannot publish its output. Reclaimed attempts
-keep the input hash and take a new attempt identity. A late
+keep the input hash and take a new attempt identity. For both
+interrupted attempts the successful retry must record
+`model_error_code=MODEL_UNAVAILABLE` and exactly one new review
+revision. A different model failure cannot prove this outage. A late
 reply after cancellation increments the stale counter. The
 prior working pointer and revision list must remain unchanged.
 

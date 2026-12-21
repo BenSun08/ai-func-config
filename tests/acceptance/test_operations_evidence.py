@@ -8,6 +8,7 @@ from io import BytesIO
 
 from scripts.demo_workbook import read_tables
 from scripts.release_files import ROOT, digest, encoded, read_json, regular
+from scripts.release_wheels import planned
 
 EVIDENCE = ROOT / "docs/examples/operations"
 
@@ -82,6 +83,14 @@ def test_operator_receipts_identify_the_clean_kit_and_tested_source():
     assert origin["candidate"] is False and origin["commit"] == build["commit"]
     assert build["inputs"] == digest(encoded(origin))
     assert build["operator"] == origin["operator"]
+    assert build["build_project"] == "bc-build-" + digest(encoded(origin["runtime"]))[:24]
+    assert type(build["wheel_count"]) is int and build["wheel_count"] == len(planned(ROOT))
+    host = build["host"]
+    assert host["machine"] == "x86_64" and host["system"] == "Linux"
+    for key in ("cpus", "memory_bytes"):
+        assert type(host[key]) is int and host[key] > 0
+    for key in ("engine", "compose", "python", "kernel"):
+        assert isinstance(host[key], str) and host[key].strip()
     assert build["software"]["runtime_sha256"] == digest(encoded(origin["runtime"]))
     assert build["software"]["installed_files"] == len(origin["runtime"])
     assert build["software"]["schema"] == deployment["install"]["migrations"]
