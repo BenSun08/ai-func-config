@@ -27,13 +27,14 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Recheck the six source findings, then repeat the clean deployment, interrupted clarification and live worker recovery. |
+| M4 | T16 operations after M3 and T15 gate | IN_REVIEW | Verified installation, interruption and recovery at `2bed79d`. Review the cumulative T16 changes and run the grouped checks. |
+| M4 | T16-LH-S01 · Interrupted clarification across restoration | VERIFIED_LOCAL | Five-order exercise. Replayed the same answer twice, added exactly one review and retained the pending event on the original. |
 | M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | VERIFIED_LOCAL | Independent approval on cf3f934. 12 focused and 403 related checks. The three unsafe signature cases now fail preflight. |
 | M4 | M4-T15-DEV · Development controls after 25416e1 | VERIFIED_LOCAL | Approved 1fc907c. Actual v26 capture and readback of all 14 development orders. Retain the pinned v25 archive. |
 | M4 | M4-T15-CLI1 · Paired CLI after 1fc907c | VERIFIED_LOCAL | Default readback approved on 1b7e384. Explicit output path follow-ups tracked below. |
 | M4 | M4-T15-CLI1a and CLI1b · Output after 1b7e384 | VERIFIED_LOCAL | 20 targeted, 216 related and 48 worktree checks. Independent approval on a44ac23 for physical destination and traversal. |
 | M4 | M4-T10-REPLAY · Model controls after 1b9f3a4 | VERIFIED_LOCAL | Independent approval at e463383. 27 focused and 326 adjacent checks. Four sets of original controls and 20 joint mutations checked independently. |
-| M4 | T07-M1-OBS-01 / T07-M1-REF-02 · Evidence projection after e463383 | IN_REVIEW | Keep an unassigned fact unresolved under every policy and omit unused fitment sources. See [checks](#order-evidence-after-linking). Independent recheck before final handoff. |
+| M4 | T07-M1-OBS-01 / REF-02 / DOC-03 · Evidence projection after e463383 | VERIFIED_LOCAL | Independent approval on 2bed79d and a separate recheck of the [corrected record](#order-evidence-after-linking). 255 module and 309 cross-module checks, 381 independent checks. |
 | M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Preserve independent statements and compatible observations. 563 unit and 282 integration checks passed. |
 | M4 | T06-LINK-04 · Reviewed fitment after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Check both Boolean values and retain policy citations. Included in the same 845 checks. |
 | M4 | T06-LINK-05–07 and PERF-01 · Custom orders after b05c754 | VERIFIED_LOCAL | Independent approval on 22a2d2a. 176 focused, 619 unit and 282 integration checks. Verify the development tokens against their producer commits. |
@@ -45,37 +46,522 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | T06-LINK-01, T06-LINK-02 · Order ownership after T05 | VERIFIED_LOCAL | 69 focused cases, 512 unit and 282 integration checks. Original identity and single-row cases approved on 1b9f3a4. Follow-ups tracked separately. |
 | M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
 | M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | VERIFIED_LOCAL | Approved on 270023b. Check final labels and all active declarations on disk and in the native import. |
-| M4 | T16-W07-R1 · Timing of worker loss | IN_PROGRESS | 90 focused and 157 adjacent checks passed. Confirm the held request before expiry on Linux. |
-| M4 | T16-W07 · Proof of an actual reply | IN_PROGRESS | 77 focused and 406 adjacent checks passed. Confirm the worker-side evidence with the dedicated local model. |
+| M4 | T16-W07-R1 · Timing of worker loss | VERIFIED_LOCAL | 90 focused and 157 adjacent checks passed. Confirmed real worker exit before the 30-second deadline. |
+| M4 | T16-W07 · Proof of an actual reply | VERIFIED_LOCAL | 77 focused and 406 adjacent checks passed. Matched both worker receipts to their actual provider replies. |
 | M4 | T16-W06 · Current status on download | VERIFIED_LOCAL | 129 application and 95 operator regression checks. Reclassify the file without changing the approved workbook. |
 | M4 | T16.2-R03c · Repeated corrections | VERIFIED_LOCAL | 163 PostgreSQL, 78 unit and 14 browser cases. Reject superseded targets and resume the current answer. |
 | M4 | T16.3-B1-R1a · Malformed installation records | VERIFIED_LOCAL | Five CLI reproductions and 199 unit checks. Reject all non-object JSON roots without creating a site. |
 | M4 | T16.3-B1-R1, W03a, W02a, UI1a · Installation and shutdown | VERIFIED_LOCAL | 194 unit and 11 browser checks. Require the matching second build and check for any response before inferring disconnection. |
 | M4 | T16.2-R02b–04b · Historical bindings | VERIFIED_LOCAL | 101 combined integration and 98 unit checks. Match registered originals, valid answers and attempt provenance. |
-| M4 | T16.3-B1 · Cold builds | IN_PROGRESS | Two experimental builds agree on every image layer and 1,636 RECORD hashes. Rehearse the corrected kit. |
+| M4 | T16.3-B1 · Cold builds | VERIFIED_LOCAL | Compared 1,636 dependency records during diagnosis. The clean builds agree on the image, six layers and 165 application files. |
 | M4 | T16.2-R03 and R04 · Interrupted lineage | VERIFIED_LOCAL | 34 targeted and 52 adjacent PostgreSQL checks with 114 domain checks. Validate evidence at the historical generation. |
-| M4 | T16-W03 · Provider exit | IN_PROGRESS | 19 focused and 180 unit checks. Require operator exit confirmation on the real drill. |
-| M4 | T16-PF-02, PF-03 and R05 · Recovery copy | IN_PROGRESS | 164 checks and Linux UID readback. Verify database import from staged bytes in the clean rehearsal. |
-| M4 | T16-PF-04, W02, W05 · Service lifecycle | IN_PROGRESS | Real Linux reproduction. 151 unit checks. Repeat the lifecycle probes on the clean build. |
+| M4 | T16-W03 · Provider exit | VERIFIED_LOCAL | 19 focused and 180 unit checks. Confirmed process exit and three no-response checks over the same private forward. |
+| M4 | T16-PF-02, PF-03 and R05 · Recovery copy | VERIFIED_LOCAL | 164 checks and Linux UID readback. The separate target imported the verified, independently staged copy. |
+| M4 | T16-PF-04, W02, W05 · Service lifecycle | VERIFIED_LOCAL | 151 earlier unit and 35 repeated controls. Live maintenance, enabled-model smoke and a failed worker stop all blocked as required. |
 | M4 | T16-W01 and R06 · Storage loss | VERIFIED_LOCAL | Three SIGKILL probes, retry and two object readbacks. 142 integration checks after moving the disk-full injection. |
 | M4 | T16-PF-01 · Assembly provenance | VERIFIED_LOCAL | 131 checks. Pin the library layout and verify the index, checkout and inputs across rendering. |
 | M4 | T16-W04 · First workflow verdict | VERIFIED_LOCAL | 28 checks passed including the later-report and redaction controls. |
-| M4 | T16 Preflight after 3c7c977 | IN_PROGRESS | Resolve R01–06, PF-01–04 and W01–05 before final clean handoff. See [findings](reviews/findings.md#t16-preflight). |
-| M4 | T16.3-UI1 · workbook picker during script startup, after 3c7c977 | VERIFIED_LOCAL | Delayed-module import and role updates passed. Repeat against the packaged application during T16.3. |
+| M4 | T16 Preflight after 3c7c977 | VERIFIED_LOCAL | R01–06, PF-01–04 and W01–05 closed. See [dispositions](reviews/findings.md#preflight-dispositions). |
+| M4 | T16.3-UI1 · workbook picker during script startup, after 3c7c977 | VERIFIED_LOCAL | With the deployed script held back, selected both files. Verified the roles, receipt and corrected order in Chrome. |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16.3 · Reproduce a delivery from the tested source
+
+2026-12-21 UTC. The [independent rechecks](reviews/findings.md#handoff-rechecks)
+covered the two delivery defects and timing correction. The
+[deployment receipt](examples/operations/deployment.json) and
+[worker drill](examples/operations/worker-restart.json) identify
+the source used below. The assembly source, runtime and demo inputs remain fixed.
+The following test, documentation and evidence updates check
+this installation.
+
+From a detached, clean checkout of
+`2bed79d88fe8a80d1c70cdd16216595740df7edb` I repeated the
+[runbook](runbook.md#1-assemble-a-clean-kit) with an empty home,
+the locked development cache and separate new directories.
+The shell excerpts below use the guide's variables. Each Linux
+exercise used a fresh `work` directory. JUnit output used a
+private workstation directory.
+
+```bash
+uv sync --offline --locked
+uv run --offline --frozen busconfig doctor
+uv run --offline --frozen python -B -m scripts.package_release --output "$assembly/kit.tgz"
+PYTHONHASHSEED=99 uv run --offline --frozen python -B -m scripts.package_release --output "$assembly/second.tgz"
+cmp "$assembly/kit.tgz" "$assembly/second.tgz"
+uv run --offline --frozen python -m synthetic.renderers.demo --output "$home/demo"
+uv run --offline --frozen busconfig knowledge compile --input "$home/demo/knowledge" --output "$home/demo-release" --publish
+uv run --offline --frozen busconfig run --order "$home/demo/orders/E01" --knowledge "$home/demo-release" --model disabled --output "$home/demo-run"
+diff -qr docs/examples/m1/E01 "$home/demo-run"
+```
+
+The archives matched at 572,777 bytes. All eight files of the
+recorded synthetic E01 draft matched. See the [delivery record](release-readiness.md)
+for the archive digest and [inventory](examples/operations/kit.json)
+for the inputs. Verified both copies against 27 operator files,
+165 application files, 14 assembly inputs and 13 demo files.
+Rechecked all recorded splits through the read-only archive verifier.
+
+```sh
+.venv/bin/python -B - <<'READ_RECORDED'
+from pathlib import Path
+from scripts.check_artifacts import verify_experiment
+from scripts import release_report
+verify_experiment("083f401520c977af0e7fcb6759920fea4cc2cdd213432c8f5e5e91f9257a6e66", "355273ffafa791ffb342d69d830ddcda004f6348")
+release_report.verify(Path("evals/reports/release-v0.1.md"))
+print("Archive layout, receipts, measured results, prior approval policy, advice ledger and report agree")
+READ_RECORDED
+.venv/bin/python -B -m scripts.release_report | cmp - evals/reports/release-v0.1.md
+```
+
+Separately checked the corrected `2bed79d` application on
+development data in a clean local clone with no remotes. The
+[earlier controls](#order-evidence-after-linking) used `e463383`.
+Each run used the v26 spreadsheet package reader with model
+assistance off. Verified the new 31-file inventory against
+manifest SHA-256
+`a0a1de678ebabe473343849ed5ed3794186e1a03cf920ab2e283815101ff0e9a`
+and the producer's source and resource limits.
+
+Across all 42 order and policy pairs, choices, eligibility,
+decision hashes and validation reports matched the prior controls.
+The 14 input records differed only in software commit and runtime
+identity. Compared eight saved results per order after decompression.
+Only timing fields and the runtime digest changed. The invariant
+and resource checks passed. Function and hybrid each achieved
+13/14 complete orders and row achieved 12/14. Each missed M38-r1
+and row also missed `complete`. All three had 0/13 wrong acceptances.
+The v25 decision, validation results and held-out score stay frozen.
+
+```sh
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split study-dev --output "$work/study-release-2bed79d-dev"
+```
+
+#### Earlier checkout results
+
+These trials preceded the current handoff. Each used an
+isolated checkout and separate installation directories.
+
+- At `6fef1fd` the clean installation, recovery, four browser
+  sessions and Calc inspection passed. The 562,327-byte kit
+  reproduced the original workbook. Maintenance took 47.572 s,
+  recovery to readiness 66.439 s and recovery through export
+  113.155 s. The separate worker exercise failed at cancellation.
+  The relay saw a request at 23:39:23.362 UTC on December 20
+  and an interruption at 23:39:58.570. The operator returned
+  1 with `No actual late model reply`. There was no success
+  receipt. The cause of the delay was not established. Retired
+  the temporary sites, volumes, login files, relay and provider.
+  This run also exposed the need to distinguish an idle worker
+  from a worker blocked on a database connection during shutdown.
+- At `397d43a` both 564,358-byte archives and all eight native
+  draft outputs matched. The fresh Linux rehearsal captured
+  430 rows and 34 objects. Both copies of 36 files were
+  byte-identical, with separate inodes. Maintenance took
+  65.698 s. A new recovery installation reached ready after
+  83.458 s and re-export after 125.016 s. Independently read
+  all typed cells of both identical workbooks. The full exercise
+  took 838.608 s. No new model measurements were taken in this
+  rehearsal. The subsequent kit changed just the interruption
+  driver and origin manifest. All 164 application files were
+  identical. The driver change still required another rehearsal.
+- At `dc176fd` the earlier kit and two independent installations
+  also passed recovery, browser and spreadsheet checks. That kit
+  was 564,717 bytes. The first installation captured 430 rows,
+  34 objects and a 36-file archive. Maintenance took 56.92 s.
+  Recovery to readiness took 72.524 s, with export by 114.559 s.
+  The second restored an interrupted clarification on the fifth
+  order. M4 source review then changed the runtime. Retired the
+  earlier evidence from the delivery, kept the tested procedures
+  and repeated them on the new kit. Compared both packages with
+  their own Git trees. Of 165 current application files, 153
+  were identical, eleven changed and one was added. Only the
+  README changed among 27 operator files. The 13 sample files
+  matched.
+- At `e463383` both 572,281-byte packages matched. The first
+  Linux installation passed with 165 application files, six
+  layers, 430 rows across 21 tables and 34 objects. The original
+  archive and its independent copy each had 36 files and
+  2,284,605 bytes, including the 412,965-byte database dump.
+  The five sheets and the signed export matched after recovery.
+  Maintenance took 50.705 s, readiness 59.464 s and export
+  102.595 s. The trial took 682.473 s. The subsequent T07
+  recheck changed the runtime. Kept these as historical results
+  and repeated the handoff on the corrected source.
+
+#### Clean recovery
+
+After transfer, checked the archive digest, source identity and 32
+Linux wheels. Then ran the following under a regular account.
+
+```bash
+python3 -B -m scripts.rehearsal "${access[@]}" --wheelhouse "$WHEELHOUSE" \
+  --output "$work/trial" > "$work/trial-result.json"
+python3 -B -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["cleaned"] and not r["credentials_found"]; print(r["build"]["image"], r["recovery"]["recovery_through_export_seconds"])' "$work/trial-result.json"
+```
+
+Both cold builds agreed on the installed files, six layers and
+image. The [rehearsal](examples/operations/deployment.json)
+loaded the four synthetic orders, verified fresh and stale
+approvals, restarted the application and kept the approved
+evidence available with inference disabled. In a separate fresh
+volume, the probe killed a child during knowledge parsing, order parsing and
+object publication in turn. Each inventory was clean. Retried all
+three and copied, recovered and read back the two exact objects.
+The original archive and the independent copy each contained 36
+files (2,284,651 bytes, including a 412,993-byte database dump).
+Recorded the original manifest digest before recovery finished.
+It agreed with both receipts. All 72 file identities were
+distinct, and every corresponding digest and size matched.
+The corrupt copy, running project, nonempty database and occupied
+object store all failed before import. Verified retirement of the
+disposable sites and zero credential matches among 12 checks.
+
+Maintenance was 45.55 s. Separate recovery reached ready at
+58.535 s and completed re-export at 90.129 s. The complete trial
+took 637.55 s including builds and negative controls. Independently
+reopened the original and reproduced workbooks. The same five sheets
+had 13, 340, 0, 1 and 74 data rows, respectively, in file order.
+Checked typed cell values, selection, source cells, validation and
+approval hashes. The two files were identical. In an offline
+LibreOffice 7.4.7.2 container I opened the replay read-only,
+[filtered the selected column](examples/operations/calc-recovered.png),
+read the socket mismatch at `trim!C4` and checked the empty
+Open Issues table. Coverage showed `WAX.1` and `VERIFIED`.
+The Run Manifest decision and parent IDs matched the signed
+revision and its earlier `INK.2` revision. The digest did not change.
+Removed the dedicated viewer after inspection.
+
+#### Installation and shutdown controls
+
+In another disposable installation the real `scripts.release`
+CLI refused a one-build receipt, a floating count, missing and
+reversed layers, and all five non-object JSON forms. All nine
+attempts failed before state creation. The real record was
+unchanged. A private copy under umask 077 alone was unreadable
+to UID 10001. The operator's verified transfer and staging
+procedure above succeeded. While a simulated maintenance
+process in a one-off migration container was still running, `up` refused to
+start the API and worker. After `up --local-model`, ordinary
+`smoke` refused before writing any directory, import, order,
+workflow or export.
+
+At `6fef1fd` an unsynchronized SIGSTOP trial returned worker exit 3
+after 29.63 s. The operator correctly returned 1. The worker's
+exact polling phase in that run is unknown. An initial attempt
+to suspend PID 1 from inside its own container left it sleeping,
+so I discarded that setup. The following two checks used an
+external signal and verified the suspended state before timing
+`python3 -B -m scripts.release --sudo stop --state "$active"`.
+
+- With no open socket and a confirmed idle worker, resume after
+  29 s resulted in worker exit 0, no OOM and a successful stop
+  in 30.85 s.
+- With PostgreSQL briefly paused to hold a connection open, the
+  worker had one open socket when suspended. I resumed PostgreSQL
+  before `stop`, then continued the worker after 29 s. It reported
+  `WORKER_UNAVAILABLE` and exited 3 without OOM. The command
+  returned 1 in 29.66 s and left the database running. Restart,
+  readiness, zero business records and a subsequent normal stop
+  all passed. Both temporary sites were removed.
+
+The [stop procedure](runbook.md#7-restart-upgrade-and-roll-back)
+now covers this distinction. The regression includes exit 3 and
+checks the last service touched on every error. Lifecycle and
+maintenance tests passed 35/35.
+
+```bash
+uv run --offline --frozen pytest tests/unit/test_release_lifecycle.py \
+  tests/unit/test_maintenance.py -q --tb=short --junitxml=$work/zlife8-check.xml || exit $?
+```
+
+#### Build from a transferred image store
+
+The delivery includes a separate local copy of the three pinned
+base images. From the existing Docker store I used
+`docker image save` on just the three digest references from the
+[toolchain inventory](examples/operations/deployment.json).
+Read the Docker and OCI metadata without extracting paths.
+Matched all 39 blob digests and decompressed the 19 amd64
+layers to compare their recorded filesystem digests. The archive
+is 209,654,784 bytes. Its digest and the exact commands for
+[loading an empty engine](release-readiness.md#reload-the-local-images)
+are in the delivery record.
+
+On the first import with networking disabled, Docker 29.1.3 loaded all three IDs
+without their names. Each original reference needed the repository
+name restored. Independent local tags passed all
+three inspections but the first empty-store build failed during
+resolution of the pinned uv input. Repeating on another empty
+engine with the original version tags succeeded. The constraints
+on the digests and network were unchanged. Checked the revised
+shell procedure with an engine substitute. Nine negative probes stopped on digest, existing
+images, listing, loading, missing IDs, architecture, tag collision,
+tagging and a changed result. Both names-present and names-absent
+controls passed. The Linux procedure uses `sha256sum -c -`,
+also readable by the workstation's checksum utility.
+
+For the current source, started another Docker engine inside
+new network, mount and PID namespaces on the dedicated Linux VM. Verified empty image
+and container lists, no external interface and no routes. Sent
+the image archive, original kit and 32 wheels verified
+against the lock, 230,728,041 bytes with transfer packaging.
+Verified the three digests and all wheels, then used a regular
+account and the local Unix socket.
+
+```bash
+python3 -B -m scripts.release build --wheelhouse "$WHEELHOUSE" --output "$HOME/empty-build.json" --repeat >"$HOME/returned.json"
+```
+
+Both returned records matched the complete earlier build record,
+including toolchain, release inputs, six ordered layers and the
+inventory of 165 application files at UID 10001. Checked that no
+container remained. The separate engine exited, releasing its
+memory-backed filesystems. The stateful deployment and recovery
+tests ran on the primary disposable Linux engine.
+
+#### Second installation and browser walkthrough
+
+Starting over with the same kit and a separate state directory,
+I followed [steps 2 through 7](runbook.md#2-verify-the-transfer-and-local-dependencies).
+The following is the service sequence. The runbook also gives
+the directory, role and digest checks. Set `PIN` from the separate
+record of the original manifest before staging the copy. The active API used
+loopback 8000. Recovery used 8001. Chrome reached both through
+local forwards.
+
+```bash
+release=(python3 -B -m scripts.release "${access[@]}")
+active="$work/active"
+"${release[@]}" build --wheelhouse "$WHEELHOUSE" --output "$work/build.json" --repeat > "$work/build-return.json"
+"${release[@]}" create --state "$active" --purpose active --build "$work/build.json" --port 8000 > "$work/created.json"
+"${release[@]}" up --state "$active" > "$work/up.json"
+"${release[@]}" health --state "$active" > "$work/health.json"
+"${release[@]}" smoke --state "$active" --output "$work/demo"
+"${release[@]}" monitor --state "$active" > "$work/queues.json"
+run_id=$(python3 -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["scenarios"]["E19"]["run_id"])' "$work/demo/report.json")
+"${release[@]}" monitor --state "$active" --run-id "$run_id" > "$work/E19.json"
+# Browser check and simulated interruption on a fifth order.
+backup="$work/backup"
+python3 -B -m scripts.backup "${access[@]}" --state "$active" \
+  --output "$backup" > "$work/capture.json"
+python3 -B -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["resumed"]==200; print(r["archive"]["manifest_sha256"])' "$work/capture.json"
+"${release[@]}" health --state "$active" > "$work/health-after.json"
+: "$PIN"
+[[ "$PIN" =~ ^[0-9a-f]{64}$ ]]
+staged="$work/restore-copy"
+python3 -B -c 'import sys; from pathlib import Path; from scripts.restore import stage_backup; stage_backup(Path(sys.argv[1]), Path(sys.argv[2]))' "$backup" "$staged"
+recovery="$work/recovery"
+"${release[@]}" create --state "$recovery" --purpose recovery --build "$work/build.json" --port 8001 > "$work/new.json"
+python3 -B -m scripts.restore "${access[@]}" --state "$recovery" \
+  --input "$staged" --manifest-sha256 "$PIN" > "$work/recovered.json"
+"${release[@]}" health --state "$recovery" > "$work/health-recovered.json"
+"${release[@]}" monitor --state "$recovery" > "$work/restored-before.json"
+"${release[@]}" smoke --state "$recovery" --previous "$work/demo/report.json" --output "$work/replay"
+"${release[@]}" monitor --state "$recovery" > "$work/restored-after.json"
+# Resume twice and check the restored application in Chrome.
+"${release[@]}" stop --state "$recovery"
+"${release[@]}" stop --state "$active"
+"${release[@]}" up --state "$active" > "$work/up-again.json"
+"${release[@]}" health --state "$active" > "$work/health-again.json"
+```
+
+Both builds matched the earlier image. Anonymous access returned
+401 and authenticated health returned 200. E19 monitoring named
+the run from this smoke. Reusing the earlier revision or its
+validation failed with `STALE_REVISION` and `STALE_VALIDATION`.
+Maintenance took 42.153 s. The restore command measured
+34.12 s to readiness on the already created target. This
+interval excludes target creation, unlike the first rehearsal.
+The independently retained manifest digest was
+`afe03f716bff32b107ae5d38077d5a40f0962c1b17606329dd18eb007be9ff8d`.
+The workflow and model counters were unchanged across export replay.
+One new export was recorded, with the same five sheet digests.
+
+I used Playwright and actual Chrome 159.0.8154.108 at 1440×960
+and 390×844. In four fresh browser sessions I checked 40 rendered
+views across the two widths, including the screens below. No
+page had horizontal document overflow. Comparison tables can
+scroll internally. The browser logged no page exceptions or
+off-site requests. All four sessions signed out.
+
+| Session and input | Observation |
+|---|---|
+| Original and recovery, E01, M35-r1, E19 | Only E01 selected `LEVEL-A.1`. The two beacon alternatives could not be combined. Both conflicting DIAL values remained visible. Whole-order approval stayed disabled on all three. |
+| Original, recovery and restarted original, `M4-3b0e46c0a6d3-review-tag` | `WAX.1` was the only selection. Both alternatives' evidence and both approval records were available. Current, historical and replay downloads retained their signed choices. |
+| Recovery only, fresh E19 | Intercepted `inputs.js` until two workbooks were selected, then observed the two matching roles, successful import and run. A [recorded correction](demo.md#turn-a-review-into-a-reproducible-correction) gave `LEVEL-A.1` on generation 2. Kept both original claims. Four other functions still lacked applicability evidence. |
+
+The seven Chrome downloads reopened with the expected typed
+tables and approvals. Verified each against its own receipt.
+`cmp` confirmed both originals across all three site states and
+the current export against the replay. Current and replay were
+`sha256:eb95a17b7e9f938d4c8a2191a433e132b8870f5e77080ab40fdf7b6a47a747bd`.
+The historical `INK.2` download was
+`sha256:3a23630beca4d576a6f6570b859c6a52ce032e66b06691a114667c76632e2261`.
+These separate orders have different IDs from the workbook in
+the automated rehearsal. Closed the dedicated loopback forwards
+and retired both private sites, including their temporary volumes
+and credential files. Retained the rehearsal receipts.
+
+
+#### Recover an interrupted clarification
+
+T16-LH-S01 combined a real interruption boundary with the
+separate manual recovery. After the first browser check and
+before taking its backup, I added one synthetic E19 order through
+the ordinary API. An independent one-off process in the API
+container used the same application library and recorded the
+correction from the two original assertions. The process raised
+a controlled exception on entry to the pipeline, after committing
+the clarification. The long-running server was unchanged. This
+is a simulated interruption between transactions.
+
+The sequence before backup was CREATE, UPLOAD, RUN, CLARIFY.
+Generation 2 had one earlier working revision, no current
+decision and no approval. This separate archive therefore had
+five orders, five runs, seven revisions, two approvals and two
+exports. Its inventory contained 446 rows in 21 tables and
+39 objects, all referenced. The independent target reported
+the same manifest, inventory and object digests. Checked
+both original approvals and reopened the historical workbook by
+its receipt. The binary response marked it historical.
+
+On recovery I posted the stored resume key and expected working
+revision to `/orders/{id}/clarifications/resume` twice. Both
+responses matched, including the same new decision and payload
+digest. The first four events were unchanged. Only one REVIEW
+was added. The new decision selected `LEVEL-A.1` at generation 2,
+with one run, no pending action and no approval. The source
+kept its four events and original pending action both before and
+after its own restart. Verified the signed example and prior
+historical export on both installations.
+
+The original working revision was `REV-a8c374cad8d1fb950c69bc6cb7472a9d43131f356fa6315f54cf2b352654fcc0`.
+The single review produced `1e5d9664-e082-47b0-9738-6fe705e64def`
+with payload `sha256:ac93efe5d806d33f229f472dd3dd300e386000a28a964e4d03aa121fb085068f`.
+The two reads of the event lists matched on
+sequence, command digest, generation, action and revision for
+the original four events.
+
+The extra order and subsequent browser correction belong to this
+second exercise only. They are absent from the four-order automated
+receipt.
+
+#### Interruption with the dedicated CPU model
+
+Rechecked the pinned model and server files and used the
+[operator exercise](runbook.md#optional-real-worker-interruption)
+with an SSH forward from the VM's private socket to workstation
+loopback. The directory and socket modes were 0700 and 0600.
+The workstation launched the [pinned provider](model-endpoint.md#reproduce-the-local-endpoint).
+On the VM, in a new private directory, the command was
+
+```bash
+python3 -B -m scripts.drill_worker "${access[@]}" --wheelhouse "$WHEELHOUSE" \
+  --provider "$PROVIDER" --output "$work/interruption" > "$work/interruption-result.json"
+```
+
+Model profile `sha256:acf92aaff865313f926efb4fc4beb6f8aada7a87b43c83e89629940698ef4caa`.
+The [worker receipt](examples/operations/worker-restart.json)
+identifies the application, three run IDs, twelve attempt IDs and
+the unchanged approved decision. The [measured intervals](release-readiness.md#worker-failure-and-recovery)
+distinguish the two delivered replies from the interrupted
+request. The cancellation branch observed a late reply to a
+cancelled attempt. It arrived inside the inference deadline.
+Each killed worker recovered through a fresh attempt with the
+same input and the model unavailable. Each recovery created a
+single review revision.
+
+At the operator prompt I matched the process identity, stopped
+only this local provider, waited for exit 0 and verified the
+original SSH process was still running. I followed the one-time
+acknowledgement step on the VM. The live and ready probes,
+approved decision, evidence and workbook all remained available.
+The drill returned 0 after 691.886 s. Closed the private
+forward after the drill. No response text, credentials or model
+weights are part of this delivery.
+
+#### Cross-check the delivered receipts
+
+First checked the tests against the earlier candidate records.
+Two of the first three failed on the candidate flag and the
+missing recovery section. The delivery guide check found no
+source and archive exports. The stronger interruption check
+found no worker model sample. Running all four checks on the
+previous records together failed in all four places.
+
+```bash
+uv run --offline --frozen pytest tests/acceptance/test_operations_evidence.py -q --tb=short --junitxml=$work/zev4-red.xml || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_operations_evidence.py::test_delivery_record_identifies_the_archive_and_recovery_outputs -q --tb=short --junitxml=$work/zdoc-red.xml || exit $?
+.venv/bin/python -B -m pytest tests/acceptance/test_operations_evidence.py::test_interrupted_worker_receipt_excludes_late_or_unattached_answers -p no:cacheprovider -q --tb=short --junitxml=$work/zev5-red.xml
+uv run --offline --frozen pytest tests/acceptance/test_operations_evidence.py -q --tb=short --junitxml=$work/zev7-prior.xml || exit $?
+uv run --offline --frozen pytest tests/acceptance/test_operations_evidence.py -q --tb=short --junitxml=$work/zev8-green.xml || exit $?
+```
+
+After installing the new receipts, all four checks passed.
+In a separate process I varied one saved field at a time in
+memory. The assertions rejected 43 changes to timing, cancellation,
+recovery, lineage, usage, input binding, approval and packaging.
+The original files stayed unchanged. The controls passed again.
+
+The earlier grouped run at `6fef1fd` passed 5,508 tests with 25
+openpyxl warnings. It predates the final source and the receipt
+tests. At the handoff, collection found 5,965 distinct nodes.
+The design and plan named 120 checks, all present. The plan at
+`2bed79d` pointed to 32 test files. The T16.3 receipt suite
+above brings that count to 33. Matched all 42 scenario definitions
+and owners to the registered cases. Including the 10 additional groups gave
+134 assignments to 127 distinct tests. Collecting the 87
+selectors returned exactly those tests. Collection alone
+does not establish their outcome.
+
+I then ran the planned Linux verification on the T16 worktree
+at `2bed79d`. The documentation, receipt and test changes were in
+progress. The packager used unchanged tracked delivery inputs.
+Checked that those inputs were unchanged before and after the
+run. Used a new private directory and the offline wheels.
+
+```bash
+uv run --offline --frozen pytest tests/acceptance/test_deployment.py \
+  tests/acceptance/test_restore.py -q --tb=short --junitxml=$work/zfocus8.xml || exit $?
+```
+
+All 6 deployment and 3 restore tests passed in 568.776 s.
+The JUnit report contained nine distinct cases with no errors,
+failures or skips. The locked dependency check, Ruff checks and
+formatting checks passed. All 17 measures in the delivery table
+matched the frozen records. Compared the seven staged examples
+with the original evidence files. Verified the five worksheets
+had no formulas, macros or external links.
+
+Next, run the grouped checks and verify the mandatory matrix,
+obtain cumulative independent review of T16 and the M4 boundary,
+and resolve any findings before local integration. The final
+system review and the full main regression follow integration.
 
 ### Order evidence after linking
 
 2026-12-21 UTC. The new cross-feature check of
 `dc176fd..e463383` requested changes on T07-M1-OBS-01
 and reported T07-M1-REF-02 as a risk. The reviewer ran
-342 tests and replayed eight older orders. Six approvals
-remained refused and two remained valid. The 4, 8, 16 and
-32 additional family declarations gave 7, 11, 19 and 35
-roots respectively. See the [findings](reviews/findings.md)
+342 tests. Eight older orders replayed byte for byte. Six
+needed v11 before a new approval. Two retained their original
+policies. Only the v9 signed absence was eligible. The ordinary
+unversioned row still lacked a requirement. With 4, 8, 16 and
+32 declarations, the same root carried 7, 11, 19 and 35 evidence
+IDs respectively. See the [findings](reviews/findings.md)
 for both reproductions and acceptance criteria.
+
+**Record correction after `2bed79d`.** Replayed the two unchanged
+cases from `dc176fd` using `replay_linked_order` and `run_pipeline`
+on `e463383` and `2bed79d`. Both gave `DEMAND_UNDETERMINED`
+and `UNKNOWN_REQUIRED_FIELD` on the unversioned row. Both accepted
+the signed absence. On each commit the four declaration counts
+gave one root, one demand record and the evidence counts above.
+Earlier wording conflated preservation with approval and counted
+evidence IDs as roots.
 
 Used isolated trees for the original and corrected cases.
 The focused tests failed 14 times with two positive controls

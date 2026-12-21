@@ -1181,6 +1181,14 @@ the held-out test split or describe synthetic success as field validation.
 - [x] **T16.2 — Prove backup and restore.** Quiesce writes and drain workers, capture database plus files at a consistent boundary, hash the inventory, and restore to a separate empty target. `test_restore_preserves_approved_revision` compares decision hash, selected map, approval, source hashes, and export manifest. `test_restore_refuses_nonempty_target` protects the original environment. Reproduce an approved export without a model call. Deliver backup/restore report and recovery duration measured on the actual machine. See the [measured recovery](progress.md#t162--recover-a-populated-installation-and-reproduce-the-signed-export).
 - [ ] **T16.3 — Rehearse the handoff.** Follow `docs/runbook.md` from a clean checkout, not the original development shell. Demonstrate a correct match, same-function composition rejection, evidence conflict, reviewer replacement, stale approval rejection, and restored export. Record remaining unsupported document/logic patterns. Deliver release tag/commit, demo script, environment inventory, measured limitations, and troubleshooting guide.
 
+**T16.3 evidence.** See the [clean rehearsal](progress.md#t163--reproduce-a-delivery-from-the-tested-source)
+and [delivery record](release-readiness.md). Check both operator receipts,
+the signed workbook and the assembly inputs against the source
+commit in `tests/acceptance/test_operations_evidence.py`. Test the
+empty engine with the same pinned inputs. Retain the interrupted
+clarification on the original installation while verifying a
+single resumed review on the restored installation.
+
 **T16.3-UI1 · Deployment prerequisite.** In the first clean browser rehearsal, Chrome showed two workbooks without either role selector. Exercise the visible upload field before the script finishes loading, then check both role assignments, the import receipt and the next selection. Repeat the affected handoff steps after any runtime change.
 
 **T16.3-B1 · Reproducible dependency installation.** Two cold builds of the same verified kit disagreed because every dependency recorded a changing installer timestamp. Keep lock export, wheel hashes and installation records intact. Build twice without cache or network and require the same image, layers and installed files before starting a site.

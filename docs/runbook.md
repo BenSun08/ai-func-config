@@ -94,6 +94,9 @@ the exact three amd64 image references printed by the verifier on
 the local engine. The references are pinned in `deploy/Dockerfile`.
 If local copies are missing, obtain the matching dependencies before
 entering the offline environment. Do not substitute floating tags.
+If you have the private Linux amd64 image archive and an empty
+engine, [reload the local images](release-readiness.md#reload-the-local-images)
+after setting the engine array below and before the inspection loop.
 
 ```bash
 : "$WHEELHOUSE"
@@ -372,6 +375,15 @@ Allow 60 seconds per service. A nonzero exit, memory kill or
 replacement service makes the stop fail. The remaining services
 may still be running. Check the exact project and service states
 before recovery. A previous stop does not drain pending jobs.
+
+For example, a suspended worker can miss its five-second database
+connection timeout. If the worker exits with code 3, the host
+command returns 1 and leaves the database available. Check the
+project's container status, storage and database health. After
+correcting the fault, use `up` with the original profile on the
+same complete installation, check `health` and verify any pending
+work. Repeat `stop` or start a new backup only after the queues
+have settled. Never accept a failed stop as a maintenance window.
 
 If a maintenance shell closes unexpectedly, the container can keep
 running. `up` refuses unfinished maintenance and unexpected users of

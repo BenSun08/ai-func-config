@@ -2340,8 +2340,11 @@ and lease checks still determine whether publication succeeds.
 Never treat a stop request as queue completion. Stop API admission
 and wait until both queues have zero queued and zero running jobs
 before requesting this stop for backup. A forced termination or
-an expired lease still needs ordinary recovery. The single-step
-and drain commands retain their exit semantics.
+an expired lease still needs ordinary recovery. A pending SIGTERM
+does not mask a connection failure. If the worker exits 3, the
+operator's `stop` command fails and does not proceed to stop
+PostgreSQL. The single-step and drain commands retain their exit
+semantics.
 
 ### Operator backup and recovery
 

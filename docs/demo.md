@@ -76,7 +76,9 @@ separately. A stale edit has its own [two-tab exercise](review-demo.md#review-an
 
 ## Inspect the export and replay
 
-Open `approved.xlsx` read-only. Use the [column reference](export-columns.md).
+Open [the recovered `approved.xlsx`](examples/operations/approved.xlsx)
+read-only, alongside the [rehearsal receipt](examples/operations/deployment.json).
+Use the [column reference](export-columns.md).
 The earlier [TRIAL workbook](../tests/fixtures/exports/approved.xlsx)
 belongs to a different order and shows the earlier driver.
 
@@ -95,6 +97,14 @@ belongs to a different order and shows the earlier driver.
    digest. A new export has a fresh job ID. Compare its five sheet
    hashes with the original. There is no additional run or approval.
 
+In LibreOffice Calc, keep only `TRUE` in the `selected` filter.
+On row 8, read across from `WAX.1` to `COMPLETE_SUPPORTED`.
+Clearing the filter reveals the rejected `INK.1` and the
+alternative `INK.2`. Compare the revision at the top with
+`decision_revision_id` in the manifest.
+
+![Recovered APPROVED workbook filtered to one selected row, F-TAG with WAX.1 and COMPLETE_SUPPORTED](examples/operations/calc-recovered.png)
+
 ## Turn a review into a reproducible correction
 
 Try this only on a **new synthetic E19 order**. Assume a separate
@@ -104,6 +114,15 @@ basis and explain the decision. Save, wait for validation and
 reopen the evidence. The new generation can select `LEVEL-A.1`.
 Both original claims remain. Other unanswered questions still
 block approval. Without inspection evidence, leave the conflict open.
+
+In this separate browser exercise, generation 2 shows the choice
+on the left and the original `logic!B4` and `pins!B4` claims on the
+right. Return to **全单审核**. The [whole order on a narrow screen](examples/operations/review-remaining.png)
+shows one choice and four functions still awaiting evidence.
+
+![F-LEVEL after a recorded correction. LEVEL-A.1 is selected and both DIAL-A and DIAL-B remain in the evidence pane.](examples/operations/review-correction.png)
+
+### Follow up on reviewer feedback
 
 - Record the source ID, version, role, native cell or paragraph,
   scope, order and knowledge snapshot, revision and check. Include

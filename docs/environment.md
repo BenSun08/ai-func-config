@@ -123,7 +123,7 @@ permission to open loopback sockets. See the
 
 ## Linux release environment
 
-Use the [operator runbook](runbook.md) for a dedicated disposable
+Use the [operator runbook](runbook.md) with the [tested source](release-readiness.md) for a dedicated disposable
 Linux x86-64 host. The source checkout and the operator kit serve
 different roles. Assemble on a machine with the locked development
 dependencies. The Linux operator uses the standard library, local
@@ -135,9 +135,9 @@ required at deployment time.
 |---|---|
 | Assembly | Intel macOS 26.7.4, Git 2.43.0, CPython 3.12.1, uv 0.13.8, local wheel and source cache |
 | Rehearsal | Dedicated Lima VM, Ubuntu 24.04 amd64, kernel 6.8.0-147-generic, no workstation mounts |
-| Resources | 2 virtual CPUs, 4,104,110,080 bytes reported RAM, 15 GiB root, about 6.4 GiB free at the handoff check |
+| Resources | 2 virtual CPUs, 4,104,110,080 bytes reported RAM, 15 GiB root, 6.4 GiB free at the first check, 2.2 GiB during workbook inspection and about 2.9 GiB after closing Calc |
 | Operator | Regular account, Python 3.12.3, Bash, GNU tar, sha256sum, local Docker socket via noninteractive sudo |
-| Engine | Docker 29.1.3, Compose 2.40.3+ds1-0ubuntu1~24.04.1 |
+| Engine | Docker 29.1.3 with the containerd image store and overlayfs, Compose 2.40.3+ds1-0ubuntu1~24.04.1 |
 | Containers | Python 3.12.16 slim Bookworm, PostgreSQL 16.16, uv 0.13.8 for building, 32 [locked wheels](../deploy/runtime-wheels.sha256) |
 | Application | `ai-func-config==0.1.1`, six schema migrations, `workflow-v5`, `workbook-v5`, application UID/GID 10001 |
 | Access | Loopback-only API, authenticated single reviewer, SSH loopback forwarding to the VM, no externally published service |

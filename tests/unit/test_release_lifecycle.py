@@ -74,6 +74,7 @@ def test_profiles_are_only_required_for_an_ordinary_demo(tmp_path, reprint):
     [
         ("api", "exited 137 false"),
         ("worker", "exited 137 false"),
+        ("worker", "exited 3 false"),
         ("worker", "exited 0 true"),
         ("db", "exited 1 false"),
         ("worker", "restarting 0 false"),
@@ -96,6 +97,8 @@ def test_stop_cannot_report_success_for_a_disappeared_task(service, status):
 
     with pytest.raises(ReleaseError, match="graceful"):
         release.stop(SimpleNamespace(run=run), SimpleNamespace(compose=compose))
+    order = ["api", "worker", "db"]
+    assert stopped == set(order[: order.index(service) + 1])
 
 
 @pytest.mark.parametrize("active", [set(IDS), {"worker"}, set()])

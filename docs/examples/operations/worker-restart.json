@@ -1,148 +1,174 @@
 {
   "approved": {
     "approval": {
-      "decision_revision_id": "55e38b09-b2ff-4327-9820-b8a9be7e5d36",
-      "payload_hash": "sha256:68b909a22d53a0962db000ad0ccdfc0de364c5f34c9da604b82cab87aa36e53d",
+      "decision_revision_id": "53b3f54b-166f-46f7-b168-1c4974311d57",
+      "payload_hash": "sha256:483601ccd0259ed58e418f56d6a5f8326e8e19ac567845d572ea506edffab668",
       "reviewer": "reviewer",
       "schema_version": "1.0",
-      "timestamp": "2026-12-20T20:01:41.195606+00:00",
-      "validation_hash": "sha256:a6e78339883f00e068c0a64c89198eb4477b1b3b765b715f53cbf7774d1f453c"
+      "timestamp": "2026-12-21T05:36:02.224340+00:00",
+      "validation_hash": "sha256:b1f8d31a6ed20ad7e2f37433ff708e401bbbd0ce0ac64fcac92dad2cdbdc84b4"
     },
     "evidence_count": 7,
-    "file_hash": "sha256:ae4383ca5c0dcf95f37a9e53cbb7a94bf0df70395c4089096b3ea4d035d33721",
-    "payload_hash": "sha256:68b909a22d53a0962db000ad0ccdfc0de364c5f34c9da604b82cab87aa36e53d",
-    "revision_id": "55e38b09-b2ff-4327-9820-b8a9be7e5d36"
+    "file_hash": "sha256:70c16dc05e62f911d0b1045b9d3f8d46d1ed47efe73f58750ab6002eb518fb38",
+    "payload_hash": "sha256:483601ccd0259ed58e418f56d6a5f8326e8e19ac567845d572ea506edffab668",
+    "revision_id": "53b3f54b-166f-46f7-b168-1c4974311d57"
   },
-  "candidate": true,
+  "before_stop": {
+    "inference_calls": 0,
+    "mode": "http",
+    "status": "identity_verified"
+  },
+  "builds": 2,
+  "candidate": false,
   "cases": {
     "after_checkpoint": {
       "attempts": [
         {
-          "attempt_id": "e3d170fb-1eef-4266-81de-647cfd25cf3e",
+          "attempt_id": "3e732420-f4a2-4968-902a-b774a03304e8",
           "error_code": null,
-          "finished_at": "2026-12-20T20:05:51.422750Z",
-          "input_hash": "sha256:f4dc297ea748122bdbb564716bfbdf06e88dbbf228e33d4e90cd42d8d68efd33",
-          "lease_until": "2026-12-20T20:08:50.451459Z",
+          "finished_at": "2026-12-21T05:40:16.919571Z",
+          "input_hash": "sha256:0fe610a7732d4e078058666f0f46000892e51e8b04a1cb10973761a29300791a",
+          "lease_until": "2026-12-21T05:43:16.331806Z",
           "number": 1,
           "outcome": "SUCCEEDED",
-          "output_hash": "sha256:546f9c21961969a8206b481747a817f8435b3a856d04c0d86e5fe2957c55f531",
+          "output_hash": "sha256:438d75f18b30703ec9fa949c6a77aabbdf5de4ec08d797876748c804f6bb1354",
           "schema_version": "1.0",
           "stage": "INGEST",
-          "started_at": "2026-12-20T20:05:50.455802Z"
+          "started_at": "2026-12-21T05:40:16.335809Z"
         },
         {
-          "attempt_id": "9fbafe56-945e-466a-87d1-3738e9ecbb20",
+          "attempt_id": "b03caffc-68ad-45dc-8dc7-1f6ea3170e31",
           "error_code": null,
-          "finished_at": "2026-12-20T20:08:52.066043Z",
-          "input_hash": "sha256:455a56324c6d7a5fd9a233947bb56b6c76b30f2019fef3448f3191166ecefa48",
-          "lease_until": "2026-12-20T20:08:51.544677Z",
+          "finished_at": "2026-12-21T05:43:17.198231Z",
+          "input_hash": "sha256:76c8a0a9bde1b260fff588d917aa545eb69765112b29a0d5dc05510e384a0e7e",
+          "lease_until": "2026-12-21T05:43:16.984397Z",
           "number": 1,
           "outcome": "EXPIRED",
           "output_hash": null,
           "schema_version": "1.0",
           "stage": "ASSESS",
-          "started_at": "2026-12-20T20:05:51.549841Z"
+          "started_at": "2026-12-21T05:40:16.989019Z"
         },
         {
-          "attempt_id": "ac3d82e0-06c7-461c-8946-7632d3a95dbd",
+          "attempt_id": "d58b8d91-0d23-45c5-9d95-4d1088c7725b",
           "error_code": null,
-          "finished_at": "2026-12-20T20:08:52.963282Z",
-          "input_hash": "sha256:455a56324c6d7a5fd9a233947bb56b6c76b30f2019fef3448f3191166ecefa48",
-          "lease_until": "2026-12-20T20:11:52.068046Z",
+          "finished_at": "2026-12-21T05:43:18.194614Z",
+          "input_hash": "sha256:76c8a0a9bde1b260fff588d917aa545eb69765112b29a0d5dc05510e384a0e7e",
+          "lease_until": "2026-12-21T05:46:17.202311Z",
           "number": 2,
           "outcome": "SUCCEEDED",
-          "output_hash": "sha256:79c970c2cafae083e663e4688ed6bd489da249afa8627ff184eb62554abd219b",
+          "output_hash": "sha256:727cefc5a6aaa3e7ae8aaa8a5e5fe3e77baaee0fde3c8e17b262857822a9fc15",
           "schema_version": "1.0",
           "stage": "ASSESS",
-          "started_at": "2026-12-20T20:08:52.072069Z"
+          "started_at": "2026-12-21T05:43:17.207653Z"
         },
         {
-          "attempt_id": "81329f97-5e4b-4cc1-91e1-428428b42832",
+          "attempt_id": "c4762bbb-a1ec-461d-af41-1ae03980f542",
           "error_code": null,
-          "finished_at": "2026-12-20T20:08:53.671704Z",
-          "input_hash": "sha256:212c08efb33deb080d3d733a4d4aa4019c422a17d0dbe91f2498644edbae31ed",
-          "lease_until": "2026-12-20T20:11:53.026346Z",
+          "finished_at": "2026-12-21T05:43:19.005103Z",
+          "input_hash": "sha256:55a30e01f6a9130792f163418901170a8c1dd31e464b8e26a3aa0b204bfc11d8",
+          "lease_until": "2026-12-21T05:46:18.256447Z",
           "number": 1,
           "outcome": "SUCCEEDED",
-          "output_hash": "sha256:b57be880e3e2f23bcaef610e7dce7afa0b551e421d0cce3d89c6542511d53171",
+          "output_hash": "sha256:518815f1616b06f39d1d1fff1b57b4c3a6c2a8e0c76a32d66bc036e617d41cb0",
           "schema_version": "1.0",
           "stage": "PLAN",
-          "started_at": "2026-12-20T20:08:53.029361Z"
+          "started_at": "2026-12-21T05:43:18.260533Z"
         },
         {
-          "attempt_id": "7d092a75-85a6-48a4-9983-baf9fa9e37e2",
+          "attempt_id": "ff1002e7-c251-4f12-88f0-5192a665666d",
           "error_code": null,
-          "finished_at": "2026-12-20T20:08:54.663538Z",
-          "input_hash": "sha256:fdc07f7efd45620b9b70ff56cb04341abc090d923a937efdd065ca5c41c7b6f0",
-          "lease_until": "2026-12-20T20:11:53.734194Z",
+          "finished_at": "2026-12-21T05:43:20.106537Z",
+          "input_hash": "sha256:03b42611357f7a159c4bd458ac8007c3a128f6ceefd115c2f2abe6c2e24f7072",
+          "lease_until": "2026-12-21T05:46:19.068982Z",
           "number": 1,
           "outcome": "SUCCEEDED",
-          "output_hash": "sha256:b1d7ed18d0f70fd939263b3a0e8b51b1fe7b1ac35647fee8522a66892db67f0c",
+          "output_hash": "sha256:7eb9dce529478abeac90722dbbe691d1c6baa33fd368e9975c9a41f39ea3211f",
           "schema_version": "1.0",
           "stage": "VALIDATE",
-          "started_at": "2026-12-20T20:08:53.737873Z"
+          "started_at": "2026-12-21T05:43:19.074414Z"
         }
       ],
-      "current": "REV-0d49b30748f1b36f75eb4d2208216761c9c62ae15276706301f1232a90bd5d54",
+      "current": "REV-66ae221ef1d7fed4be62af6a57e8b903c1fcd1115dfe0c6415d7ec8de12d9e18",
       "model_pin": "sha256:acf92aaff865313f926efb4fc4beb6f8aada7a87b43c83e89629940698ef4caa",
-      "order_id": "M4-4da48a4de77c-E01",
-      "previous": "REV-78104a84073c9a22b700dc21650e4efb6eca2927f0342599ba4dd1c19950aed2",
+      "model_sample": {
+        "attempt_id": "b03caffc-68ad-45dc-8dc7-1f6ea3170e31",
+        "elapsed_ms": 24447.022,
+        "model_pin": "sha256:acf92aaff865313f926efb4fc4beb6f8aada7a87b43c83e89629940698ef4caa",
+        "provider_input": 2419,
+        "provider_output": 319,
+        "status": "INVALID_CANDIDATE_ID",
+        "timeout_seconds": 30.0
+      },
+      "order_id": "M4-31c776660cf4-E01",
+      "previous": "REV-11b199336e940ca6c3ab68cd3976deb0817ecd71096271c84d68e885a8ca624c",
       "provider": {
         "completion_tokens": 319,
         "prompt_tokens": 2419
       },
       "recovery_model_error": "MODEL_UNAVAILABLE",
+      "request_window": null,
       "revisions_added": 1,
-      "run_id": "RUN-e3bf0fe124d24dbfa16f117f2ab0d600",
-      "seconds": 187.175,
+      "run_id": "RUN-a77821ff29934e4f898f2a5a7f764916",
+      "seconds": 185.881,
       "stale_responses": 0,
       "status": "WAITING_REVIEW",
       "unattached": {
         "advice": "INVALID_CANDIDATE_ID",
-        "digest": "sha256:d9f352fb5291019927f362a876a6a9433249e0a4ed53eacfaeafc1734e47da5b"
+        "digest": "sha256:99eca624c87458a9898151e1362b6d5ece9bf0da03846e9bd65ebe46f480e2f6"
       }
     },
     "cancel": {
       "attempts": [
         {
-          "attempt_id": "bc055834-0289-4488-a657-2531fdbf99b1",
+          "attempt_id": "353c340c-c75c-4520-a2b7-4147f76c23d4",
           "error_code": null,
-          "finished_at": "2026-12-20T20:02:11.949345Z",
-          "input_hash": "sha256:891890d1d7cec5cff7c883a0e3ad1471169a3a300f7bce2d59aa390ded982286",
-          "lease_until": "2026-12-20T20:05:13.782535Z",
+          "finished_at": "2026-12-21T05:36:36.485231Z",
+          "input_hash": "sha256:dac13ab7cac3950291c9d6873cd652da85965d85fbc06a1be55a22935a99c80b",
+          "lease_until": "2026-12-21T05:39:35.995662Z",
           "number": 1,
           "outcome": "SUCCEEDED",
-          "output_hash": "sha256:80b6f496d124891acbe7b0052bc5f7926f23867be1b383d4424bb65291919d4a",
+          "output_hash": "sha256:2ec377e9d326efe0f35bb01ac150c5c821c154daaa2c3ccde784ff561ae8b0ba",
           "schema_version": "1.0",
           "stage": "INGEST",
-          "started_at": "2026-12-20T20:02:13.786839Z"
+          "started_at": "2026-12-21T05:36:36.000106Z"
         },
         {
-          "attempt_id": "9d009f1d-469b-46b9-a2b4-2461e1603a92",
+          "attempt_id": "fd20942a-9929-4a2b-a92c-de3d8ea82b2b",
           "error_code": null,
-          "finished_at": "2026-12-20T20:02:15.183336Z",
-          "input_hash": "sha256:65d1af180c80267b62c7261d661a97cda9045ded1a7eb8d3dc35fb49c07e25fe",
-          "lease_until": "2026-12-20T20:05:12.009897Z",
+          "finished_at": "2026-12-21T05:36:37.658922Z",
+          "input_hash": "sha256:3cb60f2e2956b8040892c43ad11fbc9a3b29274541e237d6f525a9fbc5a60cb6",
+          "lease_until": "2026-12-21T05:39:36.580820Z",
           "number": 1,
           "outcome": "CANCELLED",
           "output_hash": null,
           "schema_version": "1.0",
           "stage": "ASSESS",
-          "started_at": "2026-12-20T20:02:12.013470Z"
+          "started_at": "2026-12-21T05:36:36.595690Z"
         }
       ],
-      "current": "REV-6ca18494ac71867149ff1a56069ec75a05ed96f3bd1f4dcbf86a956a9f1857f3",
+      "current": "REV-780200faefee7bae93db08e44e949b5a14da0713b88fb91079c690f9ea72310e",
       "model_pin": "sha256:acf92aaff865313f926efb4fc4beb6f8aada7a87b43c83e89629940698ef4caa",
-      "order_id": "M4-4da48a4de77c-E01",
-      "previous": "REV-6ca18494ac71867149ff1a56069ec75a05ed96f3bd1f4dcbf86a956a9f1857f3",
+      "model_sample": {
+        "attempt_id": "fd20942a-9929-4a2b-a92c-de3d8ea82b2b",
+        "elapsed_ms": 27643.871,
+        "model_pin": "sha256:acf92aaff865313f926efb4fc4beb6f8aada7a87b43c83e89629940698ef4caa",
+        "provider_input": 2419,
+        "provider_output": 319,
+        "status": "INVALID_CANDIDATE_ID",
+        "timeout_seconds": 30.0
+      },
+      "order_id": "M4-31c776660cf4-E01",
+      "previous": "REV-780200faefee7bae93db08e44e949b5a14da0713b88fb91079c690f9ea72310e",
       "provider": {
         "completion_tokens": 319,
         "prompt_tokens": 2419
       },
       "recovery_model_error": null,
+      "request_window": null,
       "revisions_added": 0,
-      "run_id": "RUN-ff986643820d47b9abbb9af200f5e7af",
-      "seconds": 26.888,
+      "run_id": "RUN-db3d60a4c2ec4ac281025790b59efd4f",
+      "seconds": 32.715,
       "stale_responses": 1,
       "status": "CANCELLED",
       "unattached": null
@@ -150,98 +176,106 @@
     "during_request": {
       "attempts": [
         {
-          "attempt_id": "6cac3a88-539d-41d8-982b-64935f33b8d9",
+          "attempt_id": "3e3dde74-b2fb-4dc1-bb1c-fb75b515118f",
           "error_code": null,
-          "finished_at": "2026-12-20T20:02:41.918127Z",
-          "input_hash": "sha256:353a20494d3709eb1a09416585200421045c40a8e2197319fa75fe3971682fcf",
-          "lease_until": "2026-12-20T20:05:41.473732Z",
+          "finished_at": "2026-12-21T05:37:09.686510Z",
+          "input_hash": "sha256:c794597cbad33edf24b0c7fb6bb3899ab054f3d75fe27964085da0c93044c255",
+          "lease_until": "2026-12-21T05:40:09.005257Z",
           "number": 1,
           "outcome": "SUCCEEDED",
-          "output_hash": "sha256:611ece26e770e7cb8f9878177445a5aae9ba6a31097308b3fbe4d380c66b8d9a",
+          "output_hash": "sha256:cd09625622b0253e1f01aca3d1e262656ed55904de3ef56072f12b96c6061a87",
           "schema_version": "1.0",
           "stage": "INGEST",
-          "started_at": "2026-12-20T20:02:41.477400Z"
+          "started_at": "2026-12-21T05:37:09.011429Z"
         },
         {
-          "attempt_id": "6463e744-c59c-4af0-bbec-8b393ac9c7db",
+          "attempt_id": "bda83bc7-7493-4c06-9abc-4acb6522ac7c",
           "error_code": null,
-          "finished_at": "2026-12-20T20:05:42.192625Z",
-          "input_hash": "sha256:d30b2a156e7f5f0bcbf61cb4f99e094cb35613af71812923a66986a62bcb0ea8",
-          "lease_until": "2026-12-20T20:05:41.974839Z",
+          "finished_at": "2026-12-21T05:40:09.794899Z",
+          "input_hash": "sha256:5693bdd735b18b4248b52810011d196b3e9fe60664f6d4dbb00426045096de6e",
+          "lease_until": "2026-12-21T05:40:09.767343Z",
           "number": 1,
           "outcome": "EXPIRED",
           "output_hash": null,
           "schema_version": "1.0",
           "stage": "ASSESS",
-          "started_at": "2026-12-20T20:02:41.978334Z"
+          "started_at": "2026-12-21T05:37:09.771354Z"
         },
         {
-          "attempt_id": "cf1fd08f-893a-4560-a258-01200e031653",
+          "attempt_id": "68d87f95-1cb0-424f-a52e-27eb0922bb63",
           "error_code": null,
-          "finished_at": "2026-12-20T20:05:43.257613Z",
-          "input_hash": "sha256:d30b2a156e7f5f0bcbf61cb4f99e094cb35613af71812923a66986a62bcb0ea8",
-          "lease_until": "2026-12-20T20:08:42.194891Z",
+          "finished_at": "2026-12-21T05:40:11.444104Z",
+          "input_hash": "sha256:5693bdd735b18b4248b52810011d196b3e9fe60664f6d4dbb00426045096de6e",
+          "lease_until": "2026-12-21T05:43:09.798763Z",
           "number": 2,
           "outcome": "SUCCEEDED",
-          "output_hash": "sha256:5c369d6c94c204036c0f30747b6cb99a9bd2a88b4f5936a34ccddc054acef208",
+          "output_hash": "sha256:18b6a8415ef9afc902c12477d0604693fbf7c50c399f1f12d9ca415cc6441cca",
           "schema_version": "1.0",
           "stage": "ASSESS",
-          "started_at": "2026-12-20T20:05:42.199226Z"
+          "started_at": "2026-12-21T05:40:09.807076Z"
         },
         {
-          "attempt_id": "450262f7-3094-45d5-bcee-73e8cd5ab604",
+          "attempt_id": "eeee49a3-3e94-4a4f-a441-09d2be078e64",
           "error_code": null,
-          "finished_at": "2026-12-20T20:05:41.823160Z",
-          "input_hash": "sha256:194de2b1c9456c01c3ff328b5cd30c39fdac63933bd4b0cdd6fc0fd85821b93d",
-          "lease_until": "2026-12-20T20:08:43.324981Z",
+          "finished_at": "2026-12-21T05:40:12.657500Z",
+          "input_hash": "sha256:3a47fe0b74eb6938d9db9c7b345d8e5a2672c10044d0ac1ba2332d599eb668b4",
+          "lease_until": "2026-12-21T05:43:11.541951Z",
           "number": 1,
           "outcome": "SUCCEEDED",
-          "output_hash": "sha256:04f44c3aae669fd33f77703b5585ff34268fd2320496746f5ca95b9ce8a96d39",
+          "output_hash": "sha256:2bb6599dc977cc6de4e3db92f1aa0e25804782891671ac571717db8562488d22",
           "schema_version": "1.0",
           "stage": "PLAN",
-          "started_at": "2026-12-20T20:05:43.328586Z"
+          "started_at": "2026-12-21T05:40:11.546755Z"
         },
         {
-          "attempt_id": "80700379-da42-45b9-a36e-4d1b1ddb6e00",
+          "attempt_id": "4d628581-d54e-4224-ace9-f91a598f29fb",
           "error_code": null,
-          "finished_at": "2026-12-20T20:05:45.547731Z",
-          "input_hash": "sha256:48b16e7493d5f1c3a1f968b4478f66fb68cbba1c3f2735f67cd016583b5c0f00",
-          "lease_until": "2026-12-20T20:08:41.924849Z",
+          "finished_at": "2026-12-21T05:40:13.615344Z",
+          "input_hash": "sha256:17c6e13d050392c853806ebc0127e5ac7b65110e8bbfb08c93fb67dd8077a03a",
+          "lease_until": "2026-12-21T05:43:12.725020Z",
           "number": 1,
           "outcome": "SUCCEEDED",
-          "output_hash": "sha256:54307937df108df48b6b4decbffd7b533b08241900caeb701ab87f3c442e9783",
+          "output_hash": "sha256:7786090b2284b040dc5579ddce04ea91458ab08e3d5ce365a8a1078ec4cab1d7",
           "schema_version": "1.0",
           "stage": "VALIDATE",
-          "started_at": "2026-12-20T20:05:41.928358Z"
+          "started_at": "2026-12-21T05:40:12.731734Z"
         }
       ],
-      "current": "REV-78104a84073c9a22b700dc21650e4efb6eca2927f0342599ba4dd1c19950aed2",
+      "current": "REV-11b199336e940ca6c3ab68cd3976deb0817ecd71096271c84d68e885a8ca624c",
       "model_pin": "sha256:acf92aaff865313f926efb4fc4beb6f8aada7a87b43c83e89629940698ef4caa",
-      "order_id": "M4-4da48a4de77c-E01",
-      "previous": "REV-6ca18494ac71867149ff1a56069ec75a05ed96f3bd1f4dcbf86a956a9f1857f3",
+      "model_sample": null,
+      "order_id": "M4-31c776660cf4-E01",
+      "previous": "REV-780200faefee7bae93db08e44e949b5a14da0713b88fb91079c690f9ea72310e",
       "provider": {
         "completion_tokens": 319,
         "prompt_tokens": 2419
       },
       "recovery_model_error": "MODEL_UNAVAILABLE",
+      "request_window": {
+        "submit_to_exit_seconds": 3.1443844409659505,
+        "timeout_seconds": 30.0
+      },
       "revisions_added": 1,
-      "run_id": "RUN-ab565359fccf4968a2aa33d3929bb858",
-      "seconds": 187.299,
+      "run_id": "RUN-1ddbe5db36ea4c07a373e9f953a23f40",
+      "seconds": 187.771,
       "stale_responses": 0,
       "status": "WAITING_REVIEW",
       "unattached": null
     }
   },
-  "commit": "5ed4c80300b2f258ddda937a0ce0c83d9fb38aa7",
-  "elapsed_s": 578.573,
-  "image": "sha256:592ae470f61964c52220a5b1bbcf13ccb159d4bcf5b6bc90e72f0c6dc82e0e46",
+  "commit": "2bed79d88fe8a80d1c70cdd16216595740df7edb",
+  "elapsed_s": 691.886,
+  "image": "sha256:012ce4ad8bddafa71415f78c110ed569fd3c0d7d8e7f2d40b87861fffcc0aee3",
   "live": 200,
+  "operator_confirmed_exit": true,
   "provider": "qwen-m2-74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
   "ready": 200,
+  "same_forward_socket": true,
   "schema": "busconfig-restart-v1",
   "stopped": {
     "inference_calls": 0,
     "mode": "http",
     "status": "unavailable"
-  }
+  },
+  "unavailable_probes": 3
 }

@@ -494,7 +494,11 @@ candidates. Keep absent, blank and unregistered labels neutral.
 An observation owned by another device can support its actual
 family. Test both line and document orders, expansion at a limit
 of one, and deserialization of all three preparations.
-Independent recheck pending.
+**APPROVED · FIXED_AND_VERIFIED.** On `2bed79d`, the reviewer
+independently observed neutral scores, restored expansion and
+preservation of the demand, assigned facts and their scores.
+The saved files in all three modes agreed with fresh preparation
+and independent whole-order validation.
 
 ### T07-M1-REF-02 · P3 · Unused completeness source
 
@@ -509,7 +513,28 @@ historical or planned. Require current native evidence on the
 same row for an identity citation. Exercise those three cases,
 a projected SET and positive controls for both a Boolean and
 a blank field. The signed fitment rule stays separate.
-Independent recheck pending.
+**APPROVED · FIXED_AND_VERIFIED.** The same review confirmed
+that only a current native field on the same source row can
+supply the citation. A cited blank cannot sign an exclusion.
+
+The independent recheck ran 381 tests against
+`e463383..2bed79d`, including both original reproductions. The
+reviewer also checked English and Chinese declarations, linked
+rows across documents, aliases and repeated evidence. All seven
+baseline orders replayed byte for byte. The two affected old
+traces and plans were refused. Preparing them again succeeded.
+The five other traces and validation reports stayed unchanged.
+This pass used isolated synthetic data and no live services.
+
+### T07-M1-DOC-03 · P3 · Distinguish replay from approval
+
+The reviewer found that the [progress log](../progress.md#order-evidence-after-linking)
+at `2bed79d` overstated two older orders' eligibility and
+reported evidence counts as root counts. The owner re-created
+the orders in `dc176fd` and checked them in both later commits.
+Only the signed case remained eligible. All four sizes had one
+root. The reviewer checked the corrected log separately from
+the fixed code comparison. **APPROVED · FIXED_AND_VERIFIED.**
 
 ## T16 preflight
 
@@ -695,6 +720,66 @@ second requested changes before integration.
   completed assessments. Exercise the exact deadline and delayed
   exit observation. Both W07 checks used fixed Git objects and
   in-memory simulations. The reviewer did not operate a service.
+
+- **T16-W07-R1 · FIXED_AND_VERIFIED**. `handoff_integrity` approved
+  `397d43a..dc176fd` in an independent recheck. At 29.95 seconds
+  of preflight and 30.15 seconds through worker exit the old
+  driver accepted the interruption. The new one refused it
+  without restarting the worker or returning a success receipt.
+  In-memory probes covered 36 timing boundaries, six relay
+  changes, two prior results, three wrong exit codes and twelve
+  identity and timeout cases. The delivered-reply branches still
+  rejected 19 invalid samples and accepted five valid replies
+  each. Seven adverse cancellation cases failed as expected.
+  These checks used Git objects without running a live service.
+- **M4-EV-01**. `m4_cross_evidence` separately approved the
+  correction at `dc176fd`, comparing the corrected guide,
+  the owner's collection record and both unchanged test files.
+  The reviewer did not run the suite.
+- **T16-W07 · FIXED_AND_VERIFIED**. On the independent
+  [clean installation](../progress.md#interruption-with-the-dedicated-cpu-model),
+  each delivered reply had a worker receipt for the first
+  ASSESS attempt, within its timeout. The profile and both usage
+  counts matched. Killing the worker with a held request gave
+  no receipt and a confirmed exit before timeout. See the [three
+  cases](../examples/operations/worker-restart.json). The model
+  process and SSH forward were observed separately.
+- **T16-LH-S01 · FIXED_AND_VERIFIED**. Exercised the suggested
+  [interruption across restoration](../progress.md#recover-an-interrupted-clarification)
+  on a separate five-order installation. The two real HTTP
+  resumes had the same response. The new site recorded a single
+  REVIEW. The original kept its pending event after restart.
+  This was a manual Linux exercise. The automated four-order
+  acceptance fixture retains its original counts.
+
+### Preflight dispositions
+
+The following dispositions close the findings raised at
+`3c7c977`. The checks above identify the review scope at each
+intermediate commit. The [clean handoff](../release-readiness.md)
+and [Linux evidence](../examples/operations/deployment.json)
+use the corrected source. The original confirmations of code
+defects and the separate failure-injection experiments have
+different scopes.
+
+| IDs | Disposition | Resolution and owner verification |
+|---|---|---|
+| T16.2-R01, R02 | FIXED_AND_VERIFIED | `7d81d06` preserves the original historical signature and bytes while withholding current approval rights. Covered mixed metadata and corrupt or missing files. See also `394f282` for R02b. |
+| T16.2-R03, R04 | FIXED_AND_VERIFIED | `e3836bc`, `394f282` and `6fef1fd` check the parent command, recorded knowledge and link policy, limits, checkpoint chain and exact successful attempt on incomplete histories. The R03b/c and R04b cases include valid legacy histories. |
+| T16-PF-01 | FIXED_AND_VERIFIED | `24e1137` binds the layout, renderer checkout and every assembly input. Checked changes to the index, files and renderer location and compared two clean archives. |
+| T16-PF-02 | FIXED_AND_VERIFIED | `43813e0` schedules every verified teardown, retains errors, and withholds success on failure. Injected failures at the first and middle sites and verified removal after the clean trial. |
+| T16-PF-03, T16.2-R05 | FIXED_AND_VERIFIED | `43813e0` stages an independently copied archive for a different UID. Reproduced restricted-file refusal, checked exact bytes, imported a verified copy and compared approvals and manifests. |
+| T16-PF-04, T16-W02, W05 | FIXED_AND_VERIFIED | `6074a0f` excludes active maintenance and refuses enabled-model smoke before writes. Confirmed no new orders, workflows or exports, a delayed graceful exit and rejection of forced loss. |
+| T16-W01, T16.2-R06 | FIXED_AND_VERIFIED | `aa5bb08` isolates parsing and atomically publishes complete Linux objects. Forced loss during order and knowledge materialization and before publication. Checked retry and recovered originals. |
+| T16-W03 | FIXED_AND_VERIFIED | `0dfdc8d` and `7d965e2` require process exit confirmation, an unchanged forward and three no-byte observations. Rechecked after cancellation and hard worker loss with the dedicated model. See [restart evidence](../examples/operations/worker-restart.json). |
+| T16-W04 | FIXED_AND_VERIFIED | `764dfb0` keeps known first-report blockers distinct and masks free text. Checked the CLI with and without later validations. |
+
+The additional UI1 and B1 defects were found by the operator.
+The reviewers checked the fixes in `3b84740` and `9b27e4a` and
+the follow-up changes in `7d965e2` and `94ab5eb`. Both are
+FIXED_AND_VERIFIED. The clean checkout exercised delayed script
+loading in Chrome and repeated cold builds on Linux, including
+the worker interruption exercise.
 
 ### M4 evaluation and delivery boundary
 
