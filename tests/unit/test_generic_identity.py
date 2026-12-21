@@ -10,6 +10,7 @@ from test_retrieval import catalog, config
 from busconfig.domain.contracts import AliasRegistry, AttributeSpec, Function, ReviewedAlias
 from busconfig.domain.serialization import canonical_json
 from busconfig.orders.linker import replay_linked_order, resolve_links
+from busconfig.orders.native import review_problem
 from busconfig.pipeline import run_pipeline
 from busconfig.retrieval.evidence import build_order_evidence
 
@@ -230,6 +231,13 @@ def _trial(*docs, aliases=()):
         interpret(*docs, catalog=(TAG,), rule_scope="mica", rule_as_of=date(2026, 1, 1)),
         AliasRegistry(aliases=aliases),
     )
+
+
+def test_generic_scope_keeps_its_own_reader_and_registry(tmp_path):
+    order = _read(tmp_path, [{"Item": "Key", "Logic": DEMAND}], aliases=(ALIAS,))
+    assert order.context.link_policy == "order-link-v11"
+    assert order.context.language_profile is None and order.registry.aliases == (ALIAS,)
+    assert review_problem(order) is None
 
 
 def _read(tmp_path, rows, *, aliases=()):

@@ -418,7 +418,10 @@ follow in ID order. The application checks the stored bytes on each
 visit. The first page after a restart can take longer to load.
 A change to the active knowledge checks invalidates previously
 displayed statuses. If this happens during the read, reload after
-HTTP 409 `KNOWLEDGE_CONTENT_CONFLICT`. For deployment always stop
+HTTP 409 `KNOWLEDGE_CONTENT_CONFLICT`. The same response on a
+consistent read can indicate damaged stored content. Have the operator
+check the installation against its inventory and backup before reuse.
+For deployment always stop
 earlier processes before starting the new application.
 The web receipt remains readable if a source object fails its digest
 check or cannot be read. The page shows a warning and withholds the
@@ -795,7 +798,9 @@ order, investigate the conflicting evidence and correct the underlying
 inputs as needed.
 
 For every current revision, compare the recorded Mica link policy,
-readers and reviewed alias registry before enabling review. A retired
+readers and reviewed alias registry before enabling review. This
+includes Mica workbooks retained under a custom order context. The
+absence of a Mica language setting does not waive these checks. A retired
 version gives `WORKBOOK_READER_CHANGED`. A changed registry on the
 same version gives `UNSUPPORTED_ORDER_CONTEXT`. Check `source_problem`
 on the decision and `review_problem` on its function details. The

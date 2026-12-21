@@ -34,7 +34,51 @@ reviewer used real domain projections and substitute database rows.
 The operator and reviewer checks of archived receipts do not
 establish a new live installation.
 
-### T16 knowledge repair under re-review
+### Independent recheck through fcdeb74
+
+Three reviewers inspected the cumulative change from `4e22bd6` and
+the corrections after `196a4f5`. The following results apply to
+`fcdeb74b503bb3660a7965f943ed212d4eecf35d`. The independent runs
+used offline checkouts, real synthetic documents and in-memory
+storage substitutes. Verification requiring a full Git checkout,
+PostgreSQL, Chrome or the Linux host is recorded separately.
+
+- `t16_full_recover` approved after 379 tests. **T16-FR01 and
+  T16-FR02 — FIXED_AND_VERIFIED.** All eight v2 receipts created
+  by the earlier software passed inventory. Six required review
+  before reuse and two remained eligible. Both mixtures of rules
+  and six rehashed errors were rejected. Ten functions, two drafts
+  and a signed export retained their original evidence. All three
+  reprints were byte identical. The synthetic signature stayed current
+  until supersession. Repeated creation and replacement of an empty
+  order advanced once. A different author or request conflicted.
+  A normal order could not use the exception. The separate user
+  actions tested ordinary, v9 and v11 orders.
+- `t16_full_ship` approved after 280 delivery and 54 knowledge
+  tests. **T16-SHIP-OBS1 and T16-SHIP-OBS2 — FIXED_AND_VERIFIED.**
+  All twelve modified receipt values failed. The release list
+  passed concurrency, eviction at 51 records, metadata, restart
+  and independent command checks. Candidate assembly agreed across
+  two archives. A modified Compose file failed verification.
+  The review identified three further improvements below.
+- `t16_full_worker` requested changes after 120 focused and 259
+  regression tests. **T16-FW-01 and T16-FW-02 — FIXED_AND_VERIFIED.**
+  Six timing boundaries and both worker retries behaved as specified.
+  Only the expected unavailability code passed. The worker reviewer
+  also exercised the v11 rebind repair, partial upload and mismatched
+  policy controls, then demonstrated a separate problem on review.
+
+| ID | Reproduced at fcdeb74 | Required outcome |
+|---|---|---|
+| T16-FW-03 · P2 | `orders/native.py:70–82` skipped the Mica registry and parser when an editor retained a custom language setting. Review accepted a new absence answer after either changed. The order was already ineligible for signature. | Check the actual source layouts on summary, detail and command paths. Block the change without a write. Keep independent Python profiles separate. |
+| T16-SHIP-OBS3 · P3 | `environment.md` omitted the path rules for the operator tests. A reviewer saw 36 path refusals with the correct group inside the checkout, then passed all 280 cases outside. | Describe the absolute path, group, allowed characters and checkout boundary. Test the same parent and permissions on both sides. |
+| T16-SHIP-OBS4 · P3 | Replacing only `SnapshotCompilation._verify` within a running process changed eligibility but left the previous displayed status. Deployment already requires a restart. | Refresh display status on a change of this verifier. Preserve independent command checks. |
+| T16-SHIP-OBS5 · P3 | A changed installation with the same ID returned HTTP 422 for altered membership and truncated data, while trailing space returned 409. All three refused the bytes. | Treat invalid installed records as HTTP 409 on both release lists. Preserve underlying validation diagnostics outside this presentation boundary. |
+
+See the [new regressions](../progress.md#t16-fw-03--recheck-installed-readers).
+Independent confirmation of these four corrections remains open.
+
+### T16 knowledge repair after recheck
 
 T16-FR01 now distinguishes a verified earlier installation from
 authority to make a new decision. Inventory, decision pages, functions
@@ -47,7 +91,8 @@ permits [explicit replacement](../api.md#recover-an-order-after-a-knowledge-chan
 with the first or complete upload. Retained roles cannot be silently
 reinterpreted. The [repair evidence](../progress.md#t16-fr01-and-t16-fr02--knowledge-history-and-first-upload)
 includes failures, permanent regressions and probes using the prior
-program. Independent verification and empty recovery remain open.
+program. Independent software verification passed on `fcdeb74`.
+Rehearse recovery with the updated delivery before closing T16.3.
 
 ### T16-REPLAY · Cumulative test failure
 
@@ -56,8 +101,9 @@ workbooks were reproducible. The early check in `workflow/stages.py`
 allowed only v9 and the job version omitted the custom reader.
 The [local repair](../progress.md#t16-replay--reader-version-on-a-retained-order)
 requires an exact replay for either policy and pins both in the
-queue. Verify independently that a mismatched policy, an alias
-change and a job with only one reader cannot pass as current.
+queue. Independent rechecks confirmed that mismatched readings
+and registry changes block reassociation. Review of the same
+order exposed the separate T16-FW-03 issue above.
 
 ## M4 source and knowledge checks
 

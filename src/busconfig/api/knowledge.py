@@ -280,7 +280,11 @@ class ReleaseList:
                     if key in previous:
                         problem = previous[key]
                     else:
-                        problem = history.recorded_knowledge(pin).problem
+                        try:
+                            problem = history.recorded_knowledge(pin).problem
+                        except ValueError:
+                            # This read validates stored bytes, with no request body to correct.
+                            raise Conflict("KNOWLEDGE_CONTENT_CONFLICT") from None
                     item["knowledge_problem"] = current[key] = problem
             if checks != installed_knowledge_checks():
                 raise Conflict("KNOWLEDGE_CONTENT_CONFLICT")

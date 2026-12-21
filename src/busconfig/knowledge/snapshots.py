@@ -232,6 +232,7 @@ def installed_knowledge_checks():
     return (
         SnapshotCompilation.recorded_problem,
         SnapshotCompilation.validated_snapshot,
+        SnapshotCompilation._verify,
         CatalogConfiguration.declares_active,
         validate_effective_docx_blocks,
         verify_recorded_v2_blocks,

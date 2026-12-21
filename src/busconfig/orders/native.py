@@ -33,6 +33,7 @@ from busconfig.orders.mica import (
     native_order_id,
     reviewed_aliases,
     supported_layout,
+    uses_mica_sources,
     valid_native_identity,
 )
 from busconfig.orders.mica import (
@@ -71,7 +72,7 @@ def review_problem(order: LinkedOrder) -> str | None:
     """Compare installed source authority before a new action on a recorded decision."""
     if outdated_links(order):
         return "WORKBOOK_READER_CHANGED"
-    if not order.context or order.context.language_profile != "mica-v1":
+    if not uses_mica_sources(order):
         return None
     if any(not current_reader(doc) for doc in order.source_documents) or any(
         not current_reader(table.document) for table in order.context.selection_sources

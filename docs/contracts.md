@@ -1616,6 +1616,10 @@ the exact request of a completed upload or signature keeps its receipt.
 `decision_summary(artifacts, store)` preserves the recorded eligibility
 and checks the recorded link policy, document readers and reviewed
 Mica alias registry for a current revision, even after signature.
+Review and order scope share the Mica source test. Any native Mica
+layout, native selection table or Mica language setting makes this
+check applicable, including v11 orders with the language unset.
+Independent Python layouts retain their own registry.
 A mismatch sets `source_problem` and the function view's
 `review_problem`. Suppress new changes and approvals. A signed
 revision retains its approval and exact command retries. Check the
@@ -1760,8 +1764,9 @@ snapshot per request. An application may reuse a displayed
 only for the same ID, SHA-256 of the stored bytes and the same
 installed knowledge checks. The active lifecycle reader, Word and
 attribute evidence checks, engineering enrichment and publication
-and history checks define this interpretation. A change during a
-read gives `KNOWLEDGE_CONTENT_CONFLICT`. All reviewer metadata is
+and history checks including the compilation verifier define this
+interpretation. A change during a read or an invalid installation
+on the list gives `KNOWLEDGE_CONTENT_CONFLICT`. All reviewer metadata is
 fresh. A failed read cannot populate the page. Restarting the
 process clears it. The listing never grants a right to use a release.
 A document generation can predate the web mapping receipt. Project a

@@ -1,7 +1,11 @@
 """The picker may reuse proof of exact bytes but never authorize a mutation."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
+
+from busconfig.domain.serialization import canonical_json
 from busconfig.knowledge.snapshots import SnapshotCompilation
 from tests.http_cases import Session, create, knowledge_files, with_server
 from tests.knowledge_cases import former_catalog, replacement_catalog
@@ -70,6 +74,25 @@ def test_picker_rechecks_a_warm_page_under_the_active_policy(
     assert response.status_code == 200 and f'value="{pin}"' not in response.text
 
 
+def test_picker_rechecks_when_only_the_compilation_verifier_changes(site, release, monkeypatch):
+    repo = site.runner.repo
+    pin = repo.install(release)
+    assert choices(site) == {pin: None}
+    verify = SnapshotCompilation._verify
+
+    def require_recheck(compilation, *, prior_v2):
+        verify(compilation, prior_v2=prior_v2)
+        if not prior_v2:
+            raise ValueError("KNOWLEDGE_PUBLICATION_BLOCKED")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(SnapshotCompilation, "_verify", require_recheck)
+        with repo.history() as history:
+            assert history.recorded_knowledge(pin).problem == "KNOWLEDGE_REVIEW_REQUIRED"
+        assert choices(site) == {pin: "KNOWLEDGE_REVIEW_REQUIRED"}
+    assert choices(site) == {pin: None}
+
+
 def test_picker_does_not_return_a_page_checked_under_two_rules(site, release, monkeypatch):
     from busconfig.knowledge import snapshots
 
@@ -98,9 +121,19 @@ def test_picker_rechecks_on_restart(db, review_bundle, tmp_path, monkeypatch):
         assert choices(site) == {pin: "KNOWLEDGE_REVIEW_REQUIRED"}
 
 
-def test_picker_refuses_changed_bytes_under_same_id(site, db, release, monkeypatch):
+@pytest.mark.parametrize("change", ["encoding", "membership", "malformed"])
+def test_picker_refuses_changed_bytes_under_same_id(site, db, release, monkeypatch, change):
     pin = site.runner.repo.install(release)
     assert choices(site) == {pin: None}
+    raw = canonical_json(release)
+    if change == "membership":
+        altered = json.loads(raw)
+        altered["contents"]["inputs"]["release_membership"]["source_ref"] += " (changed)"
+        data = canonical_json(altered)
+    elif change == "malformed":
+        data = raw[:100]
+    else:
+        data = raw + b" "
     connect = type(db).connect
 
     def changed(database):
@@ -109,8 +142,8 @@ def test_picker_refuses_changed_bytes_under_same_id(site, db, release, monkeypat
             # Shadow this connection's table. Never modify the installed release.
             c.execute(
                 "CREATE TEMP TABLE knowledge_snapshot AS "
-                "SELECT id, body || %s::bytea AS body FROM knowledge_snapshot",
-                (b" ",),
+                "SELECT id, %s::bytea AS body FROM knowledge_snapshot",
+                (data,),
             )
             c.commit()
         return c

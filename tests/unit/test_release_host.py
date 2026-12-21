@@ -54,6 +54,20 @@ def test_use_new_private_linux_state_only(tmp_path, case):
     assert prior.read_bytes() == b"preserve"
 
 
+def test_operator_state_stays_outside_the_checkout(tmp_path, monkeypatch):
+    from scripts import release_host
+    from scripts.release_files import ReleaseError
+
+    source = tmp_path / "checkout"
+    source.mkdir()
+    monkeypatch.setattr(release_host, "ROOT", source)
+    with pytest.raises(ReleaseError, match="separate absolute path"):
+        release_host.Target.create(source / "temp", IMAGE, 8000, "active")
+    assert list(source.iterdir()) == []
+    target = release_host.Target.create(tmp_path / "temp", IMAGE, 8000, "active")
+    assert target.root == tmp_path / "temp"
+
+
 def test_fresh_instance_is_private_and_credentials_never_enter_manifest(tmp_path):
     from scripts.release_host import Target
 

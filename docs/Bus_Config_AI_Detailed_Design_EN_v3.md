@@ -1125,7 +1125,10 @@ an explicit full replacement under a new key can start another input
 generation even from identical bytes. Keep the original answers and
 approvals in history. Review and sign the new generation separately.
 Compare the recorded interpretation and reviewed registry before
-enabling a new review or acting on it. Even without a catalog owner,
+enabling a new review or acting on it. A native Mica layout or
+selection table requires these checks even when the order has no
+Mica language setting. Preserve independent registries for other
+layouts. Even without a catalog owner,
 let the reviewer follow each unresolved clause to its own original
 row, label and contributing cells.
 Pin the alias registry for each worker attempt. A change during

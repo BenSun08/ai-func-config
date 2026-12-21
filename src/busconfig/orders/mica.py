@@ -91,17 +91,23 @@ def decision_issues(snapshot, decisions):
                 )
 
 
+def uses_mica_sources(order):
+    """A native workbook still uses the reviewed registry without the Mica language."""
+    ctx = order.context
+    return ctx is not None and bool(
+        ctx.language_profile
+        or ctx.selection_sources
+        or any(supported_layout(d.role, d.layout_profile) for d in order.source_documents)
+    )
+
+
 def scope_issues(order):
     """Recheck profile metadata even when the proposal carries a fresh content hash."""
+    if not uses_mica_sources(order):
+        return
     ctx = order.context
     tables = ctx.selection_sources
     docs = order.source_documents
-    if not (
-        ctx.language_profile
-        or tables
-        or any(supported_layout(d.role, d.layout_profile) for d in docs)
-    ):
-        return
     targets = [(d.role, d.document_id) for d in (*docs, *(t.document for t in tables))]
     if (
         ctx.language_profile != "mica-v1"

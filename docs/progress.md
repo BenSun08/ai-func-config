@@ -31,6 +31,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | T16-FW-01/02 and SHIP-OBS1/2 after 196a4f5 | IN_REVIEW | 121 worktree checks passed. Verify the probe deadline, fallback reason, build receipt and directory ownership in the next clean rehearsal. |
 | M4 | T16-FR01/02 after 196a4f5 | IN_REVIEW | [Existing evidence and new uploads](#t16-fr01-and-t16-fr02--knowledge-history-and-first-upload) verified in PostgreSQL and Chrome. Recheck independently and restore to an empty installation. |
 | M4 | T16-REPLAY · Retained custom orders after 196a4f5 | IN_REVIEW | [Rebind, partial upload and queue](#t16-replay--reader-version-on-a-retained-order) checked together with knowledge recovery. Verify independently and repeat T16.3. |
+| M4 | T16-FW-03 and SHIP-OBS3–5 after fcdeb74 | IN_REVIEW | [Check installed readers](#t16-fw-03--recheck-installed-readers) across review and listing, and document operator paths. Obtain independent confirmation before integration. |
 | M4 | T16-PICKER · Repeated release lists after bd78dde | IN_REVIEW | [Display costs and controls](#t16-picker--display-installed-releases-across-pages) include cold reads, byte changes, concurrent use and restarts. Check independently before handoff. |
 | M4 | T16-LH-S01 · Interrupted clarification across restoration | VERIFIED_LOCAL | Five-order exercise. Replayed the same answer twice, added exactly one review and retained the pending event on the original. |
 | M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | VERIFIED_LOCAL | Independent approval on cf3f934. 12 focused and 403 related checks. The three unsafe signature cases now fail preflight. |
@@ -70,6 +71,166 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-FW-03 · Recheck installed readers
+
+**T16 gate on `196a4f5`.** The archived experiment, lock, lint,
+120 named checks and 33 directly cited test files passed their
+respective checks. The 52 mandatory groups matched 134 assignments
+to 127 distinct tests with all 381 phases successful. The local
+mandatory run took 176.31 s. Unit passed 1,436 in 308.38 s.
+Integration passed 3,091 with 25 warnings and failed once in 7,389.76 s.
+`test_replacement_and_rebind_keep_material_context` was the sole
+failure. The script stopped before the browser and acceptance
+groups. The [v11 repair](#t16-replay--reader-version-on-a-retained-order)
+in `efdd18b` addresses this. Complete the groups on a new candidate.
+
+```bash
+uv run --offline --frozen python -m evals.runners.mandatory --output "$private/zgroup8-mandatory.json"
+uv lock --offline --check
+bash scripts/verify.sh
+```
+
+**Independent software check on `fcdeb74`.** See the [three
+reviews](reviews/findings.md#independent-recheck-through-fcdeb74).
+The archived measurements, both registrations and the failed
+validation run still verified. Two clean assemblies agreed on
+575,901 bytes, SHA-256
+`7675e153351c9ea9ebec89392d8e1239767925cab617b707800b5b45c64fb829`.
+The E01 command reproduced the eight native output files exactly.
+This intermediate package predates the review fixes. Ran the
+[Linux rehearsal](runbook.md) on this source only in a private
+directory. The two builds agreed on six layers. The exercise took
+1226.456 s, including the four orders and the refusal tests.
+The backup contained 430 rows and 34 referenced objects. All
+36 pairs of files had different inodes but identical hashes and
+sizes. The recovery used the independent copy. Maintenance took
+70.051 s, recovery to readiness 145.786 s and recovery through
+re-export 221.766 s. Both files had 79,457 bytes. The five sheets
+agreed cell by cell, including types and approval evidence.
+This result is separate from the delivery receipts.
+
+```bash
+python3 -B -m scripts.rehearsal "${access[@]}" --wheelhouse "$WHEELHOUSE" \
+  --output "$work/trial" > "$work/trial-result.json"
+python3 -B -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["cleaned"] and not r["credentials_found"]; print(r["build"]["image"], r["recovery"]["recovery_through_export_seconds"])' "$work/trial-result.json"
+```
+
+Separately checked the corrected `fcdeb74` application on
+development data in a clean local clone with no remotes. The
+[earlier controls](#order-evidence-after-linking) used `2bed79d`.
+Each run used the v26 spreadsheet package reader with model
+assistance off. Verified the new 31-file inventory against
+manifest SHA-256
+`b5056285325ac1da76d842728215d19bccc19899fd71997178d18c523d834903`
+and the producer's source and resource limits.
+
+Across all 42 order and policy pairs, choices, eligibility,
+decision hashes and validation reports matched the prior controls.
+The 14 input records differed only in software commit and runtime
+identity. Compared eight saved results per order after decompression.
+Only timing fields and the runtime digest changed. The invariant
+and resource checks passed. Function and hybrid each achieved
+13/14 complete orders and row achieved 12/14. Each missed M38-r1
+and row also missed `complete`. All three had 0/13 wrong acceptances.
+The v25 decision, validation results and held-out score stay frozen.
+
+```sh
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split study-dev --output "$work/study-release-fcdeb74-dev"
+```
+
+**New regressions and fixes.** Both the installed reader and the
+reviewed registry matter for a Mica workbook on a v11 order.
+Changing either allowed HTTP 200 and a new generation on an absence
+answer despite the failed check on knowledge reassociation. Both
+new PostgreSQL cases failed in 68.53 s. Reuse the same source test
+in scope validation and review. The decision and function now both
+report the conflict. A rejected clarification preserves generation
+3 and its events. An explicit full upload creates generation 4.
+A new run and answer reach generation 5 with the old input still
+intact. The review protection does not grant approval eligibility.
+A separate Python layout retains its own registry. All three tests
+passed in 93.94 s.
+
+On the knowledge list a change of the compilation verifier alone
+left a stale status. The new test failed in 10.62 s. A temporary
+PostgreSQL table with a changed membership or malformed JSON gave
+422. Both tests failed while the alternate byte encoding control
+passed in 14.94 s. Include the verifier in the display identity and
+map invalid installation reads to HTTP 409 at the list boundary.
+Four controls passed in 18.68 s. The tests repeat failed reads and
+return to the original installation. The low-level reader still
+reports the violated rule. A separate operator test uses the same
+ownership inside and outside a simulated checkout.
+
+Used a marked local PostgreSQL test database, isolated schemas,
+loopback API, temporary Chrome profiles and model mode disabled.
+`private` denotes the local directory for run outputs. The red commands ran before their respective fixes.
+
+```bash
+uv run --offline --frozen pytest \
+  tests/integration/test_legacy_context.py::test_custom_mica_review_checks_the_original_reader_and_registry \
+  -q --tb=short --junitxml="$private/zfr-authority-red.xml"
+uv run --offline --frozen pytest \
+  tests/unit/test_generic_identity.py::test_generic_scope_keeps_its_own_reader_and_registry \
+  tests/integration/test_legacy_context.py::test_custom_mica_review_checks_the_original_reader_and_registry \
+  -q --tb=short --junitxml="$private/zfr-authority-green.xml"
+uv run --offline --frozen pytest \
+  tests/integration/test_release_picker.py::test_picker_rechecks_when_only_the_compilation_verifier_changes \
+  -q --tb=short --junitxml="$private/zfr-display-red.xml"
+uv run --offline --frozen pytest \
+  tests/integration/test_release_picker.py::test_picker_refuses_changed_bytes_under_same_id \
+  -q --tb=short --junitxml="$private/zfr-contents-red.xml"
+uv run --offline --frozen pytest \
+  tests/integration/test_release_picker.py::test_picker_rechecks_when_only_the_compilation_verifier_changes \
+  tests/integration/test_release_picker.py::test_picker_refuses_changed_bytes_under_same_id \
+  -q --tb=short --junitxml="$private/zfr-display-green.xml"
+uv run --offline --frozen pytest \
+  tests/unit/test_generic_identity.py \
+  tests/unit/test_order_interpretation.py \
+  tests/integration/test_legacy_context.py \
+  tests/integration/test_review_source_context.py \
+  tests/integration/test_reader_upgrade.py \
+  tests/integration/test_retired_review.py \
+  tests/integration/test_link_policy_intake.py \
+  tests/integration/test_review_preconditions.py \
+  tests/integration/test_review_evidence.py \
+  tests/integration/test_review_http.py \
+  tests/browser/test_review_source_context_ui.py \
+  tests/browser/test_reader_upgrade_ui.py \
+  -q --tb=short --junitxml="$private/zfr-authority-wide.xml"
+uv run --offline --frozen pytest \
+  tests/unit/test_release_host.py \
+  tests/unit/test_knowledge_compiler.py \
+  tests/unit/test_knowledge_visibility.py \
+  tests/integration/test_release_picker.py \
+  tests/integration/test_knowledge_release.py \
+  tests/integration/test_knowledge_recovery.py \
+  tests/integration/test_inventory_knowledge.py \
+  tests/browser/test_knowledge_history.py \
+  tests/browser/test_knowledge_recovery_ui.py \
+  tests/browser/test_knowledge_diagnostics.py \
+  tests/browser/test_receipt_recovery.py \
+  -q --tb=short --junitxml="$private/zfr-display-wide.xml"
+git diff --check
+uv run --offline --frozen ruff check --no-cache .
+uv run --offline --frozen ruff format --check src synthetic evals tests scripts
+```
+
+The order review regression passed 349 tests in 1167.11 s of JUnit time
+(240 unit, 106 integration and 3 Chrome).
+The knowledge and operator regression passed 318 tests in 709.432 s of JUnit time
+(211 unit, 73 integration and 34 Chrome).
+Both runs had zero skips and zero errors.
+Diff, lint and formatting checks passed for the working copy with
+448 formatted Python files. An initial restricted invocation warned
+about the environment lock. The repeat in the isolated checkout
+finished without that warning. Checked all eight edited source and
+test files by digest before staging.
+
+**Next.** Obtain independent verification of this change. Use the
+new source to repeat T16.3, including the upgrade and clean restore,
+then recheck all groups before integration.
 
 ### T16-PICKER · Display installed releases across pages
 

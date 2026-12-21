@@ -148,11 +148,7 @@ def test_replacement_and_rebind_keep_material_context(site, release, review_case
     assert not site.get("/decisions/" + rev)["can_approve"]
 
 
-def test_custom_partial_upload_replays_the_old_catalog_and_registry(
-    site, release, review_case, review_bundle, monkeypatch
-):
-    from tests.integration.test_review_source_context import changed_registry
-
+def custom_upload(site, release, review_case, review_bundle):
     before = review_case("review-manual")
     context = before.context.model_copy(update={"language_profile": None})
     after = before.model_copy(update={"context": context})
@@ -165,6 +161,77 @@ def test_custom_partial_upload_replays_the_old_catalog_and_registry(
     repo = site.runner.repo
     original = repo.snapshot("DRAFT", 2)
     assert original.context["link_policy"] == "order-link-v11"
+    return original
+
+
+@pytest.mark.parametrize("change", ["aliases", "reader"])
+def test_custom_mica_review_checks_the_original_reader_and_registry(
+    site, release, review_case, review_bundle, monkeypatch, change
+):
+    from contextlib import nullcontext
+
+    from tests.integration.test_reader_upgrade import prior_reader
+    from tests.integration.test_review_source_context import changed_registry
+
+    repo = site.runner.repo
+    with prior_reader(monkeypatch) if change == "reader" else nullcontext():
+        item = custom_upload(site, release, review_case, review_bundle)
+        revision = associate_and_run(site, release, item)
+        path = "/decisions/" + revision
+        assert site.get(path)["source_problem"] is None
+        original = repo.snapshot("DRAFT", 3)
+        events = repo.events("DRAFT")
+
+    answer = dict(
+        kind="demand",
+        function_id="F-BEACON",
+        required=False,
+        expected_generation=3,
+        expected_decision_revision_id=revision,
+        basis="Synthetic inventory",
+        reason="Confirm the recorded absence",
+    )
+    issue = "WORKBOOK_READER_CHANGED" if change == "reader" else "UNSUPPORTED_ORDER_CONTEXT"
+    with changed_registry(monkeypatch) if change == "aliases" else nullcontext():
+        result = site.post(ORDER + "/clarifications", "check", answer, 409)
+        assert result["code"] == issue
+        assert site.get(path)["source_problem"] == issue
+        assert site.get(path + "/functions/F-BEACON")["review_problem"] == issue
+        assert repo.events("DRAFT") == events
+        assert repo.state("DRAFT").input_generation == 3
+
+        form = upload_items(review_bundle, "complete", generation=3, revision=revision)
+        meta = json.loads(form["data"]["metadata"])
+        form["data"]["metadata"] = json.dumps({**meta, "replace_all": True})
+        uploaded = site.request("POST", ORDER + "/documents", 201, key="refresh", **form)
+        assert uploaded["input_generation"] == 4
+        run = site.post(
+            ORDER + "/runs",
+            "rerun",
+            dict(
+                expected_generation=4,
+                expected_decision_revision_id=revision,
+                knowledge_snapshot_id=release.snapshot_id,
+            ),
+            202,
+        )
+        fresh = site.drain(run["run_id"])["result_revision_id"]
+        assert fresh and fresh != revision
+        view = site.get("/decisions/" + fresh)
+        assert view["source_problem"] is None and not view["can_approve"]
+        assert repo.snapshot("DRAFT", 3) == original
+        answer.update(expected_generation=4, expected_decision_revision_id=fresh)
+        assert site.post(ORDER + "/clarifications", "check", answer)["input_generation"] == 5
+
+
+def test_custom_partial_upload_replays_the_old_catalog_and_registry(
+    site, release, review_case, review_bundle, monkeypatch
+):
+    from tests.integration.test_review_source_context import changed_registry
+
+    original = custom_upload(site, release, review_case, review_bundle)
+    path = ORDER + "/documents"
+    repo = site.runner.repo
     partial = upload_items(review_bundle, "complete", generation=2)
     partial["files"] = [f for f in partial["files"] if f[0] == "logic"]
     meta = json.loads(partial["data"]["metadata"])

@@ -158,7 +158,10 @@ dependencies. Configure a [marked disposable test database](database.md)
 and [local Chromium](#local-review-application-environment).
 Do not use an application or recovery database for pytest.
 If you set `TMPDIR` or `pytest --basetemp`, use a fresh private test directory
-owned by the current account and its primary group. On macOS a parent
+owned by the current account and its primary group. Operator tests create
+private state there. The directory must be outside the source checkout.
+Use an absolute path without symlinks or traversal segments. Use only
+ASCII letters, digits and `._/-` in the path. On macOS a parent
 under `/private/tmp` can pass down a different group. Check `ls -ldn`
 against `id -u` and `id -g`. Choose a suitable parent for the test
 directory if the group differs. Keep the Linux ownership checks enabled.
