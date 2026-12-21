@@ -216,7 +216,10 @@ a new row of scope names or headers. Zero and Boolean false are
 content. Only literal content can establish continuity.
 An adjacent scope caption followed by a wider record can also
 introduce a new table. Preserve the earliest such caption and the
-remaining positions as unresolved. A caption can carry adjacent
+remaining positions as unresolved even when a later heading
+repeats a known field. Keep native hidden row and column markers,
+formatting review reasons, formula evidence and cell addresses in
+this region without issuing assertions. A caption can carry adjacent
 notes. Only a complete leading scope token counts, allowing for
 presentation whitespace. A substring in prose is insufficient.
 An ordinary adjoining one-column note can still remain in the

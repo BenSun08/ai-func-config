@@ -90,6 +90,30 @@ a second note cell beside the caption. Both cases now require review.
 See the [implementation record](../progress.md#current-execution) for
 the version change and rechecks. The independent disposition is pending.
 
+### M4 native recheck at 25416e1
+
+`native_release_review` independently compared the committed
+T03 paths with `dc176fd` via Git objects. All eight original
+two-function controls changed from allowing to refusing the
+unsafe signature. Seventeen boundaries, thirteen order eligibility
+checks and the value and formula probes supported the original fix.
+The reviewer requested two changes. No HTTP or database work was
+claimed by the reviewer.
+
+- **M4-T03-R1a · P2.** At `xlsx_parser.py:434–465` a repeated
+  single-field heading at B7 discarded an earlier pending caption.
+  The B6 binding DIAL-B entered two current facts. Retain the earliest
+  start on every exit. Cover historical and planned captions, notes
+  and subsequent headings in both parser versions.
+- **M4-T03-R1b · P2.** At `xlsx_parser.py:590–601,725–729` the
+  unmapped blocks lost hidden row and column flags and warnings about
+  hidden numeric zero. This impaired audit even though signature
+  refusal worked. Carry the same visibility evidence through both
+  paths. Include the stored receipt and unresolved formula output.
+
+The owner reproduced both. The corrected paths passed focused and
+related checks. Independent recheck pending.
+
 ## T16 preflight
 
 Three independent read-only reviewers examined

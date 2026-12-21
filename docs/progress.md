@@ -28,7 +28,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
 | M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Recheck the six source findings, then repeat the clean deployment, interrupted clarification and live worker recovery. |
-| M4 | M4-T03-R1 · T03 and T11–13 after 75dc325 | IN_REVIEW | v26 detects adjoining scope captions. Verify the affected original at first signature and preserve signed history. Development capture checks continue. |
+| M4 | M4-T03-R1, R1a–b · T03 and T11–13 after 25416e1 | IN_REVIEW | Check adjacent sections from the earliest caption. Retain hidden rows, columns and formatting. Preserve past signatures. |
+| M4 | M4-T15-DEV · Development controls after 25416e1 | IN_PROGRESS | Two failures in 500 acceptance cases. Align current acquisition and separate the v0.1 replay. |
 | M4 | T05-PUB-02-R · T04–05 after 75dc325 | IN_PROGRESS | Check run, paragraph and cell metadata against native locators on a newly pinned snapshot. |
 | M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
 | M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | IN_REVIEW | 17 targeted and 278 related checks. Verify final labels and all active declarations on disk and in the native import. |
@@ -52,6 +53,45 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### M4-T03-R1a and R1b · Follow the earliest caption and retain visibility
+
+2026-12-21 UTC. At `25416e1` the independent reviewer confirmed
+the original M4-T03-R1 signature refusal. The owner reproduced
+both [follow-ups](reviews/findings.md#m4-source-and-knowledge-checks)
+in the synthetic pins and trim layouts. Only the later single-field
+header failed in the six caption cases (two failures). All six
+visibility checks failed on missing row metadata. The earlier caption
+now wins at both table exits. Unscoped positions use the same
+native evidence path as mapped cells. They still supply no assertion.
+
+All 12 focused cases then passed. The PostgreSQL and workbook suite
+passed 403 checks, with 14 openpyxl warnings. It included the new hidden section, the unhidden
+case, both parser versions, false versus zero, a cached formula,
+first approval, correction and prior signature replay.
+
+```bash
+uv run --offline --frozen pytest tests/integration/test_link_groups.py -k later_header_keeps -q --tb=short --junitxml=$work/zmband-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_link_groups.py -k unresolved_scope_still -q --tb=short --junitxml=$work/zmvis-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_link_groups.py -k 'unresolved_scope_still or later_header_keeps' -q --tb=short --junitxml=$work/zmvis-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_link_groups.py \
+  tests/integration/test_formula_boundaries.py \
+  tests/integration/test_xlsx_parser.py \
+  tests/integration/test_scope_anchors.py \
+  tests/integration/test_native_format.py \
+  tests/integration/test_native_formulas.py \
+  tests/integration/test_native_order_policy.py -q --tb=short --junitxml=$work/zmvis-adj.xml || exit $?
+uv run --offline --frozen ruff check src/busconfig/ingest/xlsx_parser.py tests/integration/test_link_groups.py
+```
+
+The wider isolated development suite from the previous entry
+finished with 498 passes and two failures. Both affected the
+search-exhaustion denominator in `test_result_publication.py`.
+The real development runner still required v25 on v26 inputs.
+The test-only vector did not correct the execution path. Next,
+separate fresh acquisition from pinned readback and repeat the
+suite. Leave the historical test split sealed.
+
 
 ### M4-T03-R1 · Separate adjacent schedules
 

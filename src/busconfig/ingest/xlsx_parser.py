@@ -462,6 +462,8 @@ def _table_rows(sheet, rows, header_row, profile, caches):
                 preceding = data_rows[index - 1]
                 if preceding - 1 not in content_rows:
                     start_index -= 1
+            if pending_caption is not None:
+                start_index = min(start_index, pending_caption)
             return data_rows[:start_index], data_rows[start_index:]
     return data_rows, []
 
@@ -587,16 +589,37 @@ def _data_block(cell, source, metadata, unresolved):
     )
 
 
-def _unmapped_block(cell, source, caches, extracted, *, heading=None):
-    """Record an unresolved position without creating a row or a value claim."""
-    metadata = {"statement_scope": None, "data_type": cell.data_type}
+def _cell_block(
+    cell, source, caches, extracted, markers, *, context=None, unresolved=True, heading=None
+):
+    """Keep native evidence even when no field can own a position."""
+    metadata = dict(context) if context is not None else {"statement_scope": None}
+    metadata.update(data_type=cell.data_type, row_hidden=cell.row in markers.hidden_rows)
+    if cell.column in markers.hidden_columns:
+        metadata["column_hidden"] = True
     if isinstance(cell.value, (ArrayFormula, DataTableFormula)):
         metadata["formula_attributes"] = dict(cell.value)
     if cell.hyperlink:
         metadata["hyperlink"] = cell.hyperlink.target or cell.hyperlink.location
-    metadata.update(caches.get(cell.coordinate, {}))
-    block = _data_block(cell, source, metadata, True)
+
+    emit_values = source.parser_version == PARSER_VERSION
+    report_cache = emit_values and cell.coordinate in caches
+    review = {"f": "formula requires value review", "e": "spreadsheet error"}.get(cell.data_type)
     if cell.coordinate in caches:
+        if report_cache:
+            metadata.update(caches[cell.coordinate])
+        review = "formula requires value review"
+    elif emit_values and not _native_scalar(cell.value):
+        review = "native value requires type review"
+    if _requires_format_review(cell, markers):
+        review = markers.marked.get(
+            (cell.row, cell.column), "effective text requires formatting review"
+        )
+        metadata["format_review"] = review
+    if review and not report_cache:
+        extracted.unsupported_region(f"{cell.parent.title}!{cell.coordinate}", review)
+    block = _data_block(cell, source, metadata, unresolved or bool(review))
+    if report_cache:
         extracted.formula_review(block, heading=heading)
     return block
 
@@ -711,22 +734,16 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, own
     emit_values = source.parser_version == PARSER_VERSION
     # Structural reports omit cache metadata and value assertions.
     # Both readers must withhold every owned cell, including followers.
-    reported_caches = caches if emit_values else {}
-    if reported_caches:
+    if caches and emit_values:
         # Include each owned scope and header position exactly once, even
         # when there is no data beneath it or the column cannot be mapped.
         for row, heading in ((band_row, "scope"), (header_row, "header")):
             for column in sorted(rows[row]):
                 cell = sheet.cell(row, column)
-                if cell.coordinate in reported_caches:
+                if cell.coordinate in caches:
                     extracted.blocks.append(
-                        _unmapped_block(cell, source, reported_caches, extracted, heading=heading)
+                        _cell_block(cell, source, caches, extracted, markers, heading=heading)
                     )
-    trailing_blocks = [
-        _unmapped_block(sheet.cell(row, column), source, reported_caches, extracted)
-        for row in unresolved_rows
-        for column in sorted(rows[row])
-    ]
     # These profiles declare no grouped data rows or merged field labels.
     unsupported_merges = sorted(
         (
@@ -780,7 +797,7 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, own
             extracted.unsupported_region(f"{sheet.title}!{row}:{row}", "hidden data row")
         for col, context in contexts.items():
             cell = sheet.cell(row, col)
-            metadata = dict(context, row_hidden=hidden_row, data_type=cell.data_type)
+            metadata = dict(context)
             flag = profile.blank_inapplicable_if_false.get(context["statement_scope"], {}).get(
                 context["header"]
             )
@@ -791,27 +808,10 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, own
                 if cell.coordinate in region:
                     unresolved = True
                     metadata["merged_range"] = str(region)
-            if cell.hyperlink:
-                metadata["hyperlink"] = cell.hyperlink.target or cell.hyperlink.location
-            if isinstance(cell.value, (ArrayFormula, DataTableFormula)):
-                metadata["formula_attributes"] = dict(cell.value)
-            review = {"f": "formula requires value review", "e": "spreadsheet error"}.get(
-                cell.data_type
+            block = _cell_block(
+                cell, source, caches, extracted, markers, context=metadata, unresolved=unresolved
             )
-            if cell.coordinate in caches:
-                metadata.update(reported_caches.get(cell.coordinate, {}))
-                review = "formula requires value review"
-            elif emit_values and not _native_scalar(cell.value):
-                review = "native value requires type review"
-            if _requires_format_review(cell, markers):
-                review = markers.marked.get((row, col), "effective text requires formatting review")
-                metadata["format_review"] = review
-            if review and cell.coordinate not in reported_caches:
-                extracted.unsupported_region(f"{sheet.title}!{cell.coordinate}", review)
-            block = _data_block(cell, source, metadata, unresolved or bool(review))
             extracted.blocks.append(block)
-            if cell.coordinate in reported_caches:
-                extracted.formula_review(block)
             if emit_values and not unresolved:
                 observations[(context["statement_scope"], context["header"])] = (block, cell.value)
             if block.effective_status == "CURRENT":
@@ -820,7 +820,12 @@ def _extract_sheet(sheet, source, profile, extracted, data, limits, markers, own
             extracted.assertions.extend(
                 _assert_row(source, sheet.title, row, observations, profile)
             )
-    extracted.blocks.extend(trailing_blocks)
+    for row in unresolved_rows:
+        if row in markers.hidden_rows:
+            extracted.unsupported_region(f"{sheet.title}!{row}:{row}", "hidden data row")
+        for column in sorted(rows[row]):
+            cell = sheet.cell(row, column)
+            extracted.blocks.append(_cell_block(cell, source, caches, extracted, markers))
 
 
 def parse_xlsx(

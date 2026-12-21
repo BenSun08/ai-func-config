@@ -621,6 +621,111 @@ def test_adjacent_scope_keeps_caption_side_notes_unresolved(tmp_path, caption):
         check_stored_workbook(path.read_bytes(), ArchiveLimits(), profile=mica_layout("trim"))
 
 
+@pytest.mark.parametrize("caption", ["HISTORICAL_REFERENCE", "PLANNED_USE next season"])
+@pytest.mark.parametrize(
+    "boundary", ["Current connection", "PLANNED_USE", "Current connection|Device"]
+)
+def test_later_header_keeps_intervening_bindings_out_of_current_facts(
+    tmp_path, release, caption, boundary
+):
+    def append_section(sheet):
+        sheet.append([caption])
+        sheet.append([None, "DIAL-B"])
+        sheet.append([None, *boundary.split("|")])
+        sheet.append(["Shelf dial", "DIAL-C"])
+
+    doc = workbook(
+        tmp_path,
+        "pins",
+        {
+            "Device": "Shelf dial",
+            "Current connection": "DIAL-A",
+            "Loom note": "Reed collar",
+            "Planned use": "spare",
+            "Prior order connection": "DIAL-C",
+        },
+        edit=append_section,
+        version="v1",
+    )
+    order, [report] = inspect_order_sources([doc], release)
+    assert all(a.value != "DIAL-B" for a in order.assertions)
+    assert all(f.value != "DIAL-B" for f in order.facts)
+    assert any(f.property == "binding" and f.value == "DIAL-A" for f in order.facts)
+    for result in (
+        report,
+        _preview(doc.model_copy(update={"parser_version": "xlsx-structure-v1"})),
+    ):
+        assert not result.completeness.complete
+        cells = {b.locator.cells[0]: b for b in result.source_blocks}
+        assert cells["A5"].raw_text == caption
+        assert cells["B6"].raw_text == "DIAL-B"
+        for cell in ("A5", "B6", "B7", "B8"):
+            assert cells[cell].effective_status == "UNRESOLVED"
+            assert cells[cell].formatting["statement_scope"] is None
+            assert cell not in assertions_by_cell(result)
+
+
+def _obscure_trailing_rows(doc, value):
+    from openpyxl import load_workbook
+
+    path = Path(doc.original_path)
+    book = load_workbook(path)
+    sheet = book["trim"]
+    sheet.row_dimensions[7].hidden = True
+    sheet.row_dimensions[9].hidden = True
+    sheet.column_dimensions["B"].hidden = True
+    sheet.sheet_view.showZeros = False
+    sheet["B9"] = value
+    book.save(path)
+    book.close()
+    if value == "=1-1":
+        with _edit(path, path) as (sheet, _):
+            _write_cell(sheet, "B9", "0", expression="1-1")
+    return _repin(doc)
+
+
+@pytest.mark.parametrize("version", ["xlsx-structure-v1", "xlsx-values-v2"])
+@pytest.mark.parametrize("value", [0, False, "=1-1"])
+def test_unresolved_scope_still_reports_native_visibility(tmp_path, version, value):
+    doc = _adjacent_trim(tmp_path, "PLANNED_USE")[0]
+    original = _obscure_trailing_rows(doc, value)
+    result = _preview(original.model_copy(update={"parser_version": version}))
+    assert not result.completeness.complete
+    cells = {b.locator.cells[0]: b for b in result.source_blocks}
+    for address in ("A7", "A8", "B8", "A9", "B9", "D9"):
+        block = cells[address]
+        assert block.formatting["row_hidden"] is (address[-1] in "79")
+        assert block.formatting.get("column_hidden", False) is (address[0] == "B")
+        assert block.effective_status == "UNRESOLVED"
+        assert block.formatting["statement_scope"] is None
+        assert address not in assertions_by_cell(result)
+    messages = [i.message for i in result.issues]
+    for row in (7, 9):
+        assert messages.count(f"trim!{row}:{row}: hidden data row") == 1
+    target = cells["B9"]
+    assert target.raw_text == str(value)
+    if type(value) is int:
+        assert "zero" in target.formatting["format_review"]
+        assert f"trim!B9: {target.formatting['format_review']}" in messages
+    if value is False:
+        assert target.formatting["data_type"] == "b"
+        assert "format_review" not in target.formatting
+    if value == "=1-1":
+        if version == "xlsx-values-v2":
+            assert type(target.formatting["cached_value"]) is int
+            assert target.formatting["cached_value"] == 0
+            assert target.formatting["formula_cell"] == "B9"
+            assert [i.code for i in result.issues if target.block_id in i.evidence_ids] == [
+                "FORMULA_CACHE_UNVERIFIED"
+            ]
+        else:
+            assert "cached_value" not in target.formatting
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        check_stored_workbook(
+            Path(original.original_path).read_bytes(), ArchiveLimits(), profile=mica_layout("trim")
+        )
+
+
 def _blocked_schedule_signature(site, decision, *, preflight):
     from tests.integration.test_export_api import export_request
 
@@ -638,7 +743,8 @@ def _blocked_schedule_signature(site, decision, *, preflight):
     assert site.runner.repo.current_approval("TRIAL") is None
 
 
-def test_adjacent_scope_correction_needs_a_new_current_schedule(site, release, tmp_path):
+@pytest.mark.parametrize("obscured", [False, True])
+def test_adjacent_scope_correction_needs_a_new_current_schedule(site, release, tmp_path, obscured):
     from tests.http_cases import create
     from tests.integration.test_export_api import approve_request
     from tests.integration.test_visibility_upgrade import _run, _upload
@@ -647,6 +753,8 @@ def test_adjacent_scope_correction_needs_a_new_current_schedule(site, release, t
     repo.install(release)
     create(site, release.snapshot_id)
     original = _adjacent_trim(tmp_path, "HISTORICAL_REFERENCE")
+    if obscured:
+        original[0] = _obscure_trailing_rows(original[0], False)
     _upload(site, original, "two-tables")
     preview = site.get("/orders/TRIAL/imports/IN-1")
     assert not preview["complete"]
@@ -662,6 +770,8 @@ def test_adjacent_scope_correction_needs_a_new_current_schedule(site, release, t
     )
     assert old.raw_text == "False" and old.effective_status == "UNRESOLVED"
     assert old.formatting["data_type"] == "b"
+    if obscured:
+        assert old.formatting["row_hidden"] and old.formatting["column_hidden"]
 
     folder = tmp_path / "corrected"
     folder.mkdir()
