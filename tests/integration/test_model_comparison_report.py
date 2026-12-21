@@ -41,6 +41,24 @@ def test_development_inputs_are_paired_native_and_gold_free(suite, tmp_path):
             assert "EXCEPTION" in body and len(case.order.issues) > 0
 
 
+@pytest.mark.parametrize("name", ["forward", "unlocated"])
+def test_each_unassigned_connection_has_a_cited_question(suite, name):
+    case = next(c for c in suite[1] if c.name == name)
+    order = case.order
+    pins = [a for a in order.assertions if a.property == "Current connection"]
+    assert len(pins) == 2
+    questions = [q for q in order.issues if q.code == "UNMAPPED_REQUIREMENT"]
+    assert len(questions) == 2
+    residuals = {r.clause_id for r in order.residual_demands if r.code == "UNMAPPED_REQUIREMENT"}
+    assert len(residuals) == 2
+    assert residuals == {q.resolution_target for q in questions}
+    for pin in pins:
+        [issue] = [q for q in questions if pin.assertion_id in q.evidence_ids]
+        assert issue.severity == "BLOCKING"
+        assert set(pin.source_block_ids) <= set(issue.evidence_ids)
+        assert all(other.assertion_id not in issue.evidence_ids for other in pins if other != pin)
+
+
 def test_m1_baseline_is_retained_on_the_extended_orders(suite):
     knowledge, cases = suite
     expected = json.loads(REF.read_text())
@@ -214,6 +232,81 @@ def test_paired_replay_catches_coordinated_edits_even_after_rehash(recorded):
             verify_replay(altered, recorded)
 
 
+def test_preflight_and_current_link_reports_are_not_interchangeable(recorded):
+    from evals.runners.model_results import read_report, verify_replay
+    from scripts.check_artifacts import verify_model_results
+
+    root = PROJECT / "evals/reports"
+    original = read_report(root / "m2")
+    earlier = read_report(root / "m2-verification")
+    current = read_report(root / "m2-custom-order")
+    verify_replay(original, earlier)
+    verify_replay(earlier, original)
+    verify_replay(current, recorded)
+    with pytest.raises(ValueError):
+        verify_replay(original, recorded)
+    with pytest.raises(ValueError):
+        verify_model_results(root, earlier)
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["extra", "issue", "input", "report", "selection", "suggestion", "packet", "order", "missing"],
+)
+def test_historical_comparison_records_only_the_declared_order_change(recorded, kind):
+    from copy import deepcopy
+
+    from evals.runners.model_results import read_report
+    from scripts.check_artifacts import _check_link_controls
+
+    earlier = read_report(PROJECT / "evals/reports/m2-verification")
+    _check_link_controls(earlier, recorded)
+    report = deepcopy(recorded)
+    name = "E01" if kind == "order" else "forward"
+
+    def matches(row):
+        return row["mode"] == "fake" and row["case"] == name
+
+    now = next(r for r in report["records"] if matches(r))
+    old = next(r for r in earlier["records"] if matches(r))
+    match kind:
+        case "extra":
+            now["decision"]["custom"] = False
+        case "issue":
+            now["decision"]["issues"] = old["decision"]["issues"]
+        case "input":
+            now["input_hash"] = old["input_hash"]
+        case "report":
+            now["decision"]["report_hash"] = old["decision"]["report_hash"]
+        case "selection":
+            now["decision"]["selection"]["F-OTHER"] = "X"
+        case "suggestion":
+            now["suggestion"] = {"different": True}
+        case "packet" | "order":
+            now["packet_hash"] = "sha256:" + "a" * 64
+        case "missing":
+            report["records"].remove(now)
+    with pytest.raises(ValueError, match="M2"):
+        _check_link_controls(earlier, report)
+
+
+@pytest.mark.parametrize("name", ["m2-v1", "m2", "m2-verification", "m2-custom-order"])
+def test_m2_capture_directory_cannot_be_redirected(tmp_path, recorded, name):
+    from shutil import copyfile, copytree
+
+    from scripts.check_artifacts import verify_model_results
+
+    root = PROJECT / "evals/reports"
+    copyfile(root / "m2-comparison.md", tmp_path / "m2-comparison.md")
+    for folder in ("m2-v1", "m2", "m2-verification", "m2-custom-order"):
+        if folder == name:
+            (tmp_path / folder).symlink_to(root / folder, target_is_directory=True)
+        else:
+            copytree(root / folder, tmp_path / folder)
+    with pytest.raises(ValueError, match="M2 capture"):
+        verify_model_results(tmp_path, recorded)
+
+
 def test_real_m2_capture_is_integrity_pinned_and_replayed(recorded):
     from scripts.check_artifacts import verify_model_results
 
@@ -223,6 +316,9 @@ def test_real_m2_capture_is_integrity_pinned_and_replayed(recorded):
 @pytest.mark.parametrize(
     "asset",
     [
+        "m2-custom-order/manifest.json",
+        "m2-custom-order/records.json",
+        "m2-custom-order/summary.json",
         "m2-verification/records.json",
         "m2/summary.json",
         "m2/records.json",
@@ -240,6 +336,7 @@ def test_edited_m2_capture_rejected_before_replay(tmp_path, asset):
     root = PROJECT / "evals/reports"
     copytree(root / "m2", tmp_path / "m2")
     copytree(root / "m2-verification", tmp_path / "m2-verification")
+    copytree(root / "m2-custom-order", tmp_path / "m2-custom-order")
     copytree(root / "m2-v1", tmp_path / "m2-v1")
     copyfile(root / "m2-comparison.md", tmp_path / "m2-comparison.md")
     path = tmp_path / asset

@@ -32,7 +32,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | M4-T15-DEV · Development controls after 25416e1 | VERIFIED_LOCAL | Approved 1fc907c. Actual v26 capture and readback of all 14 development orders. Retain the pinned v25 archive. |
 | M4 | M4-T15-CLI1 · Paired CLI after 1fc907c | VERIFIED_LOCAL | Default readback approved on 1b7e384. Explicit output path follow-ups tracked below. |
 | M4 | M4-T15-CLI1a and CLI1b · Output after 1b7e384 | VERIFIED_LOCAL | 20 targeted, 216 related and 48 worktree checks. Independent approval on a44ac23 for physical destination and traversal. |
-| M4 | M4-T10-REPLAY · Model controls after 1b9f3a4 | CHANGES_REQUESTED | Artifact check and pinned replay fail on two link cases. Preserve the three earlier measurements. Verify the additional questions under current controls. |
+| M4 | M4-T10-REPLAY · Model controls after 1b9f3a4 | IN_REVIEW | Pinned a fourth live comparison on 39ac1da after the two link changes. 27 focused and 326 adjacent checks. Verify current and historical controls independently. |
 | M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Preserve independent statements and compatible observations. 563 unit and 282 integration checks passed. |
 | M4 | T06-LINK-04 · Reviewed fitment after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Check both Boolean values and retain policy citations. Included in the same 845 checks. |
 | M4 | T06-LINK-05–07 and PERF-01 · Custom orders after b05c754 | VERIFIED_LOCAL | Independent approval on 22a2d2a. 176 focused, 619 unit and 282 integration checks. Verify the development tokens against their producer commits. |
@@ -64,6 +64,66 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### M4-T10-REPLAY · Verify current and earlier M2 measurements
+
+2026-12-21 UTC. The live comparison used clean
+`39ac1da07a16b6a4e384ce1c9e1823356956fcdf` before the
+wording change in `62ba61f`. Verified the server distribution,
+weight digest, commit and prompt inputs. One valid reply,
+two intentional schema errors and three intentional timeouts.
+On nine development cases the [actual result](model-endpoint.md#current-custom-order-comparison)
+included seven calls, zero useful live proposals, no changes
+to selections or eligibility and no incorrect eligibility.
+The three earlier measurements and their pins are unchanged.
+For each of the three modes only `forward` and `unlocated`
+differed in stable fields. Two unowned pins in each produced
+one additional distinct issue code and dependent hash changes.
+The [new files](../evals/reports/m2-custom-order) carry
+code hash `sha256:6ae1bdc5c6cd9d273dc0216e804d1dce2fad4e7ca448578cce0357974849a99c`.
+An independent disabled and fake rerun with the server off
+reproduced all 18 controls. These were synthetic development
+inputs. No new test or validation acquisition occurred.
+
+A clean private archive with the new files and tests gave
+18 failures and nine passes. One old control substituted for
+the current run, one current replay failed, nine tests lacked
+the new cross-version comparison and seven edits or directory
+substitutions failed to produce the expected early refusal.
+After checking all four captures and limiting the cross-version
+comparison to the actual observed changes, all 27 passed.
+The T16 worktree passed 326 checks and artifact verification.
+The release report reproduced byte for byte. Both historical
+paired readbacks passed. Ruff and formatting passed for both
+edited Python files. The T06 reviewer closed the wording
+correction on `62ba61f`. Next, independently review the
+M2 change and recheck the development-only paired commands
+before repeating the clean deployment on current source.
+
+Use fresh private output paths. The server ran in its own
+terminal and was stopped after the live command. Development
+environment and endpoint settings are in the [guide](model-endpoint.md).
+
+```sh
+.venv/bin/python -B -m scripts.serve_model --server $work/llama-b13170/llama-server --weights $work/qwen.gguf
+export BUSCONFIG_MODEL_MODE=http
+export BUSCONFIG_MODEL_BASE_URL=http://127.0.0.1:18193/v1
+export BUSCONFIG_MODEL_NAME=qwen-m2-74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db
+uv run --offline --frozen python -m busconfig.models.probe --exercise-failures >$work/zm2v71-probe.json
+time uv run --offline --frozen python -m evals.runners.compare_models --split dev --output $work/zm2v71-live-capture
+export BUSCONFIG_MODEL_MODE=disabled
+time uv run --offline --frozen python -m evals.runners.compare_models --split dev --output $work/zm2v71-offline-capture --offline
+uv run --offline --frozen pytest tests/integration/test_model_comparison_report.py -k "preflight_and_current or historical_comparison or edited_m2 or real_m2 or each_unassigned or m2_capture_directory" -q --tb=short --junitxml=$work/zmm2-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_model_comparison_report.py -k "preflight_and_current or historical_comparison or edited_m2 or real_m2 or each_unassigned or m2_capture_directory" -q --tb=short --junitxml=$work/zmm2-green.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_model*.py \
+  tests/integration/test_model_adapter.py \
+  tests/integration/test_model_comparison_report.py \
+  tests/acceptance/test_experiment_archive.py -q --tb=short --junitxml=$work/zmm2-current.xml || exit $?
+uv run --offline --frozen python -m scripts.check_artifacts
+uv run --offline --frozen python -m scripts.release_report | cmp - evals/reports/release-v0.1.md
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split study-dev
+uv run --offline --frozen python -m evals.runners.ablate_retrieval --split validation
+```
 
 ### Source review recheck · Word bodies and fitment
 

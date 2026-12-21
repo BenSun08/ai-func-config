@@ -29,7 +29,9 @@ XLSX and DOCX ingestion, reviewed [knowledge](docs/knowledge-authoring.md),
 [order interpretation](docs/source-language-templates.md), [retrieval](docs/retrieval-baseline.md),
 [engineering validation](docs/engineering-validation.md) and
 [model-free drafts](docs/m1-demo.md). An optional [local model adapter](docs/model-endpoint.md)
-provides advisory proposals. See the [measured comparison](evals/reports/m2-comparison.md).
+provides advisory proposals. Both the [original comparison](evals/reports/m2-comparison.md)
+and the [current order check](docs/model-endpoint.md#current-custom-order-comparison)
+found no useful live gain.
 See the [local PostgreSQL setup](docs/database.md) for schema migrations.
 The [worker guide](docs/api.md) covers the durable queue, restart
 demonstration, model fallback and shared artifact directory.

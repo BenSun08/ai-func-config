@@ -922,7 +922,11 @@ enabled. One oversized revision, missing comparison context or connected
 multi-function allocation goes to review. The deterministic connected
 behavior checks run independently. No calibration, automatic link
 confirmation, clarification or approval follows from an advisory label.
-For the observed results and limitations see the [paired M2 report](../evals/reports/m2-comparison.md).
+For the observed results and limitations see the [paired M2 report](../evals/reports/m2-comparison.md)
+and the [current custom order comparison](model-endpoint.md#current-custom-order-comparison).
+Preserve earlier evidence when deterministic inputs change.
+Verify each new capture against controls from the same input
+version. Explain and test the precise differences from prior controls.
 
 ### 13.4 Confidence and automation eligibility
 

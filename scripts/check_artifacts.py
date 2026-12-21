@@ -116,11 +116,54 @@ M2_CAPTURE = "sha256:e619136de15907bf716bb710045589f4b1ecf94c5b056db1c84d66ae8f5
 M2_VERIFICATION = "sha256:0992519fbb986f5f4a6221241882bdceff04cc7e7d60ed2819425d622a4785ff"
 
 
+M2_CUSTOM_ORDER = "sha256:1b204e0b6b4a5cff4ca01b1733b21e88d19ec05f1ed1a4281a5bcef7c19bd66e"
+
+
+def _check_link_controls(previous, current):
+    """Limit changes between verified M2 controls to ownership questions on two orders."""
+    from evals.runners.model_results import _stable
+
+    def controls(report):
+        return {
+            (row["mode"], row["case"]): json.loads(_stable(row))
+            for row in report["records"]
+            if row["mode"] in {"disabled", "fake"}
+        }
+
+    def differences(left, right):
+        if left.keys() != right.keys():
+            raise ValueError("Unexpected M2 control fields")
+        return {key for key in left if canonical_json(left[key]) != canonical_json(right[key])}
+
+    before, after = controls(previous), controls(current)
+    changed = {(mode, case) for mode in ("disabled", "fake") for case in ("forward", "unlocated")}
+    if before.keys() != after.keys() or not changed <= before.keys():
+        raise ValueError("Missing M2 controls")
+    for key, prior in before.items():
+        measured = after[key]
+        if key not in changed:
+            if canonical_json(prior) != canonical_json(measured):
+                raise ValueError("Unexpected M2 control difference")
+            continue
+        # Both connections now need an owner. Each decision summarizes
+        # distinct issue codes. Verify the full current hashes by replay.
+        old, new = prior["decision"], measured["decision"]
+        if (
+            differences(prior, measured) != {"input_hash", "decision"}
+            or differences(old, new) != {"issues", "payload_hash", "report_hash"}
+            or new["issues"] != sorted([*old["issues"], "UNMAPPED_REQUIREMENT"])
+        ):
+            raise ValueError("Unexpected M2 link control difference")
+
+
 def verify_model_results(folder, replay):
     """A reviewed byte pin covers measurements. Reproduce deterministic controls separately."""
     from busconfig.domain.serialization import canonical_hash
     from evals.runners.model_results import read_report, validate_report, verify_replay
 
+    names = ("m2", "m2-v1", "m2-verification", "m2-custom-order")
+    if folder.is_symlink() or any((folder / name).is_symlink() for name in names):
+        raise ValueError("Invalid M2 capture directory")
     files = [folder / "m2" / f"{part}.json" for part in ("manifest", "records", "summary")]
     files.extend(folder / "m2-v1" / f"{part}.json" for part in ("manifest", "records", "summary"))
     files.append(folder / "m2-v1" / "observation.md")
@@ -142,6 +185,22 @@ def verify_model_results(folder, replay):
     validate_report(verification, require_live=True)
     report = read_report(folder / "m2")
     validate_report(report, require_live=True)
+    # Verify the two independent v2 measurements against each other
+    # with the same strict comparator. Their linked inputs predate v11.
+    verify_replay(report, verification)
+    verify_replay(verification, report)
+
+    latest = folder / "m2-custom-order"
+    current_files = [latest / f"{part}.json" for part in ("manifest", "records", "summary")]
+    if (
+        any(p.is_symlink() or not p.is_file() for p in current_files)
+        or canonical_hash([hashlib.sha256(p.read_bytes()).hexdigest() for p in current_files])
+        != M2_CUSTOM_ORDER
+    ):
+        raise ValueError("M2 capture differs from the custom order run")
+    current = read_report(latest)
+    validate_report(current, require_live=True)
+    _check_link_controls(verification, current)
     if replay is None:
         from busconfig.settings import Settings
         from evals.runners.compare_models import run_cases
@@ -149,8 +208,7 @@ def verify_model_results(folder, replay):
 
         with TemporaryDirectory() as temp:
             replay = run_cases(development_inputs(Path(temp)), Settings())
-    verify_replay(report, replay)
-    verify_replay(verification, replay)
+    verify_replay(current, replay)
 
 
 def _check_layout(folder, names, directories):
@@ -226,7 +284,7 @@ def main():
     verify_smoke(Path("evals/reports/m1"), pin)
     print("Reproduced the native draft, paired cases, signed scores and recorded summary.")
     verify_model_results(Path("evals/reports"), None)
-    print("Checked all three model captures and reproduced the offline controls.")
+    print("Checked four model captures and replayed the current offline controls.")
     verify_experiment(
         "083f401520c977af0e7fcb6759920fea4cc2cdd213432c8f5e5e91f9257a6e66",
         "355273ffafa791ffb342d69d830ddcda004f6348",

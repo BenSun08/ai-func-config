@@ -83,9 +83,15 @@ uv run --frozen python -m evals.runners.compare_models --split dev --offline --o
 uv run --frozen python -m scripts.check_artifacts
 ```
 
-The offline check verifies the reviewed measurements against a separate
-byte digest and replays the deterministic controls. It does not execute
-the model or regenerate recorded timings. See the [M2 report](../evals/reports/m2-comparison.md)
+The offline check keeps the three earlier measurements and their
+byte digests intact. It verifies the two original v2 control sets
+against one another, then checks the [current capture](model-endpoint.md#current-custom-order-comparison)
+against a new disabled and scripted run. The comparison between
+generations allows exactly the documented additional ownership
+questions and their dependent hashes on two orders. The full
+current replay still compares all stable fields. No inference
+or reconstruction of measured times occurs during this check.
+See the [original report](../evals/reports/m2-comparison.md)
 for coverage, retained failures and limits. Stop the server afterward.
 
 ## M4 synthetic 0.1 review

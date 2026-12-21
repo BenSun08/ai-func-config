@@ -230,6 +230,44 @@ The total CLI runtime was 172.45 seconds. HTTP-arm orders took 150.71
 seconds and the server's peak RSS was 887,451,648 bytes. Other tests ran
 on the same host, so these times are unsuitable for speed comparisons.
 The earlier measurements remain pinned to their original code and data.
-Changes after this check concern attribution of a successful multi-output
-behavior and validation of newly recorded labels. Neither changes these
-frozen requests. There is no new evidence of generalization.
+Subsequent attribution and label checks preserved the frozen
+requests. The later order change below affects two decisions'
+lists of unresolved questions.
+
+### Current custom order comparison
+
+On 2026-12-21 UTC the [new capture](../evals/reports/m2-custom-order/manifest.json)
+used clean `39ac1da07a16b6a4e384ce1c9e1823356956fcdf`, the same
+nine synthetic development cases, prompts, endpoint and limits.
+The launch and probe above returned one valid proposal. The two
+deliberate failures produced two schema errors and three timeouts.
+The [records](../evals/reports/m2-custom-order/records.json) include
+all 27 arms and cases. The [summary](../evals/reports/m2-custom-order/summary.json)
+separates measured HTTP outcomes from the scripted examples.
+
+| Mode | Extraction | Located link | Complete comparisons | Changed decisions | Incorrect eligibility | Order time |
+|---|---:|---:|---:|---:|---:|---:|
+| Disabled | 0/1 | 0/1 | 3/3 | 0/9 | 0/8 | 10.228 s |
+| Scripted | 1/1 | 1/1 | 3/3 | 0/9 | 0/8 | 9.994 s |
+| Local CPU | 0/1 | 0/1 | 0/3 | 0/9 | 0/8 | 146.334 s |
+
+The three-arm command took 172.97 s. The model supplied no
+usable proposal. The seven inference calls used 12,512 input
+and 1,449 output tokens. E01 and complete cited invalid IDs.
+The M39-r1 reply reached the 512-token output limit. Four
+responses repeated a proposal. M35-r1 lacked the necessary
+comparison context. The tail case was too large. Those last
+two orders caused no inference calls. All four cases requiring
+abstention remained without advice. Retain the disabled default.
+No new family was tested and timings are host observations only.
+
+The earlier [paired comparison](../evals/reports/m2-comparison.md)
+remains intact. The current order rules flag both unassigned
+connections in each of `forward` and `unlocated`. Each gets
+its own question and native cell citations. The decision summary
+lists the additional `UNMAPPED_REQUIREMENT` code once per order.
+These two inputs, their issue lists and the dependent payload
+and validation hashes changed across all three arms. The prompts,
+packets, suggestions, selections and eligibility remained stable.
+A separate offline run after server shutdown reproduced all 18
+current controls. See [the verification protocol](evaluation-protocol.md#m2-side-by-side-development-comparison).

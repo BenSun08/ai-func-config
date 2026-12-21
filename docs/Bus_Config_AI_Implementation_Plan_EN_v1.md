@@ -952,6 +952,10 @@ For disabled and scripted controls only, run
 Choose a new output directory for each run. Keep the [recorded measurements](../evals/reports/m2/)
 intact. **Evidence:** Identify real endpoint runs separately from mocked tests
 and report the [measured comparison](../evals/reports/m2-comparison.md).
+After the custom order change, check the [new measurement](model-endpoint.md#current-custom-order-comparison)
+with `uv run python -m scripts.check_artifacts`. Keep all earlier
+captures pinned. Use `tests/integration/test_model_comparison_report.py`
+to verify the two new sets of owner questions and compare controls.
 
 **Codex task prompt:**
 

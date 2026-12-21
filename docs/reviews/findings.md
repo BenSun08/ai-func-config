@@ -446,7 +446,24 @@ in `source-language-templates.md:100–102`. Signal ID and
 component ID differ. The assertion at
 `test_generic_identity.py:130–134` survives as `MISSING`
 with its source. Name both identity IDs and distinguish
-the missing assertion from an identity claim. Recheck pending.
+the missing assertion from an identity claim. The reviewer
+confirmed the wording at `62ba61f` against the verified
+behavior. **APPROVED · FIXED_AND_VERIFIED.**
+
+### M4-T10-REPLAY · P1 · Reproduce the current deterministic controls
+
+At `1b9f3a4` the owner reproduced a failure in
+`scripts/check_artifacts.py:150–151` and the real capture test.
+The same commands at `270023b` passed. The old link decisions
+lack the new ownership questions. Comparing their hashes to
+today's deterministic output made the full gate fail. Changing
+the old hashes would misrepresent the measured inference.
+Preserve the existing byte pins. Check the original v2 controls
+in both directions and make a fresh [development measurement](../model-endpoint.md#current-custom-order-comparison).
+Validate the two changed inputs and issue lists separately from
+the complete replay. Exercise edits to each capture, directory
+redirection and changes to unrelated decisions and packets.
+Independent recheck pending.
 
 ## T16 preflight
 
