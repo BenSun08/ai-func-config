@@ -295,7 +295,22 @@ for the snapshot cases. The original pin rejected changed bytes.
   layout, function and heading key consistency.
 
 The owner checked native publication, direct imports with and
-without a layout and disk readback. Independent recheck pending.
+without a layout and disk readback.
+
+**R4, R5 and R6 · APPROVED · FIXED_AND_VERIFIED.**
+Both independent reviewers reproduced the old failures and
+approved `2a2c208`. The native reviewer checked 252 combinations
+of same-title headings, 16 empty bodies inside and outside the
+published subset and all 36 valid layout pairs. Each of two
+older commits supplied 11 compatible snapshots. Nine valid
+native cases published and reloaded. Twelve invalid cases
+produced only issues and drafts. The knowledge reviewer ran
+216 tests, excluding five shared-input cases, compared both
+attribute paths, added an unlisted fourteenth unit and
+rechecked the 13-unit example byte for byte. At 512 units
+they observed no major slowdown. A standalone report cannot
+verify additional name mappings available only in an external
+profile. Publication and snapshot replay supply that profile.
 
 ### T06-LINK-01 and T06-LINK-02 · Owner verification
 
@@ -422,7 +437,16 @@ columns requires review. The independent reviewer requested a
 clear boundary and controls. The owner confirmed both cases,
 including the unqualified alias, and preserved the conservative
 interpretation. Document the conditional blank rule and require
-both citations. No runtime change. Independent recheck pending.
+both citations. No runtime change. **APPROVED · FIXED_AND_VERIFIED.**
+At `39ac1da` the independent reviewer ran 25 targeted checks
+and 14 native probes, including absent and incorrect signatures.
+
+**T06-NA-01-D · P3.** The reviewer flagged ambiguous wording
+in `source-language-templates.md:100–102`. Signal ID and
+component ID differ. The assertion at
+`test_generic_identity.py:130–134` survives as `MISSING`
+with its source. Name both identity IDs and distinguish
+the missing assertion from an identity claim. Recheck pending.
 
 ## T16 preflight
 

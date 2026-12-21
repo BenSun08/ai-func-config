@@ -36,11 +36,11 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | T06-LINK-02-R and T06-LINK-03 · Component claims after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Preserve independent statements and compatible observations. 563 unit and 282 integration checks passed. |
 | M4 | T06-LINK-04 · Reviewed fitment after 1b9f3a4 | VERIFIED_LOCAL | Approved on b05c754. Check both Boolean values and retain policy citations. Included in the same 845 checks. |
 | M4 | T06-LINK-05–07 and PERF-01 · Custom orders after b05c754 | VERIFIED_LOCAL | Independent approval on 22a2d2a. 176 focused, 619 unit and 282 integration checks. Verify the development tokens against their producer commits. |
-| M4 | T06-NA-01 · Identity applicability after 22a2d2a | IN_REVIEW | Document identity versus connection applicability. Run both direct and alias cases with and without a declared basis. |
+| M4 | T06-NA-01 and D · Identity applicability after 22a2d2a | VERIFIED_LOCAL | 25 focused and 313 related checks. Approved on 39ac1da. Preserve the missing assertion while withholding an identity claim. |
 | M4 | T05-PUB-02-R · T04–05 after 75dc325 | VERIFIED_LOCAL | Approved on 270023b. 31 focused, 587 related and 119 worktree checks. Verify every native locator before accepting fields. |
 | M4 | T05-PUB-02-R2 / R1 · T04–05 sequence after 270023b | VERIFIED_LOCAL | 15 new negative controls. 134 focused, 602 adjacent and 134 worktree checks. Both reviewers approved the sequence checks on 89d7d4e. |
 | M4 | T05-PUB-02-R3 · Word heading structure after 89d7d4e | VERIFIED_LOCAL | Both reviewers approved the R3 cases at b44ac57. 148 targeted, 655 worktree checks. Byte-identical CLI and import examples. |
-| M4 | T05-PUB-02-R4–R6 · Word units after b44ac57 | IN_REVIEW | 171 targeted and 779 feature checks. Enforce real section boundaries, current body text and catalog-wide identity checks. |
+| M4 | T05-PUB-02-R4–R6 · Word units after b44ac57 | VERIFIED_LOCAL | 171 targeted and 779 feature checks. Both reviewers approved 2a2c208 for section boundaries, current body text and catalog identity. |
 | M4 | T06-LINK-01, T06-LINK-02 · Order ownership after T05 | VERIFIED_LOCAL | 69 focused cases, 512 unit and 282 integration checks. Original identity and single-row cases approved on 1b9f3a4. Follow-ups tracked separately. |
 | M4 | T05-PUB-01 · T05/T07 after 7881bf1 | VERIFIED_LOCAL | Four targeted and 389 related checks. Independent approval on `75dc325`. Reconcile engineering fields with the complete attribute dictionary before publication and on replay. |
 | M4 | M4-T04-R1, R2 / T05-PUB-02 · T04–05 after dc176fd | VERIFIED_LOCAL | Approved on 270023b. Check final labels and all active declarations on disk and in the native import. |
@@ -64,6 +64,16 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### Source review recheck · Word bodies and fitment
+
+2026-12-21 UTC. Two independent approvals on `2a2c208`.
+The order reviewer approved `39ac1da` and noted that
+an ordinary missing cell leaves a cited assertion. Correct
+the label examples and the distinction between assertions
+and claims. See the [review evidence](reviews/findings.md).
+Check documentation links and `git diff --check`. Next,
+recheck the wording and close the M2 control discrepancy.
 
 ### T06-NA-01 · Explain inapplicable identity evidence
 
