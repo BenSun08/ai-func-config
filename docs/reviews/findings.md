@@ -91,6 +91,66 @@ through the standard interface.
 | T16.2-R03c · P2 | `operations/inventory_lineage.py:45–61` missed the projected fact check in `review/clarifications.py:54–56`. An interrupted second answer addressing the original `Socket` instead of `socket` could pass inventory but fail resume. The reviewer reproduced this with a linked order and a condition substitute. | Share the recorded target check. Require rejection with the old ID and successful readback and resume with the effective ID. Use actual PostgreSQL, matching request and snapshot hashes, and a valid parent in both cases. |
 | T16.3-B1-R1a · P3 | `scripts/release_engine.py:200` read a field of a non-object JSON root. Installation failed before creation but `scripts/release.py:407–414` did not catch AttributeError. | Check the root type. The [CLI regression](../progress.md#t163-b1-r1a--diagnose-the-receipt-before-reading-fields) at `94ab5eb` checks fixed diagnostics and no new instance for null, Boolean, number, list and string. |
 
+### Targeted recheck at 6fef1fd
+
+Two reviewers compared `7d965e2` with
+`6fef1fd8bc788f06a853a951f412bc80493979bf` on the clean
+checkout and approved the two corrections. Their read-only Git
+and in-memory checks were independent of the owner's tests and
+of the Linux rehearsals. Neither reviewer used live services.
+
+- **T16.2-R03c · FIXED_AND_VERIFIED**. `t16_lineage_recheck`
+  exercised the second, third and fourth answers against both
+  versions with real linked records and a substitute condition.
+  The old inventory accepted all three outdated targets. The new
+  one rejected all three. Current IDs passed. Parent records and
+  original assertions were unchanged. Another 212 comparisons
+  found no change to current input targeting. See
+  [PostgreSQL and UI checks](../progress.md#t162-r03c--a-second-answer-must-name-the-effective-field).
+- **T16.3-B1-R1a · FIXED_AND_VERIFIED**. `t16_engine_recheck`
+  exercised the CLI and JSON decoder in memory. Sixteen non-object
+  records across the two installation purposes returned 1 with
+  one diagnostic and no instance or image operation. Ten malformed
+  objects also failed. Valid records passed. Changes to the second
+  image, software and layer order were refused. Stop remained
+  independent of the receipt and rejected exit 137.
+
+### Handoff checks at 6fef1fd
+
+Two additional independent reviewers checked `4e22bd6..6fef1fd`
+against the deployment, recovery, application and evidence contracts.
+They read the source and ran isolated in-memory checks. Their findings
+do not claim a live installation. The first reviewer approved. The
+second requested changes before integration.
+
+- `handoff_lineage` repeated eight answers on E01, including boolean
+  and sequence values with zero. Effective answer counts were
+  1, 1, 2, 2, 3, 4, 4 and 4. Another 4,500 floating-point
+  serializations and four-stage histories from workflow v1 and v5
+  passed. A changed row limit of 19 was refused. **T16-LH-S01 · P3**
+  is a coverage suggestion for `test_release_inventory.py:152–167`,
+  `test_resume_clarification.py:46–99` and `test_restore.py`.
+  Test a committed clarification with its review interrupted across
+  independent restoration. Replay it twice and expect one review.
+- **T16-W06 · P2 · confirmed.** `handoff_integrity` found identical
+  responses and an outdated approval in a previously rendered view
+  after an edit or replacement. See `api/exports.py:32–46`,
+  `ui/templates/history.html:10–16,35–37` and
+  `ui/assets/app.js:285–321,409`. A historical file could appear
+  current to the operator. Expose validity in the same read as the
+  attachment. Test a second tab, a changed report and deliberate
+  historical download after refresh.
+- **T16-W07 · P2 · risk reproduced in a controlled test.**
+  `handoff_integrity` found that a relay write plus a stale response
+  had passed with a simulated timeout at 30 seconds followed by a
+  relay receipt at 32. The 34-second observation window exceeded
+  the model budget. See `scripts/drill_worker.py:230–243,254–269`,
+  `scripts/drill_relay.py:75–95` and `workflow/runner.py:106,135–141`.
+  In memory, timeout, provider unavailability and rejection of an
+  invalid candidate all incremented the same counter. Require the
+  worker's verdict on the same attempt, deadline and usage.
+  No previous real reply was shown to have been misclassified.
+
 ## T15.2 · First validation measurement at 630cd00
 
 Independent reviewer `validation_citations` returned

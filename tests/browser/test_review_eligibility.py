@@ -218,8 +218,10 @@ def test_signed_legacy_file_is_marked_historical_and_still_downloadable(
     expect(tab.get_by_text("历史批准", exact=True)).to_be_visible()
     article = tab.locator("article").filter(has_text="批准版")
     expect(article).to_contain_text("历史版本")
-    download = article.get_by_role("link", name="下载 批准版")
-    expect(download).to_have_attribute("href", url + "?download=true")
+    download = article.get_by_role("button", name="下载 批准版")
+    expect(download).to_be_enabled()
+    expect(download).to_have_attribute("data-url", url + "?download=true")
+    expect(download).to_have_attribute("data-current", "false")
     expect(download).to_have_attribute("data-receipt", original["file_hash"])
 
 

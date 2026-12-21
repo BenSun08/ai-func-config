@@ -1537,7 +1537,12 @@ supplies actor and key. `exports.enqueue` owns one order transaction.
 Status and authenticated download use the export ID. The order history
 and single-export read distinguish creation scope from current validity.
 An approved copy is current only for the exact effective approval in the
-same read snapshot. A historical receipt never grants authority to sign
+same read snapshot. A successful attachment response returns the
+same predicate as `X-Export-Current` alongside its immutable ETag.
+The demo, restart and recovery checks require `true` on the signed
+workbook transfer. The review interface compares the value with the displayed status
+before handing over the bytes. Any disagreement requires a fresh
+view and an explicit choice. A historical receipt never grants authority to sign
 or generate a new copy. See
 [the application guide](api.md) for the HTTP contracts.
 

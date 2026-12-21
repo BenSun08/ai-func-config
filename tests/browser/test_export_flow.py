@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 
+import pytest
 from playwright.sync_api import expect
 
 from tests.browser.pages import button, choose, evidence, link, login, save
@@ -37,8 +38,8 @@ def test_download_is_the_requested_snapshot(tab, site, release, review_bundle, t
     expect(tab.get_by_text("历史批准", exact=True).first).to_be_visible()
     button(tab, "导出批准版").click()
     expect(tab.get_by_text("导出已排队", exact=True)).to_be_visible()
-    expect(link(tab, "下载 草稿")).to_have_count(0)
-    expect(link(tab, "下载 批准版")).to_have_count(0)
+    expect(button(tab, "下载 草稿")).to_have_count(0)
+    expect(button(tab, "下载 批准版")).to_have_count(0)
     order = site.get("/orders/TRIAL")
     assert not order["current_approval"]
     jobs = {item["kind"]: item for item in order["exports"]}
@@ -48,7 +49,7 @@ def test_download_is_the_requested_snapshot(tab, site, release, review_bundle, t
     log = invoke_worker(db, site.runner, "--drain")
     assert log.count("READY") == 2
     link(tab, "刷新状态").click()
-    expect(link(tab, "下载 批准版")).to_be_visible()
+    expect(button(tab, "下载 批准版")).to_be_visible()
     evidence(tab, "export-history")
     for kind, label, config, title in (
         ("APPROVED", "下载 批准版", "INK.2", "APPROVED"),
@@ -57,7 +58,7 @@ def test_download_is_the_requested_snapshot(tab, site, release, review_bundle, t
         identity = jobs[kind]["export_id"]
         job = site.get("/exports/" + identity)
         with tab.expect_download() as pending:
-            link(tab, label).click()
+            button(tab, label).click()
         saved = tmp_path / (kind + ".xlsx")
         pending.value.save_as(saved)
         assert pending.value.suggested_filename == f"{identity}-{kind}.xlsx"
@@ -69,6 +70,84 @@ def test_download_is_the_requested_snapshot(tab, site, release, review_bundle, t
         assert any(job["validation_hash"] in str(i.values()) for i in meta)
         assert job["validation_hash"] == job["manifest"]["validation_hash"]
     assert site.get("/orders/TRIAL")["current_approval"] is None
+
+
+@pytest.mark.parametrize("change", ["selection", "documents"])
+def test_outdated_history_cannot_present_a_historical_download_as_current(
+    tab, site, release, review_bundle, tmp_path, change
+):
+    from busconfig.export.worker import ExportWorker
+    from tests.integration.test_export_api import approve_request
+    from tests.integration.test_export_worker import job_for
+
+    initial = start(site, release, review_bundle)
+    selected = site.request(
+        "PUT",
+        "/orders/TRIAL/functions/F-TAG/selection",
+        key="pick",
+        json=dict(
+            config_revision_id="INK.2",
+            expected_decision_revision_id=initial["decision_revision_id"],
+            reason="Checked socket",
+        ),
+    )
+    info = site.get("/decisions/" + selected["decision_revision_id"])
+    approve_request(site, info)
+    path = job_for(site, info, kind="APPROVED")
+    assert ExportWorker(site.runner.repo, site.runner.store).run_once().status == "READY"
+    original = site.get(path)
+    assert original["current"] is True
+    login(tab, site)
+    history = site.url + "/app/orders/TRIAL/history"
+    tab.goto(history)
+    expect(tab.get_by_text("已批准", exact=True)).to_be_visible()
+    download = button(tab, "下载 批准版")
+    expect(download).to_be_visible()
+    other = tab.context.new_page()
+    if change == "selection":
+        other.goto(site.url + "/app/decisions/" + info["decision_revision_id"])
+        link(other, "审核 F-TAG").click()
+        choose(other, "WAX.1", "改选通过检查的开关驱动")
+        save(other, "WAX.1")
+        assert site.get("/orders/TRIAL")["input_generation"] == 1
+    else:
+        other.goto(site.url + "/app/orders/TRIAL/sources")
+        other.get_by_text("更新订单工作簿", exact=True).click()
+        folder = review_bundle / "orders" / "review-missing"
+        other.get_by_label("订单工作簿", exact=True).set_input_files(
+            [folder / "logic.xlsx", folder / "trim.xlsx"]
+        )
+        other.get_by_label("业务版本", exact=True).fill("Mica-review-missing-R1")
+        other.get_by_label("更新范围", exact=True).select_option("true")
+        other.get_by_label("更新原因", exact=True).fill("换用新版资料重新核查")
+        button(other, "导入并检查").click()
+        expect(other.get_by_text("资料第 2 版", exact=True)).to_be_visible()
+        assert site.get("/orders/TRIAL")["input_generation"] == 2
+    other.close()
+    assert site.get("/orders/TRIAL")["current_approval"] is None
+    assert site.get(path) == {**original, "current": False}
+    tab.bring_to_front()
+    received = []
+    tab.on("download", received.append)
+    with tab.expect_response(site.url + path + "?download=true") as attempt:
+        download.click()
+    assert attempt.value.status == 200
+    expect(tab.get_by_role("alert")).to_contain_text("历史版本", timeout=5000)
+    expect(tab.get_by_text("已批准", exact=True)).to_have_count(0)
+    expect(download).to_have_count(0)
+    assert not received
+    evidence(tab, "historical-download-" + change)
+    link(tab, "刷新状态").click()
+    expect(tab.get_by_text("历史批准", exact=True)).to_be_visible()
+    expect(tab.locator("article")).to_contain_text("历史版本")
+    with tab.expect_download() as pending:
+        download.click()
+    target = tmp_path / "prior.xlsx"
+    pending.value.save_as(target)
+    expect(tab.get_by_role("status")).to_contain_text("历史版本")
+    assert len(received) == 1
+    assert original["file_hash"] == "sha256:" + sha256(target.read_bytes()).hexdigest()
+    assert site.get(path) == {**original, "current": False}
 
 
 def test_history_reports_failed_download_and_retries_the_same_receipt(
@@ -88,8 +167,21 @@ def test_history_reports_failed_download_and_retries_the_same_receipt(
     source = obj.read_bytes()
     login(tab, site, "viewer")
     history = site.url + "/app/orders/TRIAL/history"
-    tab.goto(history)
-    save_file = link(tab, "下载 批准版")
+    # A native download before the module loads would skip all three checks.
+    module = "**/assets/inputs.js"
+    pending = []
+    tab.route(module, pending.append)
+    with tab.expect_request(module):
+        tab.goto(history, wait_until="commit")
+    save_file = button(tab, "下载 批准版")
+    expect(tab.locator("[data-receipt]")).to_be_visible()
+    expect(link(tab, "下载 批准版")).to_have_count(0, timeout=2000)
+    expect(save_file).to_be_disabled()
+    [route] = pending
+    route.continue_()
+    tab.wait_for_load_state("domcontentloaded")
+    tab.unroute(module)
+    expect(save_file).to_be_enabled()
     notice = tab.get_by_role("alert")
     downloads = []
     tab.on("download", downloads.append)
@@ -131,6 +223,17 @@ def test_history_reports_failed_download_and_retries_the_same_receipt(
 
     tab.route(url, alter, times=1)
     attempt(200, "ARTIFACT_MISMATCH")
+
+    # Correct bytes alone cannot establish whether an approval is still current.
+    def invalid_status(marker):
+        headers = {"etag": f'"{job["file_hash"]}"'}
+        if marker is not None:
+            headers["x-export-current"] = marker
+        tab.route(url, lambda route: route.fulfill(headers=headers, body=source), times=1)
+        attempt(200, "EXPORT_STATUS_UNAVAILABLE")
+
+    invalid_status(None)
+    invalid_status("yes")
     with tab.expect_download() as result:
         save_file.click()
     file = tmp_path / "restored.xlsx"

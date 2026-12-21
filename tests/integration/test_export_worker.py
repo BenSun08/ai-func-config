@@ -71,6 +71,38 @@ def test_worker_download_receipt_and_idempotency(site, release, review_bundle, d
     assert site.get(endpoint) == item
 
 
+@pytest.mark.parametrize("kind", ["DRAFT", "APPROVED"])
+def test_download_reports_current_validity_for_the_pinned_report(
+    site, release, review_bundle, kind
+):
+    from busconfig.export.worker import ExportWorker
+
+    info = start(site, release, review_bundle, "complete")
+    if kind == "APPROVED":
+        approve_request(site, info)
+    path = job_for(site, info, kind=kind)
+    repo = site.runner.repo
+    assert ExportWorker(repo, site.runner.store).run_once().status == "READY"
+    job = site.get(path)
+    assert job["current"] and job["scope"] == "CURRENT"
+    url = path + "?download=true"
+    before = site.client.get(url, headers=site.headers(role="viewer"))
+    assert before.status_code == 200
+    original = repo.report(info["decision_revision_id"])
+    repo.attach_report(
+        "TRIAL",
+        original.model_copy(
+            update={"report_id": "later", "report_hash": None, "approval_eligible": False}
+        ),
+    )
+    assert site.get(path) == {**job, "current": False}
+    after = site.client.get(url, headers=site.headers(role="viewer"))
+    assert after.status_code == 200 and after.content == before.content
+    assert after.headers["etag"] == before.headers["etag"] == f'"{job["file_hash"]}"'
+    assert before.headers.get("X-Export-Current") == "true"
+    assert after.headers.get("X-Export-Current") == "false"
+
+
 def test_concurrent_claim_and_late_export_cannot_overwrite(site, db, release, review_bundle):
     from busconfig.export.worker import ExportWorker
 

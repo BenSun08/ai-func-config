@@ -20,6 +20,9 @@ const explanations = {
   WORKBOOK_POLICY_CHANGED: "原工作簿未通过检查，无法批准。请核对文件类型、重复单元格、隐藏内容和删除线。再检查工作表、公式范围和显示格式，更新 .xlsx 后重新运行。若部分更新无法还原资料，请一并上传全部订单工作簿，选择“以本次上传的文件替换全部资料”，再核对并运行。",
   REPORT_REPLAY_MISMATCH: "原校验报告与本次复核不一致。请读取最新版本，重新生成决策后再审批。若设备别名已变更，请重新上传全部订单工作簿，并选择“以本次上传的文件替换全部资料”。",
   ALREADY_APPROVED: "此版本已获批准。已保留原理由，请读取最新版本查看审批记录。",
+  EXPORT_STATUS_UNAVAILABLE: "无法核对文件版本，未下载。请刷新状态后重试。",
+  EXPORT_NOW_HISTORICAL: "这份文件现为历史版本，未下载。请刷新状态后核对，再选择下载。",
+  EXPORT_STATUS_CHANGED: "文件状态已变化，未下载。请刷新状态后核对，再选择下载。",
   DOWNLOAD_INTERRUPTED: "下载中断，请检查连接并使用本机回环地址或 HTTPS 重试。",
   REQUEST_TIMEOUT: "请求超时，请确认连接后重试。",
   INVALID_DOCUMENT: "文件检查未通过。请检查文件类型、角色、版本、表头和清单，确认工作表齐全，公式范围没有重叠。",
@@ -282,17 +285,17 @@ async function process(form, command, transaction) {
   }
 }
 
-async function downloadExport(link) {
+async function downloadExport(button) {
   if (pending) return;
   pending = true;
   alert.hidden = true;
-  const badge = link.closest(".line").querySelector(".status");
-  link.setAttribute("aria-busy", "true");
+  const badge = button.closest(".line").querySelector(".status");
+  button.setAttribute("aria-busy", "true");
   badge.textContent = "正在核验";
   badge.className = "status";
   status("正在下载并核对文件指纹。");
   try {
-    const response = await fetch(link.href, {
+    const response = await fetch(button.dataset.url, {
       credentials: "same-origin", cache: "no-store", redirect: "error",
       signal: AbortSignal.timeout(60000),
     });
@@ -300,7 +303,16 @@ async function downloadExport(link) {
       const result = await response.json();
       throw new RequestError(result.code || "SERVICE_ERROR");
     }
-    const expected = link.dataset.receipt;
+    const current = response.headers.get("X-Export-Current");
+    if (current !== "true" && current !== "false") {
+      throw new RequestError("EXPORT_STATUS_UNAVAILABLE");
+    }
+    if (current !== button.dataset.current) {
+      // Retire the stale approval and download controls together.
+      document.querySelectorAll("[data-history-snapshot]").forEach(item => item.remove());
+      throw new RequestError(current === "false" ? "EXPORT_NOW_HISTORICAL" : "EXPORT_STATUS_CHANGED");
+    }
+    const expected = button.dataset.receipt;
     if (response.headers.get("ETag") !== '"' + expected + '"') {
       throw new RequestError("ARTIFACT_MISMATCH");
     }
@@ -310,7 +322,7 @@ async function downloadExport(link) {
     if ("sha256:" + actual !== expected) throw new RequestError("ARTIFACT_MISMATCH");
 
     const copy = document.createElement("a");
-    copy.download = link.download;
+    copy.download = button.dataset.filename;
     copy.href = URL.createObjectURL(new Blob([bytes], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     }));
@@ -318,7 +330,8 @@ async function downloadExport(link) {
     setTimeout(() => URL.revokeObjectURL(copy.href), 30000);
     badge.className = "status READY";
     badge.textContent = "可下载";
-    status("文件指纹已核对，请查看浏览器的下载记录。");
+    status(current === "true" ? "文件指纹已核对，请查看浏览器的下载记录。" :
+      "已核对历史版本的文件指纹，请查看浏览器的下载记录。");
   } catch (error) {
     badge.textContent = "下载未完成";
     badge.className = "status FAILED";
@@ -328,16 +341,14 @@ async function downloadExport(link) {
       recoverButton.hidden = true;
     }
   } finally {
-    link.removeAttribute("aria-busy");
+    button.removeAttribute("aria-busy");
     pending = false;
   }
 }
 
-for (const link of document.querySelectorAll("a[data-receipt]")) {
-  link.addEventListener("click", event => {
-    event.preventDefault();
-    downloadExport(link);
-  });
+for (const button of document.querySelectorAll("button[data-receipt]")) {
+  button.addEventListener("click", () => downloadExport(button));
+  button.disabled = false;
 }
 
 retryButton.addEventListener("click", () => {

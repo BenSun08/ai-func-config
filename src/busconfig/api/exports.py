@@ -43,5 +43,6 @@ def get_export(request: Request, export_id: PublicId, download: Literal["true", 
         headers={
             "Content-Disposition": f'attachment; filename="{name}"',
             "ETag": f'"{job["file_hash"]}"',
+            "X-Export-Current": "true" if job["current"] else "false",
         },
     )

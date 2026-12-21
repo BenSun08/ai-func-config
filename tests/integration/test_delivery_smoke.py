@@ -178,6 +178,48 @@ def test_delivery_refuses_other_origins_before_reading_credentials(url, tmp_path
         pytest.fail("unexpected authentication")
 
 
+@pytest.mark.parametrize("client", ["demo", "host"])
+def test_current_export_checks_the_attachment_status_on_the_same_read(client):
+    from types import SimpleNamespace
+    from urllib.parse import urlsplit
+
+    import httpx
+    from fastapi import FastAPI, Response
+
+    from scripts.demo_api import Api, SmokeFailure
+    from scripts.release_files import ReleaseError
+    from scripts.release_host import request
+    from tests.http_cases import local_server
+
+    # A status read before the transfer may already be obsolete.
+    data = b"same signed workbook"
+    headers = {"ETag": f'"sha256:{sha256(data).hexdigest()}"'}
+    app = FastAPI()
+
+    @app.get("/exports/signed")
+    def signed():
+        return Response(data, headers=headers)
+
+    path = "/exports/signed?download=true"
+    with local_server(app) as url, httpx.Client(base_url=url, trust_env=False) as session:
+        target = SimpleNamespace(port=urlsplit(url).port)
+
+        def download():
+            if client == "demo":
+                return Api(session).request("GET", path, download=True)
+            return request(target, path, binary=True)
+
+        headers["X-Export-Current"] = "true"
+        assert download() == data
+        for marker in ("false", "yes", None):
+            if marker is None:
+                del headers["X-Export-Current"]
+            else:
+                headers["X-Export-Current"] = marker
+            with pytest.raises(SmokeFailure if client == "demo" else ReleaseError, match="current"):
+                download()
+
+
 def test_client_does_not_follow_redirects_or_echo_server_data(monkeypatch, tmp_path):
     import httpx
 

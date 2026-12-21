@@ -92,6 +92,10 @@ class Api:
                 body.extend(chunk)
             if download:
                 require(
+                    response.headers.get("X-Export-Current") == "true",
+                    "expected the current signed workbook",
+                )
+                require(
                     response.headers.get("etag") == f'"{digest(body)}"', "invalid workbook ETag"
                 )
                 return bytes(body)

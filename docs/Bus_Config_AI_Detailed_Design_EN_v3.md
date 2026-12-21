@@ -1167,7 +1167,9 @@ computes current status when listing or opening an export. An approved
 file requires an effective signature for its pinned decision and report
 to remain current. After that signature becomes historical, retain
 the original file, receipt and label and identify it as historical in
-the application.
+the application. If the status at download differs from the displayed
+status, require a fresh view and a new download action. The check is
+bound to the download read snapshot. It cannot prevent a later write.
 
 ### 17.3 Explanation contract
 

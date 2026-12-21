@@ -881,18 +881,27 @@ row with an issue by itself.
 On READY the response includes the [workbook receipt](contracts.md#reload-publish-and-replay),
 `file_hash` and `manifest_hash`. Verify the downloaded SHA-256 against
 the file hash. Its HTTP filename includes the export ID and kind, and
-the ETag contains the digest. The manifest names the private content
+the ETag contains the digest. On a successful attachment response,
+`X-Export-Current` is `true` or `false` at the download read snapshot.
+Use this value even if the bytes and ETag match a previous copy.
+The workbook retains its original approval label and scope when a
+later decision, input generation or report makes it historical.
+The manifest names the private content
 object and contains no host path. See the
 [workbook guide](export-columns.md) to interpret and trace the result.
 
 In the review interface, use loopback or HTTPS with Web Crypto enabled.
-The history page makes one authenticated request on a download click.
-It checks the ETag and the SHA-256 of the response against the receipt
+Download buttons stay disabled until the history page can verify the
+response. Each click makes one authenticated request. A missing or
+invalid status header prevents download. If the status has changed,
+the page withdraws its old approval and download controls. Choose
+**刷新状态**, check **历史版本** and select the intended file again.
+The page checks the ETag and the SHA-256 of the response against the receipt
 before handing a file to the browser. The 60-second download deadline
 covers the response body. A failed transfer marks just that attempt
 **下载未完成**. It does not revoke the stored receipt or the approval.
 After signing in again or restoring the exact object, use the same
-link. Check the browser's download list for cancellation or disk errors
+button. Check the browser's download list for cancellation or disk errors
 after handoff.
 
 ### Review interface contract

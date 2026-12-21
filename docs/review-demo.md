@@ -88,15 +88,21 @@ password field. Never paste it into an address, screenshot or log.
    running or run `busconfig worker --drain` in the same environment.
    In **版本与导出** use **刷新状态**, verify the decision and label
    under **文件详情**, then download the ready [workbook](export-columns.md).
-   Use loopback or HTTPS for the browser's hash check. If you see
-   **下载未完成**, check the message at the top of the page. For an expired
-   session use **在新标签页登录**, then retry the same link. If the object
+   The download button becomes available once the page can check
+   the receipt. Use loopback or HTTPS for the browser's hash check.
+   If you see **下载未完成**, check the message at the top of the page. For an expired
+   session use **在新标签页登录**, then retry with the same button. If the object
    is unavailable or its hash fails, ask the operator to restore the exact
    file. Verify the receipt before using any copy.
 7. To see the historical distinction, return to the approved
    function, enter a reason, select **清空选择** and confirm the
    preview. The child has no selected alternative. Current approval
    is empty and **版本与导出** still identifies the older approval.
+   If you kept the previous **版本与导出** tab open, try its old
+   download button. The warning identifies a historical file and
+   the browser receives no download. Choose **刷新状态**, check the
+   **历史版本** label and decision ID, then download that original
+   if needed. Its workbook keeps the approval recorded at creation.
 
 For a separate missing-field example use a fresh order, the files
 from `orders/review-missing` and `Mica-review-missing-R1`. Open

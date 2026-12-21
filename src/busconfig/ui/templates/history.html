@@ -5,11 +5,17 @@
   <div class="section-title"><h2>导出文件</h2><a href="/app/orders/{{ order.order_id|part }}/history">刷新状态</a></div>
   <p>最多显示最近 100 次申请。导出文件始终绑定申请时的决策与校验记录。</p>
   {% for job in order.exports %}
-    <article class="item">
+    <article class="item" data-history-snapshot>
       <div class="line">
         <b>{{ '批准版' if job.kind=='APPROVED' else '草稿' }}</b>
         {{ mark(job.status) }} <small>{{ job.created_at|stamp }}</small>
-        {% if job.status=='READY' %}<a class="button secondary" href="/exports/{{ job.export_id|part }}?download=true" data-receipt="{{ job.file_hash }}" download="{{ job.export_id }}-{{ job.kind }}.xlsx">下载 {{ '批准版' if job.kind=='APPROVED' else '草稿' }}</a>{% endif %}
+        {% if job.status=='READY' %}
+          <button type="button" class="secondary" disabled
+            data-url="/exports/{{ job.export_id|part }}?download=true"
+            data-current="{{ 'true' if job.current else 'false' }}"
+            data-receipt="{{ job.file_hash }}" data-filename="{{ job.export_id }}-{{ job.kind }}.xlsx"
+          >下载 {{ '批准版' if job.kind=='APPROVED' else '草稿' }}</button>
+        {% endif %}
       </div>
       <p>第 {{ job.input_generation }} 版 ·
         <a href="/app/decisions/{{ job.decision_revision_id|part }}">{{ job.decision_revision_id|short }}</a>
@@ -23,7 +29,7 @@
     </article>
   {% else %}<p>还没有导出申请。请在全单审核中选择一个明确版本。</p>{% endfor %}
 </section>
-<section class="panel">
+<section class="panel" data-history-snapshot>
   <h2>决策与审批</h2><p>最近 100 个决策版本 · 北京时间</p>
   {% for rev in order.revisions %}
     <a class="row-link" href="/app/decisions/{{ rev.decision_revision_id|part }}">
@@ -42,7 +48,7 @@
     </a>
   {% else %}<p>尚未生成决策</p>{% endfor %}
 </section>
-<section class="panel">
+<section class="panel" data-history-snapshot>
   <h2>最近运行</h2><p>最多显示 50 次</p>
   {% for item in order.runs %}
     <a class="row-link" href="/app/runs/{{ item.run_id|part }}">

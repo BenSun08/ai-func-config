@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Independently recheck the two corrections and repeat the clean operator handoff. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Verify the worker reply for T16-W07 and recheck both fixes. Repeat deployment, restore and handoff. |
+| M4 | T16-W06 · Current status on download | VERIFIED_LOCAL | 129 application and 95 operator regression checks. Reclassify the file without changing the approved workbook. |
 | M4 | T16.2-R03c · Repeated corrections | VERIFIED_LOCAL | 163 PostgreSQL, 78 unit and 14 browser cases. Reject superseded targets and resume the current answer. |
 | M4 | T16.3-B1-R1a · Malformed installation records | VERIFIED_LOCAL | Five CLI reproductions and 199 unit checks. Reject all non-object JSON roots without creating a site. |
 | M4 | T16.3-B1-R1, W03a, W02a, UI1a · Installation and shutdown | VERIFIED_LOCAL | 194 unit and 11 browser checks. Require the matching second build and check for any response before inferring disconnection. |
@@ -45,6 +46,76 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-W06 · Verify the displayed approval again on transfer
+
+2026-12-21 UTC. The [handoff checks](reviews/findings.md#handoff-checks-at-6fef1fd)
+at `6fef1fd` identified two P2 risks and an additional recovery
+test. This change addresses the first one. On that source, both
+two-tab Chrome checks left the original approval visible without
+a warning. Both PostgreSQL report-replacement tests got no current
+status on download. Holding back the page module also exposed a
+native link before verification. The synthetic reviewer and Linux
+readback clients both accepted HTTP 200 with the correct workbook
+bytes and an explicitly historical status. Each reproduction ran
+before the corresponding fix.
+
+The attachment now carries `X-Export-Current` from the read snapshot
+used to locate the receipt. The button stays disabled until the
+handler is installed. A changed status retires the old controls
+and approvals together. Both Chrome captures at 1440 × 980 show a
+focused alert with the refresh action still available. With either
+an INK.2 to WAX.1 change or a new workbook generation in the other
+tab, there was no browser download until a fresh choice. The
+historical bytes then matched the original digest. For draft and
+approved files a newer report alone changed the header while
+preserving the ETag and bytes. Missing or invalid status prevented
+handoff. Both operator clients also require a positive current
+status when verifying the effective signed copy.
+
+All six targeted application checks and both client checks passed.
+The application regression ran 129 checks
+(17 browser, 92 integration,
+20 unit). The client and packaging regression
+ran 95 (21 integration and 74 unit).
+No skips or errors. These groups include the targeted tests.
+The three commands ending in `-red.xml` returned 1 as expected.
+All other commands returned 0. Commands were run separately.
+
+```bash
+uv run --offline --frozen pytest tests/browser/test_export_flow.py::test_outdated_history_cannot_present_a_historical_download_as_current tests/integration/test_export_worker.py::test_download_reports_current_validity_for_the_pinned_report -q --tb=short --junitxml=$work/z6-red.xml || exit $?
+uv run --offline --frozen pytest tests/browser/test_export_flow.py::test_history_reports_failed_download_and_retries_the_same_receipt -q --tb=short --junitxml=$work/z6-init-red.xml || exit $?
+export BUSCONFIG_UI_EVIDENCE_DIR=$work/z6views
+uv run --offline --frozen pytest tests/browser/test_export_flow.py::test_outdated_history_cannot_present_a_historical_download_as_current tests/integration/test_export_worker.py::test_download_reports_current_validity_for_the_pinned_report tests/browser/test_export_flow.py::test_history_reports_failed_download_and_retries_the_same_receipt tests/browser/test_review_eligibility.py::test_signed_legacy_file_is_marked_historical_and_still_downloadable -q --tb=short --junitxml=$work/z6-green.xml || exit $?
+uv run --offline --frozen pytest tests/browser/test_export_flow.py \
+  tests/browser/test_review_eligibility.py \
+  tests/browser/test_review_flow.py \
+  tests/integration/test_export_api.py \
+  tests/integration/test_export_limits.py \
+  tests/integration/test_export_versions.py \
+  tests/integration/test_export_worker.py \
+  tests/integration/test_declared_export.py \
+  tests/integration/test_manual_versions.py \
+  tests/integration/test_inventory_history.py \
+  tests/integration/test_release_inventory.py \
+  tests/integration/test_workbook_export.py \
+  tests/integration/test_workbook_proof.py \
+  tests/unit/test_release_lifecycle.py -q --tb=short --junitxml=$work/z6-aff.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_delivery_smoke.py::test_current_export_checks_the_attachment_status_on_the_same_read -q --tb=short --junitxml=$work/z6-op-red.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_delivery_smoke.py::test_current_export_checks_the_attachment_status_on_the_same_read -q --tb=short --junitxml=$work/z6-op-green.xml || exit $?
+uv run --offline --frozen pytest tests/integration/test_delivery_smoke.py \
+  tests/unit/test_release_host.py \
+  tests/unit/test_recovery_drill.py \
+  tests/unit/test_release_bundle.py \
+  tests/unit/test_restart_drill.py -q --tb=short --junitxml=$work/z6-op-aff.xml || exit $?
+uv run --offline --frozen ruff check --no-cache src/busconfig/api/exports.py tests/browser/test_export_flow.py tests/browser/test_review_eligibility.py tests/integration/test_export_worker.py scripts/demo_api.py scripts/release_host.py tests/integration/test_delivery_smoke.py
+uv run --offline --frozen ruff format --check src/busconfig/api/exports.py tests/browser/test_export_flow.py tests/browser/test_review_eligibility.py tests/integration/test_export_worker.py scripts/demo_api.py scripts/release_host.py tests/integration/test_delivery_smoke.py
+git diff --check
+```
+
+Next verify the isolated T16-W07 patch and repeat the independent
+review of both corrections. The separate T16-LH-S01 exercise
+will use a pending clarification in the next clean installation.
 
 ### T16.2-R03c · A second answer must name the effective field
 

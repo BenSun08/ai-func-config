@@ -231,6 +231,12 @@ def request(target, path, *, authenticated=False, expected=200, binary=False, pa
             conn.request("POST", path, json.dumps(payload), headers=headers)
         response = conn.getresponse()
         require(response.status == expected, "Unexpected response on the local port")
+        if binary:
+            # Both recovery and restart probes read the effective signed copy.
+            require(
+                response.getheader("X-Export-Current") == "true",
+                "Expected the current signed workbook",
+            )
         limit = 8 * 1024 * 1024
         content = response.read(limit + 1)
         require(len(content) <= limit, "Host response exceeds the demo limit")
