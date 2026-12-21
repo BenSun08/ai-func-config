@@ -1281,7 +1281,17 @@ no packet, pre-client rejection and older records can have no telemetry.
 An incompatible report suppresses the advice and records `MODEL_ERROR`.
 One successful worker attempt records at most one model call. A worker
 reclaim after expiry can incur a new call. Expired and cancelled work
-cannot attach results. Their uncommitted inference costs are unknown.
+cannot attach results. Their uncommitted inference costs are unknown
+to the stored workflow.
+
+When `finish` has already rejected a late result, `Runner.execute`
+can return a diagnostic for one dispatched ASSESS call. It rechecks
+the output identity, model pin and authenticated attempt binding.
+Any failure to form the diagnostic leaves the original rejection
+intact. Other execution paths still return `None`. The worker can
+append [the seven technical fields](api.md)
+to the step log. `run_once` still returns a boolean. The log cannot
+grant a lease, alter a decision or recover an unfinished stage.
 
 For a fresh ASSESS attachment the trusted worker authenticates the
 canonical advice with the active private lease, run, attempt, input,
@@ -1979,6 +1989,24 @@ expired attempt cannot publish its output. Reclaimed attempts
 keep the input hash and take a new attempt identity. A late
 reply after cancellation increments the stale counter. The
 prior working pointer and revision list must remain unchanged.
+
+The counter also advances for discarded failures. Require cancellation
+of the same active ASSESS attempt before its lease expires, zero
+stale results at cancellation and no matching worker result before
+releasing the reply. Read only the disposable worker's last 16 stdout
+lines. Exactly one matching cancelled assessment must carry the
+verified `model_sample`. For an interrupted checkpoint write, validate
+the new object's attempt binding with the active row locked and use
+its sample. For a worker killed during the request, the sample is
+null. The provider can still finish that request.
+
+The relay must complete its write within 30 seconds of dispatch.
+A worker sample must independently match the attempt, profile, both
+positive provider token counts and a received-response verdict.
+Client elapsed time must be positive and strictly below the configured
+deadline, at most 30 seconds. An invalid proposal can prove delivery.
+A timeout, transport error or missing diagnostic cannot. Keep the
+sample in the exercise receipt without copying logs or model text.
 
 For the outage check, keep a new worker relay attached. The
 monitor must first verify the pinned model name through that

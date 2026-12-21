@@ -1,5 +1,19 @@
 # Implementation decisions
 
+## T16.3 · Verify delivery to an interrupted worker
+
+The stale-response counter covers successful and failed attempts
+discarded after cancellation or expiry. A relay can finish a write
+after the client times out. Neither event proves that the worker
+processed the reply. For the isolated interruption drill, require
+an attempt-bound client sample with a verdict, elapsed time and
+matching provider usage. Observe it on the disposable worker or
+its unattached checkpoint. Avoid adding a write path for cancelled
+work. A missing sample makes this drill inconclusive. Keep the
+existing workflow version, schema and committed evidence intact.
+The additional diagnostic belongs only to the worker log and
+the [drill receipt](contracts.md#optional-worker-interruption-exercise).
+
 ## T16.3 · Identify the tested source separately from the integration record
 
 Keep the clean Git commit that generated the private kit. A final

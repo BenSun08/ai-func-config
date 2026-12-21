@@ -474,8 +474,15 @@ after confirmation invalidates the check. The VM can observe the
 forward and responses. Only the operator on the workstation can
 confirm that the dedicated server actually exited.
 
-A late reply after cancellation
-must leave the working revision unchanged. Each recovered stage
+For `cancel` and `after_checkpoint`, check `model_sample` against
+the original worker attempt and model pin. Its two provider counts
+must agree with the relay. Require `elapsed_ms` strictly below
+`1000 × timeout_seconds`. A relay write or stale count alone is
+insufficient. For `during_request`, expect null because the worker
+was killed. The provider may still have charged for that call.
+
+A late reply after cancellation must leave the working revision
+unchanged. Each recovered stage
 retains the input hash and uses a new attempt. Check the expired
 attempt, the new revision count, the unreferenced object and the
 readback of the signed workbook after model shutdown. A live model
@@ -489,6 +496,7 @@ can fail the semantic checks even when transport succeeds.
 | Missing tools, unsupported image or cold builds differ | Check local Unix socket access, the Linux amd64 pins, the exact wheels, free space and engine versions. Stop before installation. |
 | Instance settings or database marker mismatch | Keep all project files. Match the original kit, state, credentials and both volumes. Never point a new ID at the old database. |
 | API not ready | Check the selected loopback port, schema, data volume and free space. Use `health` and `monitor`. A missing inference server does not block review. |
+| Missing reply or worker diagnostic | Preserve the failure. Check the dedicated server's latency, CPU contention, the private forward and local Docker log availability. Rehearse in a fresh directory. Keep the original 30-second budget. |
 | Login expired or rejected | Use the reviewer file belonging to this instance. A restart invalidates browser sessions. Sign in again and reopen the intended revision. |
 | Old decision or validation rejected | Reload the current version. Compare the change and sign only the new validation. Keep the earlier approval as history. |
 | Pending queue or expired lease | Watch the attempt ID, number and stage. Give the worker time to reclaim an expired lease. A cancellation can finish before a provider reply arrives. |

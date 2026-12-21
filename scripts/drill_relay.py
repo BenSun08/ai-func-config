@@ -64,6 +64,9 @@ class Handler(BaseHTTPRequestHandler):
                 },
             )
             if self.path == CHAT:
+                # This is only an upper bound. The worker's 30 s budget
+                # starts earlier and includes preflight and decoding.
+                deadline = monotonic() + 30
                 (EVENTS / "sent").touch(exist_ok=False)
             record_probe(self.path, transport.sock)
             response = transport.getresponse()
@@ -79,18 +82,17 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 (EVENTS / "reply.tmp").write_text(json.dumps(receipt))
                 (EVENTS / "reply.tmp").rename(EVENTS / "reply.json")
-                until = monotonic() + 35
-                while not (EVENTS / "release").exists() and monotonic() < until:
+                while not (EVENTS / "release").exists() and monotonic() < deadline:
                     sleep(0.02)
-                if not (EVENTS / "release").exists():
+                if monotonic() >= deadline:
                     return
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
-            if self.path == CHAT:
-                (EVENTS / "returned").touch()
+            if self.path == CHAT and monotonic() < deadline:
+                (EVENTS / "returned").touch(exist_ok=False)
         except Exception:
             # A killed worker can disconnect between request and reply.
             (EVENTS / "interrupted").touch()

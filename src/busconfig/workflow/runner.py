@@ -36,6 +36,32 @@ _ERRORS = frozenset(
 )
 
 
+def model_sample(attempt, output):
+    """Project a single dispatched assessment, including transport failures."""
+    if (
+        attempt.stage != "ASSESS"
+        or output.stage != attempt.stage
+        or output.run_id != attempt.run_id
+        or output.attempt_id != attempt.attempt_id
+        or output.input_hash != attempt.input_hash
+        or not output.advice
+        or not (report := output.advice.telemetry)
+        or report.calls != 1
+        or report.model_pin != attempt.model_pin
+        or not telemetry.matches(attempt, output.preparation, output.advice)
+    ):
+        return None
+    return dict(
+        attempt_id=attempt.attempt_id,
+        model_pin=report.model_pin,
+        status=report.attempts[0].status,
+        provider_input=report.provider_input,
+        provider_output=report.provider_output,
+        elapsed_ms=report.elapsed_ms,
+        timeout_seconds=report.settings.model_timeout_seconds,
+    )
+
+
 class Runner:
     def __init__(self, repo, store, *, capacity=64, lease_seconds=180, settings=None):
         if not (
@@ -156,6 +182,8 @@ class Runner:
         return True
 
     def execute(self, attempt):
+        """Return optional model diagnostics only after a discarded stage result."""
+        output = None
         try:
             try:
                 output = self.process(attempt)
@@ -169,7 +197,12 @@ class Runner:
         except Conflict as exc:
             code = str(exc)
             if code == "STALE_ATTEMPT":
-                return
+                # finish already recorded the stale response. Diagnostics must
+                # never retry, attach or change that transaction's outcome.
+                try:
+                    return model_sample(attempt, output) if output is not None else None
+                except Exception:
+                    return None
         except Missing:
             code = "MISSING_INPUT"
         except OSError:

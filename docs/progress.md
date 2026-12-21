@@ -27,7 +27,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Verify the worker reply for T16-W07 and recheck both fixes. Repeat deployment, restore and handoff. |
+| M4 | T16 operations after M3 and T15 gate | IN_PROGRESS | Recheck W07 and repeat the clean handoff, including recovery with an interrupted clarification. |
+| M4 | T16-W07 · Proof of an actual reply | IN_PROGRESS | 77 focused and 406 adjacent checks passed. Confirm the worker-side evidence with the dedicated local model. |
 | M4 | T16-W06 · Current status on download | VERIFIED_LOCAL | 129 application and 95 operator regression checks. Reclassify the file without changing the approved workbook. |
 | M4 | T16.2-R03c · Repeated corrections | VERIFIED_LOCAL | 163 PostgreSQL, 78 unit and 14 browser cases. Reject superseded targets and resume the current answer. |
 | M4 | T16.3-B1-R1a · Malformed installation records | VERIFIED_LOCAL | Five CLI reproductions and 199 unit checks. Reject all non-object JSON roots without creating a site. |
@@ -46,6 +47,97 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
 
 ## Current execution
+
+### T16-W07 · Distinguish a late reply from a late failure
+
+2026-12-21 UTC. After the download repair in `f9ddeb0`,
+recheck the worker side of the [handoff review](reviews/findings.md#handoff-checks-at-6fef1fd).
+The earlier clean attempt at `6fef1fd` stopped without a receipt.
+An interrupted exchange does not establish that the client decoded
+a response.
+
+The isolated implementation used `codex/t16-late-reply` at `6fef1fd`.
+It reported five reproductions on the old drill, three on the
+worker and checkpoint, and three refusals missing on expired or
+late writes. Its focused suite passed 95 cases after correction.
+The owner independently pinned all seven files, added two cases on
+real PostgreSQL and compared separate copies of the original and
+proposed runtime. The first two copies lacked the template and then
+the layout directories. Each had 36 failures, one pass and five
+setup errors. Neither was a complete reproduction. After restoring
+the exact inputs from Git, 41 of 42 checks failed on the old code.
+All 42 passed on the patch. The two isolated database runs used
+a controlled client clock and simulated transport. Both committed
+cancellation first, kept one stale response and no new decision.
+Both had the same 30 input and five output tokens. An invalid reply
+at 2.5 seconds qualified as delivered. At exactly 30 seconds it
+was a timeout. A separate owner probe held the real PostgreSQL row
+lock while `Runner.finish` wrote a native E01 checkpoint. The
+observer matched its live attempt and measured fields before the
+database had an output hash. Releasing the lock allowed publication
+of that exact digest. The probe used a simulated malformed reply.
+
+The operator now requires cancellation of the first assessment
+inside its lease and before release of the response. Provider
+accounting and a socket write do not suffice. The worker observation
+must identify that attempt and satisfy its deadline. Unattached
+checkpoint evidence uses the same binding. A killed request makes
+no claim to client receipt. The changes do not authorize publishing
+discarded output or recording model text.
+
+The two isolated copies used the pinned source interpreter with
+their respective source trees first on the Python path. The first
+complete command returned 1. The second returned 0. Both ran with
+35 unrelated cases deselected. The row-lock probe passed separately
+in the proposed copy.
+
+```bash
+"$source/.venv/bin/python" -B -m pytest tests/unit/test_restart_drill.py \
+  tests/unit/test_worker_receipt.py \
+  tests/integration/test_worker_advice.py::test_cancelled_worker_diagnostic_distinguishes_an_expired_reply -k 'transport_failures or relay_write or late_writes or expired or worker_receipt or cancelled_worker_diagnostic' -p no:cacheprovider -q --tb=short --junitxml=$work/z7-proof-red.xml || exit $?
+"$source/.venv/bin/python" -B -m pytest tests/unit/test_restart_drill.py \
+  tests/unit/test_worker_receipt.py \
+  tests/integration/test_worker_advice.py::test_cancelled_worker_diagnostic_distinguishes_an_expired_reply -k 'transport_failures or relay_write or late_writes or expired or worker_receipt or cancelled_worker_diagnostic' -p no:cacheprovider -q --tb=short --junitxml=$work/z7-proof-green.xml || exit $?
+$source/.venv/bin/python -B -m pytest tests/integration/test_real_lock.py -p no:cacheprovider -q --tb=short --junitxml=$work/z7-lock.xml || exit $?
+```
+
+Compared each of the eight integrated files byte for byte with
+the tested copy. The focused suite passed 77 cases.
+The affected suite passed 406 cases (190 unit
+and 216 integration). Both included the two new
+PostgreSQL cases. The following commands returned 0.
+
+```bash
+uv run --offline --frozen pytest tests/unit/test_restart_drill.py \
+  tests/unit/test_worker_receipt.py \
+  tests/integration/test_worker_advice.py::test_cancelled_worker_diagnostic_distinguishes_an_expired_reply -q --tb=short --junitxml=$work/z7-focus.xml || exit $?
+uv run --offline --frozen pytest tests/unit/test_advice_telemetry.py \
+  tests/unit/test_model_contracts.py \
+  tests/unit/test_model_comparison.py \
+  tests/unit/test_release_monitor_codes.py \
+  tests/unit/test_release_lifecycle.py \
+  tests/unit/test_release_bundle.py \
+  tests/unit/test_release_build.py \
+  tests/unit/test_release_host.py \
+  tests/integration/test_worker_advice.py \
+  tests/integration/test_worker_versions.py \
+  tests/integration/test_worker_shutdown.py \
+  tests/integration/test_workflow_api.py \
+  tests/integration/test_workflow_consistency.py \
+  tests/integration/test_workflow_evidence.py \
+  tests/integration/test_release_monitor.py \
+  tests/integration/test_model_adapter.py \
+  tests/integration/test_model_comparison_report.py -q --tb=short --junitxml=$work/z7-aff.xml || exit $?
+uv run --offline --frozen ruff check --no-cache scripts/drill_worker.py scripts/drill_relay.py scripts/drill_checkpoint.py src/busconfig/workflow/runner.py src/busconfig/workflow/worker.py tests/unit/test_restart_drill.py tests/unit/test_worker_receipt.py tests/integration/test_worker_advice.py
+uv run --offline --frozen ruff format --check scripts/drill_worker.py scripts/drill_relay.py scripts/drill_checkpoint.py src/busconfig/workflow/runner.py src/busconfig/workflow/worker.py tests/unit/test_restart_drill.py tests/unit/test_worker_receipt.py tests/integration/test_worker_advice.py
+git diff --check
+```
+
+The download recheck approved `f9ddeb0`. Have the second correction
+independently rechecked. Repeat
+the clean operator workflow, real worker interruption and recovery
+before assessing T16.3. The earlier live measurements and these
+controlled checks cannot stand in for the new worker receipt.
 
 ### T16-W06 · Verify the displayed approval again on transfer
 

@@ -151,6 +151,21 @@ second requested changes before integration.
   worker's verdict on the same attempt, deadline and usage.
   No previous real reply was shown to have been misclassified.
 
+### Handoff rechecks
+
+- **T16-W06 · FIXED_AND_VERIFIED**. `handoff_integrity` independently
+  approved `6fef1fd..f9ddeb0`. The reviewer compared four old and new
+  attachment responses, classified 32 version cases and ran 12 operator
+  client probes and 13 browser simulations. The same bytes and ETag
+  carried different current flags as the approval changed. Both
+  directions of status change refused the handoff. Explicit historical
+  download still worked. Repeated clicks issued one request. Each
+  operator client required an explicit current response. A read
+  snapshot cannot account for later writes. The reviewer used Git
+  objects and in-memory substitutes. The [owner's two-page Chrome
+  and PostgreSQL tests](../progress.md#t16-w06--verify-the-displayed-approval-again-on-transfer)
+  exercised real browser and application behavior separately.
+
 ## T15.2 · First validation measurement at 630cd00
 
 Independent reviewer `validation_citations` returned

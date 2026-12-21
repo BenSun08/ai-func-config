@@ -150,6 +150,81 @@ def test_late_model_reply_cannot_escape_cancellation(complete):
         assert calls == ["/v1/models"]
 
 
+@pytest.mark.parametrize(("elapsed", "status"), [(2.5, "INVALID_SCHEMA"), (30, "MODEL_TIMEOUT")])
+def test_cancelled_worker_diagnostic_distinguishes_an_expired_reply(
+    complete, monkeypatch, capsys, elapsed, status
+):
+    import json
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from busconfig.domain.serialization import canonical_hash
+    from busconfig.models import client
+    from busconfig.models.endpoint import Endpoint, Reply
+    from busconfig.workflow import worker
+
+    base, request = complete
+    settings = Settings(
+        data_dir=base.store.root,
+        model_mode="http",
+        model_name=SERVED,
+        model_base_url="http://127.0.0.1:18193/v1",
+    )
+    runner = Runner(base.repo, base.store, settings=settings)
+    run = runner.enqueue(request)
+    assert runner.run_once()
+    clock = SimpleNamespace(seconds=0.0)
+    clock.monotonic = lambda: clock.seconds
+    cancellations = []
+
+    def infer(*_, dispatched):
+        dispatched()
+        cancellations.append(base.cancel(run.run_id, "operator", "cancel"))
+        clock.seconds = elapsed
+        return Reply("private invalid response", 30, 5)
+
+    monkeypatch.setattr(client, "time", clock)
+    monkeypatch.setattr(Endpoint, "connection", lambda self: nullcontext())
+    monkeypatch.setattr(Endpoint, "measure", lambda *_: (30, canonical_hash("input")))
+    monkeypatch.setattr(Endpoint, "infer", infer)
+    monkeypatch.setattr(worker.Database, "from_env", lambda: base.repo.db)
+    monkeypatch.setattr(worker, "load_settings", lambda: settings)
+    assert worker.run_worker(once=True) == 0
+    [confirmed] = cancellations
+    done = base.status(run.run_id)
+    assert done.status == "CANCELLED" and done.stale_responses == 1
+    assert confirmed.stale_responses == 0 and done.attempts == confirmed.attempts
+    attempt = done.attempts[-1]
+    assert attempt.outcome == "CANCELLED" and attempt.finished_at < attempt.lease_until
+    assert not attempt.output_hash and not done.result_revision_id
+    assert len(base.repo.events(request.order_id)) == 1
+
+    stdout, stderr = capsys.readouterr()
+    assert not stderr and "private" not in stdout
+    result = json.loads(stdout)
+    assert result["status"] == "CANCELLED" and result["run_id"] == run.run_id
+    sample = result["model_sample"]
+    assert sample == dict(
+        attempt_id=attempt.attempt_id,
+        model_pin=run.model_pin,
+        status=status,
+        provider_input=30,
+        provider_output=5,
+        elapsed_ms=elapsed * 1000,
+        timeout_seconds=30,
+    )
+    from scripts.drill_worker import _verify_sample
+    from scripts.release_files import ReleaseError
+
+    active = attempt.model_dump(mode="json")
+    usage = {"prompt_tokens": 30, "completion_tokens": 5}
+    if status == "MODEL_TIMEOUT":
+        with pytest.raises(ReleaseError):
+            _verify_sample(sample, active, run.model_pin, usage)
+    else:
+        _verify_sample(sample, active, run.model_pin, usage)
+
+
 def test_worker_profile_drift_never_contacts_new_endpoint(complete):
     base, request = complete
     with unavailable() as (settings, calls, _, respond):

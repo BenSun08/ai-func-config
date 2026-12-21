@@ -128,6 +128,261 @@ def test_cancel_requires_actual_stale_response_and_unchanged_pointer():
         verify_cancel(current, order("new", "old"), late)
 
 
+@pytest.fixture
+def interruption(monkeypatch, tmp_path):
+    """Exercise the whole interruption driver without starting a service."""
+    events = tmp_path / "events"
+    trial = Mock()
+    worker = "b" * 64
+    rid = "RUN-" + "a" * 32
+    run = dict(
+        run_id=rid,
+        order_id="M4-case",
+        status="RUNNING",
+        model_pin="sha256:" + "c" * 64,
+        model_error_code=None,
+        input_generation=1,
+        result_revision_id=None,
+        stale_responses=0,
+        attempts=attempts()[:2],
+    )
+    run["attempts"][1].update(outcome="RUNNING", lease_until="2026-01-01T00:03:00Z")
+    cancelled = deepcopy(run)
+    cancelled["status"] = cancelled["attempts"][1]["outcome"] = "CANCELLED"
+    cancelled["attempts"][1]["finished_at"] = "2026-01-01T00:00:01Z"
+    active = run["attempts"][1]
+    usage = dict(prompt_tokens=23, completion_tokens=3)
+    sample = dict(
+        attempt_id=active["attempt_id"],
+        model_pin=run["model_pin"],
+        status="INVALID_CANDIDATE_ID",
+        provider_input=23,
+        provider_output=3,
+        elapsed_ms=4321.1,
+        timeout_seconds=30.0,
+    )
+    row = dict(
+        run_id=rid,
+        stage="ASSESS",
+        attempt=1,
+        status="CANCELLED",
+        error_code=None,
+        model_sample=sample,
+    )
+    checkpoint = dict(digest="sha256:" + "d" * 64, advice=sample["status"], model_sample=sample)
+    state = SimpleNamespace(
+        rows=[row],
+        sample=sample,
+        usage=usage,
+        cancelled=cancelled,
+        run=run,
+        early=False,
+        checkpoint=checkpoint,
+        clock=0,
+        released=False,
+        restarted=False,
+        confirmed=False,
+    )
+
+    def respond():
+        if (events / "release").exists() and not state.released:
+            assert state.confirmed
+            (events / "returned").touch()
+            state.released = True
+
+    def sleep(seconds):
+        state.clock += seconds
+        respond()
+
+    @contextmanager
+    def relay(*_):
+        events.mkdir()
+        (events / "sent").touch()
+        (events / "reply.json").write_text(json.dumps(usage))
+        yield
+
+    @contextmanager
+    def barrier(engine, api, run_id, attempt):
+        assert api == "api" and run_id == rid and attempt == active
+        state.confirmed = True
+
+        def wait():
+            respond()
+            return dict(checkpoint)
+
+        yield wait
+
+    def command(action, *args, **kwargs):
+        if action == "logs":
+            assert args[-1] == worker and "--tail" in args
+            if not state.early and not state.released:
+                return ""
+            return "\n".join(json.dumps(item) for item in state.rows)
+        if action == "inspect":
+            return "137"
+        if action == "start":
+            state.restarted = True
+        assert action in ("stop", "start")
+
+    def request(target, path, **kwargs):
+        if path.endswith("/cancel"):
+            assert not (events / "release").exists()
+            state.confirmed = True
+            return cancelled
+        if path == "/orders/M4-case":
+            return dict(
+                order("new", "old") if state.restarted else order("old"),
+                current_approval=None,
+                knowledge_snapshot_id="snapshot",
+            )
+        if path == "/decisions/new":
+            return dict(selections={"F-LEVEL": "LEVEL-A.1"}, parent_revision_id="old")
+        if state.restarted:
+            return dict(run, status="WAITING_REVIEW", attempts=attempts(), result_revision_id="new")
+        if state.confirmed and not state.checkpoint_case:
+            return dict(cancelled, stale_responses=1)
+        return run
+
+    trial.engine.run.side_effect = command
+    monkeypatch.setattr(drill_worker, "monotonic", lambda: state.clock)
+    monkeypatch.setattr(drill_worker, "sleep", sleep)
+    monkeypatch.setattr(drill_worker, "relay", relay)
+    monkeypatch.setattr(drill_worker, "barrier", barrier)
+    monkeypatch.setattr(drill_worker, "request", request)
+    monkeypatch.setattr(drill_worker, "service_id", lambda e, t, n: worker if n == "worker" else n)
+
+    def interrupt(case="cancel"):
+        state.checkpoint_case = case == "after_checkpoint"
+        return drill_worker.interrupt(trial, Mock(), order("old"), events, Mock(), case)
+
+    return interrupt, state
+
+
+@pytest.mark.parametrize("case", ["cancel", "after_checkpoint"])
+@pytest.mark.parametrize("status", ["MODEL_TIMEOUT", "MODEL_UNAVAILABLE"])
+def test_interruption_rejects_transport_failures_even_with_provider_usage(
+    interruption, case, status
+):
+    interrupt, state = interruption
+    state.sample.update(status=status)
+    state.checkpoint.update(advice=status)
+    with pytest.raises(ReleaseError):
+        interrupt(case)
+
+
+def test_relay_write_and_stale_count_alone_do_not_prove_worker_receipt(interruption):
+    interrupt, state = interruption
+    state.rows.clear()
+    with pytest.raises(ReleaseError):
+        interrupt()
+
+
+@pytest.mark.parametrize("case", ["cancel", "after_checkpoint"])
+@pytest.mark.parametrize("status", ["VALID_PROPOSAL", "INVALID_CANDIDATE_ID", "INVALID_SCHEMA"])
+def test_worker_reply_is_independent_of_proposal_validity(interruption, case, status):
+    interrupt, state = interruption
+    state.sample.update(status=status)
+    state.checkpoint.update(advice=status)
+    state.rows.insert(0, {"run_id": "other", "stage": "ASSESS", "private": "discard"})
+    result = interrupt(case)
+    assert result["model_sample"] == state.sample
+    assert result["provider"] == state.usage
+    assert "discard" not in json.dumps(result)
+    assert state.released
+    if case == "cancel":
+        assert result["status"] == "CANCELLED" and result["stale_responses"] == 1
+    else:
+        assert result["unattached"] == dict(digest=state.checkpoint["digest"], advice=status)
+
+
+@pytest.mark.parametrize("case", ["cancel", "after_checkpoint"])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"attempt_id": "other"},
+        {"model_pin": "other"},
+        {"status": "UNKNOWN"},
+        {"elapsed_ms": 30000},
+        {"elapsed_ms": 30000.1},
+        {"elapsed_ms": float("nan")},
+        {"timeout_seconds": 4},
+        {"timeout_seconds": 31},
+        {"provider_input": None},
+        {"provider_input": 22},
+        {"provider_output": 4},
+        {"provider_output": None},
+        {"provider_output": 3.0},
+        {"private": "never persist"},
+    ],
+)
+def test_worker_receipt_requires_identity_usage_and_strict_deadline(interruption, case, change):
+    interrupt, state = interruption
+    state.sample.update(change)
+    with pytest.raises(ReleaseError):
+        interrupt(case)
+
+
+@pytest.mark.parametrize(
+    "fault", ["duplicate", "foreign", "early", "prior_stale", "swapped", "expired"]
+)
+def test_cancel_requires_one_new_diagnostic_for_the_confirmed_attempt(interruption, fault):
+    interrupt, state = interruption
+    if fault == "duplicate":
+        state.rows *= 2
+    if fault == "foreign":
+        state.rows[0]["run_id"] = "other"
+    if fault == "early":
+        state.early = True
+    if fault == "prior_stale":
+        state.cancelled["stale_responses"] = 1
+    if fault == "swapped":
+        state.cancelled["attempts"][-1]["attempt_id"] = "other"
+    if fault == "expired":
+        state.cancelled["attempts"][-1]["finished_at"] = state.run["attempts"][-1]["lease_until"]
+    with pytest.raises(ReleaseError):
+        interrupt()
+    if fault in {"early", "prior_stale", "swapped", "expired"}:
+        assert not state.released
+
+
+@pytest.mark.parametrize("delay", ["none", "upstream", "write"])
+def test_relay_does_not_confirm_late_writes(monkeypatch, tmp_path, delay):
+    clock = 0
+    raw = b'{"usage":{"prompt_tokens":23,"completion_tokens":3},"content":"private"}'
+
+    def reply(*_):
+        nonlocal clock
+        assert (tmp_path / "sent").exists()
+        (tmp_path / "release").touch()
+        if delay == "upstream":
+            clock = 30
+        return raw
+
+    def write(data):
+        nonlocal clock
+        assert data == raw
+        if delay == "write":
+            clock = 30
+
+    connection = Mock()
+    connection.getresponse.return_value.status = 200
+    connection.getresponse.return_value.read.side_effect = reply
+    monkeypatch.setattr(drill_relay, "EVENTS", tmp_path)
+    monkeypatch.setattr(drill_relay, "monotonic", lambda: clock)
+    monkeypatch.setattr(drill_relay, "HTTPConnection", Mock(return_value=connection))
+    monkeypatch.setattr(drill_relay, "socket", Mock())
+    handler = Mock(command="POST", path=drill_relay.CHAT, headers={})
+    handler.wfile.write.side_effect = write
+    drill_relay.Handler.forward(handler)
+    assert (tmp_path / "returned").exists() == (delay == "none")
+    assert handler.wfile.write.called == (delay != "upstream")
+    assert not (tmp_path / "interrupted").exists()
+    assert json.loads((tmp_path / "reply.json").read_bytes()) == {
+        "prompt_tokens": 23,
+        "completion_tokens": 3,
+    }
+
+
 def test_recorded_worker_drill_matches_real_lease_and_stop_receipts():
     from pathlib import Path
 

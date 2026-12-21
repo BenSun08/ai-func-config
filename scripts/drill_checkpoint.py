@@ -5,11 +5,13 @@ import re
 import select
 import sys
 from time import monotonic, sleep
+from types import SimpleNamespace
 
 from busconfig.operations.config import DATA
 from busconfig.persistence.migrate import Database
 from busconfig.workflow.files import BlobStore
 from busconfig.workflow.records import Checkpoint
+from busconfig.workflow.runner import model_sample
 
 
 def observe(run, attempt):
@@ -17,7 +19,8 @@ def observe(run, attempt):
     with Database.from_env().connect() as c:
         row = c.execute(
             """
-            SELECT a.input_hash FROM workflow_run w JOIN workflow_attempt a
+            SELECT a.run_id, a.attempt_id::text, a.stage, a.input_hash, a.token, w.model_pin
+            FROM workflow_run w JOIN workflow_attempt a
                ON a.token=w.lease_token AND a.run_id=w.id AND a.number=w.attempt
             WHERE w.id=%s AND w.status='RUNNING' AND w.stage='ASSESS'
                AND a.outcome='RUNNING' AND a.stage=w.stage AND a.attempt_id=%s
@@ -36,15 +39,10 @@ def observe(run, attempt):
                     continue
                 digest = "sha256:" + path.name
                 saved = Checkpoint.model_validate_json(store.read(digest))
-                if (
-                    saved.run_id == run
-                    and saved.stage == "ASSESS"
-                    and saved.input_hash == row["input_hash"]
-                    and saved.attempt_id == attempt
-                    and saved.advice
-                    and saved.advice.calls == 1
-                ):
-                    print(json.dumps({"digest": digest, "advice": saved.advice.status}), flush=True)
+                sample = model_sample(SimpleNamespace(**row), saved)
+                if sample:
+                    receipt = dict(digest=digest, advice=sample["status"], model_sample=sample)
+                    print(json.dumps(receipt), flush=True)
                     if (
                         select.select([sys.stdin], [], [], 10)[0]
                         and sys.stdin.readline() == "done\n"

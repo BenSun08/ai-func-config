@@ -246,6 +246,14 @@ by the time the log appears. An expired attempt reports EXPIRED with
 `STALE_ATTEMPT` and exit code 3 even if the drain later recovers the run.
 An explicit cancellation reports CANCELLED and does not count as a failure.
 
+A discarded ASSESS result can append `model_sample` to the worker's
+JSON line. It contains the workflow `attempt_id`, `model_pin`,
+client verdict `status`, `provider_input`, `provider_output`,
+`elapsed_ms` and `timeout_seconds`. Usage can be unknown even after
+dispatch. A timeout can have usage. The diagnostic is separate from
+the run API and any committed advice. Its absence says nothing about
+whether an interrupted process sent a request.
+
 ### Reproduce restart and cancellation
 
 Use the [dedicated test database](database.md) in a synced checkout.

@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 from contextlib import closing, contextmanager
+from datetime import datetime
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from time import monotonic, sleep
@@ -23,10 +24,85 @@ from scripts.release_files import (
     read_json,
     regular,
     require,
+    unique,
     verify_bundle,
     write_json,
 )
 from scripts.release_host import _location, request, service_id
+
+# A complete HTTP reply can still fail schema or semantic validation.
+_REPLY_STATUSES = (
+    "VALID_PROPOSAL",
+    "INVALID_SCHEMA",
+    "INCOMPLETE_RESPONSE",
+    "INVALID_FUNCTION_ID",
+    "INVALID_CANDIDATE_ID",
+    "INVALID_REQUIREMENT_ID",
+    "INVALID_EVIDENCE_ID",
+    "INCOMPLETE_PROPOSAL",
+    "DUPLICATE_PROPOSAL",
+    "INCOMPLETE_COMPARISON",
+    "UNVERIFIED_COMPARISON",
+    "UNSUPPORTED_CLAIM",
+    "HARD_FAILURE",
+)
+
+
+def _worker_sample(engine, worker, rid):
+    # Only the disposable worker's stdout. Never copy log lines into diagnostics.
+    output = engine.run("logs", "--tail", "16", worker, timeout=5, step="Worker diagnostics")
+    rows = []
+    for line in output.splitlines():
+        if rid not in line:
+            continue
+        try:
+            row = json.loads(line, object_pairs_hook=unique)
+        except (ValueError, RecursionError):
+            raise ReleaseError("Malformed worker diagnostic") from None
+        if isinstance(row, dict) and row.get("run_id") == rid and row.get("stage") == "ASSESS":
+            rows.append(row)
+    if not rows:
+        return None
+    row = rows[0]
+    require(
+        len(rows) == 1
+        and set(row) == {"run_id", "stage", "attempt", "status", "error_code", "model_sample"}
+        and row["status"] == "CANCELLED"
+        and type(row["attempt"]) is int
+        and row["attempt"] == 1
+        and row["error_code"] is None
+        and isinstance(row["model_sample"], dict),
+        "Expected a single cancelled assessment diagnostic",
+    )
+    return row["model_sample"]
+
+
+def _verify_sample(sample, active, pin, usage):
+    require(
+        isinstance(sample, dict)
+        and set(sample)
+        == {
+            "attempt_id",
+            "model_pin",
+            "status",
+            "provider_input",
+            "provider_output",
+            "elapsed_ms",
+            "timeout_seconds",
+        }
+        and sample["attempt_id"] == active["attempt_id"]
+        and sample["model_pin"] == pin
+        and sample["status"] in _REPLY_STATUSES
+        and type(sample["timeout_seconds"]) in (float, int)
+        and 0 < sample["timeout_seconds"] <= 30
+        and type(sample["elapsed_ms"]) in (float, int)
+        and 0 < sample["elapsed_ms"] < sample["timeout_seconds"] * 1000
+        and type(sample["provider_input"]) is int
+        and sample["provider_input"] == usage["prompt_tokens"]
+        and type(sample["provider_output"]) is int
+        and sample["provider_output"] == usage["completion_tokens"],
+        "Worker did not confirm the same model reply within budget",
+    )
 
 
 def _pointer(order):
@@ -122,7 +198,6 @@ def relay(engine, worker, image, directory, provider):
         until((directory / "ready").exists, 10, "Worker relay not ready")
         yield
     finally:
-        (directory / "release").touch()
         engine.run("stop", "-t", "2", cid, step="Worker relay teardown")
 
 
@@ -158,7 +233,7 @@ def barrier(engine, api, rid, attempt):
                 return value
 
             require(line(12) == b"locked\n", "Run lock failed")
-            yield lambda: json.loads(line(38))
+            yield lambda: json.loads(line(38), object_pairs_hook=unique)
             p.stdin.write(b"done\n")
             p.stdin.flush()
             require(p.wait(timeout=10) == 0, "Lost checkpoint observation")
@@ -189,6 +264,7 @@ def interrupt(trial, t, scenario, events, provider, case):
     started = monotonic()
     orphan = None
     checkpoint = None
+    sample = None
     cancelled = case == "cancel"
     print("Exercising", case, file=sys.stderr, flush=True)
     with relay(engine, worker, t.image, events, provider):
@@ -209,14 +285,29 @@ def interrupt(trial, t, scenario, events, provider, case):
             "Missing real-model admission",
         )
         until((events / "sent").exists, 45, "No model request reached the local provider")
+        observed = monotonic()
         current = get(path)
         active = current["attempts"][-1]
         require(
-            current["status"] == "RUNNING"
+            current["run_id"] == rid
+            and current["model_pin"] == admitted["model_pin"]
+            and current["status"] == "RUNNING"
+            and current["stale_responses"] == 0
+            and active["outcome"] == "RUNNING"
             and active["stage"] == "ASSESS"
             and active["number"] == 1,
             "Expected first assessment in flight",
         )
+
+        def release():
+            require(
+                monotonic() - observed < 30
+                and not any(
+                    (events / name).exists() for name in ("returned", "release", "interrupted")
+                ),
+                "Reply was not held for this active attempt",
+            )
+            (events / "release").touch(exist_ok=False)
 
         def halt():
             engine.run(
@@ -228,19 +319,50 @@ def interrupt(trial, t, scenario, events, provider, case):
             )
 
         if cancelled:
-            require(post(path + "/cancel", {})["status"] == "CANCELLED", "Cancellation failed")
-            (events / "release").touch()
-            until((events / "returned").exists, 34, "No actual late model reply")
+            confirmed = post(path + "/cancel", {})
+            last = confirmed["attempts"][-1]
+            require(
+                confirmed["run_id"] == rid
+                and confirmed["status"] == last["outcome"] == "CANCELLED"
+                and confirmed["stale_responses"] == 0
+                and last["lease_until"] == active["lease_until"]
+                and datetime.fromisoformat(last["finished_at"])
+                < datetime.fromisoformat(last["lease_until"])
+                and last["attempt_id"] == active["attempt_id"]
+                and last["input_hash"] == active["input_hash"]
+                and last["stage"] == "ASSESS"
+                and last["number"] == 1
+                and _worker_sample(engine, worker, rid) is None,
+                "Cancellation did not precede the worker response",
+            )
+            release()
         elif case == "during_request":
             halt()
         else:
             with barrier(engine, api, rid, active) as wait:
-                (events / "release").touch()
+                release()
                 checkpoint = wait()
                 orphan = checkpoint["digest"]
                 halt()
+        if case != "during_request":
+            until((events / "returned").exists, 34, "No actual model reply")
         until((events / "reply.json").exists, 38, "Missing provider accounting")
         tokens = read_json(events / "reply.json")
+        require(
+            isinstance(tokens, dict)
+            and set(tokens) == {"prompt_tokens", "completion_tokens"}
+            and all(type(v) is int and v > 0 for v in tokens.values()),
+            "Invalid provider accounting",
+        )
+        if checkpoint is not None:
+            sample = checkpoint.pop("model_sample", None)
+            _verify_sample(sample, active, admitted["model_pin"], tokens)
+            require(
+                set(checkpoint) == {"digest", "advice"}
+                and re.fullmatch("sha256:[0-9a-f]{64}", orphan)
+                and checkpoint["advice"] == sample["status"],
+                "Inconsistent checkpoint observation",
+            )
     if not cancelled:
         interrupted = get(path)
         require(
@@ -267,6 +389,11 @@ def interrupt(trial, t, scenario, events, provider, case):
     after = get(route)
     if cancelled:
         verify_cancel(before, after, run)
+        require(run["attempts"] == confirmed["attempts"], "Cancelled attempt changed")
+        sample = until(
+            lambda: _worker_sample(engine, worker, rid), 10, "Missing late worker diagnostic"
+        )
+        _verify_sample(sample, active, admitted["model_pin"], tokens)
     else:
         verify_retry(before, after, run, active, orphan=orphan)
         decision = get("/decisions/" + run["result_revision_id"])
@@ -287,6 +414,7 @@ def interrupt(trial, t, scenario, events, provider, case):
         model_pin=run["model_pin"],
         recovery_model_error=run["model_error_code"],
         provider=tokens,
+        model_sample=sample,
         unattached=checkpoint,
         seconds=round(monotonic() - started, 3),
     )

@@ -40,16 +40,18 @@ def _order_step(runner):
     attempt = runner.claim(include_failure=True)
     if attempt is None:
         return None
-    if not isinstance(attempt, ClaimFailure):
-        runner.execute(attempt)
+    sample = None if isinstance(attempt, ClaimFailure) else runner.execute(attempt)
     status, error_code = _attempt_result(attempt, runner.status(attempt.run_id))
-    return dict(
+    result = dict(
         run_id=attempt.run_id,
         stage=attempt.stage,
         attempt=None if isinstance(attempt, ClaimFailure) else attempt.number,
         status=status,
         error_code=error_code,
     )
+    if sample is not None:
+        result["model_sample"] = sample
+    return result
 
 
 def _step(runner, exporter):

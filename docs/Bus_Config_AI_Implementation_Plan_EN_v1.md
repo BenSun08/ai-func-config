@@ -1173,6 +1173,8 @@ the held-out test split or describe synthetic success as field validation.
 
 **T16-W06 · Download from an older tab.** Verify the validity of the displayed receipt again on download, including changes to the active report under the same decision. Keep the historical bytes accessible after refresh. Check two simultaneous pages and a delayed script before the clean handoff.
 
+**T16-W07 · Worker receipt after cancellation.** Hold the real response until cancellation commits, then verify the worker observed that same reply before the client deadline. Separate a timeout or transport failure from rejection of the proposed answer. Repeat against an unattached checkpoint and test that interruption before a reply produces no worker receipt.
+
 **Preflight corrections.** [Three independent checks](reviews/findings.md#t16-preflight) of the first handoff identified legacy inventory, stopped-service, diagnostics, transfer and build risks. Recheck valid histories and mixed records, all rendering inputs, forced loss before object publication, model availability and exit, independent copies and cleanup. Use the corrected source for the final clean installation and recheck the findings before integration.
 
 **Verification:** `uv run pytest tests/acceptance/test_deployment.py tests/acceptance/test_restore.py -q`; run the smoke procedure in §10. Expected: the release starts, survives restart, restores consistently, and keeps review usable without inference. **Evidence:** deployment/restore manifests and replayable demo.
