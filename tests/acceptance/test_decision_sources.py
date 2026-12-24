@@ -27,6 +27,17 @@ def test_current_capture_and_frozen_package_versions_are_not_interchangeable(dev
             measure(pins, {**receipt, "components": previous}, "hybrid", reference)
 
 
+def test_current_capture_rejects_archived_knowledge_with_current_reader(development):
+    from evals.runners.study import V01_LIBRARY
+
+    _, records = development
+    pins, receipt, reference = records["M38-r1"]
+    library = deepcopy(pins["library"])
+    library["full"].update(V01_LIBRARY["full"])
+    with pytest.raises(ValueError, match="Uncontrolled factor"):
+        measure({**pins, "library": library}, receipt, "hybrid", reference)
+
+
 @pytest.fixture(scope="module")
 def development(tmp_path_factory):
     work = tmp_path_factory.mktemp("decision-sources")

@@ -409,7 +409,7 @@ example=$(mktemp -d)
 uv run --offline --frozen python -m synthetic.renderers.pebble --output "$example/source"
 uv run --offline --frozen busconfig run --order "$example/source/orders/pebble" \
   --knowledge docs/examples/mica-knowledge \
-  --knowledge-id sha256:aee46323567681d062a860dff5686fe4f05e731adf41eb1dc7b8f90960ec764a \
+  --knowledge-id sha256:bfce479dbd0f599ed41bc801fd7ed884dd8c123b092197e63e373c9dc48f8f10 \
   --model disabled --output "$example/result"
 ```
 

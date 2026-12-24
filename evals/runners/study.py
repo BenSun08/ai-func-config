@@ -33,7 +33,7 @@ from evals.runners.references import ROOT, digest, encode, read_json, scoring_re
 from synthetic.renderers.ablations import render_ablation
 
 REPORTS = ROOT / "evals/reports/v0.1"
-LIBRARY = {
+V01_LIBRARY = {
     "full": {
         "hash": "sha256:a27a97578751620a4e1078c4c36780f2486e624d930ea059ecb44b1f40570c2f",
         "snapshot": "sha256:3af2c1ee19512da76c2457a14e0718498ea09e53365ac7d20b77de8ae5ea1480",
@@ -45,6 +45,20 @@ LIBRARY = {
     "rules": {
         "hash": "sha256:8a4849eccc7089a58dd13ab5483d095a1f7ea67aeed44a2c21f5d0b76ff883ac",
         "snapshot": "sha256:542d488d411825c2a3c7d8d9fa1a083c1979dbd86ae66bf9f7084b150b1fa7d3",
+    },
+}
+LIBRARY = {
+    "full": {
+        "hash": "sha256:f345098067f7e0c7f075fa04cbbc760b62fe196e3aad9250c336be3c8ece0b4a",
+        "snapshot": "sha256:fe016e2b5faceb01831b453901c0bf1307ba0bf9051517beb218fba2e2e11ead",
+    },
+    "attributes": {
+        "hash": "sha256:c0833c3b1f35cd152183a7569b6f8036b4a6913a9029f563837d32ab2cbcfff9",
+        "snapshot": "sha256:87a6baa98fc775a9a0b10be3c9c83e33296804e688c22f4b38a4554b55865930",
+    },
+    "rules": {
+        "hash": "sha256:b9091e4519e81b2c1d137f8b9823b4b0ee9645a41756b68f10aa770843ca7af2",
+        "snapshot": "sha256:6227fe8db7ba56bf9d4d56cea3e8711ac95c09b24418a6b735f1f7af3ce734a8",
     },
 }
 V01_COMPONENTS = {
@@ -93,7 +107,8 @@ def software(commit):
     )
 
 
-def _library(folder, work, paired):
+def _library(folder, work, paired, *, archived=False):
+    library = V01_LIBRARY if archived else LIBRARY
     result = {}
     for name in ("full", *FACTORS) if paired else ("full",):
         directory = folder / "knowledge"
@@ -101,14 +116,14 @@ def _library(folder, work, paired):
             render_ablation(directory, work / name, name)
             directory = work / name
         files = {f: digest((directory / f).read_bytes()) for f in KNOWLEDGE}
-        result[name] = dict(files=files, **LIBRARY[name])
+        result[name] = dict(files=files, **library[name])
     return result
 
 
 def inputs(split, folder, work, revision, *, archived=False):
     pins = frozen(split)
     refs = scoring_references(split)
-    library = _library(folder, work, split != "test")
+    library = _library(folder, work, split != "test", archived=archived)
     equal(library["full"]["files"], pins["knowledge"], "Changed knowledge")
     files = read_json((folder / "manifest.json").read_bytes())["files"]
     cases = {}

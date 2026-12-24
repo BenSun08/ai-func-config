@@ -21557,3 +21557,31 @@ T01.2/T01.3 and the M0 gate remain unverified and incomplete.
   reproduction or real model/database test. Doctor validates local setup, not
   service availability or engineering behavior. Hardware details have the
   restrictions recorded in `docs/environment.md`.
+
+## 2026-12-24 branch consolidation
+
+Merged the pending DOCX, export identity and workbook scope work into main
+through 700036c. Recompiled the checked-in Mica example from
+tests/fixtures/anchors/knowledge with compile_command(..., publish=True).
+Reproduced all three v2 study pins before deriving current v3 pins from the
+same synthetic development files. Archived v0.1 replay keeps its original pins.
+
+- `.venv/bin/ruff check .` and `git diff 7497b8f --check` passed.
+- `.venv/bin/python -m pytest tests/unit tests/integration tests/acceptance -q --tb=short`
+  stopped after 1356 passes and two failures. Both passed on rerun after
+  regenerating the example and refreshing the editable install to 0.1.1.
+- Focused pytest across candidate validation, visibility, retrieval, DOCX,
+  knowledge, picker, export identity, legacy context, links, native policy,
+  demo and source/version acceptance initially passed 657 checks. The 96
+  setup errors comprised 74 missing disposable database cases and 22 stale
+  study controls. The unmarked database was correctly refused.
+- `.venv/bin/python -m pytest tests/acceptance/test_decision_sources.py tests/acceptance/test_observation_versions.py -q --tb=short`
+  passed 105 checks after separating the pins, including a new negative case.
+  study.verify with archive_pin("development") also passed.
+- Replayed the error node IDs via pytest.main against marked disposable
+  PostgreSQL 16.2. All 74 database cases passed. That process had imported
+  the old study controls before the correction and stopped at three repeated
+  acceptance setup errors, covered by the fresh 105-check run above.
+
+Next verification is a complete clean-environment suite. No release or
+deployment was performed.
