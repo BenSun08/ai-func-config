@@ -45,7 +45,7 @@ def test_versions_in_a_real_observation_are_registered(tmp_path):
     result = capture(source, "complete", "function", limit=20)
     sealed = registration()["components"]
     assert result["components"] == COMPONENTS == protocol()["components"]
-    assert COMPONENTS["package"] == "xlsx-package-v26"
+    assert COMPONENTS["package"] == "xlsx-package-v27"
     assert sealed["package"] == "xlsx-package-v25"
     assert sealed == {**COMPONENTS, "package": "xlsx-package-v25"}
     for key, value in {
