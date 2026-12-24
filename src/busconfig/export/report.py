@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import PureWindowsPath
 
 from busconfig.domain.serialization import canonical_hash
-from busconfig.export.evidence import Evidence, lines, literal, location
+from busconfig.export.evidence import Citation, Evidence, lines, literal, location
 from busconfig.export.snapshot import Snapshot
 from busconfig.knowledge.rule_contracts import effect_functions
 from busconfig.persistence.exports import READ_VERSIONS, VERSION
@@ -151,9 +151,7 @@ class Projection:
                 # The planner also asks applicability questions with this
                 # code. Only the rule question cites its knowledge row.
                 return effect_functions(rule.action), sources
-        owners = set(self.mapping[target])
-        if target in self.states:
-            owners.add(target)
+        owners = {target} if target in self.states else set(self.mapping[target])
         if not owners:
             for ref in sources:
                 owners.update(self.mapping[ref])
@@ -206,7 +204,7 @@ class Projection:
                 for r in (*self.order.requirements, *self.plan.active_derived_requirements)
                 if r.requirement_id in subjects
             ]
-            keys = self.ev.references(refs)
+            keys = self.ev.references(refs, origin=item.code)
             yield dict(
                 severity=item.severity,
                 code=item.code,
@@ -234,10 +232,11 @@ class Projection:
         for edge in self.plan.dependency_edges:
             if edge.target_function_id == fid:
                 reasons.append(f"{edge.source_function_id} → {edge.rule_revision_id}")
-                refs.extend((self.ev.edge_key(edge), *edge.evidence_ids))
+                key, evidence = self.ev.edge_references(edge)
+                refs.extend((key, *evidence))
         for req in (*self.order.requirements, *self.plan.active_derived_requirements):
             if fid in self.mapping[req.requirement_id]:
-                refs.append(req.requirement_id)
+                refs.append(Citation("REQUIREMENT", req.requirement_id))
                 if state.demand_state != "NOT_REQUIRED":
                     reasons.append(req.action)
         return lines(reasons) or lines(state.unresolved_questions), refs
@@ -336,14 +335,17 @@ class Projection:
                     i.message for i in self.issues_for[fid] if i.severity == "BLOCKING"
                 ),
                 demand_basis=demand,
-                demand_keys=self.ev.references(refs),
+                demand_keys=self.ev.references(refs, origin="DEMAND"),
                 evidence_keys=self.ev.references(
                     [
-                        cid,
-                        *(c.check_id for c in local_checks),
-                        *(c.check_id for c in validated),
-                        *rejected,
-                        *self.ev.rejected_without_choice[fid],
+                        Citation("DEFINITION", cid),
+                        *(Citation("CHECK", c.check_id) for c in local_checks),
+                        *(Citation("CHECK", c.check_id) for c in validated),
+                        *(Citation("REJECTED_BRANCH", key) for key in rejected),
+                        *(
+                            Citation("REJECTED_BRANCH", key)
+                            for key in self.ev.rejected_without_choice[fid]
+                        ),
                     ]
                 ),
                 source_locator=location(
@@ -411,9 +413,9 @@ class Projection:
                 if passed:
                     state = "VERIFIED" if len(owners) == len(passed) == len(links) else "PARTIAL"
                 refs = [
-                    *req.source_assertion_ids,
-                    *self.ev.checks.by_obligation[key],
-                    *(r for c in links for r in c.result.evidence_ids),
+                    *(Citation("ASSERTION", ref) for ref in req.source_assertion_ids),
+                    *(Citation("CHECK", ref) for ref in self.ev.checks.by_obligation[key]),
+                    *(r for c in links for r in self.ev.coverage_references(c)),
                 ]
                 yield dict(
                     entry_kind=kind,
@@ -425,7 +427,7 @@ class Projection:
                     covered_revisions=lines(sorted(passed)),
                     coverage_state=state,
                     method=lines(c.verification_method for c in links),
-                    evidence_keys=self.ev.references(refs),
+                    evidence_keys=self.ev.references(refs, origin="COVERAGE"),
                     scope=req.scope,
                     timing=req.timing,
                     extraction_status=req.extraction_status,
@@ -446,7 +448,8 @@ class Projection:
                 issue_keys=lines(self.issue_refs[clause.clause_id]),
                 scope=clause.statement_scope,
                 evidence_keys=self.ev.references(
-                    [clause.clause_id, span.block_id, *clause.assertion_ids]
+                    [Citation("CLAUSE", clause.clause_id), span.block_id, *clause.assertion_ids],
+                    origin="CLAUSE",
                 ),
                 source_locator=location(self.ev.blocks[span.block_id].locator, span.text_span),
             )
@@ -512,8 +515,14 @@ class Projection:
         yield record("Knowledge", "knowledge_snapshot_id", self.payload.knowledge_snapshot_id)
         yield record("Knowledge", "knowledge_hash", self.ev.prep.knowledge_hash)
         yield record("Knowledge", "compiler_version", self.ev.content.compiler_version)
-        yield record("Knowledge", "rule_scope", self.order.context.rule_scope)
-        yield record("Knowledge", "rule_as_of", self.order.context.rule_as_of.isoformat())
+        context = self.order.context
+        # Keep absence distinct from any legitimate scope identifier.
+        if context.rule_as_of is None:
+            yield record("Knowledge", "rule_scope", None, "未提供")
+            yield record("Knowledge", "rule_as_of", None, "未提供")
+        else:
+            yield record("Knowledge", "rule_scope", context.rule_scope)
+            yield record("Knowledge", "rule_as_of", context.rule_as_of.isoformat())
         yield record(
             "Knowledge", "rule_revisions", lines(self.ev.knowledge.rule_revision_ids) or "NONE"
         )

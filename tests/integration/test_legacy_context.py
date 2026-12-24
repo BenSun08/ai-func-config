@@ -14,6 +14,7 @@ from busconfig.persistence.records import Mutation
 from busconfig.pipeline import run_pipeline
 from busconfig.review.service import approve_decision
 from tests.http_cases import upload_items
+from tests.integration.test_export_identity import assert_missing_context, queued_tables
 from tests.integration.test_resume_clarification import offline
 from tests.integration.test_review_approval import request
 from tests.integration.test_review_evidence import manual_case
@@ -106,6 +107,10 @@ def test_association_cannot_make_unverified_inputs_approvable(
     assert not summary["can_approve"]
     assert "UNVERIFIED_ORDER_SCOPE" in {i["code"] for i in summary["report"]["issues"]}
     assert site.runner.repo.evidence(rev).order.context == context
+    if context.rule_as_of is None:
+        assert_missing_context(queued_tables(site, summary, "DRAFT"))
+        assert site.get("/decisions/" + rev)["can_approve"] is False
+        assert site.runner.repo.evidence(rev).order.context == context
     body = dict(
         reason="Attempt approval",
         expected_generation=2,
