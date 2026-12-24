@@ -439,7 +439,10 @@ def test_empty_output_cannot_attach_a_historical_table_to_the_current_scope(tmp_
 
 
 @pytest.mark.parametrize("value,kind", [("0", "b"), ("0", "n")])
-def test_false_and_zero_can_separate_ordinary_scope_words_from_a_new_band(tmp_path, value, kind):
+@pytest.mark.parametrize("note", ["HISTORICAL_REFERENCE", "PLANNED_USE: note"])
+def test_false_and_zero_can_separate_ordinary_scope_words_from_a_new_band(
+    tmp_path, value, kind, note
+):
     path = tmp_path / "ordinary.xlsx"
     with _edit(path) as (sheet, _):
         rows = sheet.find(NS + "sheetData")
@@ -448,7 +451,7 @@ def test_false_and_zero_can_separate_ordinary_scope_words_from_a_new_band(tmp_pa
         _write_cell(sheet, "D7", value, kind=kind)
         row = etree.SubElement(rows, NS + "row", r="8")
         cell = etree.SubElement(row, NS + "c", r="B8", t="inlineStr")
-        etree.SubElement(etree.SubElement(cell, NS + "is"), NS + "t").text = "HISTORICAL_REFERENCE"
+        etree.SubElement(etree.SubElement(cell, NS + "is"), NS + "t").text = note
     result = parse(path, "pins")
     assert result.completeness.complete
     actual = assertions_by_cell(result)["D7"].value
@@ -464,6 +467,9 @@ def test_false_and_zero_can_separate_ordinary_scope_words_from_a_new_band(tmp_pa
         ("HISTORICAL_REFERENCE\n", "Other"),
         ("\u3000PLANNED_USE\u3000", "Future"),
         ("historical_reference", "Earlier"),
+        ("HISTORICAL_REFERENCE: old order", "Earlier"),
+        ("PLANNED_USE（2025）", "Future"),
+        ("CURRENT_ORDER wrapped note", "Second sheet"),
         ("HISTORICAL_\nREFERENCE", "Other"),
         ("HISTORICAL\n_ REFERENCE", "Archive"),
         (" PLaN\u3000NED_\tUSE ", "Future"),
@@ -546,6 +552,12 @@ def _adjacent_trim(tmp_path, caption, *, heading="multiple", fitted=False):
         ("HISTORICAL_REFERENCE", "multiple", False),
         ("PLANNED_USE", "multiple", True),
         ("HISTORICAL_REFERENCE with a note", "multiple", False),
+        ("HISTORICAL_REFERENCE: previous order", "multiple", False),
+        ("HISTORICAL_REFERENCE（2024）", "multiple", False),
+        ("PLANNED_USE：next season", "multiple", False),
+        ("  HistORICAL_\nREFERENCE，旧订单", "single", True),
+        ("PLANNED_USE/next", "gap", False),
+        ("CURRENT_ORDER—second schedule", "none", True),
         ("PLANNED_\nUSE next season", "multiple", False),
         ("  HistORICAL_\nREFERENCE  ", "multiple", False),
         ("HISTORICAL_REFERENCE", "single", True),
@@ -585,7 +597,14 @@ def test_adjacent_scope_cannot_supply_current_signed_fitment(
 
 @pytest.mark.parametrize(
     "label",
-    ["HISTORICAL_REFERENCE_extra", "note about HISTORICAL_REFERENCE", "Signe\nd by the trim desk"],
+    [
+        "HISTORICAL_REFERENCE_extra",
+        "HISTORICAL_REFERENCE2024: a record",
+        "PLANNED_USE说明",
+        "HISTORICAL_REFER:ENCE",
+        "note about HISTORICAL_REFERENCE",
+        "Signe\nd by the trim desk",
+    ],
 )
 def test_partial_text_with_another_record_keeps_its_field(tmp_path, label):
     docs = _adjacent_trim(tmp_path, label, heading="none")
@@ -597,7 +616,9 @@ def test_partial_text_with_another_record_keeps_its_field(tmp_path, label):
     check_stored_workbook(raw, ArchiveLimits(), profile=mica_layout("trim"))
 
 
-@pytest.mark.parametrize("caption", ["HISTORICAL_REFERENCE", "PLANNED_USE next season"])
+@pytest.mark.parametrize(
+    "caption", ["HISTORICAL_REFERENCE", "PLANNED_USE next season", "Planned_\nuse：schedule"]
+)
 def test_adjacent_scope_keeps_caption_side_notes_unresolved(tmp_path, caption):
     from openpyxl import load_workbook
 
@@ -663,6 +684,51 @@ def test_later_header_keeps_intervening_bindings_out_of_current_facts(
             assert cells[cell].effective_status == "UNRESOLVED"
             assert cells[cell].formatting["statement_scope"] is None
             assert cell not in assertions_by_cell(result)
+
+
+def test_scope_note_matching_keeps_the_complete_custom_header(tmp_path):
+    from openpyxl import load_workbook
+
+    doc = scoped_trial(tmp_path)[0]
+    profile = mica_layout("trim", doc.layout_profile)
+    label = "HISTORICAL_REFERENCE: owner"
+    data = profile.model_dump(mode="json")
+    headers = data["required_headers"]["CURRENT_ORDER"]
+    headers[headers.index("Signed by")] = label
+    profile = type(profile).model_validate(data)
+    path = Path(doc.original_path)
+    book = load_workbook(path)
+    sheet = book["trim"]
+    assert sheet["D3"].value == "Signed by"
+    sheet["D3"] = sheet["D8"] = label
+    sheet["D9"] = "earlier owner"
+    book.save(path)
+    book.close()
+    parsed = parse_xlsx(_repin(doc), profile)
+    assert assertions_by_cell(parsed)["D7"].value == "trim desk"
+    assert not parsed.completeness.complete
+    assert "trim!D8:D9" in parsed.completeness.unsupported_regions
+    assert "D9" not in assertions_by_cell(parsed)
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        check_stored_workbook(path.read_bytes(), ArchiveLimits(), profile=profile)
+
+
+def test_cached_caption_with_punctuation_can_warn_but_cannot_supply_a_claim(tmp_path):
+    doc = _adjacent_trim(tmp_path, "schedule")[0]
+    path = Path(doc.original_path)
+    caption = "HISTORICAL_REFERENCE: prior schedule"
+    with _edit(path, path) as (sheet, _):
+        _write_cell(sheet, "A7", caption, expression='"schedule"', kind="str")
+    for version in (doc.parser_version, "xlsx-structure-v1"):
+        parsed = _preview(_repin(doc).model_copy(update={"parser_version": version}))
+        assert "trim!A7:D9" in parsed.completeness.unsupported_regions
+        cells = {b.locator.cells[0]: b for b in parsed.source_blocks}
+        assert cells["B9"].effective_status == "UNRESOLVED"
+        assert "B9" not in assertions_by_cell(parsed)
+        if version == doc.parser_version:
+            assert cells["A7"].formatting["cached_value"] == caption
+    with pytest.raises(ArchiveGuardError, match="INVALID_XLSX"):
+        check_stored_workbook(path.read_bytes(), ArchiveLimits(), profile=mica_layout("trim"))
 
 
 def _obscure_trailing_rows(doc, value):
@@ -743,8 +809,18 @@ def _blocked_schedule_signature(site, decision, *, preflight):
     assert site.runner.repo.current_approval("TRIAL") is None
 
 
-@pytest.mark.parametrize("obscured", [False, True])
-def test_adjacent_scope_correction_needs_a_new_current_schedule(site, release, tmp_path, obscured):
+@pytest.mark.parametrize(
+    "caption,obscured",
+    [
+        ("HISTORICAL_REFERENCE", False),
+        ("HISTORICAL_REFERENCE", True),
+        ("HISTORICAL_REFERENCE: previous order", False),
+        ("PLANNED_USE：next season", True),
+    ],
+)
+def test_adjacent_scope_correction_needs_a_new_current_schedule(
+    site, release, tmp_path, caption, obscured
+):
     from tests.http_cases import create
     from tests.integration.test_export_api import approve_request
     from tests.integration.test_visibility_upgrade import _run, _upload
@@ -752,7 +828,7 @@ def test_adjacent_scope_correction_needs_a_new_current_schedule(site, release, t
     repo = site.runner.repo
     repo.install(release)
     create(site, release.snapshot_id)
-    original = _adjacent_trim(tmp_path, "HISTORICAL_REFERENCE")
+    original = _adjacent_trim(tmp_path, caption)
     if obscured:
         original[0] = _obscure_trailing_rows(original[0], False)
     _upload(site, original, "two-tables")
@@ -787,29 +863,40 @@ def test_adjacent_scope_correction_needs_a_new_current_schedule(site, release, t
 
 
 @pytest.mark.parametrize("signed", [False, True])
+@pytest.mark.parametrize("caption", ["HISTORICAL_REFERENCE", "HISTORICAL_REFERENCE（2024）"])
 def test_adjacent_scope_recheck_distinguishes_new_and_recorded_signature(
-    site, release, tmp_path, monkeypatch, signed
+    site, release, tmp_path, monkeypatch, signed, caption
 ):
     from busconfig.ingest import xlsx_parser
     from tests.http_cases import create
     from tests.integration.test_export_api import approve_request
     from tests.integration.test_visibility_upgrade import _run, _upload
 
-    docs = _adjacent_trim(tmp_path, "HISTORICAL_REFERENCE")
+    docs = _adjacent_trim(tmp_path, caption)
     repo = site.runner.repo
     repo.install(release)
     create(site, release.snapshot_id)
     with monkeypatch.context() as old:
-        # Only simulate the former table boundary and the corresponding package pin.
-        old.setattr(xlsx_parser, "PACKAGE_VERSION", "xlsx-package-v25")
-        old.setattr(
-            xlsx_parser,
-            "_table_rows",
-            lambda sheet, rows, header, profile, caches: (
-                sorted(r for r in rows if r > header),
-                [],
-            ),
-        )
+        if caption == "HISTORICAL_REFERENCE":
+            # Simulate the former table boundary and its package pin.
+            old.setattr(xlsx_parser, "PACKAGE_VERSION", "xlsx-package-v25")
+            old.setattr(
+                xlsx_parser,
+                "_table_rows",
+                lambda sheet, rows, header, profile, caches: (
+                    sorted(r for r in rows if r > header),
+                    [],
+                ),
+            )
+        else:
+            # v26 missed the annotated caption, not the rest of the table checks.
+            original = xlsx_parser._starts_with_scope
+            old.setattr(xlsx_parser, "PACKAGE_VERSION", "xlsx-package-v26")
+            old.setattr(
+                xlsx_parser,
+                "_starts_with_scope",
+                lambda text, scopes: text != caption and original(text, scopes),
+            )
         _upload(site, docs, "import")
         prior = _run(site, release, 1)
         assert prior["can_approve"]

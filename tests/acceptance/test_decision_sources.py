@@ -18,12 +18,13 @@ def test_current_capture_and_frozen_package_versions_are_not_interchangeable(dev
     _, records = development
     pins, receipt, reference = records["M38-r1"]
     sealed = registration()["components"]
-    assert pins["components"]["package"] == "xlsx-package-v26"
+    assert pins["components"]["package"] == "xlsx-package-v27"
     assert sealed["package"] == "xlsx-package-v25"
-    with pytest.raises(ValueError, match="Uncontrolled factor"):
-        measure({**pins, "components": sealed}, receipt, "hybrid", reference)
-    with pytest.raises(ValueError, match="Uncontrolled factor"):
-        measure(pins, {**receipt, "components": sealed}, "hybrid", reference)
+    for previous in (sealed, {**sealed, "package": "xlsx-package-v26"}):
+        with pytest.raises(ValueError, match="Uncontrolled factor"):
+            measure({**pins, "components": previous}, receipt, "hybrid", reference)
+        with pytest.raises(ValueError, match="Uncontrolled factor"):
+            measure(pins, {**receipt, "components": previous}, "hybrid", reference)
 
 
 @pytest.fixture(scope="module")

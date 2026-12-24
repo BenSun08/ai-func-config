@@ -65,7 +65,7 @@ V01_COMPONENTS = {
 }
 # Pin current acquisition independently of observations. The v0.1 archive
 # retains the exact controls registered before the scope-band correction.
-COMPONENTS = {**V01_COMPONENTS, "package": "xlsx-package-v26"}
+COMPONENTS = {**V01_COMPONENTS, "package": "xlsx-package-v27"}
 BUDGET = {"max_nodes": 10000, "timeout_seconds": 30.0}
 K = {"shelf-dial": 1, "paired-beacons": 2}
 HERE = Path(__file__).resolve().parent
