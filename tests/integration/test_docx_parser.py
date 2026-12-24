@@ -282,6 +282,110 @@ def effective_parse(path):
     return parse(path, profile_name="e21.profile.json", version=PARSER_VERSION)
 
 
+@pytest.mark.parametrize(
+    "properties",
+    [
+        "<w:pPr/><w:pPr/>",
+        "<w:pPr><w:pStyle/></w:pPr>",
+        '<w:pPr><w:pStyle w:val=" "/></w:pPr>',
+        '<w:pPr><w:pStyle w:val="Normal"/><w:pStyle w:val="Normal"/></w:pPr>',
+        '<w:pPr><w:pStyle w:val="Normal">Heading3</w:pStyle></w:pPr>',
+    ],
+)
+def test_malformed_paragraph_style_is_not_an_implicit_default(tmp_path, properties):
+    def change(doc):
+        doc.paragraphs[3]._p.addnext(
+            parse_xml(f"<w:p {nsdecls('w')}>{properties}<w:r><w:t>Disputed</w:t></w:r></w:p>")
+        )
+
+    path = variant(tmp_path, change)
+    for result in (parse(path), effective_parse(path)):
+        assert not result.completeness.complete
+        block = next(b for b in result.source_blocks if b.raw_text == "Disputed")
+        assert block.effective_status == "UNRESOLVED"
+        assert any(
+            i.evidence_ids == (block.block_id,) and i.scope == result.document.document_id
+            for i in result.issues
+        )
+
+
+@pytest.mark.parametrize("kind", ["plain", "inline", "ins", "del", "table"])
+def test_competing_paragraph_styles_cannot_transfer_body_ownership(tmp_path, kind):
+    def change(doc):
+        content = "<w:r><w:t>Disputed</w:t></w:r>"
+        if kind == "inline":
+            content += '<w:del w:id="17"><w:r><w:delText>Earlier</w:delText></w:r></w:del>'
+        elif kind == "del":
+            content = "<w:r><w:delText>Disputed</w:delText></w:r>"
+        xml = (
+            '<w:p><w:pPr><w:pStyle w:val="Normal"/><w:pStyle w:val="Heading2"/></w:pPr>'
+            f"{content}</w:p>"
+        )
+        if kind in {"ins", "del"}:
+            xml = f'<w:{kind} w:id="18">{xml}</w:{kind}>'
+        location = doc.tables[0].cell(0, 0).paragraphs[0] if kind == "table" else doc.paragraphs[3]
+        location._p.addnext(parse_xml(f"<w:body {nsdecls('w')}>{xml}</w:body>")[0])
+
+    result = effective_parse(variant(tmp_path, change))
+    assert not result.completeness.complete
+    block = next(b for b in result.source_blocks if b.raw_text == "Disputed")
+    path = block.formatting.get("paragraph_path") or block.locator.xml_path
+    assert any(
+        i.resolution_target == path
+        and block.block_id in i.evidence_ids
+        and i.scope == result.document.document_id
+        for i in result.issues
+    )
+    if kind == "inline":
+        removed = next(b for b in result.source_blocks if b.raw_text == "Earlier")
+        assert removed.effective_status == "DELETED"
+        assert removed.formatting["revision_id"] == "17"
+    if kind in {"ins", "del"}:
+        assert block.formatting["revision_id"] == "18"
+        assert block.formatting["revision_kind"] == kind
+    first = result.configurations[0]
+    after = next(b for b in result.source_blocks if b.raw_text == "Hold until released.")
+    assert (after.block_id in first.body_block_ids) == (kind == "table")
+    assert (block.block_id in first.body_block_ids) == (kind == "table")
+    if kind == "table":
+        assert block.locator.table_path == (0,) and block.locator.cell == (0, 0)
+    else:
+        assert not any(u.config_revision_id == "BEACON-PULSE-R1" for u in result.configurations)
+    with pytest.raises(ValueError, match="unresolved"):
+        result.effective_configuration_body(first.configuration_heading_id)
+
+
+def test_a_repeated_style_cannot_inflate_the_physical_heading_count(tmp_path):
+    def change(doc):
+        p = next(p for p in doc.paragraphs if p.text == "Earlier pulse")
+        style = p._p.get_or_add_pPr().find(qn("w:pStyle"))
+        style.addnext(deepcopy(style))
+
+    result = effective_parse(variant(tmp_path, change))
+    counts = result.completeness.docx_structure
+    assert counts.source_configuration_headings == 3
+    assert counts.extracted_configuration_units == 2
+    assert not result.completeness.complete
+    after = next(b for b in result.source_blocks if b.raw_text == "Wait two ticks.")
+    assert all(after.block_id not in unit.body_block_ids for unit in result.configurations)
+
+
+def test_single_paragraph_properties_with_optional_style_are_supported(tmp_path):
+    def change(doc):
+        for label, style in (("A", ""), ("B", '<w:pStyle w:val="Normal"/>')):
+            doc.paragraphs[3]._p.addnext(
+                parse_xml(
+                    f"<w:p {nsdecls('w')}><w:pPr>{style}<w:keepLines/></w:pPr>"
+                    f'<w:ins w:id="17"><w:r><w:t>{label}</w:t></w:r></w:ins></w:p>'
+                )
+            )
+
+    result = effective_parse(variant(tmp_path, change))
+    assert result.completeness.complete
+    body = result.effective_configuration_body(result.configurations[0].configuration_heading_id)
+    assert [b.raw_text for b in body[1:3]] == ["B", "A"]
+
+
 def test_deleted_clause_is_not_current():
     result = effective_parse(FIXTURES / "e21.docx")
     assert result.completeness.complete

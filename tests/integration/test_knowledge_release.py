@@ -54,6 +54,50 @@ def _save_library(bundle, manifest, doc):
     save(bundle / "knowledge-inputs.json", manifest)
 
 
+@pytest.mark.parametrize("duplicate", ["pPr", "pStyle"])
+@pytest.mark.parametrize("normal_first", [True, False])
+def test_competing_paragraph_styles_block_release_in_either_order(bundle, duplicate, normal_first):
+    manifest = read(bundle / "knowledge-inputs.json")
+    doc = Document(bundle / manifest["library"]["original_path"])
+    paragraph = next(p for p in doc.paragraphs if p.text == "LEVEL-A.1")
+    properties = paragraph._p.get_or_add_pPr()
+    heading = properties.find(qn("w:pStyle"))
+    assert heading.get(qn("w:val")) == "Heading2"
+    normal = OxmlElement("w:pStyle")
+    normal.set(qn("w:val"), "Normal")
+    if duplicate == "pPr":
+        original = properties
+        extra = OxmlElement("w:pPr")
+        extra.append(normal)
+    else:
+        original, extra = heading, normal
+    if normal_first:
+        original.addprevious(extra)
+    else:
+        original.addnext(extra)
+    _save_library(bundle, manifest, doc)
+
+    inputs = snapshots.KnowledgeInputs.model_validate_json(
+        (bundle / "knowledge-inputs.json").read_bytes()
+    )
+    result = snapshots.compile_knowledge(inputs, directory=bundle)
+    library = result.draft_snapshot.contents.library
+    with pytest.raises(ValueError, match="KNOWLEDGE_PUBLICATION_BLOCKED"):
+        result.validated_snapshot()
+    assert not library.completeness.complete
+    block = next(b for b in library.source_blocks if b.raw_text == "LEVEL-A.1")
+    assert block.effective_status == "UNRESOLVED"
+    assert any(
+        issue.severity == "BLOCKING"
+        and issue.scope == inputs.library.document_id
+        and issue.evidence_ids == (block.block_id,)
+        and issue.resolution_target == block.locator.xml_path
+        and duplicate in issue.message
+        for issue in result.issues
+    )
+    assert not result.draft_snapshot.config_revisions
+
+
 def test_snapshot_hash_covers_the_complete_exported_payload(release):
     record = json.loads(canonical_json(release))
     pin = record.pop("snapshot_id")
@@ -79,6 +123,51 @@ def _repin(path, data):
     path.with_suffix(".sha256").write_text(f"{digest(path)[7:]}  snapshot.json\n")
     assert snapshots.CompiledKnowledgeSnapshot.model_validate_json(path.read_bytes())
     return data["snapshot_id"]
+
+
+def _recorded_v2_problem(path):
+    data = read(path)
+    data["contents"]["compiler_version"] = "knowledge-v2"
+    _repin(path, data)
+    return _recorded_problem(path)
+
+
+def test_unchanged_v2_knowledge_requires_native_recompilation(bundle, tmp_path, monkeypatch):
+    from busconfig.persistence import catalog
+    from busconfig.persistence.records import Conflict
+
+    # Recreate a release for which the serialized Word blocks are identical.
+    # They cannot establish whether a second paragraph style was discarded.
+    out = tmp_path / "release"
+    assert compile_command(bundle, out, publish=True) == 0
+    path = out / "snapshot.json"
+    current = read(path)
+    old = read(path)
+    old["contents"]["compiler_version"] = "knowledge-v2"
+    pin = _repin(path, old)
+    # The exact release checked into docs/examples/mica-knowledge at 7497b8f.
+    assert pin == "sha256:aee46323567681d062a860dff5686fe4f05e731adf41eb1dc7b8f90960ec764a"
+    stored = canonical_json(old)
+    monkeypatch.setattr(catalog, "read_bytes", lambda c, k: stored)
+    prior = catalog.read_recorded(None, pin)
+    assert prior.problem == "KNOWLEDGE_REVIEW_REQUIRED"
+    assert canonical_json(prior.snapshot) == stored
+    with pytest.raises(Conflict, match="KNOWLEDGE_REVIEW_REQUIRED"):
+        catalog.read_snapshot(None, pin)
+    with pytest.raises(ValueError, match="KNOWLEDGE_PUBLICATION_BLOCKED"):
+        catalog.checked(prior.snapshot)
+    with pytest.raises(ValueError, match="KNOWLEDGE_PUBLICATION_BLOCKED"):
+        snapshots.load_published_snapshot(path, expected_snapshot_id=pin)
+    assert current["contents"]["compiler_version"] == "knowledge-v3"
+    assert current["snapshot_id"] != pin
+    assert current["contents"]["library"] == old["contents"]["library"]
+
+
+def test_undeclared_compiler_cannot_inherit_current_publication_authority(release):
+    record = json.loads(canonical_json(release))
+    del record["contents"]["compiler_version"]
+    with pytest.raises(ValueError, match="compiler_version"):
+        snapshots.CompiledKnowledgeSnapshot.model_validate_json(canonical_json(record))
 
 
 def _track(paragraph, kind, text):
@@ -158,6 +247,8 @@ def test_final_field_uses_only_current_runs_in_one_paragraph(bundle, tmp_path, m
     assert runs
     for block in runs:
         assert (block.block_id in unit.source_block_ids) == (block.effective_status == "CURRENT")
+    # The later v2 policy already supported a label split across current runs.
+    assert _recorded_v2_problem(path) == "KNOWLEDGE_REVIEW_REQUIRED"
 
 
 def test_disk_replay_detects_duplicate_final_field_in_revision_runs(bundle, tmp_path):
@@ -176,7 +267,9 @@ def test_disk_replay_detects_duplicate_final_field_in_revision_runs(bundle, tmp_
     pin = _repin(path, data)
     with pytest.raises(ValueError, match="Expected one exact scoped library field"):
         snapshots.load_published_snapshot(path, expected_snapshot_id=pin)
-    assert _recorded_problem(path) == "KNOWLEDGE_REVIEW_REQUIRED"
+    with pytest.raises(ValueError, match="Expected one exact scoped library field"):
+        _recorded_problem(path)
+    assert _recorded_v2_problem(path) == "KNOWLEDGE_REVIEW_REQUIRED"
 
 
 @pytest.mark.parametrize("change", ["missing", "elsewhere"])
@@ -199,6 +292,8 @@ def test_disk_replay_checks_final_field_paragraph_against_locator(bundle, tmp_pa
         snapshots.load_published_snapshot(path, expected_snapshot_id=pin)
     with pytest.raises(ValueError, match="paragraph"):
         _recorded_problem(path)
+    with pytest.raises(ValueError, match="paragraph"):
+        _recorded_v2_problem(path)
 
 
 def _declare_wake_step(native_bundle, tmp_path, kind, role):
@@ -275,7 +370,9 @@ def test_compatible_engineering_claim_reaches_retrieval_and_rechecks_on_reload(
     pin = _repin(path, data)
     with pytest.raises(ValueError, match="awake_step"):
         snapshots.load_published_snapshot(path, expected_snapshot_id=pin)
-    assert _recorded_problem(path) == "KNOWLEDGE_REVIEW_REQUIRED"
+    with pytest.raises(ValueError, match="awake_step"):
+        _recorded_problem(path)
+    assert _recorded_v2_problem(path) == "KNOWLEDGE_REVIEW_REQUIRED"
 
 
 def test_render_then_compile_and_replay_in_fresh_directory(tmp_path):
@@ -448,6 +545,8 @@ def test_matching_hash_and_pin_still_require_consistent_projections(tmp_path, de
         snapshots.load_published_snapshot(path, expected_snapshot_id=pin)
     with pytest.raises(ValueError):
         _recorded_problem(path)
+    with pytest.raises(ValueError):
+        _recorded_v2_problem(path)
 
 
 def test_reader_and_writer_share_inclusive_snapshot_budget(bundle, tmp_path, monkeypatch):

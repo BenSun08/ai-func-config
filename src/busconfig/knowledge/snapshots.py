@@ -57,6 +57,7 @@ from busconfig.knowledge.rule_contracts import PathType, RuleSet
 from busconfig.knowledge.rules import COLUMNS as RULE_COLUMNS
 from busconfig.knowledge.rules import compile_rules, known_rule_conflicts
 
+COMPILER_VERSION = "knowledge-v3"
 MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024
 LAYOUT_FILE = "library-layout.json"
 MANIFEST_FILE = "knowledge-inputs.json"
@@ -114,7 +115,7 @@ class SnapshotContents(VersionedModel):
     rules: RuleSet | None
     compositions: tuple[CompositionTemplate, ...]
     issues: tuple[Issue, ...]
-    compiler_version: Literal["knowledge-v1", "knowledge-v2"] = "knowledge-v2"
+    compiler_version: Literal["knowledge-v1", "knowledge-v2", "knowledge-v3"]
 
 
 class CompiledKnowledgeSnapshot(KnowledgeSnapshot):
@@ -144,22 +145,27 @@ class SnapshotCompilation(KnowledgeCompilation):
 
     def validated_snapshot(self) -> CompiledKnowledgeSnapshot:
         self._verify(prior_v2=False)
+        if self.draft_snapshot.contents.compiler_version != COMPILER_VERSION:
+            raise ValueError("KNOWLEDGE_PUBLICATION_BLOCKED")
         return self.draft_snapshot
 
     def recorded_problem(self) -> str | None:
-        """Verify an installed record without granting authority to publish or use it.
+        """Verify history without allowing a failed current record to fall back.
 
-        Both builds wrote knowledge-v2. A record rejected today must pass a
-        *single* earlier interpretation across all three changed checks. The
-        immutable profile, native positions, owners, reviewed values, source
-        identifiers and derived membership are checked in both cases.
+        Neither v2 compiler retained enough information to rule out competing
+        native paragraph styles. Require one complete v2 interpretation for
+        historical use, and a new compilation from the originals for current use.
         """
-        try:
+        if self.draft_snapshot.contents.compiler_version == COMPILER_VERSION:
             self.validated_snapshot()
+            return None
+        if self.draft_snapshot.contents.compiler_version != "knowledge-v2":
+            raise ValueError("KNOWLEDGE_PUBLICATION_BLOCKED")
+        try:
+            self._verify(prior_v2=False)
         except ValueError:
             self._verify(prior_v2=True)
-            return "KNOWLEDGE_REVIEW_REQUIRED"
-        return None
+        return "KNOWLEDGE_REVIEW_REQUIRED"
 
     def _verify(self, *, prior_v2: bool) -> None:
         if any(issue.severity == "BLOCKING" for issue in self.issues):
@@ -168,8 +174,7 @@ class SnapshotCompilation(KnowledgeCompilation):
         contents = snapshot.contents
         library, attributes, rules = contents.library, contents.attributes, contents.rules
         if (
-            contents.compiler_version != "knowledge-v2"
-            or contents.profile is None
+            contents.profile is None
             or library is None
             or not library.completeness.complete
             or library.effective_content_policy != "WORD_FINAL"
@@ -223,13 +228,14 @@ class SnapshotCompilation(KnowledgeCompilation):
 
 
 def installed_knowledge_checks():
-    """Identify the active v2 interpretation for short-lived display results.
+    """Identify the active knowledge interpretation for short-lived display results.
 
     Two readers can share the same stored schema and disagree on lifecycle,
     Word evidence or engineering claims. Keep the checks alongside _verify.
     These process-local identities are never written to a snapshot or a job.
     """
     return (
+        COMPILER_VERSION,
         SnapshotCompilation.recorded_problem,
         SnapshotCompilation.validated_snapshot,
         SnapshotCompilation._verify,
@@ -458,6 +464,7 @@ def compile_knowledge(
         failed("SOURCE_ID_COLLISION", exc.source_id, exc)
 
     contents = SnapshotContents(
+        compiler_version=COMPILER_VERSION,
         inputs=inputs,
         profile=profile,
         library=library,

@@ -1,10 +1,11 @@
-"""Synthetic v2 publication accepted by the immediately preceding release."""
+"""Synthetic knowledge from an earlier v2 publication policy."""
 
 from contextlib import contextmanager
 from shutil import copytree
 
 from busconfig.domain.contracts import CatalogConfiguration
 from busconfig.domain.serialization import canonical_json
+from busconfig.knowledge import snapshots
 from busconfig.knowledge.snapshots import KnowledgeInputs, compile_knowledge
 from tests.integration.test_knowledge_release import _ink_lifecycles, digest, read
 
@@ -22,6 +23,7 @@ def former_catalog(monkeypatch, review_bundle, tmp_path):
     inputs["layout_profile_hash"] = digest(layout)
     origin.write_bytes(canonical_json(inputs))
     with monkeypatch.context() as patch:
+        patch.setattr(snapshots, "COMPILER_VERSION", "knowledge-v2")
         patch.setattr(
             CatalogConfiguration,
             "declares_active",

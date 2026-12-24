@@ -123,6 +123,25 @@ def _run_problem(run, deleted=False, effective=False):
     return local_format
 
 
+def _paragraph_style(node) -> tuple[str | None, str | None]:
+    """Read an optional style without giving one competing declaration priority."""
+    properties = node.findall(qn("w:pPr"))
+    if len(properties) > 1:
+        return None, "Multiple w:pPr elements require paragraph boundary review."
+    if not properties:
+        return None, None
+    styles = properties[0].findall(qn("w:pStyle"))
+    if len(styles) > 1:
+        return None, "Multiple w:pStyle elements require paragraph boundary review."
+    if not styles:
+        return None, None
+    style = styles[0]
+    value = style.get(qn("w:val"))
+    if not value or not value.strip() or len(style) or (style.text or "").strip():
+        return None, "Malformed w:pStyle requires paragraph boundary review."
+    return value, None
+
+
 def _paragraph_problem(node, deleted=False, effective=False):
     local_format = None
     for child in node:
@@ -326,10 +345,46 @@ class _Reader:
                 self.unit = _Unit(entry, function.function_id, parent, block)
                 self.units.append(self.unit)
 
-    def paragraph(self, node, path, tables, cell):
+    def paragraph(self, node, path, tables, cell, *, revision=None):
+        style_id, style_problem = _paragraph_style(node)
+        inline = (
+            self.effective_version
+            and revision is None
+            and any(_tag(n) in {"ins", "del"} for n in node)
+        )
+        if style_problem:
+            # A competing or malformed style can hide a function boundary.
+            # Cell paragraphs never open or close a section. Keep the original
+            # revision evidence even when its paragraph cannot be classified.
+            if not tables:
+                self.boundary(1)
+            first = len(self.blocks)
+            if inline:
+                self.inline_paragraph(node, path, tables, cell)
+            else:
+                self.block("paragraph", _raw_text(node), path, tables, cell, revision=revision)
+            self.issue(style_problem, self.blocks[first], target=path)
+            return
+
+        if revision is not None:
+            outline = self.uncertain_outline(node, style_id, None)
+            if style_id not in {None, "Normal"} or outline:
+                if outline and not tables:
+                    self.boundary(1)
+                self.unsupported_block(node, path, tables, cell, body=not tables, revision=revision)
+                return
+            self.block(
+                "paragraph",
+                _raw_text(node),
+                path,
+                tables,
+                cell,
+                revision=revision,
+                problem=_paragraph_problem(node, deleted=_tag(revision) == "del", effective=True),
+            )
+            return
+
         text = _raw_text(node)
-        style = node.find(f"{qn('w:pPr')}/{qn('w:pStyle')}")
-        style_id = style.get(qn("w:val")) if style is not None else None
         level = _HEADINGS.get(style_id)
         problem = _paragraph_problem(node, effective=self.effective_version)
         if not tables and self.uncertain_outline(node, style_id, level):
@@ -344,22 +399,8 @@ class _Reader:
             problem = f"paragraph style {style_id}"
             if not tables:
                 self.boundary(1)
-        elif self.effective_version and any(_tag(n) in {"ins", "del"} for n in node):
-            for child, tag, here, _ in _children(node, path):
-                if tag == "pPr" and _ordinary_properties(child):
-                    continue
-                if tag in {"ins", "del"}:
-                    self.revision(child, here, tables, cell, paragraph_path=path)
-                else:
-                    self.block(
-                        "run" if tag == "r" else "unsupported",
-                        _raw_text(child),
-                        here,
-                        tables,
-                        cell,
-                        paragraph_path=path,
-                        problem=_run_problem(child, effective=True) if tag == "r" else tag,
-                    )
+        elif inline:
+            self.inline_paragraph(node, path, tables, cell)
             return
         block = self.block("paragraph", text, path, tables, cell)
         if self.effective_version and problem in _AMBIGUOUS_FORMAT:
@@ -367,9 +408,25 @@ class _Reader:
         elif problem:
             self.issue(f"Unsupported paragraph content ({problem}).", block)
 
+    def inline_paragraph(self, node, path, tables, cell):
+        for child, tag, here, _ in _children(node, path):
+            if tag == "pPr" and _ordinary_properties(child):
+                continue
+            if tag in {"ins", "del"}:
+                self.revision(child, here, tables, cell, paragraph_path=path)
+            else:
+                self.block(
+                    "run" if tag == "r" else "unsupported",
+                    _raw_text(child),
+                    here,
+                    tables,
+                    cell,
+                    paragraph_path=path,
+                    problem=_run_problem(child, effective=True) if tag == "r" else tag,
+                )
+
     def revision(self, wrapper, path, tables, cell, *, paragraph_path=None):
         """Keep revision boundaries and evidence even when a wrapper cannot be resolved."""
-        deleted = _tag(wrapper) == "del"
         inline = paragraph_path is not None
         expected = "r" if inline else "p"
         if not len(wrapper) or any(_tag(child) != expected for child in wrapper):
@@ -378,28 +435,17 @@ class _Reader:
             )
             return
         for child, _, here, _ in _children(wrapper, path):
-            if inline:
-                problem = _run_problem(child, deleted, effective=True)
-            else:
-                style = child.find(qn("w:pPr") + "/" + qn("w:pStyle"))
-                style_id = style.get(qn("w:val")) if style is not None else None
-                outline = self.uncertain_outline(child, style_id, None)
-                if style_id not in {None, "Normal"} or outline:
-                    if outline and not tables:
-                        self.boundary(1)
-                    self.unsupported_block(
-                        child, here, tables, cell, body=not tables, revision=wrapper
-                    )
-                    continue
-                problem = _paragraph_problem(child, deleted, effective=True)
+            if not inline:
+                self.paragraph(child, here, tables, cell, revision=wrapper)
+                continue
             self.block(
-                "run" if inline else "paragraph",
+                "run",
                 _raw_text(child),
                 here,
                 tables,
                 cell,
                 revision=wrapper,
-                problem=problem,
+                problem=_run_problem(child, deleted=_tag(wrapper) == "del", effective=True),
                 paragraph_path=paragraph_path,
             )
 
@@ -509,15 +555,18 @@ class _Reader:
     def count_structure(self, body):
         # Count physical headings independently of catalog lookup and unit construction.
         # Table cells and inline objects are not section boundaries, even if styled.
-        styles = Counter(
-            body.xpath(
-                ".//w:p[not(ancestor::w:tbl or ancestor::w:p or ancestor::w:txbxContent)]"
-                "/w:pPr/w:pStyle/@w:val"
+        def physical_headings(level):
+            # Even an invalid paragraph with two equal styles is one physical heading.
+            return len(
+                body.xpath(
+                    ".//w:p[not(ancestor::w:tbl or ancestor::w:p or ancestor::w:txbxContent)]"
+                    f"[w:pPr/w:pStyle/@w:val='Heading{level}']"
+                )
             )
-        )
+
         counts = DocxStructureCounts(
-            source_function_headings=styles[f"Heading{self.profile.function_level}"],
-            source_configuration_headings=styles[f"Heading{self.profile.configuration_level}"],
+            source_function_headings=physical_headings(self.profile.function_level),
+            source_configuration_headings=physical_headings(self.profile.configuration_level),
             extracted_configuration_units=len(self.units),
         )
         if counts.source_configuration_headings != counts.extracted_configuration_units:

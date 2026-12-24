@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from busconfig.domain.serialization import canonical_json
+from busconfig.knowledge import snapshots
 from busconfig.knowledge.snapshots import SnapshotCompilation
 from tests.http_cases import Session, create, knowledge_files, with_server
 from tests.knowledge_cases import former_catalog, replacement_catalog
@@ -74,6 +75,23 @@ def test_picker_rechecks_a_warm_page_under_the_active_policy(
     assert response.status_code == 200 and f'value="{pin}"' not in response.text
 
 
+def test_picker_rechecks_when_only_the_compiler_version_changes(
+    site, release, native_bundle, monkeypatch
+):
+    repo = site.runner.repo
+    with monkeypatch.context() as patch:
+        patch.setattr(snapshots, "COMPILER_VERSION", "knowledge-v2")
+        previous = snapshots.compile_knowledge(
+            release.contents.inputs, directory=native_bundle / "knowledge"
+        ).validated_snapshot()
+        assert previous.contents.library == release.contents.library
+        pin = repo.install(previous)
+        assert choices(site) == {pin: None}
+    assert choices(site) == {pin: "KNOWLEDGE_REVIEW_REQUIRED"}
+    assert repo.install(release) != pin
+    assert choices(site) == {pin: "KNOWLEDGE_REVIEW_REQUIRED", release.snapshot_id: None}
+
+
 def test_picker_rechecks_when_only_the_compilation_verifier_changes(site, release, monkeypatch):
     repo = site.runner.repo
     pin = repo.install(release)
@@ -87,15 +105,17 @@ def test_picker_rechecks_when_only_the_compilation_verifier_changes(site, releas
 
     with monkeypatch.context() as patch:
         patch.setattr(SnapshotCompilation, "_verify", require_recheck)
-        with repo.history() as history:
-            assert history.recorded_knowledge(pin).problem == "KNOWLEDGE_REVIEW_REQUIRED"
-        assert choices(site) == {pin: "KNOWLEDGE_REVIEW_REQUIRED"}
+        # A rejected current record cannot be admitted under a legacy interpretation.
+        with (
+            repo.history() as history,
+            pytest.raises(ValueError, match="KNOWLEDGE_PUBLICATION_BLOCKED"),
+        ):
+            history.recorded_knowledge(pin)
+        assert site.get("/knowledge/releases", 409)["code"] == "KNOWLEDGE_CONTENT_CONFLICT"
     assert choices(site) == {pin: None}
 
 
 def test_picker_does_not_return_a_page_checked_under_two_rules(site, release, monkeypatch):
-    from busconfig.knowledge import snapshots
-
     pin = site.runner.repo.install(release)
     verify = snapshots.validate_attribute_sources
 
