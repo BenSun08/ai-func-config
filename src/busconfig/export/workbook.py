@@ -127,6 +127,10 @@ def verify_workbook(
             view = Projection(snapshot, version=version)
             projection = view.build()
         except Conflict as exc:
+            # A partial summary can materialize fewer rows in v4. Attempt
+            # reconstruction before concluding the old writer saw a duplicate.
+            if compared and str(exc) == "DUPLICATE_EVIDENCE":
+                break
             # A partial supplementary report could name a projected fact
             # without its supporting group before v5. Still require an
             # exact reconstruction at an earlier version for a saved file.
@@ -140,10 +144,9 @@ def verify_workbook(
             if compared:
                 break
             raise
-        # v1–3 used one key per spelling. No such writer could have
-        # issued this revision if v4 needed both roles for an ID.
+        # v1–3 had a single namespace for every role.
         last = version == READ_VERSIONS[-1] or (
-            version == "workbook-v4" and bool(view.ev.rules.keys() & view.ev.keys.keys())
+            version == "workbook-v4" and len(view.ev.keys) != len(view.ev.kinds)
         )
         try:
             matrices = physical(projection)

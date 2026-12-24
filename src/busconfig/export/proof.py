@@ -1,6 +1,7 @@
 """Bind displayed validation to immutable local and connected evidence."""
 
 from collections import defaultdict
+from typing import NamedTuple
 
 from busconfig.domain.contracts import CandidateCheck
 from busconfig.domain.reviews import manual_report_mismatch
@@ -94,6 +95,58 @@ def _connected(data, prepared):
             yield joint_trace_check(result, selections[owner], requirement)
 
 
+class TemplateSource(NamedTuple):
+    revision: str
+    assertions: tuple[str, ...]
+
+
+def _template_sources(data, checks, connected):
+    """Bind a template citation to the specific obligation that supplied the check."""
+    proof = data.evidence
+    owners = {c.config_revision_id: c.function_id for c in data.knowledge.config_revisions}
+    allocations = {
+        (a.function_id, a.requirement_id): TemplateSource(
+            a.template_revision_id, a.source_assertion_ids
+        )
+        for a in proof.preparation.allocations
+        if a.template_revision_id
+    }
+    fields = {
+        (t.template_revision_id, o.function_id, key)
+        for t in data.knowledge.contents.compositions
+        for o in t.obligations
+        for key in o.required_fields
+    }
+    requirements = {r.requirement_id: r for r in proof.order.requirements}
+    sources = {}
+    for check in checks.values():
+        owner = owners[check.config_revision_id]
+        for rid in check.requirement_ids:
+            allocation = allocations.get((owner, rid))
+            if not allocation or allocation.revision not in check.evidence_ids:
+                continue
+            template, assertions = allocation
+            if check.check_id in connected:
+                # Ports cite the request. The joint trace also cites the interface.
+                if check.method == "EXACT_FIELD":
+                    assertions = requirements[rid].source_assertion_ids
+            elif check.method == "APPROVED_RULE":
+                version = check.comparator.removesuffix("/participant")
+                if check.check_id != participant_check_id(
+                    version, template, check.config_revision_id, rid
+                ):
+                    continue
+            elif not (
+                check.method == "EXACT_FIELD"
+                and check.operands
+                and (template, owner, check.operands.target) in fields
+            ):
+                continue
+            if set(assertions) <= set(check.evidence_ids):
+                sources[check.check_id] = TemplateSource(template, assertions)
+    return allocations, sources
+
+
 class CheckIndex:
     def __init__(self, snapshot, assessed):
         data = snapshot.artifacts
@@ -105,7 +158,9 @@ class CheckIndex:
             raise Conflict("CHECK_MISMATCH")
         prepared = _index(c for result in assessed.values() for c in result.checks)
         report = _index(data.report.checks)
-        expected = _index((*prepared.values(), *_connected(data, prepared)))
+        connected = _index(_connected(data, prepared))
+        expected = _index((*prepared.values(), *connected.values()))
+        self.allocations, self.templates = _template_sources(data, expected, connected)
         selected = set(data.decision.payload.selections.values())
         self.validated = defaultdict(list)
         self.by_obligation = defaultdict(list)
@@ -114,11 +169,17 @@ class CheckIndex:
         for key, check in report.items():
             cid = check.config_revision_id
             original = expected.get(key)
+            template = self.templates.get(key)
             if (
                 cid not in selected
                 or original is None
                 or canonical_json(check) != canonical_json(original)
-                or any(ref in expected for ref in check.evidence_ids)
+                # A check cannot be its own source or cite another check.
+                # A verified template can independently have the same name.
+                or any(
+                    ref in expected and (ref == key or template is None or template.revision != ref)
+                    for ref in check.evidence_ids
+                )
             ):
                 raise Conflict("CHECK_MISMATCH")
             self.rows[key] = check

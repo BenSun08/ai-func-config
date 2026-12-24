@@ -1,6 +1,7 @@
 """Offline evidence index. Only records from this revision may satisfy a citation."""
 
 from collections import defaultdict
+from typing import NamedTuple
 
 from busconfig.domain.order_sources import order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
@@ -46,6 +47,53 @@ def operands(value):
     )
 
 
+class Citation(NamedTuple):
+    """A workbook record, scoped by its role without changing its saved identifier."""
+
+    kind: str
+    identity: str
+
+
+# Most evidence sets store just the original IDs. When several rows share an
+# ID, restrict them to the roles the referring record can actually cite.
+_DEMAND = {"ASSERTION", "CLAUSE", "SOURCE", "MAPPING_POLICY", "HUMAN", "LINK", "FACT"}
+_COMPARISON = {"ASSERTION", "FACT", "SOURCE", "LIBRARY_SOURCE", "HUMAN"}
+_CITATIONS = {
+    "DEMAND": _DEMAND,
+    "LINK": {"SOURCE", "MAPPING_POLICY"},
+    "CHECK": _COMPARISON,
+    "EXCLUSION": {"ASSERTION", "LIBRARY_SOURCE"},
+    "COVERAGE": _COMPARISON,
+    "OBLIGATION": {"ASSERTION"},
+    "DEPENDENCY": {"ASSERTION", "RULE_FACT", "RULE_SOURCE"},
+    "DEFINITION": {"LIBRARY_SOURCE"},
+    "ATTRIBUTE": {"LIBRARY_SOURCE"},
+    "REJECTED_BRANCH": {"DEFINITION"},
+    "ASSERTION": {"SOURCE"},
+    "FACT": {"ASSERTION"},
+    "REQUIREMENT": {"ASSERTION"},
+    "CLAUSE": {"SOURCE", "ASSERTION"},
+    "RULE": {"RULE_SOURCE"},
+    "RULE_FACT": {"FACT"},
+    "REVIEW": {"HUMAN"},
+    "MISSING_REQUIRED_SELECTION": {"FUNCTION"},
+    "DEMAND_UNDETERMINED": {"FUNCTION"},
+    "MISSING_ASSESSMENT_CONTEXT": {"FUNCTION"},
+    "INCOMPLETE_PREPARATION": {"FUNCTION"},
+    "UNSTABLE_DEPENDENCY": {"FUNCTION"},
+    "SELECTION_CLEARED": {"DEFINITION"},
+    "AMBIGUOUS_CHOICE": {"DEFINITION"},
+    "PREFERENCE_MISMATCH": {"DEFINITION"},
+    "UNJUSTIFIED_SELECTION": {"DEFINITION"},
+    "EXCLUDED_FUNCTION_SELECTED": {"DEFINITION"},
+    "UNVERIFIED_ORDER_SCOPE": {"DOCUMENT"},
+    "SOURCE_REPLAY_MISMATCH": {"DOCUMENT"},
+    "ALLOCATION_FIELD_CONFLICT": _COMPARISON | {"CHECK", "CLAUSE", "REQUIREMENT", "COMPOSITION"},
+    "COMPOSITION_FAILED": _COMPARISON | {"MAPPING_POLICY", "COMPOSITION"},
+    "SOURCE_CONFLICT": _DEMAND,
+}
+
+
 class Evidence:
     """Assign short keys for the workbook only. Keep every original ID in the index."""
 
@@ -63,6 +111,7 @@ class Evidence:
         self.rules = self.citations.rules
         self.rows = []
         self.keys = {}
+        self.kinds = defaultdict(set)
         self.functions = {i.instance_id: i.function_id for i in self.order.instances}
         self.owners = {c.config_revision_id: c.function_id for c in self.knowledge.config_revisions}
         self.definitions = {c.config_revision_id: c for c in self.content.library.configurations}
@@ -81,45 +130,89 @@ class Evidence:
         self._review()
         # Resolve references after all source and comparison rows exist.
         for row in self.rows:
-            row["evidence_keys"] = self.references(row.pop("refs"))
-        self.references(self.data.decision.payload.evidence_ids)
-        self.references(self.data.report.evidence_ids)
+            row["evidence_keys"] = self.references(row.pop("refs"), origin=row["entry_kind"])
+        # These two summaries only assert membership. They are not individual
+        # links and do not select a role for a shared identifier.
+        for record in (self.data.decision.payload, self.data.report):
+            if set(record.evidence_ids) - self.kinds.keys():
+                raise Conflict("UNKNOWN_EVIDENCE")
 
     def add(self, kind, identity=None, refs=(), **fields):
-        index = RuleKey(identity) if self.typed_rules and kind == "RULE" else identity
+        key = None
         if identity is not None:
-            if index in self.keys:
+            index = Citation(kind, identity)
+            roles = self.kinds[identity]
+            if (
+                kind in roles
+                or (roles and not self.typed_rules)
+                or (self.version == "workbook-v4" and kind != "RULE" and roles - {"RULE"})
+            ):
                 raise Conflict("DUPLICATE_EVIDENCE")
-            self.keys[index] = f"E-{len(self.keys) + 1:03d}"
+            roles.add(kind)
+            key = self.keys[index] = f"E-{len(self.keys) + 1:03d}"
         self.rows.append(
-            dict(
-                entry_kind=kind,
-                record_id=identity,
-                evidence_key=self.keys.get(index),
-                refs=refs,
-                **fields,
-            )
+            dict(entry_kind=kind, record_id=identity, evidence_key=key, refs=refs, **fields)
         )
 
-    def edge_key(self, edge):
-        if self.typed_rules and edge.origin == "RULE":
-            return RuleKey(edge.rule_revision_id)
-        return edge.rule_revision_id
+    def edge_references(self, edge):
+        key = Citation(edge.origin, edge.rule_revision_id)
+        if edge.origin == "COMPOSITION":
+            refs = [Citation("COMPOSITION", ref) for ref in edge.evidence_ids]
+        else:
+            refs = list(edge.evidence_ids)
+        return key, refs
+
+    @staticmethod
+    def _comparison_references(ids, template):
+        """One saved spelling can cite both a template and its actual order assertion."""
+        if not template:
+            return ids
+        key, assertions = template
+        refs = []
+        for ref in ids:
+            if ref != key:
+                refs.append(ref)
+                continue
+            refs.append(Citation("COMPOSITION", key))
+            if key in assertions:
+                refs.append(Citation("ASSERTION", key))
+        return refs
+
+    def coverage_references(self, claim):
+        ids = claim.result.evidence_ids
+        if claim.verification_method != "CONNECTED_TRACE":
+            return ids
+        owner = self.owners[claim.config_revision_id]
+        allocation = self.checks.allocations.get((owner, claim.requirement_id))
+        if not allocation:
+            raise Conflict("CHECK_MISMATCH")
+        return self._comparison_references(ids, allocation)
 
     def issue_references(self, issue):
         if not self.typed_rules:
             return issue.evidence_ids
         return self.citations.resolve(issue, legacy=self.version == "workbook-v4")
 
-    def references(self, ids):
+    def _citation(self, ref, origin):
+        if isinstance(ref, Citation):
+            return ref
+        if isinstance(ref, RuleKey):
+            return Citation("RULE", ref.revision)
+        roles = self.kinds.get(ref)
+        if not roles:
+            raise Conflict("UNKNOWN_EVIDENCE")
+        # Authoring documents supply manifest provenance. A matching spelling
+        # cannot turn a demand, comparison or issue into a document citation.
+        choices = roles - {"RULE", "KNOWLEDGE"} or roles - {"RULE"} or roles
+        if len(choices) > 1:
+            choices = choices.intersection(_CITATIONS.get(origin, ()))
+        if len(choices) != 1:
+            raise Conflict("UNKNOWN_EVIDENCE")
+        return Citation(next(iter(choices)), ref)
+
+    def references(self, ids, *, origin=None):
         try:
-            # Payload-wide integrity checks have the original untyped IDs.
-            # An explicit rule key can never resolve to a different kind.
-            keys = []
-            for ref in dict.fromkeys(ids):
-                if isinstance(ref, str) and ref not in self.keys and ref in self.rules:
-                    ref = RuleKey(ref)
-                keys.append(self.keys[ref])
+            keys = list(dict.fromkeys(self.keys[self._citation(ref, origin)] for ref in ids))
         except KeyError:
             raise Conflict("UNKNOWN_EVIDENCE") from None
         return lines(" ".join(keys[i : i + 4]) for i in range(0, len(keys), 4))
@@ -127,6 +220,10 @@ class Evidence:
     def locators(self, ids):
         blocks = {}
         for key in ids:
+            if isinstance(key, Citation):
+                if key.kind != "ASSERTION":
+                    continue
+                key = key.identity
             if key in self.assertions:
                 for block in self.assertions[key].source_block_ids:
                     blocks[block] = self.blocks[block]
@@ -179,10 +276,13 @@ class Evidence:
         for item in sorted(
             self.checks.rows.values(), key=lambda c: (c.config_revision_id, c.check_id)
         ):
+            refs = self._comparison_references(
+                item.evidence_ids, self.checks.templates.get(item.check_id)
+            )
             self.add(
                 "CHECK",
                 item.check_id,
-                item.evidence_ids,
+                refs,
                 config_revision_id=item.config_revision_id,
                 function_id=self.owners[item.config_revision_id],
                 scope="VALIDATION" if item.check_id in self.checks.report_ids else "CANDIDATE",
@@ -193,7 +293,7 @@ class Evidence:
                 applicable=item.applicable,
                 subject_id=item.instance_id,
                 requirement_id=lines(item.requirement_ids),
-                source_locator=self.locators(item.evidence_ids),
+                source_locator=self.locators(refs),
                 reason=item.reason,
                 verification_scope=item.verification_scope,
                 detail=literal(item.counterexample) if item.counterexample is not None else None,
@@ -220,9 +320,10 @@ class Evidence:
                 reason=lines(branch.reasons),
             )
         for edge in self.plan.dependency_edges:
+            key, refs = self.edge_references(edge)
             self.add(
                 "DEPENDENCY",
-                refs=(*edge.evidence_ids, self.edge_key(edge)),
+                refs=(*refs, key),
                 function_id=edge.source_function_id,
                 target=edge.target_function_id,
                 method=edge.origin,
@@ -231,7 +332,10 @@ class Evidence:
         for item in self.prep.allocations:
             self.add(
                 "OBLIGATION",
-                refs=(*item.source_assertion_ids, item.template_revision_id)
+                refs=(
+                    *item.source_assertion_ids,
+                    Citation("COMPOSITION", item.template_revision_id),
+                )
                 if item.template_revision_id
                 else item.source_assertion_ids,
                 function_id=item.function_id,
@@ -244,7 +348,7 @@ class Evidence:
             result = claim.result
             self.add(
                 "COVERAGE",
-                refs=result.evidence_ids,
+                refs=self.coverage_references(claim),
                 config_revision_id=claim.config_revision_id,
                 function_id=self.owners[claim.config_revision_id],
                 requirement_id=claim.requirement_id,
