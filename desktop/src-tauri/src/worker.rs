@@ -48,6 +48,7 @@ pub fn allowed(body: &Value) -> bool {
                 | "review.confirm"
                 | "export.pair"
                 | "export.recover"
+                | "compare.template"
                 | "compare"
         )
     )

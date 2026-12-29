@@ -381,3 +381,32 @@ macros and active content are outside the profile.
 
 Exercise the complete publication path with
 `uv run --frozen pytest -q tests/desktop/test_exports.py`.
+
+## Independent comparison
+
+This optional operation runs only on an already confirmed order. Use the
+project slot and current revision with a `destination` grant. Neither operation
+changes the project or requires a service.
+
+1. `compare.template` creates `人工对照空表.xlsx` with an empty G column
+   and no computed results. Keep this original and edit a separate copy.
+   The first row binds the order, its source snapshot, library version
+   and actual release digest. Keep the original metadata, headers and
+   all rows. Complete rows may be reordered.
+2. In G enter `是` for one exact revision of each required function.
+   Use `否` on every row of a function to explicitly label it unneeded.
+   A blank or partial group without a positive mark is unlabeled.
+   H is reserved for optional literal notes. Notes are never forwarded.
+3. `compare` takes a separate `reference` file grant in addition to the
+   destination. It verifies R0 and the confirmed Rn before opening H,
+   then writes `独立差异.xlsx` to a separate content-addressed folder.
+   R0 and Rn each have their own sheet. Compare exact versions, missed
+   choices and extras. Ambiguous, duplicate, missing and incompatible
+   groups have a reason and row location. A mismatched order or release,
+   unsafe workbook or unknown function rejects only the comparison.
+   Never place a comparison inside a released workbook pair.
+
+The project, command journal, model inputs and both delivery workbooks
+remain independent of H. Comparison is a local diagnostic. It does not
+qualify a blind cohort. Verify with
+`uv run --frozen pytest -q tests/desktop/test_comparison.py`.

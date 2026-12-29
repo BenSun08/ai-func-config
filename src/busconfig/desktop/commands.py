@@ -245,6 +245,13 @@ class ExportExperience(Mutation):
     draft: Digest
 
 
+class BlankReference(DomainModel):
+    op: Literal["compare.template"]
+    project: Id
+    revision: Id
+    destination: Id
+
+
 class Compare(DomainModel):
     op: Literal["compare"]
     project: Id
@@ -281,6 +288,7 @@ Operation = Annotated[
     | Export
     | RecoverExport
     | ExportExperience
+    | BlankReference
     | Compare,
     Field(discriminator="op"),
 ]
