@@ -58,6 +58,7 @@ class Query(DomainModel):
         "library",
         "experience",
         "requirements",
+        "inputs",
         "choices",
         "issues",
         "evidence",

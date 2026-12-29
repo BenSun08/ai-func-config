@@ -176,3 +176,53 @@ window rounds. Microsoft Windows Server 2025 Datacenter x64 10.0.26100,
 WebView2 158.0.4370.61, debug host 0.1.0 SHA-256
 `02E62B855884C5B6F481BEB4BD09194CAC54D921DED1E31E44850579B5938833`.
 This records server behavior only. Both client targets are outstanding.
+
+## Library and order profiles
+
+The first desktop reader accepts the explicit single-sheet XLSX profiles in
+the [synthetic exercise](../../synthetic/renderers/desktop.py). It does not
+guess the meaning of unfamiliar columns. Keep the four order files separate.
+The native archive budget is 16 MiB compressed and 64 MiB expanded, 2,048
+members and 250,000 cells. Use literal text for metadata and authoring.
+The [profile reader](../../src/busconfig/desktop/workbooks.py) checks native
+coordinates, visibility and headers before accepting authoring rows.
+
+1. Pick `library`, call `library.import`, inspect `read` of `library`, then
+   `library.publish` with the returned draft digest. Sheet 功能配置 starts with
+   功能库, the business version and `library-v1`. Row 2 names 系统、功能编号、
+   功能名称、配置版本、配置说明、适用条件、选用. Leave 选用 blank. Use one system
+   and name per function, a distinct opaque version key per row and all nine
+   systems. The business version prefix before the first dot scopes experience.
+2. Write one supported literal comparison per line, such as
+   `设置 lamp = pulse`, `设置 count = 0` or `设置 enabled = FALSE`.
+   Integers, Boolean values and identifiers keep their types. `UNKNOWN`
+   or a missing field retains missing proof. `NOT_APPLICABLE` is distinct.
+   The full family determines the fields to check. Unsupported expressions,
+   mixed field types, unsafe formatting or duplicate owners block publication.
+   Native B–F cell locations, raw bytes and ordinal stay attached to every
+   candidate. No service attribute workbook is required.
+3. Pick each role below and call `order.bind` with the four purpose-bound
+   handles. In each sheet A1 through D1 hold the same order name, revision,
+   the role's profile and the same ISO effective date. A2 through C2 use
+   `CURRENT_ORDER`, D2 uses `HISTORICAL_REFERENCE`. Row 3 is
+   `Item`, `Component ID`, 要求, 历史记录. Use a function ID such as `F-SKY`,
+   a device ID and one clause per line, for example `功能 F-SKY 必需` followed
+   by `设置 sky = cloud`. History cannot supply current proof.
+
+| Handle | Sheet | C1 |
+| --- | --- | --- |
+| vehicle | 车型配置 | vehicle-v1 |
+| pins | 引脚定义 | pins-v1 |
+| switches | 开关布局 | switches-v1 |
+| logic | 逻辑表 | logic-v1 |
+
+[Extraction](../../src/busconfig/desktop/intake.py) saves an independent
+ledger before linking exact function IDs. `read` of `inputs` returns document
+pins. Use targets `issues`, `links`, `root_demands` and `residual_demands`
+to distinguish source problems, resolved links and unmatched demand.
+Read `requirements` with target `clauses` for text spans, then `evidence`
+with a block ID for the native cell. Hidden, struck, formula-dependent
+or blank required cells stay visible as blockers. Publishing a different
+library resets experience and the current order. Rebinding advances the
+generation and clears current run, working and confirmation pointers.
+Earlier files, generations and revisions remain available for replay.

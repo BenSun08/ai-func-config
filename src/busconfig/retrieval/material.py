@@ -3,10 +3,16 @@
 from busconfig.domain.contracts import CandidateSource, ConfigRevision, KnowledgeSnapshot
 from busconfig.knowledge.engineering import parent_material
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
+from busconfig.knowledge.tabular import TabularSnapshot
 
 
 class LibrarySources:
     def __init__(self, knowledge: KnowledgeSnapshot):
+        self.rows = (
+            {r.config_revision_id: r for r in knowledge.sources}
+            if isinstance(knowledge, TabularSnapshot)
+            else {}
+        )
         compiled = isinstance(knowledge, CompiledKnowledgeSnapshot)
         library = knowledge.contents.library if compiled else None
         self.document = library.document if library else None
@@ -15,6 +21,8 @@ class LibrarySources:
         self.preambles = parent_material(library) if library else {}
 
     def source(self, revision: ConfigRevision) -> CandidateSource | None:
+        if self.rows:
+            return self.rows[revision.config_revision_id]
         unit = self.units.get(revision.config_revision_id)
         if unit is None or self.document is None:
             return None

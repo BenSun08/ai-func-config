@@ -16,7 +16,7 @@ from busconfig.domain.order_demands import pending_negatives
 from busconfig.domain.order_sources import issue, order_id, outdated_links
 from busconfig.knowledge.rule_contracts import FactSet
 from busconfig.knowledge.rules import evaluate_rules
-from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
+from busconfig.knowledge.tabular import TabularSnapshot, snapshot_rules
 from busconfig.orders.mica import scope_issues
 from busconfig.orders.replay import NativeEvidence
 from busconfig.retrieval.evidence import OrderIndex, _build_order_evidence
@@ -28,11 +28,14 @@ def project_rule_facts(index, knowledge):
     """Only one replayed, unambiguous subject may supply a scalar rule path."""
     order = index.order
     scope = order.context.rule_scope
-    rules = knowledge.contents.rules
+    rules = snapshot_rules(knowledge)
+    tabular = isinstance(knowledge, TabularSnapshot)
     subjects = defaultdict(list)
     for fact in order.facts:
-        if fact.property in rules.fact_paths:
-            subjects[fact.property].append(fact)
+        owner = index.functions.get(fact.subject_id)
+        path = f"{owner}.{fact.property}" if tabular else fact.property
+        if path in rules.fact_paths:
+            subjects[path].append(fact)
     contexts = {}
     for key, facts in sorted(subjects.items()):
         if len(facts) != 1:
@@ -44,7 +47,7 @@ def project_rule_facts(index, knowledge):
         if order.context.language_profile == "mica-v1":
             if key == "count_once" and owner != "F-CALL":
                 continue
-        elif fact.subject_id != scope and owner != scope:
+        elif not tabular and fact.subject_id != scope and owner != scope:
             continue
         if owner not in contexts:
             context = _build_order_evidence(index, Function(function_id=owner), knowledge)
@@ -58,6 +61,7 @@ def project_rule_facts(index, knowledge):
             update={
                 "fact_id": order_id("RULE-FACT", scope, fact.fact_id),
                 "subject_id": scope,
+                "property": key,
                 "review_state": "CONFIRMED",
                 "resolution_method": "VERIFIED_NATIVE_PROJECTION",
             }
@@ -70,9 +74,7 @@ class RuleContext:
     def __init__(self, order, knowledge, assessments=(), *, index=None):
         index = index or OrderIndex(order)
         index.require_catalog(knowledge)
-        self.rule_set = (
-            knowledge.contents.rules if isinstance(knowledge, CompiledKnowledgeSnapshot) else None
-        )
+        self.rule_set = snapshot_rules(knowledge)
         self.issues = []
         self.facts = None
         if index.replay_issue:
