@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from busconfig.desktop.boundary import Fault
-from busconfig.desktop.schema import APP_ID, VERSION, integrity, verify_schema
+from busconfig.desktop.schema import APP_ID, integrity, verify_schema
 from busconfig.desktop.storage import (
     MAX_DATABASE,
     digest,
@@ -86,6 +86,7 @@ def snapshot(store: Store, destination: Path, request: str, check):
             with closing(sqlite3.connect(file)) as target:
                 store.db.backup(target)
                 objects = inventory(target)
+                target_version = target.execute("PRAGMA user_version").fetchone()[0]
             store.inject("backup_database")
             with file.open("r+b") as stream:
                 os.fsync(stream.fileno())
@@ -95,7 +96,7 @@ def snapshot(store: Store, destination: Path, request: str, check):
                 canonical_json(
                     {
                         "version": 1,
-                        "schema": VERSION,
+                        "schema": target_version,
                         "database": digest(read_file(file, MAX_DATABASE)),
                         "objects": objects,
                         "project": store.state()["identity"],

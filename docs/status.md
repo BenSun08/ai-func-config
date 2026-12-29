@@ -5,49 +5,46 @@ have independent gates. Start at the [task map](README.md).
 
 ## Desktop next action
 
-D00–D01 passed (#11). D02 host merged (#12) with
-[Windows Server evidence](guides/desktop.md#host-rehearsal-record).
-Disconnected Windows 10 and 11 x64 acceptance remains open.
-D03 passed (#13) including 41 Windows Server protocol and storage tests.
-D04 passed (#14) with 59 desktop tests on Linux and Windows Server.
-D05 passed (#15), 83 desktop tests on Linux and Windows Server including
-collective conflicts, exclusions and expiry.
-D06 passed (#16), 96 desktop tests each on Linux and Windows Server.
-Shared computation checks passed 125 locally. The 9,000 ID paging
-regression and 34 related protocol and R0 checks also passed.
-D07 passed (#17), 111 desktop tests on Linux and Windows Server. Local
-service review and approval checks passed 30.
-D08 passed (#18), 129 desktop tests per platform, including 18 workbook
-pair tests. Text encoding, workbook export and integrity passed 47 locally.
-D09 passed (#19), 135 desktop tests per platform including six independent
-comparison cases. Both changes passed five native Windows Server tests.
-D10 passed (#20), 176 desktop and five native tests on Windows Server.
-D11.1–3 integrated. Run the [native order](guides/desktop.md#workstation-checks)
-and begin [D12.1](design/desktop-implementation-plan.md#d12-offline-delivery-and-rehearsal)
-with the locked Windows runtime. D02 and D11 client gates remain open until
-tested on both disconnected targets.
+Run the [D12.3 client matrix](operations/desktop.md#install-on-the-test-machines)
+on disconnected Windows 10 and 11 x64 installations with one full installer
+and the same drill kit. [Check both records](operations/desktop.md#check-both-client-records).
+D02, D11 and D12 remain open on these targets. The next independent work
+is the [D13.1 offline scorer](design/desktop-implementation-plan.md#d13-blind-quality-decision)
+on exposed synthetic controls. Do not open holdout inputs or publish builds.
 
-- D11 on `0bfe8a3`, Linux, Python 3.12.14, model disabled.
-  `uv run --frozen pytest -q tests/desktop` passed 179 and
-  `uv run --frozen pytest -q desktop/tests/test_ui.py` passed four using
-  Chromium with the native bridge simulated. Core passed 1,581. Rust 1.94.0
-  passed four host tests, Windows MSVC cross-check and GNU x64 release build.
-  The service browser run passed 115/117. Two approval timeouts passed
-  separately on both `f8bc3e9` and the current tree. Full repeat pending.
-- D10 [model connections](guides/desktop.md#optional-model-connection) on
-  `085cbde`, Linux, Python 3.12.14. `uv run --frozen pytest -q tests/desktop`
-  passed 176 including 41 provider tests. `python scripts/check_repo.py core`
-  passed 1,581. Model contracts and service wire behavior passed 77 on
-  disposable PostgreSQL 16.2. Mocked advice, no live inference or billing.
-- D00 on service base `f8bc3e9`, Python 3.12.14, model disabled.
-  `python scripts/check_repo.py setup` and `quick` passed (221 tests).
-  `uv run --frozen python -m scripts.desktop_baseline` reproduced the
-  [service receipt and known differences](guides/desktop.md#service-control).
-  M1 acceptance had 34 passes and the two existing failures. Artifact
-  replay still stops on E01. No archived file was changed.
-- `uv run --frozen pytest -q tests/desktop tests/unit/test_selection_contracts.py`
-  passed 47. The Prism inventory has one development family and zero
-  eligible blind families.
+| Work | Verification on synthetic data |
+| --- | --- |
+| D00–D01 #11 | Baseline and pipe passed. One exposed Prism family, zero eligible blind families. |
+| D02 #12 | Host and recovery pass on [Windows Server](guides/desktop.md#host-rehearsal-record). |
+| D03–D05 #13–15 | Storage, intake and experience passed. 41, 59 and 83 desktop tests respectively on Server. |
+| D06–D07 #16–17 | R0 and review passed. 96 then 111 desktop tests per OS. Shared computation passed 125 and service review passed 30 locally. |
+| D08–D09 #18–19 | Paired export and isolated comparison passed. 129 then 135 desktop tests per OS. Service text and export checks passed 47. |
+| D10 #20 | 176 desktop, five Windows native and 77 local service model tests passed. Only mock advice was exercised. |
+| D11 #21 | [Workstation](guides/desktop.md#workstation-checks) includes the real six file picks, correction, confirmation, D1, pair readback and restart. Server and Linux results below. |
+| D12.1–2 | [Build and upgrade](operations/desktop.md) implemented. Keep the old slot and verified copy separately. D12.3 is pending. |
+
+- D11 on `77099d4`. PR checks ran Python 3.12 and Rust 1.94.0.
+  Linux core passed 1,581, portable suite 182 and Chromium UI five.
+  Windows Server 2025 passed five native and 182 portable tests plus
+  both PowerShell scripts with WebView2 158.0.4370.61. Server had Python and WebView2
+  preinstalled. Confirmed scope and cell status are separate in the UI
+  and audit workbook. Large alternative IDs use paged trace blocks.
+- D12 on D11, Linux, Python 3.12.14, disabled models.
+  `python scripts/check_repo.py quick` passed 221, `core` 1,581.
+  `uv run --frozen pytest -q tests/desktop` passed 194.
+  In `desktop/tests/` the installer and acceptance tests passed 34
+  and `test_ui.py` passed six with Chromium and a simulated Tauri bridge.
+  The [synthetic drill](../desktop/tests/rehearse.py) passed three
+  repetitions including eight real worker exits per repetition. Shared
+  model contracts and wire behavior passed 77 on PostgreSQL 16.2.
+  Rust passed four Linux tests and the MSVC cross-check. The GNU x64
+  build with separate WebView2 is supplementary. The local build
+  network cannot retrieve the Microsoft offline component.
+- D00 on service base `f8bc3e9`. Python 3.12.14, disabled model, setup
+  and quick passed. `uv run --frozen python -m scripts.desktop_baseline`
+  reproduced the [service control](guides/desktop.md#service-control).
+  M1 had 34 passes and two existing failures. The artifact check still
+  stops at E01. No frozen answer was changed.
 
 ## Service next action
 
@@ -65,12 +62,30 @@ Compare the knowledge identity and decision in a fresh temporary draft with
 own documented version and provenance. Then rerun the affected acceptance cases
 and the complete [Linux verification](operations/environment.md#configure-the-full-test-suite).
 
-## Current evidence
+The browser service is unchanged by workstation UI work. With Chromium
+156.0.8078.79, PostgreSQL 16.2 and disabled models, `uv run --frozen pytest -q tests/browser`
+varied from 115 to 116 passes out of 117 on earlier runs. The later D12
+repeat passed 111 and failed six (approval dialogs, import and run
+navigation). An untouched `f8bc3e9` control passed 116 and failed one
+approval dialog. These default runs were **not** green.
+
+A separate diagnostic held `/assets/app.js` on the second whole-order
+review page of `test_download_is_the_requested_snapshot`. Both checkouts
+posted the native form and returned `ORIGIN_REQUIRED`. With 125 ms between
+browser actions, both had six passes and the same one failed run-navigation
+case among the seven affected selectors. A diagnostic wait for
+`DOMContentLoaded` before clicking submit yielded 7/7 on each checkout.
+This supports a service startup timing issue, without proving the cause of
+every intermittent failure. No service test, page or origin check was
+changed. Investigate protecting native form submission before the module
+loads while keeping early file selection available.
+
+## Historical evidence
 
 Before this reorganization, `uv run --frozen pytest tests/unit -q` passed
 1,456 tests on Linux. Artifact replay failed with `Draft differs from fresh native replay`.
 The synthetic order matched and the knowledge snapshot identity differed.
-No target Windows test or new AI quality measurement has been performed.
+That evidence predates the desktop work and contains no client or AI quality measurement.
 
 ## Repository reorganization checks
 

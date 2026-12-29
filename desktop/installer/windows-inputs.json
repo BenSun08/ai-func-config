@@ -1,0 +1,42 @@
+{
+  "webview2": {
+    "name": "MicrosoftEdgeWebView2RuntimeInstallerX64.exe",
+    "url": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/d12b912b-206f-4527-a4ae-0133f69b69e6/MicrosoftEdgeWebView2RuntimeInstallerX64.exe",
+    "sha": "6cc7c2c8b4b220aac1d593aa80b1bec425933cfc5c57f2a0156409fc13580e01",
+    "version": "159.0.4402.72",
+    "license": "Microsoft Edge WebView2 Runtime terms",
+    "source": "https://github.com/microsoft/winget-pkgs/blob/master/manifests/m/Microsoft/EdgeWebView2Runtime/159.0.4402.72/Microsoft.EdgeWebView2Runtime.installer.yaml"
+  },
+  "python": {
+    "name": "cpython-3.12.14+20260929-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260929/cpython-3.12.14%2B20260929-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+    "sha": "f38e68f4d612ade6dd50c894fc80b14c0be0c3b5201145d6fff5f20b9323204d",
+    "version": "3.12.14+20260929",
+    "license": "PSF-2.0 and bundled notices",
+    "source": "https://github.com/astral-sh/python-build-standalone/releases/tag/20260929"
+  },
+  "nsis": {
+    "name": "nsis-3.13.zip",
+    "url": "https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip",
+    "sha": "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8",
+    "version": "3.13",
+    "license": "zlib and bundled notices",
+    "source": "https://github.com/tauri-apps/binary-releases/releases/tag/nsis-3.13"
+  },
+  "rust-alloc-no-stdlib-LICENSE.txt": {
+    "name": "rust-alloc-no-stdlib-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/dropbox/rust-alloc-no-stdlib/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE",
+    "sha": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae",
+    "source": "https://github.com/dropbox/rust-alloc-no-stdlib/blob/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE",
+    "license": "BSD-3-Clause",
+    "version": "0a81fd6928ea3b33c8cd484aa4575d50ffb98012"
+  },
+  "webview2-rs-LICENSE.txt": {
+    "name": "webview2-rs-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/wravery/webview2-rs/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE",
+    "sha": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73",
+    "source": "https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE",
+    "license": "MIT",
+    "version": "edc2caf886175ccaebe86078c9cfe1ae2a187328"
+  }
+}

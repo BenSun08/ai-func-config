@@ -103,6 +103,13 @@ class Close(DomainModel):
     op: Literal["project.close"]
 
 
+class Upgrade(DomainModel):
+    op: Literal["project.upgrade"]
+    key: Id
+    project: Id
+    destination: Id
+
+
 class Restore(DomainModel):
     op: Literal["project.restore"]
     key: Id
@@ -272,6 +279,7 @@ Operation = Annotated[
     | Open
     | Close
     | Restore
+    | Upgrade
     | Backup
     | Import
     | Publish

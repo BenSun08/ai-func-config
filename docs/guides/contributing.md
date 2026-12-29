@@ -79,7 +79,10 @@ parent, installs from the lockfile, then runs `core` and `tests/desktop` on Linu
 The [workstation checks](desktop.md#workstation-checks) add a local Chromium
 workflow on Linux and a native picker and WebView2 order on Windows Server.
 The Windows job also runs the portable desktop suite and
-[locked host checks](desktop.md#windows-host). Both checkouts omit
-private input directories. The jobs use no project credentials, external
+[locked host checks](desktop.md#windows-host). A separate Windows Server job builds
+the [offline installer](../operations/desktop.md) and runs the installed
+host, order and recovery scripts in its disposable profile. Linux also
+checks the package inputs. No build or project is uploaded. All checkouts
+omit private input directories. The jobs use no project credentials, external
 models, database services or deployment steps. The service, browser and release
 checks above still need their own environments.

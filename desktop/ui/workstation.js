@@ -204,6 +204,9 @@ const UI = (() => {
     NEW_RULE_VERSION_REQUIRED: "已发布的规则不能改变含义。请修改版本号。",
     RUN_IN_PROGRESS: "正在选配。请等待完成或取消运行。",
     INVALID_REQUEST: "请检查必填项、文本长度或输入类型。",
+    NEWER_SCHEMA: "请使用支持此项目的新版本。旧程序不能降级项目。",
+    RECOVER_WITH_PRIOR_VERSION: "请在旧版本中恢复未完成的操作，关闭旧程序后再升级。",
+    INVALID_BACKUP: "备份不完整或核验失败。当前项目保持不变。",
     UPGRADE_REQUIRED: "此项目需要升级。请按恢复指南先备份再还原。",
     DEADLINE: "请求超时。重新连接后先核对提交状态。",
     NETWORK_MISMATCH: "地址和所选网络范围不一致。",
@@ -333,7 +336,7 @@ const UI = (() => {
     state.running = false;
   }
   async function mutate(op, args = {}) {
-    const installing = ["project.create", "project.restore"].includes(op);
+    const installing = ["project.create", "project.restore", "project.upgrade"].includes(op);
     const body = { ...(installing ? {} : expected()), ...args, key: key() };
     save("pending", { op, key: body.key, project: body.project });
     try {

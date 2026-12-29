@@ -140,7 +140,7 @@ still negotiate the wire and exercise the stateless system directory.
 via `read` of `projects`. Use `project.create` with a new command key, name and
 local actor or `project.open` with a returned project ID. Read `state` for the
 current project, generation and revision before a write. A switch, restore,
-create or close revokes outstanding grants.
+upgrade, create or close revokes outstanding grants.
 
 - One slot holds one [SQLite schema](../../src/busconfig/desktop/schema.py)
   and a writer lock. Only Python writes it. Revision membership references
@@ -164,6 +164,12 @@ create or close revokes outstanding grants.
   ID. Keep the old slot until recovery is verified. A newer schema is refused.
   Hash checks detect corruption. Retain backups in trusted local storage
   because they contain the project's data and are neither signed nor encrypted.
+- If a row in `projects` shows `upgrade`, choose **备份并升级**.
+  `project.upgrade` takes a fresh `key`, the old slot as `project` and a
+  `backup` picker handle as `destination`. It returns the new project and
+  backup and restore receipts. An old slot, a new slot and the verified
+  backup remain separate. After reply loss look up the command key in
+  `projects` before retrying. See [upgrade and rollback](../operations/desktop.md#manual-upgrade-and-rollback).
 - Use `uv run --frozen pytest -q tests/desktop/test_store.py` for synthetic
   abrupt process loss, lock, migration, stale write, disk error, dispatch
   and recovery cases. Verify Windows filesystem behavior again during D12.
@@ -497,7 +503,7 @@ Use Tab, Shift+Tab and Enter. Escape closes dialogs. Alt+1 through Alt+8
 switch sections in sidebar order. Unsaved review text survives navigation
 within the window. Reload or reconnect clears it, the preview and file grants.
 The worker reopens the project and the window checks any pending key against
-the command journal before offering further work. For lost create and restore
+the command journal before offering further work. For lost create, restore or upgrade
 replies, `read` of `projects` with the command key as `target` resolves only
 matching installation slots. Other `projects` reads omit the target.
 The `coverage` resource also returns function names, `candidate_count`
@@ -539,3 +545,9 @@ optional `-Binary`, `-Python` and `-Sample` paths select an installed build,
 its interpreter and the already-rendered Prism directory. The script keeps
 the disposable project and workbooks. Record native and portable results
 separately. Chromium viewport tests do not verify Windows display scaling.
+
+For an isolated release-mode rehearsal follow [Windows delivery](../operations/desktop.md).
+Run `uv run --frozen pytest -q desktop/tests/test_installer.py tests/desktop/test_recovery.py`
+for the allowlist, component pins, inventory, invalid backups, read-only
+compatibility checks and interrupted migrations. The [separate kit](../../desktop/tests/prepare.py)
+repeats recovery using real child exits without any application test switch.

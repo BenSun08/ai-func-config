@@ -26,6 +26,7 @@ from busconfig.desktop.commands import (
     Request,
     Response,
     Restore,
+    Upgrade,
 )
 from busconfig.domain.serialization import canonical_json, validate_domain_json
 
@@ -139,7 +140,7 @@ class Session:
         if not self.app:
             raise Fault("UNAVAILABLE")
         result = self.app.execute(command, check)
-        if isinstance(command, Open | Create | Restore):
+        if isinstance(command, Open | Create | Restore | Upgrade):
             self.grants.clear()
         return result
 

@@ -1,5 +1,8 @@
 # Exercise the real WebView2 and Python child on a disposable local desktop.
-param([string]$Binary = "$PSScriptRoot\..\src-tauri\target\debug\busconfig-desktop.exe")
+param(
+    [string]$Binary = "$PSScriptRoot\..\src-tauri\target\debug\busconfig-desktop.exe",
+    [string]$Measurements
+)
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -59,16 +62,20 @@ function Assert-Stopped($Workers) {
 $os = Get-CimInstance Win32_OperatingSystem
 Write-Host "OS" $os.Caption $os.Version $os.OSArchitecture
 Write-Host "Host" (Get-Item $Binary).VersionInfo.FileVersion (Get-FileHash $Binary).Hash
+$samples = @()
 foreach ($round in 1..2) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     $app = Start-Process -FilePath $Binary -WorkingDirectory $work -PassThru
     try {
         Wait-Condition { Test-Ready $app } "Missing WebView2 status and systems page" | Out-Null
+        $ready = $clock.ElapsedMilliseconds
         $web = Get-ChildrenOf $app.Id "msedgewebview2.exe" | Select-Object -First 1
         if (-not $web) { throw "WebView2 process missing" }
         Write-Host "WebView2" (Get-Item -LiteralPath $web.ExecutablePath).VersionInfo.FileVersion
         $workers = @(Get-Workers $app.Id)
         if (!$workers.Count -or @(Get-ChildrenOf $app.Id "python.exe").Count -ne 1) { throw "Expected one worker tree" }
         Assert-NoListener $app $workers
+        $samples += [ordered]@{ round=$round; readyMs=$ready; hostPeakAtReady=$app.PeakWorkingSet64 }
         if ($round -eq 1) {
             # A venv redirector can be the first node. Kill the actual worker.
             Stop-Process -Id $workers[-1].ProcessId -Force
@@ -92,5 +99,10 @@ foreach ($round in 1..2) {
     } finally {
         if (!$app.HasExited) { $app.Kill() }
     }
+}
+if ($Measurements) {
+    $json = $samples | ConvertTo-Json
+    $json | Set-Content -LiteralPath $Measurements -Encoding UTF8
+    Write-Host $json
 }
 Write-Host "Host checks passed"

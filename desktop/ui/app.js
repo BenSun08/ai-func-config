@@ -89,14 +89,14 @@
       $("status").className = "online";
       $("status").textContent = "本地就绪 · v" + health.version + " · " + s.systems.length + " 个系统";
       let message = "";
-      const installing = ["project.create", "project.restore"].includes(pending?.op);
+      const installing = ["project.create", "project.restore", "project.upgrade"].includes(pending?.op);
       const [recovered] = installing ? await rows("projects", { target: pending.key }) : [];
       const projects = await rows("projects");
       const desired =
         recovered ||
         projects.find((p) => p.project === old) ||
         (!old && projects.length === 1 && projects[0]);
-      if (desired && !desired.error) {
+      if (desired && !desired.error && !desired.upgrade) {
         try {
           s.project = await send("project.open", { project: desired.project });
           await refresh();
@@ -131,7 +131,7 @@
       }
       if (installing && !recovered) {
         save("pending", null);
-        message = "上次新建或还原未完成。请先核对本机项目。";
+        message = "上次新建、还原或升级未完成。请先核对本机项目。";
       }
       await render(true);
       if (message) notice(message, !s.project);
