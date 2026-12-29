@@ -62,14 +62,10 @@ def first(c, catalog, folder):
     return Frozen.from_attempt(catalog, plan, attempt)
 
 
-def reviewed(c, r0):
-    child = change(c, "fan", "west")
-    confirmation = c.confirm(child)
-    assert confirmation["r0"] == r0.root and confirmation["revision"] == child["revision"]
-    assert confirmation["receipt"] == c.state["confirmed"] and not c.rows("issues")
-    choices = c.rows("choices")
+def observed_groups(c, revision):
+    choices = c.rows("choices", revision=revision)
     groups = []
-    for entry in c.rows("coverage"):
+    for entry in c.rows("coverage", revision=revision):
         function = entry["function"]
         rows = [r for r in choices if r["function"] == function]
         ids = {key for r in rows for check in r["checks"] for key in check["evidence_ids"]}
@@ -83,10 +79,18 @@ def reviewed(c, r0):
                 trace=identity([entry, rows]),
             )
         )
+    return groups
+
+
+def reviewed(c, r0):
+    child = change(c, "fan", "west")
+    confirmation = c.confirm(child)
+    assert confirmation["r0"] == r0.root and confirmation["revision"] == child["revision"]
+    assert confirmation["receipt"] == c.state["confirmed"] and not c.rows("issues")
     return Frozen.parse(
         r0.model_dump(mode="json")
         | dict(
-            groups=groups,
+            groups=observed_groups(c, child["revision"]),
             confirmation=confirmation["receipt"],
             receipt=child["snapshot"],
             revision=child["revision"],

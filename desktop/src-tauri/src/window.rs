@@ -62,6 +62,10 @@ async fn dispatch(window: WebviewWindow, host: State<'_, Arc<Host>>, action: Act
                 let dialog = rfd::FileDialog::new().set_parent(&window);
                 let path = if picker(&purpose)? {
                     dialog.pick_folder()
+                } else if purpose == "library" {
+                    dialog
+                        .add_filter("Word / Excel", &["docx", "xlsx"])
+                        .pick_file()
                 } else {
                     dialog.add_filter("Excel", &["xlsx"]).pick_file()
                 }

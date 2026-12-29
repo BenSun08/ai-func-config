@@ -845,6 +845,49 @@ dialog > .actions:last-child {
   background: #f2f6f6;
   border-radius: 7px;
 }
+.chapter-owner {
+  min-width: 114px;
+}
+.chapter-key {
+  white-space: normal;
+  min-width: 135px;
+}
+.chapter-key .muted {
+  margin: 4px 0 7px;
+}
+.chapter-block,
+.calibration {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0 13px;
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.chapter-block summary {
+  color: var(--muted);
+  font-size: 12px;
+}
+dialog[open] > .calibration-body,
+dialog[open] > .chapter-list {
+  min-height: 90px;
+  flex: 0 1 auto;
+  overflow: auto;
+}
+.layout-tabs button[aria-pressed="true"] {
+  color: var(--green);
+  border-color: currentColor;
+  background: var(--mint);
+}
+.calibration {
+  padding-top: 0;
+  border: 0;
+}
+.calibration .table-wrap {
+  margin-top: 3px;
+}
+.chapter-block + .chapter-block {
+  padding-top: 12px;
+}
 .candidates {
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 12px;

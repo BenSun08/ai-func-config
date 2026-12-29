@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 from desktop.tests.acceptance import MANUAL
 from synthetic.renderers.desktop import order, render, save_prism
+from synthetic.renderers.quartz import render as render_quartz
 from tests.desktop.helpers import Client
 from tests.desktop.prior import prior
 
@@ -49,6 +50,7 @@ def build(destination):
         stage = Path(temp)
         kit = stage / "kit"
         sample = render(kit / "sample")
+        render_quartz(kit / "quartz")
         history_probe(kit / "conflict-long-vehicle.xlsx")
         with closing(Client(stage)) as client:
             client.create()

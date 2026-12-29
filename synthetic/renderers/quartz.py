@@ -1,6 +1,11 @@
 """Invented schedules for a travelling exhibition. No catalog or answer input."""
 
+import argparse
+from pathlib import Path
+
+from synthetic.renderers.desktop import EXPERIENCE_HEADERS
 from synthetic.renderers.fixtures import fit_sheet, header, save_native, workbook, write_cell
+from synthetic.renderers.quartz_word import chapters
 
 # Each tuple describes the printed sheet, independently of the reader's field registry.
 SCHEDULES = {
@@ -171,3 +176,48 @@ def schedules(output, *, alternative=False):
     for role in SCHEDULES:
         save_native(schedule(role, alternative=alternative), output / f"{role}.xlsx", zip_system=3)
     return output
+
+
+def experience():
+    book = workbook()
+    sheet = book.create_sheet("经验")
+    sheet.append(["经验草稿", "experience-v1"])
+    sheet.append(EXPERIENCE_HEADERS)
+    sheet.append(
+        [
+            "CALL-AIR",
+            "1",
+            "Q",
+            "F-Q-S6-08_2.pattern = flash",
+            "依赖",
+            "F-Q-S4-08_2",
+            "C-Q-S4-08_2_01.1",
+            "C-Q-S6-08_2_01.1",
+            None,
+            "阻断",
+            "呼叫灯闪烁时同步送风动画",
+            "示例工程师",
+            "2026-01-01",
+            None,
+        ]
+    )
+    for cell in sheet[2]:
+        header(cell)
+    fit_sheet(sheet)
+    return book
+
+
+def render(output):
+    """Write an original library, one example rule and two compatible orders."""
+    output.mkdir(parents=True, exist_ok=False)
+    save_native(chapters(), output / "library.docx", zip_system=3)
+    save_native(experience(), output / "experience.xlsx", zip_system=3)
+    for case in ("complete", "alternative"):
+        schedules(output / "orders" / case, alternative=case == "alternative")
+    return output
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    print(render(parser.parse_args().output))

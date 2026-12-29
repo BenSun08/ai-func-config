@@ -526,3 +526,188 @@ def test_accessible_status_tracks_a_live_worker_and_nine_systems(window):
     expect(offline).to_be_visible(timeout=10000)
     window.press("retry")
     expect(status).to_be_visible()
+
+
+def test_original_layout_preview_cancel_chapters_and_pinned_decision(window, tmp_path):
+    from synthetic.renderers.quartz import render as render_quartz
+
+    w = window
+    c, p = w.pipe, w.page
+    q = render_quartz(tmp_path / "合成原件")
+    w.files = q
+    w.fill("project-name", "原件复核")
+    w.fill("actor", "示例审核员")
+    w.press("create")
+    w.choices["library"] = None
+    w.press("library-import")
+    assert c.state["library_draft"] is None
+    w.choices["library"] = q / "library.docx"
+    w.press("library-import")
+    w.screen("word-library")
+    w.press("chapter-6")
+    modal = p.locator("#dialog")
+    expect(modal).to_contain_text("08.2.01 1号图案")
+    expect(modal).to_contain_text("旧图")
+    expect(modal).to_contain_text("修订删除")
+    w.screen("word-history")
+    w.press("chapters-next")
+    expect(modal).to_contain_text("再显示图案")
+    expect(modal).to_contain_text("表 1.1")
+    p.keyboard.press("Escape")
+    w.press("library-publish")
+    w.press("next")
+    for key in ("experience-import", "experience-test", "experience-publish", "next"):
+        w.press(key)
+    w.choices["pins"] = None
+    for role in ("vehicle", "pins", "switches", "logic"):
+        w.press("pick-" + role)
+    expect(p.locator("#calibrate")).to_be_disabled()
+    del w.choices["pins"]
+    w.press("pick-pins")
+    before = c.state
+    w.press("calibrate")
+    expect(modal).to_contain_text("核对原件版式")
+    expect(modal).to_contain_text("填表说明")
+    expect(modal).to_contain_text("订货要求")
+    expect(modal).to_contain_text("A5")
+    expect(p.locator("#calibration-confirm")).to_be_in_viewport(ratio=0.99)
+    w.screen("order-preview")
+    w.press("layout-pins")
+    expect(modal).to_contain_text("接线明细")
+    expect(modal).to_contain_text("规划")
+    expect(modal).to_contain_text("001")
+    w.press("layout-logic")
+    expect(modal).to_contain_text("时窗（毫秒）")
+    w.press("calibration-cancel")
+    assert c.state == before and not p.locator("#dialog").is_visible()
+    w.press("calibrate")
+    # Delay only the host reply. A confirmation in flight no longer offers
+    # a cancellation which could not undo an already committed binding.
+    p.evaluate(
+        """() => {
+          const bridge = window.__TAURI__.core;
+          const original = bridge.invoke;
+          bridge.invoke = async (op, args) => {
+            if (args.body?.op === "order.bind") {
+              await new Promise(done => { window.continueBind = done; });
+            }
+            return original(op, args);
+          };
+        }"""
+    )
+    w.focus("#calibration-confirm")
+    p.keyboard.press("Enter")
+    p.wait_for_function("typeof window.continueBind === 'function'")
+    expect(modal).to_be_hidden()
+    expect(p.locator("#notice")).to_contain_text("正在核对原件")
+    p.evaluate("window.continueBind()")
+    w.wait()
+    assert c.state["binding"]["layouts"]
+    w.screen("original-bound")
+    w.press("next")
+    w.press("start")
+    p.locator("#compare-F-Q-S1-08_2").wait_for()
+    w.wait()
+    assert len(c.selections()) == 9
+    w.press("compare-F-Q-S1-08_2")
+    w.press("original-6")
+    expect(modal).to_contain_text("日光")
+    w.press("chapter-back")
+    expect(modal).to_contain_text("候选比较")
+    p.keyboard.press("Escape")
+    w.step(4)
+    w.case = "alternative"
+    for role in ("vehicle", "pins", "switches", "logic"):
+        w.press("pick-" + role)
+    w.press("calibrate")
+    expect(modal).to_contain_text("复用已核对版式")
+    p.set_viewport_size({"width": 640, "height": 460})
+    w.screen("order-reuse")
+    expect(p.locator("#calibration-confirm")).to_be_in_viewport(ratio=0.99)
+    w.press("calibration-cancel")
+    assert len(c.selections()) == 9
+
+
+@pytest.mark.browser_context_args(device_scale_factor=1.5)
+def test_native_long_names_source_changes_and_recalibration(window, tmp_path):
+    from synthetic.renderers.quartz import SCHEDULES, schedule
+    from synthetic.renderers.quartz import render as render_quartz
+    from synthetic.renderers.quartz_word import chapters
+
+    w, p, c = window, window.page, window.pipe
+    p.set_viewport_size({"width": 640, "height": 420})
+    w.files = render_quartz(tmp_path / "长名称")
+    doc = chapters()
+    doc.paragraphs[2].text = "08.2 " + "展" * 2048
+    doc.paragraphs[5].text = "08.2.01 " + "图" * 2048
+    path = w.files / "library.docx"
+    doc.save(path)
+    w.choices["library"] = path
+    w.fill("project-name", "长标题")
+    w.fill("actor", "示例审核员")
+    for key in ("create", "library-import", "chapter-6"):
+        w.press(key)
+    expect(p.locator(".chapter-list")).to_be_in_viewport()
+    expect(p.locator(".chapter-list")).to_contain_text("图" * 2048)
+    p.keyboard.press("Escape")
+    for key in (
+        "library-publish",
+        "next",
+        "experience-import",
+        "experience-test",
+        "experience-publish",
+        "next",
+    ):
+        w.press(key)
+
+    def write(role, *, changed=False, drift=False, invalid=False, oversize=False):
+        workbook = schedule(role)
+        sheet = workbook.active
+        sheet["B2"] = "展" * 128
+        sheet["D2"] = "V" * 128
+        if changed:
+            sheet["F8"] = "更新后的提示"
+        if invalid:
+            sheet["C5"] = "未登记标题"
+        if oversize:
+            sheet["A6"] = "🚌" * 16384
+        if drift:
+            sheet.title = "调整后的端子表"
+        workbook.save(w.files / "orders" / "complete" / (role + ".xlsx"))
+        workbook.close()
+
+    for role in SCHEDULES:
+        write(role)
+        w.press("pick-" + role)
+    before = c.state
+    write("pins", invalid=True)
+    w.press("calibrate")
+    expect(p.locator("#notice")).to_contain_text("请检查引脚定义的 C5 位置")
+    assert c.state == before
+    write("pins", oversize=True)
+    w.press("calibrate")
+    expect(p.locator("#notice")).to_contain_text("引脚定义的 A6 位置的文字超出审核表单元格上限")
+    assert c.state == before
+    write("pins")
+    w.press("calibrate")
+    expect(p.locator("#calibration-confirm")).to_be_in_viewport(ratio=0.99)
+    p.locator(".calibration summary").click()
+    expect(p.locator(".calibration details")).to_contain_text("展" * 128 + " · " + "V" * 128)
+    write("logic", changed=True)
+    w.press("calibration-confirm")
+    expect(p.locator("#notice")).to_contain_text("请重新核对原件版式")
+    assert c.state == before
+    w.press("calibrate")
+    w.press("calibration-confirm")
+    saved = c.state
+    assert saved["binding"]["layouts"]
+    write("pins", drift=True)
+    for role in SCHEDULES:
+        w.press("pick-" + role)
+    w.press("calibrate")
+    expect(p.locator("#dialog")).to_contain_text("版式已变化")
+    w.press("recalibrate")
+    w.press("layout-pins")
+    expect(p.locator("#dialog")).to_contain_text("调整后的端子表")
+    p.keyboard.press("Escape")
+    assert c.state == saved

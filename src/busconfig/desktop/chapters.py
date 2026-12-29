@@ -334,3 +334,19 @@ def check_release(store, details):
             before = old[key]
             if any(before[k] != item[k] for k in ("name", "choice_name", "body_digest")):
                 raise _error("VERSION_CONFLICT", before["row"] - 1, item["row"] - 1)
+
+
+def evidence(details, choice):
+    """Include the effective and withdrawn blocks for one version and its parent."""
+    if details.get("profile") != PROFILE:
+        return []
+    blocks = details["blocks"]
+    if not choice:
+        return blocks
+    for row in details["rows"]:
+        if row["choice"] == choice:
+            return (
+                blocks[row["function_index"] : row["first_version"]]
+                + blocks[row["row"] - 1 : row["end"]]
+            )
+    return []

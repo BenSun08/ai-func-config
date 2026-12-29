@@ -59,7 +59,7 @@ class Inputs:
         return SearchBudget.model_validate(self.manifest["budget"])
 
 
-def inputs(store, run, nodes, *, connection=None):
+def inputs(store, run, nodes, *, connection=None, legacy=False):
     state = store.state()
     binding, ledger, details, order = replay(store)
     rule_set = experience.published(store, details)
@@ -92,6 +92,15 @@ def inputs(store, run, nodes, *, connection=None):
         if connection is None
         else advice.verify_pin(connection),
     }
+    # v1 already supported a chapter release with standard orders. Its
+    # confirmations and pending exports refer to the original manifest.
+    if "layouts" in binding or ("profile" in details and not legacy):
+        manifest["version"] = 2
+    if "layouts" in binding:
+        manifest["parser"] = ledger.source_documents[0].parser_version
+        manifest["layouts"] = binding["layouts"]
+    if "profile" in details and manifest["version"] == 2:
+        manifest["library_source"] = details["document"]
     return Inputs(manifest, ledger, details, order, snap)
 
 
@@ -100,7 +109,13 @@ def pinned(store, run):
     if not row:
         raise Fault("UNKNOWN_RUN")
     manifest = store.load(row[0])
-    context = inputs(store, run, manifest["budget"]["max_nodes"], connection=manifest["connection"])
+    context = inputs(
+        store,
+        run,
+        manifest["budget"]["max_nodes"],
+        connection=manifest["connection"],
+        legacy=manifest.get("version") == 1,
+    )
     if canonical_hash(context.manifest) != row[0]:
         raise Fault("RUN_INPUTS_CHANGED")
     return context

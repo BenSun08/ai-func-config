@@ -3,7 +3,8 @@
 param(
     [string]$Binary = "$PSScriptRoot\..\src-tauri\target\debug\busconfig-desktop.exe",
     [string]$Sample,
-    [string]$Python = "$PSScriptRoot\..\..\.venv\Scripts\python.exe"
+    [string]$Python = "$PSScriptRoot\..\..\.venv\Scripts\python.exe",
+    [string]$Quartz
 )
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName UIAutomationClient
@@ -22,7 +23,13 @@ if (!$Sample) {
     $Sample = Join-Path $work "sample"
     & $Python -m synthetic.renderers.desktop --output $Sample
     if ($LASTEXITCODE) { throw "Cannot create the synthetic inputs" }
+    if (!$Quartz) {
+        $Quartz = Join-Path $work "quartz"
+        & $Python -m synthetic.renderers.quartz --output $Quartz
+        if ($LASTEXITCODE) { throw "Cannot create the synthetic original documents" }
+    }
 }
+if ($Quartz) { $Quartz = (Resolve-Path -LiteralPath $Quartz).Path }
 $Sample = (Resolve-Path -LiteralPath $Sample).Path
 $title = "Prism " + [char]0x4ea4 + [char]0x4ed8 + " 08"
 $scope = [Windows.Automation.TreeScope]::Descendants
@@ -216,13 +223,49 @@ function Wait-Name([string]$Value) {
     } "displayed value" | Out-Null
 }
 
-function Start-Order([string]$Case, [string]$Project) {
+function Wait-Delivery([string]$Title) {
+    # The editable title can already be in the accessibility tree while
+    # the chooser is closing. A new project has no history until commit.
+    Wait-Name (-join [char[]](0x6b64,0x7248,0x672c,0x7684,0x4ea4,0x4ed8,0x8bb0,0x5f55))
+    Wait-Name $Title
+}
+
+function Open-DeliveredProject([string]$Slot) {
+    # Each rehearsal retains its projects. The new slot may be on a later
+    # page on an account that has exercised the installer more than once.
+    $visited = @{}
+    $open = Wait-Until {
+        $target = Find-Element "open-$Slot" -Enabled
+        if ($target) { return $target }
+        $next = Find-Element "projects-next" -Enabled
+        if (!$next) { return }
+        $root = $uia::FromHandle($app.MainWindowHandle)
+        $first = $root.FindAll($scope, $trueCondition) | ForEach-Object {
+            $_.Current.AutomationId
+        } | Where-Object { $_ -match "^(open|upgrade)-[0-9a-f]{32}$" } | Select-Object -First 1
+        if ($first -and !$visited.ContainsKey($first)) {
+            Invoke-Element $next
+            $visited[$first] = $true
+        }
+    } "delivered project in project list"
+    Invoke-Element $open
+}
+
+function Start-Order([string]$Case, [string]$Project, [switch]$Original) {
+    $inputs = if ($Original) { $Quartz } else { $Sample }
+    $library = if ($Original) { "library.docx" } else { "library.xlsx" }
     Get-Ready "nav-projects" | Out-Null
     if (!(Find-Element "create")) { Invoke-Control "nav-projects" }
     Set-Control "project-name" $Project
     Set-Control "actor" "Test engineer"
     Invoke-Control "create"
-    Select-Path "library-import" (Join-Path $Sample "library.xlsx")
+    Select-Path "library-import" (Join-Path $inputs $library)
+    if ($Original) {
+        Invoke-Control "chapter-6"
+        Get-Ready "chapters-next" | Out-Null
+        Invoke-Control "dialog-close"
+        Wait-Until { !(Find-Element "dialog-close") } "closed chapter" | Out-Null
+    }
     Wait-Until {
         $mode = Find-Element "mode"
         $mode -and $mode.Current.Name -and !$mode.Current.IsOffscreen -and
@@ -232,13 +275,13 @@ function Start-Order([string]$Case, [string]$Project) {
     Write-Host "Native window width and height" $bounds.Width $bounds.Height
     Invoke-Control "library-publish"
     Invoke-Control "next"
-    Select-Path "experience-import" (Join-Path $Sample "experience.xlsx")
+    Select-Path "experience-import" (Join-Path $inputs "experience.xlsx")
     Invoke-Control "experience-test"
     Invoke-Control "experience-publish"
     Invoke-Control "next"
     Write-Host "Library and tested experience published"
     foreach ($role in @("vehicle","pins","switches","logic")) {
-        $inputFile = Join-Path $Sample "orders\$Case\$role.xlsx"
+        $inputFile = Join-Path $inputs "orders\$Case\$role.xlsx"
         Select-Path "pick-$role" $inputFile
         Wait-Name "$role.xlsx"
         if ($role -eq "vehicle" -and $Case -eq "complete") {
@@ -252,10 +295,29 @@ function Start-Order([string]$Case, [string]$Project) {
             Wait-Name "vehicle.xlsx"
         }
     }
-    Invoke-Control "bind"
+    if ($Original) {
+        Invoke-Control "calibrate"
+        # WebView2 can expose an aria-pressed button as a toggle.
+        $tab = Get-Ready "layout-pins"
+        $pattern = $null
+        if ($tab.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+            $pattern.Invoke()
+        } else {
+            $tab.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+        }
+        Wait-Name "001"
+        Invoke-Control "calibration-cancel"
+        Wait-Until { !(Find-Element "calibration-confirm") } "cancelled preview" | Out-Null
+        if (Find-Element "next") { throw "Cancelled preview bound the originals" }
+        Invoke-Control "calibrate"
+        Invoke-Control "calibration-confirm"
+    } else {
+        Invoke-Control "bind"
+    }
     Invoke-Control "next"
     Invoke-Control "start"
-    Get-Ready "compare-F-CALL" | Out-Null
+    $comparison = if ($Original) { "compare-F-Q-S1-08_2" } else { "compare-F-CALL" }
+    Get-Ready $comparison | Out-Null
     Invoke-Control "next"
     Write-Host "Whole-order R0 available"
 }
@@ -297,7 +359,7 @@ try {
     Select-Path "template" (Join-Path $Sample "template.xlsx")
     Wait-Name "template.xlsx"
     Select-Path "export" $output.FullName
-    Wait-Name $title
+    Wait-Delivery $title
     Write-Host "Cancelled repick retained the input. Invalid layout refused and export recovered"
     Close-App
     $folders = @(Get-ChildItem -LiteralPath $homeDir -Directory | Where-Object {
@@ -311,7 +373,7 @@ try {
     Get-Ready "nav-projects" | Out-Null
     if (!(Find-Element "delivery-title")) {
         if (!(Find-Element "create")) { Invoke-Control "nav-projects" }
-        Invoke-Control "open-$slot"
+        Open-DeliveredProject $slot
     }
     Get-Ready "delivery-title" | Out-Null
     Wait-Until {
@@ -334,7 +396,27 @@ try {
     Invoke-Control "next"
     Get-Ready "issue-0" | Out-Null
     Write-Host "Conflict blocked confirmation and delivery"
+    if ($Quartz) {
+        $existing = @(Get-ChildItem -LiteralPath $homeDir -Directory | Select-Object -ExpandProperty Name)
+        $nativeOutput = New-Item -ItemType Directory -Path (Join-Path $work "native")
+        $nativeTitle = "Quartz delivery 09"
+        Start-Order "complete" "Quartz originals" -Original
+        Invoke-Control "confirm"
+        Invoke-Control "confirm-save"
+        Invoke-Control "next"
+        Set-Control "delivery-title" $nativeTitle
+        Select-Path "export" $nativeOutput.FullName
+        Wait-Delivery $nativeTitle
+    }
     Close-App
+    if ($Quartz) {
+        $new = @(Get-ChildItem -LiteralPath $homeDir -Directory | Where-Object {
+            $_.Name -match "^[0-9a-f]{32}$" -and $_.Name -notin $existing
+        })
+        if ($new.Count -ne 1) { throw "Expected one original-document project" }
+        & $Python -I -B "$PSScriptRoot\check_pair.py" $new[0].FullName $nativeOutput.FullName $nativeTitle quartz
+        if ($LASTEXITCODE) { throw "Invalid Quartz pair" }
+    }
     Write-Host "Native workstation rehearsal passed"
 } finally {
     if (!$app.HasExited) { $app.Kill() }

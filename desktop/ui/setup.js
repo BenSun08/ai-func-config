@@ -6,6 +6,8 @@
     state: s,
     screens,
     names,
+    roles,
+    compactName,
     h,
     btn,
     field,
@@ -33,7 +35,6 @@
     render,
     save,
   } = UI;
-  const roles = { vehicle: "车型配置", pins: "引脚定义", switches: "开关布局", logic: "逻辑表" };
   UI.next = (p) =>
     !p.library
       ? "library"
@@ -255,7 +256,7 @@
     return [
       heading(
         "功能库",
-        "导入 Excel 后，先核对每个版本的适用条件，再发布。",
+        "导入 Word 章节库或 Excel 功能表，核对原文和适用条件后发布。",
         upload,
         published ? forward("experience", "维护经验") : publish
       ),
@@ -278,8 +279,21 @@
               ["系统", "功能", "配置版本", "说明", "适用条件"],
               list.rows.map((r) => [
                 r.system,
-                h("div", "", h("b", "", r.name), note(r.function)),
-                r.choice,
+                h(
+                  "div",
+                  r.local_function ? "chapter-owner" : "",
+                  h("b", "", r.local_function ? r.local_function + " " + r.name : r.name),
+                  note(r.function)
+                ),
+                r.local_choice
+                  ? h(
+                      "div",
+                      "chapter-key",
+                      h("b", "", r.local_choice + " " + r.choice_name),
+                      note(r.choice),
+                      btn("查看章节", () => UI.chapter(r), "chapter-" + r.row, "compact")
+                    )
+                  : r.choice,
                 r.description,
                 h(
                   "div",
@@ -522,11 +536,55 @@
       SUPERSEDED: "已被替代",
       UNRESOLVED: "待核对",
     })[block.effective_status] || "待核对";
+  const coords = (items) => items.map((i) => i + 1).join(".");
+  UI.chapter = async (row, revision = null, more = false) => {
+    if (!more) delete s.pages.chapters;
+    const data = await page("chapters", { target: row.choice, revision }, "chapters", 8, () =>
+      UI.chapter(row, revision, true)
+    );
+    const blocks = data.rows.map((b) => {
+      const loc = b.locator;
+      const change = b.formatting.revision_kind;
+      return h(
+        "article",
+        "chapter-block",
+        line(
+          actions(
+            h("b", "", "B" + (loc.block_index + 1)),
+            pill(status(b), b.effective_status === "CURRENT" ? "green" : "amber"),
+            change && pill(change === "ins" ? "修订插入" : "修订删除"),
+            loc.table_path.length > 0 && pill("表 " + coords(loc.table_path)),
+            loc.cell && note("行列 " + coords(loc.cell))
+          ),
+          hash(b.block_id)
+        ),
+        b.raw_text && h(b.effective_status === "DELETED" ? "del" : "span", "wrap", b.raw_text),
+        h(
+          "details",
+          "",
+          h("summary", "", "原件位置"),
+          note(loc.heading_path.join(" / ")),
+          note(loc.xml_path),
+          note(b.block_id)
+        )
+      );
+    });
+    modal(
+      row.system + " · " + compactName(row.local_choice + " " + row.choice_name),
+      note(compactName(row.local_function + " " + row.name) + " · " + row.choice),
+      note("按原文顺序显示功能说明与版本正文。已删除内容不参与选配。"),
+      h("div", "chapter-list", blocks),
+      data.nav,
+      revision &&
+        actions(btn("返回候选比较", () => UI.candidates(row.function, revision, true), "chapter-back"))
+    );
+  };
   UI.evidence = async (block, revision = null) => {
     const [value] = await rows("evidence", { target: block, revision });
     if (!value) return notice("未找到这一版的证据块。", true);
     const loc = value.locator,
-      span = loc.text_span;
+      span = loc.text_span,
+      f = value.formatting;
     modal(
       "订单证据",
       line(
@@ -534,11 +592,112 @@
         pill(scope(value)),
         pill(status(value))
       ),
+      f.schedule &&
+        note(f.scope_text + " " + (f.scope_range || f.scope_cell) + " / " + f.label +
+          " " + f.header_cell + (f.unit ? " · 单位 " + f.unit : "")),
+      f.merged_range && note("合并区域 " + f.merged_range + (f.inherited_from ? " · 继承自 " + f.inherited_from : "")),
+      f.formula_cell && note("公式来源 " + f.formula_cell + " · 未执行"),
+      ...(f.images || []).map((img) => actions(note("图片覆盖 " + (img.range || img.anchor)), hash(img.digest))),
       note("文本位置 " + (span ? span.start + "–" + span.end : "—") + " · " + value.document_id),
       h("pre", "source", value.raw_text ?? "空白"),
       note(block)
     );
   };
+  function layoutView(layout) {
+    const { sheet, header_row, rows, samples, columns, ignored } = layout;
+    return h(
+      "section",
+      "calibration",
+      line(
+        h("b", "", sheet + " · " + rows + " 行"),
+        actions(note("表头行 " + header_row), note("版式"), hash(layout.digest), note("原件"), hash(layout.source))
+      ),
+      note("忽略工作表 " + (ignored.join("、") || "无")),
+      table(
+        ["范围", "字段", "首行位置", "样例"],
+        columns.map((col, i) => {
+          const item = samples[i];
+          return [
+            h("div", "", col.scope_text, note(col.scope_range || col.scope_cell)),
+            h(
+              "div",
+              "",
+              col.label,
+              note(col.header_cell + (col.unit ? " · " + col.unit : "")),
+              col.header === layout.inherit && pill("合并继承")
+            ),
+            item.cell,
+            h(
+              "div",
+              "wrap",
+              (item.text || "空白") + (item.truncated ? "…" : ""),
+              item.status === "UNRESOLVED" && pill("待核对", "amber")
+            ),
+          ];
+        })
+      )
+    );
+  }
+
+  async function inspect(files, recalibrate = false) {
+    let result;
+    try {
+      result = await send("order.preview", { ...UI.expected(), ...files, recalibrate });
+    } catch (e) {
+      const drift = String(e).match(/^(VEHICLE|PINS|SWITCHES|LOGIC)_LAYOUT_DRIFT$/);
+      if (!drift) throw e;
+      return modal(
+        "原件版式已变化",
+        note(roles[drift[1].toLowerCase()] + "与上次校准结果不一致。请核对文件，或重新检查四份资料的表头与范围。"),
+        actions(
+          btn("取消", () => $("dialog").close()),
+          btn("重新校准", () => inspect(files, true), "recalibrate", "primary")
+        )
+      );
+    }
+    const sample = h("div", "calibration-body");
+    const tabs = Object.entries(roles).map(([role, label]) =>
+      btn(label, () => show(role), "layout-" + role, "compact")
+    );
+    function show(role) {
+      for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab.id === "layout-" + role));
+      const body = layoutView(result.layouts.find((d) => d.role === role));
+      if (result.title !== compactName(result.title)) {
+        body.prepend(
+          h("details", "", h("summary", "", "完整订单号与修订"), h("p", "wrap", result.title))
+        );
+      }
+      sample.replaceChildren(body);
+      sample.scrollTop = 0;
+    }
+    show("vehicle");
+    modal(
+      result.reused ? "复用已核对版式" : "核对原件版式",
+      line(h("b", "", compactName(result.title)), pill(result.as_of), pill(result.requirements + " 条需求")),
+      note("请逐表核对范围、字段和样例。历史及规划列只供查阅，确认后保存版式并绑定本单。"),
+      result.issues > 0 &&
+        h("p", "caution", result.issues + " 项待核对。绑定后可定位原文，阻断项解决前无法确认选配。"),
+      h("div", "actions layout-tabs", tabs),
+      sample,
+      actions(
+        btn("取消", () => $("dialog").close(), "calibration-cancel"),
+        btn(
+          "确认版式并绑定",
+          async () => {
+            $("dialog").close();
+            notice("正在核对原件并绑定资料…");
+            await mutate("order.bind", { ...files, calibration: result.calibration });
+            reset();
+            await render();
+            notice("已绑定原件，版式与来源已固定。");
+          },
+          "calibration-confirm",
+          "primary"
+        )
+      )
+    );
+  }
+
   screens.order = async () => {
     const p = s.project;
     if (!p.library || !p.experience)
@@ -578,13 +737,11 @@
         )
       );
     });
+    const handles = () => Object.fromEntries(Object.keys(roles).map((k) => [k, s.picks[k].handle]));
     const bind = btn(
-      "绑定四份资料",
+      "绑定标准表",
       async () => {
-        await mutate(
-          "order.bind",
-          Object.fromEntries(Object.keys(roles).map((k) => [k, s.picks[k].handle]))
-        );
+        await mutate("order.bind", handles());
         reset();
         await render();
         notice("已固定四份资料及当前发布版本。");
@@ -597,6 +754,7 @@
       heading(
         "订单资料",
         "四份工作簿应属于同一订单、修订和生效日期。",
+        btn("核对原件版式", () => inspect(handles()), "calibrate", "", !ready),
         bind,
         binding && forward("run", "整单选配")
       ),
@@ -606,6 +764,7 @@
           h("h2", "", "输入文件"),
           actions(note("功能库"), hash(p.library), note("经验"), hash(p.experience))
         ),
+        note("标准表可直接绑定。原始选装、端子、面板和低压控制表请先核对版式。"),
         h("div", "file-grid", files),
         binding && note("重新绑定将开启新一代输入，当前选配和确认会转入历史。")
       ),

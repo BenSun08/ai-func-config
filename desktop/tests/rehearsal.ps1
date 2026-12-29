@@ -98,7 +98,7 @@ try {
     $record.stage = "host"
     & "$Kit\host.ps1" -Binary $binary -Measurements "$Evidence\host.json"
     $record.stage = "workstation"
-    & "$Kit\workstation.ps1" -Binary $binary -Python $python -Sample "$Kit\sample"
+    & "$Kit\workstation.ps1" -Binary $binary -Python $python -Sample "$Kit\sample" -Quartz "$Kit\quartz"
     $record.stage = "worker"
     & $python -I -B "$Kit\rehearse.py" "$Evidence\runs" --repeat $Repeat
     if ($LASTEXITCODE) { throw "Worker or upgrade drill failed" }
