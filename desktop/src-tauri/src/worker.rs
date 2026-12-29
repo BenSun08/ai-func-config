@@ -40,6 +40,7 @@ pub fn allowed(body: &Value) -> bool {
                 | "order.bind"
                 | "connection.set"
                 | "run.start"
+                | "run.resume"
                 | "run.status"
                 | "run.cancel"
                 | "review.preview"

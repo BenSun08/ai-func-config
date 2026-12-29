@@ -1,6 +1,7 @@
 """Public, synthetic workstation driver using the production pipe schemas."""
 
 import secrets
+import time
 from pathlib import Path
 
 from busconfig.desktop.application import Workstation
@@ -103,3 +104,25 @@ class Client:
         receipt = self.mutate("experience.test", draft=key)
         assert receipt["passed"], receipt
         return self.mutate("experience.publish", draft=key)["experience"]
+
+    def wait(self, run, timeout=45):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            status = self.send("run.status", run=run)
+            if status["status"] not in ("running", "queued"):
+                return status
+            time.sleep(0.025)
+        raise AssertionError("Run did not finish in time")
+
+    def run(self, **params):
+        receipt = self.mutate("run.start", **params)
+        status = self.wait(receipt["run"])
+        assert status["status"] == "complete", status
+        return status["r0"]
+
+    def selections(self, revision=None):
+        return {
+            r["function"]: r["choice"]
+            for r in self.rows("choices", revision=revision)
+            if r["selected"]
+        }

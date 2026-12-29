@@ -1,0 +1,244 @@
+"""Freeze complete, independently checked revisions and reconstruct their native artifacts."""
+
+from busconfig.desktop import SYSTEMS
+from busconfig.desktop.boundary import Fault
+from busconfig.domain.contracts import (
+    AssessmentPreparation,
+    DecisionRevision,
+    LinkedOrder,
+    SelectionPlan,
+    ValidationReport,
+)
+from busconfig.domain.invariants import validate_selection_rows
+from busconfig.domain.serialization import canonical_json
+from busconfig.pipeline import Draft
+from busconfig.retrieval.candidates import DiscoveryTrace
+from busconfig.validation.order import validate_order
+
+PARTS = {
+    "order": LinkedOrder,
+    "discovery": DiscoveryTrace,
+    "preparation": AssessmentPreparation,
+    "plan": SelectionPlan,
+    "decision": DecisionRevision,
+}
+
+
+def assignments(store, revision):
+    return validate_selection_rows(
+        [
+            dict(function_id=r[0], config_revision_id=r[1])
+            for r in store.db.execute(
+                "SELECT function,choice FROM selections WHERE revision=? ORDER BY function",
+                (revision,),
+            )
+        ]
+    )
+
+
+def summary(store, revision):
+    row = store.db.execute(
+        "SELECT r.*,u.generation,u.manifest FROM revisions r JOIN runs u ON r.run=u.id "
+        "WHERE r.id=?",
+        (revision,),
+    ).fetchone()
+    if row is None:
+        raise Fault("UNKNOWN_REVISION")
+    record = store.load(row["payload"])
+    return {
+        "revision": revision,
+        "run": row["run"],
+        "generation": row["generation"],
+        "parent": row["parent"],
+        "library": row["library"],
+        "manifest": row["manifest"],
+        "snapshot": row["payload"],
+        "change": row["change"],
+        **record["summary"],
+    }
+
+
+def verify(draft, knowledge, review_hash=None):
+    draft.check_binding()
+    report = validate_order(
+        draft.order,
+        draft.plan,
+        knowledge,
+        decision=draft.decision,
+        authorized_review_hash=review_hash,
+    )
+    if canonical_json(report) != canonical_json(draft.validation):
+        raise Fault("REPORT_MISMATCH")
+
+
+def preserve(store, run, draft, knowledge, *, change=None, review_hash=None, model=None):
+    """Called inside the same transaction as the event and pointer changes."""
+    verify(draft, knowledge, review_hash)
+    decision, report = draft.decision, draft.validation
+    revision = decision.decision_revision_id
+    parent = decision.payload.parent_revision_id
+    state = store.state()
+    if (
+        state["run"] != run
+        or state["revision"] != parent
+        or state["library"] != knowledge.library
+        or state["experience"] != knowledge.experience
+        or decision.payload.input_generation != state["generation"]
+    ):
+        raise Fault("STALE_STATE")
+    meta = {
+        "eligible": report.approval_eligible,
+        "payload": decision.payload_hash,
+        "report": report.report_hash,
+        "selected": len(decision.payload.selections),
+        "issues": len(report.issues),
+        "exhausted": draft.plan.search.budget_exhausted,
+    }
+    verified = store.save(report)
+    snapshot = store.save(
+        {
+            "summary": meta,
+            "report": verified,
+            "plan_hash": draft.validated_plan_hash,
+            "model": model,
+            "parts": {k: store.save(getattr(draft, k)) for k in PARTS},
+        }
+    )
+    store.db.execute(
+        "INSERT INTO revisions VALUES(?,?,?,?,?,?,?)",
+        (
+            revision,
+            run,
+            knowledge.library,
+            parent,
+            snapshot,
+            verified,
+            store.save(change) if change else None,
+        ),
+    )
+    store.db.executemany(
+        "INSERT INTO selections VALUES(?,?,?,?)",
+        ((revision, knowledge.library, f, c) for f, c in decision.payload.selections.items()),
+    )
+    if assignments(store, revision) != dict(decision.payload.selections):
+        raise Fault("SELECTION_MISMATCH")
+    store.db.execute("UPDATE project SET revision=?,confirmed=NULL", (revision,))
+    return summary(store, revision)
+
+
+def load_draft(store, revision):
+    head = summary(store, revision)
+    record = store.load(head["snapshot"])
+    stored = store.db.execute("SELECT report FROM revisions WHERE id=?", (revision,)).fetchone()[0]
+    if stored != record["report"]:
+        raise Fault("REPORT_MISMATCH")
+    draft = Draft(
+        **{
+            name: cls.model_validate_json(store.get(record["parts"][name]))
+            for name, cls in PARTS.items()
+        },
+        validation=ValidationReport.model_validate_json(store.get(stored)),
+        validated_plan_hash=record["plan_hash"],
+    )
+    draft.check_binding()
+    decision = draft.decision
+    if (
+        decision.decision_revision_id != revision
+        or decision.payload_hash != head["payload"]
+        or decision.payload.parent_revision_id != head["parent"]
+        or decision.payload.input_generation != head["generation"]
+        or draft.validation.report_hash != head["report"]
+        or draft.validation.approval_eligible != head["eligible"]
+        or dict(decision.payload.selections) != assignments(store, revision)
+    ):
+        raise Fault("REVISION_MISMATCH")
+    return draft
+
+
+def coverage(draft, details):
+    by_function = {a.function_id: a for a in draft.plan.assessments}
+    systems = {r["function"]: r["system"] for r in details["rows"]}
+    rows = []
+    for system in SYSTEMS:
+        for function in sorted(f for f, s in systems.items() if s == system):
+            answer = by_function.get(function)
+            selected = draft.plan.selections.get(function)
+            rows.append(
+                {
+                    "system": system,
+                    "function": function,
+                    "choice": selected,
+                    "demand": answer.demand_state if answer else "UNVERIFIED",
+                    "status": answer.resolution if answer else "UNVERIFIED",
+                    "questions": list(answer.unresolved_questions) if answer else [],
+                    "candidates": list(answer.candidate_revision_ids) if answer else [],
+                }
+            )
+    return rows
+
+
+def choices(draft, details):
+    checked = {
+        a.config_revision_id: a
+        for packet in draft.preparation.packets.values()
+        for a in packet.assessments
+    }
+    for row in details["rows"]:
+        item = checked.get(row["choice"])
+        yield row | {
+            "selected": draft.plan.selections.get(row["function"]) == row["choice"],
+            "eligible": item.eligible if item else None,
+            "checks": [c.model_dump(mode="json") for c in item.checks] if item else [],
+        }
+
+
+def read(store, query):
+    revision = query.revision or store.state()["revision"]
+    if query.resource == "revisions":
+        if query.revision:
+            return [summary(store, revision)]
+        return [
+            summary(store, row[0])
+            for row in store.db.execute("SELECT id FROM revisions ORDER BY rowid DESC")
+        ]
+    if not revision:
+        return []
+    header = summary(store, revision)
+    draft = load_draft(store, revision)
+    details = store.load(header["library"])
+    if query.resource == "coverage":
+        return coverage(draft, details)
+    if query.resource == "choices":
+        return [
+            r
+            for r in choices(draft, details)
+            if not query.target or query.target in (r["choice"], r["function"])
+        ]
+    if query.resource == "trace":
+        record = store.load(header["snapshot"])
+        traces = {
+            "manifest": [store.load(header["manifest"])],
+            "model": [record["model"]] if record["model"] else [],
+            "dependencies": draft.plan.dependency_edges,
+            "rejected": draft.plan.rejected_branches,
+            "claims": draft.plan.coverage_claims,
+            "search": [draft.plan.search],
+            "discovery": [draft.discovery],
+            "facts": draft.order.facts,
+            "rules": list(
+                {
+                    r.rule_revision_id: r
+                    for packet in draft.preparation.packets.values()
+                    for r in packet.rules
+                }.values()
+            ),
+        }
+        if query.target not in traces:
+            raise Fault("UNKNOWN_TRACE")
+        return [
+            row if isinstance(row, dict) else row.model_dump(mode="json")
+            for row in traces[query.target]
+        ]
+    if query.resource == "issues":
+        return [issue.model_dump(mode="json") for issue in draft.validation.issues]
+    raise Fault("UNAVAILABLE")

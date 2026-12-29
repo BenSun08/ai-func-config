@@ -2,10 +2,12 @@
 
 import sqlite3
 from contextlib import closing
+from functools import wraps
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import RLock
 
-from busconfig.desktop import experience
+from busconfig.desktop import experience, records, runs
 from busconfig.desktop.backup import restore_into, snapshot
 from busconfig.desktop.boundary import Fault, Files
 from busconfig.desktop.commands import Backup, Create, Import, Intake, Open, Publish, Query, Restore
@@ -33,8 +35,19 @@ def project_view(store):
     return state
 
 
+def locked(method):
+    @wraps(method)
+    def serialized(self, *args, **kwargs):
+        with self.lock:
+            return method(self, *args, **kwargs)
+
+    return serialized
+
+
 class Workstation:
     def __init__(self, home: Path, files: Files, *, inject=ignore):
+        self.lock = RLock()
+        self.runner = runs.Runner(self)
         self.home = local(home)
         self.files = files
         self.inject = inject
@@ -46,7 +59,9 @@ class Workstation:
             raise Fault("NO_PROJECT")
         return self.active
 
+    @locked
     def close(self):
+        self.runner.job = None
         if self.active:
             self.active.close()
             self.active = None
@@ -68,12 +83,17 @@ class Workstation:
                 rows.append({"project": folder.name, "error": "UNREADABLE"})
         return rows
 
+    @locked
     def read(self, query: Query):
         if query.resource == "projects":
             return self.projects()
         store = self.store
         if query.resource == "state":
             return [project_view(store)]
+        if query.resource == "runs":
+            return [dict(row) for row in store.db.execute("SELECT * FROM runs ORDER BY rowid DESC")]
+        if query.resource in {"revisions", "coverage", "trace", "choices", "issues"}:
+            return records.read(store, query)
         if query.resource == "experience":
             return experience.rows_for(store, query.target)
         if query.resource == "library":
@@ -163,12 +183,17 @@ class Workstation:
                 self.inject("project_published")
         return self.switch(slot, check, command)
 
+    @locked
     def execute(self, command, check):
         if isinstance(command, Open):
             return self.switch(command.project, check)
         if isinstance(command, Create | Restore):
             return self.install(command, check)
         store = self.store
+        if command.op.startswith("run."):
+            return self.runner.execute(command, check)
+        if self.runner.job:
+            raise Fault("RUN_IN_PROGRESS")
         if isinstance(command, Import) and command.op == "library.import":
             return store.apply(
                 command,

@@ -258,7 +258,8 @@ validation path for workbook and UI data. Each draft has 1–500 rows.
    against the whole rule set. For each distinct group of active rules touching
    the same functions, combine compatible predicates and parent choices at
    every effective boundary, including the day after an exception expires.
-   A collective conflict or more than 4,096 combinations blocks publication.
+   Each group must admit a full choice assignment, including all exclusions.
+   A contradiction or more than 4,096 search steps blocks publication.
    Read targets `receipt` and
    `cases` for results. Publication recomputes the receipt with the pinned
    library and rejects failed or stale results. A single engineer can call
@@ -275,3 +276,35 @@ validation path for workbook and UI data. Each draft has 1–500 rows.
 | 禁止 | Owner | Forbidden revision | Empty |
 | 依赖 | Required function | Allowed revision | Triggering revision of another function |
 | 互斥 | Owner | First excluded revision | Incompatible revision of another function |
+
+## Whole-order run
+
+With all four inputs bound to the selected library and published experience,
+call `run.start` with the current mutation envelope and optional `max_nodes`
+(0–10,000, default 10,000). Retain the returned run ID and manifest digest.
+Retry a lost response with the same envelope. A new key starts a different
+run even for identical content. The service's file-based draft ID is unchanged.
+
+- Poll `run.status` with `run`. Stages cover discovery, assessment, planning,
+  validation and saving. Reads remain available during computation. Use
+  `run.cancel` before publication. Switching or closing the project abandons
+  unfinished work. On reopening, only explicit `run.resume` can restart an
+  interrupted current run, with the same pins. Cancellation cannot be resumed.
+- Completion commits one root revision, including a blocked or exhausted
+  proposal. Check `r0.eligible` and the issues before review. A failed run
+  has a safe stage code and no root. Reopen or retry never creates another R0.
+- Page `runs`, `revisions`, `coverage`, `issues` and `choices`. Set `revision`
+  for history. Choices can filter by function or revision key in `target`.
+  For `trace` use target `manifest`, `model`, `discovery`, `facts`, `rules`,
+  `dependencies`, `rejected`, `claims` or `search`. Manifest pins include
+  native input and mapping hashes, release IDs, link and discovery policies,
+  reader and validator versions, budgets and connection mode.
+- Before recording decisions the worker reopens the source and release pins
+  and recomputes the independent report. An invalid binding aborts the entire
+  write. The background thread never owns a second database connection.
+
+Run `uv run --frozen pytest -q tests/desktop/test_r0.py`. With the model off,
+the complete and alternative Prism runs select nine exact revisions each.
+Missing proof and conflicting assertions leave blocked roots with no complete
+selection. Both remain inspectable, including all 18 candidate rows. These
+development fixtures measure behavior only.
