@@ -162,21 +162,30 @@ def load_draft(store, revision):
 
 def coverage(draft, details):
     by_function = {a.function_id: a for a in draft.plan.assessments}
-    systems = {r["function"]: r["system"] for r in details["rows"]}
+    owners = {r["function"]: r for r in details["rows"]}
     rows = []
     for system in SYSTEMS:
-        for function in sorted(f for f, s in systems.items() if s == system):
+        for function in sorted(f for f, row in owners.items() if row["system"] == system):
             answer = by_function.get(function)
+            packet = draft.preparation.packets.get(function)
             selected = draft.plan.selections.get(function)
             rows.append(
                 {
                     "system": system,
                     "function": function,
+                    "name": owners[function]["name"],
                     "choice": selected,
                     "demand": answer.demand_state if answer else "UNVERIFIED",
                     "status": answer.resolution if answer else "UNVERIFIED",
                     "questions": list(answer.unresolved_questions) if answer else [],
                     "candidates": list(answer.candidate_revision_ids) if answer else [],
+                    "replaceable": [
+                        item.config_revision_id
+                        for item in packet.assessments
+                        if item.eligible and item.config_revision_id != selected
+                    ]
+                    if packet and answer and answer.demand_state == "REQUIRED"
+                    else [],
                 }
             )
     return rows
@@ -254,5 +263,9 @@ def read(store, query):
     if query.resource == "issues":
         return triage.issues(draft)
     if query.resource == "targets":
-        return list(triage.targets(draft))
+        return [
+            row
+            for row in triage.targets(draft)
+            if not query.target or query.target == row["function"]
+        ]
     raise Fault("UNAVAILABLE")

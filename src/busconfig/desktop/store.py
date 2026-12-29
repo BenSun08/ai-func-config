@@ -24,7 +24,11 @@ def decode(data):
 
 def slot_id(command):
     # A deterministic location allows create/restore retries even after a lost reply.
-    return canonical_hash([command.op, command.key])[7:39]
+    return installation_slot(command.op, command.key)
+
+
+def installation_slot(operation, key):
+    return canonical_hash([operation, key])[7:39]
 
 
 def slot_path(home, slot):

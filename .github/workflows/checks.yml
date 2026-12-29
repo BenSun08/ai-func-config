@@ -40,6 +40,8 @@ jobs:
         run: python scripts/check_repo.py core
       - name: Exercise the portable desktop application on synthetic inputs
         run: uv run --frozen pytest -q tests/desktop
+      - name: Exercise the local UI with Chromium and a real pipe worker
+        run: uv run --frozen pytest -q desktop/tests/test_ui.py
 
   windows:
     name: Windows host (Server, supplemental)
@@ -77,3 +79,5 @@ jobs:
           cargo build --locked
       - name: Open WebView2 and recover the worker
         run: powershell -NoProfile -File desktop/tests/host.ps1
+      - name: Exercise a whole order in the native WebView2 workstation
+        run: powershell -NoProfile -File desktop/tests/workstation.ps1

@@ -76,8 +76,10 @@ explicit request. The historical plan and past goal do not grant permissions.
 [Repository checks](../../.github/workflows/checks.yml) runs on pull requests
 with read-only content access. It checks the merge result against its first
 parent, installs from the lockfile, then runs `core` and `tests/desktop` on Linux.
-A Windows Server job runs the desktop suite, locked host and WebView2
-with the [desktop commands](desktop.md#windows-host). Both checkouts omit
+The [workstation checks](desktop.md#workstation-checks) add a local Chromium
+workflow on Linux and a native picker and WebView2 order on Windows Server.
+The Windows job also runs the portable desktop suite and
+[locked host checks](desktop.md#windows-host). Both checkouts omit
 private input directories. The jobs use no project credentials, external
 models, database services or deployment steps. The service, browser and release
 checks above still need their own environments.

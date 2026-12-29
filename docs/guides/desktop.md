@@ -458,3 +458,74 @@ export and historical replay use stored receipts offline.
 Run `uv run --frozen pytest -q tests/desktop/test_providers.py` for synthetic
 transports, payload and credential boundaries, fallback parity, cancellation
 and interrupted dispatches. No live provider quality or latency is measured.
+
+## Workstation walkthrough
+
+Use the [Prism inputs](#prism-development-orders) on a test account. Open
+BusConfig and leave **连接设置** at **禁用模型**. No database, server, CLI,
+network connection or human reference is needed in the application.
+
+1. In **项目中心** enter a project and local engineer, then **创建项目**.
+   Projects stay in local application data. **备份项目** writes a verified
+   copy to a selected directory. **还原备份** opens a separate local copy.
+2. In **功能库** import `library.xlsx`, inspect all nine systems and choose
+   **发布功能库**. In **经验规则** import `experience.xlsx` or enter rules
+   with **新增规则**. Run **运行测试**, inspect **查看测试**, then publish.
+   Editing, copying and retiring a rule create drafts. Switching a release
+   requires a new order binding. A draft alone leaves the active run intact.
+3. In **订单资料** choose the four workbooks under `orders/complete/` in
+   vehicle, pins, switches and logic order. Choose **绑定四份资料**. Inspect
+   source issues and **定位** to see original sheet, cells, text and scope.
+   A new binding moves earlier runs into history.
+4. In **整单选配** choose **开始选配**, or cancel or resume an interrupted
+   run. Review R0 coverage, alternatives, checks, dependencies and effective
+   connection mode. The full R0 remains available after corrections.
+5. In **复核确认** inspect the risk queue. Historical views are read-only.
+   On the working revision, clarify `F-CALL · call` to the literal text
+   `text` with a reason. **预览影响** shows the prior and proposed choices,
+   affected functions and changed rules. Apply the change and verify
+   `CALL-B.1`. **确认整单** and **确认并保存** generate a separate receipt.
+   A new edit requires fresh confirmation. Try `orders/conflict/` separately
+   and check that unresolved fan evidence prevents confirmation and export.
+6. In **交付与对照** edit D1, optionally select `template.xlsx` and choose
+   a local output directory. Reopen the [pair](#confirmed-workbook-pair).
+   For an interrupted export use **恢复导出** with its original directory.
+   Optional [human comparison](#independent-comparison) has separate controls
+   and output. The latest confirmed title returns after restart.
+
+Use Tab, Shift+Tab and Enter. Escape closes dialogs. Alt+1 through Alt+8
+switch sections in sidebar order. Unsaved review text survives navigation
+within the window. Reload or reconnect clears it, the preview and file grants.
+The worker reopens the project and the window checks any pending key against
+the command journal before offering further work. For lost create and restore
+replies, `read` of `projects` with the command key as `target` resolves only
+matching installation slots. Other `projects` reads omit the target.
+The `coverage` resource also returns function names and eligible replacement
+IDs. A `targets` query may restrict to a function. The worker rechecks all
+actions regardless of which UI controls were enabled.
+
+### Workstation checks
+
+```sh
+uv run --frozen pytest -q tests/desktop/test_workstation.py
+uv run --frozen pytest -q desktop/tests/test_ui.py
+```
+
+The first command runs actual isolated Python children and terminates test
+workers at durable write boundaries. The second uses local Chromium,
+intercepts the local asset origin with the same CSP and simulates the Tauri
+bridge and file picker only. Set `BUSCONFIG_CHROMIUM_PATH` to select Chromium
+and optionally `BUSCONFIG_UI_SCREENS` to a fresh temporary folder for
+synthetic screenshots. It covers keyboard completion, compact viewports,
+long Chinese evidence, inert markup, interruption after a commit, recovery
+after pair publication, comparison isolation and independent file readback.
+
+On a disposable Windows test account run
+`powershell -NoProfile -File desktop/tests/workstation.ps1` from the checkout
+root after the [host build](#windows-host). This uses Windows UI Automation
+against WebView2, the real pickers and the isolated worker. It reopens the
+result, checks the saved D1 and reconciles both files to the local Rn. The
+optional `-Binary`, `-Python` and `-Sample` paths select an installed build,
+its interpreter and the already-rendered Prism directory. The script keeps
+the disposable project and workbooks. Record native and portable results
+separately. Chromium viewport tests do not verify Windows display scaling.
