@@ -166,13 +166,16 @@ class Select(Mutation):
     release: Digest
 
 
-class Configure(Mutation):
-    op: Literal["connection.set"]
+class Connection(DomainModel):
     mode: Mode
     endpoint: Text | None = None
     model: Label | None = None
     credential_ref: Id | None = None
     allow_redacted: bool = False
+
+
+class Configure(Mutation, Connection):
+    op: Literal["connection.set"]
 
 
 class Start(Mutation):

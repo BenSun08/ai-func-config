@@ -17,18 +17,19 @@ Shared computation checks passed 125 locally. The 9,000 ID paging
 regression and 34 related protocol and R0 checks also passed.
 D07 passed (#17), 111 desktop tests on Linux and Windows Server. Local
 service review and approval checks passed 30.
-D08 (#18) passed 129 desktop tests on Linux and Windows Server including 18 pair publication
-cases. Text encoding, workbook export and integrity passed 47 on disposable
-PostgreSQL 16.2. Repeat interrupted publication with the installer.
-D09.1–3 passed locally. Next [D10.1](design/desktop-implementation-plan.md#d10-model-connections)
-pins advisory connections and keeps credentials outside project data.
+D08 passed (#18), 129 desktop tests per platform, including 18 workbook
+pair tests. Text encoding, workbook export and integrity passed 47 locally.
+D09 passed (#19), 135 desktop tests per platform including six independent
+comparison cases. Both changes passed five native Windows Server tests.
+D10.1–3 passed locally. Next [D11.1](design/desktop-implementation-plan.md#d11-integrated-workstation)
+connects the workstation to the verified commands. Keep the Windows client
+acceptance steps open until tested on both disconnected targets.
 
-- D09 [independent comparison](guides/desktop.md#independent-comparison)
-  on Linux, Python 3.12.14, disabled model. On top of `be3436d`,
-  `uv run --frozen pytest -q tests/desktop` passed 135 including six new
-  comparison tests. `python scripts/check_repo.py core` passed 1,581.
-  Rust 1.94.0 passed formatting, four native tests and the Windows MSVC
-  target check. No human reference was used to compute a decision.
+- D10 [model connections](guides/desktop.md#optional-model-connection) on
+  `085cbde`, Linux, Python 3.12.14. `uv run --frozen pytest -q tests/desktop`
+  passed 176 including 41 provider tests. `python scripts/check_repo.py core`
+  passed 1,581. Model contracts and service wire behavior passed 77 on
+  disposable PostgreSQL 16.2. Mocked advice, no live inference or billing.
 - D00 on service base `f8bc3e9`, Python 3.12.14, model disabled.
   `python scripts/check_repo.py setup` and `quick` passed (221 tests).
   `uv run --frozen python -m scripts.desktop_baseline` reproduced the
@@ -41,7 +42,14 @@ pins advisory connections and keeps credentials outside project data.
 
 ## Service next action
 
-Investigate the existing M1 native replay discrepancy before release verification.
+Investigate existing M1 and M2 replay discrepancies before service release verification.
+The full `uv run --frozen pytest -q tests/integration` run after D06 on
+Linux, PostgreSQL 16.2 and disabled models passed 3,160 and failed 11.
+All 11 are in `tests/integration/test_model_comparison_report.py`.
+The same selector on the unchanged `f8bc3e9` tree and D10, with the same
+interpreter and lock, returned the same 97 passes and 11 failures by ID.
+Preserve the historical M2 controls while investigating their identity pins.
+
 Reproduce with `BUSCONFIG_MODEL_MODE=disabled uv run --frozen python -m scripts.check_artifacts`.
 Compare the knowledge identity and decision in a fresh temporary draft with
 `docs/examples/m1/E01/`. Preserve frozen evidence. A new reference needs its

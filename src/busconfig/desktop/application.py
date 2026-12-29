@@ -7,11 +7,21 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import RLock
 
-from busconfig.desktop import comparison, experience, exports, records, review, runs
+from busconfig.desktop import (
+    advice,
+    comparison,
+    experience,
+    exports,
+    provider,
+    records,
+    review,
+    runs,
+)
 from busconfig.desktop.backup import restore_into, snapshot
-from busconfig.desktop.boundary import Fault, Files
+from busconfig.desktop.boundary import Credentials, Fault, Files, Provider
 from busconfig.desktop.commands import (
     Backup,
+    Configure,
     Create,
     Import,
     Intake,
@@ -55,11 +65,21 @@ def locked(method):
 
 
 class Workstation:
-    def __init__(self, home: Path, files: Files, *, inject=ignore):
+    def __init__(
+        self,
+        home: Path,
+        files: Files,
+        *,
+        inject=ignore,
+        credentials: Credentials | None = None,
+        transport: Provider | None = None,
+    ):
         self.lock = RLock()
         self.runner = runs.Runner(self)
         self.home = local(home)
         self.files = files
+        self.credentials = credentials if credentials is not None else provider.WindowsCredentials()
+        self.transport = transport if transport is not None else provider.Direct()
         self.inject = inject
         self.active: Store | None = None
 
@@ -195,6 +215,11 @@ class Workstation:
                                 (slot, command.name, command.actor),
                             )
                             return store.state()
+                        # Backup bytes do not grant permission to use this machine's
+                        # credentials or network. Keep historical run pins unchanged.
+                        store.db.execute(
+                            "UPDATE project SET connection=?", ('{"mode":"disabled"}',)
+                        )
                         return store.state() | {"restored": receipt}
 
                     store.apply(command, check, install)
@@ -214,6 +239,8 @@ class Workstation:
         store = self.store
         if command.op.startswith("run."):
             return self.runner.execute(command, check)
+        if isinstance(command, Configure):
+            return store.apply(command, check, lambda: advice.configure(store, command))
         if self.runner.job:
             raise Fault("RUN_IN_PROGRESS")
         if command.op in ("compare", "compare.template"):

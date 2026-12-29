@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from threading import Thread
 from typing import Literal
 
-from busconfig.desktop import experience, records
+from busconfig.desktop import advice, experience, records
 from busconfig.desktop.boundary import Fault
 from busconfig.desktop.commands import Cancel, Resume, Status
 from busconfig.desktop.intake import replay
@@ -59,7 +59,7 @@ class Inputs:
         return SearchBudget.model_validate(self.manifest["budget"])
 
 
-def inputs(store, run, nodes):
+def inputs(store, run, nodes, *, connection=None):
     state = store.state()
     binding, ledger, details, order = replay(store)
     rule_set = experience.published(store, details)
@@ -88,10 +88,10 @@ def inputs(store, run, nodes):
         "validator": VALIDATOR,
         "link_policy": order.context.link_policy,
         "aliases": canonical_hash(order.registry),
-        "connection": state["connection"],
+        "connection": advice.profile(state["connection"])
+        if connection is None
+        else advice.verify_pin(connection),
     }
-    if manifest["connection"]["mode"] != "disabled":
-        raise Fault("UNSUPPORTED_CONNECTION")
     return Inputs(manifest, ledger, details, order, snap)
 
 
@@ -100,7 +100,7 @@ def pinned(store, run):
     if not row:
         raise Fault("UNKNOWN_RUN")
     manifest = store.load(row[0])
-    context = inputs(store, run, manifest["budget"]["max_nodes"])
+    context = inputs(store, run, manifest["budget"]["max_nodes"], connection=manifest["connection"])
     if canonical_hash(context.manifest) != row[0]:
         raise Fault("RUN_INPUTS_CHANGED")
     return context
@@ -197,6 +197,10 @@ class Runner:
         if store.state()["run"] != run or row["status"] not in (*ACTIVE, "interrupted"):
             raise Fault("NOT_CANCELLABLE")
         store.db.execute("UPDATE runs SET status='cancelled',stage='cancelled' WHERE id=?", (run,))
+        store.db.execute(
+            "UPDATE dispatches SET status='uncertain' WHERE id=? AND status='sending'",
+            ("advice:" + run,),
+        )
         return {"run": run, "status": "cancelled"}
 
     def active(self, store, context):
@@ -233,6 +237,9 @@ class Runner:
 
         try:
             draft, model = compute(context, checkpoint)
+            if context.manifest["connection"]["mode"] != "disabled":
+                checkpoint("advice")
+                model = advice.advise(self, store, context, draft)
             checkpoint("saving")
             with self.app.lock:
                 self.active(store, context)
@@ -246,7 +253,11 @@ class Runner:
                     if canonical_hash(draft.order) != fresh.manifest["linked"]:
                         raise Fault("ORDER_CHANGED")
                     result = records.preserve(
-                        store, context.run, draft, fresh.knowledge, model=model
+                        store,
+                        context.run,
+                        draft,
+                        fresh.knowledge,
+                        model=advice.finalize(store, context, model),
                     )
                     store.db.execute(
                         "UPDATE runs SET status='complete',stage='complete' WHERE id=?",

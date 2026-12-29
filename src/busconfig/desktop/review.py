@@ -1,6 +1,6 @@
 """Replay the native review chain before accepting a preview, a correction or a confirmation."""
 
-from busconfig.desktop import records, runs
+from busconfig.desktop import advice, records, runs
 from busconfig.desktop.boundary import Fault
 from busconfig.desktop.commands import Change, Confirm, Preview
 from busconfig.domain.contracts import ReviewedChoice, ReviewState
@@ -122,7 +122,7 @@ def replay(store):
     ]
     if not chain or chain[-1]["revision"] != state["revision"]:
         raise Fault("STALE_STATE")
-    draft, model = runs.compute(context, None)
+    draft, _ = runs.compute(context, None)
     for index, head in enumerate(chain):
         revision = head["revision"]
         saved = records.load_draft(store, revision)
@@ -131,6 +131,7 @@ def replay(store):
         if index == 0:
             if head["change"] is not None or head["parent"] is not None:
                 raise Fault("INVALID_REVIEW_CHAIN")
+            model = advice.replay(store, context, draft, store.load(head["snapshot"])["model"])
             op = "run.finish"
         else:
             if not head["change"] or head["parent"] != draft.decision.decision_revision_id:
