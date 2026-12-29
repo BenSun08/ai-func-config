@@ -186,22 +186,31 @@ class Store:
                 self.guard(command)
             check()
             result = action(prepared) if prepare else action()
-            encoded = canonical_json(result)
-            if len(encoded) > 512 * 1024:
-                raise Fault("RESPONSE_LIMIT")
-            self.db.execute(
-                "UPDATE commands SET stage='committed', result=? WHERE key=?",
-                (encoded.decode(), command.key),
-            )
-            self.db.execute(
-                "INSERT INTO events(key,op,actor,at,generation,revision,result) "
-                "SELECT ?,?,actor,?,generation,revision,? FROM project",
-                (command.key, command.op, milliseconds(), canonical_hash(result)),
-            )
+            self.commit_result(command.key, command.op, result)
             self.inject("before_commit")
             check()
         self.inject("after_commit")
         return result
+
+    def commit_result(self, key, op, result):
+        """Commit once, also for a pair recovered in a new worker session."""
+        if not self.db.in_transaction:
+            raise RuntimeError("Commit needs a transaction")
+        encoded = canonical_json(result)
+        if len(encoded) > 512 * 1024:
+            raise Fault("RESPONSE_LIMIT")
+        changed = self.db.execute(
+            "UPDATE commands SET stage='committed', result=? "
+            "WHERE key=? AND op=? AND stage='prepared'",
+            (encoded.decode(), key, op),
+        ).rowcount
+        if changed != 1:
+            raise Fault("COMMAND_CONFLICT")
+        self.db.execute(
+            "INSERT INTO events(key,op,actor,at,generation,revision,result) "
+            "SELECT ?,?,actor,?,generation,revision,? FROM project",
+            (key, op, milliseconds(), canonical_hash(result)),
+        )
 
     def dispatch(self, ident, request, send):
         """Persist intent outside the network call. Never repeat an uncertain dispatch."""

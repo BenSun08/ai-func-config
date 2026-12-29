@@ -229,7 +229,14 @@ class Export(Mutation):
     revision: Id
     destination: Id
     template: Id | None = None
-    title: Label | None = None
+    title: Text | None = None
+
+
+class RecoverExport(Mutation):
+    op: Literal["export.recover"]
+    revision: Id
+    original: Id
+    destination: Id
 
 
 class ExportExperience(Mutation):
@@ -272,6 +279,7 @@ Operation = Annotated[
     | Correct
     | Confirm
     | Export
+    | RecoverExport
     | ExportExperience
     | Compare,
     Field(discriminator="op"),
