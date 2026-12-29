@@ -5,12 +5,17 @@ and clauses, then review, approve and export one revision. Each function
 can select **one complete configuration at most**. Missing evidence,
 source conflicts and unverified behavior remain visible.
 
+**Contributing or resuming work?** Read [AGENTS.md](AGENTS.md), then
+choose one route in the [documentation map](docs/README.md).
+The [Windows desktop design](docs/design/desktop.md) is a future target.
+The commands here exercise the existing Python service and CLI.
+
 | To try | Start here |
 |---|---|
 | A model-free draft without services | [Local setup](#local-setup) and [native draft](#run-a-native-draft) |
-| Interactive review in a local browser | [Development walkthrough](docs/review-demo.md) |
-| Four example orders and a signed workbook | [Demonstration and learning guide](docs/demo.md) |
-| Private Linux installation, backup and restore | [Operator runbook](docs/runbook.md) and [delivery record](docs/release-readiness.md) |
+| Interactive review in a local browser | [Development walkthrough](docs/guides/review-demo.md) |
+| Four example orders and a signed workbook | [Demonstration and learning guide](docs/guides/demo.md) |
+| Private Linux installation, backup and restore | [Operator runbook](docs/operations/runbook.md) and [delivery record](docs/operations/release-readiness.md) |
 | Measurement results and limitations | [Frozen v0.1 study](evals/reports/release-v0.1.md) |
 
 Use synthetic inputs only. The 0.1.1 package defaults to function
@@ -22,33 +27,33 @@ materials. The kit includes operator scripts and four orders under
 
 ## Engineering guides
 
-Synthetic-data application following the [detailed design](docs/Bus_Config_AI_Detailed_Design_EN_v3.md)
-and [implementation plan](docs/Bus_Config_AI_Implementation_Plan_EN_v1.md).
-Local work covers immutable [contracts](docs/contracts.md), native
-XLSX and DOCX ingestion, reviewed [knowledge](docs/knowledge-authoring.md),
-[order interpretation](docs/source-language-templates.md), [retrieval](docs/retrieval-baseline.md),
-[engineering validation](docs/engineering-validation.md) and
-[model-free drafts](docs/m1-demo.md). An optional [local model adapter](docs/model-endpoint.md)
+Synthetic-data application following the [detailed design](docs/design/Bus_Config_AI_Detailed_Design_EN_v3.md)
+and [implementation plan](docs/design/Bus_Config_AI_Implementation_Plan_EN_v1.md).
+Local work covers immutable [contracts](docs/reference/contracts.md), native
+XLSX and DOCX ingestion, reviewed [knowledge](docs/guides/knowledge-authoring.md),
+[order interpretation](docs/reference/source-language-templates.md), [retrieval](docs/reference/retrieval-baseline.md),
+[engineering validation](docs/reference/engineering-validation.md) and
+[model-free drafts](docs/guides/m1-demo.md). An optional [local model adapter](docs/reference/model-endpoint.md)
 provides advisory proposals. Both the [original comparison](evals/reports/m2-comparison.md)
-and the [current order check](docs/model-endpoint.md#current-custom-order-comparison)
+and the [current order check](docs/reference/model-endpoint.md#current-custom-order-comparison)
 found no useful live gain.
-See the [local PostgreSQL setup](docs/database.md) for schema migrations.
-The [worker guide](docs/api.md) covers the durable queue, restart
+See the [local PostgreSQL setup](docs/operations/database.md) for schema migrations.
+The [worker guide](docs/reference/api.md) covers the durable queue, restart
 demonstration, model fallback and shared artifact directory.
-The [interactive demo](docs/review-demo.md) walks through local sign-in,
+The [interactive demo](docs/guides/review-demo.md) walks through local sign-in,
 native import, evidence comparison, replacement, approval and export in a browser.
 
 For a release that needs review after an upgrade, follow the
-[order recovery steps](docs/api.md#recover-an-order-after-a-knowledge-change).
+[order recovery steps](docs/reference/api.md#recover-an-order-after-a-knowledge-change).
 Compare a [draft](tests/fixtures/exports/draft.xlsx) and the
 [earlier approval](tests/fixtures/exports/approved.xlsx) using the
-[workbook guide](docs/export-columns.md).
-The [progress ledger](docs/progress.md) records commands and local integration.
+[workbook guide](docs/reference/export-columns.md).
+The [progress ledger](docs/history/progress.md) records commands and local integration.
 
 ## Local setup
 
 Use Python 3.12 and uv (verified versions and hardware are in
-[environment.md](docs/environment.md)). From the repository root:
+[environment.md](docs/operations/environment.md)). From the repository root:
 
 ```sh
 uv sync --locked
@@ -80,7 +85,7 @@ uv run busconfig run --order runtime/demo/orders/E01 --knowledge runtime/demo-re
 
 Open `runtime/demo-run/draft.md` or see the
 [recorded draft](docs/examples/m1/E01/draft.md).
-[The demonstration guide](docs/m1-demo.md) describes the conflict,
+[The demonstration guide](docs/guides/m1-demo.md) describes the conflict,
 connected behavior and complete signed schedule examples.
 
 ## Settings
@@ -107,11 +112,11 @@ engineering inputs may be used in this independent project.
 ## Verification
 
 Integration and full-suite checks require the dedicated PostgreSQL test
-URL from the [database guide](docs/database.md). Browser checks require a
-[compatible Chromium binary](docs/environment.md#local-review-application-environment).
+URL from the [database guide](docs/operations/database.md). Browser checks require a
+[compatible Chromium binary](docs/operations/environment.md#local-review-application-environment).
 Deployment and recovery checks require a dedicated Linux Docker
 host, the pinned local images and a verified wheelhouse. Configure
-the [full test environment](docs/environment.md#configure-the-full-test-suite)
+the [full test environment](docs/operations/environment.md#configure-the-full-test-suite)
 before running all groups. Use a clean checkout so that local data
 stays outside test discovery. Unit tests and the model-free draft
 run independently of those services.
@@ -136,7 +141,7 @@ alongside the [measurement protocol](docs/evaluation-protocol.md)
 and the [scenario register](evals/gold/release-v1/mandatory.json).
 For v0.1 the default is function discovery with the model disabled.
 It completed 3/9 validation orders and 5/6 held-out orders.
-[The decision record](docs/decisions.md#where-the-selected-policy-still-fails)
+[The decision record](docs/history/decisions.md#where-the-selected-policy-still-fails)
 explains the missed choices. The report includes per-family counts, the
 failed first validation and the cost of reusing known cases.
 The [policy record](evals/reports/v0.1/decision.json) predates
@@ -168,5 +173,5 @@ It writes a new receipt at a fresh path. Keep the frozen reports
 and their inputs intact.
 
 See
-[progress.md](docs/progress.md) for exact commands, observed results, scope
+[progress.md](docs/history/progress.md) for exact commands, observed results, scope
 decisions, remaining limitations and the next subtask.

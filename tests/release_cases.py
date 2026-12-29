@@ -65,7 +65,7 @@ def exercise(folder):
         # Only display known diagnostics from our own controlled command.
         steps = re.findall(rb"^Linux operator step failed \(([a-z]+)\)$", job.stderr, re.M)
         step = steps[-1].decode() if steps else "prerequisites, verification or teardown"
-        raise RuntimeError(f"Linux rehearsal failed at {step}. See docs/runbook.md.")
+        raise RuntimeError(f"Linux rehearsal failed at {step}. See docs/operations/runbook.md.")
     report = json.loads(job.stdout)
     proof = folder / "rehearsal.json"
     proof.write_bytes(job.stdout)

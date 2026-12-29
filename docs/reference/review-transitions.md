@@ -227,7 +227,7 @@ before using a file. A successful download alone establishes neither.
 The historical download preserves its original contents and hash.
 
 Exercise the transitions against the isolated database from
-[the PostgreSQL guide](database.md).
+[the PostgreSQL guide](../operations/database.md).
 
 ```bash
 uv run --frozen pytest tests/integration/test_review_service.py tests/integration/test_review_evidence.py tests/integration/test_review_approval.py tests/integration/test_review_preconditions.py tests/unit/test_review_values.py -q

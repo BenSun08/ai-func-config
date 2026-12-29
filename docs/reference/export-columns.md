@@ -6,7 +6,7 @@ review copy, including when a report says it would permit approval.
 `APPROVED` requires a signature for these exact decision and validation
 hashes. `CURRENT` or `HISTORICAL` describes the scope at creation. A saved
 file cannot know if another revision has since replaced it. Check the
-current order in the [application](review-demo.md) before reuse.
+current order in the [application](../guides/review-demo.md) before reuse.
 
 The first three rows identify the copy, revision and navigation. Chinese
 headings are on row 4. Filter the stable field names on row 5. The five
@@ -197,21 +197,21 @@ JSON string as a line break only when decoding the complete value.
 
 ## Compare two saved examples
 
-Open the [approved copy](../tests/fixtures/exports/approved.xlsx)
-and its [later draft](../tests/fixtures/exports/draft.xlsx). Both use
+Open the [approved copy](../../tests/fixtures/exports/approved.xlsx)
+and its [later draft](../../tests/fixtures/exports/draft.xlsx). Both use
 the synthetic TRIAL order. Filter the first column for `F-TAG`.
 The historical copy records a reviewed `INK.2` selection and VERIFIED
 coverage. Its signature is visible in Run Manifest. A reviewer then
 cleared the choice. The current draft has no selected configuration,
 three open issues, UNKNOWN coverage and a link to the signed parent.
-Neither file changes the other. The [reload report](../tests/fixtures/exports/reload.json)
+Neither file changes the other. The [reload report](../../tests/fixtures/exports/reload.json)
 includes the two receipts, the selected maps and the actual reopened
 counts. The workbook document IDs and the report hashes permit inspection without a running
 database.
 
 With the locked development dependencies, check the saved bytes
 directly. To generate a fresh pair also configure the
-[disposable PostgreSQL test database](database.md) and use an absent
+[disposable PostgreSQL test database](../operations/database.md) and use an absent
 output directory. The sample script opens a loopback application,
 submits two export jobs, drains a separate worker, downloads each
 file as a viewer and verifies it against its persisted revision before
@@ -261,18 +261,18 @@ the unmodified workbook.
 
 I opened read-only copies of the TRIAL pair in LibreOffice Calc
 7.4.7.2 on a private Linux display. In row 5 choose `TRUE` under
-`selected`. The [filtered result](examples/operations/calc-selected.png)
+`selected`. The [filtered result](../examples/operations/calc-selected.png)
 has just row 7, `F-TAG / INK.2`, with a green dot and the historical
 approval banner. Calc also offered `0` in the menu. The XLSX holds
 one true and twelve false Boolean cells in that column. Use the
 row count and `selection_state` as a cross-check.
-The [later draft](examples/operations/calc-draft.png) showed question
+The [later draft](../examples/operations/calc-draft.png) showed question
 marks, the unresolved banner, three issues and no selection.
 The legends and wrapped bilingual headings were visible.
 
 I also opened the long-text test output. At Results R7 the
 review preview ends with `[T-0001]`. In Match Evidence the
-[first continuation](examples/operations/calc-continuation.png)
+[first continuation](../examples/operations/calc-continuation.png)
 wraps in K346, the last one ends with `末尾` in K484. The
 two identity columns and five heading rows remained visible
 during horizontal and vertical scrolling. Calc displayed a

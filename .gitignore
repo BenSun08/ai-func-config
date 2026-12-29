@@ -1,4 +1,5 @@
 .venv/
+.uv-cache/
 .env
 .env.*.local
 runtime/
@@ -17,3 +18,9 @@ models/weights/
 *.gguf
 traces/
 .DS_Store
+
+# Private inputs are never test fixtures. Existing tracked paths need a diff check.
+/tests/training_set/
+/private/
+.env.*
+!.env.example

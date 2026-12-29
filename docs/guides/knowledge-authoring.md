@@ -1,7 +1,7 @@
 # Authoring configuration attributes
 
-The [Mica attribute workbook](../templates/configuration_attributes.xlsx) indexes reviewed
-facts from the [fictional function library](../tests/fixtures/anchors/knowledge/function-library.docx).
+The [Mica attribute workbook](../../templates/configuration_attributes.xlsx) indexes reviewed
+facts from the [fictional function library](../../tests/fixtures/anchors/knowledge/function-library.docx).
 For example, the Glint revision retains its beacon on clear, while Shade resets it.
 The request emitter has a known delay of zero milliseconds. These are properties of
 library candidates. An order's required behavior needs its own evidence. Experience
@@ -109,10 +109,10 @@ A scoped label has the form `scope/attribute_code`. Neither identifier
 can include a slash. For numeric properties the library declares the unit using
 a label such as `emit_delay_ms` for `ms`, or `delay [ms]` for code `delay`. Use
 `ratio [1]` for a dimensionless quantity. Units are compared without conversion.
-The [library profile](../config/layouts/mica-function-library-v1.json) maps
+The [library profile](../../config/layouts/mica-function-library-v1.json) maps
 native headings to owners and revisions and requests the final Word text.
 Before indexing rows, the reader checks all units, including uncited
-ones, for [body boundaries and conflicting identities](docx-profile.md#order-checks-on-a-complete-effective-report).
+ones, for [body boundaries and conflicting identities](../reference/docx-profile.md#order-checks-on-a-complete-effective-report).
 For example, changing the owner of a later revision invalidates the
 library even if every cited row concerns the first revision.
 Free prose and unresolved, ambiguous or unsupported source structures require
@@ -187,7 +187,7 @@ print(report.model_dump_json(indent=2))
 assert not report.blocked, report.issues
 ```
 
-The [saved validation report](attribute-import-example.json) contains three definitions,
+The [saved validation report](../examples/attribute-import-example.json) contains three definitions,
 five assertions over three configuration revisions and zero issues. Each assertion
 carries its workbook row cells, reviewed value and effective DOCX block with its
 native location, text span and raw text. In E22, changing a confirmed Boolean to
@@ -196,7 +196,7 @@ row with the source block ID. The full snapshot gate appears below.
 
 ## Authoring experience rules
 
-Use the [experience workbook](../templates/experience_rules.xlsx) for conditional
+Use the [experience workbook](../../templates/experience_rules.xlsx) for conditional
 engineering guidance. The `Guide` sheet describes the authoring fields. Each
 `Rules` row has a stable rule ID, revision, revision ID, subject scope, inclusive
 effective dates, action type, condition, effect parameters, priority category,
@@ -216,7 +216,7 @@ effective windows.
 | EVIDENCE_HINT | Source lookup instruction | HINT |
 | INFORMATIONAL | Inert text with an empty condition cell | INFORMATIONAL |
 
-The [compiled example](experience-rules-example.json) contains the seven typed
+The [compiled example](../examples/experience-rules-example.json) contains the seven typed
 actions, their condition trees, registered fact paths, configuration owners,
 native workbook row locators and evidence IDs. To replay from the repository
 root with `uv run python -`, use the following example. The supplied registries
@@ -228,7 +228,7 @@ from pathlib import Path
 
 from busconfig.knowledge.rules import RuleSet, compile_rules
 
-example = RuleSet.model_validate_json(Path("docs/experience-rules-example.json").read_bytes())
+example = RuleSet.model_validate_json(Path("docs/examples/experience-rules-example.json").read_bytes())
 rules = compile_rules(
     example.source,
     fact_paths={"options.assist": "BOOLEAN", "pulse.count": "INTEGER", "trim.code": "STRING"},
@@ -274,7 +274,7 @@ cited requirement. A hint only guides lookup. The rule compiler produces a draft
 
 ## Authoring cross-function compositions
 
-Start with the [fictional Mica composition](../templates/composition_templates.yaml).
+Start with the [fictional Mica composition](../../templates/composition_templates.yaml).
 List each required clause and allocate it to at least one participating function.
 If several functions contribute to a clause, give each allocation an explicit
 role. Participants are distinct function IDs. Each connection names the
@@ -334,10 +334,10 @@ Invalid bundle metadata returns 2. Output write failures, including exceeding
 the inclusive 64 MiB serialized snapshot budget, return 3 and leave the output
 destination available for a retry.
 
-The [saved synthetic snapshot](examples/mica-knowledge/snapshot.json) includes
+The [saved synthetic snapshot](../examples/mica-knowledge/snapshot.json) includes
 exact membership and source receipts, with a
-[file checksum](examples/mica-knowledge/snapshot.sha256) and
-[issue list](examples/mica-knowledge/issues.json). Local consumers call
+[file checksum](../examples/mica-knowledge/snapshot.sha256) and
+[issue list](../examples/mica-knowledge/issues.json). Local consumers call
 `busconfig.knowledge.snapshots.load_published_snapshot(path, expected_snapshot_id=...)`
 with an independently selected snapshot ID. The loader checks the file checksum,
 the canonical content ID and the publication gate. During replay it reconstructs
@@ -348,7 +348,7 @@ Earlier v1 snapshots remain readable as historical compiled records. To use one
 in a new release, supply the reviewed membership and recompile its pinned inputs.
 Keep the original pinned input files for source replay. The CLI's `--publish`
 writes local files only. For an authenticated reviewer and a durable release
-receipt, use the [knowledge import and release API](api.md#native-knowledge-and-order-data).
+receipt, use the [knowledge import and release API](../reference/api.md#native-knowledge-and-order-data).
 
 An earlier v2 release may remain visible in the database even when
 the current compiler rejects it. Review active declarations across
@@ -356,7 +356,7 @@ the entire library, labels split across Word runs and engineering
 values against the shared definitions. Verify the originals and
 issue new identities for changed sources and revisions. Do not edit
 the installed body, remove old receipts or copy the old ID into a
-new draft. Follow [order recovery](api.md#recover-an-order-after-a-knowledge-change)
+new draft. Follow [order recovery](../reference/api.md#recover-an-order-after-a-knowledge-change)
 once an eligible alternative is available.
 
 The compiler catches a catalog-wide prohibition that overlaps a demand with the
@@ -371,7 +371,7 @@ Conflicting current-order facts remain evidence for independent checks.
 ## Executable composition traces
 
 For the deterministic T08 verifier include the approved event schedule described
-in [connected behavior](engineering-validation.md#connected-behavior).
+in [connected behavior](../reference/engineering-validation.md#connected-behavior).
 The authoring fields for the domain, assumptions, allocation and native sources
 remain mandatory. Template prose alone preserves the review record and cannot
 prove an executable result. Inputs and outputs are named separately. A missing
@@ -380,7 +380,7 @@ participant formalization or port leaves the joint check open.
 ## Reviewed engineering supplement
 
 The inherited example release remains loadable without extra fields. The
-[operational Mica example](synthetic-data.md#reviewed-demo-bundle) supplies
+[operational Mica example](../reference/synthetic-data.md#reviewed-demo-bundle) supplies
 an optional `engineering` record in `knowledge-inputs.json`. It names the
 exact DOCX hash, review source and reviewer, and accounts for each eligible
 revision once. Each reviewed Boolean interpretation of prose, typed port

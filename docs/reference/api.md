@@ -1,6 +1,6 @@
 # Local application and worker
 
-Synthetic Mica orders only. Follow [database setup](database.md) to
+Synthetic Mica orders only. Follow [database setup](../operations/database.md) to
 prepare PostgreSQL and supply `BUSCONFIG_DATABASE_URL` in the process
 environment. Run `uv run --frozen busconfig db migrate` before starting
 any process from a newer build. Set `BUSCONFIG_DATA_DIR` to the same
@@ -264,7 +264,7 @@ whether an interrupted process sent a request.
 
 ### Reproduce restart and cancellation
 
-Use the [dedicated test database](database.md) in a synced checkout.
+Use the [dedicated test database](../operations/database.md) in a synced checkout.
 The following creates isolated schemas and fresh temporary storage.
 
 ```bash
@@ -1019,7 +1019,7 @@ without losing the previous one.
   Keep one radio group per function. Instances add evidence only.
   Approval and download must identify both decision and label.
 
-The [interactive walkthrough](review-demo.md) includes setup, original
+The [interactive walkthrough](../guides/review-demo.md) includes setup, original
 files, run and review steps, an old-tab conflict and automated replay.
 `GET /` offers sign-in. The protected pages live below `/app`. Expired
 page visits return to sign-in. API calls return a typed 401. The

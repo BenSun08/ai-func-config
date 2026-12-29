@@ -1,6 +1,6 @@
 # Review workbench inspection · 2026-12-15
 
-Follow the [demonstration](../../review-demo.md) to regenerate the
+Follow the [demonstration](../../guides/review-demo.md) to regenerate the
 synthetic orders and images. These are viewport captures from the
 application under headless Google Chrome, using loopback Uvicorn,
 PostgreSQL 16 and private file storage. The US English engineering

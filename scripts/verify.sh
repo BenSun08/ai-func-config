@@ -4,11 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export BUSCONFIG_MODEL_MODE=disabled
 if [[ -z "${BUSCONFIG_TEST_DATABASE_URL:-}" ]]; then
-    echo 'Set BUSCONFIG_TEST_DATABASE_URL for disposable PostgreSQL. See docs/database.md.' >&2
+    echo 'Set BUSCONFIG_TEST_DATABASE_URL for disposable PostgreSQL. See docs/operations/database.md.' >&2
     exit 2
 fi
 if [[ "${BUSCONFIG_RELEASE_WHEELS:-}" != /* ]]; then
-    echo 'Set BUSCONFIG_RELEASE_WHEELS on the Linux host. See docs/environment.md.' >&2
+    echo 'Set BUSCONFIG_RELEASE_WHEELS on the Linux host. See docs/operations/environment.md.' >&2
     exit 2
 fi
 if [[ "${BUSCONFIG_RELEASE_SUDO:-0}" != [01] ]]; then

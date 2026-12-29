@@ -2,15 +2,15 @@
 
 **T16 verified on the feature branch. Local integration, final system review and the main regression remain open.**
 
-[Run the four orders](demo.md#four-orders) · [Install on private Linux](runbook.md) ·
-[Inspect the recovered workbook](examples/operations/approved.xlsx) ·
-[Read the frozen comparison](../evals/reports/release-v0.1.md)
+[Run the four orders](../guides/demo.md#four-orders) · [Install on private Linux](runbook.md) ·
+[Inspect the recovered workbook](../examples/operations/approved.xlsx) ·
+[Read the frozen comparison](../../evals/reports/release-v0.1.md)
 
 This single-reviewer application uses synthetic files and a
 loopback-only API. It keeps one selection slot per function and
 retains unresolved requirements. The default is function-led
 discovery with model assistance off. Known families are checked in
-full. See the [search limits for uncertain mappings](retrieval-baseline.md). An independent check of the
+full. See the [search limits for uncertain mappings](../reference/retrieval-baseline.md). An independent check of the
 whole order precedes approval. A new material revision needs its
 own approval.
 
@@ -19,7 +19,7 @@ own approval.
 For [step 1](runbook.md#1-assemble-a-clean-kit), use the following
 source commit from a complete local checkout. Keep the matching
 [operator environment](environment.md#linux-release-environment).
-The [delivery inventory](examples/operations/kit.json) binds the
+The [delivery inventory](../examples/operations/kit.json) binds the
 runtime, operator tools, renderer inputs, sample files and outputs.
 
 ```bash
@@ -32,15 +32,15 @@ export KIT_SHA256=92c7a12316a44b4de8950c380d51e22629475182b71251f6744dd9b6e8dec5
 | Source assembly | Two independent archives matched at 575,977 bytes on the recorded toolchain. |
 | Offline installation | Both cold builds agreed on all 6 layers and all 165 installed application files. The worker drill produced the same image again. |
 | Local image | `sha256:a1530a5f75310cd0f1e9ee2946adeb14788b988df3eeda9d9e3d7f4ac49fe9e2` |
-| Runtime | Same immutable image for API and worker, UID 10001, dedicated PostgreSQL volumes, six separate migrations. See [deployment receipt](examples/operations/deployment.json). |
-| Browser | Four real Chrome sessions across two widths on the second installation. The [walkthrough](demo.md) and [inspection record](progress.md#second-installation-and-browser-walkthrough) cover original, recovered and restarted sites. |
-| Earlier deployment evidence | [T16.1 and T16.2](progress.md#t162--recover-a-populated-installation-and-reproduce-the-signed-export) used development kits. The measurements below use the identified source. |
+| Runtime | Same immutable image for API and worker, UID 10001, dedicated PostgreSQL volumes, six separate migrations. See [deployment receipt](../examples/operations/deployment.json). |
+| Browser | Four real Chrome sessions across two widths on the second installation. The [walkthrough](../guides/demo.md) and [inspection record](../history/progress.md#second-installation-and-browser-walkthrough) cover original, recovered and restarted sites. |
+| Earlier deployment evidence | [T16.1 and T16.2](../history/progress.md#t162--recover-a-populated-installation-and-reproduce-the-signed-export) used development kits. The measurements below use the identified source. |
 
 The archive includes its source commit. Use the two exports above
 for this build. Keep this guide and the runbook open in the delivery
 checkout. The detached assembly checkout predates the final reports.
 Rebuilding from a later documentation commit gives the archive a
-different identity. See the [identification policy](decisions.md#t163--identify-the-tested-source-separately-from-the-integration-record).
+different identity. See the [identification policy](../history/decisions.md#t163--identify-the-tested-source-separately-from-the-integration-record).
 
 In the complete delivery checkout, verify the source relationship
 and the receipts separately from the Linux build.
@@ -107,7 +107,7 @@ The local archive passed a readback of 39 content blobs and the
 19 layer entries across the three amd64 image manifests.
 A separate, empty engine with no external network loaded the
 archive. Both fresh builds from the kit and wheels reproduced
-the [deployment image](examples/operations/deployment.json),
+the [deployment image](../examples/operations/deployment.json),
 ordered layers and installed application inventory.
 
 ## What survived recovery
@@ -127,8 +127,8 @@ stayed in place. The old `INK.2` approval remained historical.
 The current `WAX.1` decision retained its sources, signed payload
 and validation. A new export job reproduced all five typed sheets
 without another workflow run or model call.
-Open [the resulting workbook](examples/operations/approved.xlsx)
-and follow the [source-cell walkthrough](demo.md#inspect-the-export-and-replay).
+Open [the resulting workbook](../examples/operations/approved.xlsx)
+and follow the [source-cell walkthrough](../guides/demo.md#inspect-the-export-and-replay).
 Its SHA-256 is `e2513d9158f28659528b96c9fa37c8e90ec64e7af4649a742bc9c169f35c9969`. The original and replay
 also matched byte for byte in this trial. Another export can have
 different ZIP metadata.
@@ -151,13 +151,13 @@ versions. Cross-version restore is unsupported.
 
 ### Older knowledge after an upgrade
 
-A separate [upgrade exercise](progress.md#upgrade-an-existing-installation)
+A separate [upgrade exercise](../history/progress.md#upgrade-an-existing-installation)
 restored three orders, five revisions, two signatures and four
 existing exports. Both approved workbooks printed again with the
 same bytes. An earlier knowledge release could still explain a
 signature but could not authorize a new order. Associating an
 eligible release advanced just the recovered order. See
-[recover an order](api.md#recover-an-order-after-a-knowledge-change)
+[recover an order](../reference/api.md#recover-an-order-after-a-knowledge-change)
 for the required actions. Use the same kit for backup and restore.
 This exercise tested data from earlier application logic in the
 current installation. It did not test restoring with a different
@@ -165,14 +165,14 @@ kit or running a mixed-version cluster.
 
 ## Worker failure and recovery
 
-Three [earlier attempts](progress.md#interruption-with-the-dedicated-cpu-model)
+Three [earlier attempts](../history/progress.md#interruption-with-the-dedicated-cpu-model)
 ended without a complete receipt. Two provider replies missed the
 30 s deadline. Another attempt lacked the third observation after
 shutdown. None produced a success report. The figures below
 cover a complete run with all checks enabled. They do not predict response times or
 recovery success rates.
 
-On the same isolated image, [the worker drill](examples/operations/worker-restart.json)
+On the same isolated image, [the worker drill](../examples/operations/worker-restart.json)
 exercised three real requests to the pinned local CPU model.
 The provider reported 7257 input and 957 output tokens.
 The limits stayed at one comparison and 30 seconds per attempt.
@@ -193,24 +193,24 @@ original private forward open. Three probes observed no response
 bytes. The application still served its signed evidence and
 workbook. The whole drill took 688.117 s, including two
 cold builds. This exercise measures recovery with synthetic
-inputs. See the [separate quality comparison](../evals/reports/m2-comparison.md).
+inputs. See the [separate quality comparison](../../evals/reports/m2-comparison.md).
 
 ## Milestones and limits
 
 | Gate | Reproducible evidence |
 |---|---|
-| M0 · T01–02 | [Scope and ledger](progress.md#persistent-goal-ledger) cover typed values, immutable identities, native anchors and isolation of expected answers. |
-| M1 · T03–09 | [Native draft](m1-demo.md) and [paired smoke](../evals/reports/m1/summary.md). All three checked strategies matched 4/4. Score alone proposed one wrong choice. |
-| M2 · T10 | [Nine paired orders](../evals/reports/m2-comparison.md). Deterministic outcomes held on all nine. Only the scripted client demonstrated a useful positive result. The [current CPU measurement](model-endpoint.md#current-custom-order-comparison) confirmed the negative result with the new owner questions. All seven live replies were rejected. Two orders required no inference. |
-| M3 · T11–14 | [Review walkthrough](review-demo.md) and [workbook checks](export-columns.md#screen-and-print-inspection). PostgreSQL revisions and evidence support review, approval, invalidation and export. |
-| M4 · T15–16 | [Frozen comparison](../evals/reports/release-v0.1.md), this clean handoff and the [learning exercise](demo.md#turn-a-review-into-a-reproducible-correction). The second installation recovered an [interrupted correction](progress.md#recover-an-interrupted-clarification). The [T16 verification](progress.md#t16-grouped-verification) passed. |
+| M0 · T01–02 | [Scope and ledger](../history/progress.md#persistent-goal-ledger) cover typed values, immutable identities, native anchors and isolation of expected answers. |
+| M1 · T03–09 | [Native draft](../guides/m1-demo.md) and [paired smoke](../../evals/reports/m1/summary.md). All three checked strategies matched 4/4. Score alone proposed one wrong choice. |
+| M2 · T10 | [Nine paired orders](../../evals/reports/m2-comparison.md). Deterministic outcomes held on all nine. Only the scripted client demonstrated a useful positive result. The [current CPU measurement](../reference/model-endpoint.md#current-custom-order-comparison) confirmed the negative result with the new owner questions. All seven live replies were rejected. Two orders required no inference. |
+| M3 · T11–14 | [Review walkthrough](../guides/review-demo.md) and [workbook checks](../reference/export-columns.md#screen-and-print-inspection). PostgreSQL revisions and evidence support review, approval, invalidation and export. |
+| M4 · T15–16 | [Frozen comparison](../../evals/reports/release-v0.1.md), this clean handoff and the [learning exercise](../guides/demo.md#turn-a-review-into-a-reproducible-correction). The second installation recovered an [interrupted correction](../history/progress.md#recover-an-interrupted-clarification). The [T16 verification](../history/progress.md#t16-grouped-verification) passed. |
 
 ## Frozen results behind the default
 
-The [v0.1 decision](../evals/reports/v0.1/decision.json) preceded the
+The [v0.1 decision](../../evals/reports/v0.1/decision.json) preceded the
 only held-out run. Neither challenger met all the adoption conditions.
-Use the [metric definitions](evaluation-protocol.md) and the [paired
-results and controls](../evals/reports/release-v0.1.md) to compare
+Use the [metric definitions](../evaluation-protocol.md) and the [paired
+results and controls](../../evals/reports/release-v0.1.md) to compare
 discovery, ranking and independent validation.
 
 | Function-led, model disabled | Development | Validation | Held out |
@@ -245,27 +245,27 @@ on `kite-62`. The separate optional model trial covered only
 development and validation. It made 14 calls in 23 pairs. Seven
 timed out. No reply qualified as usable advice. The first failed validation
 and the repeated measurements remain available. Use the [archive
-checks](../README.md#recheck-the-frozen-study) without collecting
+checks](../../README.md#recheck-the-frozen-study) without collecting
 new observations. The 0.1.1 application has no new validation or
 held-out score.
 
-The [clean installation check](progress.md#t163--reproduce-a-delivery-from-the-tested-source)
+The [clean installation check](../history/progress.md#t163--reproduce-a-delivery-from-the-tested-source)
 also compared `95accef` with `2bed79d` on development orders only.
 Both used the newer v26 spreadsheet reader. Function and hybrid
 each completed 13/14 orders and row completed 12/14. The fixes
 left all 42 sets of selections, approval eligibility, decision
 hashes and validation reports unchanged on these inputs. The
-[ownership checks](progress.md#order-evidence-after-linking) cover
+[ownership checks](../history/progress.md#order-evidence-after-linking) cover
 the separate custom layouts that exposed the two defects.
 
 ## Limits before wider use
 
-[Unsupported patterns](demo.md#limits-to-explain-at-handoff)
+[Unsupported patterns](../guides/demo.md#limits-to-explain-at-handoff)
 include scans, unsupported document revisions and unbounded
 behavior claims. Production capacity and
-field accuracy are unknown. The [history reader](reviews/findings.md#t12-c04--t131-follow-up--fixed_and_verified)
+field accuracy are unknown. The [history reader](../history/findings.md#t12-c04--t131-follow-up--fixed_and_verified)
 now uses one connection. Replay cost still grows with review depth.
-The [deferred scope](Bus_Config_AI_Implementation_Plan_EN_v1.md#12-deferred-work-and-decision-triggers)
+The [deferred scope](../design/Bus_Config_AI_Implementation_Plan_EN_v1.md#12-deferred-work-and-decision-triggers)
 includes automatic learning, OCR, new configurations and multi-user
 workflows. A shared deployment would need an
 explicit operating policy, authentication and role decisions,
@@ -275,16 +275,16 @@ the local assignment.
 
 ## Review and verification
 
-The [software recheck](reviews/findings.md#independent-recheck-through-95accef)
-covers the [cumulative findings](reviews/findings.md#t16-cumulative-review).
-The [operator log](progress.md#t163--reproduce-a-delivery-from-the-tested-source)
+The [software recheck](../history/findings.md#independent-recheck-through-95accef)
+covers the [cumulative findings](../history/findings.md#t16-cumulative-review).
+The [operator log](../history/progress.md#t163--reproduce-a-delivery-from-the-tested-source)
 retains earlier failures and identifies the checks repeated after the
 last change. The [test guide](environment.md#configure-the-full-test-suite)
 gives the Linux, PostgreSQL and Chromium prerequisites.
 
-The [handoff review](reviews/findings.md#t16-installation-and-handoff-review),
-[test repair](reviews/findings.md#t16-obs--acceptance-gate) and
-[grouped verification](progress.md#t16-grouped-verification) cover
+The [handoff review](../history/findings.md#t16-installation-and-handoff-review),
+[test repair](../history/findings.md#t16-obs--acceptance-gate) and
+[grouped verification](../history/progress.md#t16-grouped-verification) cover
 `1c686306e1ee7bc7dfe522cd60de78e93ba1c7d7`. All 6,012 tests passed
 without skips, including the deployment and recovery suite. The
 mandatory matrix reproduced all 381 phases. Local integration,
