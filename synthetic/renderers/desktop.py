@@ -3,12 +3,16 @@
 import argparse
 import hashlib
 import json
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from openpyxl.utils import get_column_letter
 
 from synthetic.renderers.fixtures import fit_sheet, header, save_native, workbook, write_cell
+
+# Preserve the D00 archive metadata even when rendering on Windows.
+save_prism = partial(save_native, zip_system=3)
 
 ROLES = {"vehicle": "车型配置", "pins": "引脚定义", "switches": "开关布局", "logic": "逻辑表"}
 CASES = ("complete", "alternative", "conflict", "missing")
@@ -170,16 +174,18 @@ def render(output: Path):
     with TemporaryDirectory(dir=output.parent) as staging:
         folder = Path(staging) / "prism"
         folder.mkdir()
-        save_native(library(), folder / "library.xlsx")
-        save_native(library(template=True), folder / "template.xlsx")
-        save_native(experience(), folder / "experience.xlsx")
+        save_prism(library(), folder / "library.xlsx")
+        save_prism(library(template=True), folder / "template.xlsx")
+        save_prism(experience(), folder / "experience.xlsx")
         for case in CASES:
             dest = folder / "orders" / case
             dest.mkdir(parents=True)
             for role in ROLES:
-                save_native(order(role, case), dest / f"{role}.xlsx")
+                save_prism(order(role, case), dest / f"{role}.xlsx")
         (folder / "manifest.json").write_text(
-            json.dumps(inventory(folder), indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+            json.dumps(inventory(folder), indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+            newline="\n",
         )
         folder.rename(output)
     return output

@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from desktop.tests.acceptance import MANUAL
-from synthetic.renderers.desktop import render
+from synthetic.renderers.desktop import order, render, save_prism
 from tests.desktop.helpers import Client
 from tests.desktop.prior import prior
 
@@ -28,6 +28,18 @@ FILES = (
 )
 
 
+def history_probe(file, marker="<历史记录>"):
+    """A manual D11 display check, outside the four scored fixture directories."""
+    book = order("vehicle", "conflict")
+    long_text = marker + "历史选项不能作为本单证据" * 100 + "末尾"
+    try:
+        book.active["D4"] = long_text
+        save_prism(book, file)
+    finally:
+        book.close()
+    return long_text
+
+
 def build(destination):
     output = destination.resolve()
     if output.exists() or output.is_relative_to(ROOT):
@@ -37,6 +49,7 @@ def build(destination):
         stage = Path(temp)
         kit = stage / "kit"
         sample = render(kit / "sample")
+        history_probe(kit / "conflict-long-vehicle.xlsx")
         with closing(Client(stage)) as client:
             client.create()
             client.publish_library(sample / "library.xlsx")

@@ -80,3 +80,21 @@ def test_render_with_a_unicode_path_and_a_legacy_console(tmp_path):
     )
     assert result.stdout.strip() == b"Prism workbooks created"
     assert inventory(output) == json.loads((output / "manifest.json").read_bytes())
+
+
+def test_prism_keeps_d00_bytes_with_a_windows_zip_creator(tmp_path, monkeypatch):
+    import hashlib
+    from zipfile import ZipInfo
+
+    from synthetic.renderers import fixtures
+
+    def windows_entry(name):
+        entry = ZipInfo(name)
+        entry.create_system = 0
+        return entry
+
+    monkeypatch.setattr(fixtures, "ZipInfo", windows_entry)
+    file = render(tmp_path / "order") / "manifest.json"
+    assert hashlib.sha256(file.read_bytes()).hexdigest() == (
+        "1070dbe5c345ce5c0ef1026996b838e20c1fee4818d73a48ae2fbc75b6a01631"
+    )

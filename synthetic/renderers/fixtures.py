@@ -304,7 +304,7 @@ def parent_decision(parent):
     return book
 
 
-def save_native(document, path):
+def save_native(document, path, *, zip_system=None):
     # Omit wall-clock authoring dates from fixtures and give ZIP members fixed timestamps.
     # This also lets a retry recognize its own intact output without trusting an old manifest.
     buffer = BytesIO()
@@ -317,7 +317,10 @@ def save_native(document, path):
                     f"{{http://purl.org/dc/terms/}}{field}" for field in ("created", "modified")
                 }
                 data = canonicalize(data, exclude_tags=dates).encode()
-            target.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
+            entry = ZipInfo(name)
+            if zip_system is not None:
+                entry.create_system = zip_system
+            target.writestr(entry, data, compress_type=ZIP_DEFLATED)
 
 
 def stage_reviewed_knowledge(directory):

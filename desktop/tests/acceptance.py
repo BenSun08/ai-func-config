@@ -98,6 +98,31 @@ def distribution(values):
     }
 
 
+def check_machine(system, version, cpu, webview, cores, memory_kib, install_ms):
+    """Use the same client requirements for the observations and the D13 handoff."""
+    check(
+        isinstance(version, str) and re.fullmatch(r"10\.0\.\d+(?:\.\d+)?", version),
+        "Unknown Windows version",
+    )
+    build = int(version.split(".")[2])
+    check(
+        (system == "win10" and build == 19045) or (system == "win11" and build >= 26100),
+        "Wrong client build",
+    )
+    check(
+        isinstance(cpu, str)
+        and cpu.strip()
+        and all(type(k) is int and k > 0 for k in (cores, memory_kib, install_ms)),
+        "Missing machine observations",
+    )
+    check(
+        isinstance(webview, str)
+        and webview != "0.0.0.0"
+        and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", webview),
+        "Missing WebView2 version",
+    )
+
+
 def client(folder, system, pins, sample):
     machine = read(folder / "machine.json")
     runs = read(folder / "runs" / "metrics.json")
@@ -105,24 +130,19 @@ def client(folder, system, pins, sample):
     manual = read(folder / "manual.json")
     check(all(machine.get(key) == value for key, value in pins.items()), "Unmatched candidate")
     check(machine["client"] is True and machine["x64"] is True, "Expected an x64 client")
-    version = machine["version"].split(".")
-    check(len(version) >= 3 and version[:2] == ["10", "0"], "Unknown Windows version")
-    build = int(version[2])
     expected = "Windows 10" if system == "win10" else "Windows 11"
-    check(
-        expected in machine["os"] and (build == 19045 if system == "win10" else build >= 26100),
-        "Wrong client build",
+    check(expected in machine["os"], "Wrong client build")
+    check_machine(
+        system,
+        machine["version"],
+        machine["cpu"],
+        machine["webviewAfter"],
+        machine["cores"],
+        machine["memoryKiB"],
+        machine["installMs"],
     )
     check(
-        all(
-            type(machine[k]) is int and machine[k] > 0 for k in ("cores", "memoryKiB", "installMs")
-        ),
-        "Missing machine observations",
-    )
-    check(
-        machine["webviewBefore"] == "absent"
-        and machine["webviewAfter"] != "0.0.0.0"
-        and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", machine["webviewAfter"]),
+        machine["webviewBefore"] == "absent",
         "Cold offline WebView2 provisioning unverified",
     )
     check(
@@ -215,7 +235,9 @@ def main():
     output = args.output
     try:
         result = assemble(args.candidate, args.kit, args.win10, args.win11)
-        data = json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        data = json.dumps(
+            result, sort_keys=True, separators=(",", ":"), allow_nan=False, ensure_ascii=False
+        ).encode("utf-8")
         with output.open("xb") as stream:
             stream.write(data)
         print("Client record sha256:" + hashlib.sha256(data).hexdigest())

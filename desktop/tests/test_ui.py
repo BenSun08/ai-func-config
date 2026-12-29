@@ -246,17 +246,13 @@ def test_keyboard_only_review_restart_export_and_reopen(window):
 
 
 def test_conflict_history_and_markup_at_narrow_widths(window):
-    from synthetic.renderers.desktop import order
+    from desktop.tests.prepare import history_probe
 
     w, p, c = window, window.page, window.pipe
     marker = '<img src="https://invalid.example.org/" onerror="window.ran=true">'
-    long_text = marker + "历史选项不能作为本单证据" * 100 + "末尾"
     w.case = "conflict"
-    book = order("vehicle", w.case)
-    book.active["D4"] = long_text
     path = w.output / "长中文资料.xlsx"
-    book.save(path)
-    book.close()
+    long_text = history_probe(path, marker)
     w.choices["vehicle"] = path
     w.ready()
     w.run()

@@ -82,7 +82,8 @@ The Windows job also runs the portable desktop suite and
 [locked host checks](desktop.md#windows-host). A separate Windows Server job builds
 the [offline installer](../operations/desktop.md) and runs the installed
 host, order and recovery scripts in its disposable profile. Linux also
-checks the package inputs. No build or project is uploaded. All checkouts
+checks the package inputs and [desktop scoring controls](../operations/desktop-quality.md)
+with disabled models. No build or project is uploaded. All checkouts
 omit private input directories. The jobs use no project credentials, external
 models, database services or deployment steps. The service, browser and release
 checks above still need their own environments.

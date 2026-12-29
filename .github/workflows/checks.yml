@@ -42,6 +42,8 @@ jobs:
         run: uv run --frozen pytest -q tests/desktop
       - name: Check Windows package inputs and rejection cases
         run: uv run --frozen pytest -q desktop/tests/test_installer.py desktop/tests/test_acceptance.py
+      - name: Check desktop R0 scoring and exposed development controls
+        run: uv run --frozen pytest -q tests/acceptance/test_desktop_quality.py
       - name: Exercise the local UI with Chromium and a real pipe worker
         run: uv run --frozen pytest -q desktop/tests/test_ui.py
 
@@ -116,3 +118,11 @@ jobs:
       - name: Install and rehearse on the disposable runner
         run: |
           powershell -NoProfile -File desktop/tests/rehearsal.ps1 -Candidate "$env:RUNNER_TEMP\candidate" -Kit "$env:RUNNER_TEMP\drill" -Repeat 3
+      - name: Exercise the exposed R0 controls with the installed worker
+        run: |
+          $manifest = "$env:RUNNER_TEMP\candidate\BUILD.json"
+          $pin = (Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash.ToLowerInvariant()
+          $version = (Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json).version
+          $name = "BusConfig-$version-x64-" + $pin.Substring(0,12)
+          $runtime = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "Programs\BusConfig\$name"
+          uv run --frozen python -m evals.desktop.study demo --runtime "$runtime" --build "sha256:$pin" --output "$env:RUNNER_TEMP\controls"
