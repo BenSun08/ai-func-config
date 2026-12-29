@@ -630,7 +630,9 @@ On a disposable Windows test account run
 `powershell -NoProfile -File desktop/tests/workstation.ps1` from the checkout
 root after the [host build](#windows-host). This uses Windows UI Automation
 against WebView2, the real pickers and the isolated worker. It cancels a
-replacement picker, tests an incompatible workbook, checks the output
+replacement picker, waits for **已取消选择。** and verifies that the previous
+filename is still displayed before opening the next picker. It also tests
+an incompatible workbook, checks the output
 directory is empty and retries with the matching blank template. It
 reopens the result, checks the saved D1 and reconciles both files to the
 local Rn. A second project checks that a conflicting order cannot be

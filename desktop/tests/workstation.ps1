@@ -246,6 +246,9 @@ function Start-Order([string]$Case, [string]$Project) {
             $chooser = Wait-Until { Get-Chooser } "owned chooser for cancellation"
             [BusConfigChooser]::Cancel($app.Id, [IntPtr]$chooser.Current.NativeWindowHandle)
             Wait-Until { !(Get-Chooser) } "cancelled chooser" | Out-Null
+            # The previous filename stays visible throughout cancellation. Wait
+            # for WebView2 to finish handling the native reply before the next click.
+            Wait-Name (-join [char[]](0x5df2,0x53d6,0x6d88,0x9009,0x62e9,0x3002))
             Wait-Name "vehicle.xlsx"
         }
     }
