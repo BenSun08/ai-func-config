@@ -255,8 +255,11 @@ validation path for workbook and UI data. Each draft has 1–500 rows.
    can shorten a window in a new release. Retain the original release.
 4. Submit `experience.test` for the exact draft. Each rule runs positive,
    counterexample, missing-evidence and out-of-window regression checks
-   against the whole rule set. Opposing obligations with compatible triggers
-   and overlapping dates are checked together. Read targets `receipt` and
+   against the whole rule set. For each distinct group of active rules touching
+   the same functions, combine compatible predicates and parent choices at
+   every effective boundary, including the day after an exception expires.
+   A collective conflict or more than 4,096 combinations blocks publication.
+   Read targets `receipt` and
    `cases` for results. Publication recomputes the receipt with the pinned
    library and rejects failed or stale results. A single engineer can call
    `experience.publish` with the tested digest.

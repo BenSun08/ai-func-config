@@ -205,3 +205,51 @@ def test_concurrent_triggers_do_not_hide_conflicts(library_client, prism):
     other["生效日期"] = "2025-01-01"
     key = c.edit_experience([first, other])["draft"]
     c.publish_experience(key)
+
+
+@pytest.mark.parametrize("gap", ["collective", "expiry"])
+def test_joint_active_rule_windows_block_publication(library_client, prism, gap):
+    c = library_client
+    c.import_experience(prism)
+    base = rule(c)
+    ban = base | {"编号": "BAN", "作用": "禁止", "前提版本": None}
+    if gap == "collective":
+        rows = [
+            base | {"作用": "要求", "前提版本": None, "目标版本": None},
+            ban | {"触发证据": "F-TRIM.trim = jade"},
+            ban | {"编号": "BAN2", "目标版本": "GLOW-B.1", "触发证据": "F-GLOW.glow = pulse"},
+        ]
+    else:
+        rows = [
+            base,
+            ban,
+            base
+            | {"编号": "TEMP", "作用": "互斥", "例外": "CALL-GLOW.1", "截止日期": "2026-03-01"},
+        ]
+    key = c.edit_experience(rows)["draft"]
+    result = c.mutate("experience.test", draft=key)
+    assert not result["passed"] and result["failures"]
+    with pytest.raises(Fault, match="TEST_EXPERIENCE_FIRST"):
+        c.mutate("experience.publish", draft=key)
+
+
+def test_no_coincidence_for_disjoint_values_and_no_pass_on_budget_exhaustion(
+    library_client, prism, monkeypatch
+):
+    from busconfig.desktop import experience_rules
+
+    c = library_client
+    c.import_experience(prism)
+    base = rule(c)
+    rows = [
+        base,
+        base
+        | {"编号": "ONLY_TEXT", "作用": "禁止", "前提版本": None, "触发证据": "F-CALL.call = text"},
+    ]
+    key = c.edit_experience(rows)["draft"]
+    assert c.mutate("experience.test", draft=key)["passed"]
+    monkeypatch.setattr(experience_rules, "MAX_WITNESSES", 1)
+    result = c.mutate("experience.test", draft=key)
+    assert not result["passed"] and "INTERACTION_LIMIT" in result["failures"]
+    with pytest.raises(Fault, match="TEST_EXPERIENCE_FIRST"):
+        c.mutate("experience.publish", draft=key)

@@ -2,7 +2,7 @@
 
 import re
 from datetime import date, timedelta
-from itertools import combinations
+from itertools import product
 
 from busconfig.desktop.boundary import Fault
 from busconfig.desktop.workbooks import EXPERIENCE
@@ -23,7 +23,7 @@ from busconfig.knowledge.rule_contracts import (
     CompiledRule,
     FactSet,
     RuleSet,
-    _opposing_actions,
+    effect_functions,
 )
 from busconfig.knowledge.rules import evaluate_rules, known_rule_conflicts
 from busconfig.orders.templates import parse_clause
@@ -189,34 +189,90 @@ def witness(rule, value, when, choices, rules):
     return assess(operands, rule.scope, when, choices, rules)
 
 
+MAX_WITNESSES = 4096
+
+
+def groups(active):
+    """Only obligations connected by a function can restrict each other's domains."""
+    components = []
+    for rule in active:
+        owners = effect_functions(rule.action)
+        if isinstance(rule.action, Dependency):
+            owners.add(rule.action.parent.function_id)
+        group = [rule]
+        others = []
+        for keys, members in components:
+            if owners & keys:
+                owners.update(keys)
+                group.extend(members)
+            else:
+                others.append((keys, members))
+        components = [*others, (owners, group)]
+    return components
+
+
+def combinations(domains):
+    # Omitting one path also exercises a non-firing exception. The evaluator
+    # distinguishes a missing predicate from a contradictory hard obligation.
+    keys = sorted(domains)
+    for values in product(*[(None, *sorted(domains[key])) for key in keys]):
+        yield {k: v for k, v in zip(keys, values, strict=True) if v is not None}
+
+
 def interactions(rules):
-    """Check opposing obligations that can coincide, including different triggers."""
-    for a, b in combinations(rules.rules, 2):
-        if not _opposing_actions(a.action, b.action, rules.config_owners):
-            continue
-        start = max(a.effective_from, b.effective_from)
-        end = min(a.effective_through or date.max, b.effective_through or date.max)
-        if start > end or a.scope != b.scope:
-            continue
-        operands, chosen = {}, {}
-        for rule in (a, b):
-            c = rule.condition
-            if operands.setdefault(c.path, c.value) != c.value:
-                break
-            if isinstance(rule.action, Dependency):
-                p = rule.action.parent
-                if chosen.setdefault(p.function_id, p.config_revision_id) != p.config_revision_id:
-                    break
-        else:
-            result = assess(operands, a.scope, start, chosen, rules)
-            if any(i.code == "DEPENDENCY_CONFLICT" for i in result.issues):
-                yield a.rule_revision_id + "/" + b.rule_revision_id
+    boundaries = {r.effective_from for r in rules.rules}
+    boundaries.update(
+        r.effective_through + timedelta(days=1)
+        for r in rules.rules
+        if r.effective_through and r.effective_through < date.max
+    )
+    tested = 0
+    checked = set()
+    for day in sorted(boundaries):
+        active = [
+            r for r in rules.rules if r.effective_from <= day <= (r.effective_through or date.max)
+        ]
+        for owners, group in groups(active):
+            if len(group) < 2 or not any(isinstance(r.action, (Demand, Dependency)) for r in group):
+                continue
+            signature = frozenset(r.rule_revision_id for r in group)
+            if signature in checked:
+                continue
+            checked.add(signature)
+            paths, parents = {}, {}
+            for rule in group:
+                condition = rule.condition
+                paths.setdefault(condition.path, set()).add(condition.value)
+                if isinstance(rule.action, Dependency):
+                    p = rule.action.parent
+                    parents.setdefault(p.function_id, set()).add(p.config_revision_id)
+            for operands in combinations(paths):
+                for chosen in combinations(parents):
+                    if tested >= MAX_WITNESSES:
+                        return tested, ["INTERACTION_LIMIT"]
+                    tested += 1
+                    outcome = assess(operands, group[0].scope, day, chosen, rules)
+                    # A ban on one merely hypothetical parent choice is not a
+                    # contradiction unless another active rule actually requires it.
+                    required = {
+                        e.action.function_id
+                        for e in outcome.effects
+                        if isinstance(e.action, (Demand, Dependency))
+                    }
+                    for finding in outcome.issues:
+                        if (
+                            finding.code == "DEPENDENCY_CONFLICT"
+                            and finding.resolution_target in owners & required
+                        ):
+                            return tested, [f"{finding.code}/{finding.resolution_target}/{day}"]
+    return tested, []
 
 
 def exercise(rules):
     """Evaluate all rows with their exact library, versions and competing rules."""
     failures = [i.code for i in known_rule_conflicts(rules)]
-    failures.extend(interactions(rules))
+    count, problems = interactions(rules)
+    failures.extend(problems)
     cases = []
     for rule in rules.rules:
         key = rule.rule_revision_id
@@ -263,4 +319,4 @@ def exercise(rules):
             cases.append(
                 {"rule": key, "case": case, "passed": passed, "result": canonical_hash(result)}
             )
-    return {"cases": cases, "failures": failures, "passed": not failures}
+    return {"cases": cases, "interactions": count, "failures": failures, "passed": not failures}

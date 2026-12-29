@@ -18,7 +18,9 @@ whole-order run and stores R0 including any blockers.
   3.12, model disabled. Desktop passed 79, or 144 together with the rules
   and authoring suites. Five database cases initially lacked a test URL,
   then passed on disposable PostgreSQL 16.2. Rust 1.94.0 passed formatting,
-  four native tests and Windows target compilation checks.
+  four native tests and Windows target compilation checks. Review exposed
+  collective bans and conflicts after exception expiry. Both reproduced
+  before the fix. Experience, rules and authoring checks passed 88 after it.
 - D00 on service base `f8bc3e9`, Python 3.12.14, model disabled.
   `python scripts/check_repo.py setup` and `quick` passed (221 tests).
   `uv run --frozen python -m scripts.desktop_baseline` reproduced the
