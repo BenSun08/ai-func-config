@@ -13,6 +13,15 @@ pre-review result **R0**, correct and confirm **Rn**, then reopen two matching
 workbooks. An independent human reference **H** is optional and isolated.
 Capability, target performance and blind R0 quality need separate evidence.
 
+## Native selection follow-up
+
+D00–D13 describe the standardized workstation path. For native engineering
+documents, see the [selection core](selection-core.md) and
+[D14–D20 implementation slices](selection-core.md#9-implementation-slices).
+Keep D10 advice as the regression control. The new design places verifiable
+model evidence before selection. Keep the original D13 registration and
+results separate from future studies with a changed protocol.
+
 ## Resume a task
 
 1. Read [AGENTS](../../AGENTS.md), [status](../status.md) and the
