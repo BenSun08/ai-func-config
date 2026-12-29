@@ -39,9 +39,10 @@ class TabularSnapshot(KnowledgeSnapshot):
             if tuple(b.block_id for b in body) != revision.source_block_ids:
                 raise ValueError("Catalog disagrees with its native source")
         rules = self.rules
+        if bool(self.experience) != bool(rules):
+            raise ValueError("Experience needs a complete rule set")
         if rules and (
-            not self.experience
-            or rules.source.role != "experience"
+            rules.source.role != "experience"
             or dict(rules.config_owners) != owners
             or rules.function_ids != self.function_ids
         ):

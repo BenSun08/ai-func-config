@@ -90,3 +90,16 @@ class Client:
                 for role in ROLES
             },
         )
+
+    def import_experience(self, root):
+        return self.mutate(
+            "experience.import", handle=self.pick(root / "experience.xlsx", "experience")
+        )
+
+    def edit_experience(self, rows):
+        return self.mutate("experience.edit", draft=self.state["experience_draft"], rows=rows)
+
+    def publish_experience(self, key):
+        receipt = self.mutate("experience.test", draft=key)
+        assert receipt["passed"], receipt
+        return self.mutate("experience.publish", draft=key)["experience"]

@@ -226,3 +226,49 @@ or blank required cells stay visible as blockers. Publishing a different
 library resets experience and the current order. Rebinding advances the
 generation and clears current run, working and confirmation pointers.
 Earlier files, generations and revisions remain available for replay.
+
+## Experience authoring
+
+Use the 经验 sheet in the generated `experience.xlsx` for the 14 literal
+headers and order. The metadata row is 经验草稿 and `experience-v1`. The
+[compiler](../../src/busconfig/desktop/experience_rules.py) and
+[release commands](../../src/busconfig/desktop/experience.py) use one
+validation path for workbook and UI data. Each draft has 1–500 rows.
+
+1. Publish a library first. Pick `experience` for `experience.import` or send
+   `experience.edit` with the current draft digest (null for the first edit)
+   and the full list of row objects keyed by the Chinese headers. Use null for
+   absent optional fields. Both commands create a draft. Read `experience`
+   to inspect the rows. Use `experience.export` with a destination grant
+   and draft digest to write and reopen a literal, formula-free workbook.
+2. Use a stable 编号 and 版本 of ASCII letters, digits, hyphens or underscores.
+   范围 must equal the library scope. 触发证据 is a registered, typed equality,
+   for example `F-CALL.call = blink`. Only released property values are
+   accepted. Order IDs, free-form code and direct answer actions are outside
+   this grammar. All four effects are hard constraints. 证据缺失 is 阻断.
+   Supply 依据, 作者 and an inclusive ISO 生效日期. 截止日期 is optional.
+   An exception lists the opposing revisions it suppresses as comma-separated
+   `编号.版本` IDs. Chains and overlapping versions of one rule are invalid.
+3. Use `experience.clone` with draft, rule, new_id and version, or
+   `experience.retire` with draft, rule and inclusive through date. A change
+   of meaning to a published row needs a new version. An earlier retirement
+   can shorten a window in a new release. Retain the original release.
+4. Submit `experience.test` for the exact draft. Each rule runs positive,
+   counterexample, missing-evidence and out-of-window regression checks
+   against the whole rule set. Opposing obligations with compatible triggers
+   and overlapping dates are checked together. Read targets `receipt` and
+   `cases` for results. Publication recomputes the receipt with the pinned
+   library and rejects failed or stale results. A single engineer can call
+   `experience.publish` with the tested digest.
+5. Read `experience` with target `releases` for available versions and
+   `published` for active rules. Restore a prior library and its compatible
+   experience with `library.select` and `experience.select` using a release
+   digest. Rebind the four inputs after a change. An untested working draft
+   cannot replace the published rules of an existing run.
+
+| 作用 | 目标功能 | 目标版本 | 前提版本 |
+| --- | --- | --- | --- |
+| 要求 | Required function | Empty | Empty |
+| 禁止 | Owner | Forbidden revision | Empty |
+| 依赖 | Required function | Allowed revision | Triggering revision of another function |
+| 互斥 | Owner | First excluded revision | Incompatible revision of another function |

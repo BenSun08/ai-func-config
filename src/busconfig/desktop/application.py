@@ -5,6 +5,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from busconfig.desktop import experience
 from busconfig.desktop.backup import restore_into, snapshot
 from busconfig.desktop.boundary import Fault, Files
 from busconfig.desktop.commands import Backup, Create, Import, Intake, Open, Publish, Query, Restore
@@ -73,6 +74,8 @@ class Workstation:
         store = self.store
         if query.resource == "state":
             return [project_view(store)]
+        if query.resource == "experience":
+            return experience.rows_for(store, query.target)
         if query.resource == "library":
             state = store.state()
             key = state["library"] if query.target == "published" else state["library_draft"]
@@ -174,6 +177,10 @@ class Workstation:
             )
         if isinstance(command, Publish) and command.op == "library.publish":
             return store.apply(command, check, lambda: publish_library(store, command.draft))
+        if command.op.startswith("experience.") or command.op == "library.select":
+            return store.apply(
+                command, check, lambda: experience.execute(store, self.files, command, check)
+            )
         if isinstance(command, Intake):
             return store.apply(command, check, lambda: bind(store, self.files, command))
         if isinstance(command, Backup):

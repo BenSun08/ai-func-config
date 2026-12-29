@@ -9,15 +9,16 @@ D00–D01 passed (#11). D02 host merged (#12) with
 [Windows Server evidence](guides/desktop.md#host-rehearsal-record).
 Disconnected Windows 10 and 11 x64 acceptance remains open.
 D03 passed (#13) including 41 Windows Server protocol and storage tests.
-D04.1–3 passed locally on base `a8a3d61`, Linux, Python 3.12, model disabled.
-Next [D05.1](design/desktop-implementation-plan.md#d05-experience)
-adds versioned experience against a published library.
+D04 passed (#14) with 59 desktop tests on Linux and Windows Server.
+D05.1–3 passed on base `cebc00c` on Linux. Next
+[D06.1](design/desktop-implementation-plan.md#d06-whole-order-r0) pins a
+whole-order run and stores R0 including any blockers.
 
-- D04 [profiles and native evidence](guides/desktop.md#library-and-order-profiles).
-  `uv run --frozen pytest -q tests/desktop` passed 59 after aligning the open
-  and status responses. The targeted native parsers, compiler, generic identity,
-  retrieval, order validation and rule tests passed 485. The D00.1 service
-  replay matched, including the two known M1 differences.
+- D05 [experience commands](guides/desktop.md#experience-authoring). Python
+  3.12, model disabled. Desktop passed 79, or 144 together with the rules
+  and authoring suites. Five database cases initially lacked a test URL,
+  then passed on disposable PostgreSQL 16.2. Rust 1.94.0 passed formatting,
+  four native tests and Windows target compilation checks.
 - D00 on service base `f8bc3e9`, Python 3.12.14, model disabled.
   `python scripts/check_repo.py setup` and `quick` passed (221 tests).
   `uv run --frozen python -m scripts.desktop_baseline` reproduced the
