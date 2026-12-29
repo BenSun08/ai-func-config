@@ -17,7 +17,7 @@ from busconfig.desktop import (
     review,
     runs,
 )
-from busconfig.desktop.backup import restore_into, snapshot
+from busconfig.desktop.backup import restore_into, snapshot, verify
 from busconfig.desktop.boundary import Credentials, Fault, Files, Provider
 from busconfig.desktop.commands import (
     Backup,
@@ -32,10 +32,11 @@ from busconfig.desktop.commands import (
     Restore,
     Upgrade,
 )
+from busconfig.desktop.copies import Copy
 from busconfig.desktop.intake import bind, current_binding
 from busconfig.desktop.library import import_library, publish_library
 from busconfig.desktop.schema import VERSION
-from busconfig.desktop.storage import local, publish, sync_folder
+from busconfig.desktop.storage import local, publish, sync_folder, writer
 from busconfig.desktop.store import (
     Store,
     ignore,
@@ -208,36 +209,44 @@ class Workstation:
         folder = slot_path(self.home, slot)
         if not folder.exists():
             self.home.mkdir(parents=True, exist_ok=True)
-            with (
-                ExitStack() as locks,
-                TemporaryDirectory(prefix=".install-", dir=self.home) as path,
-            ):
-                staging = Path(path)
+            with ExitStack() as locks:
                 creating = isinstance(command, Create)
                 backup = None
-                if not creating:
-                    if isinstance(command, Upgrade):
-                        if self.runner.job:
-                            raise Fault("RUN_IN_PROGRESS")
-                        previous_slot = slot_path(self.home, command.project)
-                        origin = locks.enter_context(
-                            Store(previous_slot, backup_only=True, inject=self.inject)
-                        )
-                        destination = local(self.files.resolve(command.destination, "backup"))
-                        if destination.is_relative_to(self.home):
-                            raise Fault("INVALID_DESTINATION")
-                        backup = snapshot(origin, destination, canonical_hash(command), check)
-                        source = destination / backup["folder"]
-                    else:
-                        source = self.files.resolve(command.handle, "restore")
-                    receipt = restore_into(source, staging, self.inject)
-                    if backup and receipt != backup["manifest"]:
+                copy = None
+                if isinstance(command, Upgrade):
+                    if self.runner.job:
+                        raise Fault("RUN_IN_PROGRESS")
+                    previous_slot = slot_path(self.home, command.project)
+                    origin = locks.enter_context(
+                        Store(previous_slot, backup_only=True, inject=self.inject)
+                    )
+                    destination = local(self.files.resolve(command.destination, "backup"))
+                    if not destination.is_dir() or destination.is_relative_to(self.home):
+                        raise Fault("INVALID_DESTINATION")
+                    copy = Copy(self.home, previous_slot, destination, operation="upgrade")
+                    backup = snapshot(origin, destination, canonical_hash(command), check)
+                    source = destination / backup["folder"]
+                    meta = verify(source)
+                    if canonical_hash(meta) != backup["manifest"]:
                         raise Fault("INVALID_BACKUP")
+                elif isinstance(command, Restore):
+                    source = self.files.resolve(command.handle, "restore")
+                    meta = verify(source)
+                    # Keep the backup read-only. Serialize retries in this workspace.
+                    locks.enter_context(writer(self.home))
+                    copy = Copy(self.home, source, source, operation="restore")
+                if copy:
+                    staging = locks.enter_context(copy.staged(meta))
+                    receipt = restore_into(source, staging, self.inject, meta)
+                else:
+                    staging = Path(
+                        locks.enter_context(TemporaryDirectory(prefix=".install-", dir=self.home))
+                    )
                 with Store(
                     staging,
                     slot=slot,
                     creating=creating,
-                    verified_copy=not creating,
+                    verified_copy=copy is not None,
                     inject=self.inject,
                 ) as store:
 
@@ -272,11 +281,15 @@ class Workstation:
                             # Content hashes alone cannot prove the objects belong
                             # to this revision or have the expected business shape.
                             raise Fault("INVALID_BACKUP") from None
+                    if copy:
+                        copy.save_installed(store.db)
                     self.inject("install_verified")
                 sync_folder(staging)
+                if copy:
+                    copy.verify_complete()
                 check()
                 publish(staging, folder)
-                self.inject("project_published")
+            self.inject("project_published")
         return self.switch(slot, check, command)
 
     @locked

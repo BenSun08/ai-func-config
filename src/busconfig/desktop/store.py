@@ -47,14 +47,25 @@ def previous(db, command):
     return None
 
 
-def project_connection(file: Path, *, readonly=False):
+def project_connection(file: Path, *, readonly=False, memory=False):
     mode = "?mode=ro&immutable=1" if readonly else "?mode=rw"
     if not local(file).is_file() or file.stat().st_size > MAX_DATABASE:
         raise Fault("INVALID_PROJECT")
     # The workstation lock serializes request and background completion writes.
-    db = sqlite3.connect(
-        file.as_uri() + mode, isolation_level=None, timeout=0, uri=True, check_same_thread=False
-    )
+    if memory:
+        # Keep the verified on-disk copy immutable through restore and migration.
+        # A hard exit cannot leave an unverified SQLite rollback journal.
+        with closing(project_connection(file, readonly=True)) as source:
+            db = sqlite3.connect(":memory:", isolation_level=None, check_same_thread=False)
+            try:
+                source.backup(db)
+            except BaseException:
+                db.close()
+                raise
+    else:
+        db = sqlite3.connect(
+            file.as_uri() + mode, isolation_level=None, timeout=0, uri=True, check_same_thread=False
+        )
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA trusted_schema=OFF")
     db.execute("PRAGMA foreign_keys=ON")
@@ -85,7 +96,7 @@ class Store:
                 raise Fault("UNKNOWN_PROJECT")
             self.stack.enter_context(writer(folder))
             file = folder / "project.sqlite"
-            if backup_only and (creating or verified_copy):
+            if sum((creating, verified_copy, backup_only)) > 1:
                 raise Fault("INVALID_PROJECT")
             if creating:
                 self.objects.mkdir()
@@ -105,7 +116,7 @@ class Store:
                         raise Fault("NEWER_SCHEMA")
                     if 0 < schema < VERSION:
                         raise Fault("UPGRADE_REQUIRED")
-            self.db = project_connection(file, readonly=backup_only)
+            self.db = project_connection(file, readonly=backup_only, memory=verified_copy)
             self.stack.callback(self.db.close)
             version = self.db.execute("PRAGMA user_version").fetchone()[0]
             if backup_only:

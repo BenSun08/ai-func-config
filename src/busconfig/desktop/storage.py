@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from busconfig.desktop.boundary import Fault
+from busconfig.domain.serialization import canonical_hash
 
 MAX_OBJECT = 64 * 1024 * 1024
 MAX_SOURCE = 16 * 1024 * 1024
@@ -45,6 +46,16 @@ def local(path: Path) -> Path:
         ):
             raise Fault("UNSAFE_PATH")
     return path
+
+
+def directory_id(path: Path) -> str:
+    """Bind recovery to the directory itself, including across a same-parent rename."""
+    if not local(path).is_dir():
+        raise Fault("STAGING_MISMATCH")
+    info = path.stat()
+    if not info.st_ino:
+        raise Fault("STAGING_MISMATCH")
+    return canonical_hash([info.st_dev, info.st_ino])
 
 
 def read_file(path: Path, limit=MAX_SOURCE) -> bytes:

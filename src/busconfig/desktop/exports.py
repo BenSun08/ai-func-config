@@ -1,7 +1,6 @@
 """Journal and publish a new pair by one directory rename. A retry can never replace it."""
 
-from pathlib import Path
-from tempfile import TemporaryDirectory
+from contextlib import ExitStack
 
 from busconfig.desktop import delivery, review
 from busconfig.desktop.boundary import Fault
@@ -9,6 +8,7 @@ from busconfig.desktop.commands import RecoverExport
 from busconfig.desktop.schema import transaction
 from busconfig.desktop.storage import (
     digest,
+    directory_id,
     hex_digest,
     local,
     publish,
@@ -40,12 +40,84 @@ def directory(store, files, handle):
         not folder.is_dir()
         or folder.is_relative_to(store.folder)
         or any(
-            p.name.startswith("BusConfig-") and any((p / name).is_file() for name in NAMES)
+            p.name.startswith(("BusConfig-", ".pair-"))
+            and any((p / name).is_file() for name in NAMES)
             for p in (folder, *folder.parents)
         )
     ):
         raise Fault("INVALID_DESTINATION")
     return folder
+
+
+def staging_path(destination, info):
+    return local(destination / (".pair-" + hex_digest(info["request"])[:24]))
+
+
+def check_owner(folder, info):
+    if (
+        directory_id(folder.parent) != info["destination_id"]
+        or directory_id(folder) != info["folder_id"]
+    ):
+        raise Fault("STAGING_MISMATCH")
+
+
+def staged_files(staging, info):
+    # A valid interrupted pair consists of a prefix of the two pinned files.
+    check_owner(staging, info)
+    names = {p.name for p in staging.iterdir()}
+    if names != set(NAMES[: len(names)]):
+        raise Fault("STAGING_MISMATCH")
+    for name in names:
+        path = local(staging / name)
+        if (
+            not path.is_file()
+            or path.stat().st_nlink != 1
+            or digest(read_file(path)) != info["files"][name]
+        ):
+            raise Fault("STAGING_MISMATCH")
+    return names
+
+
+def discard(store, staging, info):
+    # Ordinary errors unwind after the command rolls back. Never remove unknown
+    # entries or follow a replaced directory. A hard exit skips this callback.
+    try:
+        names = staged_files(staging, info)
+    except (Fault, OSError):
+        return
+    # Authorize re-creation before removing anything. If cleanup itself is
+    # interrupted the original reservation can still be verified and resumed.
+    with transaction(store.db):
+        if store.db.execute(
+            "SELECT 1 FROM exports WHERE key=? AND manifest=?",
+            (info["key"], canonical_hash(info)),
+        ).fetchone():
+            store.db.execute(
+                "UPDATE exports SET manifest=? WHERE key=?",
+                (store.save(info | {"discarding": True}), info["key"]),
+            )
+    for name in reversed(NAMES):
+        if name in names:
+            # Saving the cleanup intent may have taken time. Recheck the
+            # remaining files as well as their parent before each removal.
+            if staged_files(staging, info) != names:
+                raise Fault("STAGING_MISMATCH")
+            local(staging / name).unlink()
+            names.remove(name)
+    check_owner(staging, info)
+    staging.rmdir()
+    sync_folder(staging.parent)
+
+
+def reserve(store, destination, info, cleanup):
+    stage = staging_path(destination, info)
+    if stage.exists():
+        raise Fault("STAGING_MISMATCH")
+    info["destination_id"] = directory_id(destination)
+    stage.mkdir(mode=0o700)
+    info["folder_id"] = directory_id(stage)
+    cleanup.callback(discard, store, stage, info)
+    sync_folder(destination)
 
 
 def describe(pair, key, request, destination, files, template):
@@ -65,7 +137,7 @@ def describe(pair, key, request, destination, files, template):
     }
 
 
-def prepare(store, files, command):
+def prepare(store, files, command, cleanup):
     checked = review.current(store)
     destination = directory(store, files, command.destination)
     recovering = isinstance(command, RecoverExport)
@@ -84,11 +156,33 @@ def prepare(store, files, command):
         template = saved["template"] if saved["blank"] else None
         pair = delivery.resolve(store, checked, row["title"], template)
         expected = describe(pair, key, row["request"], destination, saved["files"], template)
+        if "destination_id" in saved:
+            expected["destination_id"] = directory_id(destination)
+        if "folder_id" in saved:
+            expected["folder_id"] = saved["folder_id"]
+        if "discarding" in saved:
+            expected["discarding"] = True
         if "audit_schema" not in saved:
             # Continue a previously staged pair with its original workbook columns.
             expected.pop("audit_schema")
         if canonical_hash(expected) != row["manifest"] or set(saved["files"]) != set(NAMES):
             raise Fault("EXPORT_MISMATCH")
+        # Only a legacy manifest or a recorded cleanup permits a fresh
+        # reservation. A missing published folder must not create a second pair.
+        published = local(destination / expected["folder"]).exists()
+        discarding = expected.pop("discarding", False)
+        if discarding or ("folder_id" not in expected and not published):
+            if published:
+                raise Fault("STAGING_MISMATCH")
+            with transaction(store.db):
+                stage = staging_path(destination, expected)
+                if discarding and stage.exists():
+                    staged_files(stage, expected)
+                else:
+                    reserve(store, destination, expected, cleanup)
+                store.db.execute(
+                    "UPDATE exports SET manifest=? WHERE key=?", (store.save(expected), key)
+                )
         return pair, destination, expected
 
     if recovering:
@@ -103,6 +197,7 @@ def prepare(store, files, command):
         info = describe(pair, key, row["request"], destination, pins, template)
         if local(destination / info["folder"]).exists():
             raise Fault("DESTINATION_EXISTS")
+        reserve(store, destination, info, cleanup)
         store.db.execute(
             "INSERT INTO exports VALUES(?,?,?,?)", (key, pair.receipt, store.save(info), pair.title)
         )
@@ -112,9 +207,12 @@ def prepare(store, files, command):
 def verify(folder, pair, info):
     if not local(folder).is_dir() or {p.name for p in folder.iterdir()} != set(NAMES):
         raise Fault("OUTPUT_MISMATCH")
+    if "folder_id" in info:
+        check_owner(folder, info)
     for name in NAMES:
-        data = read_file(folder / name)
-        if digest(data) != info["files"][name]:
+        path = local(folder / name)
+        data = read_file(path)
+        if path.stat().st_nlink != 1 or digest(data) != info["files"][name]:
             raise Fault("OUTPUT_MISMATCH")
         delivery.reopen(data, pair, audit=name == delivery.AUDIT, legacy="audit_schema" not in info)
 
@@ -122,20 +220,25 @@ def verify(folder, pair, info):
 def complete(store, command, prepared, check):
     pair, destination, info = prepared
     final = local(destination / info["folder"])
-    if not final.exists():
-        with TemporaryDirectory(prefix=".pair-", dir=destination) as path:
-            staging = Path(path)
-            for name in NAMES:
+    staging = staging_path(destination, info)
+    if final.exists():
+        if staging.exists():
+            raise Fault("STAGING_MISMATCH")
+    else:
+        present = staged_files(staging, info)
+        for name in NAMES:
+            if name not in present:
+                check_owner(staging, info)
                 write_file(staging / name, store.get(info["files"][name]))
                 store.inject("audit_written" if name == delivery.AUDIT else "delivery_written")
-            sync_folder(staging)
-            store.inject("before_pair_publish")
-            verify(staging, pair, info)
-            if store.guard(command)["confirmed"] != pair.receipt:
-                raise Fault("STALE_STATE")
-            check()
-            publish(staging, final)
-            store.inject("after_pair_publish")
+        sync_folder(staging)
+        store.inject("before_pair_publish")
+        verify(staging, pair, info)
+        if store.guard(command)["confirmed"] != pair.receipt:
+            raise Fault("STALE_STATE")
+        check()
+        publish(staging, final)
+        store.inject("after_pair_publish")
     verify(final, pair, info)
     if store.guard(command)["confirmed"] != pair.receipt:
         raise Fault("STALE_STATE")
@@ -146,9 +249,12 @@ def complete(store, command, prepared, check):
 
 
 def execute(store, files, command, check):
-    return store.apply(
-        command,
-        check,
-        lambda prepared: complete(store, command, prepared, check),
-        prepare=lambda: prepare(store, files, command),
-    )
+    with ExitStack() as cleanup:
+        result = store.apply(
+            command,
+            check,
+            lambda prepared: complete(store, command, prepared, check),
+            prepare=lambda: prepare(store, files, command, cleanup),
+        )
+        cleanup.pop_all()
+        return result

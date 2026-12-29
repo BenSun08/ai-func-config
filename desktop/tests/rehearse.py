@@ -15,6 +15,7 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
+from busconfig.desktop.backup import verify as verify_backup
 from busconfig.desktop.boundary import Fault
 
 KIT = Path(__file__).resolve().parent
@@ -177,11 +178,42 @@ def receipt(c):
     } | {name: c.state[name] for name in ("library", "experience", "revision", "confirmed")}
 
 
-def recover(c, slot, metrics, label, *, mock=False):
+def recover(c, slot, metrics, label, *, crash=None):
     start = now()
-    current = c.reopen_after(slot, ("async", "none") if mock else None)
+    current = c.reopen_after(slot, crash)
     metrics[label + "_reopen_ms"].append(round(now() - start, 2))
     return current
+
+
+def interrupted_pair(c, slot, root, metrics, reference):
+    # Repeatedly interrupt a single delivery. The original key and confirmation
+    # must survive, even though every worker needs a fresh destination grant.
+    points = ("audit_written", "delivery_written", "before_pair_publish", "after_pair_publish")
+    c.reopen_after(slot, ("export.pair", points[0]))
+    with expect("DISCONNECTED"):
+        c.mutate("export.pair", title="演练 · 交付", destination=c.pick(root, "destination"))
+    original = c.pending
+    for index, point in enumerate(points):
+        assert c.child.wait(timeout=10) == 86
+        last = index == len(points) - 1
+        crash = None if last else ("export.recover", points[index + 1])
+        recover(c, slot, metrics, "export" if last else point, crash=crash)
+        (pending,) = c.rows("exports", target="pending")
+        assert pending["key"] == original and not c.rows("exports")
+        destination = c.pick(root, "destination")
+        if last:
+            result = c.mutate("export.recover", original=original, destination=destination)
+        else:
+            with expect("DISCONNECTED"):
+                c.mutate("export.recover", original=original, destination=destination)
+
+    assert len(c.rows("exports")) == len(c.rows("confirmations")) == 1
+    assert not c.rows("exports", target="pending")
+    assert sum(row["op"] == "export.pair" for row in c.rows("events")) == 1
+    # Inspect everything in the disposable destination, including dot directories.
+    assert set(root.iterdir()) == {c.home, root / result["folder"]}
+    compare_pair(root, result, reference)
+    return result
 
 
 def fault_drill(root, metrics):
@@ -209,17 +241,7 @@ def fault_drill(root, metrics):
         assert recover(c, slot, metrics, "confirm")["confirmed"]
         assert len(c.rows("confirmations")) == 1
         assert c.rows("command", target=c.pending)[0]["stage"] == "committed"
-        c.reopen_after(slot, ("export.pair", "after_pair_publish"))
-        with expect("DISCONNECTED"):
-            c.mutate("export.pair", title="演练 · 交付", destination=c.pick(root, "destination"))
-        recover(c, slot, metrics, "export")
-        (pending,) = c.rows("exports", target="pending")
-        result = c.mutate(
-            "export.recover", original=pending["key"], destination=c.pick(root, "destination")
-        )
-        assert len(c.rows("exports")) == len(list(root.glob("BusConfig-*"))) == 1
-        assert not c.rows("exports", target="pending")
-        compare_pair(root, result, reference)
+        result = interrupted_pair(c, slot, root, metrics, reference)
         # Backup and replay an actual delivery on both a damaged and a good copy.
         good = c.backup(root)
         before = receipt(c)
@@ -249,7 +271,7 @@ def fault_drill(root, metrics):
         )
         run = c.mutate("run.start")["run"]
         assert c.child.wait(timeout=90) == 86
-        recover(c, slot, metrics, "dispatch", mock=True)
+        recover(c, slot, metrics, "dispatch", crash=("async", "none"))
         c.mutate("run.resume", run=run)
         assert c.wait(run)["r0"]["payload"] == head["payload"]
         (advice,) = c.rows("trace", target="model")
@@ -264,6 +286,8 @@ def upgrade_drill(root, metrics):
     with Drill(root) as c:
         prior = shutil.copytree(KIT / "prior" / PRIOR, c.home / PRIOR)
         baseline = evidence(prior)
+        (source,) = c.rows("projects")
+        assert source["project"] == PRIOR and source["upgrade"]
         for point in ("backup_database", "migration", "project_published"):
             c.start(("project.upgrade", point))
             with expect("DISCONNECTED"):
@@ -275,6 +299,7 @@ def upgrade_drill(root, metrics):
             known = c.rows("projects", target=point)
             if point == "project_published":
                 (installed,) = known
+                assert installed["identity"] == source["identity"]
                 state = c.send("project.open", project=installed["project"])
                 assert state["confirmed"] and len(c.selections()) == 9
                 assert c.rows("command", target=point)[0]["stage"] == "committed"
@@ -283,6 +308,11 @@ def upgrade_drill(root, metrics):
                 assert not known and c.rows("projects")[0]["upgrade"]
             metrics[point + "_recovery_ms"].append(round(now() - started, 2))
             assert evidence(prior) == baseline
+        backups = set(root.glob("backup-*"))
+        assert backups and set(root.iterdir()) == {c.home, *backups}
+        for backup in backups:
+            assert verify_backup(backup)["project"] == source["identity"]
+        assert set(c.home.iterdir()) == {prior, c.home / installed["project"]}
 
 
 def main():

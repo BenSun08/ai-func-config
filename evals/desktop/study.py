@@ -31,7 +31,7 @@ def frozen_worker(directory, build):
 def clients(record, plan):
     # The independent custodian must retain the underlying signed-off observations.
     # A matching digest alone does not make an arbitrary JSON document D12 evidence.
-    from desktop.tests.acceptance import METRICS, check_machine, distribution
+    from desktop.tests.acceptance import check_distribution, check_machine, check_worker
 
     def pin(value):
         return isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value)
@@ -62,15 +62,11 @@ def clients(record, plan):
             or n not in range(1, 21)
             or set(client["records"]) != names
             or not all(pin(p) for p in client["records"].values())
-            or set(client["worker"]) != set(METRICS)
         ):
             raise ValueError("Incomplete client rehearsal")
-        metrics = [(client[k], 2) for k in ("host_ready_ms", "host_peak_at_ready_bytes")]
-        for name in METRICS:
-            metrics.append((client["worker"][name], n * (10 if name == "pipe_health_ms" else 1)))
-        for summary, count in metrics:
-            if len(summary["samples"]) != count or summary != distribution(summary["samples"]):
-                raise ValueError("Inconsistent observation")
+        check_distribution(client["host_ready_ms"], 2)
+        check_distribution(client["host_peak_at_ready_bytes"], 2, peak=True)
+        check_worker(client["worker"], n)
 
 
 def registration(args):
