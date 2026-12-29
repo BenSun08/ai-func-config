@@ -313,3 +313,34 @@ the complete and alternative Prism runs select nine exact revisions each.
 Missing proof and conflicting assertions leave blocked roots with no complete
 selection. Both remain inspectable, including all 18 candidate rows. These
 development fixtures measure behavior only.
+
+## Review and confirmation
+
+Read `issues` on the current or a historical revision. Order is stable by
+hard conflict, missing proof, possible omission, information, then decreasing
+affected alternative count and issue ID. Use the returned function keys,
+candidate IDs, dependency paths and block IDs. Read `evidence` with the same
+revision and a block ID as target to inspect the original sheet, cells and
+text span even after another order has been bound.
+
+1. Page `targets` for addressable facts. Clarification requires a typed
+   value and a source-backed fact ID. An absent source cannot be created
+   here. A replacement requires an eligible version of a required function.
+   A clear requires an existing selection and no replacement value.
+2. Send `review.preview` with project, generation, revision and a change
+   containing action (`clarify`, `replace` or `clear`), target, value and
+   nonblank reason. This read recomputes the entire order without a journal
+   entry. Inspect both selection maps, affected functions, rule and check
+   differences and eligibility. Submit `review.commit` with the same fields,
+   the returned preview digest and a fresh mutation key. A changed request
+   needs a fresh preview and key. The stored change is on `trace` target
+   `review`. Corrections preserve the input generation and append a child.
+3. Send `review.confirm` with the current revision, payload and report
+   digests. The worker reopens the original input and release pins, rebuilds
+   R0 and every correction, verifies the event results and rejects unresolved
+   blockers. Self-confirmation of an unchanged R0 is supported. A receipt
+   binds actor, run, releases, full chain, selections and checked decision.
+   Read `confirmations` for history. After a correction only a new confirmation
+   restores delivery eligibility. Retry a lost reply with the original key.
+
+Run `uv run --frozen pytest -q tests/desktop/test_review.py` on synthetic inputs.
