@@ -253,3 +253,31 @@ def test_no_coincidence_for_disjoint_values_and_no_pass_on_budget_exhaustion(
     assert not result["passed"] and "INTERACTION_LIMIT" in result["failures"]
     with pytest.raises(Fault, match="TEST_EXPERIENCE_FIRST"):
         c.mutate("experience.publish", draft=key)
+
+
+def test_multiple_exclusions_need_a_compatible_joint_assignment(library_client, prism):
+    c = library_client
+    c.import_experience(prism)
+    base = rule(c) | {"触发证据": "F-TRIM.trim = jade"}
+    demand = base | {"作用": "要求", "前提版本": None, "目标版本": None}
+    rows = [
+        demand,
+        demand | {"编号": "REQUIRE_CALL", "目标功能": "F-CALL"},
+        *[
+            base
+            | {
+                "编号": f"EX_{left}_{right}",
+                "作用": "互斥",
+                "前提版本": f"CALL-{left}.1",
+                "目标版本": f"GLOW-{right}.1",
+            }
+            for left in "AB"
+            for right in "AB"
+        ],
+    ]
+    key = c.edit_experience(rows)["draft"]
+    assert not c.mutate("experience.test", draft=key)["passed"]
+    with pytest.raises(Fault, match="TEST_EXPERIENCE_FIRST"):
+        c.mutate("experience.publish", draft=key)
+    key = c.edit_experience(rows[:-1])["draft"]
+    c.publish_experience(key)  # CALL-B and GLOW-B remain jointly feasible.

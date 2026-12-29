@@ -219,6 +219,47 @@ def combinations(domains):
         yield {k: v for k, v in zip(keys, values, strict=True) if v is not None}
 
 
+def assignment(operands, scope, day, chosen, rules, owners, choices, tested):
+    """Try an entire branch, activating dependencies as more choices are fixed."""
+    # Explicit iterators avoid recursion and materializing the Cartesian product.
+    pending = [iter([chosen])]
+    while pending:
+        branch = next(pending[-1], None)
+        if branch is None:
+            pending.pop()
+            continue
+        if tested >= MAX_WITNESSES:
+            return tested, None
+        tested += 1
+        result = assess(operands, scope, day, branch, rules)
+        required = owners & {
+            e.action.function_id
+            for e in result.effects
+            if isinstance(e.action, (Demand, Dependency))
+        }
+        conflicts = {
+            i.resolution_target
+            for i in result.issues
+            if i.code == "DEPENDENCY_CONFLICT" and i.resolution_target in owners
+        }
+        if conflicts:
+            if branch is chosen and not conflicts & required:
+                # No active demand forces this prohibited hypothetical parent.
+                return tested, True
+            continue
+        remaining = required - branch.keys()
+        if not remaining:
+            return tested, True
+        owner = min(remaining, key=lambda f: (len(choices[f]), f))
+        pending.append(extend(branch, owner, choices[owner]))
+    return tested, False
+
+
+def extend(branch, owner, choices):
+    for choice in choices:
+        yield branch | {owner: choice}
+
+
 def interactions(rules):
     boundaries = {r.effective_from for r in rules.rules}
     boundaries.update(
@@ -226,6 +267,9 @@ def interactions(rules):
         for r in rules.rules
         if r.effective_through and r.effective_through < date.max
     )
+    choices = {}
+    for key, owner in sorted(rules.config_owners.items()):
+        choices.setdefault(owner, []).append(key)
     tested = 0
     checked = set()
     for day in sorted(boundaries):
@@ -248,23 +292,13 @@ def interactions(rules):
                     parents.setdefault(p.function_id, set()).add(p.config_revision_id)
             for operands in combinations(paths):
                 for chosen in combinations(parents):
-                    if tested >= MAX_WITNESSES:
+                    tested, feasible = assignment(
+                        operands, group[0].scope, day, chosen, rules, owners, choices, tested
+                    )
+                    if feasible is None:
                         return tested, ["INTERACTION_LIMIT"]
-                    tested += 1
-                    outcome = assess(operands, group[0].scope, day, chosen, rules)
-                    # A ban on one merely hypothetical parent choice is not a
-                    # contradiction unless another active rule actually requires it.
-                    required = {
-                        e.action.function_id
-                        for e in outcome.effects
-                        if isinstance(e.action, (Demand, Dependency))
-                    }
-                    for finding in outcome.issues:
-                        if (
-                            finding.code == "DEPENDENCY_CONFLICT"
-                            and finding.resolution_target in owners & required
-                        ):
-                            return tested, [f"{finding.code}/{finding.resolution_target}/{day}"]
+                    if not feasible:
+                        return tested, [f"DEPENDENCY_CONFLICT/{min(owners)}/{day}"]
     return tested, []
 
 
