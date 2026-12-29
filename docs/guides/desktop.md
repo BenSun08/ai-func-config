@@ -410,3 +410,51 @@ The project, command journal, model inputs and both delivery workbooks
 remain independent of H. Comparison is a local diagnostic. It does not
 qualify a blind cohort. Verify with
 `uv run --frozen pytest -q tests/desktop/test_comparison.py`.
+
+## Optional model connection
+
+Every new or restored project starts with the model disabled. In this mode
+the worker performs no provider lookups, credential reads or network calls.
+Restoring preserves past manifests, decisions and receipts. Select and save
+a connection on the new machine before using an optional provider.
+
+- `connection.set` takes the normal mutation preconditions and a `mode`.
+  Send only `mode=disabled` to disconnect. For `intranet` or `external`
+  set the endpoint, model, optional credential alias and `allow_redacted`.
+  Leaving redacted comparisons off produces a zero-dispatch fallback.
+  Each save creates a new settings version, even when returning to a
+  previous address. A new run pins that version, destination, adapter,
+  prompt, schema, policy and budgets.
+- Use an OpenAI-compatible Chat Completions HTTPS endpoint with a base of
+  `/v1` or `/api/v1`, or the full Chat Completions path. No user information,
+  secret parameters, query strings or redirects. External peers must have
+  global addresses. Intranet peers must resolve exclusively to loopback,
+  RFC 1918 or IPv6 unique-local addresses. Only intranet loopback may use
+  HTTP. The adapter connects directly to one validated address, retaining
+  the host name for certificate checks. There is no proxy or network retry.
+- Use a short non-secret alias starting with a letter, followed by letters,
+  digits, underscores or dashes, up to 32 ASCII characters. Copy the returned
+  `credential_name` into **Windows Credential Manager → Windows Credentials
+  → Add a generic credential** as the network address. Enter any local
+  label as username and the token as password there. An external connection
+  requires the credential. For an unauthenticated intranet service the
+  alias may be empty. Never enter a token as an alias, model or URL.
+- The policy sends the configured model, static instructions and only
+  temporary candidate/check IDs, eligibility and independently verified
+  states. It allows one POST per run, up to 48 candidates, 160 checks,
+  16 KiB of request bytes, 4,096 output tokens and 64 KiB of response bytes.
+  Resolution and the exchange each have a 15-second wait limit. The worker
+  checks every expected ID and verdict. The accepted comparison is advisory.
+  Whole-order choices and blockers come from local computation.
+
+Read `trace` with target `model` on R0 for intended and effective mode,
+dispatch count and fallback. Enabled profiles include elapsed exchange time,
+uncertainty and validated local comparisons. Cancellation, failed validation,
+changed settings and lost replies never cause an automatic repeat of a
+possibly billed request. A complete receipt survives an interrupted save.
+An uncertain dispatch resumes through the disabled path. Confirmation,
+export and historical replay use stored receipts offline.
+
+Run `uv run --frozen pytest -q tests/desktop/test_providers.py` for synthetic
+transports, payload and credential boundaries, fallback parity, cancellation
+and interrupted dispatches. No live provider quality or latency is measured.

@@ -35,7 +35,8 @@ class Credentials(Protocol):
 
 
 class Provider(Protocol):
-    def compare(self, payload: dict) -> dict: ...
+    def prepare(self, settings: dict) -> object: ...
+    def send(self, pin, headers: dict, body: bytes, *, authorize: Check) -> tuple[int, bytes]: ...
 
 
 class Files(Protocol):

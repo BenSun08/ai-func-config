@@ -3,7 +3,7 @@
 import json
 import re
 import sqlite3
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from pathlib import Path
 
 from busconfig.desktop.boundary import Fault, milliseconds
@@ -212,29 +212,38 @@ class Store:
             (key, op, milliseconds(), canonical_hash(result)),
         )
 
-    def dispatch(self, ident, request, send):
+    def dispatch(self, ident, request, send, *, lock=None, active=ignore):
         """Persist intent outside the network call. Never repeat an uncertain dispatch."""
         key = canonical_hash(request)
-        with transaction(self.db):
-            row = self.db.execute("SELECT * FROM dispatches WHERE id=?", (ident,)).fetchone()
-            if row:
-                if row["request"] != key:
-                    raise Fault("DISPATCH_CONFLICT")
-                if row["status"] == "complete":
-                    return self.load(row["receipt"])
-                raise Fault("DISPATCH_UNCERTAIN")
-            self.db.execute("INSERT INTO dispatches VALUES(?,?,'sending',NULL)", (ident, key))
+        # Only database access needs the workstation lock. The network may
+        # block while the window is polling, cancelling or closing.
+        guard = lock if lock is not None else nullcontext()
+        with guard:
+            active()
+            with transaction(self.db):
+                row = self.db.execute("SELECT * FROM dispatches WHERE id=?", (ident,)).fetchone()
+                if row:
+                    if row["request"] != key:
+                        raise Fault("DISPATCH_CONFLICT")
+                    if row["status"] == "complete":
+                        return self.load(row["receipt"])
+                    raise Fault("DISPATCH_UNCERTAIN")
+                self.db.execute("INSERT INTO dispatches VALUES(?,?,'sending',NULL)", (ident, key))
         self.inject("before_dispatch")
         try:
             result = send()
         except Exception:
-            with transaction(self.db):
-                self.db.execute("UPDATE dispatches SET status='uncertain' WHERE id=?", (ident,))
+            with guard:
+                active()
+                with transaction(self.db):
+                    self.db.execute("UPDATE dispatches SET status='uncertain' WHERE id=?", (ident,))
             raise
         self.inject("after_dispatch")
-        with transaction(self.db):
-            self.db.execute(
-                "UPDATE dispatches SET status='complete', receipt=? WHERE id=?",
-                (self.save(result), ident),
-            )
+        with guard:
+            active()
+            with transaction(self.db):
+                self.db.execute(
+                    "UPDATE dispatches SET status='complete', receipt=? WHERE id=?",
+                    (self.save(result), ident),
+                )
         return result
