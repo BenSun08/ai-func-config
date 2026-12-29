@@ -18,3 +18,16 @@ def library_client(tmp_path, prism):
         yield client
     finally:
         client.close()
+
+
+@pytest.fixture
+def released(library_client, prism):
+    key = library_client.import_experience(prism)["draft"]
+    library_client.publish_experience(key)
+    return library_client
+
+
+@pytest.fixture
+def bound(released, prism):
+    released.bind(prism)
+    return released

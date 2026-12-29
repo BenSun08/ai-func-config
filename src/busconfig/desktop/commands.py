@@ -141,6 +141,26 @@ class EditExperience(Mutation):
     rows: Annotated[tuple[dict[Label, Text | None], ...], Field(min_length=1, max_length=500)]
 
 
+class Clone(Mutation):
+    op: Literal["experience.clone"]
+    draft: Digest
+    rule: Label
+    new_id: Id
+    version: Id
+
+
+class Retire(Mutation):
+    op: Literal["experience.retire"]
+    draft: Digest
+    rule: Label
+    through: Label
+
+
+class Select(Mutation):
+    op: Literal["experience.select", "library.select"]
+    release: Digest
+
+
 class Configure(Mutation):
     op: Literal["connection.set"]
     mode: Mode
@@ -230,6 +250,9 @@ Operation = Annotated[
     | Publish
     | Intake
     | EditExperience
+    | Clone
+    | Retire
+    | Select
     | Configure
     | Start
     | Status
