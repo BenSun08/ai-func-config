@@ -88,7 +88,7 @@ def _relationship(part, node, ids, files):
     ids.add(key)
 
 
-def _validate_part(archive, part, files):
+def _validate_part(archive, part, files, literal_only):
     relations = part.lower().endswith(".rels")
     manifest = part == "[Content_Types].xml"
     ids = set()
@@ -112,15 +112,23 @@ def _validate_part(archive, part, files):
                     kind.endswith("+xml") or kind == "application/xml" or kind in _IMAGE_TYPES
                 ) or any(tag in kind for tag in ("macro", "activex", "vba", "externallink")):
                     raise ValueError("Unsupported content type")
-            if etree.QName(node).localname.lower() in _UNSUPPORTED:
+            tag = etree.QName(node).localname.lower()
+            if tag in _UNSUPPORTED:
                 raise ValueError("Active or external content")
+            if literal_only and (
+                tag in {"definedname", "f", "formula", "formula1", "formula2"}
+                or (tag == "c" and node.get("t") == "str")
+            ):
+                raise ValueError("Formula or cached result in a literal workbook")
             node.clear()
             while parent is not None and node.getprevious() is not None:
                 del parent[0]
 
 
-def check_passive(data: bytes, limits: ArchiveLimits = ArchiveLimits()) -> None:
-    """Inspect all parts of the exact bytes returned by read_guarded_archive."""
+def check_passive(
+    data: bytes, limits: ArchiveLimits = ArchiveLimits(), *, literal_only: bool = False
+) -> None:
+    """Inspect the ZIP-guarded bytes. A literal workbook also forbids auxiliary formulas."""
     try:
         with ZipFile(BytesIO(data)) as archive:
             files = {item.filename for item in archive.infolist() if not item.is_dir()}
@@ -133,7 +141,7 @@ def check_passive(data: bytes, limits: ArchiveLimits = ArchiveLimits()) -> None:
                 if any(s in name for s in ("/embeddings/", "/activex/", "/externallinks/", "vba")):
                     raise ValueError("Unsupported part")
                 if name.endswith((".xml", ".rels")):
-                    _validate_part(archive, part, files)
+                    _validate_part(archive, part, files, literal_only)
                 else:
                     signature = _IMAGES.get(splitext(name)[1])
                     with archive.open(part) as stream:

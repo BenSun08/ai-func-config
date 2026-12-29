@@ -2,18 +2,20 @@
 
 ## Selection core next action
 
-**Ready · D14.2**  [Reconcile native reference inventories](design/selection-implementation-plan.md#d14-reference-alignment)
-against the union of both sides. Preserve every location and exclusion.
+**Ready · D14.3**  [Prove isolation and counts](design/selection-implementation-plan.md#d14-reference-alignment).
+Run the [ten-positive control](design/selection-core.md#7-reference-reconciliation)
+on the independent side. Check R0, confirmed Rn, strict and separately
+adjudicated scores. Change and remove H without changing R0 or delivery.
 
-**D14.1 · `codex/d14-reference-alignment`**, base `3685981`, Linux, Python 3.12,
-models disabled. `uv run --frozen pytest -q tests/desktop/test_comparison.py tests/acceptance/test_desktop_quality.py`
-passed 42 before and 43 after. A selected version with one blank was accepted
-by the old diagnostic and excluded by the frozen scorer. The new strict view
-excludes it while retaining the original diagnosis in separate columns.
-The matched synthetic control has 6 TP, 2 FP, 1 FN and one excluded group.
-Quick passed 221, core 1,581 and `uv run --frozen pytest -q desktop/tests/test_ui.py`
-passed 9 with Chromium. Production selections are unchanged.
-No blind, model-gain or client evidence follows.
+**D14.2 · `codex/d14-inventory`**, integrated base `7d401a3`, Linux, Python 3.12,
+models disabled. `uv run --frozen pytest -q tests/unit/test_reference_alignment.py tests/unit/test_passive_ooxml.py`
+passed 86. The [native reader](operations/desktop-quality.md#native-reference-inventory)
+preserves both inventories and quarantines conflicting ownership, unknown
+marks and unverified releases. A repeated number in another system stays
+independent. An invented order and catalog are sufficient for these checks.
+[D14.1](https://github.com/BenSun08/ai-func-config/pull/28) retained the old
+diagnosis and aligned blank exclusions. Its matched control has 6 TP, 2 FP,
+1 FN and one excluded group. No blind, model-gain or client evidence follows.
 
 ## Desktop next action
 
