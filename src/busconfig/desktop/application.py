@@ -7,7 +7,9 @@ from tempfile import TemporaryDirectory
 
 from busconfig.desktop.backup import restore_into, snapshot
 from busconfig.desktop.boundary import Fault, Files
-from busconfig.desktop.commands import Backup, Create, Open, Query, Restore
+from busconfig.desktop.commands import Backup, Create, Import, Intake, Open, Publish, Query, Restore
+from busconfig.desktop.intake import bind, current_binding
+from busconfig.desktop.library import import_library, publish_library
 from busconfig.desktop.storage import local, publish, sync_folder
 from busconfig.desktop.store import (
     Store,
@@ -18,6 +20,16 @@ from busconfig.desktop.store import (
     slot_path,
 )
 from busconfig.domain.serialization import canonical_hash
+
+
+def project_view(store):
+    state = store.state()
+    try:
+        state["binding"] = current_binding(store)
+    except Fault as exc:
+        if exc.code != "BIND_ORDER_FIRST":
+            raise
+    return state
 
 
 class Workstation:
@@ -60,7 +72,30 @@ class Workstation:
             return self.projects()
         store = self.store
         if query.resource == "state":
-            return [store.state()]
+            return [project_view(store)]
+        if query.resource == "library":
+            state = store.state()
+            key = state["library"] if query.target == "published" else state["library_draft"]
+            return store.load(key)["rows"] if key else []
+        if query.resource in {"requirements", "evidence", "inputs"}:
+            binding = current_binding(store)
+            if query.resource == "inputs" and query.target in {
+                "issues",
+                "root_demands",
+                "residual_demands",
+                "links",
+            }:
+                return store.load(binding["linked"]).get(query.target, [])
+            ledger = store.load(binding["ledger"])
+            if query.resource == "inputs":
+                return ledger["source_documents"]
+            if query.resource == "requirements":
+                return ledger["clauses"] if query.target == "clauses" else ledger["requirements"]
+            return [
+                b
+                for b in ledger["source_blocks"]
+                if not query.target or b["block_id"] == query.target
+            ]
         if query.resource == "command" and query.target:
             return [store.command_status(query.target)]
         if query.resource == "events":
@@ -77,7 +112,7 @@ class Workstation:
                 if result is None:
                     raise Fault("COMMAND_CONFLICT")
             else:
-                result = new.state()
+                result = project_view(new)
             check()
         except BaseException:
             if new is not old:
@@ -131,6 +166,16 @@ class Workstation:
         if isinstance(command, Create | Restore):
             return self.install(command, check)
         store = self.store
+        if isinstance(command, Import) and command.op == "library.import":
+            return store.apply(
+                command,
+                check,
+                lambda: import_library(store, self.files.resolve(command.handle, "library")),
+            )
+        if isinstance(command, Publish) and command.op == "library.publish":
+            return store.apply(command, check, lambda: publish_library(store, command.draft))
+        if isinstance(command, Intake):
+            return store.apply(command, check, lambda: bind(store, self.files, command))
         if isinstance(command, Backup):
             return store.apply(
                 command,

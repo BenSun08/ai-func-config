@@ -7,6 +7,7 @@ from busconfig.desktop.application import Workstation
 from busconfig.desktop.boundary import Fault, Grants, milliseconds
 from busconfig.desktop.commands import MAX_BATCH, MAX_FRAME, Response
 from busconfig.desktop.protocol import Session
+from busconfig.desktop.workbooks import ROLES
 from busconfig.domain.serialization import canonical_json
 
 
@@ -75,3 +76,17 @@ class Client:
     def backup(self, destination):
         handle = self.pick(destination, "backup")
         return destination / self.mutate("project.backup", handle=handle)["folder"]
+
+    def publish_library(self, path):
+        draft = self.mutate("library.import", handle=self.pick(path, "library"))["draft"]
+        self.mutate("library.publish", draft=draft)
+        return draft
+
+    def bind(self, root, case="complete", **paths):
+        return self.mutate(
+            "order.bind",
+            **{
+                role: self.pick(paths.get(role, root / "orders" / case / (role + ".xlsx")), role)
+                for role in ROLES
+            },
+        )

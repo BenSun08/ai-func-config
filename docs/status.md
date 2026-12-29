@@ -5,17 +5,19 @@ have independent gates. Start at the [task map](README.md).
 
 ## Desktop next action
 
-D00–D01 passed (#11). D02.1–3 merged (#12) with
-[Windows Server evidence](guides/desktop.md#host-rehearsal-record). D02 still
-needs disconnected Windows 10 and 11 x64 checks. D03.1–3 passed on Linux,
-Python 3.12, model disabled, on base `4edfa5e`. Next
-[D04.1](design/desktop-implementation-plan.md#d04-library-and-order-inputs)
-pins four workbook profiles and separates interpretation from linking.
+D00–D01 passed (#11). D02 host merged (#12) with
+[Windows Server evidence](guides/desktop.md#host-rehearsal-record).
+Disconnected Windows 10 and 11 x64 acceptance remains open.
+D03 passed (#13) including 41 Windows Server protocol and storage tests.
+D04.1–3 passed locally on base `a8a3d61`, Linux, Python 3.12, model disabled.
+Next [D05.1](design/desktop-implementation-plan.md#d05-experience)
+adds versioned experience against a published library.
 
-- D03 [store and recovery](guides/desktop.md#project-persistence).
-  `uv run --frozen pytest -q tests/desktop` passed 44, including five abrupt
-  process exits, replay, two writers, rollback, corruption and copy restore.
-  Core passed 1,581. Repeat Windows filesystem cases during D12.
+- D04 [profiles and native evidence](guides/desktop.md#library-and-order-profiles).
+  `uv run --frozen pytest -q tests/desktop` passed 59 after aligning the open
+  and status responses. The targeted native parsers, compiler, generic identity,
+  retrieval, order validation and rule tests passed 485. The D00.1 service
+  replay matched, including the two known M1 differences.
 - D00 on service base `f8bc3e9`, Python 3.12.14, model disabled.
   `python scripts/check_repo.py setup` and `quick` passed (221 tests).
   `uv run --frozen python -m scripts.desktop_baseline` reproduced the

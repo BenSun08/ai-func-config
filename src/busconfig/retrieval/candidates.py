@@ -38,6 +38,7 @@ from busconfig.domain.order_sources import V7_OR_LATER, V8_OR_LATER
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.knowledge.rule_contracts import effect_functions
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
+from busconfig.knowledge.tabular import snapshot_rules
 from busconfig.orders.replay import NativeEvidence
 from busconfig.retrieval.evidence import (
     OrderIndex,
@@ -182,7 +183,8 @@ class CatalogIndex:
             for d in (contents.attributes.definitions if contents and contents.attributes else ())
         }
         self.sources = LibrarySources(knowledge)
-        self.rules = contents.rules.rules if contents and contents.rules else ()
+        self.rule_set = snapshot_rules(knowledge)
+        self.rules = self.rule_set.rules if self.rule_set else ()
         self.compositions = contents.compositions if contents else knowledge.composition_templates
         self.dependencies = defaultdict(list)
         for rule in self.rules:
@@ -295,11 +297,7 @@ class CatalogIndex:
         return ranked[:limit], len(ranked), search
 
     def related_rules(self, function_ids) -> tuple[RuleRevision, ...]:
-        rule_set = (
-            self.knowledge.contents.rules
-            if isinstance(self.knowledge, CompiledKnowledgeSnapshot)
-            else None
-        )
+        rule_set = self.rule_set
         if not rule_set:
             return ()
         relevant = {
