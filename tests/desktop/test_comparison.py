@@ -149,15 +149,19 @@ def test_quarantine_ambiguous_groups_without_conflating_blanks_and_negatives(con
     sheet = book.active
     sheet.cell(rows["SKY-B.1"], 7).value = "是"
     sheet.cell(rows["CALL-A.1"], 7).value = None
+    sheet.cell(rows["GLOW-B.1"], 7).value = None  # Positive plus blank was accepted in v1.
     sheet.cell(rows["TRIM-A.1"], 7).value = "否"
     sheet.cell(rows["FAN-A.1"], 4).value = "UNKNOWN.1"
     sheet.cell(rows["RING-A.1"], 7).value = "maybe"
     sheet.append(list(sheet.values)[rows["PACK-A.1"] - 1])
     sheet.delete_rows(rows["WAKE-A.1"])
     result = compare(c, tmp_path, save(book, tmp_path / "ambiguous.xlsx"))
+    assert result["scoring"] == "strict-comparison-v2"
     stages = outcomes(tmp_path / result["folder"] / result["name"])
     for key, groups in stages.items():
-        assert result["counts"][key]["quarantined"] == 6 and result["counts"][key]["extra"] == 1
+        assert result["counts"][key]["quarantined"] == 7 and result["counts"][key]["extra"] == 1
+        assert groups["F-GLOW"][3:7] == (None, "GLOW-A.1", "已隔离", "未完整标注")
+        assert groups["F-GLOW"][8:] == ("GLOW-A.1", "版本一致")
         assert groups["F-SKY"][6] == "同一功能多选"
         assert groups["F-PACK"][6] == "重复版本"
         assert groups["F-CALL"][6] == "未完整标注"
