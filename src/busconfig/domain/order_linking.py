@@ -36,6 +36,7 @@ from busconfig.domain.order_sources import (
     order_id,
     placeholder,
     projected_assertion_ids,
+    schedule_literal,
 )
 from busconfig.domain.serialization import canonical_json
 
@@ -492,7 +493,11 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
         observations[obs.subject] = obs
     canonical, links, link_issues = _link_rows(order, observations, disputed)
     fact_claims = [
-        a for a in current if a.property in _FACT_FIELDS or a.assertion_id in derived_ids
+        a
+        for a in current
+        if a.property in _FACT_FIELDS
+        or a.assertion_id in derived_ids
+        or (a.property not in LABEL_FIELDS and schedule_literal(blocks[a.source_block_ids[0]]))
     ]
     from busconfig.domain.reviews import apply_fact_answers
 
