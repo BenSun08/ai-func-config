@@ -263,3 +263,78 @@ cells, source rows, merge origins, conflicts on both sides and every reason
 in fixed precedence. Count the first reason once per quarantined group.
 Neither a structural match nor a digest supplied only by the reference
 establishes a blind label. Leave earlier `desktop-r0-v1` records untouched.
+
+## Native comparison reports
+
+Use [native-comparison-v2](../../evals/selection/coverage.py) for one order
+and arm at a time. Its output is diagnostic. Keep all inputs and the new
+report in an owner-controlled evaluation directory outside projects, exports
+and Git. Never give H or the adjudications to the worker.
+
+1. Retain the [registered inventory](#native-reference-inventory), including
+   the critical functions, independently of H and the selections.
+2. Freeze the first attempt before opening H. For a v1 study, check the
+   registration pin and use [sealed](../../evals/desktop/acquire.py) with the
+   retained seal for the **whole** capture. Use
+   `Frozen.from_attempt(catalog, plan, item)` on each validated attempt.
+   It checks the registered systems, functions, versions and critical flags.
+   Keep the original receipts. A projected record cannot authenticate itself.
+3. Supply the [Frozen](../../evals/selection/coverage.py) JSON projection.
+   Bind the order, family, intended mode, native input digest, release, first
+   attempt number, root, revision, receipt and blocking state. Include each
+   registered function once, even with no selection. Record the actual
+   choices, candidates, verified choices, evidence IDs or review digests and
+   trace digest. Retain fallback and any unresolved demand IDs. If demand
+   coverage was never captured, leave it null. An explicit empty list records
+   a measured zero. A recorded failure has no root, revision or groups and
+   is blocked. A missing attempt cannot be scored.
+4. Optional Rn needs the independently checked confirmation receipt and
+   observations for that confirmed revision. Verify the confirmation chain
+   before projection. The order, family, mode, fallback, inputs, release and
+   root must match R0. An unchanged confirmation preserves the R0 record
+   exactly apart from the confirmation. A revised result needs its own receipt.
+
+Use the original SHA-256 byte digest of H. For JSON retain the canonical
+pins, for example `uv run --frozen python -m evals.desktop.study pin --document "$work/r0.json"`.
+Each digest uses the `sha256:` prefix. On the offline evaluation machine,
+run with independently retained pins and a fresh output filename.
+
+```sh
+uv run --frozen python -m evals.selection.coverage \
+  --catalog "$work/catalog.json" --catalog-pin "$CATALOG_PIN" \
+  --r0 "$work/r0.json" --r0-pin "$R0_PIN" \
+  --reference "$work/H.xlsx" --reference-pin "$H_PIN" \
+  --output "$work/native-report.json"
+```
+
+To include Rn add `--rn "$work/rn.json" --rn-pin "$RN_PIN"`. For independent
+adjudication add `--adjudications "$work/maps.json" --adjudications-pin "$MAPS_PIN"`.
+Use a JSON array of [adjudications](../../tests/unit/test_reference_report.py)
+with a mapping version, original H digest, order, scope, system, both release
+digests and versions, source local function, target function ID, reviewer,
+reason and `without_predictions: true`. List every source local version and
+target choice ID with its common body digest. Only complete, unambiguous
+one-to-one mappings are supported. Conflicting owners, repeated bodies in
+the mapped group, changed text, partial labels, split or merged groups
+cannot establish equivalence. Invalid mappings reject the request. Retain
+the original strict run and file later adjudications as separate analyses.
+
+Check the printed digest against the report. Inspect each stage independently.
+
+| View | What to check |
+| --- | --- |
+| `inventory` and `coverage` | Account for both sides, including one-sided groups and missing or extra versions. Comparable groups plus first-reason counts must equal the union. Raw positive marks include ambiguous groups. Known positives require explicit, unambiguous marks. Unknowns stay separate. Inspect positive and proposal coverage per system. |
+| `strict` | A wrong revision contributes one FP and one FN with a shared difference ID. Abstention or a recorded failure contributes one FN per comparable positive. Blocking never erases an actual selection. Zero denominators yield null. |
+| `added` and `combined` | Recompute from the newly adjudicated groups alone and then together with strict groups. Compare critical mismatches and unresolved groups in each view. Preserve the strict result. |
+| `critical` | Check multiple selections, wrong ownership and unverified choices even outside strict coverage. Keep evidence for every excluded observation. Unresolved critical groups prevent a quality claim. |
+
+Treat the difference stage and tags as the first visible gap in these
+observations. Consult the retained traces before concluding which step
+caused the error. A fallback or a blocked result alone cannot explain it.
+
+The [hand-counted example](../design/selection-core.md#7-reference-reconciliation)
+and [Prism isolation check](../../tests/desktop/test_reference_isolation.py)
+can be repeated with `uv run --frozen pytest -q tests/unit/test_reference_report.py tests/desktop/test_reference_isolation.py`.
+The test changes H, reverses rows and withdraws H before re-exporting both
+workbooks. Only R0 is relevant to algorithm acceptance. The exposed examples
+do not establish model gains or a blind result.
