@@ -5,8 +5,13 @@ have independent gates. Start at the [task map](README.md).
 
 ## Desktop next action
 
-D00 passed on Linux. Next [D01.1](design/desktop-implementation-plan.md#d01-application-and-pipe-contract)
-defines the versioned commands. No Windows or blind quality claim.
+D00 and D01 passed on Linux. Next [D02.1](design/desktop-implementation-plan.md#d02-windows-host)
+starts the Windows host. [D03](design/desktop-implementation-plan.md#d03-project-store-and-recovery)
+can proceed independently. Windows and blind quality remain unverified.
+
+- D01 on `c7cb4a8`. `uv run --frozen pytest -q tests/desktop tests/unit/test_identity_contracts.py`
+  passed 81 including real child exchanges, failure paths and grant expiry.
+  See [pipe v1](guides/desktop.md#worker-protocol-v1).
 
 - D00 on service base `f8bc3e9`, Python 3.12.14, model disabled.
   `python scripts/check_repo.py setup` and `quick` passed (221 tests).

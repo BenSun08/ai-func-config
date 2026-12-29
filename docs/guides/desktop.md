@@ -51,3 +51,42 @@ choice controls](../../tests/desktop/expected.py) and two cases reserved
 for checking blockers without whole-order labels. There are zero independent
 validation or blind families. The older Mica study covers a different
 catalog. None of these counts provides an estimate of field accuracy.
+
+## Worker protocol v1
+
+Start `uv run --frozen python -I -m busconfig.desktop` with private stdin and
+stdout pipes. The [command schema](../../src/busconfig/desktop/commands.py)
+declares the full vocabulary. Generate JSON Schema with
+`uv run --frozen python -c "from busconfig.desktop.commands import Request; import json; print(json.dumps(Request.model_json_schema()))"`.
+Unimplemented commands fail closed. No output other than protocol frames
+belongs on stdout. Each request has one response, in order.
+
+Each frame starts with a 4-byte unsigned big-endian length of the UTF-8 JSON
+body. A zero, truncated or oversized frame ends the session. The initial
+limit is 1,048,576 bytes. A single hello negotiates 1,024 through 1,048,576
+bytes and 1 through 8 read queries per request. Each query has a zero-based
+cursor and a page size of 1 through 100 (default 25). Use the returned
+`next_cursor` until null. For a large result lower the page size. IDs use 1
+through 80 ASCII letters, digits, underscores or hyphens. Set `expires` to
+a Unix time in milliseconds up to 300,000 ms in the future. Replace the
+example timestamp for every call.
+
+```json
+{"v":1,"id":"a","expires":1800000000000,"body":{"op":"hello","frame":1048576,"batch":8}}
+{"v":1,"id":"b","expires":1800000000000,"body":{"op":"read","queries":[{"resource":"systems","limit":3}]}}
+```
+
+Responses echo `v` and `id` (null for an invalid envelope) and have a result
+object or a bounded error code. Reject duplicate keys, non-finite numbers,
+unknown fields, unknown operations and unsupported protocol versions.
+Discard stale or unmatched replies. A timeout can happen after commit.
+Correlate by request ID, recover by durable command key. A mutation binds
+project, expected input generation and expected working revision, including
+explicit null before the first revision. Use `run.status` and `run.cancel`
+with the run ID. Multi-operation frames support reads only.
+
+Only the trusted host may use `host.grant` after a native picker. A window
+gets a random, purpose-bound handle, never authority to pass an arbitrary
+path. Each worker holds up to 128 handles for 15 minutes. Project close,
+switch or worker termination revokes them. Do not put handles, source paths
+or file contents in diagnostics.

@@ -75,7 +75,7 @@ explicit request. The historical plan and past goal do not grant permissions.
 
 [Repository checks](../../.github/workflows/checks.yml) runs on pull requests
 with read-only content access. It checks the merge result against its first
-parent, installs from the lockfile, then runs `core` on Linux. Checkout omits
+parent, installs from the lockfile, then runs `core` and `tests/desktop` on Linux. Checkout omits
 private input directories. The job uses no project credentials, external
 models, databases or deployment steps. The service, browser and release
 checks above still need their own environments.
