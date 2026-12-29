@@ -131,3 +131,48 @@ checks for listeners, kills the interpreter, reconnects and checks for
 orphans after both graceful close and forced host exit. A Windows Server
 CI run is supplemental. Portable `cargo test --locked` in `desktop/src-tauri`
 exercises the real pipe, timeout and allowlist without opening a window.
+
+## Project persistence
+
+The host sets `BUSCONFIG_WORKSTATION_HOME`. Without a home, the worker can
+still negotiate the wire and exercise the stateless system directory.
+[Workstation](../../src/busconfig/desktop/application.py) lists local slots
+via `read` of `projects`. Use `project.create` with a new command key, name and
+local actor or `project.open` with a returned project ID. Read `state` for the
+current project, generation and revision before a write. A switch, restore,
+create or close revokes outstanding grants.
+
+- One slot holds one [SQLite schema](../../src/busconfig/desktop/schema.py)
+  and a writer lock. Only Python writes it. Revision membership references
+  the run's bound library. A revision can select at most one row per function.
+  The object directory uses verified SHA-256 names. Files are synchronized
+  and published before the database references them. A crash can leave
+  unreferenced files. Leave those and incomplete staging alone.
+- A journal key identifies one exact command, including opaque handles.
+  Query `{"resource":"command","target":"<key>"}` after reconnect.
+  `committed` returns the original result. `prepared` means there is no
+  committed database result yet. Check any external destination before a
+  retry. `unknown` means no intent was recorded in this slot. A different
+  payload with the same key is rejected. An interrupted provider intent is
+  uncertain and cannot be sent again automatically.
+- Pick a local folder for `backup`, pass its handle to `project.backup`, then
+  pick the returned subdirectory for `restore` and invoke `project.restore`
+  with a fresh key. The [backup reader](../../src/busconfig/desktop/backup.py)
+  checks the database hash, schema, integrity, inventory and every object.
+  The restored copy is verified in staging before any migration and again
+  before switching. It keeps the original identity with a **new** project
+  ID. Keep the old slot until recovery is verified. A newer schema is refused.
+  Hash checks detect corruption. Retain backups in trusted local storage
+  because they contain the project's data and are neither signed nor encrypted.
+- Use `uv run --frozen pytest -q tests/desktop/test_store.py` for synthetic
+  abrupt process loss, lock, migration, stale write, disk error, dispatch
+  and recovery cases. Verify Windows filesystem behavior again during D12.
+
+## Host rehearsal record
+
+[PR #12, Windows job](https://github.com/BenSun08/ai-func-config/actions/runs/52489551813/job/162383959912)
+at `457bf73` passed 22 Python protocol and 5 native tests, then both real
+window rounds. Microsoft Windows Server 2025 Datacenter x64 10.0.26100,
+WebView2 158.0.4370.61, debug host 0.1.0 SHA-256
+`02E62B855884C5B6F481BEB4BD09194CAC54D921DED1E31E44850579B5938833`.
+This records server behavior only. Both client targets are outstanding.

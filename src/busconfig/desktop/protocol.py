@@ -2,6 +2,7 @@
 
 import json
 import re
+import sqlite3
 import struct
 from pathlib import Path
 from typing import BinaryIO
@@ -14,6 +15,7 @@ from busconfig.desktop.commands import (
     MAX_FRAME,
     VERSION,
     Close,
+    Create,
     Grant,
     Health,
     Hello,
@@ -23,6 +25,7 @@ from busconfig.desktop.commands import (
     Read,
     Request,
     Response,
+    Restore,
 )
 from busconfig.domain.serialization import canonical_json, validate_domain_json
 
@@ -105,7 +108,7 @@ class Session:
         if not self.app:
             raise Fault("UNAVAILABLE")
         result = self.app.execute(command, check)
-        if isinstance(command, Open):
+        if isinstance(command, Open | Create | Restore):
             self.grants.clear()
         return result
 
@@ -135,7 +138,7 @@ class Session:
             code = exc.code
         except (ValueError, RecursionError, OverflowError):
             code = "INVALID_REQUEST"
-        except OSError:
+        except (OSError, sqlite3.Error):
             code = "STORAGE_ERROR"
         except Exception:
             code = "WORKER_ERROR"

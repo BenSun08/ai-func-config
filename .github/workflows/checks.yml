@@ -65,8 +65,8 @@ jobs:
           uv sync --locked
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           rustup toolchain install 1.94.0 --profile minimal --component rustfmt
-      - name: Exercise the portable wire contract
-        run: uv run --frozen pytest -q tests/desktop/test_protocol.py
+      - name: Check the worker and Windows storage
+        run: uv run --frozen pytest -q tests/desktop/test_protocol.py tests/desktop/test_store.py
       - name: Check Windows worker lifetime and permissions
         working-directory: desktop/src-tauri
         run: |
