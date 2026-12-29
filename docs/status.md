@@ -5,46 +5,55 @@ have independent gates. Start at the [task map](README.md).
 
 ## Desktop next action
 
-Run the [D12.3 client matrix](operations/desktop.md#install-on-the-test-machines)
-on disconnected Windows 10 and 11 x64 installations with one full installer
-and the same drill kit. [Check both records](operations/desktop.md#check-both-client-records).
-D02, D11 and D12 remain open on these targets. The next independent work
-is the [D13.1 offline scorer](design/desktop-implementation-plan.md#d13-blind-quality-decision)
-on exposed synthetic controls. Do not open holdout inputs or publish builds.
+Resume at [D12.3](operations/desktop.md#install-on-the-test-machines). Build
+one full candidate and one kit. Test them disconnected on clean Windows
+10 22H2 and 11 x64 clients. Retain manual observations and
+[verify both records](operations/desktop.md#check-both-client-records).
+D02, D11 and D12 remain open on those targets. No installer has been
+published. Recheck both targets after a build change.
 
-| Work | Verification on synthetic data |
+[D13](operations/desktop-quality.md) has **insufficient evidence** in all
+three modes and all nine systems. One exposed development family, no blind
+orders. Leave D13.2–3 open. They require the checked build, independent
+families and labels, a frozen registration and authorization for actual
+provider traffic. Do not tune or enroll using Prism.
+
+| Completed work | Evidence on synthetic data |
 | --- | --- |
-| D00–D01 #11 | Baseline and pipe passed. One exposed Prism family, zero eligible blind families. |
-| D02 #12 | Host and recovery pass on [Windows Server](guides/desktop.md#host-rehearsal-record). |
-| D03–D05 #13–15 | Storage, intake and experience passed. 41, 59 and 83 desktop tests respectively on Server. |
-| D06–D07 #16–17 | R0 and review passed. 96 then 111 desktop tests per OS. Shared computation passed 125 and service review passed 30 locally. |
-| D08–D09 #18–19 | Paired export and isolated comparison passed. 129 then 135 desktop tests per OS. Service text and export checks passed 47. |
-| D10 #20 | 176 desktop, five Windows native and 77 local service model tests passed. Only mock advice was exercised. |
-| D11 #21 | [Workstation](guides/desktop.md#workstation-checks) includes the real six file picks, correction, confirmation, D1, pair readback and restart. Server and Linux results below. |
-| D12.1–2 | [Build and upgrade](operations/desktop.md) implemented. Keep the old slot and verified copy separately. D12.3 is pending. |
+| D00–01 #11 | Baseline and pipe passed. Reproduction notes below. |
+| D02 #12 | Host and worker recovery passed on [Windows Server](guides/desktop.md#host-rehearsal-record). |
+| D03–05 #13–15 | Storage, intake and experience passed. 41, 59 and 83 desktop tests respectively on Server. |
+| D06–07 #16–17 | R0 and review passed. 96 then 111 desktop tests per OS. Shared computation passed 125 and service review passed 30 locally. |
+| D08–09 #18–19 | Paired export and isolated comparison passed. 129 then 135 desktop tests per OS. Service text and export checks passed 47. |
+| D10 #20 | 176 desktop, five Windows native and 77 local service model tests passed. Only mock advice exercised. |
+| D11.1–3 #21 | [Workstation](guides/desktop.md#workstation-checks) on `77099d4` passed 182 portable tests per OS. WebView2 ran six real file picks, correction, confirmation, D1, pair readback and restart. |
+| D12.1–2 #22 | [Installed rehearsal](operations/desktop.md#supplemental-installer-rehearsal) on `4b0bb53`. Three complete Server repetitions, eight real child exits each. The VM had active adapters and preinstalled Python and WebView2. |
+| D13.1 | Inventory, eligibility, isolated collection, scoring and diagnostics implemented. [Reproduce](operations/desktop-quality.md#current-scope-and-reproduction) without opening any blind labels. |
 
-- D11 on `77099d4`. PR checks ran Python 3.12 and Rust 1.94.0.
-  Linux core passed 1,581, portable suite 182 and Chromium UI five.
-  Windows Server 2025 passed five native and 182 portable tests plus
-  both PowerShell scripts with WebView2 158.0.4370.61. Server had Python and WebView2
-  preinstalled. Confirmed scope and cell status are separate in the UI
-  and audit workbook. Large alternative IDs use paged trace blocks.
-- D12 on D11, Linux, Python 3.12.14, disabled models.
-  `python scripts/check_repo.py quick` passed 221, `core` 1,581.
-  `uv run --frozen pytest -q tests/desktop` passed 194.
-  In `desktop/tests/` the installer and acceptance tests passed 34
-  and `test_ui.py` passed six with Chromium and a simulated Tauri bridge.
-  The [synthetic drill](../desktop/tests/rehearse.py) passed three
-  repetitions including eight real worker exits per repetition. Shared
-  model contracts and wire behavior passed 77 on PostgreSQL 16.2.
-  Rust passed four Linux tests and the MSVC cross-check. The GNU x64
-  build with separate WebView2 is supplementary. The local build
-  network cannot retrieve the Microsoft offline component.
-- D00 on service base `f8bc3e9`. Python 3.12.14, disabled model, setup
-  and quick passed. `uv run --frozen python -m scripts.desktop_baseline`
-  reproduced the [service control](guides/desktop.md#service-control).
-  M1 had 34 passes and two existing failures. The artifact check still
-  stops at E01. No frozen answer was changed.
+- D13 on D12, Linux, Python 3.12.14, disabled models. Repository `quick`
+  passed 221 and `core` 1,581. `uv run --frozen pytest -q tests/desktop`
+  passed 195. The [quality suite](../tests/acceptance/test_desktop_quality.py)
+  passed 36 and the installer and acceptance suites passed 37. Chromium
+  passed seven with a simulated Tauri bridge. Non-ASCII processor names
+  preserve the client record hash across the D12 and D13 commands. Existing
+  evaluation capture, origin and release gate controls passed 141. The four
+  real disabled worker runs had 36 raw groups,
+  18 comparable correct choices, 18 blank exclusions and no dispatch.
+  The scorer excludes both historic Windows and canonical Prism hashes.
+- D12 PR checks on Python 3.12 and Rust 1.94.0. Windows Server 2025
+  passed five native and 194 portable tests plus the installed rehearsal.
+  Linux passed core 1,581, portable 194, installer and acceptance 35, and
+  Chromium seven with the Tauri bridge simulated. The local GNU x64 ZIP
+  and separate-WebView2 installer matched all 1,790 payload hashes.
+  Wine 10 ran the bundled Python recovery exercise once and reproduced
+  the normalized 19 D00 workbooks byte for byte. This covers worker
+  compatibility only. The local build network cannot fetch the Microsoft
+  component. The Windows builder verified and embedded it.
+- D00 on service base `f8bc3e9`. Setup passed. With models disabled,
+  `uv run --frozen python -m scripts.desktop_baseline` reproduced the
+  [service control](guides/desktop.md#service-control) through D13.
+  M1 had 34 passes and two existing failures. Artifact verification
+  still stops at E01. No frozen answer was changed.
 
 ## Service next action
 

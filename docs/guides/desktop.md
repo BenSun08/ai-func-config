@@ -51,6 +51,8 @@ choice controls](../../tests/desktop/expected.py) and two cases reserved
 for checking blockers without whole-order labels. There are zero independent
 validation or blind families. The older Mica study covers a different
 catalog. None of these counts provides an estimate of field accuracy.
+Use the [offline scoring procedure](../operations/desktop-quality.md) to
+reproduce eligibility, exercise the four controls and inspect exclusions.
 
 ## Worker protocol v1
 

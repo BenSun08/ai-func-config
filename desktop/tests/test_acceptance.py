@@ -101,6 +101,8 @@ def test_paired_record_excludes_unstructured_notes(records):
         ("machine.json", "os", "Windows Server 2025"),
         ("machine.json", "webviewAfter", "0.0.0.0"),
         ("machine.json", "cores", 0),
+        ("machine.json", "cpu", " "),
+        ("machine.json", "version", "10.0.26100.invalid"),
         ("machine.json", "version", "10.0.19045"),
         ("machine.json", "manifest", "changed"),
         ("machine.json", "installer", "changed"),

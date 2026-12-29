@@ -119,6 +119,34 @@ powershell -NoProfile -File .\drill\rehearsal.ps1 -Candidate .\candidate -Eviden
    Preserve incomplete records too. A completed script alone cannot establish
    the [full client matrix](../design/desktop-implementation-plan.md#d12-offline-delivery-and-rehearsal).
 
+## Client walkthrough details
+
+Use separate synthetic projects and retain only sanitized notes. Keep the
+same kit bytes for both disconnected clients. No spreadsheet editor is
+needed to create a long field or an invalid template.
+
+1. At 100% and 150% scaling, use Tab, Shift+Tab, Enter, Escape and the
+   sidebar shortcuts in the [walkthrough](../guides/desktop.md#workstation-walkthrough).
+   Cancel a file picker with Escape before making a choice. The former
+   selection and the current project must stay intact.
+2. For the conflict case use `drill/conflict-long-vehicle.xlsx` as the
+   vehicle file and the other three sheets from `drill/sample/orders/conflict`.
+   In 订单资料 locate D4. Check that the text from `<历史记录>` through
+   `末尾` is readable and tagged 历史参考. The unresolved fan conflict
+   must still prevent confirmation and delivery.
+3. For a confirmed complete order, select `sample/experience.xlsx` as
+   the blank template on purpose. Select a fresh output folder. Check for a
+   warning, no published workbook and no completed export. Use 恢复默认,
+   select `sample/template.xlsx` and verify one pair after retry.
+4. For the lost confirmation reply inspect the [fault drill](../../desktop/tests/rehearse.py)
+   and its retained project in `runs/<round>-演练-fault_drill/本机 项目`.
+   The child exits after commit. The drill checks the committed command and a
+   single confirmation before the paired export. Inspect a *copy* of the
+   valid backup from that round with 还原备份, check the confirmed history
+   and verify the pair in the original destination. Keep the damaged and
+   intact backup cases separate. Do not retry an action with unknown outcome.
+   Record a missing observation as such, including any unverified UI behavior.
+
 ## Check both client records
 
 Keep manual evidence outside the candidate and kit. On each disposable client
@@ -187,3 +215,53 @@ A failed shortcut can leave a fully verified installation.
    slot or downgrade a migrated database. Retain new work separately.
    Confirm data and workbook hashes before resuming engineering work.
    Do not delete projects, earlier builds or the shared WebView2 Runtime.
+
+## Supplemental installer rehearsal
+
+[PR #22 at `4b0bb53`](https://github.com/BenSun08/ai-func-config/actions/runs/52525184818/job/162504500831)
+ran an unsigned MSVC installation on a disposable Windows Server 2025
+Datacenter x64 VM (10.0.26100, AMD EPYC 9V45, two cores, four logical
+processors, 16,771,836 KiB visible memory). It had active adapters, Python
+on PATH and WebView2 158.0.4370.61 already installed. The bundled worker
+reported Python 3.12.14. The installer included the verified x64 WebView2
+offline component. This run exercised the existing-runtime branch only.
+
+The first attempt on `e3412af` failed at PowerShell security module loading
+and the debug window had a readiness timeout. The builder now uses the
+system module explicitly. The UI exposes a named connection status. The
+subsequent installed build passed inventory checks before and after use,
+rejected a second install in the same slot, completed the native order,
+verified Rn, D1 and both files, then passed all three recovery repetitions
+with 24 worker exits. Model dispatch was simulated.
+
+| Input or artifact | SHA-256 |
+| --- | --- |
+| Installer | `c40ddd543c0c56880d4d3a1a0b7f8c78a8c43483214296ff2ce47fd03166d8d0` |
+| Build manifest | `453cbe18492db37c9257dfffd04d75da7b72b8e30085ef062faee38a4a4eadae` |
+| Candidate checksum list | `04d3a2188c76af23d9aa080a9e992bdc8a3d3916fc5a350bfe3be984477f0ed3` |
+| Kit checksum list | `acfd2361a58a60903abc3dfa3ffd7c4ac5253e60e7c588b8d64cdfddf5204a7d` |
+| Prism manifest before D13 normalization | `ee0a7658607d9d2d00a5096a6faec48464915e9b662c559e32a478507b823be4` |
+
+Installation took 6,023 ms once. Two launches reached a visible ready
+state in 9,094 and 1,920 ms. The host's peak working sets at those points
+were 34,033,664 and 33,165,312 bytes. Worker durations below are milliseconds.
+Each round trip is one request. The worker peak has its own unit.
+Nearest-rank p95 with three samples is the maximum. These are observations
+on this runner only. Repeat the complete matrix on each target client.
+
+| Observation | n | Min | Median | p95 | Max |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Private Python through handshake | 3 | 1170.47 | 1222.55 | 1281.01 | 1281.01 |
+| One health round trip | 30 | 0.058 | 0.067 | 0.285 | 0.286 |
+| Selection | 3 | 1962.73 | 2003.82 | 2024.3 | 2024.3 |
+| Project creation through workbook pair | 3 | 6060.27 | 6076.66 | 6222.33 | 6222.33 |
+| Worker peak bytes | 3 | 146534400 | 146780160 | 146800640 | 146800640 |
+| Reopen after import loss | 3 | 1227.43 | 1264.94 | 1273.44 | 1273.44 |
+| Reopen after selection loss | 3 | 1508.15 | 1518.29 | 1692.23 | 1692.23 |
+| Reopen after confirmation loss | 3 | 1512.72 | 1559.37 | 1611.24 | 1611.24 |
+| Reopen after export loss | 3 | 1591.41 | 1600.84 | 1651.83 | 1651.83 |
+| Restore with replay | 3 | 4023.49 | 4095.62 | 7332.11 | 7332.11 |
+| Reopen after simulated dispatch loss | 3 | 1645.38 | 1662 | 2554.61 | 2554.61 |
+| Interrupted database backup | 3 | 1218.7 | 1299.71 | 1341.63 | 1341.63 |
+| Interrupted migration | 3 | 1210.19 | 1259.88 | 1288.85 | 1288.85 |
+| Interrupted first publication | 3 | 1716.98 | 1724.06 | 1760.24 | 1760.24 |
