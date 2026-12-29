@@ -366,7 +366,9 @@ def read_schedule(path, role, key, expected=None):
             blocks.append(b)
             if assertion:
                 assertions.append(assertion)
-            elif not schedule_reference(b):
+            elif not schedule_reference(b) or b.formatting.get("images"):
+                # A drawing is an overlay. Its anchor alone cannot prove that
+                # it stays within a historical or planned field.
                 location = f"{grid.sheet}!{b.locator.cells[0]}"
                 problems.append(
                     issue(

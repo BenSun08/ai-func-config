@@ -384,7 +384,7 @@ const UI = (() => {
       notice();
       await task();
     } catch (e) {
-      if (e === "CANCELLED") return;
+      if (e === "CANCELLED") return notice("已取消选择。");
       if (["TIMEOUT", "DEADLINE", "DISCONNECTED", "INVALID_RESPONSE"].includes(e)) return disconnect();
       if ($("dialog").open) $("dialog").close();
       if (["STALE_STATE", "STALE_PREVIEW"].includes(e)) {

@@ -294,7 +294,9 @@ option alone cannot activate a function. The reader retains negation,
 multiline wiring and repeated actions. It does not infer behavior from
 arbitrary prose. Unrecognized conditions, ambiguous wording, formulas
 (including array followers), obscured text and pictures require review.
-A picture retains its anchor and digest without pixel decoding. Text
+A picture retains its anchor and digest without pixel decoding. For a
+two-cell anchor every cell in its inclusive range requires review. A drawing
+can overlap current content even when it starts in a planned column. Text
 referring to a missing figure also requires review. Unknown, blank, slash
 and explicit 不适用 retain their spelling. False and zero retain their types.
 
@@ -307,7 +309,8 @@ and dates must agree. A structural failure returns a bounded role and
 location code where available. Uncertain current content remains in the
 ledger with its cell and blocks confirmation. An unreadable value in a
 verified historical or planned column stays unresolved in the audit and
-provides no current evidence or blocker. Keep independent H out of this path.
+provides no current evidence or blocker. Drawing overlays still require
+review. Keep independent H out of this path.
 
 ### Word chapter libraries
 
@@ -670,7 +673,9 @@ On a disposable Windows test account run
 `powershell -NoProfile -File desktop/tests/workstation.ps1` from the checkout
 root after the [host build](#windows-host). This uses Windows UI Automation
 against WebView2, the real pickers and the isolated worker. It cancels a
-replacement picker, tests an incompatible workbook, checks the output
+replacement picker, waits for **已取消选择。** and verifies that the previous
+filename is still displayed before opening the next picker. It also tests
+an incompatible workbook, checks the output
 directory is empty and retries with the matching blank template. It
 reopens the result, checks the saved D1 and reconciles both files to the
 local Rn. A second project checks that a conflicting order cannot be

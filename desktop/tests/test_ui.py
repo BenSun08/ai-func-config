@@ -188,6 +188,21 @@ def window(page, tmp_path, files):
         pipe.stop()
 
 
+def test_replacing_file_can_be_cancelled_before_picking_next_role(window):
+    w = window
+    w.ready()
+    w.press("pick-vehicle")
+    w.choices["vehicle"] = None
+    w.press("pick-vehicle")
+    expect(w.page.locator("#notice")).to_contain_text("已取消选择")
+    expect(w.page.locator("#content")).to_contain_text("vehicle.xlsx")
+    for role in ("pins", "switches", "logic"):
+        w.press("pick-" + role)
+    expect(w.page.locator("#notice")).to_be_hidden()
+    w.press("bind")
+    assert len(w.pipe.rows("inputs")) == 4
+
+
 def test_keyboard_only_review_restart_export_and_reopen(window):
     keyboard_journey(window)
 
