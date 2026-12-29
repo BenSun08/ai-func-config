@@ -22,7 +22,9 @@ ranks issues and exposes their evidence and affected choices.
   checks passed 125. Service control matched D00. Rust 1.94.0 passed format,
   four tests and Windows x64 compile checks. `python scripts/check_repo.py core`
   passed 1,581 after indexing two new runtime files. The release packager
-  had correctly rejected the untracked sources.
+  had correctly rejected the untracked sources. A wire regression with
+  9,000 long choice IDs reproduced an oversized discovery row during
+  review. Split discovery and search into separately pageable sections.
 - D00 on service base `f8bc3e9`, Python 3.12.14, model disabled.
   `python scripts/check_repo.py setup` and `quick` passed (221 tests).
   `uv run --frozen python -m scripts.desktop_baseline` reproduced the

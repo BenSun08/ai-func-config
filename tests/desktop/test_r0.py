@@ -187,3 +187,47 @@ def test_complete_working_snapshot_detects_tampering(bound):
     target.write_bytes(b"altered")
     with pytest.raises(Fault, match="OBJECT_MISMATCH"):
         c.rows("choices")
+
+
+def test_page_large_discovery_and_nested_search_without_losing_an_entry(bound, monkeypatch):
+    import json
+    from itertools import groupby
+
+    from busconfig.desktop.commands import MAX_FRAME
+    from busconfig.domain.serialization import canonical_json
+
+    c = bound
+    r0 = c.run()
+    draft = records.load_draft(c.app.store, r0["revision"])
+    ids = [f"{n:0128d}" for n in range(9000)]
+    discovery = draft.discovery.model_dump(mode="json")
+    discovery.update(expanded_revision_ids=ids, scores={key: n for n, key in enumerate(ids)})
+    search = draft.plan.search.model_dump(mode="json")
+    search.update(searched_revision_ids=ids, passes=[{"revision_ids": ids}])
+    assert len(canonical_json(discovery)) > MAX_FRAME and len(canonical_json(search)) > MAX_FRAME
+    # Keep the production Session, JSON serialization and frame bounds in this stress case.
+    for target, expected in (("discovery", discovery), ("search", search)):
+        monkeypatch.setattr(c.app, "read", lambda query, expected=expected: [expected])
+        query = {"resource": "trace", "target": target, "limit": 1}
+        page = c.send("read", queries=[query])["pages"][0]
+        assert len(page["rows"]) == 1 and page["next_cursor"] == 1
+        rows = c.rows("trace", target=target, limit=100)
+        assert len(rows) == page["total"] and rows[0] == page["rows"][0]
+        result = {}
+        for section in expected:
+            parts = [r for r in rows if r["section"] == section]
+            values = []
+            for _, group in groupby(parts, key=lambda r: r["offset"]):
+                chunk = list(group)
+                if "values" in chunk[0]:
+                    values.append(chunk[0]["values"])
+                else:
+                    assert [r["part"] for r in chunk] == list(range(len(chunk)))
+                    values.append(json.loads("".join(r["json"] for r in chunk)))
+            if isinstance(values[0], list):
+                result[section] = [x for block in values for x in block]
+            elif isinstance(values[0], dict):
+                result[section] = {k: v for block in values for k, v in block.items()}
+            else:
+                result[section] = values[0]
+        assert result == expected

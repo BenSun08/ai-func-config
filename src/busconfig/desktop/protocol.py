@@ -53,6 +53,35 @@ def frame(payload: bytes):
     return PREFIX.pack(len(payload)) + payload
 
 
+def trace_rows(record, limit):
+    """Page collections separately. One nested search pass can itself exceed a frame."""
+    budget = min(6144, limit - 512)
+    for name, value in record.items():
+        if isinstance(value, dict):
+            entries = sorted(value.items())
+        elif isinstance(value, list):
+            entries = value
+        else:
+            entries = [value]
+        for start in range(0, max(1, len(entries)), 32):
+            block = entries[start : start + 32]
+            if isinstance(value, dict):
+                block = dict(block)
+            elif not isinstance(value, list):
+                block = value
+            data = canonical_json(block)
+            header = {"section": name, "offset": start}
+            if len(data) <= budget:
+                yield header | {"values": block}
+                continue
+            # UTF-8 boundaries are preserved. Four bytes per character covers
+            # non-BMP code points and escaping a serialized JSON string again.
+            size = budget // 4
+            text = data.decode("utf-8")
+            for pos in range(0, len(text), size):
+                yield header | {"part": pos // size, "json": text[pos : pos + size]}
+
+
 class Session:
     def __init__(self, app: Application | None = None, *, grants=None, clock: Clock = milliseconds):
         self.clock = clock
@@ -68,6 +97,8 @@ class Session:
             rows = self.app.read(query)
         else:
             raise Fault("NO_PROJECT")
+        if query.resource == "trace" and query.target in {"discovery", "search"} and rows:
+            rows = list(trace_rows(rows[0], self.limit))
         stop = query.cursor + query.limit
         return Page(
             rows=rows[query.cursor : stop],

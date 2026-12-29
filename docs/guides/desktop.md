@@ -299,6 +299,11 @@ run even for identical content. The service's file-based draft ID is unchanged.
   `dependencies`, `rejected`, `claims` or `search`. Manifest pins include
   native input and mapping hashes, release IDs, link and discovery policies,
   reader and validator versions, budgets and connection mode.
+- Discovery and search traces page each `section` by `offset` (up to 32
+  items per block). Concatenate array `values` in order and combine map
+  entries by key. Scalars have one block. For an oversized block, join
+  its `json` fragments in `part` order before parsing. A single nested
+  search pass may itself exceed the negotiated frame size.
 - Before recording decisions the worker reopens the source and release pins
   and recomputes the independent report. An invalid binding aborts the entire
   write. The background thread never owns a second database connection.
