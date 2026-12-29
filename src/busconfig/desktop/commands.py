@@ -60,6 +60,9 @@ class Query(DomainModel):
         "requirements",
         "inputs",
         "choices",
+        "coverage",
+        "trace",
+        "runs",
         "issues",
         "evidence",
         "revisions",
@@ -180,6 +183,11 @@ class Status(DomainModel):
     run: Id
 
 
+class Resume(Mutation):
+    op: Literal["run.resume"]
+    run: Id
+
+
 class Cancel(Mutation):
     op: Literal["run.cancel"]
     run: Id
@@ -256,6 +264,7 @@ Operation = Annotated[
     | Configure
     | Start
     | Status
+    | Resume
     | Cancel
     | Preview
     | Correct

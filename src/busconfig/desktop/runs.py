@@ -1,0 +1,264 @@
+"""One cancellable whole-order run. Only the workstation lock holder may write SQLite."""
+
+import secrets
+from dataclasses import dataclass
+from threading import Thread
+from typing import Literal
+
+from busconfig.desktop import experience, records
+from busconfig.desktop.boundary import Fault
+from busconfig.desktop.commands import Cancel, Resume, Status
+from busconfig.desktop.intake import replay
+from busconfig.desktop.library import catalog
+from busconfig.desktop.schema import transaction
+from busconfig.desktop.store import ignore
+from busconfig.domain.contracts import (
+    Digest,
+    DomainModel,
+    LinkedOrder,
+    OrderInterpretation,
+    SearchBudget,
+)
+from busconfig.domain.serialization import canonical_hash
+from busconfig.ingest.xlsx_parser import PARSER_VERSION
+from busconfig.knowledge.tabular import TabularSnapshot
+from busconfig.orders.templates import REGISTRY_VERSION
+from busconfig.pipeline import run_pipeline
+from busconfig.retrieval.candidates import ROW_LIMIT
+from busconfig.validation.order import VERSION as VALIDATOR
+
+ACTIVE = ("queued", "running")
+LIMIT = 500
+
+
+class Finish(DomainModel):
+    # ':' is outside the caller key alphabet. A window cannot preempt a completion key.
+    key: str
+    op: Literal["run.finish"] = "run.finish"
+    manifest: Digest
+
+
+@dataclass(frozen=True)
+class Inputs:
+    manifest: dict
+    ledger: OrderInterpretation
+    details: dict
+    order: LinkedOrder
+    knowledge: TabularSnapshot
+
+    @property
+    def run(self):
+        return self.manifest["run"]
+
+    @property
+    def generation(self):
+        return self.manifest["generation"]
+
+    @property
+    def budget(self):
+        return SearchBudget.model_validate(self.manifest["budget"])
+
+
+def inputs(store, run, nodes):
+    state = store.state()
+    binding, ledger, details, order = replay(store)
+    rule_set = experience.published(store, details)
+    snap = catalog(binding["library"], details, experience=binding["experience"], rules=rule_set)
+    manifest = {
+        "version": 1,
+        "run": run,
+        "project": state["identity"],
+        "generation": state["generation"],
+        "binding": canonical_hash(binding),
+        "sources": [doc.model_dump(mode="json") for doc in order.source_documents],
+        "ledger": binding["ledger"],
+        "mapping": binding["mapping"],
+        "linked": binding["linked"],
+        "order": binding["order"],
+        "title": binding["title"],
+        "library": binding["library"],
+        "experience": binding["experience"],
+        "knowledge": snap.snapshot_id,
+        "policy": "function",
+        "row_limit": ROW_LIMIT,
+        "preparation_limit": LIMIT,
+        "budget": SearchBudget(max_nodes=nodes).model_dump(mode="json"),
+        "parser": PARSER_VERSION,
+        "language": REGISTRY_VERSION,
+        "validator": VALIDATOR,
+        "link_policy": order.context.link_policy,
+        "aliases": canonical_hash(order.registry),
+        "connection": state["connection"],
+    }
+    if manifest["connection"]["mode"] != "disabled":
+        raise Fault("UNSUPPORTED_CONNECTION")
+    return Inputs(manifest, ledger, details, order, snap)
+
+
+def pinned(store, run):
+    row = store.db.execute("SELECT manifest FROM runs WHERE id=?", (run,)).fetchone()
+    if not row:
+        raise Fault("UNKNOWN_RUN")
+    manifest = store.load(row[0])
+    context = inputs(store, run, manifest["budget"]["max_nodes"])
+    if canonical_hash(context.manifest) != row[0]:
+        raise Fault("RUN_INPUTS_CHANGED")
+    return context
+
+
+def status(store, run):
+    row = store.db.execute("SELECT * FROM runs WHERE id=?", (run,)).fetchone()
+    if not row:
+        raise Fault("UNKNOWN_RUN")
+    result = dict(row)
+    if row["status"] == "complete":
+        root = store.db.execute(
+            "SELECT id FROM revisions WHERE run=? AND parent IS NULL", (run,)
+        ).fetchone()
+        if not root:
+            raise Fault("INVALID_RUN")
+        result["r0"] = records.summary(store, root[0])
+    return result
+
+
+def compute(context, checkpoint):
+    draft = run_pipeline(
+        context.order,
+        context.knowledge,
+        budget=context.budget,
+        input_generation=context.generation,
+        decision_revision_id="r0_" + context.run,
+        checkpoint=checkpoint,
+    )
+    return draft, {
+        "intended": "disabled",
+        "effective": "disabled",
+        "dispatches": 0,
+        "fallback": None,
+    }
+
+
+class Runner:
+    def __init__(self, app):
+        self.app = app
+        self.job = None
+
+    def execute(self, command, check):
+        store = self.app.store
+        if isinstance(command, Status):
+            return status(store, command.run)
+        if isinstance(command, Cancel):
+            result = store.apply(command, check, lambda: self.cancel(store, command.run))
+            if self.job and self.job.run == command.run:
+                self.job = None
+            return result
+        pending = []
+
+        def enqueue():
+            if self.job:
+                raise Fault("RUN_IN_PROGRESS")
+            if isinstance(command, Resume):
+                run = command.run
+                if store.state()["run"] != run or status(store, run)["status"] != "interrupted":
+                    raise Fault("NOT_RESUMABLE")
+                context = pinned(store, run)
+                store.db.execute(
+                    "UPDATE runs SET status='queued',stage='queued' WHERE id=?", (run,)
+                )
+            else:
+                run = secrets.token_hex(16)
+                context = inputs(store, run, command.max_nodes)
+                store.db.execute(
+                    "INSERT INTO runs VALUES(?,?,?,?,'queued','queued')",
+                    (
+                        run,
+                        context.generation,
+                        context.knowledge.library,
+                        store.save(context.manifest),
+                    ),
+                )
+                store.db.execute("UPDATE project SET run=?,revision=NULL,confirmed=NULL", (run,))
+            pending.append(context)
+            return {"run": run, "manifest": canonical_hash(context.manifest)}
+
+        result = store.apply(command, check, enqueue)
+        if pending:  # Idempotent retries never enqueue another attempt.
+            self.job = pending[0]
+            try:
+                Thread(
+                    target=self.work, args=(store, self.job), daemon=True, name="whole-order"
+                ).start()
+            except RuntimeError:
+                self.fail(store, self.job, "interrupted", "thread")
+        return result
+
+    def cancel(self, store, run):
+        row = status(store, run)
+        if store.state()["run"] != run or row["status"] not in (*ACTIVE, "interrupted"):
+            raise Fault("NOT_CANCELLABLE")
+        store.db.execute("UPDATE runs SET status='cancelled',stage='cancelled' WHERE id=?", (run,))
+        return {"run": run, "status": "cancelled"}
+
+    def active(self, store, context):
+        if self.job is not context or self.app.active is not store:
+            raise Fault("CANCELLED")
+        state = store.state()
+        if (
+            state["run"] != context.run
+            or state["generation"] != context.generation
+            or state["revision"] is not None
+            or status(store, context.run)["status"] not in ACTIVE
+        ):
+            raise Fault("STALE_STATE")
+
+    def fail(self, store, context, state, reason):
+        if self.job is not context or self.app.active is not store:
+            return
+        self.job = None
+        with transaction(store.db):
+            store.db.execute(
+                "UPDATE runs SET status=?,stage=? WHERE id=? AND status IN ('queued','running')",
+                (state, reason, context.run),
+            )
+
+    def work(self, store, context):
+        def checkpoint(stage):
+            with self.app.lock:
+                self.active(store, context)
+                with transaction(store.db):
+                    store.db.execute(
+                        "UPDATE runs SET status='running',stage=? WHERE id=?", (stage, context.run)
+                    )
+            store.inject("run_" + stage)
+
+        try:
+            draft, model = compute(context, checkpoint)
+            checkpoint("saving")
+            with self.app.lock:
+                self.active(store, context)
+                command = Finish(
+                    key="finish:" + context.run, manifest=canonical_hash(context.manifest)
+                )
+
+                def commit():
+                    # Detect changed originals and release pins even after background computation.
+                    fresh = pinned(store, context.run)
+                    if canonical_hash(draft.order) != fresh.manifest["linked"]:
+                        raise Fault("ORDER_CHANGED")
+                    result = records.preserve(
+                        store, context.run, draft, fresh.knowledge, model=model
+                    )
+                    store.db.execute(
+                        "UPDATE runs SET status='complete',stage='complete' WHERE id=?",
+                        (context.run,),
+                    )
+                    return result
+
+                store.apply(command, ignore, commit)
+                self.job = None
+        except Exception as exc:
+            with self.app.lock:
+                # Never forward exception strings, untrusted source values or local paths.
+                self.fail(
+                    store, context, "failed", exc.code if isinstance(exc, Fault) else "RUN_FAILED"
+                )

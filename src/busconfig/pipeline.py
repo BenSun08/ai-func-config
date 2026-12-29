@@ -102,9 +102,16 @@ def run_pipeline(
     decision_revision_id=None,
     parent_revision_id=None,
     authorized_review_hash=None,
+    checkpoint=None,
 ):
+    if checkpoint:
+        checkpoint("discovery")
     discovery = discover_candidates(order, knowledge, policy=policy, row_limit=row_limit)
+    if checkpoint:
+        checkpoint("assessment")
     preparation = prepare_assessments(order, knowledge, preparation_limit, discovery=discovery)
+    if checkpoint:
+        checkpoint("planning")
     plan = plan_selection(order, preparation, knowledge, budget)
     decision = decision_from_plan(
         order,
@@ -114,6 +121,8 @@ def run_pipeline(
         decision_revision_id=decision_revision_id,
         parent_revision_id=parent_revision_id,
     )
+    if checkpoint:
+        checkpoint("validation")
     report = validate_order(
         order, plan, knowledge, decision=decision, authorized_review_hash=authorized_review_hash
     )

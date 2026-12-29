@@ -10,17 +10,21 @@ D00–D01 passed (#11). D02 host merged (#12) with
 Disconnected Windows 10 and 11 x64 acceptance remains open.
 D03 passed (#13) including 41 Windows Server protocol and storage tests.
 D04 passed (#14) with 59 desktop tests on Linux and Windows Server.
-D05.1–3 passed on base `cebc00c` on Linux. Next
-[D06.1](design/desktop-implementation-plan.md#d06-whole-order-r0) pins a
-whole-order run and stores R0 including any blockers.
+D05 passed (#15), 83 desktop tests on Linux and Windows Server including
+collective conflicts, exclusions and expiry.
+D06.1–3 on base `53d3145` passed locally. Next
+[D07.1](design/desktop-implementation-plan.md#d07-review-and-confirmation)
+ranks issues and exposes their evidence and affected choices.
 
-- D05 [experience commands](guides/desktop.md#experience-authoring). Python
-  3.12, model disabled. Desktop passed 79, or 144 together with the rules
-  and authoring suites. Five database cases initially lacked a test URL,
-  then passed on disposable PostgreSQL 16.2. Rust 1.94.0 passed formatting,
-  four native tests and Windows target compilation checks. Review exposed
-  collective bans and conflicts after exception expiry. Both reproduced
-  before the fix. Experience, rules and authoring checks passed 88 after it.
+- D06 [whole-order run](guides/desktop.md#whole-order-run), Linux Python
+  3.12.14, disabled model. `uv run --frozen pytest -q tests/desktop` passed
+  95 (12 R0 cases). Related retrieval, planning, validation and pipeline
+  checks passed 125. Service control matched D00. Rust 1.94.0 passed format,
+  four tests and Windows x64 compile checks. `python scripts/check_repo.py core`
+  passed 1,581 after indexing two new runtime files. The release packager
+  had correctly rejected the untracked sources. A wire regression with
+  9,000 long choice IDs reproduced an oversized discovery row during
+  review. Split discovery and search into separately pageable sections.
 - D00 on service base `f8bc3e9`, Python 3.12.14, model disabled.
   `python scripts/check_repo.py setup` and `quick` passed (221 tests).
   `uv run --frozen python -m scripts.desktop_baseline` reproduced the

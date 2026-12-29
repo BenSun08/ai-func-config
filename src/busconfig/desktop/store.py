@@ -47,7 +47,10 @@ def project_connection(file: Path, *, readonly=False):
     mode = "?mode=ro&immutable=1" if readonly else "?mode=rw"
     if not local(file).is_file() or file.stat().st_size > MAX_DATABASE:
         raise Fault("INVALID_PROJECT")
-    db = sqlite3.connect(file.as_uri() + mode, isolation_level=None, timeout=0, uri=True)
+    # The workstation lock serializes request and background completion writes.
+    db = sqlite3.connect(
+        file.as_uri() + mode, isolation_level=None, timeout=0, uri=True, check_same_thread=False
+    )
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA trusted_schema=OFF")
     db.execute("PRAGMA foreign_keys=ON")
