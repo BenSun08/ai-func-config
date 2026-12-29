@@ -69,3 +69,12 @@ only the checks run. Keep release, target platform and AI claims separate.
 Do not post private material or secrets. Avoid automated production deployment
 unless explicitly authorized for that target. Workflow skills require an
 explicit request. The historical plan and past goal do not grant permissions.
+
+## Pull request automation
+
+[Repository checks](../../.github/workflows/checks.yml) runs on pull requests
+with read-only content access. It checks the merge result against its first
+parent, installs from the lockfile, then runs `core` on Linux. Checkout omits
+private input directories. The job uses no project credentials, external
+models, databases or deployment steps. The service, browser and release
+checks above still need their own environments.
