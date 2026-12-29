@@ -41,7 +41,7 @@
     return panel(
       "独立人工对照",
       note("可选。对照表不会参与选配或交付。先导出空表，将填好的副本用于比较。"),
-      note("每个功能至多标记一个“是”。明确不选时，所有版本均标记“否”。"),
+      note("每个功能至多标记一个“是”，其他版本均填“否”。任一版本留空，整组不计入严格对照。"),
       actions(
         btn("导出空表", () => compare(true), "reference-blank", "", false, "delivery"),
         btn("选择对照表并比较", () => compare(false), "reference-compare")

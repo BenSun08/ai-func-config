@@ -431,13 +431,16 @@ changes the project or requires a service.
    and actual release digest. Keep the original metadata, headers and
    all rows. Complete rows may be reordered.
 2. In G enter `是` for one exact revision of each required function.
-   Use `否` on every row of a function to explicitly label it unneeded.
-   A blank or partial group without a positive mark is unlabeled.
+   Enter `否` on every other row, or on every row to label a function unneeded.
+   A single blank excludes the entire group even if another row says `是`.
    H is reserved for optional literal notes. Notes are never forwarded.
 3. `compare` takes a separate `reference` file grant in addition to the
    destination. It verifies R0 and the confirmed Rn before opening H,
    then writes `独立差异.xlsx` to a separate content-addressed folder.
-   R0 and Rn each have their own sheet. Compare exact versions, missed
+   R0 and Rn each have their own sheet. F1 identifies `strict-comparison-v2`.
+   Totals use the strict result in F. Columns I–J reproduce the v1 diagnostic
+   which accepted a single positive with blanks. Earlier reports, the input
+   template and the frozen study scorer are unchanged. Compare exact versions, missed
    choices and extras. Ambiguous, duplicate, missing and incompatible
    groups have a reason and row location. A mismatched order or release,
    unsafe workbook or unknown function rejects only the comparison.

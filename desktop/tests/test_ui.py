@@ -477,6 +477,7 @@ def test_rule_authoring_pinned_fallback_and_separate_reference(window):
     (result,) = c.rows("exports")
     assert result["blank"] is True
     before = c.rows("events")
+    expect(p.locator("#content")).to_contain_text("整组不计入严格对照")
     w.press("reference-blank")
     (blank,) = w.output.glob("Comparison-*/人工对照空表.xlsx")
     w.choices["reference"] = blank
