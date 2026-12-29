@@ -1,7 +1,7 @@
 """The desktop application owns the current project. No window supplies local paths."""
 
 import sqlite3
-from contextlib import closing
+from contextlib import ExitStack, closing
 from functools import wraps
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -30,9 +30,11 @@ from busconfig.desktop.commands import (
     Publish,
     Query,
     Restore,
+    Upgrade,
 )
 from busconfig.desktop.intake import bind, current_binding
 from busconfig.desktop.library import import_library, publish_library
+from busconfig.desktop.schema import VERSION
 from busconfig.desktop.storage import local, publish, sync_folder
 from busconfig.desktop.store import (
     Store,
@@ -101,7 +103,10 @@ class Workstation:
         if not self.home.exists():
             return []
         rows = []
-        slots = {installation_slot(op, pending) for op in ("project.create", "project.restore")}
+        slots = {
+            installation_slot(op, pending)
+            for op in ("project.create", "project.restore", "project.upgrade")
+        }
         for folder in sorted(self.home.iterdir()):
             if pending and folder.name not in slots:
                 continue
@@ -112,7 +117,13 @@ class Workstation:
             try:
                 with closing(project_connection(file, readonly=True)) as db:
                     info = db.execute("SELECT name,identity FROM project").fetchone()
-                    rows.append({"project": folder.name, "name": info[0], "identity": info[1]})
+                    version = db.execute("PRAGMA user_version").fetchone()[0]
+                    row = {"project": folder.name, "name": info[0], "identity": info[1]}
+                    if 0 < version < VERSION:
+                        row["upgrade"] = True
+                    if version > VERSION:
+                        row["error"] = "NEWER_SCHEMA"
+                    rows.append(row)
             except (sqlite3.Error, OSError, Fault, TypeError):
                 rows.append({"project": folder.name, "error": "UNREADABLE"})
         return rows
@@ -192,17 +203,36 @@ class Workstation:
             self.active = new
         return result
 
-    def install(self, command: Create | Restore, check):
+    def install(self, command: Create | Restore | Upgrade, check):
         slot = slot_id(command)
         folder = slot_path(self.home, slot)
         if not folder.exists():
             self.home.mkdir(parents=True, exist_ok=True)
-            with TemporaryDirectory(prefix=".install-", dir=self.home) as path:
+            with (
+                ExitStack() as locks,
+                TemporaryDirectory(prefix=".install-", dir=self.home) as path,
+            ):
                 staging = Path(path)
                 creating = isinstance(command, Create)
+                backup = None
                 if not creating:
-                    source = self.files.resolve(command.handle, "restore")
+                    if isinstance(command, Upgrade):
+                        if self.runner.job:
+                            raise Fault("RUN_IN_PROGRESS")
+                        previous_slot = slot_path(self.home, command.project)
+                        origin = locks.enter_context(
+                            Store(previous_slot, backup_only=True, inject=self.inject)
+                        )
+                        destination = local(self.files.resolve(command.destination, "backup"))
+                        if destination.is_relative_to(self.home):
+                            raise Fault("INVALID_DESTINATION")
+                        backup = snapshot(origin, destination, canonical_hash(command), check)
+                        source = destination / backup["folder"]
+                    else:
+                        source = self.files.resolve(command.handle, "restore")
                     receipt = restore_into(source, staging, self.inject)
+                    if backup and receipt != backup["manifest"]:
+                        raise Fault("INVALID_BACKUP")
                 with Store(
                     staging,
                     slot=slot,
@@ -224,10 +254,25 @@ class Workstation:
                         store.db.execute(
                             "UPDATE project SET connection=?", ('{"mode":"disabled"}',)
                         )
-                        return store.state() | {"restored": receipt}
+                        result = store.state() | {"restored": receipt}
+                        if backup:
+                            result["backup"] = backup
+                        return result
 
                     store.apply(command, check, install)
                     store.verify()
+                    if not creating:
+                        current = store.state()
+                        try:
+                            if current["confirmed"]:
+                                review.current(store)
+                            elif current["revision"]:
+                                review.replay(store)
+                        except (Fault, LookupError, TypeError, ValueError, AttributeError):
+                            # Content hashes alone cannot prove the objects belong
+                            # to this revision or have the expected business shape.
+                            raise Fault("INVALID_BACKUP") from None
+                    self.inject("install_verified")
                 sync_folder(staging)
                 check()
                 publish(staging, folder)
@@ -238,7 +283,7 @@ class Workstation:
     def execute(self, command, check):
         if isinstance(command, Open):
             return self.switch(command.project, check)
-        if isinstance(command, Create | Restore):
+        if isinstance(command, Create | Restore | Upgrade):
             return self.install(command, check)
         store = self.store
         if command.op.startswith("run."):

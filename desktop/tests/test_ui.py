@@ -15,6 +15,7 @@ from synthetic.renderers.desktop import render
 from tests.browser.conftest import browser_type_launch_args as browser_type_launch_args
 from tests.desktop.expected import COMPLETE
 from tests.desktop.pipe_host import Pipe
+from tests.desktop.prior import PRIOR, evidence, prior
 from tests.desktop.test_exports import opened
 
 UI = Path(__file__).resolve().parents[1] / "ui"
@@ -416,3 +417,29 @@ def test_rule_authoring_pinned_fallback_and_separate_reference(window):
     expect(p.locator("#content")).to_contain_text("独立差异.xlsx")
     assert c.rows("events") == before and c.selections() == COMPLETE
     assert len(list(w.output.glob("Comparison-*/独立差异.xlsx"))) == 1
+
+
+def test_prior_version_upgrades_as_a_copy_after_losing_the_reply(window):
+    w, p, c = window, window.page, window.pipe
+    old = prior(c.home)
+    before = evidence(old)
+    w.reload(("project.upgrade", "project_published"))
+    expect(p.locator("#upgrade-" + PRIOR)).to_have_text("备份并升级")
+    w.press("upgrade-" + PRIOR)
+    w.press("retry")
+    expect(p.locator("#notice")).to_contain_text("上次操作已保存")
+    assert len(c.rows("projects")) == 2 and c.state["project"] != PRIOR
+    assert len(list(w.output.glob("backup-*"))) == 1
+    assert len(c.rows("events")) == 1 and evidence(old) == before
+    w.step(1)
+    expect(p.locator("#upgrade-" + PRIOR)).to_be_enabled()
+
+
+def test_accessible_status_tracks_a_live_worker_and_nine_systems(window):
+    status = window.page.get_by_role("status", name="本地就绪 · v1 · 9 个系统", exact=True)
+    expect(status).to_be_visible(timeout=2500)
+    window.pipe.stop()
+    offline = window.page.get_by_role("status", name="工作进程未连接", exact=True)
+    expect(offline).to_be_visible(timeout=10000)
+    window.press("retry")
+    expect(status).to_be_visible()

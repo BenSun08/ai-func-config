@@ -25,6 +25,7 @@ pub fn allowed(body: &Value) -> bool {
                 | "project.open"
                 | "project.close"
                 | "project.restore"
+                | "project.upgrade"
                 | "project.backup"
                 | "library.import"
                 | "library.publish"
@@ -108,7 +109,7 @@ impl Worker {
     pub fn connect(home: &Path) -> Result<Self, String> {
         let mut command = Command::new(interpreter()?);
         command
-            .args(["-I", "-m", "busconfig.desktop"])
+            .args(["-I", "-B", "-m", "busconfig.desktop"])
             .env("BUSCONFIG_WORKSTATION_HOME", home);
         let mut worker = Self::spawn(command)?;
         let result = worker.send(

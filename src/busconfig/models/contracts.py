@@ -3,7 +3,9 @@
 from importlib.resources import files
 
 from busconfig.domain.serialization import canonical_json
-from busconfig.models.client import Contract, ModelFailure
+from busconfig.models.client import Contract
+from busconfig.models.coverage import ModelFailure
+from busconfig.models.coverage import require_coverage as require_coverage
 
 
 def prompt(name, output):
@@ -22,12 +24,3 @@ def query(client, contract, payload, validate, **options):
         raise ModelFailure(failure.code, request.request_id) from None
     client.record_validation(response)
     return proposal
-
-
-def require_coverage(submitted, expected, code):
-    if len(submitted) != len(set(submitted)):
-        raise ModelFailure("DUPLICATE_PROPOSAL")
-    if set(submitted) - set(expected):
-        raise ModelFailure(code)
-    if set(expected) - set(submitted):
-        raise ModelFailure("INCOMPLETE_PROPOSAL")

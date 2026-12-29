@@ -3,12 +3,12 @@
 import json
 import re
 import sqlite3
-from contextlib import ExitStack, nullcontext
+from contextlib import ExitStack, closing, nullcontext
 from pathlib import Path
 
 from busconfig.desktop.boundary import Fault, milliseconds
 from busconfig.desktop.commands import Mutation
-from busconfig.desktop.schema import VERSION, integrity, migrate, transaction
+from busconfig.desktop.schema import APP_ID, VERSION, integrity, migrate, transaction, verify_schema
 from busconfig.desktop.storage import MAX_DATABASE, immutable, local, verify_object, writer
 from busconfig.domain.serialization import canonical_hash, canonical_json, validate_domain_json
 
@@ -66,7 +66,14 @@ def project_connection(file: Path, *, readonly=False):
 
 class Store:
     def __init__(
-        self, folder: Path, *, slot=None, creating=False, verified_copy=False, inject=ignore
+        self,
+        folder: Path,
+        *,
+        slot=None,
+        creating=False,
+        verified_copy=False,
+        backup_only=False,
+        inject=ignore,
     ):
         self.folder = local(folder)
         self.slot = slot or folder.name
@@ -78,16 +85,43 @@ class Store:
                 raise Fault("UNKNOWN_PROJECT")
             self.stack.enter_context(writer(folder))
             file = folder / "project.sqlite"
+            if backup_only and (creating or verified_copy):
+                raise Fault("INVALID_PROJECT")
             if creating:
                 self.objects.mkdir()
                 local(file).touch(exist_ok=False)
             if not local(self.objects).is_dir():
                 raise Fault("INVALID_PROJECT")
             for suffix in ("-journal", "-wal", "-shm"):
-                local(folder / ("project.sqlite" + suffix))
-            self.db = project_connection(file)
+                sidecar = local(folder / ("project.sqlite" + suffix))
+                if backup_only and sidecar.exists() and sidecar.stat().st_size:
+                    raise Fault("RECOVER_WITH_PRIOR_VERSION")
+            if not (creating or verified_copy or backup_only):
+                # Check compatibility without letting SQLite recover another
+                # version's hot journal or make any writable changes to its database.
+                with closing(project_connection(file, readonly=True)) as header:
+                    schema = header.execute("PRAGMA user_version").fetchone()[0]
+                    if schema > VERSION:
+                        raise Fault("NEWER_SCHEMA")
+                    if 0 < schema < VERSION:
+                        raise Fault("UPGRADE_REQUIRED")
+            self.db = project_connection(file, readonly=backup_only)
             self.stack.callback(self.db.close)
             version = self.db.execute("PRAGMA user_version").fetchone()[0]
+            if backup_only:
+                # A legacy source is never opened writable or migrated in place.
+                if self.db.execute("PRAGMA application_id").fetchone()[0] != APP_ID:
+                    raise Fault("INVALID_PROJECT")
+                verify_schema(self.db, version)
+                if version == VERSION:
+                    raise Fault("CURRENT_SCHEMA")
+                self.verify()
+                active = self.db.execute(
+                    "SELECT 1 FROM runs WHERE status IN ('queued','running')"
+                ).fetchone()
+                if active:
+                    raise Fault("RECOVER_WITH_PRIOR_VERSION")
+                return
             if not creating and not verified_copy and 0 < version < VERSION:
                 raise Fault("UPGRADE_REQUIRED")
             migrate(self.db, inject, creating=creating)

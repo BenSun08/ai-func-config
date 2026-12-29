@@ -247,18 +247,34 @@ def test_ambiguous_dispatch_is_never_repeated(client, when):
     assert len(calls) == (when != "before_dispatch")
 
 
-def test_backup_restore_verifies_copy_and_preserves_live_project(client, tmp_path):
+def test_schema_only_selection_cannot_masquerade_as_a_replayable_revision(client, tmp_path):
     with transaction(client.app.store.db):
         key = install_selection(client.app.store)
     original = client.state
     path = client.backup(tmp_path)
     assert verify(path)["objects"].keys() == {key}
+    with pytest.raises(Fault, match="INVALID_BACKUP"):
+        client.send("project.restore", key="invalid", handle=client.pick(path, "restore"))
+    assert original == client.state and len(client.rows("projects")) == 1
+
+
+def test_backup_restore_verifies_copy_and_preserves_live_project(bound, tmp_path):
+    client = bound
+    root = client.run()
+    original = client.state
+    assert original["revision"] == root["revision"] and not original["confirmed"]
+    key = original["library"]
+    content = client.app.store.get(key)
+    selections = client.selections()
+    path = client.backup(tmp_path)
+    assert key in verify(path)["objects"]
     restore = {"key": "copy", "handle": client.pick(path, "restore")}
     saved = client.send("project.restore", **restore)
     assert client.send("project.restore", **restore) == saved
     assert saved["project"] != original["project"]
     assert client.state == original | {"project": saved["project"]}
-    assert client.app.store.get(key) == b'{"release":1}'
+    assert client.app.store.get(key) == content
+    assert client.selections() == selections
     assert client.send("project.open", project=original["project"]) == original
     (path / "objects" / key[7:]).write_bytes(b"tampered")
     with pytest.raises(Fault, match="OBJECT_MISMATCH"):

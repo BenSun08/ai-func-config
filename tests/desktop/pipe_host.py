@@ -43,11 +43,14 @@ class Pipe(Client):
         self.operations = []
         self.pending = None
 
+    def worker_command(self, crash):
+        return ["-m", "busconfig.desktop"] if not crash else ["-c", INJECTED, *crash]
+
     def start(self, crash=None):
         self.stop()
-        command = ["-m", "busconfig.desktop"] if not crash else ["-c", INJECTED, *crash]
+        command = self.worker_command(crash)
         self.child = subprocess.Popen(
-            [sys.executable, "-I", *command],
+            [sys.executable, "-I", "-B", *command],
             env={**os.environ, "BUSCONFIG_WORKSTATION_HOME": str(self.home)},
             cwd=self.root,
             stdin=subprocess.PIPE,

@@ -13,7 +13,7 @@ from busconfig.desktop.commands import Connection
 from busconfig.desktop.store import decode
 from busconfig.domain.contracts import DomainModel
 from busconfig.domain.serialization import canonical_hash, canonical_json
-from busconfig.models.contracts import ModelFailure, require_coverage
+from busconfig.models.coverage import ModelFailure, require_coverage
 
 LIMITS = {
     "candidates": 48,

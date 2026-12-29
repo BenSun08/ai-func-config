@@ -9,8 +9,8 @@ from dataclasses import dataclass
 
 import httpx
 
-from busconfig.domain.diagnostics import public_issue_code
 from busconfig.domain.serialization import canonical_hash, reject_duplicate_json_keys
+from busconfig.models.coverage import ModelFailure
 from busconfig.settings import Settings
 
 SERVER = "b13170-b03a763b5"
@@ -19,19 +19,6 @@ WEIGHTS = "sha256:74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9
 SERVED = "qwen-m2-" + WEIGHTS.removeprefix("sha256:")
 GENERATION = {"temperature": 0, "seed": 11, "cache_prompt": False}
 MAX_RESPONSE = 2_000_000
-
-
-class ModelFailure(ValueError):
-    """Safe issue code at the inference boundary. Never expose backend exception text."""
-
-    def __init__(self, code: str, request_id: str | None = None):
-        self.code = code
-        self.request_id = request_id
-        super().__init__(code)
-
-    @property
-    def public_code(self) -> str:
-        return public_issue_code(self.code)
 
 
 @dataclass(frozen=True)

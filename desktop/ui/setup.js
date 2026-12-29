@@ -57,6 +57,12 @@
     save("project", project);
     await go(UI.next(updated));
   }
+  async function upgrade(project) {
+    const { handle } = await pick("backup");
+    const result = await mutate("project.upgrade", { project, destination: handle });
+    await go(UI.next(s.project));
+    notice("已核验备份 " + result.backup.folder + " 并升级独立副本。原项目保留在原位置。");
+  }
   screens.projects = async () => {
     const p = s.project,
       projects = await page("projects", {}, "projects", 8);
@@ -130,12 +136,17 @@
                 "div",
                 "grow",
                 h("b", "", row.name || "无法读取的项目"),
-                line(hash(row.project), row.project === p?.project && pill("当前", "green"))
+                line(
+                  hash(row.project),
+                  row.project === p?.project && pill("当前", "green"),
+                  row.upgrade && pill("旧版 · 升级将创建副本", "amber"),
+                  row.error === "NEWER_SCHEMA" && pill("需要新版程序", "amber")
+                )
               ),
               btn(
-                "打开",
-                () => open(row.project),
-                "open-" + row.project,
+                row.upgrade ? "备份并升级" : "打开",
+                () => (row.upgrade ? upgrade(row.project) : open(row.project)),
+                (row.upgrade ? "upgrade-" : "open-") + row.project,
                 "compact",
                 !!row.error,
                 "right"
