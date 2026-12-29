@@ -4,7 +4,27 @@ The source checkout contains the Python 0.1.1 service and CLI. The
 [Windows desktop](design/desktop.md) is specified only. Start at the
 [task map](README.md). The [old service ledger](history/progress.md) is historical.
 
-## Next action
+## Desktop next action
+
+The [implementation plan](design/desktop-implementation-plan.md) is ready.
+No desktop phase is complete. Start [D00.1](design/desktop-implementation-plan.md#d00-baseline-and-fixtures)
+by recording the service baseline on the implementation branch. Then build
+the nine-system synthetic fixtures. Windows and blind quality remain untested.
+
+The plan passed `python scripts/check_repo.py docs`. A one-off check
+verified 14 connected phases, 42 tasks, Q1–24 coverage and test selectors.
+
+Service baseline on Linux at `d73886c`, Python 3.12.14, model disabled.
+`python scripts/check_repo.py setup` succeeded. The `quick` and `core`
+checks passed 221 and 1,581 tests respectively, with overlapping coverage.
+`uv run --frozen pytest -q tests/acceptance/test_m1_pipeline.py` had 34 passes
+and two existing failures before edits, the E01 byte comparison and the paired
+smoke comparison. Fresh E01 retained the same order and `LEVEL-A.1` selection.
+The knowledge ID changed from `3af2c1ee…` to `fe016e2b…`. All four smoke cases
+had different knowledge and trace hashes. The artifact check below reproduced
+`Draft differs from fresh native replay`. Frozen files remain unchanged.
+
+## Service next action
 
 Investigate the existing M1 native replay discrepancy before release verification.
 Reproduce with `BUSCONFIG_MODEL_MODE=disabled uv run --frozen python -m scripts.check_artifacts`.

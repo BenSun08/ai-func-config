@@ -5,6 +5,9 @@ CLI and browser service are separate deliverables. Their PostgreSQL schema,
 role checks, local-only model and export format describe the service. A passing
 service test does not establish desktop support.
 
+For implementation, use the [code assessment and phased tasks](desktop-implementation-plan.md)
+and resume from the [current handoff](../status.md#desktop-next-action).
+
 ## Boundaries
 
 - **Q1–6.** One engineer on Windows 10/11 x64 can complete a whole order offline.
