@@ -104,50 +104,91 @@ function Get-Chooser {
     }
 }
 
+# On Server the shell controls can be exposed as UIA panes without
+# ValuePattern/InvokePattern. Address only the real chooser owned by this
+# process and verify the Unicode path before clicking its default button.
+Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class BusConfigChooser {
+    [DllImport("user32.dll")] static extern bool IsChild(IntPtr parent, IntPtr child);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out int pid);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern int GetClassName(IntPtr w, StringBuilder value, int length);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern IntPtr FindWindowEx(IntPtr w, IntPtr after, string cls, string title);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern IntPtr SendMessageTimeout(IntPtr w, int msg, IntPtr count,
+        string text, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern IntPtr SendMessageTimeout(IntPtr w, int msg, IntPtr count,
+        StringBuilder text, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern bool PostMessage(IntPtr w, int msg, IntPtr wp, IntPtr lp);
+
+    public static string Kind(IntPtr w) {
+        var name = new StringBuilder(100);
+        GetClassName(w, name, name.Capacity);
+        return name.ToString();
+    }
+    public static IntPtr Edit(IntPtr control) {
+        if (control == IntPtr.Zero || Kind(control) == "Edit") return control;
+        var combo = FindWindowEx(control, IntPtr.Zero, "ComboBox", null);
+        return FindWindowEx(combo == IntPtr.Zero ? control : combo, IntPtr.Zero, "Edit", null);
+    }
+    public static void Choose(int pid, IntPtr dialog, IntPtr field, IntPtr ok, string path) {
+        foreach (var w in new [] {dialog, field, ok}) {
+            int actual;
+            GetWindowThreadProcessId(w, out actual);
+            if (actual != pid) throw new Exception("Unexpected dialog owner");
+        }
+        if (Kind(dialog) != "#32770" || !IsChild(dialog, field) || !IsChild(dialog, ok)
+            || Kind(field) != "Edit" || Kind(ok) != "Button")
+            throw new Exception("Unexpected chooser control");
+        IntPtr result;
+        var text = new StringBuilder(path.Length + 2);
+        if (SendMessageTimeout(field, 12, IntPtr.Zero, path, 2, 5000, out result) == IntPtr.Zero
+            || SendMessageTimeout(field, 13, (IntPtr)text.Capacity, text, 2, 5000, out result) == IntPtr.Zero
+            || text.ToString() != path) throw new Exception("Native path readback failed");
+        if (!PostMessage(ok, 0xF5, IntPtr.Zero, IntPtr.Zero))
+            throw new Exception("Native dialog did not accept action");
+    }
+}
+'@
+
 function Select-Path([string]$Name, [string]$Path) {
     $full = (Resolve-Path -LiteralPath $Path).Path
     Invoke-Control $Name
-    Wait-Until { Get-Chooser } "native chooser for $Name" | Out-Null
-    $editCondition = [Windows.Automation.PropertyCondition]::new(
-        $uia::ControlTypeProperty, [Windows.Automation.ControlType]::Edit
-    )
     $observed = @{}
     $pair = Wait-Until {
         $picker = Get-Chooser
         if (!$picker) { return }
-        $edit = $null
-        $ok = $null
+        $edit = [IntPtr]::Zero
+        $ok = [IntPtr]::Zero
         foreach ($el in $picker.FindAll($scope, $trueCondition)) {
             $item = $el.Current
             $id = $item.AutomationId
             if ($id -notin @("1", "1148", "1152", "1001")) { continue }
-            $canEdit = $el.GetCurrentPropertyValue($uia::IsValuePatternAvailableProperty)
-            $canInvoke = $el.GetCurrentPropertyValue($uia::IsInvokePatternAvailableProperty)
-            $kind = $item.ControlType.ProgrammaticName
-            $key = "$id $kind value=$canEdit invoke=$canInvoke"
+            $window = [IntPtr]$item.NativeWindowHandle
+            $class = [BusConfigChooser]::Kind($window)
+            $key = "$id $class"
             if (!$observed.ContainsKey($key)) {
                 Write-Host "Native chooser" $key
                 $observed[$key] = $true
             }
-            if ($id -eq "1" -and $canInvoke) { $ok = $el }
-            # File Open exposes the filename as a ComboBox (1148) with an
-            # inner Edit on some Windows builds. Folder mode can use 1152.
-            # Do not type in an unrelated 1001 field such as shell search.
+            if ($id -eq "1" -and $class -eq "Button") { $ok = $window }
+            # 1001 may be the search box. Only walk the filename or folder field.
             if ($id -in @("1148", "1152")) {
-                $child = $el.FindFirst($scope, $editCondition)
-                if ($child -and $child.GetCurrentPropertyValue($uia::IsValuePatternAvailableProperty)) {
-                    $edit = $child
-                } elseif ($canEdit) {
-                    $edit = $el
-                }
+                $field = [BusConfigChooser]::Edit($window)
+                if ($field -ne [IntPtr]::Zero) { $edit = $field }
             }
         }
-        if ($ok -and $edit) { return @{Control=$edit; Submit=$ok} }
+        if ($ok -ne [IntPtr]::Zero -and $edit -ne [IntPtr]::Zero) {
+            return @{Field=$edit; Submit=$ok; Dialog=[IntPtr]$picker.Current.NativeWindowHandle}
+        }
     } "filename and acceptance controls for $Name"
-    $value = $pair.Control.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
-    $value.SetValue($full)
-    Wait-Until { $value.Current.Value -eq $full } "native path readback at $Name" | Out-Null
-    Invoke-Element $pair.Submit
+    [BusConfigChooser]::Choose($app.Id, $pair.Dialog, $pair.Field, $pair.Submit, $full)
     Wait-Until { !(Get-Chooser) } "chooser close for $Name" | Out-Null
 }
 
