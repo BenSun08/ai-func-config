@@ -1,19 +1,40 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>BusConfig</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
-</head>
-<body>
-  <main>
-    <img src="mark.svg" alt="" width="54" height="54">
-    <h1>整车功能配置</h1>
-    <p role="status" id="status">正在连接本地工作进程…</p>
-    <ul id="systems"></ul>
-    <button id="retry" type="button" disabled>重新连接</button>
-  </main>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BusConfig · 整车功能配置</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="workstation.js"></script>
+    <script defer src="setup.js"></script>
+    <script defer src="run.js"></script>
+    <script defer src="review.js"></script>
+    <script defer src="delivery.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <a href="#content" class="skip">跳至工作区</a>
+    <aside id="sidebar">
+      <div class="brand">
+        <img src="mark.svg" alt="" width="39" height="39" />
+        <div><b>BusConfig</b><small>整车功能配置</small></div>
+      </div>
+      <nav aria-label="工作流程" id="nav"></nav>
+      <div class="rail-foot">
+        <div id="mode"></div>
+        <button type="button" id="retry" disabled>重新连接</button>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header id="top">
+        <strong id="crumb">项目中心</strong>
+        <div id="top-identity"></div>
+        <div id="status" role="status">正在连接本地工作进程…</div>
+      </header>
+      <div id="notice" aria-live="polite" hidden></div>
+      <div id="progress" hidden></div>
+      <main id="content" tabindex="-1"><div class="loading">正在打开工作区…</div></main>
+    </div>
+    <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  </body>
 </html>

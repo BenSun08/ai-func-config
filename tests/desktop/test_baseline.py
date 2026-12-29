@@ -1,4 +1,7 @@
 import json
+import os
+import subprocess
+import sys
 from collections import Counter
 from dataclasses import replace
 
@@ -65,3 +68,15 @@ def test_development_exposure_is_not_blind():
     ]:
         with pytest.raises(ValueError):
             validate_inventory(invalid)
+
+
+def test_render_with_a_unicode_path_and_a_legacy_console(tmp_path):
+    output = tmp_path / "车辆 样例"
+    result = subprocess.run(
+        [sys.executable, "-m", "synthetic.renderers.desktop", "--output", str(output)],
+        capture_output=True,
+        check=True,
+        env=dict(os.environ, PYTHONIOENCODING="cp1252"),
+    )
+    assert result.stdout.strip() == b"Prism workbooks created"
+    assert inventory(output) == json.loads((output / "manifest.json").read_bytes())

@@ -21,10 +21,19 @@ D08 passed (#18), 129 desktop tests per platform, including 18 workbook
 pair tests. Text encoding, workbook export and integrity passed 47 locally.
 D09 passed (#19), 135 desktop tests per platform including six independent
 comparison cases. Both changes passed five native Windows Server tests.
-D10.1–3 passed locally. Next [D11.1](design/desktop-implementation-plan.md#d11-integrated-workstation)
-connects the workstation to the verified commands. Keep the Windows client
-acceptance steps open until tested on both disconnected targets.
+D10 passed (#20), 176 desktop and five native tests on Windows Server.
+D11.1–3 integrated. Run the [native order](guides/desktop.md#workstation-checks)
+and begin [D12.1](design/desktop-implementation-plan.md#d12-offline-delivery-and-rehearsal)
+with the locked Windows runtime. D02 and D11 client gates remain open until
+tested on both disconnected targets.
 
+- D11 on `0bfe8a3`, Linux, Python 3.12.14, model disabled.
+  `uv run --frozen pytest -q tests/desktop` passed 179 and
+  `uv run --frozen pytest -q desktop/tests/test_ui.py` passed four using
+  Chromium with the native bridge simulated. Core passed 1,581. Rust 1.94.0
+  passed four host tests, Windows MSVC cross-check and GNU x64 release build.
+  The service browser run passed 115/117. Two approval timeouts passed
+  separately on both `f8bc3e9` and the current tree. Full repeat pending.
 - D10 [model connections](guides/desktop.md#optional-model-connection) on
   `085cbde`, Linux, Python 3.12.14. `uv run --frozen pytest -q tests/desktop`
   passed 176 including 41 provider tests. `python scripts/check_repo.py core`

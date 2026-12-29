@@ -231,3 +231,35 @@ def test_page_large_discovery_and_nested_search_without_losing_an_entry(bound, m
             else:
                 result[section] = values[0]
         assert result == expected
+
+
+def test_coverage_and_replacements_fit_the_pipe_for_long_ids(bound, monkeypatch):
+    from types import SimpleNamespace as Row
+
+    from busconfig.desktop.commands import MAX_FRAME
+    from busconfig.domain.serialization import canonical_json
+
+    client = bound
+    client.run()
+    ids = [f"{i:0128d}" for i in range(9990)]
+    assessment = Row(
+        function_id="F-SKY",
+        candidate_revision_ids=ids,
+        demand_state="REQUIRED",
+        unresolved_questions=(),
+        resolution="PROPOSED",
+    )
+    items = [Row(config_revision_id=key, eligible=i != 1) for i, key in enumerate(ids)]
+    draft = Row(
+        plan=Row(assessments=[assessment], selections={"F-SKY": ids[0]}),
+        preparation=Row(packets={"F-SKY": Row(assessments=items)}),
+    )
+    assert len(canonical_json(ids)) > MAX_FRAME
+    monkeypatch.setattr(records, "load_draft", lambda *_: draft)
+    sky = next(row for row in client.rows("coverage", limit=1) if row["function"] == "F-SKY")
+    assert sky["candidate_count"] == len(ids) and sky["candidates"] is None
+    assert "replaceable" not in sky
+    blocks = client.rows("trace", target="alternatives", limit=100)
+    assert [r["offset"] for r in blocks] == list(range(0, len(ids), 32))
+    assert [key for r in blocks for key in r["candidates"]] == ids
+    assert [key for r in blocks for key in r["replaceable"]] == ids[2:]

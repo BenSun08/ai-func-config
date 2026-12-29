@@ -52,6 +52,7 @@ def describe(pair, key, request, destination, files, template):
     return {
         "key": key,
         "request": request,
+        "audit_schema": 2,
         "destination": canonical_hash(str(destination)),
         "folder": "BusConfig-" + hex_digest(canonical_hash([key, pair.receipt]))[:24],
         "revision": pair.revision,
@@ -83,6 +84,9 @@ def prepare(store, files, command):
         template = saved["template"] if saved["blank"] else None
         pair = delivery.resolve(store, checked, row["title"], template)
         expected = describe(pair, key, row["request"], destination, saved["files"], template)
+        if "audit_schema" not in saved:
+            # Continue a previously staged pair with its original workbook columns.
+            expected.pop("audit_schema")
         if canonical_hash(expected) != row["manifest"] or set(saved["files"]) != set(NAMES):
             raise Fault("EXPORT_MISMATCH")
         return pair, destination, expected
@@ -112,7 +116,7 @@ def verify(folder, pair, info):
         data = read_file(folder / name)
         if digest(data) != info["files"][name]:
             raise Fault("OUTPUT_MISMATCH")
-        delivery.reopen(data, pair, audit=name == delivery.AUDIT)
+        delivery.reopen(data, pair, audit=name == delivery.AUDIT, legacy="audit_schema" not in info)
 
 
 def complete(store, command, prepared, check):

@@ -1,0 +1,418 @@
+"""Drive local assets with keyboard input. Only the native chooser and Tauri are simulated."""
+
+import json
+import mimetypes
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import expect
+
+from busconfig.desktop.boundary import Fault
+from synthetic.renderers.desktop import render
+from tests.browser.conftest import browser_type_launch_args as browser_type_launch_args
+from tests.desktop.expected import COMPLETE
+from tests.desktop.pipe_host import Pipe
+from tests.desktop.test_exports import opened
+
+UI = Path(__file__).resolve().parents[1] / "ui"
+TITLE = "=独立核验 · 展车 🚍"
+BRIDGE = """
+window.__TAURI__ = {core: {invoke: async (op,args) => {
+  const r = await window.fromHost(op,args);
+  if (r.error) throw r.error;
+  return r.result;
+}}};
+"""
+
+
+class Window:
+    def __init__(self, page, pipe, files, destination):
+        self.page = page
+        self.pipe = pipe
+        self.files = files
+        self.output = destination
+        self.case = "complete"
+        self.choices = {}
+        self.crash = None
+        self.errors = []
+        self.network = []
+        page.expose_function("fromHost", self.host)
+        page.add_init_script(BRIDGE)
+        page.on("pageerror", lambda error: self.errors.append(str(error)[:120]))
+        origin = "http://tauri.localhost/"
+        assets = {origin + file.name: file for file in UI.iterdir() if file.is_file()}
+        policy = json.loads((Path("desktop/src-tauri/tauri.conf.json")).read_text())["app"][
+            "security"
+        ]["csp"]
+
+        def serve(route):
+            file = assets.get(route.request.url)
+            if file is None:
+                self.network.append("external")
+                return route.abort()
+            return route.fulfill(
+                body=file.read_bytes(),
+                content_type=mimetypes.guess_type(file.name)[0],
+                headers={"Content-Security-Policy": policy},
+            )
+
+        page.route("**/*", serve)
+        page.set_default_timeout(50000)
+        page.set_viewport_size({"width": 1280, "height": 840})
+        page.goto(origin + "index.html")
+        self.wait()
+
+    def host(self, op, args):
+        try:
+            if op == "reconnect":
+                crash, self.crash = self.crash, None
+                result = self.pipe.start(crash)
+            elif op == "exchange":
+                assert args["body"]["op"] not in {"hello", "host.grant"}
+                result = self.pipe.send(**args["body"])
+            else:
+                assert op == "pick"
+                purpose = args["purpose"]
+                path = self.choices.get(purpose)
+                if purpose not in self.choices:
+                    if purpose in {"library", "experience", "template"}:
+                        path = self.files / (purpose + ".xlsx")
+                    elif purpose in {"destination", "backup"}:
+                        path = self.output
+                    else:
+                        path = self.files / "orders" / self.case / (purpose + ".xlsx")
+                if not path:
+                    raise Fault("CANCELLED")
+                result = {"handle": self.pipe.pick(path, purpose), "name": path.name}
+        except Fault as exc:
+            return {"error": exc.code}
+        return {"result": result}
+
+    def wait(self):
+        self.page.locator("#content:not([aria-busy])").wait_for()
+        assert not self.errors, self.errors
+
+    def focus(self, selector):
+        page = self.page
+        target = page.locator(selector)
+        target.wait_for()
+        for _ in range(90):
+            if target.evaluate("(el) => document.activeElement===el"):
+                return
+            page.keyboard.press("Tab")
+        raise AssertionError(f"Cannot reach {selector} using Tab")
+
+    def press(self, name):
+        self.focus("#" + name)
+        self.page.keyboard.press("Enter")
+        self.wait()
+
+    def fill(self, name, text):
+        self.focus("#" + name)
+        self.page.keyboard.press("Control+a")
+        self.page.keyboard.insert_text(text)
+
+    def screen(self, name):
+        content = self.page.locator("#content").inner_text()
+        assert "undefined" not in content and "[object Object]" not in content
+        if folder := os.environ.get("BUSCONFIG_UI_SCREENS"):
+            path = Path(folder)
+            path.mkdir(exist_ok=True, parents=True)
+            self.page.screenshot(path=path / (name + ".png"))
+
+    def step(self, n):
+        self.page.keyboard.press("Alt+" + str(n))
+        self.wait()
+
+    def reload(self, crash=None):
+        self.crash = crash
+        self.page.reload()
+        self.wait()
+        expect(self.page.locator("#status")).to_contain_text("本地就绪")
+
+    def ready(self):
+        self.screen("projects")
+        self.fill("project-name", "展车样例 08")
+        self.fill("actor", "测试工程师")
+        for key in ["create", "library-import", "library-publish"]:
+            self.press(key)
+        self.screen("library")
+        self.press("next")
+        for key in ["experience-import", "experience-test", "experience-publish"]:
+            self.press(key)
+        self.screen("experience")
+        self.press("next")
+
+    def run(self):
+        for role in ("vehicle", "pins", "switches", "logic"):
+            self.press("pick-" + role)
+        self.screen("intake")
+        self.press("bind")
+        self.screen("bound")
+        self.press("next")
+        self.press("start")
+        self.page.locator("#compare-F-CALL").wait_for()
+        self.wait()
+        self.screen("run")
+        self.press("next")
+        self.screen("review")
+
+
+@pytest.fixture(scope="session")
+def files(tmp_path_factory):
+    return render(tmp_path_factory.mktemp("ui-inputs") / "展车")
+
+
+@pytest.fixture
+def window(page, tmp_path, files):
+    pipe = Pipe(tmp_path)
+    try:
+        host = Window(page, pipe, files, tmp_path)
+        yield host
+        assert not host.errors and not host.network
+    finally:
+        pipe.stop()
+
+
+def test_keyboard_only_review_restart_export_and_reopen(window):
+    w = window
+    c = w.pipe
+    p = w.page
+    w.ready()
+    w.run()
+    expect(p.locator("#correction-target option:checked")).to_contain_text("F-CALL · call")
+    w.fill("correction-value", "text")
+    w.fill("correction-reason", "调整显示方式")
+    w.step(5)
+    w.step(6)
+    expect(p.locator("#correction-reason")).to_have_value("调整显示方式")
+    assert p.evaluate("!JSON.stringify(sessionStorage).includes('调整显示方式')")
+    w.press("preview")
+    w.screen("impact")
+    w.reload(("review.commit", "after_commit"))
+    assert not p.locator("#dialog").is_visible() and len(c.rows("revisions")) == 1
+    expect(p.locator("#correction-reason")).to_have_value("")
+    expect(p.locator("#correction-target option:checked")).to_contain_text("F-CALL · call")
+    w.fill("correction-value", "text")
+    w.fill("correction-reason", "更正按键显示方式")
+    w.press("preview")
+    w.press("apply-review")
+    expect(p.locator("#status")).to_have_text("工作进程未连接")
+    w.press("retry")
+    expect(p.locator("#notice")).to_contain_text("上次操作已保存")
+    assert "command" in c.operations and len(c.rows("revisions")) == 2
+    assert sum(r["op"] == "review.commit" for r in c.rows("events")) == 1
+    assert c.selections() == COMPLETE | {"F-CALL": "CALL-B.1"}
+    w.press("view-root")
+    assert not p.locator("#confirm").count()
+    w.press("view-current")
+    w.press("confirm")
+    w.press("confirm-save")
+    revision = c.state["revision"]
+    w.press("next")
+    w.reload(("export.pair", "after_pair_publish"))
+    w.fill("delivery-title", TITLE)
+    w.press("export")
+    expect(p.locator("#status")).to_have_text("工作进程未连接")
+    w.press("retry")
+    (pending,) = c.rows("exports", target="pending")
+    w.press("recover-" + pending["key"])
+    w.screen("delivery")
+    w.reload()
+    expect(p.locator("#delivery-title")).to_have_value(TITLE)
+    assert c.state["revision"] == revision
+    (result,) = c.rows("exports")
+    assert result["receipt"] == c.state["confirmed"]
+    keys = [r["choice"] for r in c.rows("library", target="published")]
+    opened(w.output, result, TITLE, keys, c.selections())
+    assert len(list(w.output.glob("BusConfig-*"))) == 1
+    assert "compare" not in c.operations
+    subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            str(Path(__file__).with_name("check_pair.py")),
+            str(c.home / c.state["project"]),
+            str(w.output),
+            TITLE,
+        ],
+        check=True,
+        timeout=30,
+    )
+
+
+def test_conflict_history_and_markup_at_narrow_widths(window):
+    from synthetic.renderers.desktop import order
+
+    w, p, c = window, window.page, window.pipe
+    marker = '<img src="https://invalid.example.org/" onerror="window.ran=true">'
+    long_text = marker + "历史选项不能作为本单证据" * 100 + "末尾"
+    w.case = "conflict"
+    book = order("vehicle", w.case)
+    book.active["D4"] = long_text
+    path = w.output / "长中文资料.xlsx"
+    book.save(path)
+    book.close()
+    w.choices["vehicle"] = path
+    w.ready()
+    w.run()
+    assert not c.state["confirmed"]
+    expect(p.locator("#confirm")).to_be_disabled()
+    for width, height in ((1024, 672), (854, 560), (800, 540), (640, 420)):
+        p.set_viewport_size({"width": width, "height": height})
+        assert p.locator("body").evaluate("e=>e.scrollWidth<=e.clientWidth")
+        assert p.locator("main").evaluate("e=>e.scrollWidth<=e.clientWidth")
+    w.screen("conflict-narrow")
+    w.press("issue-0")
+    expect(p.locator("#dialog")).to_be_visible()
+    p.keyboard.press("Escape")
+    w.press("compare-F-CALL")
+    expect(p.locator("#dialog")).to_contain_text("CALL-A.1")
+    expect(p.locator("#dialog")).to_contain_text("CALL-B.1")
+    expect(p.locator("#dialog")).not_to_contain_text("undefined")
+    p.keyboard.press("Escape")
+    w.press("view-root")
+    assert not p.locator("#confirm").count()
+    w.reload()
+    assert not p.locator("#confirm").count()
+    w.step(7)
+    assert not p.locator("#export").count()
+    w.step(4)
+    row = p.locator("tbody tr").filter(has_text=marker)
+    while not row.count():
+        expect(p.locator("#blocks-next")).to_be_enabled()
+        w.press("blocks-next")
+    w.reload()
+    expect(row).to_have_count(1)
+    expect(row).to_contain_text("历史参考")
+    expect(row).not_to_contain_text("当前订单")
+    expect(row).to_contain_text("有效")
+    row.get_by_role("button").click()
+    w.wait()
+    expect(p.locator("#dialog .source")).to_have_text(long_text)
+    expect(p.locator("#dialog")).to_contain_text("历史参考")
+    expect(p.locator("#dialog")).not_to_contain_text("当前订单")
+    expect(p.locator("#dialog")).to_contain_text("有效")
+    assert not p.locator("#dialog img").count() and p.evaluate("!window.ran")
+    assert not w.network and not c.rows("confirmations")
+    w.screen("evidence-narrow")
+
+
+def test_history_paging_and_reload_preserve_latest_title(window):
+    w, p, c = window, window.page, window.pipe
+    w.ready()
+    w.run()
+    w.press("confirm")
+    w.press("confirm-save")
+    for i in range(9):
+        c.mutate("export.pair", title=f"交付 {i}", destination=c.pick(w.output, "destination"))
+    w.press("next")
+    title = p.locator("#delivery-title")
+    expect(title).to_have_value("交付 8")
+    w.press("exports-next")
+    expect(title).to_have_value("交付 8")
+    w.reload()
+    expect(p.locator("#exports-previous")).to_be_enabled()
+    expect(title).to_have_value("交付 8")
+    w.fill("delivery-title", "新标题")
+    w.press("exports-previous")
+    expect(title).to_have_value("新标题")
+    w.press("export")
+    assert c.rows("exports")[0]["title"] == "新标题"
+
+
+def test_restore_picker_cancel_and_pending_project_lookup(window):
+    w, p, c = window, window.page, window.pipe
+    w.choices["restore"] = None
+    w.press("restore")
+    assert not c.rows("projects")
+    w.reload(("project.create", "project_published"))
+    w.fill("project-name", "<script>window.ran=true</script>")
+    w.fill("actor", "工程师")
+    w.press("create")
+    w.press("retry")
+    expect(p.locator("#notice")).to_contain_text("上次操作已保存")
+    assert len(c.rows("projects")) == 1 and not p.locator("#top-identity script").count()
+    assert p.evaluate("!window.ran")
+    w.step(8)
+    p.select_option("#mode-select", "external")
+    w.fill("endpoint", "https://provider.example.org/v1")
+    w.fill("model", "fixture-v1")
+    w.fill("credential-ref", "projectA")
+    w.press("connection-save")
+    expect(p.locator("#credential-name")).to_have_value(
+        c.rows("command", target=c.rows("events")[0]["key"])[0]["result"]["credential_name"]
+    )
+    p.keyboard.press("Escape")
+    w.step(1)
+    w.press("backup")
+    (backup,) = list(w.output.glob("*/manifest.json"))
+    w.choices["restore"] = backup.parent
+    w.press("restore")
+    assert len(c.rows("projects")) == 2
+    assert c.state["connection"] == {"mode": "disabled"}
+    w.step(8)
+    expect(p.locator("#mode-select")).to_have_value("disabled")
+    expect(p.locator("#endpoint")).not_to_be_visible()
+
+
+def test_rule_authoring_pinned_fallback_and_separate_reference(window):
+    from openpyxl import load_workbook
+
+    w, p, c = window, window.page, window.pipe
+    w.fill("project-name", "经验编写")
+    w.fill("actor", "测试工程师")
+    for name in ("create", "library-import", "library-publish", "next", "rule-add"):
+        w.press(name)
+    form = load_workbook(w.files / "experience.xlsx")
+    values = list(form.active.values)[2]
+    form.close()
+    for index, value in enumerate(values):
+        if not value:
+            continue
+        field = p.locator(f"#rule-{index}")
+        if index in (4, 9):
+            field.select_option(value)
+        else:
+            field.fill(value)
+    w.press("rule-save")
+    expect(p.locator("#experience-publish")).to_be_disabled()
+    w.press("experience-test")
+    w.press("cases")
+    expect(p.locator("#dialog tbody tr")).to_have_count(4)
+    p.keyboard.press("Escape")
+    w.press("experience-publish")
+    w.step(8)
+    p.select_option("#mode-select", "intranet")
+    w.fill("endpoint", "http://127.0.0.1:50123/v1")
+    w.fill("model", "fixture-v1")
+    w.press("connection-save")
+    assert not c.state["connection"]["allow_redacted"]
+    w.step(4)
+    w.run()
+    assert c.rows("trace", target="model")[0]["fallback"] == "REDACTION_DENIED"
+    w.step(5)
+    expect(p.locator("#content")).to_contain_text("未启用脱敏发送")
+    w.press("next")
+    w.press("confirm")
+    w.press("confirm-save")
+    w.press("next")
+    w.choices["template"] = w.files / "experience.xlsx"
+    w.press("template")
+    w.press("export")
+    expect(p.locator("#notice.warn")).to_be_visible()
+    assert not list(w.output.glob("BusConfig-*"))
+    w.press("template")
+    w.press("export")
+    assert len(c.rows("exports")) == 1
+    before = c.rows("events")
+    w.press("reference-blank")
+    (blank,) = w.output.glob("Comparison-*/人工对照空表.xlsx")
+    w.choices["reference"] = blank
+    w.press("reference-compare")
+    expect(p.locator("#content")).to_contain_text("独立差异.xlsx")
+    assert c.rows("events") == before and c.selections() == COMPLETE
+    assert len(list(w.output.glob("Comparison-*/独立差异.xlsx"))) == 1

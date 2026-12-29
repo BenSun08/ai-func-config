@@ -37,6 +37,7 @@ from busconfig.desktop.storage import local, publish, sync_folder
 from busconfig.desktop.store import (
     Store,
     ignore,
+    installation_slot,
     previous,
     project_connection,
     slot_id,
@@ -96,11 +97,14 @@ class Workstation:
             self.active.close()
             self.active = None
 
-    def projects(self):
+    def projects(self, pending=None):
         if not self.home.exists():
             return []
         rows = []
+        slots = {installation_slot(op, pending) for op in ("project.create", "project.restore")}
         for folder in sorted(self.home.iterdir()):
+            if pending and folder.name not in slots:
+                continue
             try:
                 file = slot_path(self.home, folder.name) / "project.sqlite"
             except Fault:
@@ -116,7 +120,7 @@ class Workstation:
     @locked
     def read(self, query: Query):
         if query.resource == "projects":
-            return self.projects()
+            return self.projects(query.target)
         store = self.store
         if query.resource == "state":
             return [project_view(store)]
