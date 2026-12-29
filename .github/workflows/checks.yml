@@ -67,8 +67,6 @@ jobs:
           uv sync --locked
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           rustup toolchain install 1.94.0 --profile minimal --component rustfmt
-      - name: Exercise the portable desktop suite on Windows
-        run: uv run --frozen pytest -q tests/desktop
       - name: Check Windows worker lifetime and permissions
         working-directory: desktop/src-tauri
         run: |
@@ -81,3 +79,5 @@ jobs:
         run: powershell -NoProfile -File desktop/tests/host.ps1
       - name: Exercise a whole order in the native WebView2 workstation
         run: powershell -NoProfile -File desktop/tests/workstation.ps1
+      - name: Exercise the portable desktop suite on Windows
+        run: uv run --frozen pytest -q tests/desktop

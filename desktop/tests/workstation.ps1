@@ -41,6 +41,16 @@ function Wait-Until([scriptblock]$Test, [string]$Label) {
         }
         Start-Sleep -Milliseconds 200
     } while ([datetime]::UtcNow -lt $deadline)
+    # Only IDs of test controls are safe to report. Never log typed text or selected paths.
+    $ids = @()
+    if ($app.MainWindowHandle -ne [IntPtr]::Zero) {
+        $root = $uia::FromHandle($app.MainWindowHandle)
+        $ids = @($root.FindAll($scope, $trueCondition) | ForEach-Object {
+            $item = $_.Current
+            if ($item.AutomationId -match "^[A-Za-z0-9_-]{1,36}$") { $item.AutomationId }
+        } | Select-Object -Unique -First 45)
+    }
+    Write-Host "Control IDs" $ids
     throw "Timeout at $Label"
 }
 
@@ -63,6 +73,7 @@ function Invoke-Element($Element) {
 }
 
 function Invoke-Control([string]$Name) {
+    Write-Host "Invoke" $Name
     $control = Get-Ready $Name
     Invoke-Element $control
 }
@@ -171,7 +182,7 @@ try {
     })
     if ($folders.Count -ne 1) { throw "Expected one new project" }
     $slot = $folders[0].Name
-    & $Python -I "$PSScriptRoot\check_pair.py" $folders[0].FullName $output.FullName $title
+    & $Python -I -B "$PSScriptRoot\check_pair.py" $folders[0].FullName $output.FullName $title
     if ($LASTEXITCODE) { throw "Invalid pair" }
     $app = Start-Workstation
     Get-Ready "nav-projects" | Out-Null
