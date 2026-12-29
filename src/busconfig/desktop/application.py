@@ -7,10 +7,20 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import RLock
 
-from busconfig.desktop import experience, records, runs
+from busconfig.desktop import experience, records, review, runs
 from busconfig.desktop.backup import restore_into, snapshot
 from busconfig.desktop.boundary import Fault, Files
-from busconfig.desktop.commands import Backup, Create, Import, Intake, Open, Publish, Query, Restore
+from busconfig.desktop.commands import (
+    Backup,
+    Create,
+    Import,
+    Intake,
+    Open,
+    Preview,
+    Publish,
+    Query,
+    Restore,
+)
 from busconfig.desktop.intake import bind, current_binding
 from busconfig.desktop.library import import_library, publish_library
 from busconfig.desktop.storage import local, publish, sync_folder
@@ -92,7 +102,17 @@ class Workstation:
             return [project_view(store)]
         if query.resource == "runs":
             return [dict(row) for row in store.db.execute("SELECT * FROM runs ORDER BY rowid DESC")]
-        if query.resource in {"revisions", "coverage", "trace", "choices", "issues"}:
+        if query.resource == "confirmations":
+            return [
+                store.load(row[0]) | {"receipt": row[0]}
+                for row in store.db.execute(
+                    "SELECT receipt,revision FROM confirmations ORDER BY rowid DESC"
+                )
+                if not query.revision or query.revision == row[1]
+            ]
+        if query.resource in {"revisions", "coverage", "trace", "choices", "issues", "targets"}:
+            return records.read(store, query)
+        if query.resource == "evidence" and query.revision:
             return records.read(store, query)
         if query.resource == "experience":
             return experience.rows_for(store, query.target)
@@ -194,6 +214,10 @@ class Workstation:
             return self.runner.execute(command, check)
         if self.runner.job:
             raise Fault("RUN_IN_PROGRESS")
+        if isinstance(command, Preview):
+            return review.execute(store, command)
+        if command.op.startswith("review."):
+            return store.apply(command, check, lambda: review.execute(store, command))
         if isinstance(command, Import) and command.op == "library.import":
             return store.apply(
                 command,

@@ -126,3 +126,17 @@ class Client:
             for r in self.rows("choices", revision=revision)
             if r["selected"]
         }
+
+    def edit(self, change):
+        request = self.expected(change=change)
+        preview = {key: value for key, value in request.items() if key != "key"}
+        proposal = self.send("review.preview", **preview)
+        return self.send("review.commit", **request, preview=proposal["preview"])
+
+    def confirm(self, head):
+        return self.mutate(
+            "review.confirm",
+            revision=head["revision"],
+            payload=head["payload"],
+            report=head["report"],
+        )

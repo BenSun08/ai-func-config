@@ -1,6 +1,6 @@
 """Freeze complete, independently checked revisions and reconstruct their native artifacts."""
 
-from busconfig.desktop import SYSTEMS
+from busconfig.desktop import SYSTEMS, triage
 from busconfig.desktop.boundary import Fault
 from busconfig.domain.contracts import (
     AssessmentPreparation,
@@ -10,7 +10,7 @@ from busconfig.domain.contracts import (
     ValidationReport,
 )
 from busconfig.domain.invariants import validate_selection_rows
-from busconfig.domain.serialization import canonical_json
+from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.pipeline import Draft
 from busconfig.retrieval.candidates import DiscoveryTrace
 from busconfig.validation.order import validate_order
@@ -71,6 +71,25 @@ def verify(draft, knowledge, review_hash=None):
         raise Fault("REPORT_MISMATCH")
 
 
+def snapshot(draft, model):
+    decision, report = draft.decision, draft.validation
+    meta = {
+        "eligible": report.approval_eligible,
+        "payload": decision.payload_hash,
+        "report": report.report_hash,
+        "selected": len(decision.payload.selections),
+        "issues": len(report.issues),
+        "exhausted": draft.plan.search.budget_exhausted,
+    }
+    return {
+        "summary": meta,
+        "report": canonical_hash(report),
+        "plan_hash": draft.validated_plan_hash,
+        "model": model,
+        "parts": {k: canonical_hash(getattr(draft, k)) for k in PARTS},
+    }
+
+
 def preserve(store, run, draft, knowledge, *, change=None, review_hash=None, model=None):
     """Called inside the same transaction as the event and pointer changes."""
     verify(draft, knowledge, review_hash)
@@ -86,24 +105,10 @@ def preserve(store, run, draft, knowledge, *, change=None, review_hash=None, mod
         or decision.payload.input_generation != state["generation"]
     ):
         raise Fault("STALE_STATE")
-    meta = {
-        "eligible": report.approval_eligible,
-        "payload": decision.payload_hash,
-        "report": report.report_hash,
-        "selected": len(decision.payload.selections),
-        "issues": len(report.issues),
-        "exhausted": draft.plan.search.budget_exhausted,
-    }
     verified = store.save(report)
-    snapshot = store.save(
-        {
-            "summary": meta,
-            "report": verified,
-            "plan_hash": draft.validated_plan_hash,
-            "model": model,
-            "parts": {k: store.save(getattr(draft, k)) for k in PARTS},
-        }
-    )
+    for name in PARTS:
+        store.save(getattr(draft, name))
+    frozen = store.save(snapshot(draft, model))
     store.db.execute(
         "INSERT INTO revisions VALUES(?,?,?,?,?,?,?)",
         (
@@ -111,7 +116,7 @@ def preserve(store, run, draft, knowledge, *, change=None, review_hash=None, mod
             run,
             knowledge.library,
             parent,
-            snapshot,
+            frozen,
             verified,
             store.save(change) if change else None,
         ),
@@ -206,6 +211,12 @@ def read(store, query):
     header = summary(store, revision)
     draft = load_draft(store, revision)
     details = store.load(header["library"])
+    if query.resource == "evidence":
+        return [
+            b.model_dump(mode="json")
+            for b in draft.order.source_blocks
+            if not query.target or b.block_id == query.target
+        ]
     if query.resource == "coverage":
         return coverage(draft, details)
     if query.resource == "choices":
@@ -218,6 +229,7 @@ def read(store, query):
         record = store.load(header["snapshot"])
         traces = {
             "manifest": [store.load(header["manifest"])],
+            "review": [store.load(header["change"])] if header["change"] else [],
             "model": [record["model"]] if record["model"] else [],
             "dependencies": draft.plan.dependency_edges,
             "rejected": draft.plan.rejected_branches,
@@ -240,5 +252,7 @@ def read(store, query):
             for row in traces[query.target]
         ]
     if query.resource == "issues":
-        return [issue.model_dump(mode="json") for issue in draft.validation.issues]
+        return triage.issues(draft)
+    if query.resource == "targets":
+        return list(triage.targets(draft))
     raise Fault("UNAVAILABLE")

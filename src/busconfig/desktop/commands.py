@@ -64,6 +64,8 @@ class Query(DomainModel):
         "trace",
         "runs",
         "issues",
+        "confirmations",
+        "targets",
         "evidence",
         "revisions",
         "exports",
