@@ -17,8 +17,9 @@ gave 27 TP, zero FP/FN. An uncertain action excluded one blank group and
 withheld all eight other positives. Across the four cases precision was
 27/27 and recall 27/35. Investigate independent retention in D18.
 A separate negative control (`QUARTZ-NEG`) kept eight correct picks
-and ignored a historical positive, but the explicit absence in G8 still
-needs review in D16.1. The old reader rejected the originals.
+and ignored a historical positive. G8 remains [pending negative evidence](../src/busconfig/domain/order_demands.py)
+without signed coverage of every instance. Preserve that safeguard
+in D16.1. The old reader rejected the originals.
 These development controls establish no prior native score or AI gain.
 All four standard Prism cases match the ledger, links, knowledge,
 decisions and validation at `ec3b47f`.

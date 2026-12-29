@@ -12,6 +12,7 @@ from busconfig.desktop import delivery, runs
 from busconfig.desktop.boundary import Fault
 from busconfig.desktop.intake import replay
 from busconfig.desktop.storage import digest, hex_digest
+from busconfig.domain.order_demands import pending_negatives
 from busconfig.domain.order_sources import SCHEDULE_PARSER
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from evals.desktop.protocol import identity
@@ -488,6 +489,12 @@ def test_explicit_negative_with_opposite_history_is_unselected_but_still_pending
     head = c.run()
     r0 = capture(c, head)
     assert r0.order == "QUARTZ-NEG" and r0.blocking
+    # A parsed negative is evidence. Without a signed completeness policy
+    # for every instance it cannot prove the whole function is excluded.
+    linked = replay(c.app.store)[-1]
+    pending = pending_negatives(linked)["F-Q-S9-08_2"]
+    cells = {b.locator.cells[0] for b in linked.source_blocks if b.block_id in pending}
+    assert cells == {"G8"}
     assert c.selections() == expected("111111110")
     [item] = [r for r in c.rows("coverage") if r["function"] == "F-Q-S9-08_2"]
     assert (item["demand"], item["status"]) == ("UNDETERMINED", "NEEDS_EVIDENCE")
