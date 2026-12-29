@@ -38,3 +38,5 @@ jobs:
           uv sync --locked
       - name: Check documentation, style, units and native parsers
         run: python scripts/check_repo.py core
+      - name: Exercise the portable desktop application on synthetic inputs
+        run: uv run --frozen pytest -q tests/desktop
