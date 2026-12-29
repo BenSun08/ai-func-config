@@ -287,12 +287,41 @@ def test_conflict_history_and_markup_at_narrow_widths(window):
         w.press("blocks-next")
     w.reload()
     expect(row).to_have_count(1)
+    expect(row).to_contain_text("历史参考")
+    expect(row).not_to_contain_text("当前订单")
+    expect(row).to_contain_text("有效")
     row.get_by_role("button").click()
     w.wait()
     expect(p.locator("#dialog .source")).to_have_text(long_text)
+    expect(p.locator("#dialog")).to_contain_text("历史参考")
+    expect(p.locator("#dialog")).not_to_contain_text("当前订单")
+    expect(p.locator("#dialog")).to_contain_text("有效")
     assert not p.locator("#dialog img").count() and p.evaluate("!window.ran")
     assert not w.network and not c.rows("confirmations")
     w.screen("evidence-narrow")
+
+
+def test_history_paging_and_reload_preserve_latest_title(window):
+    w, p, c = window, window.page, window.pipe
+    w.ready()
+    w.run()
+    w.press("confirm")
+    w.press("confirm-save")
+    for i in range(9):
+        c.mutate("export.pair", title=f"交付 {i}", destination=c.pick(w.output, "destination"))
+    w.press("next")
+    title = p.locator("#delivery-title")
+    expect(title).to_have_value("交付 8")
+    w.press("exports-next")
+    expect(title).to_have_value("交付 8")
+    w.reload()
+    expect(p.locator("#exports-previous")).to_be_enabled()
+    expect(title).to_have_value("交付 8")
+    w.fill("delivery-title", "新标题")
+    w.press("exports-previous")
+    expect(title).to_have_value("新标题")
+    w.press("export")
+    assert c.rows("exports")[0]["title"] == "新标题"
 
 
 def test_restore_picker_cancel_and_pending_project_lookup(window):

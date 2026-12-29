@@ -138,7 +138,7 @@ def first_page(workbook, pair, *, audit):
     sheet.auto_filter.ref = f"A2:G{2 + len(rows)}"
 
 
-def audit_pages(pair):
+def audit_pages(pair, *, legacy=False):
     draft = pair.draft
     choices = list(records.choices(draft, {"rows": pair.native}))
     yield (
@@ -161,7 +161,18 @@ def audit_pages(pair):
     )
     yield (
         "订单证据",
-        ("证据编号", "文档", "版本摘要", "工作表", "单元格", "起始", "结束", "范围", "原文"),
+        (
+            "证据编号",
+            "文档",
+            "版本摘要",
+            "工作表",
+            "单元格",
+            "起始",
+            "结束",
+            "范围",
+            *(() if legacy else ("状态",)),
+            "原文",
+        ),
         [
             (
                 b.block_id,
@@ -171,6 +182,7 @@ def audit_pages(pair):
                 ",".join(b.locator.cells),
                 str(b.locator.text_span.start) if b.locator.text_span else None,
                 str(b.locator.text_span.end) if b.locator.text_span else None,
+                *(() if legacy else (b.formatting.get("statement_scope"),)),
                 b.effective_status,
                 b.raw_text or None,
             )
@@ -237,11 +249,11 @@ def literal(sheet):
         yield tuple(c.value for c in row)
 
 
-def reopen(data, pair, *, audit):
+def reopen(data, pair, *, audit, legacy=False):
     """Independently parse every flag in source order before collapsing any selections."""
     workbook = load_workbook(BytesIO(data), data_only=False, keep_links=False)
     try:
-        extra = list(audit_pages(pair)) if audit else []
+        extra = list(audit_pages(pair, legacy=legacy)) if audit else []
         name = DETAIL if audit else SHEET
         if workbook.sheetnames != [name, *[row[0] for row in extra]]:
             raise Fault("OUTPUT_MISMATCH")

@@ -296,7 +296,7 @@ run even for identical content. The service's file-based draft ID is unchanged.
 - Page `runs`, `revisions`, `coverage`, `issues` and `choices`. Set `revision`
   for history. Choices can filter by function or revision key in `target`.
   For `trace` use target `manifest`, `model`, `discovery`, `facts`, `rules`,
-  `dependencies`, `rejected`, `claims` or `search`. Manifest pins include
+  `dependencies`, `rejected`, `claims`, `alternatives` or `search`. Manifest pins include
   native input and mapping hashes, release IDs, link and discovery policies,
   reader and validator versions, budgets and connection mode.
 - Discovery and search traces page each `section` by `offset` (up to 32
@@ -500,9 +500,19 @@ The worker reopens the project and the window checks any pending key against
 the command journal before offering further work. For lost create and restore
 replies, `read` of `projects` with the command key as `target` resolves only
 matching installation slots. Other `projects` reads omit the target.
-The `coverage` resource also returns function names and eligible replacement
-IDs. A `targets` query may restrict to a function. The worker rechecks all
+The `coverage` resource also returns function names, `candidate_count`
+and inline IDs up to 100 per function. Larger lists return null. Page
+`trace` with target `alternatives` for all IDs and eligible replacements
+by function in blocks of 32, in offset order. A `targets` query may
+restrict to a function. The worker rechecks all
 actions regardless of which UI controls were enabled.
+
+The order table, evidence dialog and new audit workbooks distinguish
+statement scope (current order, historical reference or planned use) from
+cell status. Audit schema 2 adds the separate status column. Recovery
+checks older prepared pairs against their original columns and hashes.
+History navigation never changes D1. Reopen defaults to the latest
+committed title for the current revision.
 
 ### Workstation checks
 

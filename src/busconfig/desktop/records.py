@@ -167,7 +167,7 @@ def coverage(draft, details):
     for system in SYSTEMS:
         for function in sorted(f for f, row in owners.items() if row["system"] == system):
             answer = by_function.get(function)
-            packet = draft.preparation.packets.get(function)
+            candidates = answer.candidate_revision_ids if answer else ()
             selected = draft.plan.selections.get(function)
             rows.append(
                 {
@@ -178,17 +178,35 @@ def coverage(draft, details):
                     "demand": answer.demand_state if answer else "UNVERIFIED",
                     "status": answer.resolution if answer else "UNVERIFIED",
                     "questions": list(answer.unresolved_questions) if answer else [],
-                    "candidates": list(answer.candidate_revision_ids) if answer else [],
-                    "replaceable": [
-                        item.config_revision_id
-                        for item in packet.assessments
-                        if item.eligible and item.config_revision_id != selected
-                    ]
-                    if packet and answer and answer.demand_state == "REQUIRED"
-                    else [],
+                    "candidate_count": len(candidates),
+                    "candidates": list(candidates) if len(candidates) <= 100 else None,
                 }
             )
     return rows
+
+
+def alternatives(draft):
+    """Keep thousands of long alternative IDs out of a single coverage row."""
+    for answer in draft.plan.assessments:
+        function = answer.function_id
+        selected = draft.plan.selections.get(function)
+        packet = draft.preparation.packets.get(function)
+        eligible = set()
+        if packet and answer.demand_state == "REQUIRED":
+            eligible = {
+                a.config_revision_id
+                for a in packet.assessments
+                if a.eligible and a.config_revision_id != selected
+            }
+        candidates = answer.candidate_revision_ids
+        for offset in range(0, len(candidates), 32):
+            keys = candidates[offset : offset + 32]
+            yield {
+                "function": function,
+                "offset": offset,
+                "candidates": list(keys),
+                "replaceable": [key for key in keys if key in eligible],
+            }
 
 
 def choices(draft, details):
@@ -235,6 +253,8 @@ def read(store, query):
             if not query.target or query.target in (r["choice"], r["function"])
         ]
     if query.resource == "trace":
+        if query.target == "alternatives":
+            return list(alternatives(draft))
         record = store.load(header["snapshot"])
         traces = {
             "manifest": [store.load(header["manifest"])],

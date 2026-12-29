@@ -146,6 +146,10 @@
   async function correction(head) {
     const facts = await rows("targets", { revision: head.revision });
     const coverage = await rows("coverage", { revision: head.revision });
+    const byFunction = new Map(coverage.map((row) => [row.function, []]));
+    for (const block of await rows("trace", { target: "alternatives", revision: head.revision })) {
+      byFunction.get(block.function).push(...block.replaceable);
+    }
     const action = select("correction-kind", [
       ["clarify", "澄清事实"],
       ["replace", "指定可用版本"],
@@ -213,7 +217,7 @@
         const row = coverage.find((r) => r.function === target.value);
         const dropdown = select(
           "correction-value",
-          row.replaceable.map((k) => [k, k])
+          byFunction.get(row.function).map((k) => [k, k])
         );
         getValue = () => dropdown.value;
         submit.querySelector("button[type=submit]").disabled = !dropdown.value;
@@ -234,7 +238,9 @@
               r.function + " · " + r.property + " · " + UI.short(r.subject_id),
             ])
           : coverage
-              .filter((r) => (action.value === "clear" ? r.choice : r.replaceable.length > 0))
+              .filter((r) =>
+                action.value === "clear" ? r.choice : byFunction.get(r.function).length > 0
+              )
               .map((r) => [r.function, r.function]);
       const choices = select("tmp", options);
       target.replaceChildren(...choices.children);

@@ -52,6 +52,10 @@ def opened(folder, result, title, keys, expected):
                 "运行记录",
             ]
             assert book["系统覆盖"].max_row == 10 and book["订单证据"].max_row > 10
+            evidence = list(book["订单证据"].values)
+            assert evidence[0][7:9] == ("范围", "状态")
+            assert ("HISTORICAL_REFERENCE", "CURRENT") in {r[7:9] for r in evidence[1:]}
+            assert ("CURRENT_ORDER", "CURRENT") in {r[7:9] for r in evidence[1:]}
             assert book["运行记录"].cell(book["运行记录"].max_row, 12).value == result["receipt"]
             assert all(r[6] in ("是", "否") for r in rows)
         book.close()
@@ -242,3 +246,33 @@ def test_existing_delivery_folder_is_not_a_new_output_location(confirmed, tmp_pa
     with pytest.raises(Fault, match="INVALID_DESTINATION"):
         c.send("export.pair", **request(c, folder))
     assert {p.name for p in folder.iterdir()} == set(first["files"])
+
+
+def test_legacy_pending_audit_is_verified_without_rewriting(confirmed, tmp_path, monkeypatch):
+    c = confirmed
+    req = request(c, tmp_path)
+    describe, pages = exports.describe, delivery.audit_pages
+
+    def legacy(*args):
+        info = describe(*args)
+        info.pop("audit_schema")
+        return info
+
+    def interrupt(point):
+        if point == "after_pair_publish":
+            raise OSError("interrupted")
+
+    with monkeypatch.context() as old:
+        old.setattr(c.app.store, "inject", interrupt)
+        old.setattr(exports, "describe", legacy)
+        old.setattr(delivery, "audit_pages", lambda pair, **kw: pages(pair, legacy=True))
+        with pytest.raises(Fault, match="STORAGE_ERROR"):
+            c.send("export.pair", **req)
+    [pending] = c.rows("exports", target="pending")
+    assert "audit_schema" not in pending
+    c.reopen()
+    result = c.mutate(
+        "export.recover", original=req["key"], destination=c.pick(tmp_path, "destination")
+    )
+    assert result["files"] == pending["files"]
+    assert len(c.rows("exports")) == 1

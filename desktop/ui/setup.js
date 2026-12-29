@@ -498,15 +498,19 @@
     ];
   };
 
-  const scope = (value) =>
+  const scope = (block) =>
     ({
-      CURRENT: "当前订单",
       CURRENT_ORDER: "当前订单",
       HISTORICAL_REFERENCE: "历史参考",
-      HISTORICAL: "历史参考",
+      PLANNED_USE: "计划用途",
+    })[block.formatting?.statement_scope] || "范围待核对";
+  const status = (block) =>
+    ({
+      CURRENT: "有效",
+      DELETED: "已删除",
       SUPERSEDED: "已被替代",
-      UNKNOWN: "待核对",
-    })[value] || value;
+      UNRESOLVED: "待核对",
+    })[block.effective_status] || "待核对";
   UI.evidence = async (block, revision = null) => {
     const [value] = await rows("evidence", { target: block, revision });
     if (!value) return notice("未找到这一版的证据块。", true);
@@ -514,7 +518,11 @@
       span = loc.text_span;
     modal(
       "订单证据",
-      line(h("b", "", loc.sheet + " · " + loc.cells.join("、")), pill(scope(value.effective_status))),
+      line(
+        h("b", "", loc.sheet + " · " + loc.cells.join("、")),
+        pill(scope(value)),
+        pill(status(value))
+      ),
       note("文本位置 " + (span ? span.start + "–" + span.end : "—") + " · " + value.document_id),
       h("pre", "source", value.raw_text ?? "空白"),
       note(block)
@@ -612,12 +620,13 @@
           ),
           problems.nav,
           table(
-            ["工作表", "单元格", "原文", "范围", ""],
+            ["工作表", "单元格", "原文", "范围", "状态", ""],
             data.rows.map((b) => [
               b.locator.sheet,
               b.locator.cells.join("、"),
               h("div", "clamp", b.raw_text || "空白"),
-              scope(b.effective_status),
+              scope(b),
+              status(b),
               btn("定位", () => UI.evidence(b.block_id), "", "plain"),
             ])
           ),

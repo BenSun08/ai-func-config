@@ -75,13 +75,13 @@
       ];
     const history = await page("exports", { revision: p.revision }, "exports", 8);
     const pending = await page("exports", { revision: p.revision, target: "pending" }, "pending", 6);
-    const previous = history.rows[0];
-    const title = input(
-      "delivery-title",
-      s.title ?? previous?.title ?? p.binding.title,
-      "填写交付标题",
-      2048
-    );
+    // The restored history cursor can point at any page. Start from the
+    // most recent export of this revision, independent of browsing.
+    if (s.title == null) {
+      const [latest] = await UI.read({ resource: "exports", revision: p.revision, limit: 1 });
+      s.title = latest.rows[0]?.title ?? p.binding.title;
+    }
+    const title = input("delivery-title", s.title, "填写交付标题", 2048);
     title.required = true;
     title.addEventListener("input", () => {
       s.title = title.value;
