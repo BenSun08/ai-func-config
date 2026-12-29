@@ -82,7 +82,17 @@ def _related(entries, relation, expected):
     return link.target
 
 
-def _images(archive, sheet, drawing):
+def _corner(anchor, tag):
+    [marker] = anchor.findall(_XDR + tag)
+    [row] = marker.findall(_XDR + "row")
+    [col] = marker.findall(_XDR + "col")
+    position = int(row.text) + 1, int(col.text) + 1
+    if not 1 <= position[0] <= 1048576 or not 1 <= position[1] <= 16384:
+        raise ValueError("Invalid image anchor")
+    return position
+
+
+def _images(archive, sheet, drawing, limits):
     # Never invoke an image codec or let the workbook reader discard an unsupported shape.
     links = get_dependents(archive, get_rels_path(sheet)).to_dict()
     path = _related(links, drawing, "drawing")
@@ -92,28 +102,38 @@ def _images(archive, sheet, drawing):
         raise ValueError("Missing drawing contents")
     hashes = {}
     positions = {}
+    remaining = limits.max_worksheet_cells
     for anchor in root:
         if anchor.tag not in {_XDR + "oneCellAnchor", _XDR + "twoCellAnchor"}:
             raise ValueError("An image needs a cell anchor")
-        [start] = anchor.findall(_XDR + "from")
-        [row] = start.findall(_XDR + "row")
-        [col] = start.findall(_XDR + "col")
-        position = int(row.text) + 1, int(col.text) + 1
-        if not 1 <= position[0] <= 1048576 or not 1 <= position[1] <= 16384:
-            raise ValueError("Invalid image anchor")
+        start = _corner(anchor, "from")
+        placement = {"anchor": address(*start)}
+        end = start
+        if anchor.tag == _XDR + "twoCellAnchor":
+            end = _corner(anchor, "to")
+            placement["range"] = f"{address(*start)}:{address(*end)}"
+        elif anchor.findall(_XDR + "to"):
+            raise ValueError("Conflicting drawing anchors")
+        # Include both boundary cells conservatively. Count repeated coverage
+        # before allocating any entries, even for many overlapping pictures.
+        height, width = end[0] - start[0] + 1, end[1] - start[1] + 1
+        if height <= 0 or width <= 0 or height * width > remaining:
+            raise ValueError("Invalid drawing extent")
+        remaining -= height * width
         [picture] = anchor.findall(_XDR + "pic")
         [blip] = picture.iter(f"{{{DRAWING_NS}}}blip")
         relation = blip.get(f"{{{REL_NS}}}embed")
         image = _related(pictures, relation, "image")
         if image not in hashes:
             hashes[image] = "sha256:" + sha256(archive.read(image)).hexdigest()
-        positions.setdefault(position, []).append(
-            {"anchor": address(*position), "digest": hashes[image]}
-        )
+        placement["digest"] = hashes[image]
+        for row in range(start[0], end[0] + 1):
+            for col in range(start[1], end[1] + 1):
+                positions.setdefault((row, col), []).append(placement)
     return positions
 
 
-def _grid(book, sheet, ignored, markers, formulas):
+def _grid(book, sheet, ignored, markers, formulas, limits):
     if sheet.sheet_state != "visible" or markers.linked or markers.table_regions:
         raise ValueError("Unsupported worksheet")
     cells, merges = {}, {}
@@ -143,7 +163,9 @@ def _grid(book, sheet, ignored, markers, formulas):
             if item.tag == _XL + "drawing":
                 if images or item.getparent().getparent() is not None:
                     raise ValueError("Ambiguous drawing")
-                images = _images(book._archive, sheet._worksheet_path, item.get(f"{{{REL_NS}}}id"))
+                images = _images(
+                    book._archive, sheet._worksheet_path, item.get(f"{{{REL_NS}}}id"), limits
+                )
             if item.tag == _XL + "c" and item.get("t") == "str":
                 # The scalar reader recasts this cached result as ordinary text.
                 caches.add(coordinate_to_tuple(item.get("r")))
@@ -166,4 +188,4 @@ def read_grid(source, *, limits=ArchiveLimits()):
             if len(names) != 1 or names[0] not in markers:
                 raise ArchiveGuardError("NATIVE_WORKSHEETS", limits)
             name = names[0]
-            return _grid(book, book[name], ignored, markers[name], owners[name])
+            return _grid(book, book[name], ignored, markers[name], owners[name], limits)

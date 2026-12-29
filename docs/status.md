@@ -10,8 +10,8 @@ Reopen the old library and the new chapter inventory. Keep H independent.
 **D15.1 · `codex/d15-native-calibration`**, base `ec3b47f`, Linux, Python
 3.12, disabled models. [Calibrated schedules](guides/desktop.md#calibrated-schedules)
 are available to the reader. Workstation integration follows in D15.3.
-`uv run --frozen pytest -q tests/desktop/test_native_orders.py` (46 cases) checks
-the old reader's rejection of all four native layouts, reuse and drift,
+`uv run --frozen pytest -q tests/desktop/test_native_orders.py` (52 cases) checks
+the old reader's rejection of all four native layouts, drawing extents, drift,
 and 82 hand-labelled current cells including six missing values. Twelve
 historical or planned cells supplied no current proof. In a synthetic
 nine-group pipeline check, historical formulas retained all nine picks.

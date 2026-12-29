@@ -326,8 +326,13 @@ def test_cached_array_followers_are_not_promoted_to_literal_evidence(native):
     assert len(ledger.requirements) == 8
 
 
-def test_anchored_picture_is_retained_as_unresolved_evidence_without_image_decoding(native):
-    file = native / "logic.xlsx"
+def add_image(file, start, end=None):
+    def marker(name, pos):
+        row, col = pos
+        return f"<{name}><row>{row - 1}</row><col>{col - 1}</col></{name}>"
+
+    anchor = "twoCellAnchor" if end else "oneCellAnchor"
+    extent = marker("to", end) if end else '<ext cx="9525" cy="9525"/>'
     with ZipFile(file) as z:
         parts = {name: z.read(name) for name in z.namelist()}
     image = b64decode(
@@ -346,14 +351,19 @@ def test_anchored_picture_is_retained_as_unresolved_evidence_without_image_decod
     parts["xl/worksheets/_rels/sheet1.xml.rels"] = relation("drawing", "../drawings/figure.xml")
     parts["xl/drawings/figure.xml"] = (
         f'<wsDr xmlns="{SHEET_DRAWING_NS}" xmlns:a="{DRAWING_NS}" xmlns:r="{REL_NS}">'
-        "<oneCellAnchor><from><row>7</row><col>5</col></from>"
-        '<pic><blipFill><a:blip r:embed="rId1"/></blipFill></pic></oneCellAnchor></wsDr>'
+        f"<{anchor}>{marker('from', start)}{extent}"
+        f'<pic><blipFill><a:blip r:embed="rId1"/></blipFill></pic></{anchor}></wsDr>'
     ).encode()
     parts["xl/drawings/_rels/figure.xml.rels"] = relation("image", "../media/one.png")
     parts["xl/media/one.png"] = image
     with ZipFile(file, "w") as z:
         for name, data in parts.items():
             z.writestr(name, data)
+    return image
+
+
+def test_anchored_picture_is_retained_as_unresolved_evidence_without_image_decoding(native):
+    image = add_image(native / "logic.xlsx", (8, 6))
     _, ledger, _ = intake.extract_native(paths(native))
     item = block(ledger, "logic", "F8")
     assert item.raw_text == "提示" and item.effective_status == "UNRESOLVED"
@@ -362,6 +372,36 @@ def test_anchored_picture_is_retained_as_unresolved_evidence_without_image_decod
     ]
     assert len(ledger.requirements) == 9
     assert replay_issue(ledger) is None
+
+
+def test_drawing_starting_in_a_plan_obscures_every_current_cell_it_covers(native):
+    image = add_image(native / "pins.xlsx", (6, 1), (7, 10))
+    _, ledger, _ = intake.extract_native(paths(native))
+    assert len(ledger.requirements) == 8 and ledger.issues
+    for row in (6, 7):
+        for col in "ABCDEFGHIJ":
+            b = block(ledger, "pins", f"{col}{row}")
+            assert b.effective_status == "UNRESOLVED"
+            assert b.model_dump(mode="json")["formatting"]["images"] == [
+                {"anchor": "A6", "range": "A6:J7", "digest": digest(image)}
+            ]
+            assert not any(b.block_id in a.source_block_ids for a in ledger.assertions)
+        assert block(ledger, "pins", f"K{row}").effective_status == "CURRENT"
+    assert replay_issue(ledger) is None
+
+
+def test_image_without_cell_extent_cannot_be_dismissed_as_planned(native):
+    add_image(native / "pins.xlsx", (6, 1))
+    _, ledger, _ = intake.extract_native(paths(native))
+    b = block(ledger, "pins", "A6")
+    assert any(b.block_id in issue.evidence_ids for issue in ledger.issues)
+
+
+@pytest.mark.parametrize("end", [(5, 10), (6, 0), (1048576, 16384), (6, 16385)])
+def test_invalid_or_oversized_image_extent_is_rejected_before_expansion(native, end):
+    add_image(native / "pins.xlsx", (6, 1), end)
+    with pytest.raises(Fault, match="PINS_INVALID_XLSX"):
+        intake.extract_native(paths(native))
 
 
 def test_hand_labelled_current_facts_and_all_native_locations(native):

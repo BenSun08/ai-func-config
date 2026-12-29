@@ -294,7 +294,9 @@ option alone cannot activate a function. The reader retains negation,
 multiline wiring and repeated actions. It does not infer behavior from
 arbitrary prose. Unrecognized conditions, ambiguous wording, formulas
 (including array followers), obscured text and pictures require review.
-A picture retains its anchor and digest without pixel decoding. Text
+A picture retains its anchor and digest without pixel decoding. For a
+two-cell anchor every cell in its inclusive range requires review. A drawing
+can overlap current content even when it starts in a planned column. Text
 referring to a missing figure also requires review. Unknown, blank, slash
 and explicit 不适用 retain their spelling. False and zero retain their types.
 
@@ -307,7 +309,8 @@ and dates must agree. A structural failure returns a bounded role and
 location code where available. Uncertain current content remains in the
 ledger with its cell and blocks confirmation. An unreadable value in a
 verified historical or planned column stays unresolved in the audit and
-provides no current evidence or blocker. Keep independent H out of this path.
+provides no current evidence or blocker. Drawing overlays still require
+review. Keep independent H out of this path.
 
 ## Experience authoring
 
