@@ -1,9 +1,9 @@
-"""Native library-v1 drafts. Each alternative carries every original cell and its ordinal."""
+"""Versioned library drafts with native candidate evidence and source ordinals."""
 
 import re
 from collections import defaultdict
 
-from busconfig.desktop import SYSTEMS
+from busconfig.desktop import SYSTEMS, chapters
 from busconfig.desktop.boundary import Fault, milliseconds
 from busconfig.desktop.storage import hex_digest, read_file
 from busconfig.desktop.workbooks import LIBRARY, TOKEN, read_rows, source, stable
@@ -54,7 +54,29 @@ def conditions(text, row):
     return fields
 
 
-def read_library(path, *, key=None, template=False):
+def _register(types, function, fields, error):
+    for prop, value in fields.items():
+        if value in ("UNKNOWN", "NOT_APPLICABLE"):
+            continue
+        kind = {bool: "BOOLEAN", int: "INTEGER", str: "STRING_ID"}[type(value)]
+        if types[function].setdefault(prop, kind) != kind:
+            raise Fault(error)
+
+
+def _profile(path):
+    return chapters.PROFILE if path.suffix.lower() == ".docx" else "library-v1"
+
+
+def read_library(path, *, key=None, template=False, profile=None):
+    profile = profile or _profile(path)
+    if profile == chapters.PROFILE and not template:
+        details = chapters.read(path, key)
+        types = defaultdict(dict)
+        for r in details["rows"]:
+            _register(types, r["function"], r["fields"], f"WORD_CONDITION_TYPE_B{r['row']}")
+        return _complete(details, types)
+    if profile != "library-v1":
+        raise Fault("LIBRARY_PROFILE")
     document = source(path, "template" if template else "library", "library-v1", key)
     meta, header, *rows = read_rows(document, SHEET, len(LIBRARY))
     label, version, layout, *extra = meta
@@ -87,12 +109,7 @@ def read_library(path, *, key=None, template=False):
             raise Fault(f"FUNCTION_OWNER_B{n}")
         seen.add(choice)
         fields = conditions(text, n)
-        for prop, value in fields.items():
-            if value in ("UNKNOWN", "NOT_APPLICABLE"):
-                continue
-            kind = {bool: "BOOLEAN", int: "INTEGER", str: "STRING_ID"}[type(value)]
-            if types[function].setdefault(prop, kind) != kind:
-                raise Fault(f"CONDITION_TYPE_F{n}")
+        _register(types, function, fields, f"CONDITION_TYPE_F{n}")
         records.append(
             {
                 "row": n,
@@ -105,6 +122,19 @@ def read_library(path, *, key=None, template=False):
                 "fields": fields,
             }
         )
+    return _complete(
+        {
+            "document": stable(document, version).model_dump(mode="json"),
+            "version": version,
+            "scope": version.split(".", 1)[0],
+            "rows": records,
+        },
+        types,
+    )
+
+
+def _complete(details, types):
+    records = details["rows"]
     if {row["system"] for row in records} != set(SYSTEMS):
         raise Fault("INCOMPLETE_SYSTEMS")
     for r in records:
@@ -117,33 +147,37 @@ def read_library(path, *, key=None, template=False):
         r["unknown"] = sorted(
             prop for prop in specs if r["fields"].get(prop, "UNKNOWN") == "UNKNOWN"
         )
-    return {
-        "document": stable(document, version).model_dump(mode="json"),
-        "version": version,
-        "scope": version.split(".", 1)[0],
-        "rows": records,
-        "types": dict(types),
-    }
+    return details | {"types": dict(types)}
+
+
+def _spreadsheet_source(document, row):
+    n = row["row"]
+    return CandidateSource(
+        config_revision_id=row["choice"],
+        document=document,
+        function_heading=cell(document, n, "BC", row["function"] + " " + row["name"]),
+        configuration_heading=cell(document, n, "D", row["choice"]),
+        body=(cell(document, n, "E", row["description"]), cell(document, n, "F", row["condition"])),
+    )
 
 
 def catalog(release, details, *, experience=None, rules=None):
     """Build exact per-family comparison specs without a user-authored attribute sheet."""
+    if details.get("profile") == chapters.PROFILE and canonical_hash(details) != release:
+        raise Fault("LIBRARY_CHANGED")
     document = SourceDocument.model_validate_json(canonical_json(details["document"]))
+    blocks = tuple(
+        SourceBlock.model_validate_json(canonical_json(block))
+        for block in details.get("blocks", ())
+    )
     revisions, sources = [], []
     for row in sorted(details["rows"], key=lambda item: item["choice"]):
-        n, choice, owner = row["row"], row["choice"], row["function"]
-        heading = cell(document, n, "D", choice)
-        definition = cell(document, n, "E", row["description"])
-        required = cell(document, n, "F", row["condition"])
-        sources.append(
-            CandidateSource(
-                config_revision_id=choice,
-                document=document,
-                function_heading=cell(document, n, "BC", owner + " " + row["name"]),
-                configuration_heading=heading,
-                body=(definition, required),
-            )
-        )
+        choice, owner = row["choice"], row["function"]
+        if details.get("profile") == chapters.PROFILE:
+            native = chapters.candidate(document, blocks, row)
+        else:
+            native = _spreadsheet_source(document, row)
+        sources.append(native)
         attributes, specs = {}, []
         for prop, kind in sorted(details["types"][owner].items()):
             spec = AttributeSpec(attribute_code=prop, value_type=kind)
@@ -156,20 +190,30 @@ def catalog(release, details, *, experience=None, rules=None):
             attributes[spec.key] = AttributeValue(
                 value_state=state,
                 value=value if state == ValueState.KNOWN else None,
-                evidence_ids=(required.block_id,),
+                evidence_ids=(
+                    tuple(
+                        blocks[i].block_id
+                        for i in row["evidence"].get(prop, [row["condition_marker"]])
+                    )
+                    if blocks
+                    else (native.body[1].block_id,)
+                ),
                 review_state="CONFIRMED",
             )
         revisions.append(
             ConfigRevision(
                 config_revision_id=choice,
-                configuration_id=choice,
+                configuration_id=row.get("configuration", choice),
                 function_id=owner,
                 revision=document.business_revision,
                 behavior=row["description"],
                 applicability="always",
                 attributes=attributes,
                 conditions=tuple(specs),
-                source_block_ids=(heading.block_id, definition.block_id, required.block_id),
+                source_block_ids=tuple(
+                    b.block_id for b in (native.configuration_heading, *native.body)
+                ),
+                parent_block_ids=tuple(b.block_id for b in native.function_preamble),
             )
         )
     return TabularSnapshot(
@@ -188,7 +232,7 @@ def catalog(release, details, *, experience=None, rules=None):
 
 def import_library(store, path):
     key = store.put(read_file(path))
-    details = read_library(store.objects / hex_digest(key), key=key)
+    details = read_library(store.objects / hex_digest(key), key=key, profile=_profile(path))
     draft = store.save(details)
     catalog(draft, details)
     store.db.execute(
@@ -212,8 +256,11 @@ def validate_library(store, key):
         raise Fault("MISSING_LIBRARY")
     raw = row[0]
     store.get(raw)
-    details = read_library(store.objects / hex_digest(raw), key=raw)
-    if canonical_hash(details) != key or store.load(key) != details:
+    recorded = store.load(key)
+    details = read_library(
+        store.objects / hex_digest(raw), key=raw, profile=recorded.get("profile", "library-v1")
+    )
+    if canonical_hash(details) != key or recorded != details:
         raise Fault("LIBRARY_CHANGED")
     return details
 
@@ -240,6 +287,8 @@ def publish_library(store, key):
     if state["library_draft"] != key:
         raise Fault("STALE_DRAFT")
     details = validate_library(store, key)
+    if details.get("profile") == chapters.PROFILE:
+        chapters.check_release(store, details)
     publish_release(store, key)
     store.db.executemany(
         "INSERT INTO catalog VALUES(?,?,?,?) ON CONFLICT DO NOTHING",

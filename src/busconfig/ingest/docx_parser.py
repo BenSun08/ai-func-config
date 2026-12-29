@@ -29,6 +29,7 @@ from busconfig.domain.contracts import (
 from busconfig.domain.invariants import source_block_id
 from busconfig.ingest.docx_headings import LEVELS, configuration_conflicts, validate_heading_tree
 from busconfig.ingest.file_guard import ArchiveGuardError, read_guarded_archive
+from busconfig.ingest.passive_ooxml import check_passive
 
 _STRUCTURE_VERSION = "docx-structure-v1"
 PARSER_VERSION = "docx-effective-v2"
@@ -187,11 +188,13 @@ def _has_body(blocks):
 
 
 class _Reader:
-    def __init__(self, source: SourceDocument, profile: DocxLayoutProfile):
+    def __init__(self, source: SourceDocument, profile: DocxLayoutProfile | None):
         self.source = source
         self.profile = profile
         self.effective_version = source.parser_version == PARSER_VERSION
-        self.policy = profile.effective_content_policy if self.effective_version else None
+        self.policy = profile.effective_content_policy if profile else "WORD_FINAL"
+        if not self.effective_version:
+            self.policy = None
         self.headings: list[tuple[int, str]] = []
         self.function: tuple[CatalogFunction, SourceBlock] | None = None
         self.unit: _Unit | None = None
@@ -273,6 +276,7 @@ class _Reader:
         revision=None,
         problem=None,
         paragraph_path=None,
+        heading_level=None,
     ):
         locator = DocxLocator(
             heading_path=tuple(label for _, label in self.headings),
@@ -283,6 +287,8 @@ class _Reader:
             text_span=None if kind == "table" else TextSpan(start=0, end=len(text)),
         )
         formatting = {"kind": kind}
+        if heading_level is not None:
+            formatting["heading_level"] = heading_level
         if paragraph_path is not None:
             formatting["paragraph_path"] = paragraph_path
         status = "CURRENT"
@@ -318,6 +324,8 @@ class _Reader:
 
     def boundary(self, level):
         self.headings = [(n, label) for n, label in self.headings if n < level]
+        if self.profile is None:
+            return
         if level <= self.profile.configuration_level:
             self.unit = None
         if level <= self.profile.function_level:
@@ -326,9 +334,14 @@ class _Reader:
     def heading(self, level, text, path, problem):
         self.boundary(level)
         self.headings.append((level, text))
-        block = self.block("heading", text, path)
+        block = self.block(
+            "heading", text, path, heading_level=level if self.profile is None else None
+        )
         if problem:
             self.issue(f"Unsupported heading content ({problem}) requires boundary review.", block)
+        elif self.profile is None:
+            # The chapter compiler resolves ownership from the full native tree.
+            return
         elif level == self.profile.function_level:
             function = self.profile.functions.get(text)
             if function is None:
@@ -829,23 +842,17 @@ def _check_blocks(library, profile, *, prior_v2):
             raise ValueError("DOCX configuration has no nonblank body paragraph")
 
 
-def parse_docx(
-    source: SourceDocument, profile: DocxLayoutProfile, *, limits: ArchiveLimits = ArchiveLimits()
-) -> ParseResult:
-    if (source.layout_profile, source.role) != (profile.profile_id, profile.role):
-        raise ValueError("Declared source role and layout must match the supplied profile")
-    if source.parser_version not in {_STRUCTURE_VERSION, PARSER_VERSION}:
-        raise ValueError(f"Unsupported DOCX parser version {source.parser_version!r}")
-    if source.parser_version == _STRUCTURE_VERSION and profile.effective_content_policy is not None:
-        raise ValueError("The structural DOCX parser cannot apply an effective-content policy")
-    data = read_guarded_archive(source, limits)
+def _open_document(data, limits):
     try:
         document = Document(BytesIO(data))
         root = document.part.element
         (body,) = root.findall(qn("w:body"))
     except (KeyError, ValueError, AttributeError, XMLSyntaxError, RecursionError) as exc:
         raise ArchiveGuardError("INVALID_DOCX", limits) from exc
-    reader = _Reader(source, profile)
+    return document, root, body
+
+
+def _walk_document(reader, document, root, body):
     reader.index_outline_styles(document)
     root_path = f"{document.part.partname}#/w:document"
     for child, tag, path, _ in _children(root, root_path):
@@ -857,7 +864,49 @@ def parse_docx(
             reader.issue(f"Unsupported main document content ({tag}).", block)
     if reader.policy:
         reader.review_styles(document, body)
+
+
+def read_chapter_blocks(source: SourceDocument, *, limits: ArchiveLimits = ArchiveLimits()):
+    """Read effective Word evidence before assigning system-local chapter identities."""
+    if (source.role, source.parser_version) != ("library", PARSER_VERSION):
+        raise ValueError("Expected a Word library with effective content")
+    data = read_guarded_archive(source, limits)
+    check_passive(data, limits)
+    reader = _Reader(source, None)
+    try:
+        document, root, body = _open_document(data, limits)
+        _walk_document(reader, document, root, body)
+        reader.review_embedded_content(body, f"{document.part.partname}#/w:document/w:body")
+    except ArchiveGuardError:
+        raise
+    except (
+        KeyError,
+        ValueError,
+        TypeError,
+        IndexError,
+        AttributeError,
+        XMLSyntaxError,
+        RecursionError,
+        OverflowError,
+    ) as exc:
+        raise ArchiveGuardError("INVALID_DOCX", limits) from exc
+    return reader.blocks, reader.issues
+
+
+def parse_docx(
+    source: SourceDocument, profile: DocxLayoutProfile, *, limits: ArchiveLimits = ArchiveLimits()
+) -> ParseResult:
+    if (source.layout_profile, source.role) != (profile.profile_id, profile.role):
+        raise ValueError("Declared source role and layout must match the supplied profile")
+    if source.parser_version not in {_STRUCTURE_VERSION, PARSER_VERSION}:
+        raise ValueError(f"Unsupported DOCX parser version {source.parser_version!r}")
+    if source.parser_version == _STRUCTURE_VERSION and profile.effective_content_policy is not None:
+        raise ValueError("The structural DOCX parser cannot apply an effective-content policy")
+    data = read_guarded_archive(source, limits)
+    document, root, body = _open_document(data, limits)
+    reader = _Reader(source, profile)
+    _walk_document(reader, document, root, body)
     reader.review_identities()
     counts = reader.count_structure(body)
-    reader.review_embedded_content(body, f"{root_path}/w:body")
+    reader.review_embedded_content(body, f"{document.part.partname}#/w:document/w:body")
     return reader.result(limits, counts)

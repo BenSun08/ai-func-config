@@ -36,6 +36,13 @@ class TabularSnapshot(KnowledgeSnapshot):
             validate_source_ids(
                 [row.document], [row.function_heading, *row.function_preamble, *body]
             )
+            if tuple(b.block_id for b in row.function_preamble) != revision.parent_block_ids:
+                raise ValueError("Catalog disagrees with its parent evidence")
+            if any(
+                b.effective_status != "CURRENT"
+                for b in (row.function_heading, *row.function_preamble, *body)
+            ):
+                raise ValueError("Ineffective catalog evidence")
             if tuple(b.block_id for b in body) != revision.source_block_ids:
                 raise ValueError("Catalog disagrees with its native source")
         rules = self.rules
