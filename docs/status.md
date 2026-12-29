@@ -5,18 +5,17 @@ have independent gates. Start at the [task map](README.md).
 
 ## Desktop next action
 
-D00–D01 merged in #11. D02.1–3 [host and test entry](guides/desktop.md#windows-host)
-are implemented on base `c905bcb`. **D02 acceptance is open** for the disconnected
-Windows 10 and 11 x64 runs of `desktop/tests/host.ps1` with OS, WebView2
-and build receipts. Next [D03.1](design/desktop-implementation-plan.md#d03-project-store-and-recovery)
-can start independently with the SQLite schema and writer lock.
+D00–D01 passed (#11). D02.1–3 merged (#12) with
+[Windows Server evidence](guides/desktop.md#host-rehearsal-record). D02 still
+needs disconnected Windows 10 and 11 x64 checks. D03.1–3 passed on Linux,
+Python 3.12, model disabled, on base `4edfa5e`. Next
+[D04.1](design/desktop-implementation-plan.md#d04-library-and-order-inputs)
+pins four workbook profiles and separates interpretation from linking.
 
-- Linux, Rust 1.94.0, Python 3.12, disabled model. In `desktop/src-tauri`,
-  `cargo fmt --check`, `cargo test --locked` (4) and `cargo check --locked --target x86_64-pc-windows-msvc --all-targets`
-  passed. The latter checks compilation without Windows linking or execution.
-  `uv run --frozen pytest -q tests/desktop` passed 25.
-- D01 [pipe v1](guides/desktop.md#worker-protocol-v1) and identity tests
-  passed 81. Core passed 1,581 on Linux.
+- D03 [store and recovery](guides/desktop.md#project-persistence).
+  `uv run --frozen pytest -q tests/desktop` passed 44, including five abrupt
+  process exits, replay, two writers, rollback, corruption and copy restore.
+  Core passed 1,581. Repeat Windows filesystem cases during D12.
 - D00 on service base `f8bc3e9`, Python 3.12.14, model disabled.
   `python scripts/check_repo.py setup` and `quick` passed (221 tests).
   `uv run --frozen python -m scripts.desktop_baseline` reproduced the
