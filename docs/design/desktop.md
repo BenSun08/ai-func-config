@@ -7,6 +7,9 @@ service test does not establish desktop support.
 
 For implementation, use the [code assessment and phased tasks](desktop-implementation-plan.md)
 and resume from the [current handoff](../status.md#desktop-next-action).
+The [selection design](selection-core.md) extends D04–D10 and D13 with
+native workbooks, Word libraries, evidence-backed proposals and matched
+quality comparisons. D14–D20 are design work pending implementation.
 
 ## Boundaries
 

@@ -3,6 +3,20 @@
 The Python 0.1.1 service and the [Windows desktop](design/desktop.md)
 have independent gates. Start at the [task map](README.md).
 
+## Selection core next action
+
+[Core design and acceptance](design/selection-core.md) reviewed the desktop
+baseline at `65b2062`. The existing workstation already calls the shared
+pipeline. Native engineering layouts, Word publication, pre-decision model
+evidence and the new evaluation comparisons are **planned**. Start with
+[D14](design/selection-core.md#9-implementation-slices) using synthetic
+layout variations and an isolated reference reconciler. Preserve D00–D13.
+
+Local Linux review with models disabled passed 136 tests using
+`.venv/bin/python -m pytest -q -p no:cacheprovider --tb=short tests/desktop/test_{intake,r0,providers,comparison,experience}.py tests/acceptance/test_desktop_quality.py`
+(Bash brace expansion). `python scripts/check_repo.py docs` checks the
+documentation links. No new selection quality claim or client qualification.
+
 ## Desktop next action
 
 Resume at [D12.3](operations/desktop.md#install-on-the-test-machines). Build
