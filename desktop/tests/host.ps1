@@ -13,10 +13,21 @@ New-Item -ItemType Directory -Path $work | Out-Null
 function Wait-Condition([scriptblock]$Check, [string]$Message) {
     $until = [datetime]::UtcNow.AddSeconds(45)
     do {
-        $result = & $Check
+        try {
+            $result = & $Check
+        } catch [Windows.Automation.ElementNotAvailableException] {
+            $result = $false
+        }
         if ($result) { return $result }
         Start-Sleep -Milliseconds 250
     } while ([datetime]::UtcNow -lt $until)
+    if (!$app.HasExited) {
+        $nodes = @(Get-WindowElements $app)
+        $status = @($nodes | Where-Object { $_.Current.AutomationId -eq "status" })
+        $retry = @($nodes | Where-Object { $_.Current.AutomationId -eq "retry" -and $_.Current.IsEnabled })
+        Write-Host "Accessibility nodes" $nodes.Count "status" $status.Count "retry enabled" $retry.Count
+        Write-Host "WebViews" @(Get-ChildrenOf $app.Id "msedgewebview2.exe").Count "workers" @(Get-Workers $app.Id).Count
+    }
     throw $Message
 }
 
@@ -41,7 +52,9 @@ function Get-WindowElements($Process) {
 
 function Test-Ready($Process) {
     foreach ($element in (Get-WindowElements $Process)) {
-        if ($element.Current.Name -match 'v1.+9') { return $true }
+        if ($element.Current.AutomationId -eq "status" -and $element.Current.Name -match 'v1\D+9\D') {
+            return $true
+        }
     }
     return $false
 }

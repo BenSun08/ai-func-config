@@ -433,3 +433,13 @@ def test_prior_version_upgrades_as_a_copy_after_losing_the_reply(window):
     assert len(c.rows("events")) == 1 and evidence(old) == before
     w.step(1)
     expect(p.locator("#upgrade-" + PRIOR)).to_be_enabled()
+
+
+def test_accessible_status_tracks_a_live_worker_and_nine_systems(window):
+    status = window.page.get_by_role("status", name="本地就绪 · v1 · 9 个系统", exact=True)
+    expect(status).to_be_visible(timeout=2500)
+    window.pipe.stop()
+    offline = window.page.get_by_role("status", name="工作进程未连接", exact=True)
+    expect(offline).to_be_visible(timeout=10000)
+    window.press("retry")
+    expect(status).to_be_visible()

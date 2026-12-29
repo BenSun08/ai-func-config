@@ -352,6 +352,12 @@ const UI = (() => {
       throw e;
     }
   }
+  function connectionStatus(text, cls = "") {
+    const status = $("status");
+    status.textContent = text;
+    status.setAttribute("aria-label", text);
+    status.className = cls;
+  }
   function disconnect() {
     state.ready = false;
     state.edit = null;
@@ -359,8 +365,7 @@ const UI = (() => {
     state.picks = {};
     $("dialog").close();
     for (const item of $("nav").querySelectorAll("button")) item.disabled = true;
-    $("status").textContent = "工作进程未连接";
-    $("status").className = "down";
+    connectionStatus("工作进程未连接", "down");
     $("retry").disabled = false;
     $("content").replaceChildren(
       heading("本地连接已中断"),
@@ -466,6 +471,7 @@ const UI = (() => {
     notice,
     modal,
     explain,
+    connectionStatus,
     save,
     restore,
     invoke,

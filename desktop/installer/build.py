@@ -130,7 +130,13 @@ def check_publisher(binary):
     # This runs on the connected build host before staging the offline installer.
     if os.name != "nt":
         raise ValueError("Validate the WebView2 publisher on a Windows build machine")
-    cmd = """
+    # pwsh can export its own incompatible modules through Python to
+    # Windows PowerShell. Use the system engine and its matching module.
+    system = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    cmd = r"""
+    $ErrorActionPreference = 'Stop'
+    Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1"
     $sig = Get-AuthenticodeSignature -LiteralPath $env:BUSCONFIG_SIGNED_WEBVIEW
     if ($sig.Status -ne 'Valid' -or
         $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Microsoft Corporation') {
@@ -138,8 +144,8 @@ def check_publisher(binary):
     }
     """
     subprocess.run(
-        ["powershell.exe", "-NonInteractive", "-NoProfile", "-Command", cmd],
-        env=dict(os.environ, BUSCONFIG_SIGNED_WEBVIEW=str(binary)),
+        [system, "-NonInteractive", "-NoProfile", "-Command", cmd],
+        env=env | {"BUSCONFIG_SIGNED_WEBVIEW": str(binary)},
         check=True,
     )
 

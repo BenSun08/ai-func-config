@@ -80,14 +80,13 @@
     reset();
     s.project = null;
     s.ready = false;
-    $("status").textContent = "正在连接…";
+    UI.connectionStatus("正在连接…");
     try {
       const health = await invoke("reconnect");
       s.systems = await rows("systems");
       s.ready = true;
       s.screen = "projects";
-      $("status").className = "online";
-      $("status").textContent = "本地就绪 · v" + health.version + " · " + s.systems.length + " 个系统";
+      UI.connectionStatus("本地就绪 · v" + health.version + " · " + s.systems.length + " 个系统", "online");
       let message = "";
       const installing = ["project.create", "project.restore", "project.upgrade"].includes(pending?.op);
       const [recovered] = installing ? await rows("projects", { target: pending.key }) : [];

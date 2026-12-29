@@ -176,3 +176,23 @@ def test_msvc_loader_can_find_both_private_runtime_files_beside_the_host(tmp_pat
     build.host_runtime(tmp_path)
     for name in names:
         assert verify.sha(tmp_path / name) == verify.sha(runtime / name)
+
+
+def test_windows_verification_does_not_inherit_an_incompatible_core_module_path(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    exe = tmp_path / "WebView2.exe"
+    env = {"PSModulePath": "incompatible", "SystemRoot": str(tmp_path)}
+    monkeypatch.setattr(build, "os", SimpleNamespace(name="nt", environ=env))
+    commands = []
+    monkeypatch.setattr(
+        build.subprocess, "run", lambda args, **kwargs: commands.append((args, kwargs))
+    )
+    build.check_publisher(exe)
+    [(args, kwargs)] = commands
+    assert not any(k.upper() == "PSMODULEPATH" for k in kwargs["env"])
+    assert kwargs["env"]["BUSCONFIG_SIGNED_WEBVIEW"] == str(exe) and kwargs["check"]
+    assert "$PSHOME" in args[-1] and "Microsoft.PowerShell.Security" in args[-1]
+    assert "Get-AuthenticodeSignature" in args[-1] and "Microsoft Corporation" in args[-1]
