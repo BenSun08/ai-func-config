@@ -199,3 +199,24 @@ assert not set(sys.modules).intersection({'evals', 'psycopg', 'uvicorn', 'fastap
         timeout=10,
     )
     assert result.returncode == 0
+
+
+def test_shared_window_frames_and_window_permissions():
+    root = Path(__file__).resolve().parents[2] / "desktop"
+    cases = json.loads((root / "tests/wire.json").read_bytes())
+    session = Session()
+    assert session.reply(message(HELLO))
+    for case in cases:
+        reply = Response.model_validate_json(session.reply(message(case["body"])))
+        assert reply.error == case.get("error")
+        assert reply.result == case.get("result")
+    config = json.loads((root / "src-tauri/tauri.conf.json").read_bytes())
+    security = config["app"]["security"]
+    assert config["build"] == {"frontendDist": "../ui"}
+    assert security["capabilities"] == ["workstation"]
+    acl = json.loads((root / "src-tauri/capabilities/workstation.json").read_bytes())
+    assert acl["local"] and "remote" not in acl and acl["windows"] == ["main"]
+    assert set(acl["permissions"]) == {"allow-exchange", "allow-pick", "allow-reconnect"}
+    assert "default-src 'none'" in security["csp"]
+    assert "connect-src ipc: http://ipc.localhost" in security["csp"].split("; ")
+    assert "unsafe-" not in security["csp"] and "*" not in security["csp"]

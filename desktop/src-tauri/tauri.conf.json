@@ -1,0 +1,15 @@
+{
+  "productName": "BusConfig",
+  "version": "0.1.0",
+  "identifier": "org.busconfig.workstation",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": true,
+    "security": {
+      "capabilities": ["workstation"],
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src ipc: http://ipc.localhost; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+}

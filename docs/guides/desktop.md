@@ -90,3 +90,44 @@ gets a random, purpose-bound handle, never authority to pass an arbitrary
 path. Each worker holds up to 128 handles for 15 minutes. Project close,
 switch or worker termination revokes them. Do not put handles, source paths
 or file contents in diagnostics.
+
+## Windows host
+
+Use an x64 Windows development machine with Visual Studio 2022 C++ Build
+Tools and Windows SDK, Rustup, WebView2 Runtime and the locked Python
+environment in the checkout. On a connected build machine run these commands
+from PowerShell at the repository root. The first build fetches dependencies.
+
+```powershell
+python scripts/check_repo.py setup
+rustup toolchain install 1.94.0 --profile minimal --component rustfmt
+cargo +1.94.0 fmt --check --manifest-path desktop/src-tauri/Cargo.toml
+cargo +1.94.0 test --locked --manifest-path desktop/src-tauri/Cargo.toml
+cargo +1.94.0 build --locked --manifest-path desktop/src-tauri/Cargo.toml
+powershell -NoProfile -File desktop/tests/host.ps1
+```
+
+Run the debug binary from `desktop/src-tauri/target/debug/` on a disconnected
+machine with its original checkout in place. It launches the locked
+`.venv/Scripts/python.exe` by build-time path. Release builds look only beside
+the executable in `runtime/python.exe`. Both use isolated Python mode, discard
+stderr and pass the project directory under local app data. No dev server,
+shell plugin, file plugin or URL argument is needed.
+
+The [window](../../desktop/src-tauri/src/window.rs) accepts only its local
+entry point. A [capability](../../desktop/src-tauri/capabilities/workstation.json)
+limits the main window to picking a file or folder, sending a named business
+command and reconnecting. The host owns the envelope and path grants.
+A suspended worker joins a kill-on-close Windows Job Object before its first
+instruction. The one active request has a 30-second handshake or a 120-second
+command deadline including writes. A transport failure invalidates the
+session. Reconnect uses a fresh handshake and health query. Check durable
+command status after an ambiguous result. Never replay a mutation blindly.
+
+On **each** client OS, disconnect and run the [host check](../../desktop/tests/host.ps1).
+Record the printed OS, WebView2 and executable versions and SHA-256. The
+test starts in a Unicode path, waits for a nine-system page in WebView2,
+checks for listeners, kills the interpreter, reconnects and checks for
+orphans after both graceful close and forced host exit. A Windows Server
+CI run is supplemental. Portable `cargo test --locked` in `desktop/src-tauri`
+exercises the real pipe, timeout and allowlist without opening a window.

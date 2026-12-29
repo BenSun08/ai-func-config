@@ -1,0 +1,7 @@
+{
+  "identifier": "workstation",
+  "description": "Local main window with named worker operations and a native picker",
+  "windows": ["main"],
+  "local": true,
+  "permissions": ["allow-exchange", "allow-pick", "allow-reconnect"]
+}

@@ -1,0 +1,9 @@
+:root { font: 16px/1.6 "Microsoft YaHei UI", "Segoe UI", sans-serif; color: #142f31; background: #f3f6f5; }
+body { margin: 0; }
+main { max-width: 38rem; margin: 12vh auto; padding: 3rem; background: #fff; border: 1px solid #d8e4e2; border-radius: 1rem; }
+h1 { font-size: 1.65rem; margin: 1rem 0; }
+ul { display: flex; flex-wrap: wrap; list-style: none; padding: 0; gap: .5rem; }
+li { background: #eaf4f2; padding: .3rem .65rem; border-radius: .25rem; }
+button { font: inherit; margin-top: 1rem; padding: .5rem 1rem; color: white; background: #076554; border: 0; border-radius: .35rem; cursor: pointer; }
+button:disabled { opacity: .55; cursor: wait; }
+button:focus-visible { outline: 3px solid #067bb1; outline-offset: 3px; }

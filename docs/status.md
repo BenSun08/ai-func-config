@@ -5,14 +5,18 @@ have independent gates. Start at the [task map](README.md).
 
 ## Desktop next action
 
-D00 and D01 passed on Linux. Next [D02.1](design/desktop-implementation-plan.md#d02-windows-host)
-starts the Windows host. [D03](design/desktop-implementation-plan.md#d03-project-store-and-recovery)
-can proceed independently. Windows and blind quality remain unverified.
+D00–D01 merged in #11. D02.1–3 [host and test entry](guides/desktop.md#windows-host)
+are implemented on base `c905bcb`. **D02 acceptance is open** for the disconnected
+Windows 10 and 11 x64 runs of `desktop/tests/host.ps1` with OS, WebView2
+and build receipts. Next [D03.1](design/desktop-implementation-plan.md#d03-project-store-and-recovery)
+can start independently with the SQLite schema and writer lock.
 
-- D01 on `c7cb4a8`. `uv run --frozen pytest -q tests/desktop tests/unit/test_identity_contracts.py`
-  passed 81 including real child exchanges, failure paths and grant expiry.
-  See [pipe v1](guides/desktop.md#worker-protocol-v1).
-
+- Linux, Rust 1.94.0, Python 3.12, disabled model. In `desktop/src-tauri`,
+  `cargo fmt --check`, `cargo test --locked` (4) and `cargo check --locked --target x86_64-pc-windows-msvc --all-targets`
+  passed. The latter checks compilation without Windows linking or execution.
+  `uv run --frozen pytest -q tests/desktop` passed 25.
+- D01 [pipe v1](guides/desktop.md#worker-protocol-v1) and identity tests
+  passed 81. Core passed 1,581 on Linux.
 - D00 on service base `f8bc3e9`, Python 3.12.14, model disabled.
   `python scripts/check_repo.py setup` and `quick` passed (221 tests).
   `uv run --frozen python -m scripts.desktop_baseline` reproduced the
