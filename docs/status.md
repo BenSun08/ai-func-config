@@ -2,20 +2,24 @@
 
 ## Selection core next action
 
-**Ready · D14.3**  [Prove isolation and counts](design/selection-implementation-plan.md#d14-reference-alignment).
-Run the [ten-positive control](design/selection-core.md#7-reference-reconciliation)
-on the independent side. Check R0, confirmed Rn, strict and separately
-adjudicated scores. Change and remove H without changing R0 or delivery.
+**Ready · D15.1**  [Calibrate synthetic native order layouts](design/selection-implementation-plan.md#d15-native-inputs).
+Check the branch and open PRs, then run
+`uv run --frozen pytest -q tests/desktop/test_intake.py tests/integration/test_xlsx_parser.py`.
+Pin the standard path before adding new readers. Keep H outside ingestion.
 
-**D14.2 · `codex/d14-inventory`**, integrated base `7d401a3`, Linux, Python 3.12,
-models disabled. `uv run --frozen pytest -q tests/unit/test_reference_alignment.py tests/unit/test_passive_ooxml.py`
-passed 86. The [native reader](operations/desktop-quality.md#native-reference-inventory)
-preserves both inventories and quarantines conflicting ownership, unknown
-marks and unverified releases. A repeated number in another system stays
-independent. An invented order and catalog are sufficient for these checks.
-[D14.1](https://github.com/BenSun08/ai-func-config/pull/28) retained the old
-diagnosis and aligned blank exclusions. Its matched control has 6 TP, 2 FP,
-1 FN and one excluded group. No blind, model-gain or client evidence follows.
+**D14.3 · `codex/d14-strict-coverage`**, base `00ae5c9`, Linux, Python 3.12,
+disabled models.
+[D14.1](https://github.com/BenSun08/ai-func-config/pull/28) aligned strict
+blank exclusions. [D14.2](https://github.com/BenSun08/ai-func-config/pull/29)
+reconciled both inventories. Recheck [D14 reports](operations/desktop-quality.md#native-comparison-reports)
+with `uv run --frozen pytest -q tests/unit/test_reference_report.py tests/desktop/test_reference_isolation.py`
+(54 passed).
+The synthetic ten-positive control gives 6 TP, 2 FP, 2 FN and 8/10 comparable
+positives. An independently mapped miss changes combined recall to 6/9
+and leaves strict recall at 6/8. Swapping and withdrawing H preserved R0
+and both delivery files byte for byte. The four exposed Prism controls
+retain 18 correct and 18 blank exclusions. Production selection is unchanged.
+These diagnostics establish no blind result, model gain or client evidence.
 
 ## Desktop next action
 

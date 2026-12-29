@@ -170,6 +170,49 @@ def update(model, **changes):
     return type(model).parse(model.model_copy(update=changes))
 
 
+def test_native_projection_preserves_registered_failure_fallback_and_ownership():
+    from evals.selection.coverage import Frozen
+    from evals.selection.reference import Catalog
+
+    plan, _ = fiction(modes=("disabled", "intranet"), risk="safety")
+    first, online = simulated(plan)
+    case = plan.cases[0]
+    rows = []
+    for group in case.groups:
+        for n, key in enumerate(group.choices, 1):
+            rows.append(
+                dict(
+                    system=group.system,
+                    function=group.function,
+                    choice=key,
+                    local_function="1",
+                    local_choice=f"1.{n}",
+                    name="合成",
+                    choice_name=key,
+                    body_digest=identity([key, None]),
+                    row=len(rows) + 3,
+                    critical=group.critical != "ordinary",
+                )
+            )
+    catalog = Catalog.parse(dict(release=case.library, version="V1", scope="BASE", rows=rows))
+    fallback = update(online, effective="disabled", fallback="timeout")
+    frozen = Frozen.from_attempt(catalog, plan, fallback)
+    assert frozen.mode == "intranet" and frozen.fallback == "timeout"
+    assert frozen.receipt == identity(fallback) and frozen.inputs == case.native()
+    assert frozen.unresolved_demands is None
+    failed = update(first, r0=None, stage="inputs", failure="stopped", effective=None)
+    result = Frozen.from_attempt(catalog, plan, failed)
+    assert result.failure == "stopped" and result.blocking and not result.groups
+    with pytest.raises(ValueError, match="Unregistered"):
+        Frozen.from_attempt(catalog, plan, update(first, registration=identity("another")))
+    for edit in ({"critical": False}, {"choice": "unregistered"}):
+        data = catalog.model_dump(mode="json")
+        for row in data["rows"][:2] if "critical" in edit else data["rows"][:1]:
+            row.update(edit)
+        with pytest.raises(ValueError, match="Unmatched registered"):
+            Frozen.from_attempt(Catalog.parse(data), plan, first)
+
+
 def test_d00_inventory_all_27_cells_are_insufficient():
     report = inventory_report()
     assert report["families"] == 1 and report["eligible_families"] == report["eligible_orders"] == 0
