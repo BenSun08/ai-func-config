@@ -3,6 +3,7 @@
 from datetime import date
 
 from busconfig.desktop.boundary import Fault
+from busconfig.desktop.layouts import read_schedule
 from busconfig.desktop.library import validate_library
 from busconfig.desktop.storage import hex_digest, read_file
 from busconfig.desktop.workbooks import HEADERS, ROLES, TOKEN, read_rows, source, stable
@@ -69,12 +70,38 @@ def read_order(path, role, key):
     )
 
 
-def extract(paths):
+def _check_paths(paths):
     if set(paths) != set(ROLES):
         raise Fault("FOUR_INPUTS_REQUIRED")
     if len({key for path, key in paths.values()}) != 4:
         raise Fault("DUPLICATE_INPUT")
-    parts = [read_order(paths[role][0], role, paths[role][1]) for role in ROLES]
+
+
+def extract(paths):
+    _check_paths(paths)
+    return _interpret([read_order(paths[role][0], role, paths[role][1]) for role in ROLES])
+
+
+def extract_native(paths, *, profiles=None):
+    """Read only the four original schedules. No aliases, catalog or answers."""
+    _check_paths(paths)
+    if profiles is not None and set(profiles) != set(ROLES):
+        raise Fault("FOUR_LAYOUTS_REQUIRED")
+    parts, layouts = [], {}
+    for role in ROLES:
+        path, key = paths[role]
+        expected = profiles[role] if profiles is not None else None
+        if profiles is not None and not isinstance(expected, dict):
+            raise Fault("INVALID_LAYOUT")
+        try:
+            info, result, layouts[role] = read_schedule(path, role, key, expected)
+        except Fault as exc:
+            raise Fault(f"{role.upper()}_{exc.code}") from exc
+        parts.append((info, result))
+    return (*_interpret(parts), layouts)
+
+
+def _interpret(parts):
     if len({meta for meta, _ in parts}) != 1:
         raise Fault("MIXED_ORDERS")
     name, revision, when = parts[0][0]

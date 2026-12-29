@@ -4,8 +4,36 @@ import json
 import re
 from collections.abc import Mapping
 
-from busconfig.domain.contracts import Issue
+from busconfig.domain.contracts import Issue, ValueState
 from busconfig.domain.serialization import canonical_hash
+
+SCHEDULE_PARSER = "calibrated-schedules-v1"
+
+
+def schedule_literal(block):
+    """Only the designated requirement column carries controlled language."""
+    return (
+        block.formatting.get("schedule") == SCHEDULE_PARSER
+        and block.formatting.get("header") != "要求"
+    )
+
+
+def schedule_reference(block):
+    """Only an exact historical or planned column can be excluded by calibration."""
+    return block.formatting.get("schedule") == SCHEDULE_PARSER and block.formatting.get(
+        "statement_scope"
+    ) in {"HISTORICAL_REFERENCE", "PLANNED_USE"}
+
+
+def schedule_marker(text):
+    """Explicit schedule markers retain the spelling that distinguishes them from a blank."""
+    text = text.strip().upper()
+    if text in {"", "/", "未知", "UNKNOWN"}:
+        return ValueState.MISSING
+    if text in {"不适用", "NOT_APPLICABLE"}:
+        return ValueState.NOT_APPLICABLE
+    return None
+
 
 FUNCTION = r"F-[A-Z0-9][A-Z0-9_-]*"
 NATIVE_ID = r"[A-Za-z0-9_-]+"
@@ -378,6 +406,7 @@ def clause_text(block, native):
     if (
         native is None
         or native.property in NATIVE_FIELDS
+        or schedule_literal(block)
         or native.statement_scope != "CURRENT_ORDER"
         or block.effective_status != "CURRENT"
     ):

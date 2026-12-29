@@ -2,24 +2,25 @@
 
 ## Selection core next action
 
-**Ready · D15.1**  [Calibrate synthetic native order layouts](design/selection-implementation-plan.md#d15-native-inputs).
+**Ready · D15.2**  [Compile nine-system Word chapters](design/selection-implementation-plan.md#d15-native-inputs).
 Check the branch and open PRs, then run
-`uv run --frozen pytest -q tests/desktop/test_intake.py tests/integration/test_xlsx_parser.py`.
-Pin the standard path before adding new readers. Keep H outside ingestion.
+`uv run --frozen pytest -q tests/integration/test_docx_parser.py tests/desktop/test_intake.py`.
+Reopen the old library and the new chapter inventory. Keep H independent.
 
-**D14.3 · `codex/d14-strict-coverage`**, base `00ae5c9`, Linux, Python 3.12,
-disabled models.
-[D14.1](https://github.com/BenSun08/ai-func-config/pull/28) aligned strict
-blank exclusions. [D14.2](https://github.com/BenSun08/ai-func-config/pull/29)
-reconciled both inventories. Recheck [D14 reports](operations/desktop-quality.md#native-comparison-reports)
-with `uv run --frozen pytest -q tests/unit/test_reference_report.py tests/desktop/test_reference_isolation.py`
-(54 passed).
-The synthetic ten-positive control gives 6 TP, 2 FP, 2 FN and 8/10 comparable
-positives. An independently mapped miss changes combined recall to 6/9
-and leaves strict recall at 6/8. Swapping and withdrawing H preserved R0
-and both delivery files byte for byte. The four exposed Prism controls
-retain 18 correct and 18 blank exclusions. Production selection is unchanged.
-These diagnostics establish no blind result, model gain or client evidence.
+**D15.1 · `codex/d15-native-calibration`**, base `ec3b47f`, Linux, Python
+3.12, disabled models. [Calibrated schedules](guides/desktop.md#calibrated-schedules)
+are available to the reader. Workstation integration follows in D15.3.
+`uv run --frozen pytest -q tests/desktop/test_native_orders.py` (52 cases) checks
+the old reader's rejection of all four native layouts, drawing extents, drift,
+and 82 hand-labelled current cells including six missing values. Twelve
+historical or planned cells supplied no current proof. In a synthetic
+nine-group pipeline check, historical formulas retained all nine picks.
+An unresolved current action blocked all nine, including eight unaffected
+groups. Measure independent retention in D18. The four standard
+Prism ledger, link, knowledge, decision and validation digests match the base.
+[D14 reports](operations/desktop-quality.md#native-comparison-reports)
+retain 18 correct and 18 blank exclusions across the four exposed orders.
+These are development controls. There is no old native score or AI gain.
 
 ## Desktop next action
 
@@ -33,7 +34,7 @@ families, frozen registration and target evidence. Never enroll exposed controls
 
 **Separate release checks**  Investigate [M1/M2 replay and intermittent browser failures](history/verification-through-pr26.md#service-next-action)
 before service release. For shared code, compare against the unchanged base.
-Preserve original pins. These open checks do not prevent isolated D14 work.
+Preserve original pins. These open checks do not prevent isolated desktop work.
 
 ## Updating this handoff
 

@@ -12,7 +12,15 @@ from busconfig.domain.contracts import (
     ValueState,
 )
 from busconfig.domain.invariants import validate_source_ids
-from busconfig.domain.order_sources import NATIVE_FIELDS, clause_text, issue, order_id
+from busconfig.domain.order_sources import (
+    NATIVE_FIELDS,
+    SCHEDULE_PARSER,
+    clause_text,
+    issue,
+    order_id,
+    schedule_literal,
+    schedule_reference,
+)
 from busconfig.orders import mica_v2
 from busconfig.orders.mica import COLUMNS, parse_mica, projections
 from busconfig.orders.templates import REGISTRY_VERSION, parse_clause
@@ -73,6 +81,9 @@ def _ledger(result, context, signals, *, primary=None, extended=False):
             match = None
             if block.effective_status in {"DELETED", "SUPERSEDED"}:
                 disposition, basis = "IRRELEVANT", f"Effective status is {block.effective_status}"
+            elif schedule_reference(block):
+                # The reviewed scope is literal even when its data cell is not.
+                disposition, basis = "IRRELEVANT", f"{scope} supplies no current-order clause"
             elif block.effective_status == "UNRESOLVED":
                 basis = "Native content is unresolved"
             elif (
@@ -83,6 +94,18 @@ def _ledger(result, context, signals, *, primary=None, extended=False):
                 and (native.value_state == ValueState.MISSING or not raw.strip())
             ):
                 match = parse_mica(profile, native.property, raw, block.formatting.get("data_type"))
+            elif (
+                native
+                and block.formatting.get("schedule") == SCHEDULE_PARSER
+                and native.value_state != ValueState.KNOWN
+                and raw.strip() not in {"", "/"}
+            ):
+                if native.value_state == ValueState.NOT_APPLICABLE:
+                    disposition, basis = "IRRELEVANT", "Schedule marks this field not applicable"
+                elif native.property == "要求" and scope == "CURRENT_ORDER":
+                    basis = "Current requirement explicitly unknown"
+                else:
+                    disposition, basis = "IRRELEVANT", "Schedule marks this field unknown"
             elif not raw.strip() or native and native.value_state is ValueState.MISSING:
                 disposition, basis = "IRRELEVANT", "Blank value supplies no clause"
             elif scope in {"HISTORICAL_REFERENCE", "PLANNED_USE"}:
@@ -117,7 +140,7 @@ def _ledger(result, context, signals, *, primary=None, extended=False):
                         and type(native.value) is str
                     ):
                         match = parse_clause(raw, signals)
-            elif native and native.property in NATIVE_FIELDS:
+            elif native and (native.property in NATIVE_FIELDS or schedule_literal(block)):
                 disposition, kind, basis = "PARSED", "FACT", "Scoped native field"
                 template_id = "native-field-v1"
             elif native and type(native.value) is str:

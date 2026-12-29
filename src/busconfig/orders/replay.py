@@ -5,7 +5,7 @@ import re
 from busconfig.domain import behavior_evidence
 from busconfig.domain.contracts import ValueState, XlsxLocator
 from busconfig.domain.invariants import source_block_id
-from busconfig.domain.order_sources import issue, order_id
+from busconfig.domain.order_sources import SCHEDULE_PARSER, issue, order_id, schedule_marker
 from busconfig.domain.serialization import canonical_json
 from busconfig.orders import mica_v2
 from busconfig.orders.interpreter import _ledger, native_requirement
@@ -37,6 +37,8 @@ def _matches_cell(doc, b, a):
         and a.raw_text == b.raw_text
     ):
         return False
+    if doc.parser_version == SCHEDULE_PARSER and (state := schedule_marker(b.raw_text)):
+        return a.value_state == state
     if not b.raw_text or b.raw_text.strip() == "/":
         return a.value_state in {ValueState.MISSING, ValueState.NOT_APPLICABLE}
     types = {"s": (str,), "inlineStr": (str,), "n": (int, float), "b": (bool,)}
@@ -59,6 +61,10 @@ def replay_issue(order):
     }
     for b in order.source_blocks:
         doc = documents[b.document_id]
+        if (doc.parser_version == SCHEDULE_PARSER) != (
+            b.formatting.get("schedule") == SCHEDULE_PARSER
+        ):
+            bad.add(b.block_id)
         ref = order_id("ASSERT", doc.parser_version, doc.layout_profile, b.block_id)
         a = claims.pop(ref, None)
         if a:
@@ -90,9 +96,13 @@ def replay_issue(order):
             else None
         )
         expected = (flag,) if blank and flag else ()
+        explicit_na = (
+            documents[b.document_id].parser_version == SCHEDULE_PARSER
+            and schedule_marker(b.raw_text) == ValueState.NOT_APPLICABLE
+        )
         if assertion.source_block_ids[1:] != expected or (
             assertion.value_state == ValueState.NOT_APPLICABLE
-        ) != bool(expected):
+        ) != (bool(expected) or explicit_na):
             bad.add(key)
     extended = order.context.language_profile == "mica-v1" and any(
         doc.layout_profile in mica_v2.HEADERS for doc in documents.values()

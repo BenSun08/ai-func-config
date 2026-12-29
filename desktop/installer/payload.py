@@ -28,16 +28,16 @@ MODULES = {
     "": "__init__ pipeline",
     "desktop": (
         "__init__ __main__ advice application backup boundary commands comparison copies delivery "
-        "experience experience_rules exports intake library protocol provider records review "
-        "runs schema sheets storage store triage workbooks"
+        "experience experience_rules exports intake layouts library protocol provider records "
+        "review runs schema sheets storage store triage workbooks"
     ),
     "domain": (
         "__init__ behavior_evidence condition_overlap contracts decisions diagnostics immutable "
         "invariants order_demands order_linking order_sources reviews serialization"
     ),
     "ingest": (
-        "__init__ docx_headings docx_parser file_guard xlsx_formulas xlsx_native xlsx_parser "
-        "xlsx_parts xlsx_styles xlsx_tables"
+        "__init__ calibrated_xlsx docx_headings docx_parser file_guard passive_ooxml "
+        "xlsx_formulas xlsx_native xlsx_parser xlsx_parts xlsx_styles xlsx_tables"
     ),
     "knowledge": (
         "__init__ authoring command compiler compositions engineering rule_contracts rules "

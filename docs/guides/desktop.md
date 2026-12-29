@@ -260,6 +260,58 @@ library resets experience and the current order. Rebinding advances the
 generation and clears current run, working and confirmation pointers.
 Earlier files, generations and revisions remain available for replay.
 
+### Calibrated schedules
+
+[Original schedules](../../src/busconfig/desktop/layouts.py) have a separate
+reader, `calibrated-schedules-v1`. The existing four single-sheet files keep
+their own parser. Neither reader falls back to the other. The
+[Quartz generator](../../synthetic/renderers/quartz.py) contains invented
+inputs only. Exercise both readers with
+`uv run --frozen pytest -q tests/desktop/test_native_orders.py`.
+
+Each XLSX contains one visible data sheet and optionally 填表说明, which the
+profile records as ignored. A1 identifies the role. In row 2, alternate
+订单号, 修订, 生效日 and 明细数 with their literal values. Use ISO dates and
+a numeric count of consecutive detail rows. Start the scope band in rows
+3–10 after any blank rows. Place the field labels immediately below.
+Each field must occur once under its exact parent. Horizontal scope merges
+and actual vertical merges of the vehicle project or pin controller carry
+the original address. An unmerged blank never inherits from the row above.
+
+| Role and A1 | 本单 fields | Other paths retained separately |
+| --- | --- | --- |
+| vehicle · 选装清单 | 项目、设备号、选配、数量（件）、位置、限定条件、订货要求 | 基础订单 → 订货要求 |
+| pins · 端子分配 | 控制器、端子、方向、对端、设备号、极性、复用条件、功能编号、接线要求 | 规划 → 对端 and 基础订单 → 对端 |
+| switches · 操作面板 | 部件、入口类型、位置、报文角色、通道、使能、设备号、操作要求 | 改前 → 通道 |
+| logic · 低压控制 | 主体、功能编号、前态、事件、守卫、动作、时窗（毫秒）、复位、例外、控制要求 | 原修订 → 控制要求 |
+
+Use literal identifiers, including leading zeros. 项目、部件 and 功能编号
+identify the function. 设备号 and 主体 identify a device. Use Boolean cells
+for 选配 and 使能, nonnegative integers for counts and milliseconds,
+输入、输出 or 双向 for direction and 标识、事件 or 反馈 for a message role.
+Only the current 要求 columns accept controlled clauses. Selection of an
+option alone cannot activate a function. The reader retains negation,
+multiline wiring and repeated actions. It does not infer behavior from
+arbitrary prose. Unrecognized conditions, ambiguous wording, formulas
+(including array followers), obscured text and pictures require review.
+A picture retains its anchor and digest without pixel decoding. For a
+two-cell anchor every cell in its inclusive range requires review. A drawing
+can overlap current content even when it starts in a planned column. Text
+referring to a missing figure also requires review. Unknown, blank, slash
+and explicit 不适用 retain their spelling. False and zero retain their types.
+
+`intake.extract_native` returns the order metadata, independent ledger and
+four reusable layout descriptions. Passing `profiles` checks the calibrated
+sheet, exact scoped positions, units, merge policy and ignored regions, then
+rechecks the values and extent. A changed order may reuse the structure.
+A changed mapping needs new calibration. All four order identities, revisions
+and dates must agree. A structural failure returns a bounded role and
+location code where available. Uncertain current content remains in the
+ledger with its cell and blocks confirmation. An unreadable value in a
+verified historical or planned column stays unresolved in the audit and
+provides no current evidence or blocker. Drawing overlays still require
+review. Keep independent H out of this path.
+
 ## Experience authoring
 
 Use the 经验 sheet in the generated `experience.xlsx` for the 14 literal
@@ -578,7 +630,9 @@ On a disposable Windows test account run
 `powershell -NoProfile -File desktop/tests/workstation.ps1` from the checkout
 root after the [host build](#windows-host). This uses Windows UI Automation
 against WebView2, the real pickers and the isolated worker. It cancels a
-replacement picker, tests an incompatible workbook, checks the output
+replacement picker, waits for **已取消选择。** and verifies that the previous
+filename is still displayed before opening the next picker. It also tests
+an incompatible workbook, checks the output
 directory is empty and retries with the matching blank template. It
 reopens the result, checks the saved D1 and reconciles both files to the
 local Rn. A second project checks that a conflicting order cannot be
