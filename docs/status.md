@@ -2,25 +2,23 @@
 
 ## Selection core next action
 
-**Ready · D15.2**  [Compile nine-system Word chapters](design/selection-implementation-plan.md#d15-native-inputs).
+**Ready · D15.3**  [Connect selection, binding, replay and audit](design/selection-implementation-plan.md#d15-native-inputs).
 Check the branch and open PRs, then run
-`uv run --frozen pytest -q tests/integration/test_docx_parser.py tests/desktop/test_intake.py`.
-Reopen the old library and the new chapter inventory. Keep H independent.
+`uv run --frozen pytest -q tests/desktop/test_chapters.py tests/desktop/test_native_orders.py`.
+Keep H independent. Test stale bytes and canceled grants before approving
+any new input. Preserve the standard path and old audit replay.
 
-**D15.1 · `codex/d15-native-calibration`**, base `ec3b47f`, Linux, Python
-3.12, disabled models. [Calibrated schedules](guides/desktop.md#calibrated-schedules)
-are available to the reader. Workstation integration follows in D15.3.
-`uv run --frozen pytest -q tests/desktop/test_native_orders.py` (46 cases) checks
-the old reader's rejection of all four native layouts, reuse and drift,
-and 82 hand-labelled current cells including six missing values. Twelve
-historical or planned cells supplied no current proof. In a synthetic
-nine-group pipeline check, historical formulas retained all nine picks.
-An unresolved current action blocked all nine, including eight unaffected
-groups. Measure independent retention in D18. The four standard
-Prism ledger, link, knowledge, decision and validation digests match the base.
-[D14 reports](operations/desktop-quality.md#native-comparison-reports)
-retain 18 correct and 18 blank exclusions across the four exposed orders.
-These are development controls. There is no old native score or AI gain.
+**D15.2 · `codex/d15-word-chapters`**, after
+[D15.1](https://github.com/BenSun08/ai-func-config/pull/31), Linux, Python
+3.12, disabled models. [Word chapters](guides/desktop.md#word-chapter-libraries)
+retain all 18 annotated versions in nine systems and 115 native blocks.
+Both library formats reopened from pinned bytes. Two synthetic Quartz
+orders selected the expected 18 of 18 positive groups in the shared pipeline.
+The old path rejected the Word file. These are exposed development
+checks with no prior native score or AI gain. On the standard Prism controls
+all four sets of digests still match `ec3b47f`. The known M1 difference
+remains unchanged. An unresolved current action can still block eight
+unaffected groups in Quartz. Measure independent retention in D18.
 
 ## Desktop next action
 

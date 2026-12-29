@@ -309,6 +309,47 @@ ledger with its cell and blocks confirmation. An unreadable value in a
 verified historical or planned column stays unresolved in the audit and
 provides no current evidence or blocker. Keep independent H out of this path.
 
+### Word chapter libraries
+
+Use [chapters-v1](../../src/busconfig/desktop/chapters.py) for the
+[synthetic Word format](../../synthetic/renderers/quartz_word.py).
+Run `uv run --frozen pytest -q tests/desktop/test_chapters.py` to check
+the published inventory, invalid inputs and reopening both library formats.
+
+1. Start a DOCX with one ordinary paragraph such as `功能库 Q.1`. Use an
+   uppercase scope and a revision separated by one dot. Each token can
+   contain letters, digits, underscores and hyphens, up to 32 characters.
+   Begin each with a letter or digit. Include each of the nine system
+   names once as a Heading 1. Chapter order is display order.
+2. Use numbered Word headings for optional categories, functions and
+   versions. Separate the dotted numeric prefix from the name with spaces
+   or a tab. In `08.2 4路展示` the original number is `08.2`, including
+   the leading zero. A category contains only child sections. A function
+   starts with `版本数 2` for two versions and may add paragraphs such as
+   `共用说明 展示模式下使用`. Its child headings, such as `08.2.01 1号图案`,
+   each extend that function number by one segment. Heading levels can
+   skip a level. The numeric and Word parents must agree.
+3. Supply each version's own behavior in ordinary paragraphs or table cells.
+   Nested tables retain their order and coordinates. Add the separate
+   paragraph `适用条件`, then one literal comparison per paragraph using
+   the same types as library-v1. A line ending at the equals sign can use
+   the immediately following paragraph for the value. A missing or
+   `UNKNOWN` field remains unproved. Keep the effective description and
+   conditions within 2,048 characters each.
+4. The Word final view retains insertions and excludes deleted runs from
+   evidence. The audit inventory keeps both. Ambiguous revisions, lost
+   boundaries, misplaced comparisons, missing figures, hidden text,
+   incomplete groups and duplicate ownership stop publication. In a
+   diagnostic, `B6` means native source block 6, counting from one, including
+   headings, table boundaries and tracked fragments. Two positions
+   identify both sides of a conflict.
+5. The scope, fixed system key and local number determine the function
+   and configuration identities. For example, `F-Q-S1-08_2` owns
+   `C-Q-S1-08_2_01.1` in Q.1. A change to a published inventory, name,
+   description or condition requires a new business version. Publishing
+   reads the pinned original and invalidates dependent current bindings.
+   Earlier releases retain their original parser, evidence and identities.
+
 ## Experience authoring
 
 Use the 经验 sheet in the generated `experience.xlsx` for the 14 literal
