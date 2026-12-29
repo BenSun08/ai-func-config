@@ -22,7 +22,19 @@ from busconfig.desktop.workbooks import LIBRARY, read_rows, source
 
 NAME = "独立对照"
 LABELS = (*LIBRARY[:6], "人工标记", "备注")
-COLUMNS = ("系统", "功能编号", "功能名称", "人工版本", "实际版本", "结果", "原因", "表内位置")
+SCORING = "strict-comparison-v2"
+COLUMNS = (
+    "系统",
+    "功能编号",
+    "功能名称",
+    "人工版本",
+    "实际版本",
+    "严格结果",
+    "原因",
+    "表内位置",
+    "原诊断版本 (v1)",
+    "原诊断结果 (v1)",
+)
 STATUS = {
     "match": "版本一致",
     "extra": "多选",
@@ -67,7 +79,7 @@ def human_rows(path, context):
     return pin, rows
 
 
-def group_labels(native, rows):
+def group_labels(native, rows, *, legacy=False):
     """Validate complete source rows and ownership before interpreting any mark."""
     members = defaultdict(dict)
     owners = {}
@@ -101,7 +113,7 @@ def group_labels(native, rows):
             reason = "标记无效"
         elif len(selected) > 1:
             reason = "同一功能多选"
-        elif not selected and any(mark != NO for _, _, mark in group):
+        elif (not legacy or not selected) and any(mark is None for _, _, mark in group):
             reason = "未完整标注"
         else:
             reason = None
@@ -132,8 +144,13 @@ def outcome(actual, label, reason):
     return "match" if label == actual else "wrong"
 
 
-def report(context, labels, frozen, receipt, pin):
+def report(context, rows, frozen, receipt, pin):
     owners = {r["function"]: r for r in context.details["rows"]}
+    labels = list(group_labels(context.details["rows"], rows))
+    original = {
+        function: (label, reason)
+        for function, label, reason, _ in group_labels(context.details["rows"], rows, legacy=True)
+    }
     book = sheets.book()
     totals = {}
     for stage, (revision, values) in frozen.items():
@@ -142,18 +159,30 @@ def report(context, labels, frozen, receipt, pin):
         for function, label, reason, locator in labels:
             actual = values.get(function)
             kind = outcome(actual, label, reason)
+            raw, diagnosis = original[function]
             counts[kind] += 1
             row = owners[function]
             results.append(
-                (row["system"], function, row["name"], label, actual, STATUS[kind], reason, locator)
+                (
+                    row["system"],
+                    function,
+                    row["name"],
+                    label,
+                    actual,
+                    STATUS[kind],
+                    reason,
+                    locator,
+                    raw,
+                    STATUS[outcome(actual, raw, diagnosis)],
+                )
             )
         sheets.table(
             book,
             stage,
             COLUMNS,
             results,
-            first=(stage, revision, context.manifest["order"], receipt, pin),
-            widths=(18, 20, 24, 28, 28, 24, 28, 32),
+            first=(stage, revision, context.manifest["order"], receipt, pin, SCORING),
+            widths=(18, 20, 24, 28, 28, 24, 28, 32, 28, 28),
         )
         totals[stage] = {kind: counts[kind] for kind in STATUS}
     return sheets.encoded(book), totals
@@ -197,6 +226,5 @@ def execute(store, files, command, check):
     }
     check()
     pin, rows = human_rows(files.resolve(command.reference, "reference"), context)
-    labels = list(group_labels(context.details["rows"], rows))
-    data, totals = report(context, labels, frozen, receipt, pin)
-    return output(folder, "独立差异.xlsx", data, check) | {"counts": totals}
+    data, totals = report(context, rows, frozen, receipt, pin)
+    return output(folder, "独立差异.xlsx", data, check) | {"counts": totals, "scoring": SCORING}

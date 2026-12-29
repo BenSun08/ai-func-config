@@ -2,19 +2,18 @@
 
 ## Selection core next action
 
-**Ready · D14.1**  [Establish the comparison baseline](design/selection-implementation-plan.md#d14-reference-alignment).
-Start with the two existing comparison suites, then add one synthetic case
-showing the difference between a partial label and an explicit negative.
-The linked command passed 42 existing tests on Linux at `8b23905` with
-models disabled.
-That is baseline evidence only. Check the branch and any open PR before
-starting another change.
+**Ready · D14.2**  [Reconcile native reference inventories](design/selection-implementation-plan.md#d14-reference-alignment)
+against the union of both sides. Preserve every location and exclusion.
 
-**Last verified boundary**  The desktop already invokes the shared pipeline.
-[PR 25](https://github.com/BenSun08/ai-func-config/pull/25) defined D14–D20.
-[PR 26](https://github.com/BenSun08/ai-func-config/pull/26) hardened recovery
-and client evidence. The new native selection work remains planned. No new
-precision, recall or target-client result follows from these changes.
+**D14.1 · `codex/d14-reference-alignment`**, base `3685981`, Linux, Python 3.12,
+models disabled. `uv run --frozen pytest -q tests/desktop/test_comparison.py tests/acceptance/test_desktop_quality.py`
+passed 42 before and 43 after. A selected version with one blank was accepted
+by the old diagnostic and excluded by the frozen scorer. The new strict view
+excludes it while retaining the original diagnosis in separate columns.
+The matched synthetic control has 6 TP, 2 FP, 1 FN and one excluded group.
+Quick passed 221, core 1,581 and `uv run --frozen pytest -q desktop/tests/test_ui.py`
+passed 9 with Chromium. Production selections are unchanged.
+No blind, model-gain or client evidence follows.
 
 ## Desktop next action
 

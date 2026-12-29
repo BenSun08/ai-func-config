@@ -5,6 +5,8 @@ from dataclasses import replace
 
 import pytest
 
+from busconfig.desktop.comparison import group_labels, outcome
+from busconfig.desktop.delivery import cells
 from desktop.tests.acceptance import assemble, distribution
 from desktop.tests.test_acceptance import records as records
 from evals.desktop import acquire, study
@@ -30,7 +32,7 @@ from evals.desktop.protocol import (
     read,
     strict_json,
 )
-from evals.desktop.score import Counts, capacity, inventory_report, judge
+from evals.desktop.score import Counts, capacity, classify, inventory_report, judge
 
 PIN = identity("fictional test receipt")
 DEFAULT = {"mode": "disabled"}
@@ -226,6 +228,41 @@ def test_hand_counted_references_preserve_raw_rows_until_quarantine():
     assert "eligibility_mismatch" in total["reasons"]
     assert result["modes"]["intranet"]["overall"]["missing"] == 1
     assert result["modes"]["intranet"]["overall"]["failure_rate"] is None
+
+
+def test_same_partial_positive_explicit_negative_and_wrong_version_in_both_views():
+    plan, labels = fiction(modes=("disabled",))
+    refs = list(labels.records)
+    native, rows = [], []
+    marks = (("yes", None), ("no", "no"), ("no", "yes"))
+    for i, pair in enumerate(marks):
+        ref = refs[i]
+        refs[i] = update(
+            ref, rows=tuple(update(r, mark=m) for r, m in zip(ref.rows, pair, strict=True))
+        )
+        for r in refs[i].rows:
+            member = dict(
+                system=ref.system,
+                function=ref.function,
+                name="样例",
+                choice=r.choice,
+                description="试验",
+                condition="设置 test = 0",
+            )
+            native.append(member)
+            rows.append((*cells(member), {"yes": "是", "no": "否", None: None}[r.mark], None))
+
+    case = plan.cases[0]
+    actual = []
+    for i, (_, label, reason, _) in enumerate(group_labels(native, rows)):
+        expected, excluded = classify(case, case.groups[i], [refs[i]])
+        assert (label, bool(reason)) == (expected, bool(excluded))
+        actual.append(outcome(case.groups[i].choices[0], label, reason))
+    assert actual == ["quarantined", "extra", "wrong"]
+    labels = Labels(records=tuple(refs))
+    plan = update(plan, label_commitment=identity(labels))
+    result = judge(plan, simulated(plan), labels)["modes"]["disabled"]["overall"]
+    assert (result["tp"], result["fp"], result["fn"], result["excluded"]) == (6, 2, 1, {"blank": 1})
 
 
 def test_pooled_counts_do_not_hide_a_failed_system():
