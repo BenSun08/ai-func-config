@@ -21,9 +21,12 @@ LEGACY = {
 }
 TOP_LEVEL = LEGACY | {"README.md", "status.md", "evaluation-protocol.md"}
 TOPICS = {"design", "examples", "guides", "history", "operations", "reference"}
-SMOKE = (
+QUICK_UNITS = (
+    "tests/unit/test_check_repo.py",
     "tests/unit/test_identity_contracts.py",
     "tests/unit/test_rules.py",
+)
+PARSERS = (
     "tests/integration/test_docx_parser.py",
     "tests/integration/test_xlsx_parser.py",
 )
@@ -97,7 +100,7 @@ def private_path(path: str) -> bool:
     name = PurePosixPath(path.casefold().replace("\\", "/"))
     return (
         name.parts[:2] == ("tests", "training_set")
-        or name.parts[0] in {"private", "runtime", "traces"}
+        or name.parts[0] in {".uv-cache", "private", "runtime", "traces"}
         or name.name == ".env"
         or (name.name.startswith(".env.") and name.name != ".env.example")
     )
@@ -124,6 +127,17 @@ def review(root: Path, base: str | None):
     print(f"Checked {len(changed)} changed paths for private locations and whitespace.")
 
 
+def prepare_cache():
+    """Keep explicit uv settings. A read-only home is common in cloud workspaces."""
+    if "UV_CACHE_DIR" in os.environ:
+        return
+    directory = Path(subprocess.check_output(["uv", "cache", "dir"], cwd=ROOT, text=True).strip())
+    parent = next(path for path in (directory, *directory.parents) if path.exists())
+    if not os.access(parent, os.W_OK):
+        os.environ["UV_CACHE_DIR"] = str(ROOT / ".uv-cache")
+        print("Using .uv-cache/ because the default uv cache is read-only.", flush=True)
+
+
 def run(*args: str):
     print("+", *args, flush=True)
     subprocess.run(
@@ -133,7 +147,7 @@ def run(*args: str):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("check", choices=["docs", "quick", "core", "review"])
+    parser.add_argument("check", choices=["setup", "docs", "quick", "core", "review"])
     parser.add_argument(
         "--base", help="compare this commit to HEAD instead of inspecting the index"
     )
@@ -143,22 +157,24 @@ def main():
     if args.check == "review":
         review(ROOT, args.base)
         return
+    if args.check == "setup":
+        prepare_cache()
+        run("uv", "sync", "--locked")
+        run("uv", "run", "--frozen", "busconfig", "doctor")
+        return
     errors = list(doc_errors(ROOT))
     if errors:
         raise SystemExit("\n".join(errors))
     print("Documentation map and local links passed.")
     if args.check == "docs":
         return
+    prepare_cache()
     run("uv", "lock", "--check")
     uv = ("uv", "run", "--frozen")
     run(*uv, "ruff", "check", ".")
     run(*uv, "ruff", "format", "--check", "src", "synthetic", "evals", "tests", "scripts")
-    tests = (
-        ("tests/unit", *SMOKE[2:])
-        if args.check == "core"
-        else ("tests/unit/test_check_repo.py", *SMOKE)
-    )
-    run(*uv, "pytest", "-q", *tests)
+    units = ("tests/unit",) if args.check == "core" else QUICK_UNITS
+    run(*uv, "pytest", "-q", *units, *PARSERS)
 
 
 if __name__ == "__main__":

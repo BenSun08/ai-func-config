@@ -89,3 +89,18 @@ def test_review_fails_on_whitespace(tmp_path):
     git(tmp_path, "add", "example")
     with pytest.raises(subprocess.CalledProcessError):
         check_repo.review(tmp_path, None)
+
+
+@pytest.mark.parametrize("writable", [True, False])
+def test_cache_fallback_respects_explicit_settings(tmp_path, monkeypatch, writable):
+    monkeypatch.setattr(check_repo.os, "environ", {})
+    monkeypatch.setattr(check_repo, "ROOT", tmp_path)
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: str(tmp_path / "missing"))
+    monkeypatch.setattr(check_repo.os, "access", lambda path, mode: writable)
+    check_repo.prepare_cache()
+    assert check_repo.os.getenv("UV_CACHE_DIR") == (
+        None if writable else str(tmp_path / ".uv-cache")
+    )
+    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "custom"))
+    check_repo.prepare_cache()
+    assert check_repo.os.getenv("UV_CACHE_DIR") == str(tmp_path / "custom")

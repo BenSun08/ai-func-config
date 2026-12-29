@@ -11,11 +11,12 @@ for example `git switch -c feature/topic origin/main` on a clean checkout.
 Preserve unrelated edits. A read-only review stops at findings.
 
 Use Python 3.12 and uv from the project root. Substitute `python3` or
-`py -3.12` for `python` where needed. If the default uv cache is read-only,
-set `UV_CACHE_DIR` to a writable user-owned directory outside the checkout.
-For application development run `uv sync --locked` and
-`uv run --frozen busconfig doctor`. Dependency updates need an intentional
-lockfile change. Keep credentials in ignored files. Never print environment
+`py -3.12` for `python` where needed. Run `python scripts/check_repo.py setup`
+to sync the locked environment and run the local doctor. The setup, quick
+and core commands use the ignored `.uv-cache/` when the default uv cache is
+read-only. An explicit `UV_CACHE_DIR` takes precedence. For direct uv calls
+in such a shell set it to a writable directory, e.g. `export UV_CACHE_DIR="$PWD/.uv-cache"`.
+Dependency updates need an intentional lockfile change. Keep credentials in ignored files. Never print environment
 files, resolved Compose configuration or connection strings.
 
 ## Select verification by impact

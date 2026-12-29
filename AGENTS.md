@@ -12,7 +12,7 @@ Use workflow skills or delegate only on explicit request.
 - Define the observable result and regression risk. Separate the running
   Python service from the [desktop target](docs/design/desktop.md).
 - From the root use `python scripts/check_repo.py docs` for docs only.
-  For code, sync with `uv sync --locked` and run `python scripts/check_repo.py quick`.
+  For code, sync with `python scripts/check_repo.py setup` and run `python scripts/check_repo.py quick`.
   Use Python 3.12. The [workflow](docs/guides/contributing.md) covers setup,
   deeper tests, review, CI and handoff.
 

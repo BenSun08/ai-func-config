@@ -24,9 +24,10 @@ No target Windows test or new AI quality measurement has been performed.
 
 Local Linux, Python 3.12, disabled model. The counts overlap.
 
-- `python scripts/check_repo.py quick` passed 219 tests.
+- `python scripts/check_repo.py setup` succeeded with a read-only home cache.
+  `python scripts/check_repo.py quick` passed 221 tests including the cache fallback.
 - `python scripts/check_repo.py core` passed the documentation, lock and
-  Ruff checks plus 1,579 tests. `python scripts/check_repo.py review` passed.
+  Ruff checks plus 1,579 tests before the two cache checks were added. `python scripts/check_repo.py review` passed.
 - With a disposable local PostgreSQL database, `uv run --frozen pytest -q`
   passed 140 tests in `tests/integration/test_{revision_repository,docx_parser,xlsx_parser}.py`.
   The separate run of `tests/acceptance/test_{operations_evidence,release_report}.py`,
