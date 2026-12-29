@@ -235,7 +235,16 @@ try {
     Set-Control "correction-reason" "Change display for exhibit"
     Invoke-Control "preview"
     Invoke-Control "apply-review"
-    Wait-Until { !(Find-Element "apply-review") } "commit of new revision" | Out-Null
+    # Closing the modal precedes the asynchronous revision read. Wait for the
+    # replacement form so we never click the previous revision's confirmation.
+    Wait-Until {
+        if (Find-Element "apply-review") { return }
+        $reason = Find-Element "correction-reason" -Enabled
+        if ($reason) {
+            $pattern = $reason.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+            $pattern.Current.Value -ceq ""
+        }
+    } "committed working revision" | Out-Null
     Invoke-Control "confirm"
     Invoke-Control "confirm-save"
     Invoke-Control "next"
