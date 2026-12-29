@@ -6,6 +6,7 @@ from itertools import groupby
 
 from busconfig.desktop import SYSTEMS
 from busconfig.desktop.boundary import Fault
+from busconfig.desktop.sheets import fits_cell
 from busconfig.desktop.workbooks import TOKEN, source
 from busconfig.domain.contracts import CandidateSource, SourceBlock
 from busconfig.domain.invariants import source_block_id
@@ -274,6 +275,11 @@ def read(path, key):
         or not (match := _RELEASE.fullmatch(blocks[0].raw_text))
     ):
         raise _error("RELEASE", 0)
+    # Withdrawn runs are absent from effective content but still need to
+    # round-trip in the audit workbook. Reject unrepresentable cells now.
+    for block in blocks:
+        if not fits_cell(block.raw_text) or not fits_cell(" / ".join(block.locator.heading_path)):
+            raise _error("TEXT_LIMIT", block.locator.block_index)
     scope, revision = match.groups()
     version = scope + "." + revision
     document = document.model_copy(

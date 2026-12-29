@@ -335,7 +335,9 @@ the published inventory, invalid inputs and reopening both library formats.
    the same types as library-v1. A line ending at the equals sign can use
    the immediately following paragraph for the value. A missing or
    `UNKNOWN` field remains unproved. Keep the effective description and
-   conditions within 2,048 characters each.
+   conditions within 2,048 characters each. Each source block, including a
+   deleted run, and its full heading path must fit an audit cell of 32,767
+   UTF-16 code units. An oversized block stops import at its location.
 4. The Word final view retains insertions and excludes deleted runs from
    evidence. The audit inventory keeps both. Ambiguous revisions, lost
    boundaries, misplaced comparisons, missing figures, hidden text,

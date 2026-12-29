@@ -12,6 +12,11 @@ from busconfig.desktop.boundary import Fault
 from busconfig.desktop.storage import MAX_SOURCE
 
 
+def fits_cell(text: str) -> bool:
+    """Excel permits 32,767 UTF-16 code units in a literal cell."""
+    return len(text.encode("utf-16-le")) <= 65534
+
+
 def book():
     workbook = Workbook()
     workbook.remove(workbook.active)
@@ -29,7 +34,7 @@ def table(workbook, title, columns, rows, *, first=(), widths=None):
                 continue
             if not isinstance(value, str):
                 raise Fault("INVALID_OUTPUT_VALUE")
-            if len(value.encode("utf-16-le")) > 65534:
+            if not fits_cell(value):
                 raise Fault("CELL_LIMIT")
             cell = sheet.cell(n, c)
             cell.value = value

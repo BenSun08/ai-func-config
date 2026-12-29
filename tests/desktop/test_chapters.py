@@ -390,3 +390,22 @@ def test_inline_history_does_not_split_adjacent_condition_paragraphs(tmp_path, s
         b["effective_status"] == "DELETED" and b["raw_text"].strip() == "old"
         for b in details["blocks"]
     )
+
+
+@pytest.mark.parametrize("fragment", ["旧" * 32768, "🚍" * 16384])
+def test_withdrawn_word_evidence_must_fit_one_literal_audit_cell(tmp_path, fragment):
+    document = chapters()
+    revision(document.paragraphs[6], "del", fragment)
+    with pytest.raises(Fault, match=r"WORD_TEXT_LIMIT_B[0-9]+"):
+        read_library(save(document, tmp_path))
+
+
+def test_audit_cell_boundary_keeps_unabridged_withdrawn_text(tmp_path):
+    document = chapters()
+    fragment = "🚍" * 16383 + "旧"
+    revision(document.paragraphs[6], "del", fragment)
+    details = read_library(save(document, tmp_path))
+    assert any(
+        block["effective_status"] == "DELETED" and block["raw_text"] == fragment
+        for block in details["blocks"]
+    )
