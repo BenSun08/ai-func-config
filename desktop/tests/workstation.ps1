@@ -82,7 +82,15 @@ function Set-Control([string]$Name, [string]$Value) {
     $field = Get-Ready $Name
     $edit = $field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
     $edit.SetValue($Value)
-    if ($edit.Current.Value -ne $Value) { throw "Input did not change at $Name" }
+    # WebView2 applies SetValue asynchronously in the renderer. Reacquire
+    # the current accessibility node to observe the committed DOM value.
+    Wait-Until {
+        $current = Find-Element $Name -Enabled
+        if ($current) {
+            $pattern = $current.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+            $pattern.Current.Value -ceq $Value
+        }
+    } "input readback at $Name" | Out-Null
 }
 
 function Get-Chooser {
@@ -117,7 +125,7 @@ function Select-Path([string]$Name, [string]$Path) {
     } "filename and acceptance controls for $Name"
     $value = $pair.Control.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
     $value.SetValue($full)
-    if ($value.Current.Value -ne $full) { throw "Name field rejected the synthetic path at $Name" }
+    Wait-Until { $value.Current.Value -eq $full } "native path readback at $Name" | Out-Null
     Invoke-Element $pair.Submit
     Wait-Until { !(Get-Chooser) } "chooser close for $Name" | Out-Null
 }
@@ -190,8 +198,14 @@ try {
         if (!(Find-Element "create")) { Invoke-Control "nav-projects" }
         Invoke-Control "open-$slot"
     }
-    $restored = (Get-Ready "delivery-title").GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
-    if ($restored.Current.Value -ne $title) { throw "Missing exported D1 after reopening" }
+    Get-Ready "delivery-title" | Out-Null
+    Wait-Until {
+        $restored = Find-Element "delivery-title" -Enabled
+        if ($restored) {
+            $pattern = $restored.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+            $pattern.Current.Value -ceq $title
+        }
+    } "exported D1 after reopening" | Out-Null
     Close-App
     Write-Host "Native workstation rehearsal passed"
 } finally {
