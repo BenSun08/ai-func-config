@@ -25,6 +25,13 @@
   } = UI;
   const keys = Object.keys(names);
   const connected = () => s.ready && !s.busy;
+  // The icon alone cannot distinguish disabled, intranet and external settings.
+  const compact = matchMedia("(max-width: 900px), (max-height: 740px)");
+  function placeMode() {
+    $(compact.matches ? "status" : "retry").before($("mode"));
+  }
+  compact.addEventListener("change", placeMode);
+  placeMode();
   function nav() {
     const p = s.project;
     const group = $("nav");
@@ -59,10 +66,13 @@
       );
     }
     const setting = p?.connection?.mode || "disabled";
-    $("mode").replaceChildren(
-      icon("link"),
-      h("span", "", { disabled: "模型已禁用", intranet: "内网模型", external: "外部模型" }[setting])
-    );
+    const mode = $("mode");
+    if (mode.dataset.mode !== setting) {
+      const label = { disabled: "模型已禁用", intranet: "内网模型", external: "外部模型" }[setting];
+      mode.dataset.mode = setting;
+      mode.setAttribute("aria-label", label);
+      mode.replaceChildren(icon("link"), h("span", "", label));
+    }
   }
   UI.nav = nav;
 
@@ -86,7 +96,10 @@
       s.systems = await rows("systems");
       s.ready = true;
       s.screen = "projects";
-      UI.connectionStatus("本地就绪 · v" + health.version + " · " + s.systems.length + " 个系统", "online");
+      UI.connectionStatus(
+        "本地就绪 · v" + health.version + " · " + s.systems.length + " 个系统",
+        "online"
+      );
       let message = "";
       const installing = ["project.create", "project.restore", "project.upgrade"].includes(pending?.op);
       const [recovered] = installing ? await rows("projects", { target: pending.key }) : [];

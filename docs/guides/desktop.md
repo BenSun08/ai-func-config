@@ -126,6 +126,14 @@ command deadline including writes. A transport failure invalidates the
 session. Reconnect uses a fresh handshake and health query. Check durable
 command status after an ambiguous result. Never replay a mutation blindly.
 
+At startup the centered host requests 1280 × 840 logical pixels, asks
+Tauri to fit the monitor work area with a 24-pixel logical margin and
+allows resizing down to 640 × 420. Check actual window placement, scale
+and taskbar clearance on each client. A compact view moves the connection
+setting from the sidebar into the header. The project name stays visible.
+This setting applies to the next run. Read the R0 trace for the effective
+mode of an earlier selection.
+
 On **each** client OS, disconnect and run the [host check](../../desktop/tests/host.ps1).
 Record the printed OS, WebView2 and executable versions and SHA-256. The
 test starts in a Unicode path, waits for a nine-system page in WebView2,
@@ -537,16 +545,24 @@ and optionally `BUSCONFIG_UI_SCREENS` to a fresh temporary folder for
 synthetic screenshots. It covers keyboard completion, compact viewports,
 long Chinese evidence, inert markup, interruption after a commit, recovery
 after pair publication, comparison isolation and independent file readback.
+The compact test repeats the full keyboard workflow at 640 × 420 CSS pixels
+with a device scale factor of 1.5. It checks project and connection labels
+through resize and verifies the single published pair. Its screenshots
+have a `compact-` prefix.
 
 On a disposable Windows test account run
 `powershell -NoProfile -File desktop/tests/workstation.ps1` from the checkout
 root after the [host build](#windows-host). This uses Windows UI Automation
-against WebView2, the real pickers and the isolated worker. It reopens the
-result, checks the saved D1 and reconciles both files to the local Rn. The
-optional `-Binary`, `-Python` and `-Sample` paths select an installed build,
-its interpreter and the already-rendered Prism directory. The script keeps
-the disposable project and workbooks. Record native and portable results
-separately. Chromium viewport tests do not verify Windows display scaling.
+against WebView2, the real pickers and the isolated worker. It cancels a
+replacement picker, tests an incompatible workbook, checks the output
+directory is empty and retries with the matching blank template. It
+reopens the result, checks the saved D1 and reconciles both files to the
+local Rn. A second project checks that a conflicting order cannot be
+confirmed or exported. The optional `-Binary`, `-Python` and `-Sample` paths
+select an installed build, its interpreter and the rendered Prism directory.
+The script keeps both disposable projects and the workbooks. Record native
+and portable results separately. Chromium viewport tests do not verify
+Windows display scaling.
 
 For an isolated release-mode rehearsal follow [Windows delivery](../operations/desktop.md).
 Run `uv run --frozen pytest -q desktop/tests/test_installer.py tests/desktop/test_recovery.py`

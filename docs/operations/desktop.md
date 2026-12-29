@@ -94,10 +94,14 @@ powershell -NoProfile -File .\drill\rehearsal.ps1 -Candidate .\candidate -Eviden
    forced child death, reconnect and both clean and forced shutdown. Check
    [native order](../../desktop/tests/workstation.ps1) publication, four
    inputs, selection, clarification, confirmation, D1, both workbook hashes
-   and restart. Also complete the [keyboard walkthrough](../guides/desktop.md#workstation-walkthrough)
+   and restart. That script also cancels an input replacement, recovers from
+   an incompatible template and checks the conflict in another project.
+   Also complete the [keyboard walkthrough](../guides/desktop.md#workstation-walkthrough)
    manually at 100% and 150% scaling, including the conflict, long Chinese
    evidence, cancelled picker, lost reply and failed export paths. Record
-   clipped controls, focus loss or inaccessible evidence as failures.
+   clipped controls, loss of the project or connection label, focus loss or
+   inaccessible evidence as failures. Check the initial window fits the
+   usable screen above the taskbar at both scales.
 4. [Worker rehearsal](../../desktop/tests/rehearse.py) starts actual child
    processes against the installed modules. A test-only parent exits children
    at write boundaries for import, planning, confirmation, mock dispatch,

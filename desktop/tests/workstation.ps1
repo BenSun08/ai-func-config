@@ -137,6 +137,14 @@ public static class BusConfigChooser {
         var combo = FindWindowEx(control, IntPtr.Zero, "ComboBox", null);
         return FindWindowEx(combo == IntPtr.Zero ? control : combo, IntPtr.Zero, "Edit", null);
     }
+    public static void Cancel(int pid, IntPtr dialog) {
+        int actual;
+        GetWindowThreadProcessId(dialog, out actual);
+        if (actual != pid || Kind(dialog) != "#32770")
+            throw new Exception("Unexpected dialog owner");
+        if (!PostMessage(dialog, 0x10, IntPtr.Zero, IntPtr.Zero))
+            throw new Exception("Cannot close owned chooser");
+    }
     public static void Choose(int pid, IntPtr dialog, IntPtr field, IntPtr ok, string path) {
         foreach (var w in new [] {dialog, field, ok}) {
             int actual;
@@ -200,14 +208,28 @@ function Start-Workstation {
     Start-Process -FilePath $Binary -WorkingDirectory $work -PassThru
 }
 
-$app = Start-Workstation
-try {
+function Wait-Name([string]$Value) {
+    Wait-Until {
+        $root = $uia::FromHandle($app.MainWindowHandle)
+        $match = [Windows.Automation.PropertyCondition]::new($uia::NameProperty, $Value)
+        $root.FindFirst($scope, $match)
+    } "displayed value" | Out-Null
+}
+
+function Start-Order([string]$Case, [string]$Project) {
     Get-Ready "nav-projects" | Out-Null
     if (!(Find-Element "create")) { Invoke-Control "nav-projects" }
-    Set-Control "project-name" ("Prism " + [char]0x5c55 + [char]0x8f66)
+    Set-Control "project-name" $Project
     Set-Control "actor" "Test engineer"
     Invoke-Control "create"
     Select-Path "library-import" (Join-Path $Sample "library.xlsx")
+    Wait-Until {
+        $mode = Find-Element "mode"
+        $mode -and $mode.Current.Name -and !$mode.Current.IsOffscreen -and
+            $mode.Current.BoundingRectangle.Width -gt 0
+    } "visible model setting" | Out-Null
+    $bounds = $uia::FromHandle($app.MainWindowHandle).Current.BoundingRectangle
+    Write-Host "Native window width and height" $bounds.Width $bounds.Height
     Invoke-Control "library-publish"
     Invoke-Control "next"
     Select-Path "experience-import" (Join-Path $Sample "experience.xlsx")
@@ -216,14 +238,16 @@ try {
     Invoke-Control "next"
     Write-Host "Library and tested experience published"
     foreach ($role in @("vehicle","pins","switches","logic")) {
-        Select-Path "pick-$role" (Join-Path $Sample "orders\complete\$role.xlsx")
-        # Wait for the picker result to have reached the re-rendered application.
-        $file = "$role.xlsx"
-        Wait-Until {
-            $root = $uia::FromHandle($app.MainWindowHandle)
-            $match = [Windows.Automation.PropertyCondition]::new($uia::NameProperty, $file)
-            $root.FindFirst($scope, $match)
-        } "selected input $role" | Out-Null
+        $inputFile = Join-Path $Sample "orders\$Case\$role.xlsx"
+        Select-Path "pick-$role" $inputFile
+        Wait-Name "$role.xlsx"
+        if ($role -eq "vehicle" -and $Case -eq "complete") {
+            Invoke-Control "pick-vehicle"
+            $chooser = Wait-Until { Get-Chooser } "owned chooser for cancellation"
+            [BusConfigChooser]::Cancel($app.Id, [IntPtr]$chooser.Current.NativeWindowHandle)
+            Wait-Until { !(Get-Chooser) } "cancelled chooser" | Out-Null
+            Wait-Name "vehicle.xlsx"
+        }
     }
     Invoke-Control "bind"
     Invoke-Control "next"
@@ -231,6 +255,11 @@ try {
     Get-Ready "compare-F-CALL" | Out-Null
     Invoke-Control "next"
     Write-Host "Whole-order R0 available"
+}
+
+$app = Start-Workstation
+try {
+    Start-Order "complete" ("Prism " + [char]0x5c55 + [char]0x8f66)
     Set-Control "correction-value" "text"
     Set-Control "correction-reason" "Change display for exhibit"
     Invoke-Control "preview"
@@ -249,12 +278,24 @@ try {
     Invoke-Control "confirm-save"
     Invoke-Control "next"
     Set-Control "delivery-title" $title
+    $defaultLayout = (Get-Ready "template").Current.Name
+    Select-Path "template" (Join-Path $Sample "experience.xlsx")
+    Wait-Name "experience.xlsx"
     Select-Path "export" $output.FullName
     Wait-Until {
         $root = $uia::FromHandle($app.MainWindowHandle)
-        $match = [Windows.Automation.PropertyCondition]::new($uia::NameProperty, $title)
-        $root.FindFirst($scope, $match)
-    } "committed export in history" | Out-Null
+        foreach ($element in $root.FindAll($scope, $trueCondition)) {
+            if ($element.Current.Name -like "*(WRONG_WORKSHEET)*") { return $true }
+        }
+    } "incompatible template warning" | Out-Null
+    if (Get-ChildItem -LiteralPath $output.FullName -Force) { throw "Failed export left files" }
+    Invoke-Control "template"
+    Wait-Name $defaultLayout
+    Select-Path "template" (Join-Path $Sample "template.xlsx")
+    Wait-Name "template.xlsx"
+    Select-Path "export" $output.FullName
+    Wait-Name $title
+    Write-Host "Cancelled repick retained the input. Invalid layout refused and export recovered"
     Close-App
     $folders = @(Get-ChildItem -LiteralPath $homeDir -Directory | Where-Object {
         $_.Name -match "^[0-9a-f]{32}$" -and $_.Name -notin $before
@@ -277,6 +318,19 @@ try {
             $pattern.Current.Value -ceq $title
         }
     } "exported D1 after reopening" | Out-Null
+    # Leave the delivered project unchanged. Bind an independent conflict in a fresh slot.
+    Start-Order "conflict" "Prism conflict"
+    Get-Ready "issue-0" | Out-Null
+    $confirm = Wait-Until { Find-Element "confirm" } "blocked confirmation"
+    if ($confirm.Current.IsEnabled) { throw "Conflict permitted confirmation" }
+    Invoke-Control "view-root"
+    Wait-Until { !(Find-Element "confirm") } "read-only R0" | Out-Null
+    Invoke-Control "nav-delivery"
+    Get-Ready "next" | Out-Null
+    if (Find-Element "export") { throw "Conflict permitted delivery" }
+    Invoke-Control "next"
+    Get-Ready "issue-0" | Out-Null
+    Write-Host "Conflict blocked confirmation and delivery"
     Close-App
     Write-Host "Native workstation rehearsal passed"
 } finally {

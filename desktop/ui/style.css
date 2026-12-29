@@ -259,6 +259,9 @@ code.hash {
 }
 #nav {
   flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #375c60 transparent;
 }
 .rail-caption {
   display: block;
@@ -281,6 +284,9 @@ button.nav-item,
 }
 button.nav-item:disabled {
   color: #8ca8aa;
+}
+button.nav-item:focus-visible {
+  outline-offset: -3px;
 }
 button.nav-item:hover:enabled,
 #retry:hover:enabled {
@@ -316,6 +322,24 @@ button.nav-item[aria-current="page"] svg {
   color: #adcccc;
   padding: 8px 14px;
   font-size: 13px;
+}
+#top #mode {
+  flex: none;
+  gap: 5px;
+  padding: 4px 8px;
+  margin-left: auto;
+  background: var(--paper);
+  color: var(--muted);
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#top #mode[data-mode="external"] {
+  background: #fff1d8;
+  color: #864800;
+}
+#top #mode + #status {
+  margin-left: 0;
 }
 #retry {
   font-size: 13px;
@@ -899,16 +923,14 @@ dialog > .actions:last-child {
     padding-left: 2px;
   }
   button.nav-item,
-  #retry,
-  #mode {
+  #retry {
     padding: 10px 0;
     justify-content: center;
     font-size: 0;
     gap: 0;
   }
   .nav-item svg,
-  #retry svg,
-  #mode svg {
+  #retry svg {
     width: 21px;
     height: 21px;
   }
@@ -932,11 +954,15 @@ dialog > .actions:last-child {
   }
 }
 @media (max-width: 650px) {
-  #top-identity {
-    display: none;
-  }
   #top {
-    gap: 4px;
+    gap: 9px;
+  }
+  #top-identity:not(:empty) {
+    padding-left: 9px;
+    gap: 7px;
+  }
+  #top #mode svg {
+    display: none;
   }
   #status {
     font-size: 11px;
@@ -970,6 +996,35 @@ dialog > .actions:last-child {
   }
   .panel {
     padding: 14px;
+  }
+}
+@media (max-height: 590px) {
+  #sidebar .brand {
+    padding-block: 6px;
+  }
+  .brand img {
+    width: 31px;
+    height: 31px;
+  }
+  .rail-caption {
+    display: none;
+  }
+  button.nav-item,
+  #retry {
+    min-height: 32px;
+    padding-block: 5px;
+    margin: 2px 0;
+  }
+  .rail-foot {
+    margin: 4px 0 8px;
+    padding-top: 4px;
+  }
+  dialog[open] {
+    padding: 12px 16px;
+    gap: 8px;
+  }
+  dialog > .line:first-child {
+    padding-bottom: 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
