@@ -294,6 +294,9 @@ freeze_first_result(plan, report, source_pins, receipts)    # 包括冲突和待
 
 ## 9. Implementation slices
 
+[按任务进入实施计划](selection-implementation-plan.md) · [当前进度](../status.md)。
+下表定义各阶段的验收边界。实施计划列出依赖、首个可执行步骤与回归测试入口。
+
 这些编号承接 [D00–D13](desktop-implementation-plan.md)，描述待实现的迁移工作。每个增量先建能够失败的合成案例，再实现、重放旧路径、记录差异。允许独立开发离线与评估能力，后面的模型实验不阻塞无模型闭环。
 
 | 工作包 | 变动边界 | 出口证据 |

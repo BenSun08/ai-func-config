@@ -1,90 +1,123 @@
 # Contributor workflow
 
+[Resume](../status.md) · [Select checks](#select-verification-by-impact) · [Investigate failures](#investigate-a-failure) · [Deliver](#review-and-hand-off) · [CI scope](#pull-request-automation)
+
 ## Prepare a change
 
-Inspect `git status -sb`, `git remote` and `git log -3 --oneline`.
-Check the issue or request and [current handoff](../status.md). Select a
-[task route](../README.md) and define one observable result, an important
-failure case and regression scope. Read the nearest contract and its callers.
-Use an existing task branch or start a scoped branch from the verified base,
-for example `git switch -c feature/topic origin/main` on a clean checkout.
-Preserve unrelated edits. A read-only review stops at findings.
+1. Read the request and inspect `git status -sb`, `git remote` and
+   `git log -3 --oneline`. Inspect the existing branch, diff and related
+   open PR. For a read-only review or preview, report findings without
+   changing files, branches or remote state.
+2. For authorized implementation verify the remote and default branch.
+   Fetch the base, for example `git fetch origin main`. Resume relevant
+   work or start a scoped branch from the fetched base on a clean checkout,
+   e.g. `git switch -c feature/topic origin/main`. Preserve unrelated edits
+   and staged files. Isolate overlapping work before proceeding.
+3. Open the [current task](../status.md) or a [specific route](../README.md).
+   Identify the contract, callers, observable success, failure case and
+   adjacent behavior at risk. For a bug, reproduce on synthetic inputs.
+   Work in the smallest change that delivers a verifiable outcome.
 
-Use Python 3.12 and uv from the project root. Substitute `python3` or
-`py -3.12` for `python` where needed. Run `python scripts/check_repo.py setup`
-to sync the locked environment and run the local doctor. The setup, quick
-and core commands use the ignored `.uv-cache/` when the default uv cache is
-read-only. An explicit `UV_CACHE_DIR` takes precedence. For direct uv calls
-in such a shell set it to a writable directory, e.g. `export UV_CACHE_DIR="$PWD/.uv-cache"`.
-Dependency updates need an intentional lockfile change. Keep credentials in ignored files. Never print environment
-files, resolved Compose configuration or connection strings.
+Use the checkout root, Python 3.12 and uv. Use `python3` or `py -3.12` if
+needed. For code, `python scripts/check_repo.py setup` syncs the locked
+environment and runs the local doctor. The helper handles a read-only
+default cache. For direct uv commands in that environment set
+`export UV_CACHE_DIR="$PWD/.uv-cache"` in Bash or
+`$env:UV_CACHE_DIR = "$PWD/.uv-cache"` in PowerShell. Set
+`BUSCONFIG_MODEL_MODE=disabled` for local checks. Use mock model transports.
 
 ## Select verification by impact
 
-| When | Command and scope |
-| --- | --- |
-| Markdown only | `python scripts/check_repo.py docs` checks indexed topics, local inline Markdown links and simple heading fragments. No services or packages needed. Inspect changed prose and commands too. |
-| Local iteration | `python scripts/check_repo.py quick` adds lock, lint, formatting, repository controls, identity, rules and native XLSX/DOCX tests. |
-| Code or tooling before PR | `python scripts/check_repo.py core` includes all unit tests and the two parser suites. Both presets disable models. Add targeted tests for the specific behavior. |
-| Service changes | Follow [database setup](../operations/database.md) for an isolated PostgreSQL test database. Run `uv run --frozen pytest tests/integration -q` with the test URL set. |
-| Browser changes | With the same test database and [Chromium setup](../operations/environment.md#configure-the-full-test-suite), run `uv run --frozen pytest tests/browser -q`. Exercise affected states and inspect results at relevant sizes. |
-| Generated evidence or evaluation | Run affected acceptance tests and `uv run --frozen python -m scripts.check_artifacts` with `BUSCONFIG_MODEL_MODE=disabled`. Compare to a matched baseline and account for exclusions and changed failures. |
-| Release | [Prepare the Linux host](../operations/environment.md#configure-the-full-test-suite), then `bash scripts/verify.sh`. This includes deployment and restore rehearsals on a dedicated target. |
+Run a focused test while iterating, then cover every affected boundary.
+The paths in the [task map](../README.md) and [native selection plan](../design/selection-implementation-plan.md)
+give starting selectors. Use fresh temporary outputs. Never print secrets,
+connection strings or resolved Compose settings.
 
-For a bug, reproduce on synthetic inputs and verify the fix with a regression
-test. For a feature, cover the intended result and failure case. If a check
-fails, isolate the failing case and compare against the unchanged base. Fix
-regressions, rerun and record any independent blockers. A local pass covers
-only the checks run. Keep release, target platform and AI claims separate.
+| Change | Evidence to collect |
+| --- | --- |
+| Markdown only | `python scripts/check_repo.py docs` needs only Python. Check the changed routing, instructions and command examples manually. The checker covers indexed pages, inline local links and simple headings, not external URLs or command behavior. |
+| Code or tooling | Run `python scripts/check_repo.py quick` during development and `python scripts/check_repo.py core` before the PR. Both check docs, lockfile, Ruff and native XLSX/DOCX parsers. Core runs all unit tests. Add the relevant suites below. |
+| Desktop worker, IPC, state, intake, selection, review or exports | `uv run --frozen pytest -q tests/desktop` exercises the portable worker and persistence. **Core excludes this suite.** No PostgreSQL needed. |
+| Shared pipeline or contracts | Test both callers. Include the desktop suite, affected service selectors and [service replay control](desktop.md#service-control). Explain differences in selections, evidence and eligibility. |
+| Independent scoring or comparison | `uv run --frozen pytest -q tests/desktop/test_comparison.py tests/acceptance/test_desktop_quality.py`. Include unknowns, wrong revisions, fallback, failed attempts and a leakage control. See [quality evidence](../operations/desktop-quality.md). |
+| Workstation UI or native bridge | `uv run --frozen pytest -q desktop/tests/test_ui.py` uses Chromium. Follow [workstation checks](desktop.md#workstation-checks) and [Windows host checks](desktop.md#windows-host) for affected native behavior. |
+| Installer, recovery or client evidence | `uv run --frozen pytest -q desktop/tests/test_installer.py desktop/tests/test_acceptance.py` and the affected [installation rehearsals](../operations/desktop.md). Verify interrupted operations and recovery. |
+| Service persistence, API or browser | Use the [disposable PostgreSQL setup](../operations/database.md) and `uv run --frozen pytest -q tests/integration`. For browser changes add [Chromium](../operations/environment.md#configure-the-full-test-suite) and `uv run --frozen pytest -q tests/browser`. |
+| Service evaluation or frozen artifacts | Run affected acceptance files and `uv run --frozen python -m scripts.check_artifacts`. Compare with the [recorded service failures](../history/verification-through-pr26.md#service-next-action). |
+| Linux release | [Prepare the dedicated Linux host](../operations/environment.md#configure-the-full-test-suite), then run `bash scripts/verify.sh` including deployment and recovery rehearsals. |
+
+Verify the observed output against the task's exit evidence. For example,
+reopen an exported workbook, compare its selected revisions with Rn and
+check that changing H cannot affect its contents. A successful process
+exit alone cannot prove those properties.
+
+## Investigate a failure
+
+- Keep the command, environment, failing test IDs and first useful error.
+  Reproduce with the same inputs, lock and settings on an isolated unchanged
+  base. An older failure report helps identify what to reproduce on the current base.
+- Fix introduced failures, retain a reproducer and repeat the focused test
+  and affected regressions. Investigate intermittent failures without
+  retrying until a pass hides the problem. Never weaken a gate, alter frozen
+  answers or drop a difficult case to make a check pass.
+- If an external dependency is missing, record the exact unchecked behavior
+  and next command. Keep that gate open and advance independent authorized
+  work. A skip, empty collection, mock or unavailable machine proves no
+  target result. Escalate only decisions or access the agent cannot resolve.
 
 ## Review and hand off
 
-1. Inspect `git diff` plus new files. Check invariants, caller compatibility,
-   error paths, evidence boundaries, migrations and rollback. Report defects
-   by severity, impact and location. Fix issues within scope. For a requested
-   read-only review, leave files and remote state untouched.
-2. Update the canonical page and [status](../status.md) with actual commands,
-   results, limitations and the next actionable step. Keep extended evidence
-   in the PR. Do not append new sessions to the archived ledger.
-3. Stage only intended paths. Run `python scripts/check_repo.py review` and
-   inspect `git diff --cached --stat` and `git diff --cached` before committing.
-   The guard checks whitespace and sensitive **paths**. Inspect contents
-   manually for sensitive text and unintended binaries. Ignore rules do not
-   protect tracked files. Never include private inputs in synthetic examples.
-4. Commit the verified change. Fetch the expected base, run
-   `git merge-base origin/main HEAD` and pass that SHA to
-   `python scripts/check_repo.py review --base SHA` for the whole branch.
-   Inspect the cumulative diff. Verify the existing remote's identity and
-   visibility, branch rules, workflows and deployment triggers.
-5. For authorized implementation push the topic branch to the established
-   remote (`git push -u origin HEAD`). Open or update one PR against the
-   confirmed base with the [template](../../.github/pull_request_template.md).
-   Use the connected GitHub tools or `gh pr create`, inspect checks and
-   feedback, fix failures and repeat verification on the latest head.
-6. Before merging verify required checks, reviews, branch policy and deploy
-   effects again. Never bypass protection or approve your own PR as an
-   independent reviewer. Merge only when authorized and satisfied. Verify the
-   target commit and any triggered checks. Record a blocker when permissions
-   or an external review are missing. Use a corrective PR for rollback.
-
-Do not post private material or secrets. Avoid automated production deployment
-unless explicitly authorized for that target. Workflow skills require an
-explicit request. The historical plan and past goal do not grant permissions.
+1. **Review the change.** Inspect the working diff and new files, including
+   tests, documentation and generated output. Check compatibility, ownership,
+   failure paths, evidence isolation, recovery and deployment effects. Report
+   defects by severity, location and impact. Fix findings in scope, retest
+   and review the revised diff. For read-only requests stop at findings.
+2. **Leave a restart point.** Update the canonical page when behavior changes.
+   Replace the relevant [handoff entry](../status.md#updating-this-handoff)
+   when task state, evidence or blockers change. Use the branch or task ID
+   before the PR exists. Keep long evidence in the PR. Avoid status-only
+   commits to record the SHA of the same change.
+3. **Stage and commit.** Stage explicit files or hunks. Inspect
+   `git diff --cached --stat` and `git diff --cached`. Run
+   `python scripts/check_repo.py review` on the nonempty index. It checks
+   sensitive paths and whitespace. Inspect contents for private text,
+   credentials and unexpected binaries yourself. Commit only verified work.
+4. **Review the whole branch.** Refresh the verified base. For `origin/main`,
+   use `git merge-base origin/main HEAD` and supply the resulting commit as
+   `SHA` to `python scripts/check_repo.py review --base SHA`. Review
+   `git diff origin/main...HEAD`. Reconcile upstream conflicts without
+   rewriting shared history and rerun affected checks on the integrated change.
+5. **Push and open or update the PR.** Check destination, visibility, branch
+   rules and deployment triggers. Push the authorized topic branch with
+   `git push -u origin HEAD`. Use the connected GitHub tools or `gh pr create`
+   with the [template](../../.github/pull_request_template.md). Reuse the PR
+   for further fixes on this task. Never include sensitive logs or inputs.
+6. **Resolve and verify.** Follow checks and review comments on the latest
+   head. Reproduce failures, fix, retest, review, commit and push. Recheck
+   permissions, expected head, required reviews, checks and deployment
+   effects before merging. Never bypass protection or treat self-review as
+   independent approval. Merge when authorized and satisfied. Fetch the
+   target, verify the merged changes and any triggered checks or authorized
+   deployments. Use a corrective PR for rollback.
+7. **Continue within scope.** For ongoing work, follow the updated handoff
+   from the verified base. Keep a blocked PR open with its missing evidence.
+   Continue independent work without treating that PR as merged. Stop when
+   the requested scope is complete or no safe authorized step remains.
 
 ## Pull request automation
 
-[Repository checks](../../.github/workflows/checks.yml) runs on pull requests
-with read-only content access. It checks the merge result against its first
-parent, installs from the lockfile, then runs `core` and `tests/desktop` on Linux.
-The [workstation checks](desktop.md#workstation-checks) add a local Chromium
-workflow on Linux and a native picker and WebView2 order on Windows Server.
-The Windows job also runs the portable desktop suite, synthetic client
-record checks including Windows text encodings, and
-[locked host checks](desktop.md#windows-host). A separate Windows Server job builds
-the [offline installer](../operations/desktop.md) and runs the installed
-host, order and recovery scripts in its disposable profile. Linux also
-checks the package inputs and [desktop scoring controls](../operations/desktop-quality.md)
-with disabled models. No build or project is uploaded. All checkouts
-omit private input directories. The jobs use no project credentials, external
-models, database services or deployment steps. The service, browser and release
-checks above still need their own environments.
+[Repository checks](../../.github/workflows/checks.yml) runs on PRs with
+read-only contents access, synthetic inputs and no production deployment.
+Linux checks the merge delta, core, portable desktop, installer inputs,
+scoring controls and Chromium. Windows Server jobs exercise the host,
+portable tests, installation and recovery. Inspect each job separately.
+They do not certify disconnected Windows 10/11, real model quality, a
+PostgreSQL service release or a blind study.
+
+## Guidance sources
+
+The [Codex prompting guide](https://github.com/openai/openai-cookbook/blob/main/examples/codex/prompting/README.md)
+explains durable instructions. The [workflow guide](https://github.com/openai/openai-cookbook/blob/main/examples/codex/workflow_review/README.md)
+separates those instructions from plans. [Using Goals](https://github.com/openai/openai-cookbook/blob/main/examples/codex/goals/README.md)
+describes measurable completion. The task IDs, commands and gates here
+belong to this repository.
