@@ -363,6 +363,8 @@ the published inventory, invalid inputs and reopening both library formats.
 ### Original document walkthrough
 
 Generate the public Quartz controls outside the checkout, in a new directory.
+The command prints `Quartz documents created` after writing all ten
+files. It keeps Unicode directory names out of the console output.
 
 ```sh
 uv run --frozen python -m synthetic.renderers.quartz --output ../quartz-demo

@@ -1,5 +1,8 @@
 """Only synthetic originals go through the production commands. H stays outside the project."""
 
+import os
+import subprocess
+import sys
 from io import BytesIO
 
 import pytest
@@ -27,6 +30,26 @@ from tests.unit.test_reference_alignment import write
 @pytest.fixture
 def quartz(tmp_path):
     return render(tmp_path / "展车原件")
+
+
+def test_quartz_cli_preserves_unicode_paths_on_a_legacy_console(tmp_path):
+    folder = tmp_path / "展车 资料"
+    result = subprocess.run(
+        [sys.executable, "-m", "synthetic.renderers.quartz", "--output", str(folder)],
+        env={**os.environ, "PYTHONIOENCODING": "cp1252:strict"},
+        capture_output=True,
+    )
+    assert result.returncode == 0 and not result.stderr
+    assert result.stdout.strip() == b"Quartz documents created"
+    assert {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()} == {
+        "library.docx",
+        "experience.xlsx",
+        *(
+            f"orders/{case}/{role}.xlsx"
+            for case in ("complete", "alternative")
+            for role in SCHEDULES
+        ),
+    }
 
 
 @pytest.fixture
