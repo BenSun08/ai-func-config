@@ -107,18 +107,39 @@ function Get-Chooser {
 function Select-Path([string]$Name, [string]$Path) {
     $full = (Resolve-Path -LiteralPath $Path).Path
     Invoke-Control $Name
-    $picker = Wait-Until { Get-Chooser } "native chooser for $Name"
+    Wait-Until { Get-Chooser } "native chooser for $Name" | Out-Null
+    $editCondition = [Windows.Automation.PropertyCondition]::new(
+        $uia::ControlTypeProperty, [Windows.Automation.ControlType]::Edit
+    )
+    $observed = @{}
     $pair = Wait-Until {
+        $picker = Get-Chooser
+        if (!$picker) { return }
         $edit = $null
         $ok = $null
         foreach ($el in $picker.FindAll($scope, $trueCondition)) {
             $item = $el.Current
-            if ($item.AutomationId -eq "1" -and $item.ControlType -eq [Windows.Automation.ControlType]::Button) {
-                $ok = $el
+            $id = $item.AutomationId
+            if ($id -notin @("1", "1148", "1152", "1001")) { continue }
+            $canEdit = $el.GetCurrentPropertyValue($uia::IsValuePatternAvailableProperty)
+            $canInvoke = $el.GetCurrentPropertyValue($uia::IsInvokePatternAvailableProperty)
+            $kind = $item.ControlType.ProgrammaticName
+            $key = "$id $kind value=$canEdit invoke=$canInvoke"
+            if (!$observed.ContainsKey($key)) {
+                Write-Host "Native chooser" $key
+                $observed[$key] = $true
             }
-            if ($item.AutomationId -in @("1001", "1148") -and
-                $item.ControlType -eq [Windows.Automation.ControlType]::Edit) {
-                $edit = $el
+            if ($id -eq "1" -and $canInvoke) { $ok = $el }
+            # File Open exposes the filename as a ComboBox (1148) with an
+            # inner Edit on some Windows builds. Folder mode can use 1152.
+            # Do not type in an unrelated 1001 field such as shell search.
+            if ($id -in @("1148", "1152")) {
+                $child = $el.FindFirst($scope, $editCondition)
+                if ($child -and $child.GetCurrentPropertyValue($uia::IsValuePatternAvailableProperty)) {
+                    $edit = $child
+                } elseif ($canEdit) {
+                    $edit = $el
+                }
             }
         }
         if ($ok -and $edit) { return @{Control=$edit; Submit=$ok} }
