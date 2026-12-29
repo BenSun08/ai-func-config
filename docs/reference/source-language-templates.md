@@ -104,7 +104,7 @@ rule retains its `MISSING` assertion and source reference.
 It makes no identity claim.
 See [custom order ownership](contracts.md#custom-order-ownership).
 
-Load the review records in [config/aliases.yaml](../config/aliases.yaml) as an
+Load the review records in [config/aliases.yaml](../../config/aliases.yaml) as an
 `AliasRegistry`. They document fictional Mica scope. The trim policy covers
 an exact profile and subject and requires the current signer and a typed
 Boolean fitment value. An explicit `ABSENT` clause records a negative claim
@@ -214,7 +214,7 @@ The content identity includes the document revisions and hashes, independent
 of the staging directory.
 
 `OrderContext.language_profile = "mica-v1"` enables the exact layout and
-surface forms in [mica.py](../src/busconfig/orders/mica.py). The ordinary
+surface forms in [mica.py](../../src/busconfig/orders/mica.py). The ordinary
 controlled grammar remains available in the logic description column.
 Only a full registered line may supply fields. Each projected value retains
 its clause, native block and original text. The native assertion remains
@@ -318,9 +318,9 @@ Add these current fields, including each label column.
 
 | Layout | Additional headers under CURRENT_ORDER |
 | --- | --- |
-| [mica-pins-v2](../config/layouts/mica-pins-v2.yaml) | Device, Controller endpoint, Current connection, Direction, Port role, Logic description |
-| [mica-logic-v2](../config/layouts/mica-logic-v2.yaml) | Item, Control description, Change indicator, Baseline revision |
-| [mica-switches-v2](../config/layouts/mica-switches-v2.yaml) | Component, Functional logic, Physical positions, Mechanism, Controlled state sequence, Indicator color, Backlight color, Switch type, Rocker switch ID, Network ID, Frame format, Signal ID, Decoding |
+| [mica-pins-v2](../../config/layouts/mica-pins-v2.yaml) | Device, Controller endpoint, Current connection, Direction, Port role, Logic description |
+| [mica-logic-v2](../../config/layouts/mica-logic-v2.yaml) | Item, Control description, Change indicator, Baseline revision |
+| [mica-switches-v2](../../config/layouts/mica-switches-v2.yaml) | Component, Functional logic, Physical positions, Mechanism, Controlled state sequence, Indicator color, Backlight color, Switch type, Rocker switch ID, Network ID, Frame format, Signal ID, Decoding |
 
 On `pins`, also supply **Prior order connection** under
 `HISTORICAL_REFERENCE` and **Planned use** under `PLANNED_USE`.

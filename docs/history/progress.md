@@ -1,10 +1,11 @@
 # Implementation progress
 
-Design: Bus_Config_AI_Detailed_Design_EN_v3.md
-Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
+> Archived service history. Older paths and instructions refer to their original commits.
+> See the [current handoff](../status.md) and [task map](../README.md).
+
 ## Persistent goal ledger
 
-The [implementation plan, §6](Bus_Config_AI_Implementation_Plan_EN_v1.md#6-detailed-implementation-tasks)
+The [implementation plan, §6](../design/Bus_Config_AI_Implementation_Plan_EN_v1.md#6-detailed-implementation-tasks)
 defines scope, dependencies, tests and acceptance per subtask. This ledger records
 the state of those same tasks. Each range below includes all three subtasks unless
 split in the dated evidence. The next step is the first open subtask in dependency
@@ -27,8 +28,8 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M3 | T13 application after T10–T12 | MERGED_LOCAL | 288816f + 48211ad, 52 feature findings and S08 closed. Migration and 63 checks on main. |
 | M3 | T14 export after T11–T13 | MERGED_LOCAL | 452cc2a, dual approval, 1475 checks and artifacts. Migrations, 29 checks and artifacts repeated on main. |
 | M4 | T15 evaluation after application and T02 | MERGED_LOCAL | ae43520, three feature reviews and two rechecks. 207 checks plus mandatory and artifact readbacks on main. |
-| M4 | T16 operations after M3 and T15 gate | VERIFIED_LOCAL | [Handoff review](reviews/findings.md#t16-installation-and-handoff-review) and [grouped checks](#t16-grouped-verification) passed on `1c68630`. Local integration is next. |
-| M4 | T16-OBS · Owner fault injection after aefb29e | VERIFIED_LOCAL | [Independent recheck](reviews/findings.md#t16-obs--acceptance-gate) on `1c68630`, followed by all four [groups](#t16-grouped-verification). |
+| M4 | T16 operations after M3 and T15 gate | VERIFIED_LOCAL | [Handoff review](findings.md#t16-installation-and-handoff-review) and [grouped checks](#t16-grouped-verification) passed on `1c68630`. Local integration is next. |
+| M4 | T16-OBS · Owner fault injection after aefb29e | VERIFIED_LOCAL | [Independent recheck](findings.md#t16-obs--acceptance-gate) on `1c68630`, followed by all four [groups](#t16-grouped-verification). |
 | M4 | T16-FW-01/02 and SHIP-OBS1/2 after 196a4f5 | VERIFIED_LOCAL | Independent approvals on `fcdeb74`. Confirmed timing and failure codes in the new worker drill. |
 | M4 | T16-FR01/02 after 196a4f5 | VERIFIED_LOCAL | [Historical knowledge](#t16-fr01-and-t16-fr02--knowledge-history-and-first-upload) approved on `fcdeb74`, repeated in the [Linux upgrade](#upgrade-an-existing-installation). |
 | M4 | T16-REPLAY · Retained custom orders after 196a4f5 | VERIFIED_LOCAL | [Rebind, partial upload and queue](#t16-replay--reader-version-on-a-retained-order) reviewed across native and custom orders on `fcdeb74` and `95accef`. |
@@ -67,7 +68,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 | M4 | T16-W01 and R06 · Storage loss | VERIFIED_LOCAL | Three SIGKILL probes, retry and two object readbacks. 142 integration checks after moving the disk-full injection. |
 | M4 | T16-PF-01 · Assembly provenance | VERIFIED_LOCAL | 131 checks. Pin the library layout and verify the index, checkout and inputs across rendering. |
 | M4 | T16-W04 · First workflow verdict | VERIFIED_LOCAL | 28 checks passed including the later-report and redaction controls. |
-| M4 | T16 Preflight after 3c7c977 | VERIFIED_LOCAL | R01–06, PF-01–04 and W01–05 closed. See [dispositions](reviews/findings.md#preflight-dispositions). |
+| M4 | T16 Preflight after 3c7c977 | VERIFIED_LOCAL | R01–06, PF-01–04 and W01–05 closed. See [dispositions](findings.md#preflight-dispositions). |
 | M4 | T16.3-UI1 · workbook picker during script startup, after 3c7c977 | VERIFIED_LOCAL | With the deployed script held back, selected both files. Verified the roles, receipt and corrected order in Chrome. |
 | M4 | T16-DOC-COUNT · Coverage after af6fe59 | IN_REVIEW | [Checked 35 distinct test files](#t16-doc-count--count-the-plan-and-design-paths-separately). The two extra paths passed 37 checks. Recheck the evidence description. |
 | Final | Integrated system after T16 | TODO | Independent review, regression and readiness report |
@@ -76,7 +77,7 @@ each evidence commit. Local integration is distinct from remote CI or release.
 
 ### T16-DOC-COUNT · Count the plan and design paths separately
 
-The [independent check](reviews/findings.md#t16-integration-review)
+The [independent check](findings.md#t16-integration-review)
 identified an ambiguous file count in the handoff log. I compared
 the paths with the tracked tests at `196a4f5`, `95accef`, `1c68630`
 and `af6fe59`. All four had the same 33 plan paths, 19 design paths
@@ -108,12 +109,12 @@ Next, recheck this correction before local integration.
 
 ### T16 grouped verification
 
-The [three independent reviewers](reviews/findings.md#t16-installation-and-handoff-review)
+The [three independent reviewers](findings.md#t16-installation-and-handoff-review)
 approved `aefb29e` before the [two failures](#t16-obs--test-an-incorrect-instance-owner).
-The [independent recheck](reviews/findings.md#t16-obs--acceptance-gate)
+The [independent recheck](findings.md#t16-obs--acceptance-gate)
 covered the repair on `1c686306e1ee7bc7dfe522cd60de78e93ba1c7d7`.
 I ran the checks on that commit in the clean T16 worktree
-with the [full test environment](environment.md#configure-the-full-test-suite).
+with the [full test environment](../operations/environment.md#configure-the-full-test-suite).
 On 21 December 2026 the gate ran from 12:47:08 to 15:26:06 UTC.
 I verified HEAD and a clean worktree before and after the run.
 
@@ -165,7 +166,7 @@ study. All 381 phases for 127 mandatory tests matched in 154.13 s.
 Unit passed 1,456 in 265.01 s. Integration passed 3,117 in 5,596.13 s
 with 25 openpyxl warnings. Browser passed 117 in 971.60 s.
 Acceptance passed 1,320 and failed two in 1,604.16 s. The failures
-blocked integration despite the [three independent approvals](reviews/findings.md#t16-installation-and-handoff-review).
+blocked integration despite the [three independent approvals](findings.md#t16-installation-and-handoff-review).
 
 ```bash
 uv run --offline --frozen python -m evals.runners.mandatory --output "$work/zgroup10-mandatory.json"
@@ -175,7 +176,7 @@ bash scripts/verify.sh
 
 **Reproduction and repair.** In a second checkout at the same
 commit, both cases failed with `too many values to unpack (expected 2)`.
-The [fault injection](reviews/findings.md#t16-obs--acceptance-gate)
+The [fault injection](findings.md#t16-obs--acceptance-gate)
 now follows the current three-value observation and set-valued
 labels and claims. It preserves both flags. The original inputs
 remain pinned. The test confirms that `complete` still appears
@@ -232,14 +233,14 @@ bash scripts/verify.sh
 ```
 
 **Independent software check on `fcdeb74`.** See the [three
-reviews](reviews/findings.md#independent-recheck-through-fcdeb74).
+reviews](findings.md#independent-recheck-through-fcdeb74).
 The archived measurements, both registrations and the failed
 validation run still verified. Two clean assemblies agreed on
 575,901 bytes, SHA-256
 `7675e153351c9ea9ebec89392d8e1239767925cab617b707800b5b45c64fb829`.
 The E01 command reproduced the eight native output files exactly.
 This intermediate package predates the review fixes. Ran the
-[Linux rehearsal](runbook.md) on this source only in a private
+[Linux rehearsal](../operations/runbook.md) on this source only in a private
 directory. The two builds agreed on six layers. The exercise took
 1226.456 s, including the four orders and the refusal tests.
 The backup contained 430 rows and 34 referenced objects. All
@@ -618,8 +619,8 @@ verification of these corrections and repeat the complete T16.3 gate.
 ### T16-FR01 and T16-FR02 · Knowledge history and first upload
 
 The 2026-12-21 repair follows the operator changes in `13d55c2`.
-Keep the [original claim](reviews/findings.md#t16-cumulative-review)
-separate from proof of [current eligibility](contracts.md#installed-knowledge-across-upgrades).
+Keep the [original claim](findings.md#t16-cumulative-review)
+separate from proof of [current eligibility](../reference/contracts.md#installed-knowledge-across-upgrades).
 These tests use only the marked PostgreSQL database, temporary
 directories, loopback services and synthetic data. `private` names the
 local evidence directory. In each pytest command I used a separate
@@ -744,7 +745,7 @@ storage before closing the review.
 ### T16 cumulative review and operator checks
 
 2026-12-21 UTC. Three independent reviewers read
-`4e22bd6..196a4f5`. [Findings and evidence](reviews/findings.md#t16-cumulative-review)
+`4e22bd6..196a4f5`. [Findings and evidence](findings.md#t16-cumulative-review)
 cover delivery, worker interruption and recovery. I retained the
 original checkout for the grouped run and tested changes in a
 private offline copy. The repair branch
@@ -788,16 +789,16 @@ rebuild from the corrected commit.
 
 ### T16.3 · Reproduce a delivery from the tested source
 
-The [cumulative review](reviews/findings.md#t16-cumulative-review)
+The [cumulative review](findings.md#t16-cumulative-review)
 required another installation after the source and operator changes. The
-[deployment receipt](examples/operations/deployment.json) and
-[worker drill](examples/operations/worker-restart.json) identify
+[deployment receipt](../examples/operations/deployment.json) and
+[worker drill](../examples/operations/worker-restart.json) identify
 the source used below. The assembly source, runtime and demo inputs remain fixed.
 The following documentation and evidence updates record this installation.
 
 From a detached, clean checkout of
 `95accefc6844458f6375a7bf89950269b0d1bc10` I repeated the
-[runbook](runbook.md#1-assemble-a-clean-kit) with an empty home,
+[runbook](../operations/runbook.md#1-assemble-a-clean-kit) with an empty home,
 the locked development cache and separate new directories.
 The shell excerpts below use the guide's variables. Each Linux
 exercise used a fresh `work` directory. JUnit output used a
@@ -816,8 +817,8 @@ diff -qr docs/examples/m1/E01 "$home/demo-run"
 ```
 
 The archives matched at 575,977 bytes. All eight files of the
-recorded synthetic E01 draft matched. See the [delivery record](release-readiness.md)
-for the archive digest and [inventory](examples/operations/kit.json)
+recorded synthetic E01 draft matched. See the [delivery record](../operations/release-readiness.md)
+for the archive digest and [inventory](../examples/operations/kit.json)
 for the inputs. Verified both copies against 27 operator files,
 165 application files, 14 assembly inputs and 13 demo files.
 Rechecked all recorded splits through the read-only archive verifier.
@@ -929,7 +930,7 @@ python3 -B -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["cleane
 ```
 
 Both cold builds agreed on the installed files, six layers and
-image. The [rehearsal](examples/operations/deployment.json)
+image. The [rehearsal](../examples/operations/deployment.json)
 loaded the four synthetic orders, verified fresh and stale
 approvals, restarted the application and kept the approved
 evidence available during inference outage. In a separate fresh volume, the
@@ -953,7 +954,7 @@ had 13, 340, 0, 1 and 74 data rows, respectively, in file order.
 Checked typed cell values, selection, source cells, validation and
 approval hashes. The two files were identical. In an offline
 LibreOffice 7.4.7.2 container I opened the replay read-only,
-[filtered the selected column](examples/operations/calc-recovered.png),
+[filtered the selected column](../examples/operations/calc-recovered.png),
 read the socket mismatch at `trim!C4` and checked the decision
 and parent IDs in Run Manifest. The digest did not change.
 Removed the dedicated viewer after inspection.
@@ -991,7 +992,7 @@ external signal and verified the suspended state before timing
   readiness, zero business records and a subsequent normal stop
   all passed. Both temporary sites were removed.
 
-The [stop procedure](runbook.md#7-restart-upgrade-and-roll-back)
+The [stop procedure](../operations/runbook.md#7-restart-upgrade-and-roll-back)
 now covers this distinction. The regression includes exit 3 and
 checks the last service touched on every error. Lifecycle and
 maintenance tests passed 35/35.
@@ -1067,8 +1068,8 @@ This is evidence for reading previous application records and
 recovering them with a matching kit. Continue to use the exact
 build that took the backup for restore. The earlier program
 was used solely to create inputs. The permanent PostgreSQL and
-HTTP checks in [the upgrade tests](../tests/integration/test_inventory_knowledge.py)
-and [the recovery tests](../tests/integration/test_knowledge_recovery.py)
+HTTP checks in [the upgrade tests](../../tests/integration/test_inventory_knowledge.py)
+and [the recovery tests](../../tests/integration/test_knowledge_recovery.py)
 exercise the same policies without the private seeding driver.
 
 #### Build from a transferred image store
@@ -1076,12 +1077,12 @@ exercise the same policies without the private seeding driver.
 The delivery includes a separate local copy of the three pinned
 base images. From the existing Docker store I used
 `docker image save` on just the three digest references from the
-[toolchain inventory](examples/operations/deployment.json).
+[toolchain inventory](../examples/operations/deployment.json).
 Read the Docker and OCI metadata without extracting paths.
 Matched all 39 blob digests and decompressed the 19 amd64
 layers to compare their recorded filesystem digests. The archive
 is 209,654,784 bytes. Its digest and the exact commands for
-[loading an empty engine](release-readiness.md#reload-the-local-images)
+[loading an empty engine](../operations/release-readiness.md#reload-the-local-images)
 are in the delivery record.
 
 In a first net-isolated import Docker 29.1.3 loaded all three IDs
@@ -1120,7 +1121,7 @@ tests ran on the primary disposable Linux engine.
 #### Second installation and browser walkthrough
 
 Starting over with the same kit and a separate state directory,
-I followed [steps 2 through 7](runbook.md#2-verify-the-transfer-and-local-dependencies).
+I followed [steps 2 through 7](../operations/runbook.md#2-verify-the-transfer-and-local-dependencies).
 The following is the service sequence. The runbook also gives
 the directory, role and digest checks. The active API used
 loopback 8000. Recovery used 8001. Chrome reached both through
@@ -1191,7 +1192,7 @@ off-site requests. All four sessions signed out.
 |---|---|
 | Original and recovery, E01, M35-r1, E19 | Only E01 selected `LEVEL-A.1`. The two beacon alternatives could not be combined. Both conflicting DIAL values remained visible. Whole-order approval stayed disabled on all three. |
 | Original, recovery and restarted original, `M4-b545537431f1-review-tag` | `WAX.1` was the only selection. Both alternatives' evidence and both approval records were available. Current, historical and replay downloads retained their signed choices. |
-| Recovery only, fresh E19 | Intercepted `inputs.js` until two workbooks were selected, then observed the two matching roles, successful import and run. A [recorded correction](demo.md#turn-a-review-into-a-reproducible-correction) gave `LEVEL-A.1` on generation 2. Kept both original claims. Four other functions still lacked applicability evidence. |
+| Recovery only, fresh E19 | Intercepted `inputs.js` until two workbooks were selected, then observed the two matching roles, successful import and run. A [recorded correction](../guides/demo.md#turn-a-review-into-a-reproducible-correction) gave `LEVEL-A.1` on generation 2. Kept both original claims. Four other functions still lacked applicability evidence. |
 
 The seven Chrome downloads reopened with the expected typed
 tables and approvals. Verified each against its own receipt.
@@ -1252,10 +1253,10 @@ receipt.
 #### Interruption with the dedicated CPU model
 
 Rechecked the pinned model and server files and used the
-[operator exercise](runbook.md#optional-real-worker-interruption)
+[operator exercise](../operations/runbook.md#optional-real-worker-interruption)
 with an SSH forward from the VM's private socket to workstation
 loopback. The directory and socket modes were 0700 and 0600.
-The workstation launched the [pinned provider](model-endpoint.md#reproduce-the-local-endpoint).
+The workstation launched the [pinned provider](../reference/model-endpoint.md#reproduce-the-local-endpoint).
 On the VM, in a new private directory, the command was
 
 ```bash
@@ -1294,9 +1295,9 @@ cold builds. The image, provider profile, timeouts and pass
 criteria were unchanged. Only the complete run is counted below.
 
 Model profile `sha256:acf92aaff865313f926efb4fc4beb6f8aada7a87b43c83e89629940698ef4caa`.
-The [worker receipt](examples/operations/worker-restart.json)
+The [worker receipt](../examples/operations/worker-restart.json)
 identifies the application, three run IDs, twelve attempt IDs and
-the unchanged approved decision. The [measured intervals](release-readiness.md#worker-failure-and-recovery)
+the unchanged approved decision. The [measured intervals](../operations/release-readiness.md#worker-failure-and-recovery)
 distinguish the two delivered replies from the interrupted
 request. The cancellation branch observed a late reply to a
 cancelled attempt. It arrived inside the inference deadline.
@@ -1379,7 +1380,7 @@ needed v11 before a new approval. Two retained their original
 policies. Only the v9 signed absence was eligible. The ordinary
 unversioned row still lacked a requirement. With 4, 8, 16 and
 32 declarations, the same root carried 7, 11, 19 and 35 evidence
-IDs respectively. See the [findings](reviews/findings.md)
+IDs respectively. See the [findings](findings.md)
 for both reproductions and acceptance criteria.
 
 **Record correction after `2bed79d`.** Replayed the two unchanged
@@ -1509,14 +1510,14 @@ and repeat the clean handoff before the T16 review.
 wording change in `62ba61f`. Verified the server distribution,
 weight digest, commit and prompt inputs. One valid reply,
 two intentional schema errors and three intentional timeouts.
-On nine development cases the [actual result](model-endpoint.md#current-custom-order-comparison)
+On nine development cases the [actual result](../reference/model-endpoint.md#current-custom-order-comparison)
 included seven calls, zero useful live proposals, no changes
 to selections or eligibility and no incorrect eligibility.
 The three earlier measurements and their pins are unchanged.
 For each of the three modes only `forward` and `unlocated`
 differed in stable fields. Two unowned pins in each produced
 one additional distinct issue code and dependent hash changes.
-The [new files](../evals/reports/m2-custom-order) carry
+The [new files](../../evals/reports/m2-custom-order) carry
 code hash `sha256:6ae1bdc5c6cd9d273dc0216e804d1dce2fad4e7ca448578cce0357974849a99c`.
 An independent disabled and fake rerun with the server off
 reproduced all 18 controls. These were synthetic development
@@ -1539,7 +1540,7 @@ before repeating the clean deployment on current source.
 
 Use fresh private output paths. The server ran in its own
 terminal and was stopped after the live command. Development
-environment and endpoint settings are in the [guide](model-endpoint.md).
+environment and endpoint settings are in the [guide](../reference/model-endpoint.md).
 
 ```sh
 .venv/bin/python -B -m scripts.serve_model --server $work/llama-b13170/llama-server --weights $work/qwen.gguf
@@ -1568,7 +1569,7 @@ uv run --offline --frozen python -m evals.runners.ablate_retrieval --split valid
 The order reviewer approved `39ac1da` and noted that
 an ordinary missing cell leaves a cited assertion. Correct
 the label examples and the distinction between assertions
-and claims. See the [review evidence](reviews/findings.md).
+and claims. See the [review evidence](findings.md).
 Check documentation links and `git diff --check`. Next,
 recheck the wording and close the M2 control discrepancy.
 
@@ -1845,7 +1846,7 @@ git diff --check
 
 2026-12-21 UTC. Independent recheck approved the original T06
 cases on `1b9f3a4` and both CLI fixes on `a44ac23`. See the
-[review record](reviews/findings.md#t06-cross-row-and-signed-claims)
+[review record](findings.md#t06-cross-row-and-signed-claims)
 for the three new P1 cases. The owner reproduced cross-row
 conflicts, borrowed trim and loss of a signed fitment. Of 46
 new controls, 36 initially failed. After the first fix, 115
@@ -1945,7 +1946,7 @@ git diff --check
 2026-12-21 UTC. Both source reviewers approved the individual
 locator, lifecycle and revised field checks at `270023b`.
 They independently found the same cross-block inconsistency.
-See [the two reports](reviews/findings.md#m4-source-and-knowledge-checks).
+See [the two reports](findings.md#m4-source-and-knowledge-checks).
 
 In the private `270023b` copy five order variants, a skipped
 run and six revision metadata variants incorrectly loaded with
@@ -2173,7 +2174,7 @@ with `-x`. On the isolated local copy two further controls failed
 before the repair. The real observation differed from the expected
 vector and a v25 archive passed current verification using only
 its historical software description. Use the explicit controls in
-[the runner](../evals/runners/study.py) for current execution
+[the runner](../../evals/runners/study.py) for current execution
 and require the v0.1 vector after archive digest verification.
 The temporary test helper has been removed.
 
@@ -2191,7 +2192,7 @@ and both paired CLI readbacks. The generated release report
 matched byte for byte. All evaluation files except the runner,
 all synthetic inputs and the capture program are unchanged from
 `4e22bd6`. There was no validation or held-out acquisition.
-See the [T03 approval and corrected counts](reviews/findings.md#m4-source-and-knowledge-checks).
+See the [T03 approval and corrected counts](findings.md#m4-source-and-knowledge-checks).
 Next, exercise fresh development acquisition against a committed
 local checkout and complete the native Word and identity repairs.
 
@@ -2232,7 +2233,7 @@ uv run --offline --frozen pytest tests/acceptance/test_native_clauses.py \
 
 2026-12-21 UTC. At `25416e1` the independent reviewer confirmed
 the original M4-T03-R1 signature refusal. The owner reproduced
-both [follow-ups](reviews/findings.md#m4-source-and-knowledge-checks)
+both [follow-ups](findings.md#m4-source-and-knowledge-checks)
 in the synthetic pins and trim layouts. Only the later single-field
 header failed in the six caption cases (two failures). All six
 visibility checks failed on missing row metadata. The earlier caption
@@ -2269,7 +2270,7 @@ suite. Leave the historical test split sealed.
 
 ### M4-T03-R1 · Separate adjacent schedules
 
-2026-12-21 UTC. At `75dc325` the [source check](reviews/findings.md#m4-source-and-knowledge-checks)
+2026-12-21 UTC. At `75dc325` the [source check](findings.md#m4-source-and-knowledge-checks)
 reproduced on a full Mica order. With no Call lamp signature, demand
 was undetermined. A row immediately below the three current exclusions
 introduced historical or planned fitment. The unfamiliar header below
@@ -2349,7 +2350,7 @@ of T05-PUB-01 approved `75dc325`. T06-LINK-01 and 02 remain open.
 
 ### T05-PUB-01 · Check the definition before releasing a claim
 
-2026-12-21 UTC. Reproduced the [engineering supplement finding](reviews/findings.md#m4-source-and-knowledge-checks)
+2026-12-21 UTC. Reproduced the [engineering supplement finding](findings.md#m4-source-and-knowledge-checks)
 on `7881bf1`. In four separately compiled demo bundles, add only a
 definition for `awake_step` in the attribute workbook. Refresh the
 input hash. For each, call `compile_command(..., publish=True)`, load
@@ -2391,7 +2392,7 @@ branch an adjacent second table can still change an undecided demand.
 
 ### M4-T04-R1, R2 and T05-PUB-02 · Read a complete final label
 
-2026-12-21 UTC. After `dc176fd`, the [independent source reviews](reviews/findings.md#m4-source-and-knowledge-checks)
+2026-12-21 UTC. After `dc176fd`, the [independent source reviews](findings.md#m4-source-and-knowledge-checks)
 showed how two ambiguous catalogs passed. In separate anchor copies,
 `active` plus `AcTiVe` failed as expected. Two padded variants passed
 both publication and disk reload. A historical declaration and an
@@ -2440,7 +2441,7 @@ the runtime changes. The test policy and stored evaluation remain frozen.
 
 ### T16-W07-R1 · Locate the interruption before timeout
 
-2026-12-21 UTC. The independent [handoff recheck](reviews/findings.md#handoff-rechecks)
+2026-12-21 UTC. The independent [handoff recheck](findings.md#handoff-rechecks)
 at `397d43a` confirmed W07's delivered-reply branches and found a
 separate risk for the worker killed with a request in flight. In
 a controlled reproduction all eight incorrect cases passed through
@@ -2468,7 +2469,7 @@ integration), including real PostgreSQL. The tests for timing
 and the worker signal use controlled clocks and transports.
 The remaining commands returned 0. Collection for M4-EV-01
 found nine Linux checks. See the [two M4 cross-feature
-checks](reviews/findings.md#m4-evaluation-and-delivery-boundary).
+checks](findings.md#m4-evaluation-and-delivery-boundary).
 
 ```bash
 uv run --offline --frozen pytest tests/unit/test_restart_drill.py -k in_flight_proof -q --tb=short --junitxml=$work/z8-red.xml || exit $?
@@ -2498,7 +2499,7 @@ of interruption. The `397d43a` assembly preceded this change.
 ### T16-W07 · Distinguish a late reply from a late failure
 
 2026-12-21 UTC. After the download repair in `f9ddeb0`,
-recheck the worker side of the [handoff review](reviews/findings.md#handoff-checks-at-6fef1fd).
+recheck the worker side of the [handoff review](findings.md#handoff-checks-at-6fef1fd).
 The earlier clean attempt at `6fef1fd` stopped without a receipt.
 An interrupted exchange does not establish that the client decoded
 a response.
@@ -2588,7 +2589,7 @@ controlled checks cannot stand in for the new worker receipt.
 
 ### T16-W06 · Verify the displayed approval again on transfer
 
-2026-12-21 UTC. The [handoff checks](reviews/findings.md#handoff-checks-at-6fef1fd)
+2026-12-21 UTC. The [handoff checks](findings.md#handoff-checks-at-6fef1fd)
 at `6fef1fd` identified two P2 risks and an additional recovery
 test. This change addresses the first one. On that source, both
 two-tab Chrome checks left the original approval visible without
@@ -2658,7 +2659,7 @@ will use a pending clarification in the next clean installation.
 
 ### T16.2-R03c · A second answer must name the effective field
 
-2026-12-20 UTC. The [second targeted recheck](reviews/findings.md#targeted-recheck-at-7d965e2)
+2026-12-20 UTC. The [second targeted recheck](findings.md#targeted-recheck-at-7d965e2)
 closed the original five P2 findings and two P3 items. The
 additional CLI diagnostic is in `94ab5eb`. On that commit a
 PostgreSQL integration test reproduced R03c in `review-missing`.
@@ -2869,7 +2870,7 @@ Linux host and independent inspection of the corrections.
 
 ### T16.2-R02b–04b · Reconcile the backup with the recorded generation
 
-2026-12-20 UTC at `9b27e4a`. The [targeted independent recheck](reviews/findings.md#targeted-recheck-at-9b27e4a)
+2026-12-20 UTC at `9b27e4a`. The [targeted independent recheck](findings.md#targeted-recheck-at-9b27e4a)
 found three cases where original database records could survive
 but an expected source or binding could go unchecked.
 
@@ -3063,7 +3064,7 @@ driver now requires pre-stop identity, a time-bounded confirmation
 of process exit, an unchanged operator socket, three separate
 closures before headers, service health and approved readback.
 The relay stores only fixed events and token counts. The
-[runbook](runbook.md#optional-real-worker-interruption) distinguishes
+[runbook](../operations/runbook.md#optional-real-worker-interruption) distinguishes
 direct host observations from the VM's observations. Failures
 include loss of the listener, changed identity, timeouts, a
 temporary outage, unauthorized confirmation files and changed
@@ -3081,7 +3082,7 @@ private tree with 0700 directories and 0600 files. After staging,
 verified all original and new file bytes and different file
 identities. The read-only service checked the independently
 recorded manifest SHA-256, dump and all 34 objects. See
-[the procedure](runbook.md#6-restore-beside-the-original).
+[the procedure](../operations/runbook.md#6-restore-beside-the-original).
 
 ```bash
 # Private Linux trial. The staged copy used the proposed stage_backup
@@ -3191,7 +3192,7 @@ race triggered at file sync proved that the old rename replaced
 a competing file even when the competitor had different bytes.
 Both sets of four tests failed before the change.
 
-The [new storage contract](contracts.md#interrupted-object-publication)
+The [new storage contract](../reference/contracts.md#interrupted-object-publication)
 uses a private temporary filesystem for parsing, an anonymous
 Linux inode for pending data and a non-replacing link. The
 archive still rejects unknown entries. The installed-image drill
@@ -3322,7 +3323,7 @@ review. Next verify the renderer and Git identity of the package.
 ### T16.2-R01 and R02 · Preserve historical originals and metadata
 
 2026-12-20 UTC on `codex/t16-release-readiness` at `3b847408f0b64ee87813865ebd503ea1bcccdcdd`.
-The [preflight](reviews/findings.md#t16-preflight) found two valid
+The [preflight](findings.md#t16-preflight) found two valid
 histories excluded from capture. Both reproduced with PostgreSQL.
 The first signed original raised `CHECK_MISMATCH` inside the ordinary
 comparison index. Unrelated pre-ledger metadata raised a validation
@@ -3337,7 +3338,7 @@ still needs current manual proof. A typed source ledger remains
 mandatory when pinned. For earlier metadata, preserve its digest
 and check the complete historical documents recognized by migration
 003, even inside a mixed list. A real missing source still fails.
-See the [contract](contracts.md#historical-originals-and-pre-ledger-sources).
+See the [contract](../reference/contracts.md#historical-originals-and-pre-ledger-sources).
 
 ```bash
 uv run --offline --frozen pytest tests/integration/test_inventory_history.py -q --tb=short --junitxml=$work/zhistory-red.xml || exit $?
@@ -3373,7 +3374,7 @@ recheck. Continue with diagnostic coverage and clean assembly.
 `3c7c9775be71bae64c6b83e5ab4ec416b456c07c`, assembled in a clean detached
 worktree with a fresh HOME and offline cache. Both archives matched
 (`1b6c88f47dfb49aa0107c44f382f0a19c4ceacd828d597d4f414ef6abec49b41`).
-Followed [the runbook](runbook.md) on a private Linux VM with
+Followed [the runbook](../operations/runbook.md) on a private Linux VM with
 local Docker via noninteractive sudo. The disposable rehearsal
 took 464.323 s through teardown. The approved original and
 fresh export had identical bytes and all five sheets agreed.
@@ -3425,9 +3426,9 @@ and repeating T16.3.
 ### T16.3 · Prepare the clean checkout and verify reviewer instructions
 
 2026-12-20 UTC. Branch `codex/t16-release-readiness` after
-`07ffa3e986ce10b9064a1d5184c577ba0f028213`. Read the [operator guide](runbook.md),
-[environment](environment.md#linux-release-environment) and
-[four-order walkthrough](demo.md) together. The [delivery record](release-readiness.md)
+`07ffa3e986ce10b9064a1d5184c577ba0f028213`. Read the [operator guide](../operations/runbook.md),
+[environment](../operations/environment.md#linux-release-environment) and
+[four-order walkthrough](../guides/demo.md) together. The [delivery record](../operations/release-readiness.md)
 keeps the final checks open until a clean kit has been tested.
 The source release includes the README, so this step precedes
 both clean kit builds.
@@ -3494,7 +3495,7 @@ The synthetic long sample had SHA-256
 `0e2649b62d7d21f392648b6cd806b43e29b8b610ea6b68d90e035eeba4019430`.
 I used xdotool and scrot to inspect the filter result, unresolved
 version, symbols, wrapping, frozen titles and T-0001 across
-139 parts, including K346 and K484. See [screen evidence](export-columns.md#screen-and-print-inspection).
+139 parts, including K346 and K484. See [screen evidence](../reference/export-columns.md#screen-and-print-inspection).
 The test also reconstructs the full text. Rendering of a combining
 accent differs at a part boundary. No change to the data or export
 contract was needed.
@@ -3508,7 +3509,7 @@ checks in an isolated copy made one of the three control tests
 fail. T10 measured no usable live gain. The comparison gate and
 the remaining learning target are distinct.
 
-Next execute the [clean deployment](runbook.md) outside the
+Next execute the [clean deployment](../operations/runbook.md) outside the
 development checkout, verify recovery, browser behavior and the
 worker interruption drill, then review the cumulative branch.
 Local main remains `4e22bd6`.
@@ -3557,7 +3558,7 @@ and hash seeds produced byte-identical development archives
 (`447fff1a502a089dbd29a974dfc46b7ec8884d212eef8dbdcf56853e4aef4e58`).
 This test used the unpublished candidate flag. Repeat with
 the ordinary CLI and a clean source worktree after updating
-the [entry point](../README.md).
+the [entry point](../../README.md).
 
 ### T16.2 · Recover a populated installation and reproduce the signed export
 
@@ -4020,8 +4021,8 @@ closed only the separate socket forward. Both processes exited 0.
 The private disposable PostgreSQL test tunnel remained separate.
 
 Linux recorded 578.573 s including build and cleanup. The [worker
-restart receipt](examples/operations/worker-restart.json) and
-[deployment and smoke report](examples/operations/deployment.json)
+restart receipt](../examples/operations/worker-restart.json) and
+[deployment and smoke report](../examples/operations/deployment.json)
 were transferred back with SHA-256
 `b41ad29309a1bdcb1eb047236cb71f4f9183d5fc3469f8d8e9ab204efd1eb78d`
 and `70cc5db2bd4a786a9378c9ced327fdcd3ebddbf2dadb864a76867b4b0098b27f`
@@ -4823,7 +4824,7 @@ deployment gate is claimed yet.
 I used a separate worktree on `codex/fix-allocation-clarification`
 with the locked offline environment. The first validation on T15
 had failed. Its read-only investigations produced
-[VB-01 and T15-VC03](reviews/findings.md#vb-01--current-fields-against-a-joint-requirement).
+[VB-01 and T15-VC03](findings.md#vb-01--current-fields-against-a-joint-requirement).
 No validation or test case was executed here. All new controls use
 the independent synthetic demo, new native workbooks and ordinary
 application paths.
@@ -4933,7 +4934,7 @@ original failure and all quality losses visible.
 
 2026-12-20 UTC. Independent review approved
 `1b3526641abeecd05f134c35a5a99465b3ae5d2c` and identified two
-[readability improvements](reviews/findings.md#vb-01--application-recheck-at-1b35266).
+[readability improvements](findings.md#vb-01--application-recheck-at-1b35266).
 I reproduced both with native workbooks, real Chromium and
 PostgreSQL in the same feature worktree.
 
@@ -5006,7 +5007,7 @@ to T15 before registering the next measurement.
 ### VB-01 · Share the device label across functions
 
 2026-12-20 UTC. Independent review of `a266039` requested an
-additional correction. See [VB-R2-01 and the workbook boundary](reviews/findings.md#vb-01--corrections-and-workbook-recheck-at-a266039).
+additional correction. See [VB-R2-01 and the workbook boundary](findings.md#vb-01--corrections-and-workbook-recheck-at-a266039).
 The first correction identified both lamps on one function.
 The same field on two different functions produced a different
 set of visible menu options.
@@ -5079,7 +5080,7 @@ to T15 before registering the next measurement.
 ### VB-01 · Independent approval of the display corrections
 
 The reviewer approved `ca34ae035cf44e9e662098c04251fea68c6df11a`
-after [checking the additional menu case and workbook history](reviews/findings.md#vb-01--label-recheck-at-ca34ae0).
+after [checking the additional menu case and workbook history](findings.md#vb-01--label-recheck-at-ca34ae0).
 All three readability findings are verified. The compatibility
 observation concerns only an intermediate feature checkout.
 The cumulative change is ready for local integration. Recheck
@@ -5121,7 +5122,7 @@ review the combination before preregistration.
 
 On local main `452cc2a` after the M3 fast-forward, an independent trace
 of T01–T14 found five gaps relevant to the release. See the
-[review record](reviews/findings.md#earlier-gate-audit-before-the-m4-freeze).
+[review record](findings.md#earlier-gate-audit-before-the-m4-freeze).
 Branch `codex/fix-source-and-review-evidence` starts at that exact tree.
 Preserve the separate T15 work through `724a81f`. Do not open validation
 or test until the prerequisite and evaluator findings are closed and
@@ -5156,8 +5157,8 @@ including blocked imports and replay across a compiler change.
 Following `e34a09e`, preserve detailed reasons alongside stable public
 categories and expose safe, actionable targets on knowledge receipts.
 The release transaction still requires the original inputs and a fresh
-verification. Scope and contracts are in [diagnostics](contracts.md#diagnostic-categories-and-detailed-reasons)
-and [native knowledge](api.md#native-knowledge-and-order-data).
+verification. Scope and contracts are in [diagnostics](../reference/contracts.md#diagnostic-categories-and-detailed-reasons)
+and [native knowledge](../reference/api.md#native-knowledge-and-order-data).
 
 ```sh
 uv run --offline --frozen pytest tests/unit/test_model_contracts.py -k 'invalid_json_gets_one_schema_repair or source_instruction_has_no_tool_authority or hallucinated_evidence_id_rejected' -q --tb=short
@@ -5192,7 +5193,7 @@ attempt recovery including a separate live measurement.
 Base `e0e0792`. Rechecked the six isolated files and added a PostgreSQL
 lease-recovery regression and an opt-in live exercise. These commands
 used the marked local PostgreSQL 16.16 test database and the frozen
-environment. Only the last two used the [real loopback server](model-endpoint.md#reproduce-the-local-endpoint).
+environment. Only the last two used the [real loopback server](../reference/model-endpoint.md#reproduce-the-local-endpoint).
 
 ```sh
 uv run --offline --frozen pytest tests/unit/test_advice_telemetry.py -q --tb=short
@@ -5233,7 +5234,7 @@ compatibility and the original negative probes.
 
 ### EG-02 and EG-04 · Corrective recheck V1–V6
 
-See [findings](reviews/findings.md#eg-02-and-eg-04--native-sources-and-blocked-imports).
+See [findings](findings.md#eg-02-and-eg-04--native-sources-and-blocked-imports).
 Applied the rule and filename corrections here. Reviewed and transferred
 the isolated native marker changes in three files. Extended the tests
 for ambiguous native values. The first command had 13 failures before
@@ -5268,7 +5269,7 @@ Next correct pre-dispatch timeouts and bound response decoding.
 
 ### EG-03 · Deadline and private usage recheck
 
-Repaired R1 and R2 and covered N1 from the [review](reviews/findings.md#eg-03--worker-comparison-evidence).
+Repaired R1 and R2 and covered N1 from the [review](findings.md#eg-03--worker-comparison-evidence).
 The client now counts dispatch at HTTP handoff. The M2 reader also
 validates measured but unsent attempts for the later T15 comparison.
 No stored record or protocol was regenerated. Kept invalid envelopes
@@ -5361,7 +5362,7 @@ T03/T13 and EG-02, due before T15 protocol registration.
 ### EG-03 · New capture integrity R3/R4
 
 Independent recheck at `a96d058` closed R1/R2/N1. See the
-[review](reviews/findings.md#eg-03--worker-comparison-evidence).
+[review](findings.md#eg-03--worker-comparison-evidence).
 Retained all pinned M2 measurement files. The current capture reader
 and the T15 checker share the per-attempt checks. Tested tampered
 in-memory copies with the current code hash, rehashed rows and a
@@ -5571,7 +5572,7 @@ profile HTTP checks and 15 reader, worker and browser checks passed
 on the private test PostgreSQL instance and local Chromium. The
 additional malformed replay raised the focused total to 18 passes.
 Ruff, format and whitespace checks passed. See the independent
-[findings](reviews/findings.md#eg-01--extended-native-profiles).
+[findings](findings.md#eg-01--extended-native-profiles).
 Next handle R1 and R6. The first EG-06 review produced new reproductions
 before interruption. Repeat its probes and obtain a fresh full verdict.
 
@@ -5679,7 +5680,7 @@ cumulative review over `a8ca331` and finish the EG-06 repairs.
 
 ### EG-06 W1–6 · Native formatting, worksheet inventory and formula ownership
 
-See [the original probes and dispositions](reviews/findings.md#eg-06--visibility-worksheet-inventory-and-native-formulas).
+See [the original probes and dispositions](findings.md#eg-06--visibility-worksheet-inventory-and-native-formulas).
 Original review base `8935b72`, first candidate `02c58ab`. Recovered the
 26-case probe and the three-file style and formula patches in separate
 scratch archives. All six patch files matched their original SHA-256
@@ -5769,7 +5770,7 @@ Track these separately while the release evaluation remains sealed.
 
 ### EG-05 · Verify local guide commands in a new checkout
 
-See [EG-05](reviews/findings.md#eg-05--local-commands). At `d483d3e`
+See [EG-05](findings.md#eg-05--local-commands). At `d483d3e`
 the former T09 commands failed on duplicate output (exit 3) or an
 unpublished draft (exit 2). T10 with the existing report destination
 exited 3. The authoring examples also failed a standalone Ruff check.
@@ -5836,7 +5837,7 @@ before approval. No release split has been opened.
 
 ### EG-01 C01–05 · Order policies and effective evidence
 
-**FIXED_AND_VERIFIED locally.** Repaired the [five findings](reviews/findings.md#eg-01--effective-evidence-on-760642d)
+**FIXED_AND_VERIFIED locally.** Repaired the [five findings](findings.md#eg-01--effective-evidence-on-760642d)
 on top of `3aa5826`. See the [policy decision](decisions.md#earlier-gate-audit--versioned-order-links-and-reviewed-fields--2026-12-15).
 Added tests before each repair. Four HTTP exclusions failed. Two initial
 correction fixtures lacked a directory, then both invalid requests
@@ -5891,7 +5892,7 @@ No validation or test business run occurred.
 ### EG-06 W7–10 · Workbook identity and authoring
 
 **FIXED_AND_VERIFIED locally.** Base `dcc92d9`, integrated after
-`7259c16`. [Findings and fixes](reviews/findings.md#eg-06--workbook-identity-authoring-and-display-on-dcc92d9)
+`7259c16`. [Findings and fixes](findings.md#eg-06--workbook-identity-authoring-and-display-on-dcc92d9)
 cover the consistency of a source cell across the package, the
 reader and the authoring display. A separate implementation supplied
 the part checks. Reviewed its three files and merged the preflight
@@ -5955,7 +5956,7 @@ findings. The evaluation protocol remains unregistered.
 ### EG-01 D01–04 · Device evidence and input generations
 
 **FIXED_AND_VERIFIED locally.** Independent review of `7259c16`
-reopened EG-01 for [four new cases](reviews/findings.md#eg-01--device-evidence-and-input-generations-on-7259c16).
+reopened EG-01 for [four new cases](findings.md#eg-01--device-evidence-and-input-generations-on-7259c16).
 Reproduced six failures with seven controls on the old implementation
 and two failures alongside two controls using older unmarked uploads.
 The browser test failed with a real 409. Eight of thirteen device
@@ -6010,7 +6011,7 @@ No release validation or held-out case has run.
 
 2026-12-16, local candidate on ab862de. The independent review of
 8935b72..0aefb36 verified W1–10 and requested four changes. See the
-[findings](reviews/findings.md#eg-06--displayed-values-and-chart-sheets-on-0aefb36).
+[findings](findings.md#eg-06--displayed-values-and-chart-sheets-on-0aefb36).
 The reviewer checked 247 focused, 311 feature and 65 live tests.
 19 of 31 new cases failed. Independent reproduction included 8 failures
 with 4 controls for graphics, 7 with 5 controls for charts and 9 with
@@ -6075,7 +6076,7 @@ those before joint review or release measurement.
 ### EG-01 E01–04 · Scope and corrected statements
 
 The cumulative review on `ab862de` verified the earlier paths and
-returned CHANGES_REQUESTED. See the [four findings](reviews/findings.md#eg-01--scope-and-corrected-statements-on-ab862de).
+returned CHANGES_REQUESTED. See the [four findings](findings.md#eg-01--scope-and-corrected-statements-on-ab862de).
 Use all supported Mica versions for subordinate action detection and
 unknown scalar markers. Keep corrected statements on the same device
 and scope. Check both sides of each correction, including the independent
@@ -6182,7 +6183,7 @@ follow-up and the complete prerequisite integration review open.
 
 ### EG-06 W15–18 · Formats, rich text and tints
 
-2026-12-16. The [independent review](reviews/findings.md#eg-06--section-formats-rich-text-and-tints-on-9702bbd)
+2026-12-16. The [independent review](findings.md#eg-06--section-formats-rich-text-and-tints-on-9702bbd)
 of `8935b72..9702bbd` reproduced three new classes of visibility
 failure. The integrating author repeated all 23 probes. The originals
 had 13 failures. In an isolated copy the display implementation
@@ -6290,7 +6291,7 @@ or frozen application measurements have been changed.
 
 ### EG-01 F01–04 · Current facts and corrected frames
 
-2026-12-16. The [independent review](reviews/findings.md#eg-01--current-facts-and-corrected-frames-on-6ecc33b)
+2026-12-16. The [independent review](findings.md#eg-01--current-facts-and-corrected-frames-on-6ecc33b)
 returned CHANGES_REQUESTED on the cumulative feature. I repeated
 all 18 new business checks on `6ecc33b` after fixing the isolated
 fixture path. Eleven failed and seven passed. In the isolated
@@ -6431,7 +6432,7 @@ comparison is still pending.
 
 ### EG-06 W19–22 · Reconcile rendered fields and native values
 
-2026-12-16. The [independent review](reviews/findings.md#eg-06--display-and-scalar-agreement-on-dd8cc81)
+2026-12-16. The [independent review](findings.md#eg-06--display-and-scalar-agreement-on-dd8cc81)
 returned CHANGES_REQUESTED on `8935b72..dd8cc81`. The new examples
 could pass through intake and approval or knowledge release. Work
 started in two separate archives of the exact reviewed commit.
@@ -6626,7 +6627,7 @@ combined application before registering the experiment.
 
 ### EG-01 G01–05 · Scoped claims and corrections
 
-2026-12-16. The [independent review](reviews/findings.md#eg-01--scoped-claims-and-corrections-on-3c92b41)
+2026-12-16. The [independent review](findings.md#eg-01--scoped-claims-and-corrections-on-3c92b41)
 of `a8ca331..3c92b41` requested changes. The reviewer reported 189
 focused, 600 related and three browser passes, plus eight positive
 controls. Of 25 exploratory cases, 14 failed their initial expectations.
@@ -6740,7 +6741,7 @@ The release experiment remains unregistered.
 
 ### EG-06 W23–26 · Verify original text and conditional colors
 
-2026-12-16. The [independent review](reviews/findings.md#eg-06--literal-titles-and-conditional-backgrounds-on-7bc2090)
+2026-12-16. The [independent review](findings.md#eg-06--literal-titles-and-conditional-backgrounds-on-7bc2090)
 of `8935b72..7bc2090` requested changes. The reviewer reported 417
 passes with seven reader warnings, three synthetic load runs with
 180 rows and 900 blocks, and byte-for-byte snapshot reproduction.
@@ -6918,7 +6919,7 @@ findings before the joint prerequisite gate.
 
 ### EG-01 H01–04 · Terminal evidence and scalar answers
 
-2026-12-16. The [independent review](reviews/findings.md#eg-01--terminal-evidence-and-scalar-answers-on-8605f25)
+2026-12-16. The [independent review](findings.md#eg-01--terminal-evidence-and-scalar-answers-on-8605f25)
 of `a8ca331..8605f25` requested changes after 141 focused and three
 browser passes. The reviewer confirmed G01–05 and obtained approved
 synthetic exports with current terminal evidence against an exclusion.
@@ -7013,7 +7014,7 @@ before the joint prerequisite gate.
 
 ### EG-06 W27–28 · Native tables and link colors
 
-2026-12-16. The [independent review](reviews/findings.md#eg-06--native-table-and-link-visibility-on-757c75e)
+2026-12-16. The [independent review](findings.md#eg-06--native-table-and-link-visibility-on-757c75e)
 of `8935b72..757c75e` confirmed two ways to approve or release
 unreadable cells. The reviewer reported 286 passes, including reruns
 with a disposable database and Chrome, and a 120 by 16 synthetic
@@ -7131,7 +7132,7 @@ applicability and correction findings before the joint gate.
 
 ### EG-01 I01–04 · Negative claims and native blank fields
 
-2026-12-16. Independent [review of 3c3d6cc](reviews/findings.md#eg-01--negative-claims-and-native-blank-fields-on-3c3d6cc)
+2026-12-16. Independent [review of 3c3d6cc](findings.md#eg-01--negative-claims-and-native-blank-fields-on-3c3d6cc)
 requested changes. The reviewer ran 130 tests in 616.50 seconds,
 checked 1,400 predicate combinations and demonstrated a signed and
 reopened order with both `F-LAMP ABSENT` and `PULSE.1`. Three HTTP
@@ -7275,7 +7276,7 @@ resolve the outstanding EG-06 review before the joint gate.
 
 ### EG-06 W29 · Conditional text on the original background
 
-2026-12-16. Independent [review of 9b6f53b](reviews/findings.md#eg-06--conditional-text-over-an-inherited-fill-on-9b6f53b)
+2026-12-16. Independent [review of 9b6f53b](findings.md#eg-06--conditional-text-over-an-inherited-fill-on-9b6f53b)
 requested changes. The reviewer ran 90 focused and nine browser,
 older-reader and history cases. The independent verification
 probe reported six failures and five passes. A conditional
@@ -7401,7 +7402,7 @@ Next obtain an independent cumulative review before joint verification.
 
 ### EG-01 J02 · Reopen exports with an unassigned instance
 
-2026-12-16. [Independent review](reviews/findings.md#eg-01--native-ownership-and-exports-on-e0ace95)
+2026-12-16. [Independent review](findings.md#eg-01--native-ownership-and-exports-on-e0ace95)
 requested changes on `a8ca331..e0ace95`. The reviewer observed a
 failed approved job, including a blank label and an unknown label in
 logic!A5. The declaration in B5 requires F-LEVEL. I reproduced both
@@ -7445,7 +7446,7 @@ updates and repeat independent review before integration.
 
 ### EG-06 V10-N1 · Recover a rejected partial upload
 
-2026-12-16. [Independent v10 review](reviews/findings.md#eg-06--package-v10-at-2421d70)
+2026-12-16. [Independent v10 review](findings.md#eg-06--package-v10-at-2421d70)
 approved `8935b72..2421d70` with one recovery suggestion after
 157 checks. The reviewer used an isolated archive, a local PostgreSQL
 schema, Chromium and Calc, including `tests/test_eg06_independent.py`,
@@ -7488,7 +7489,7 @@ Next verify J01 and J03–05 and include V10-N1 in joint review.
 
 ### EG-01 J01 and J03–05 · Original row ownership
 
-2026-12-16. See [the independent findings](reviews/findings.md#eg-01--native-ownership-and-exports-on-e0ace95).
+2026-12-16. See [the independent findings](findings.md#eg-01--native-ownership-and-exports-on-e0ace95).
 I reproduced all four on the reviewed behavior using a synthetic
 archive of `2421d70`. The reviewer demonstrated acceptance of
 a contradictory application after a derived attribute overwrote
@@ -7625,7 +7626,7 @@ complete regression before integration.
 
 ### EG-01 K01–K03-R · Original claims and upgrades
 
-2026-12-16. See [the two reviews of 7de6d37](reviews/findings.md#eg-01--original-claims-and-upgrade-checks-on-7de6d37).
+2026-12-16. See [the two reviews of 7de6d37](findings.md#eg-01--original-claims-and-upgrade-checks-on-7de6d37).
 The mixed label and dedicated ID reached a signed, downloadable
 workbook. The second reviewer also checked the generated anchors,
 reproduced the demo and individual E01 example and inspected real
@@ -7759,7 +7760,7 @@ Keep T15 unregistered until those checks and integration pass.
 
 ### EG-06 W30 · Saved color sources
 
-2026-12-16. See [W30](reviews/findings.md#eg-06--conflicting-saved-colors-at-7de6d37).
+2026-12-16. See [W30](findings.md#eg-06--conflicting-saved-colors-at-7de6d37).
 The independent reviewer confirmed two false approvals and two
 incorrect releases on synthetic inputs. I reviewed the worker's
 five-file change against `7de6d37` and checked the SHA-256 digest of
@@ -7932,7 +7933,7 @@ register the T15 experiment until the source gate closes.
 2026-12-16. A separate documentation audit at `6643288` found that
 the rehearsal notes confused scripted proposal status with eligibility
 for approval. I checked the original 18 offline observations against
-all 27 [M2 records](../evals/reports/m2/records.json). The command
+all 27 [M2 records](../../evals/reports/m2/records.json). The command
 below reads the original rehearsal folder and the committed capture.
 
 ```sh
@@ -7987,7 +7988,7 @@ uv run --offline --frozen pytest -q tests/integration/test_model_adapter.py -k '
 
 The constructor returned `ENDPOINT_UNSUPPORTED` before dispatch.
 All 12 selected controls passed in 2.28 s with 30 deselected. Use
-the [tested local service](model-endpoint.md#reproduce-the-local-endpoint)
+the [tested local service](../reference/model-endpoint.md#reproduce-the-local-endpoint)
 for model experiments. Repeat the guide checks during joint review.
 
 ### M3 · Repeat the migration and export checks on 452cc2a
@@ -8021,7 +8022,7 @@ All three model captures and the offline controls passed readback.
 
 ### EG-06 W31 · Saved and inherited styles
 
-2026-12-16. [EG06-V11-01](reviews/findings.md#eg-06--style-inheritance-at-234bf45)
+2026-12-16. [EG06-V11-01](findings.md#eg-06--style-inheritance-at-234bf45)
 confirmed three incorrect approvals and three incorrect releases.
 The reviewer also checked the earlier corrections with 28 focused
 cases, two Chromium cases and five lifecycle cases. The tests used
@@ -8127,7 +8128,7 @@ independent review before integration.
 ### EG-01 L01–L02 · Actions and unassigned rows
 
 2026-12-16. Independent review on `234bf45` reproduced
-[an obsolete edit and an inaccessible row](reviews/findings.md#eg-01--review-authority-and-residual-rows-at-234bf45).
+[an obsolete edit and an inaccessible row](findings.md#eg-01--review-authority-and-residual-rows-at-234bf45).
 A new signature already failed on the stale reading. The actual
 draft workbook contained all four cells but no ordinary review
 page showed the label. I reviewed the 14 files from the isolated
@@ -8240,7 +8241,7 @@ regression on the combined application candidate.
 
 ### EG-06 W34 · Row defaults and named styles
 
-2026-12-16. The [review of v12](reviews/findings.md#eg-06--row-defaults-and-named-styles-at-9e9297b)
+2026-12-16. The [review of v12](findings.md#eg-06--row-defaults-and-named-styles-at-9e9297b)
 identified three defects. The reviewer reopened the approved download
 with SHA-256 prefix `0a2046415e39` for the hidden location in
 `b2e5e8f18634`. Separately, resetting a fill with the ordinary
@@ -8436,7 +8437,7 @@ local integration. No evaluation split was acquired here.
 
 ### EG-01 M01–M02 · Worker authority and row issues
 
-2026-12-16. The [review of d6463f2](reviews/findings.md#eg-01--checkpoint-authority-and-non-demand-rows-at-d6463f2)
+2026-12-16. The [review of d6463f2](findings.md#eg-01--checkpoint-authority-and-non-demand-rows-at-d6463f2)
 passed the original L01 and L02 paths but reproduced two problems.
 The original tests and my checks below use synthetic inputs,
 separate schemas in the project test database and local clients.
@@ -8585,7 +8586,7 @@ before local integration or T15 registration.
 
 ### EG-06 W35–37 · Built-in defaults
 
-2026-12-16. I checked the [independent review of 0ac772e](reviews/findings.md#eg-06--default-format-and-the-first-cell-style-at-0ac772e).
+2026-12-16. I checked the [independent review of 0ac772e](findings.md#eg-06--default-format-and-the-first-cell-style-at-0ac772e).
 All 367 retained review inputs, observations and checksums agreed.
 In a separate archive of that commit the native detector left the
 hidden positions, counts and both external choices unmarked. The
@@ -8825,7 +8826,7 @@ candidate before integration. The evaluation is still unregistered.
 
 ### EG-01 N01 · Locate validation evidence
 
-2026-12-16. The [review of fe8ef0e](reviews/findings.md#eg-01--validation-evidence-at-fe8ef0e)
+2026-12-16. The [review of fe8ef0e](findings.md#eg-01--validation-evidence-at-fe8ef0e)
 verified both M fixes but reproduced three missing links. The
 reviewer used the disposable database and the local Chromium
 fixture. The final publication probe covered both a queued
@@ -8984,7 +8985,7 @@ separate from the application review.
 
 ### EG-06 W38–39 · Palette and document identity
 
-2026-12-16. Follow-up to [the independent review of 1ba5322](reviews/findings.md#eg-06--indexed-colors-and-source-identity-at-1ba5322).
+2026-12-16. Follow-up to [the independent review of 1ba5322](findings.md#eg-06--indexed-colors-and-source-identity-at-1ba5322).
 I verified all 246 files against the retained review checksums
 after correcting the working directory of the first check. The
 manifest SHA-256 begins `0b7854c5e537`. The original approved
@@ -9160,7 +9161,7 @@ evaluation registration separate from the development rehearsals.
 
 ### EG-01 O01 and S01 · Disputed retrieval and exclusion evidence
 
-2026-12-16. [Independent review of 6a28fb2](reviews/findings.md#eg-01--incomplete-identity-and-signed-exclusions-at-6a28fb2)
+2026-12-16. [Independent review of 6a28fb2](findings.md#eg-01--incomplete-identity-and-signed-exclusions-at-6a28fb2)
 verified N01 but identified a label conflict when a dedicated ID
 was incomplete. I reproduced the seven cases on an archive of
 that commit. The F-TAG example retained both conflicts but gave
@@ -9277,7 +9278,7 @@ run and disposition every finding before integrating.
 
 ### EG-01 S02 and S03 · Signed exclusions in conflict records
 
-2026-12-16. [Two independent reviews](reviews/findings.md#eg-01--further-citation-checks-at-a23f44b)
+2026-12-16. [Two independent reviews](findings.md#eg-01--further-citation-checks-at-a23f44b)
 of `a23f44b` confirmed the active-rule omission. The EG-01
 reviewer also found a standalone diagnostic without its source.
 The original branch remained on the reviewed commit for a full
@@ -9341,7 +9342,7 @@ the combined behavior before integration.
 
 ### EG-06 W40 and W41 · Native title positions and alternate readings
 
-2026-12-16. The [v15 review](reviews/findings.md#eg-06--preamble-and-alternate-identity-at-a23f44b)
+2026-12-16. The [v15 review](findings.md#eg-06--preamble-and-alternate-identity-at-a23f44b)
 identified two P2 defects. I reproduced both in detached archives
 of `a23f44b`. The reviewer's first script compared three styles
 on a blank B1. The indexed version had a complete HTTP preview
@@ -9623,7 +9624,7 @@ reported K1 as obscured on a new import. It passed the strict
 check of the older bytes and granted a first signature (200).
 The reviewer also signed new orders with an inherited dark
 background and a conditional strike. See the
-[review](reviews/findings.md#eg-06--title-extent-at-8daaf89).
+[review](findings.md#eg-06--title-extent-at-8daaf89).
 
 ```sh
 set -eo pipefail
@@ -9915,7 +9916,7 @@ complete P02 and repeat the combined review before integration.
 
 ### EG-01 P02 · Independent child demand
 
-2026-12-16. The independent [P01 review](reviews/findings.md#eg-01--independently-required-lamp-at-0d310e3)
+2026-12-16. The independent [P01 review](findings.md#eg-01--independently-required-lamp-at-0d310e3)
 accepted Q01 and reproduced a labeling defect. I used an isolated
 archive of `0d310e3` with the corrected W42–44 files and the new
 tests. A three-node search retained an INK.2 constraint on the lamp
@@ -10179,7 +10180,7 @@ P02 and UI01 and the combined pre-integration review.
 
 ### EG-06 W45–48 · Native worksheet boundaries
 
-2026-12-16. The [review at e245d59](reviews/findings.md#eg-06--three-worksheet-boundaries-at-e245d59)
+2026-12-16. The [review at e245d59](findings.md#eg-06--three-worksheet-boundaries-at-e245d59)
 accepted the title repair but found three adjacent cases and a
 location gap. I ran copies of its independent examples in an
 isolated archive of that commit with the tested P02 and UI01 files.
@@ -10429,7 +10430,7 @@ integration before T15.
 
 ### EG-01 P03–05 · Distinct rule references
 
-2026-12-16. The [review at a73cd7b](reviews/findings.md#eg-01--rule-and-function-references-at-a73cd7b)
+2026-12-16. The [review at a73cd7b](findings.md#eg-01--rule-and-function-references-at-a73cd7b)
 verified P01, P02 and UI01. I replayed its F-LAMP collision in
 a disposable copy at 40ef44c. The original probe was outside the
 fixture tree and had five setup errors in 4.16 s. Inside the
@@ -10680,7 +10681,7 @@ separate worksheet repairs. No local integration or registration yet.
 ### EG-06 W49–51 · Scope anchors and redirected links
 
 2026-12-16. I repeated the [two independent findings at
-40ef44c](reviews/findings.md#eg-06--scope-anchors-and-redirected-links-at-40ef44c)
+40ef44c](findings.md#eg-06--scope-anchors-and-redirected-links-at-40ef44c)
 on an isolated copy. This work used only invented Mica workbooks
 and separate schemas on the marked PostgreSQL test database.
 
@@ -10940,7 +10941,7 @@ repairs and repeat the pre-integration review.
 
 ### M0-01 · Preserve numeric facts before hashing
 
-2026-12-16. The [independent M0 check](reviews/findings.md#m0--independent-foundation-recheck-at-40ef44c)
+2026-12-16. The [independent M0 check](findings.md#m0--independent-foundation-recheck-at-40ef44c)
 found a loss of precision before the decision hash check. At
 40ef44c a small Python probe substituted 1e-400 for zero in
 serialized decision JSON. The original zero digest still passed.
@@ -11064,7 +11065,7 @@ and T02 independently before closing the M0 findings.
 
 ### M0-02–04 · Anchor identity and input isolation
 
-2026-12-16. The [foundation review](reviews/findings.md#m0--independent-foundation-recheck-at-40ef44c)
+2026-12-16. The [foundation review](findings.md#m0--independent-foundation-recheck-at-40ef44c)
 found three additional issues in the synthetic fixture path.
 I assigned the repair to an isolated development copy of 40ef44c.
 The source author and the reviewer were different agents.
@@ -11145,7 +11146,7 @@ local integration. The validation and test orders remain unused.
 
 ### EG-01 RK01–03 · Condition citations
 
-2026-12-16. The [independent review](reviews/findings.md#eg-01--condition-citations-at-a8bd753)
+2026-12-16. The [independent review](findings.md#eg-01--condition-citations-at-a8bd753)
 confirmed the earlier fixes and found separate collisions involving
 a rule, its operands and unrelated order records. I replayed its
 probes on a private archive of 9ae0dd3. The two real operand
@@ -11243,7 +11244,7 @@ independent export review. No integration to main or measurement.
 
 ### EG-06 W52–55 · Links and inherited display
 
-2026-12-16. The [independent v19 review](reviews/findings.md#eg-06--linked-native-ranges-at-9ae0dd3)
+2026-12-16. The [independent v19 review](findings.md#eg-06--linked-native-ranges-at-9ae0dd3)
 found an approval error. I held integration and T15 registration.
 In an archive of 8c67060 I reproduced W54 with both D4 and D4:D4
 links. Only the split merges with a link allowed HTTP signature.
@@ -11411,7 +11412,7 @@ this commit and verify the M0 heading and sparse-sheet correction.
 
 ### M0-02R · Native headings and sparse sheets
 
-2026-12-16. The [independent T01–02 review](reviews/findings.md#m0--input-isolation-at-8c67060)
+2026-12-16. The [independent T01–02 review](findings.md#m0--input-isolation-at-8c67060)
 verified the original repairs. It also found two ways that an
 author could inadvertently include the reference outcome in
 a generated deliverable and measured excessive sparse allocation.
@@ -11516,7 +11517,7 @@ $p -B -m pytest -p no:cacheprovider -q --tb=short tests/integration/test_conditi
 ```
 
 I now use the predicate paths and complete assertion groups for
-the [report-wide inventory](reviews/findings.md#eg-01--inventory-of-condition-operands).
+the [report-wide inventory](findings.md#eg-01--inventory-of-condition-operands).
 Earlier workbooks retain the original interpretation. No change
 to validation, signing, rule evaluation or the saved raw IDs.
 
@@ -11710,7 +11711,7 @@ joint review or registration.
 ### EG-06 W56–58 · Formula outputs and stored claims
 
 2026-12-16. Follow-up to the
-[review at cf36c81](reviews/findings.md#eg-06--formula-outputs-at-cf36c81).
+[review at cf36c81](findings.md#eg-06--formula-outputs-at-cf36c81).
 I archived 35f31c7 and reran the reviewer's reproducer, then
 added the native and service regressions. As in earlier checks,
 `$work` is the private evidence directory and the database
@@ -11910,7 +11911,7 @@ RK05–06 before joint review. Do not register the study yet.
 
 2026-12-16. I reviewed the two-file implementation diff against
 35f31c7 and reran both programs from the
-[independent review](reviews/findings.md#m0--authored-annotation-boundaries-at-35f31c7).
+[independent review](findings.md#m0--authored-annotation-boundaries-at-35f31c7).
 They load the order, render native files, inspect the affected
 cell or heading and check that rejected inputs leave no partial
 pack. The load and render paths agreed in all 43 trials. The
@@ -12011,7 +12012,7 @@ fixes and RK05–06 verification before integration or registration.
 ### EG-01 RK05–06 · Eligible rule inputs and partial reports
 
 2026-12-16. I reproduced the
-[reviewer's two findings](reviews/findings.md#eg-01--scalar-eligibility-and-legacy-reports-at-53861b2)
+[reviewer's two findings](findings.md#eg-01--scalar-eligibility-and-legacy-reports-at-53861b2)
 on an archive of 53861b2. The probes use invented native
 workbooks and pinned knowledge, with PostgreSQL and Chromium
 for the public paths. I ran the following groups as separate
@@ -12214,7 +12215,7 @@ and M0-02R7–8 and review the combined branch before integration.
 ### EG-06 W59–62 · Range outputs and table boundaries
 
 2026-12-16. I reproduced the
-[reviewer's two v21 findings](reviews/findings.md#eg-06--range-outputs-and-a-linked-separator-at-8e74525)
+[reviewer's two v21 findings](findings.md#eg-06--range-outputs-and-a-linked-separator-at-8e74525)
 in an isolated export of 8e74525 before integrating anything.
 I used these separate checks during development.
 
@@ -12546,7 +12547,7 @@ Next, independently review W59–62 and finish M0-02R7–8 and RK07.
 ### M0-02R7–8 · Qualified names and assignments
 
 2026-12-16. The independent reviewer confirmed the
-[earlier fixes and two new gaps](reviews/findings.md#m0--structured-assignments-at-d8eb549).
+[earlier fixes and two new gaps](findings.md#m0--structured-assignments-at-d8eb549).
 An isolated implementation worker used a private archive for
 the synthetic loader and its test. Its initial run had 21
 failures and 105 passes in 41.42 s. A final spaced-dot test
@@ -12649,7 +12650,7 @@ branch before integrating.
 ### EG-01 RK07 · Diagnose altered supplementary workbooks
 
 2026-12-16. I repeated the
-[reviewer's probe](reviews/findings.md#eg-01--altered-file-after-a-partial-summary-at-8e207a7)
+[reviewer's probe](findings.md#eg-01--altered-file-after-a-partial-summary-at-8e207a7)
 against 8e207a7 in the private cumulative archive for W62.
 The full two-group commands and timings are recorded in the
 [scope recheck](#eg-06-w62--recheck-visible-boundaries-on-the-original).
@@ -12757,7 +12758,7 @@ the cumulative candidate before local integration.
 ### EG-06 W63 · Recognize wrapped words in later tables
 
 2026-12-16. I reproduced the
-[review finding](reviews/findings.md#eg-06--wrapped-tokens-at-76f0e33)
+[review finding](findings.md#eg-06--wrapped-tokens-at-76f0e33)
 in an isolated copy of 6ae5a3c with the three tested RK07 files.
 I used a second identical copy for the old reader, separate
 processes and a marked PostgreSQL schema. The initial red
@@ -12885,7 +12886,7 @@ cumulative review before local integration.
 ### M0-02R9–10 · Check qualified assignments and units
 
 2026-12-16. I repeated the
-[qualified field review](reviews/findings.md#m0--quoted-indexes-and-units-at-6ae5a3c)
+[qualified field review](findings.md#m0--quoted-indexes-and-units-at-6ae5a3c)
 in a private copy of 6ae5a3c with the tested W63 and RK07
 files. No evaluation observations were acquired here.
 
@@ -12978,7 +12979,7 @@ until its own review.
 ### M0-02R11–13 · Check enclosed assignments
 
 2026-12-16 tests, reconciled on 2026-12-20. I used a private
-archive of cd41456 and the [independent review cases](reviews/findings.md#m0--enclosed-assignments-and-unit-context-at-cd41456).
+archive of cd41456 and the [independent review cases](findings.md#m0--enclosed-assignments-and-unit-context-at-cd41456).
 No evaluation observations or labels changed.
 
 ```sh
@@ -13083,7 +13084,7 @@ the joint review before integration or evaluation registration.
 was at cd41456 with the two tested M0 files. The retained local
 test database was running. I restored only its loopback forward
 and verified the disposable database marker. I used the archive of
-cd41456 for [the two joint findings](reviews/findings.md#eg-06--joint-review-of-formula-boundaries-at-cd41456).
+cd41456 for [the two joint findings](findings.md#eg-06--joint-review-of-formula-boundaries-at-cd41456).
 In a separate PostgreSQL schema the original review probe on
 December 16 had six failures and one pass. The exported draft
 had 464 evidence rows, including a CURRENT signer and a fact.
@@ -13201,7 +13202,7 @@ validation and the held-out business run are still pending.
 ### M0-02R14–16 · Preserve intervals and spaced paths
 
 2026-12-20. I took a private archive of 0a0fc04 to reproduce
-[the review findings](reviews/findings.md#m0--intervals-and-spaced-paths-at-0a0fc04).
+[the review findings](findings.md#m0--intervals-and-spaced-paths-at-0a0fc04).
 In this directory project imports were checked against the
 archive. The prior comparison used cd41456.
 
@@ -13349,7 +13350,7 @@ structural reader issue before the joint acceptance review.
 
 ### EG-06 W65 · Preserve formula ownership in structural reports
 
-2026-12-20. I reproduced [EG06-FC-01](reviews/findings.md#eg-06--structural-formula-ownership-at-e3d2c17)
+2026-12-20. I reproduced [EG06-FC-01](findings.md#eg-06--structural-formula-ownership-at-e3d2c17)
 in an isolated archive of e3d2c17. A cached Signed by in D3
 was enough to admit D4, despite C3 owning C3:D3. The report
 was incomplete. It carried no assertions. The same error
@@ -13437,7 +13438,7 @@ registration, validation or held-out acquisition in this step.
 ### M0-02R17–18 · Keep readings and check complete quoted keys
 
 2026-12-20. In a private archive of 2e9d68e I reproduced
-[the two findings](reviews/findings.md#m0--decimal-readings-and-whole-keys-at-2e9d68e)
+[the two findings](findings.md#m0--decimal-readings-and-whole-keys-at-2e9d68e)
 from m0_interval_check. I reran the same focused selector
 after each addition to the native tests.
 
@@ -13524,7 +13525,7 @@ registration or validation or test acquisition took place.
 
 ### EG-06 W66 · Retain first-table formula evidence
 
-2026-12-20. I reproduced [EG06-SC-01](reviews/findings.md#eg-06--evidence-for-first-table-headings-at-a1e149e)
+2026-12-20. I reproduced [EG06-SC-01](findings.md#eg-06--evidence-for-first-table-headings-at-a1e149e)
 in an isolated archive of a1e149e. The reviewer’s four
 historical and planned output cases and one HTTP draft
 case failed in 21.68 s. The independent cache token appeared
@@ -13639,7 +13640,7 @@ acquisitions remain pending.
 
 ### M0-02R19–21 · Inspect each quoted key once
 
-2026-12-20. I repeated [the three findings](reviews/findings.md#m0--key-boundaries-and-successive-readings-at-63415a7)
+2026-12-20. I repeated [the three findings](findings.md#m0--key-boundaries-and-successive-readings-at-63415a7)
 in an isolated copy of 63415a7 with the reviewer's probes.
 The 37 public cases had 17 differences. The enlarged
 repository selector failed seven and passed 103 in 34.66 s.
@@ -13770,9 +13771,9 @@ with the additional tests after integration.
 
 ### M0 · Preserve native numbers and line endings
 
-2026-12-20. Independent [M0 review](reviews/findings.md#m0--native-line-endings-at-b4a8d33)
+2026-12-20. Independent [M0 review](findings.md#m0--native-line-endings-at-b4a8d33)
 approved R19–21 and found an extra Word break. The
-[joint review](reviews/findings.md#eg-and-m0--cross-feature-review-at-b4a8d33)
+[joint review](findings.md#eg-and-m0--cross-feature-review-at-b4a8d33)
 confirmed an additional numeric defect. I reproduced both
 in separate copies of b4a8d33. The numeric copy includes
 the isolated Word repair. Below, `$p` is the checkout's
@@ -13911,7 +13912,7 @@ package precedes the separate T16 deployment and restore.
 
 ### Earlier gates · Independent approval at 58c4a89
 
-2026-12-20. The [combined review](reviews/findings.md#earlier-gates--integrated-disposition-at-58c4a89)
+2026-12-20. The [combined review](findings.md#earlier-gates--integrated-disposition-at-58c4a89)
 records each earlier group, the export and parser approvals
 and both independent follow-ups. I verified the new fixture
 path and rechecked draft and approved exports, the signed
@@ -14001,7 +14002,7 @@ changing the reference answers.
 
 ### T07.1–3 · Reconcile evidence, catalog and frontier
 
-The starting suite passed 429 checks. [R01–R12](reviews/findings.md) each gained
+The starting suite passed 429 checks. [R01–R12](findings.md) each gained
 a regression before repair. The initial failing groups in
 `pytest tests/unit/test_retrieval.py -q -k ...` covered catalog and trace,
 instance scope and parents (7), rank and packet integrity (3), conflicts, aliases,
@@ -14035,7 +14036,7 @@ T10 must still measure actual application behavior.
 ### T07 · Integration gate
 
 Independent cumulative re-review of `e9c0a3d..eb5f3ed` approved local integration.
-All fourteen confirmed issues are FIXED_AND_VERIFIED with [probe evidence](reviews/findings.md).
+All fourteen confirmed issues are FIXED_AND_VERIFIED with [probe evidence](findings.md).
 The implementation is unchanged since the 453-test run. Only the review record
 and this ledger change at the gate. Next verify the fast-forward and begin T08.1.
 
@@ -14076,7 +14077,7 @@ mismatch, measured boundary levels and native candidate integration, then
 implemented each. `pytest tests/unit/test_behavior.py -q --tb=short` passed
 19 including E16–E18. Candidate tests passed 42 and the same seven unit
 files plus release integration as T08.1 passed 279. Ruff check, format
-check (54 files) and diff check passed. See [measured cases and scope](engineering-validation.md).
+check (54 files) and diff check passed. See [measured cases and scope](../reference/engineering-validation.md).
 Next T08.3, allocate and verify reviewed compositions. No real-order claims.
 
 ### T08.3 · Reviewed composition
@@ -14089,7 +14090,7 @@ and modified assumptions. Replayed the registered source and witnesses after
 the repair. `pytest tests/unit/test_composition.py -q --tb=short` passed 17.
 The T08 command from §6 passed all 78. Ruff check, format check (56 files),
 `pytest tests -q --tb=short` (531 passed in 89.11s) and diff check passed.
-See [E40](engineering-validation.md#connected-behavior). Next verify the
+See [E40](../reference/engineering-validation.md#connected-behavior). Next verify the
 T05/T08 method and preference boundary, then independent T08 review.
 
 ### T08 · Method and preference integration
@@ -14106,7 +14107,7 @@ cumulative review from `3afb549`.
 ### T08 · Changes requested and first repair
 
 The independent review of `3afb549..8ef5fdf` ran 536 tests in isolation
-and raised [sixteen findings](reviews/findings.md#t08--engineering-verification).
+and raised [sixteen findings](findings.md#t08--engineering-verification).
 They include twelve P1 and four P2. Kept the branch separate. The first
 four groups of red probes in the T08 files recorded 10, 1, 5 and 5 failures
 for source replay, evidence, applicability, behavior, wiring and scope.
@@ -14128,7 +14129,7 @@ Repeated T08 (112), `ruff check .`, `ruff format --check src synthetic evals tes
 ### T08 · Second repair after independent re-review
 
 Independent results for `3afb549..80bd3b4` confirmed 573 tests and closure
-of R01–16. [R17–21](reviews/findings.md#t08--first-cumulative-re-review)
+of R01–16. [R17–21](findings.md#t08--first-cumulative-re-review)
 required further work. Replayed five original and two further reviewer probes
 with `PYTHONPATH=src:.:tests/unit .venv/bin/python -B` and synthetic inputs.
 The T08 command with
@@ -14148,7 +14149,7 @@ explicit T09 prerequisite alongside the full reviewed field index.
 ### T08 · Integration gate
 
 Independent verification of `3afb549..7d0994c` approved local integration.
-All 21 findings are FIXED_AND_VERIFIED. The [review record](reviews/findings.md#t08--integration-decision)
+All 21 findings are FIXED_AND_VERIFIED. The [review record](findings.md#t08--integration-decision)
 distinguishes the independent checks from the 590-test integrating run.
 Only documentation changed after the last code review. Next fast-forward
 and verify on local main, then start the native prerequisite for T09.1.
@@ -14271,7 +14272,7 @@ passed 62. Ruff check, format check (74 files) and diff check passed.
 `busconfig knowledge compile --input runtime/persistent-m1/live/bundle/knowledge --output runtime/knowledge --publish`
 and the exact §5.5 command
 `busconfig run --order runtime/anchors/orders/E01 --knowledge runtime/knowledge --model disabled --output runtime/runs/E01`
-returned 0. The [checked-in example](examples/m1/E01/draft.md) repeats it
+returned 0. The [checked-in example](../examples/m1/E01/draft.md) repeats it
 with the final Markdown spacing. Repeated with the live bundle's M35-r1,
 E19 and complete folders to runtime/runs/{E04,E19,complete}. Python readback
 checked all seven file hashes in each manifest. Only complete passed validation
@@ -14287,7 +14288,7 @@ changed hash, policy and pool probes. The first verification script and
 artifact module calls found the missing entry points. Corrected a Ruff
 variable naming error. The paired command
 `python -m evals.runners.ablate_retrieval --split dev --output evals/reports/m1`
-wrote the [report](../evals/reports/m1/summary.md). Each checked policy matched
+wrote the [report](../../evals/reports/m1/summary.md). Each checked policy matched
 4/4. Raw shelf hits missed the only compatible revision on the three-table
 control. The diagnostic score policy failed 1/2 required abstentions.
 There were zero model calls. Human review time is unmeasured.
@@ -14308,7 +14309,7 @@ and rerun regressions before local integration.
 
 Two isolated reviewers of `6df2fd4..58bacfb` requested changes. The original
 `pytest tests -q --tb=short` run finished with 689 checks. That run overlapped
-the start of repairs and does not certify them. See [the findings](reviews/findings.md).
+the start of repairs and does not certify them. See [the findings](findings.md).
 
 - `pytest tests/unit/test_order_validation.py -q --tb=short -k 'coverage_certification or unresolved_question or metadata_replay or exclusive_claim'` failed 9 then passed 9.
 - `pytest tests/integration/test_native_demo.py -q --tb=short -k orphan_fit` failed 4 then passed 4.
@@ -14343,7 +14344,7 @@ milestone checks on the repaired candidate.
 ### T09 re-review · Arbitration across named outputs
 
 Independent cumulative reviews at `fc3e34b` confirmed the first 11 issues
-fixed. Reopened the gate for [I11, I12 and INT-09](reviews/findings.md).
+fixed. Reopened the gate for [I11, I12 and INT-09](findings.md).
 `pytest tests/unit/test_shared_outputs.py -q --tb=short` first failed
 10/11. Reversing the foreign-definition case to leave the verified alternative
 available still failed the two negative cases. After normalizing the physical
@@ -14374,7 +14375,7 @@ check passed. Next cumulative independent review and fresh M1 gate.
 ### T09 · Individual drive consistency after 7694a7b
 
 The M1 integration review approved the archive. The T09 reviewer reproduced
-[I13](reviews/findings.md) after verifying I01–12. The T09 gate stayed open.
+[I13](findings.md) after verifying I01–12. The T09 gate stayed open.
 `pytest tests/unit/test_shared_outputs.py -q --tb=short -k 'contradictory or disjoint or unverified_input'`
 failed 7/10 before repair and passed all 10 afterward. The entire file passed
 21. `pytest tests/unit/test_planner.py tests/unit/test_order_validation.py tests/unit/test_behavior.py tests/unit/test_composition.py -q --tb=short`
@@ -14385,7 +14386,7 @@ the M1 gate before integration.
 
 ### 2026-12-15 · T09 and M1 verification
 
-Both cumulative [reviews](reviews/findings.md) approved `f5b50ef` after
+Both cumulative [reviews](findings.md) approved `f5b50ef` after
 repairs. Clean HEAD before and after each invocation, no skips or expected
 failures. The earlier M1 run begun at `7694a7b` crossed a commit boundary
 and is excluded. On `f5b50ef` ran the following independently.
@@ -14429,7 +14430,7 @@ The new `-k local_launcher` initially failed. Locked it to same origin
 and disabled the UI. All 60 passed. `pytest tests/unit/test_settings.py tests/unit/test_identity_contracts.py tests/unit/test_behavior.py tests/acceptance/test_m1_pipeline.py -q --tb=short`
 passed 132. Ruff lint, format check (88 files) and diff check passed.
 
-The [local server and probe commands](model-endpoint.md) ran twice with
+The [local server and probe commands](../reference/model-endpoint.md) ran twice with
 the hash-checked Qwen model. After the CORS change, the positive probe
 returned true in 703.85 ms (59 calculated and reported input tokens,
 13 output). An intentional local schema rejection after the real call
@@ -14469,7 +14470,7 @@ comparison.
 
 ### T10.3a · Freeze the development targets before inference
 
-[The comparison protocol](model-endpoint.md#development-comparison-protocol-v1)
+[The comparison protocol](../reference/model-endpoint.md#development-comparison-protocol-v1)
 and nine reference outcomes precede the measured run. Authored the
 dispositions independently of any model result. The tail fixture adds a
 10,000-character qualifier and exception in the original native logic cell.
@@ -14504,7 +14505,7 @@ run on a fixed commit with the actual local endpoint and retain all failures.
 With the documented launch and live variables, ran `/usr/bin/time -l uv run --offline --frozen python -m evals.runners.compare_models --split dev --output evals/reports/m2`
 on clean `2fd23e9`. Exit 0 in 118.91 s. `validate_report(require_live=True)`
 and `verify_replay` against the separate offline CLI output passed. The
-runtime source digest also matched. Preserved the [first measurement](../evals/reports/m2-v1/observation.md)
+runtime source digest also matched. Preserved the [first measurement](../../evals/reports/m2-v1/observation.md)
 under m2-v1. The server logged no truncation on any of eight completions,
 including preflight. Ctrl-C reached both the time wrapper and server.
 The wrapper returned 1 after a second interrupt and printed the RSS
@@ -14521,14 +14522,14 @@ orders without changing any reference answers.
 First results retained at `09ce844`. `pytest tests/unit/test_model_sources.py -q --tb=short -k 'preference_needs or both_unresolved or ambiguous_device'`
 first failed 4/6. Added a positive corroborating location to the existing
 span control and exercised the former no-location input separately.
-All 6 and then all 32 passed after fixing [M2-S01](reviews/findings.md).
+All 6 and then all 32 passed after fixing [M2-S01](findings.md).
 `pytest tests/unit/test_model_comparison.py tests/unit/test_model_sources.py -q --tb=short -k 'response_slots or inventory_counts'`
 failed 2 before adding trusted response reference groups and explicit
 counts, then passed 2. All five T10 files passed 140. `pytest tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py tests/unit/test_preparation.py tests/unit/test_identity_contracts.py tests/integration/test_native_demo.py -q --tb=short`
 passed 147. Lint, format (100 files), diff check and isolated wheel prompt
 byte comparisons passed. The previous offline command to a fresh m2-offline2
 path retained all decisions. Next repeat the live comparison under
-[protocol v2](model-endpoint.md#development-comparison-protocol-v2).
+[protocol v2](../reference/model-endpoint.md#development-comparison-protocol-v2).
 
 ### T10.3e · Repeat live M2 and verify measurements
 
@@ -14539,7 +14540,7 @@ the whole command. HTTP consumed 12,512 input and 1,449 output tokens in
 failed semantic checks. No final decision changed and none of eight
 ineligible orders was accepted. The server exited 0 and its parent logged
 a child RSS high-water mark of 883,482,624 bytes. Details and limitations
-are in the [paired report](../evals/reports/m2-comparison.md). Direct
+are in the [paired report](../../evals/reports/m2-comparison.md). Direct
 Python checks matched all 27 order/decision identities and frozen settings
 against v1, verified the runner's reported source digest against its exact
 tree, then matched the disabled/scripted records to a separate offline
@@ -14557,7 +14558,7 @@ checks passed. Next independent T10 and M2 reviews and full regression.
 
 At `59b9115`, `pytest tests/unit/test_model_sources.py -k 'authority or replay or oversized_link' -q --tb=short` failed six regressions before the repair.
 Then 6 and all 39 source cases passed. `pytest tests/unit/test_model_contracts.py tests/integration/test_model_adapter.py -q --tb=short tests/unit/test_model_sources.py tests/unit/test_model_comparison.py` passed 123.
-`pytest tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py tests/unit/test_preparation.py tests/unit/test_identity_contracts.py tests/integration/test_native_demo.py -q --tb=short` passed 147. Ruff lint, format and diff checks passed. See the [review record](reviews/findings.md).
+`pytest tests/unit/test_order_interpretation.py tests/unit/test_entity_linking.py tests/unit/test_preparation.py tests/unit/test_identity_contracts.py tests/integration/test_native_demo.py -q --tb=short` passed 147. Ruff lint, format and diff checks passed. See the [review record](findings.md).
 Next T10-R3 and independent cumulative review.
 
 ### T10 review repairs · Exclusion proof (T10-R3)
@@ -14595,7 +14596,7 @@ first failed 20. All 20 passed after repair. The repeated two T10 groups
 passed 64 and 117, followed by successful artifact replay, lint, format
 and diff checks. Added an actual scripted retry and repair trace and
 ran the same selection with `or real_client_retry` (21 passed), then the
-complete report file (51 passed). See [M2-INT-01 and 02](reviews/findings.md).
+complete report file (51 passed). See [M2-INT-01 and 02](findings.md).
 Next align explicit function IDs and preserve non-scalar cell evidence.
 
 ### M2 review repairs · Explicit pins and typed native evidence
@@ -14656,7 +14657,7 @@ as T10.3e with fresh output `/private/tmp/bcfg.aE8HD1/m2-live3`.
 The CLI exited 0 after 172.45 s, the server shut down with exit 0 and
 no listener. `validate_report(require_live=True)`, `code_hash()`,
 `verify_replay` and pairwise `_stable` comparisons verified all 27 rows.
-See [the post-review check](model-endpoint.md#t10-post-review-live-check).
+See [the post-review check](../reference/model-endpoint.md#t10-post-review-live-check).
 Archived the exact three files as `evals/reports/m2-verification`.
 The `-k 'edited_m2_capture and verification'` check first failed, then
 all 7 capture-mutation cases passed after adding an independent pin.
@@ -14672,14 +14673,14 @@ Next repeat cumulative review and full regression on a clean commit.
 ### T10 and M2 · Local milestone gate
 
 `fe5552a..afbb4d5` passed both independent cumulative reviews, including
-the separate M1→M2 probes in [the findings](reviews/findings.md).
+the separate M1→M2 probes in [the findings](findings.md).
 On the clean candidate, ran `ruff check .`, `ruff format --check src synthetic evals tests scripts`,
 `pytest tests -q --tb=short` (994 passing in 210.31 s), `python -m scripts.check_artifacts`,
 `git diff --check` and `git diff --check fe5552a..HEAD`. All passed.
 Verified HEAD and the unmodified worktree before and after the run.
 
-The [paired development report](../evals/reports/m2-comparison.md) and
-[third capture](model-endpoint.md#t10-post-review-live-check) show no live
+The [paired development report](../../evals/reports/m2-comparison.md) and
+[third capture](../reference/model-endpoint.md#t10-post-review-live-check) show no live
 gain. The measured optional endpoint stays off. Three measurements use
 the same nine cases. They provide boundary evidence only. The third
 measurement used `e51dfd3`, with offline replay on the reviewed candidate.
@@ -14805,7 +14806,7 @@ On the same version `-k 'duplicate_configuration or published_rule'`
 failed three more times. Migration 003 and independent context
 reconstruction passed all 11, then 13 after adding backfill and
 deferred rollback checks. The five database files listed in
-[the operating guide](database.md) passed 73, including a simultaneous
+[the operating guide](../operations/database.md) passed 73, including a simultaneous
 upload and pointer change. Applied migration 003 to the project-only
 development database and confirmed a repeat returned current on all
 three. SHA-256 for 003 was `94c38fccf4554b5913f4c5bc29a73dd71602f360a8de10daf5ded1bcdae6c0d8`.
@@ -14832,7 +14833,7 @@ with `docker compose -p busconfig-dev-v2 --env-file .env.dev.local -f deploy/com
 Neither recorded checksums nor old data were changed.
 
 The same four tests passed, including metadata with similar header names.
-The five-file command in [database.md](database.md) passed 78.
+The five-file command in [database.md](../operations/database.md) passed 78.
 `busconfig db migrate` applied all three on the fresh volume, then
 reported all current. Final 003 SHA-256 is `4b31ccf819cb1248ec32f7c9c9a67e610f88e84159fafc7b17b52610d9f29006`. Wheel installation
 and checksum inspection passed. Ruff flagged I001 in the upgrade test.
@@ -14843,7 +14844,7 @@ Next repeat cumulative independent review and the clean feature gate.
 ### T11 · Verified for local integration
 
 Independent cumulative approval covers `ee40219..2573b00`, including
-the ten closed [findings](reviews/findings.md). At clean `2573b00`,
+the ten closed [findings](findings.md). At clean `2573b00`,
 `ruff check .`, `ruff format --check src synthetic evals tests scripts`,
 `pytest tests -q --tb=short` (1,072 passed), `python -m scripts.check_artifacts`,
 `git diff --check` and `git diff --check ee40219..HEAD` passed. All database
@@ -14901,8 +14902,8 @@ connections and explicit synchronization in each direction. A second
 report between verification and lock acquisition, a failed audit write,
 a manufactured eligibility result and an unrecorded choice all failed
 closed. Wrapped two long SQL lines after Ruff E501. `-k 'storage_examples or manual_approval or new_report'`
-passed 3 more. The four-file [review suite](review-transitions.md)
-passed 50 and the five-file [persistence suite](database.md) passed 78.
+passed 3 more. The four-file [review suite](../reference/review-transitions.md)
+passed 50 and the five-file [persistence suite](../operations/database.md) passed 78.
 Ruff lint, formatting and diff checks passed. Next run the complete clean
 gate and independent review against the full feature.
 
@@ -14911,7 +14912,7 @@ gate and independent review against the full feature.
 Clean `2c7043f` passed Ruff, format, `pytest tests -q --tb=short`
 (1,122), `python -m scripts.check_artifacts` and the cumulative
 diff check. Independent review reproduced R01–04 but ended before a
-verdict. See [findings](reviews/findings.md) for the evidence including
+verdict. See [findings](findings.md) for the evidence including
 a fifth local finding. In a separate `git archive 2c7043f`, the regression
 file `tests/integration/test_review_preconditions.py` failed 8 cases
 with `python -B -m pytest -p no:cacheprovider -q --tb=short` and one
@@ -14930,7 +14931,7 @@ verdict on the entire T12 diff. No integration yet.
 ### T12 · Cumulative review corrections
 
 A new independent reviewer confirmed R01–05 on `a1b3802` and requested
-changes for [C01–03](reviews/findings.md). This clean candidate passed
+changes for [C01–03](findings.md). This clean candidate passed
 `pytest tests -q --tb=short` (1,132), Ruff, formatting, diff and artifact
 replay. It did not pass the independent gate. Used `git archive a1b3802`
 with the locked interpreter, `PYTHONPATH` pointing at the archive
@@ -14948,7 +14949,7 @@ PostgreSQL schemas.
   check between service and planner. `-k 'gap or non_dependency or conditional'`
   on review service, preconditions and evidence passed all six selected cases.
 - With all three changes together the five-file
-  [review suite](review-transitions.md) passed 68. `pytest tests/unit/test_entity_linking.py tests/unit/test_order_interpretation.py tests/unit/test_order_validation.py tests/unit/test_preparation.py tests/integration/test_native_demo.py tests/acceptance/test_m1_pipeline.py tests/unit/test_planner.py tests/unit/test_rules.py tests/unit/test_composition.py -q --tb=short`
+  [review suite](../reference/review-transitions.md) passed 68. `pytest tests/unit/test_entity_linking.py tests/unit/test_order_interpretation.py tests/unit/test_order_validation.py tests/unit/test_preparation.py tests/integration/test_native_demo.py tests/acceptance/test_m1_pipeline.py tests/unit/test_planner.py tests/unit/test_rules.py tests/unit/test_composition.py -q --tb=short`
   passed 259. Compared all eight changed source and test files with
   the tested archive using `cmp`. Both Ruff commands and diff checks passed.
 
@@ -14970,7 +14971,7 @@ candidate before merging into local main.
 ### T12 · Verified for local integration
 
 Independent cumulative approval covers `245046b..00a196a`, including
-eight closed [findings](reviews/findings.md). On clean `00a196a`,
+eight closed [findings](findings.md). On clean `00a196a`,
 `ruff check .`, `ruff format --check src synthetic evals tests scripts`,
 `pytest tests -q --tb=short` (1,140 passed), `python -m scripts.check_artifacts`,
 `git diff --check` and `git diff --check 245046b..HEAD` passed.
@@ -15035,7 +15036,7 @@ The CLI exercise started three new Python processes using the same
 disposable database schema and artifact directory. The first committed
 INGEST. The second resumed from ASSESS and reached SUCCEEDED. The third
 reported IDLE. The order had one creation event and one run event.
-See [operator steps](api.md). Three additional tests initially failed for the missing model settings argument.
+See [operator steps](../reference/api.md). Three additional tests initially failed for the missing model settings argument.
 Pinned a single optional comparison to the effective HTTP model profile.
 An actual loopback 503 at preflight recorded MODEL_UNAVAILABLE with zero
 inference calls and the independently validated LEVEL-A.1 selection.
@@ -15133,7 +15134,7 @@ Ruff, format, whitespace passed. Next T13.3 live review pages and browser accept
 ### T13.3 · Local review application and browser acceptance
 
 Base `213afbf` on `codex/t13-durable-review-app`. Built the local
-[review flow](review-demo.md) and inspected [11 captures](examples/ui/README.md).
+[review flow](../guides/review-demo.md) and inspected [11 captures](../examples/ui/README.md).
 No external web resources or live inference are needed. The first
 keyboard test could not find 访问令牌. Early runs also exposed the missing
 stylesheet, ambiguous knowledge selector, clipped second candidate at
@@ -15174,7 +15175,7 @@ the cumulative review and integration gate. T14 rendering remains open.
 ### T13 · First independent review and recovery checks
 
 Worker and HTTP candidate `fac20a2..213afbf`, UI `b13835a`.
-The reviewer requested changes. See [R01–10](reviews/findings.md)
+The reviewer requested changes. See [R01–10](findings.md)
 for locations and scope. I confirmed concurrent cancel returned two
 successes, HTTP replay depended on deployment defaults, a repeated
 import inherited a reviewer, and worker termination appeared idle.
@@ -15263,7 +15264,7 @@ as an external driver. Each server or worker ran the installed
 interpreter with `-I` outside the checkout. A temporary bootstrap injected
 the guarded schema into `Database.from_env`. It verified that the runtime
 could not import `tests`, `synthetic` or `evals`. Files under `$out` are
-local probes. See [the walkthrough](review-demo.md) for durable inputs
+local probes. See [the walkthrough](../guides/review-demo.md) for durable inputs
 and commands.
 
 The migrated schema started empty. Four successive Uvicorn processes
@@ -15281,7 +15282,7 @@ confirmed. This check covers queue admission. T14 owns file publication.
 ### T13 · Scoped function evidence, form recovery and numeric fidelity
 
 The UI review on `213afbf..b13835a` requested changes. The worker
-and HTTP repairs are in `d0d2337`. The independent [findings](reviews/findings.md)
+and HTTP repairs are in `d0d2337`. The independent [findings](findings.md)
 and the browser regressions cover U01–08. Work is on
 `codex/t13-durable-review-app` with only synthetic files. A separate
 temporary archive of `b13835a` used the current worker and API changes
@@ -15307,7 +15308,7 @@ tests/browser/test_typed_answers.py -k range_and_nested
 ```
 
 The final working tree adds explicit status feedback and records
-[screen evidence](examples/ui/README.md). The following checks used
+[screen evidence](../examples/ui/README.md). The following checks used
 the dedicated test database, per-test schemas, local HTTP and fresh
 Chrome contexts. The optional `BUSCONFIG_UI_EVIDENCE_DIR` pointed
 to a temporary private directory.
@@ -15342,7 +15343,7 @@ Local integration and full regression are pending.
 
 The full pre-correction gate at `aee30a0` passed 1,285 tests in
 1,493.26 seconds, lint, format, patch and artifact replay. Both
-independent [reviews](reviews/findings.md) requested further changes.
+independent [reviews](findings.md) requested further changes.
 The UI reviewer also verified U01–08 on that commit. The main working
 tree remained unchanged during that run. Parallel work used separate
 `git archive` trees. The C07 implementer owned only the worker files
@@ -15372,7 +15373,7 @@ also used `-s` for unbuffered evidence.
   `tests/integration/test_resume_clarification.py tests/browser/test_pending_review.py`
   on the untouched baseline had three failures at the actual missing
   receipt and browser affordance. All five passed after repair. The
-  [new screen](examples/ui/pending.png) shows generation 2, accepted
+  [new screen](../examples/ui/pending.png) shows generation 2, accepted
   reason, details, explicit recovery and a disabled ordinary run.
 - `tests/integration/test_worker_versions.py` initially accepted
   mismatched row limits and validation versions. Five additional drift
@@ -15479,7 +15480,7 @@ Deployment, volumes, health and restoration remain separate T16 gates.
 
 ### T13 · Live local interruption and deterministic fallback
 
-Used the hash-checked local [Qwen launcher](model-endpoint.md),
+Used the hash-checked local [Qwen launcher](../reference/model-endpoint.md),
 the synthetic complete order, real HTTP requests and PostgreSQL.
 The temporary client changed no runtime code. The two command lines
 used the local server archive and weights described in the M2 notes.
@@ -15524,7 +15525,7 @@ and run the full candidate gate before local integration and T14.1.
 The C reviewer independently verified C01–07 on `707b96b`, including
 one older and one newer worker on the same isolated database. The UI
 reviewer verified U09–11 and S01. Both the cumulative and UI inspections
-requested further changes. [Review evidence](reviews/findings.md#t13--review-of-707b96b)
+requested further changes. [Review evidence](findings.md#t13--review-of-707b96b)
 covers the findings, including the link from C05 and saved answers in
 C01 when a receipt contains issues.
 
@@ -15632,7 +15633,7 @@ The clean run used the wheel above plus 32 dependency wheels checked
 against the lock, a read-only filesystem with temporary scratch space,
 UID 65534 and no network. In both macOS and Linux the native knowledge
 pin matched. The SHA-256 of every E01 artifact, including the manifest,
-matched the [eight tracked files](examples/m1/E01). Model calls were zero.
+matched the [eight tracked files](../examples/m1/E01). Model calls were zero.
 
 The two broader groups ran in sequence on identical inputs.
 
@@ -15650,7 +15651,7 @@ independently and run the full suite before local integration.
 ### T13 · Preserve workbook policy and receipts across upgrade
 
 Independent rechecks of `cbedaa5` closed F01–04 and U12–14. See the
-[upgrade review](reviews/findings.md#t13--review-of-cbedaa5) for
+[upgrade review](findings.md#t13--review-of-cbedaa5) for
 F05–06 and S02. Continued from a `git archive cbedaa5` copy with the
 project venv, real isolated PostgreSQL schemas, HTTP and Chrome. The
 unchanged checkout ran the full suite in parallel.
@@ -15790,7 +15791,7 @@ the complete candidate before integrating the feature.
 
 ### T13 · Mapping and receipt recovery on upgrades
 
-Reproduced [the receipt and preview findings](reviews/findings.md#t13--review-of-0879499)
+Reproduced [the receipt and preview findings](findings.md#t13--review-of-0879499)
 in a fresh archive of `0879499`. The isolated checkout used the original
 project interpreter in `$py`, disposable PostgreSQL schemas, loopback
 HTTP and Chrome. The first four commands preceded the corresponding fixes.
@@ -15925,7 +15926,7 @@ Ran `python -B -m pytest -p no:cacheprovider "$probe/test_idle.py" -q -s --tb=sh
 (1 passed in 15.99 s). A real Uvicorn GET used a new socket after
 each of 2.25, 4.95 and 5.05 seconds and reused it on the next immediate
 read. Both UI modules passed `node --input-type=module --check`.
-See [source context findings](reviews/findings.md#t13--active-source-context-after-upgrade).
+See [source context findings](findings.md#t13--active-source-context-after-upgrade).
 Next run the exact application checks, affected suites, two-version
 migration, packaging and independent reviews. T14 remains pending.
 
@@ -16014,7 +16015,7 @@ checks nor independent probes inflate the 1,352 count.
 ### T13 · State the effect of changing source inputs
 
 The independent UI and cumulative reviewers approved `b7d9080`.
-See the [integration reviews](reviews/findings.md#t13--independent-integration-approvals-of-b7d9080).
+See the [integration reviews](findings.md#t13--independent-integration-approvals-of-b7d9080).
 Before merging, addressed S07 in two isolated copies from that same
 commit. Kept the main checkout fixed for the regression run. Compared
 the changed template and tests with the tested archive.
@@ -16044,8 +16045,8 @@ Both independent reviewers approved the cumulative application on
 and guidance changes on `f8cdad1`. Rechecked the three files against
 the focused archive. Across `fac20a2..f8cdad1` the feature implements
 the durable stage queue, authenticated local API and browser review
-including export admission. See [review records](reviews/findings.md)
-and [browser setup and replay](review-demo.md).
+including export admission. See [review records](findings.md)
+and [browser setup and replay](../guides/review-demo.md).
 
 ```bash
 pytest tests/integration/test_legacy_context.py tests/browser/test_receipt_recovery.py tests/browser/test_pending_review.py tests/browser/test_receipt_guidance.py -q --tb=short   # 24 passed in 167.45s
@@ -16126,7 +16127,7 @@ on verified connected traces. Added the inverse control removing one
 participant's trace from the pinned validation. Both failed, then
 passed after matching the joint rows in the independent report.
 Added an unparsed Chinese tail and planned, historical, false, zero
-and missing value checks. The [column dictionary](export-columns.md)
+and missing value checks. The [column dictionary](../reference/export-columns.md)
 covers all 89 fields.
 
 ```bash
@@ -16177,7 +16178,7 @@ cases in the working copy. Keep the examples and viewer checks for
 the next commit. The worker takes the oldest eligible workflow or
 export, verifies the stored bytes and checks lease and order scope at
 attachment. A lost attempt cannot make its object downloadable.
-See [publication semantics](contracts.md) and [job behavior](api.md).
+See [publication semantics](../reference/contracts.md) and [job behavior](../reference/api.md).
 Next complete T14.3 and the independent reviews.
 
 ### T14.3 · Current and historical exports
@@ -16200,7 +16201,7 @@ ruff format --check src synthetic evals tests scripts
 git diff --check
 ```
 
-Generated and verified both [example files](export-columns.md#compare-two-saved-examples)
+Generated and verified both [example files](../reference/export-columns.md#compare-two-saved-examples)
 via a fresh order. Read their XML separately and traced positive and
 negative operands through `trim!C4`, `logic!B4` and the Word definitions.
 The signed copy has one choice, no open issues and a verified obligation.
@@ -16213,7 +16214,7 @@ Imported the files into a spreadsheet renderer and used
 Verified the Chinese headers, status, symbols, wrapped locations, review
 and source IDs, nine pages per summary with repeated label and footer,
 and continuation excerpts with the first two of 139 numbered parts.
-See [inspection limits](export-columns.md#screen-and-print-inspection).
+See [inspection limits](../reference/export-columns.md#screen-and-print-inspection).
 Next review the cumulative T14 change and integrated T11–T14 behavior
 against the M3 gate.
 
@@ -16411,7 +16412,7 @@ the additional export edge cases identified on the re-review of e1486c7.
 A second independent pass on e1486c7 verified T14-R01–08, 36 test
 cases, 20 native orders, seven workbook XML structures and corruption
 controls. It requested changes for R09 and a multi-note lease failure.
-See [the findings](reviews/findings.md). Initial same-field de-duplication
+See [the findings](findings.md). Initial same-field de-duplication
 was insufficient across distinct fields. Use reversible JSON for dense
 line breaks without extending the lease or changing accepted input sizes.
 
@@ -16484,7 +16485,7 @@ the M3 gate before any merge.
 ### T14-R10 · Reopen connected decisions at the original trace version
 
 Fixed-candidate export review (48211ad..5211f00) and M3 review
-(ee40219..5211f00) both requested changes. See [R10 and I07](reviews/findings.md).
+(ee40219..5211f00) both requested changes. See [R10 and I07](findings.md).
 A cold restart on 5211f00 independently reproduced I07 with a new
 signature and a downloaded approved file. The report contained both
 PASS and FAIL. This blocks local integration.
@@ -16569,7 +16570,7 @@ earlier signature's export (Chrome regression failed in 27.58 s). Compute
 the signed and current checks independently in one read snapshot.
 Verified in the checkout that the export used the historical report
 digest and the worker finished. Then clarified which report was affected
-and inspected [both Chrome captures](examples/ui/README.md) at 1440 × 980.
+and inspected [both Chrome captures](../examples/ui/README.md) at 1440 × 980.
 Compared the final eleven code and test files byte for byte with the
 isolated browser run.
 
@@ -16661,7 +16662,7 @@ committed tree before integrating. T15.1 remains pending the application gate.
 ### 2026-12-15 · T14-R12b–d / M3-I09 · draft and legacy verification
 
 The export and integration reviews of `802126a` confirmed closure of
-the earlier cases and requested changes. See [the findings](reviews/findings.md).
+the earlier cases and requested changes. See [the findings](findings.md).
 Reviewers ran separate focused tests and exercised actual files and
 browser controls. The older `b4eeece` archive finished 1,313 unit and
 integration tests in 2,474.73 seconds. These superseded archives remain
@@ -16678,7 +16679,7 @@ wheel. Original files kept their hashes, both conflicting file views
 became historical, reapproval failed and legitimate historical reprint
 succeeded. Input generation 3 reran as a draft with no choices.
 
-Followed [the demo](review-demo.md) with a temporary Chromium driver and
+Followed [the demo](../guides/review-demo.md) with a temporary Chromium driver and
 an installed Uvicorn API and CLI worker, using a schema-specific database
 factory only to isolate this run. Applied the six migrations twice,
 ran `python -m synthetic.renderers.review --output ../walk-inputs`
@@ -16717,7 +16718,7 @@ candidate. No merge, T15 implementation or test-split run yet.
 ### 2026-12-15 · T14 and M3 · dual approval and installed walkthrough
 
 Both cumulative reviews approved the same source tree at `ec9092b`.
-See [acceptance details](reviews/findings.md#t14-and-m3--acceptance-of-ec9092b).
+See [acceptance details](findings.md#t14-and-m3--acceptance-of-ec9092b).
 All R01–R12, R12b–d, performance and I01–I09 findings have a
 FIXED_AND_VERIFIED disposition. No pending implementation changes.
 The full regression on this candidate is still running independently
@@ -16739,7 +16740,7 @@ code installed.
   (prefixes `3a5d087d28c9` and `d5fd32ed25e8`). A valid historical
   report reprinted. A conflicting old signature was historical on
   both reads, reapproval failed, and re-evaluation remained a draft.
-- Repeated the cold [browser walkthrough](review-demo.md) using the
+- Repeated the cold [browser walkthrough](../guides/review-demo.md) using the
   installed CLI worker and a separate Uvicorn process. Only database
   schema selection was injected for isolation in the disposable test
   database. The same PostgreSQL server remained running. Applied all
@@ -16761,10 +16762,10 @@ and test authoring drafts remain separate. No held-out run has occurred.
 
 T11–T14 cover persistence and migration, immutable review and approval,
 the durable workflow, API and UI, and the five-sheet exports. See
-[dual approval](reviews/findings.md#t14-and-m3--acceptance-of-ec9092b),
-the [workflow](review-demo.md) and the [column and inspection notes](export-columns.md).
-The [draft](../tests/fixtures/exports/draft.xlsx), [approved example](../tests/fixtures/exports/approved.xlsx)
-and [reload results](../tests/fixtures/exports/reload.json) use synthetic data.
+[dual approval](findings.md#t14-and-m3--acceptance-of-ec9092b),
+the [workflow](../guides/review-demo.md) and the [column and inspection notes](../reference/export-columns.md).
+The [draft](../../tests/fixtures/exports/draft.xlsx), [approved example](../../tests/fixtures/exports/approved.xlsx)
+and [reload results](../../tests/fixtures/exports/reload.json) use synthetic data.
 
 Ran these commands in separate clean source archives with the locked
 environment, isolated PostgreSQL 16 schemas and local Chromium.
@@ -16830,9 +16831,9 @@ on test. No real data, paid inference, tagged or remote release.
 ### 2026-12-15 · T15.1 · native freeze, independent grading and fault matrix
 
 Branch `codex/t15-evaluation` from `452cc2a5ee7c019894a19951d3fcc38e4274b442`.
-See [the protocol](evaluation-protocol.md#m4-synthetic-01-review),
-[frozen inputs](../evals/gold/release-v1/freeze.json) and
-[case-level mandatory results](../evals/reports/v0.1/mandatory.json).
+See [the protocol](../evaluation-protocol.md#m4-synthetic-01-review),
+[frozen inputs](../../evals/gold/release-v1/freeze.json) and
+[case-level mandatory results](../../evals/reports/v0.1/mandatory.json).
 The input inventory hashes to `b72de19e2b39078f3f45ff955c84628c649ba34fd580885cb3072d602a545132`.
 The 14 development orders include the original 12 and two M1 demos.
 A separate author designed each additional split from the fictional
@@ -16883,7 +16884,7 @@ freeze before validation. No release policy yet.
 
 `25b069c` was the original freeze and matrix commit. A read-only reviewer
 confirmed five problems, two integration risks and one test gap.
-See [A01–A08](reviews/findings.md#t151--independent-review-before-the-validation-experiment).
+See [A01–A08](findings.md#t151--independent-review-before-the-validation-experiment).
 The paper orders, original answers, split manifest and native hashes
 are unchanged. Supplemented the originally explicit human driver
 choice in the test paper with its machine-readable ambiguity check
@@ -16907,7 +16908,7 @@ commit while implementing T15.2 with development data only.
 
 Independent recheck of `4073477` closed all original examples and
 identified additional A01b, A02b, A04b and A05b/A07b cases. See
-[the probes](reviews/findings.md#t151--grader-recheck-at-4073477).
+[the probes](findings.md#t151--grader-recheck-at-4073477).
 Ran focused `pytest tests/acceptance/test_release_gates.py -q --tb=short`
 with the new subsets. Nine, two and four failed before their fixes.
 47 passed after owner, applicability, dependency and native endpoint
@@ -16925,7 +16926,7 @@ this repair commit. Next recheck and continue development observations.
 
 ### 2026-12-15 · T15.2 · isolated native acquisition and control inputs
 
-T15.1 reviewer approved `862dde0`. See [findings](reviews/findings.md).
+T15.1 reviewer approved `862dde0`. See [findings](findings.md).
 Inspected the isolated knowledge contributor's renderer and acceptance
 test from the pinned base and checked both hashes on transfer. No editor
 was allowed to run a validation or held-out application case. The first
@@ -16999,7 +17000,7 @@ exercise refusal of an early or repeated test attempt. No policy issued.
 `python -m evals.runners.ablate_retrieval --split study-dev --output <fresh-path>`.
 The complete development ledger and readback passed with the same
 12/14, 13/14 and 13/14 discovery results as the pilot. The
-[review](reviews/findings.md#t152--preflight-review-at-d5f5d73) requested
+[review](findings.md#t152--preflight-review-at-d5f5d73) requested
 changes to evidence verification before sealing. The original trial is
 engineering evidence only. Validation and test business data remain unused.
 
@@ -17042,7 +17043,7 @@ evaluation, adoption decision or test launch yet.
 
 ### T15.2 · Reconcile reported and original evidence
 
-2026-12-16. The [second development review](reviews/findings.md#t152--development-receipt-audit-on-724a81f)
+2026-12-16. The [second development review](findings.md#t152--development-receipt-audit-on-724a81f)
 verified B03 and B05–07 and requested further work on B01, B02
 and B04. I reproduced the failures at 724a81f. The new permanent
 suite failed 26 cases on that base and passed 26 in an isolated copy.
@@ -17096,7 +17097,7 @@ version checks. No validation or held-out business run was made.
 
 ### T15.2 · Check measurement witnesses
 
-2026-12-16. The [independent preflight](reviews/findings.md#t152--measurement-witnesses-on-929fe50)
+2026-12-16. The [independent preflight](findings.md#t152--measurement-witnesses-on-929fe50)
 closed B01b, B02b and B04b at `929fe50`. I reproduced W01–07 before
 changing the observer. The reviewer had a genuine development receipt
 with SHA-256 `9b697680f6add78fdec0f59ff275e9aa743624a1874cb71ebf1800472a3890bb`.
@@ -17168,7 +17169,7 @@ Nothing in this entry is a registration, validation or held-out run.
 
 ### T15.2 · Reconcile source and decision inventories
 
-2026-12-16. The [independent review](reviews/findings.md#t152--contradictory-observations-before-the-first-seal)
+2026-12-16. The [independent review](findings.md#t152--contradictory-observations-before-the-first-seal)
 on `e5efc13` reproduced the genuine development run
 `bef46b1eee3b525a61f9614e1aa844f0922dcb858f6e2153b77c8ad2937326f9`.
 The reviewer's independent recount agreed. Rebuilding the manifest
@@ -17242,7 +17243,7 @@ evaluation remain pending.
 
 ### T15.2 · Verify the original workbooks and search limits
 
-2026-12-16. The [cumulative review of 1635ad2](reviews/findings.md#t152--cross-check-the-source-and-search-at-1635ad2)
+2026-12-16. The [cumulative review of 1635ad2](findings.md#t152--cross-check-the-source-and-search-at-1635ad2)
 returned CHANGES_REQUESTED. The reviewer independently enumerated
 the complete development experiment. Its untouched results agreed
 with the prior implementation. A new first seal also accepted six
@@ -17333,7 +17334,7 @@ Validation, test and the M4 advice experiment remain unopened.
 
 ### T15.2 · Verify clauses, links and search prefixes
 
-2026-12-16. The [fresh independent review](reviews/findings.md#t152--reconcile-the-first-capture-at-e71800c)
+2026-12-16. The [fresh independent review](findings.md#t152--reconcile-the-first-capture-at-e71800c)
 of `862dde0..e71800c` returned CHANGES_REQUESTED. It demonstrated
 that the changed output of an acquisition process could reach the
 first measurement while appearing internally consistent. The
@@ -17459,7 +17460,7 @@ validation or held-out business measurement has taken place.
 
 ### T15.2 · Bind the measurement to its original rows
 
-2026-12-16. The [independent review](reviews/findings.md#t152--check-native-ownership-and-candidate-evidence-at-295797c)
+2026-12-16. The [independent review](findings.md#t152--check-native-ownership-and-candidate-evidence-at-295797c)
 of `862dde0..295797c` requested changes before registration. I
 copied its synthetic development probes into a private archive of
 `295797c` and checked the retained records before and after changing
@@ -17546,7 +17547,7 @@ validation or held-out measurements were made.
 
 ### T15.2 · Verify the basis for each demand and comparison
 
-2026-12-16. The [independent review](reviews/findings.md#t152--verify-each-demand-and-packet-at-80f84ef)
+2026-12-16. The [independent review](findings.md#t152--verify-each-demand-and-packet-at-80f84ef)
 of `862dde0..80f84ef` requested changes after confirming IR4-01–04.
 I checked the altered receipts against an archive of `80f84ef` and
 added faults to the isolated development dispatcher. Neither a
@@ -17622,7 +17623,7 @@ was measured.
 
 ### T15.2 · Check native disputes and sequential controls
 
-2026-12-16. The [review of 06c35c8](reviews/findings.md#t152--verify-native-disputes-and-measured-controls-at-06c35c8)
+2026-12-16. The [review of 06c35c8](findings.md#t152--verify-native-disputes-and-measured-controls-at-06c35c8)
 requested changes. A fabricated dispute on M36-r1 changed its
 advisory packet without changing the reported score. A second
 probe changed 8,507,610 ns to 920,226,053,900 ns in E01. Five
@@ -17701,7 +17702,7 @@ candidate before registration. The held-out run has not started.
 
 ### T15.2 · Check interpretation evidence and reopen the advice run
 
-2026-12-16. [Independent review](reviews/findings.md#t152--check-the-entire-source-inventory-and-stored-advice-at-263c330)
+2026-12-16. [Independent review](findings.md#t152--check-the-entire-source-inventory-and-stored-advice-at-263c330)
 of `862dde0..263c330` requested changes. I read the E19 dispatch
 fault and the replacement parse receipt. The reviewer reproduced
 a false question in the eight-arm development score and an
@@ -17801,7 +17802,7 @@ advice measurement took place in these checks.
 
 ### T15.2 · Verify header locations and saved grades
 
-2026-12-16. An [independent cumulative review](reviews/findings.md#t152--scope-coordinates-and-report-publication-at-47d63c8)
+2026-12-16. An [independent cumulative review](findings.md#t152--scope-coordinates-and-report-publication-at-47d63c8)
 of `862dde0..47d63c8` requested two changes. I checked both
 against the development population in an archive of `47d63c8`.
 
@@ -17871,7 +17872,7 @@ acquisition or model invocation occurred in this step.
 
 ### T15.2 · Verify validation issues before crediting a refusal
 
-2026-12-16. The [independent review](reviews/findings.md#t152--independent-validation-and-bounded-readback-at-f94a70f)
+2026-12-16. The [independent review](findings.md#t152--independent-validation-and-bounded-readback-at-f94a70f)
 of `862dde0..f94a70f` verified IR8 and requested two further changes.
 The reviewer ran 65 checks plus separate fault probes. I used a
 clean archive of `f94a70f` and development input only. The probes
@@ -17958,7 +17959,7 @@ acquisition, model call or business input was used.
 
 ### T15.2 · Account for independent search timeouts
 
-2026-12-16. See the [independent review](reviews/findings.md#t152--independent-verification-limits-at-bb4d8c5).
+2026-12-16. See the [independent review](findings.md#t152--independent-verification-limits-at-bb4d8c5).
 On the development order complete the reviewer measured a
 31.939 s pipeline and 35.468 s enclosing process. The order,
 knowledge, plan and decision digests matched the ordinary path.
@@ -18041,7 +18042,7 @@ and simulated file failures were used.
 
 ### T15.2 · Count planner timeouts in the denominator
 
-2026-12-16. See [independent review at 28066b3](reviews/findings.md#t152--planner-timeout-at-28066b3).
+2026-12-16. See [independent review at 28066b3](findings.md#t152--planner-timeout-at-28066b3).
 The reviewer delayed the last visit by 30.05 seconds on development
 order complete. The pipeline took 32.049 s, the process 36.062 s.
 It visited two nodes, checked 20 definitions, retained LEVEL-A.1
@@ -18124,7 +18125,7 @@ the validation or held-out population was used for these checks.
 
 ### T15.2 · Preserve rule conflicts on timeout
 
-2026-12-16. See [independent review at d7c090b](reviews/findings.md#t152--rule-conflict-before-the-first-witness-at-d7c090b).
+2026-12-16. See [independent review at d7c090b](findings.md#t152--rule-conflict-before-the-first-witness-at-d7c090b).
 On development M41-r1 the reviewer delayed the hybrid arm after
 its third visit by 30.05 s. The pipeline took 32.205 s and the
 process 35.135 s. It used 12 checks and no model. Row and function
@@ -18215,7 +18216,7 @@ call was used for this repair.
 
 ### T15.2 · Verify where a blocker originated
 
-2026-12-16. [IR13-01](reviews/findings.md#t152--unproven-inherited-blockers-at-3bdeaa4)
+2026-12-16. [IR13-01](findings.md#t152--unproven-inherited-blockers-at-3bdeaa4)
 concerned the first measurement of a development capture. The
 independent reviewer held the other seven arms fixed. On M41-r1
 the faulty hybrid plan could supply a resource issue, a verification
@@ -18286,7 +18287,7 @@ orders, model calls or validation runs were used in this repair.
 
 ### T15.2 · Check the reason for a coverage refusal
 
-2026-12-16. [IR14-01](reviews/findings.md#t152--incorrect-reason-for-coverage-rejection-at-dc7fd0d)
+2026-12-16. [IR14-01](findings.md#t152--incorrect-reason-for-coverage-rejection-at-dc7fd0d)
 was reproduced on the reviewer's original eight development arms.
 Only the audit differed from the control. The worker rebuilt the
 report and its digest. Both audit inspection and first measurement
@@ -18383,7 +18384,7 @@ business evaluation on validation or test orders was made.
 
 ### T15.2 · Independent evaluator approval before application integration
 
-2026-12-16. The [cumulative review](reviews/findings.md#t152--evaluator-approval-at-40dc452)
+2026-12-16. The [cumulative review](findings.md#t152--evaluator-approval-at-40dc452)
 of the 55 files in `862dde0..40dc452` returned APPROVED. The
 reviewer used a separate archive of the candidate. These are
 development and control tests. They make no claim about reserved
@@ -18670,7 +18671,7 @@ protocol all matched. The readback also verified the mandatory
 receipt. The expected registration digest before committing
 was `82ddf5f150f7a52bbaa9489cabade79f921b6b4d43c78e2a9ed6af5d1284b911`.
 I verified the local model weights and server archive against
-[the recorded digests](model-endpoint.md), including the
+[the recorded digests](../reference/model-endpoint.md), including the
 56 extracted files and links. No inference ran in this check.
 
 ### T15.2 · Check actual staging and historical controls
@@ -18952,7 +18953,7 @@ input omitted validation and test papers and references. This
 check acquired no new observations.
 
 The reviewer checked T15-MR01–03 independently. See
-[the corrected measurement review](reviews/findings.md#t152--recheck-at-ae4ec67).
+[the corrected measurement review](findings.md#t152--recheck-at-ae4ec67).
 The next action is to register the agreed protocol on this branch.
 The full paired runs and feature integration are still pending.
 
@@ -18968,14 +18969,14 @@ uv run --offline --frozen python -Bu - protocol b0c6d8ffc76fc1fafe23c27c4c3130c1
 git diff --check
 ```
 
-The [saved record](../evals/reports/v0.1-first/protocol.json) had SHA-256
+The [saved record](../../evals/reports/v0.1-first/protocol.json) had SHA-256
 `c4bda282f9063f6098d692fd17074b21ced3a3a1fdcc73481865a601ba3268a0`.
 The receipt inventory after this step had SHA-256
 `f8e1a5b70e267a7ae71343f5e420d9cc1c0840e2f9c654f417bf0022ea87032f`.
 
 This seal matches the independently reviewed 6,932 bytes. It binds the
-[mandatory pass](../evals/reports/v0.1/mandatory.json) to the
-[frozen cases](../evals/gold/release-v1/freeze.json), 44 measurement
+[mandatory pass](../../evals/reports/v0.1/mandatory.json) to the
+[frozen cases](../../evals/gold/release-v1/freeze.json), 44 measurement
 files, the runtime, dependency lock and the written protocol.
 The limits include zero single-choice violations and zero critical
 acceptances. Adoption requires preserving correct refusals, meeting
@@ -19001,7 +19002,7 @@ python3 -B "$work/independent-archive.py" evals/reports/v0.1/development
 git diff --check
 ```
 
-The [saved record](../evals/reports/v0.1-first/development/manifest.json) had SHA-256
+The [saved record](../../evals/reports/v0.1-first/development/manifest.json) had SHA-256
 `e5729efbafa91f2fd46c3187a3001ef634b04b7d46588a11c770a8b4de508e62`.
 The receipt inventory after this step had SHA-256
 `e9459a9a39f350508fd7b9b4a0e968e1a7e5d71e5e092f658084652a31e7bb34`.
@@ -19024,7 +19025,7 @@ change and rejected a substituted order snapshot. In the official
 measurements only timings differed from rehearsal 49. This covered
 350 grade fields and 336 raw observation fields.
 
-The [development results](../evals/reports/v0.1-first/development/summary.md)
+The [development results](../../evals/reports/v0.1-first/development/summary.md)
 passed the gate. Function and hybrid each completed 13/14 orders and
 matched 6/6 useful maps. Row completed 12/14 and matched 5/6 maps.
 All three kept the 13 required abstentions. None marked a disqualified
@@ -19059,7 +19060,7 @@ python3 -B "$work/prove-failed-study.py" "$work/mr1-failed/validation"
 PYTHONPATH="$PWD/src:$PWD" BUSCONFIG_MODEL_MODE=disabled .venv/bin/python -BPu "$work/diagnose-val-first.py" "$work/mr1-failed/validation"
 ```
 
-The [failed manifest](../evals/reports/v0.1-first/validation/manifest.json)
+The [failed manifest](../../evals/reports/v0.1-first/validation/manifest.json)
 has SHA-256
 `e6b7714ee0923487241a1338376278a56bb8b3a1c18d2c036c6a355a0e8c14b9`.
 The 11 files total 14,931,530 bytes. Independent reconstruction
@@ -19079,7 +19080,7 @@ before a disclosed validation reuse.
 
 On 2026-12-20 local commit `630cd004a09439d0278c24981d104e98b7b79279`
 retained the first attempt at its original paths. Keep the entire
-[first archive](../evals/reports/v0.1-first/) including the original
+[first archive](../../evals/reports/v0.1-first/) including the original
 registration and development scores together. The path names in
 the commands above refer to that historical checkout.
 
@@ -19105,7 +19106,7 @@ Keep the failed attempt and use the original approval and correctness
 criteria. Reconcile only the diagnostic codes, direct field checks,
 allocated requirements and resulting preparation stop. The reviewer
 found that the two latter errors masked each other. See
-[the read-only review](reviews/findings.md#t152--first-validation-measurement-at-630cd00).
+[the read-only review](findings.md#t152--first-validation-measurement-at-630cd00).
 
 ```sh
 uv run --offline --frozen pytest -q --tb=short tests/acceptance/test_validation_measurement.py
@@ -19243,7 +19244,7 @@ RUN
 Linux x86-64, Python 3.12.16, independently reopened 14 orders in
 four families. Arithmetic agreed for 42 discovery records, 57 metrics,
 117 resource checks, 38 ablations and 28 replays. The
-[independent measurement recheck](reviews/findings.md#t152--measurement-recheck-at-b3ec1f2)
+[independent measurement recheck](findings.md#t152--measurement-recheck-at-b3ec1f2)
 closed three findings and raised T15-MR-REPORT01.
 
 ```sh
@@ -19311,7 +19312,7 @@ remain reserved.
 ### T15.2 · Close the report discrepancy and check the external matrix
 
 Independent reviewer `validation_citations` approved `3c36995` for
-T15-MR-REPORT01. The [recheck](reviews/findings.md#t152--standalone-report-recheck-at-3c36995)
+T15-MR-REPORT01. The [recheck](findings.md#t152--standalone-report-recheck-at-3c36995)
 also identified an error-path improvement and two opportunities
 for earlier rejection in the standalone reader.
 
@@ -19351,7 +19352,7 @@ Keep the held-out run reserved.
 
 Independent reviewer `validation_citations` approved
 `59e25eb00b2d088c40d4d03fea584abcf59c4a73` against `3c36995`.
-The [matrix recheck](reviews/findings.md#t152--matrix-recheck-at-59e25eb)
+The [matrix recheck](findings.md#t152--matrix-recheck-at-59e25eb)
 confirmed rejection before decoding and an unchanged positive
 report. I also checked the application and observer together in
 private synthetic rehearsals. They do not register or acquire
@@ -19686,7 +19687,7 @@ and hybrid, 12/14 for row. No new acquisition or model call.
 
 2026-12-20 UTC. The independent reviewer approved
 `e21ae4dc0d88355b4910c334afe06f7307b63ac1` for a new registration.
-The [review record](reviews/findings.md#t152--second-registration-review-at-e21ae4d)
+The [review record](findings.md#t152--second-registration-review-at-e21ae4d)
 includes the independent adversarial cases. In a private archive with
 local imports, the reviewer ran the following command.
 
@@ -19727,7 +19728,7 @@ uv run --offline --frozen python -Bu - protocol 1c4b9e33f2c0d7a68d2fe42e0858524b
 git diff --check
 ```
 
-The [saved record](../evals/reports/v0.1/protocol.json) had SHA-256
+The [saved record](../../evals/reports/v0.1/protocol.json) had SHA-256
 `32b4ec001e0b2e3d486001e1f69c904278c4a05f95fbf2fdb5c00b3f318284f9`.
 The receipt inventory after this step had SHA-256
 `781805614176c882f785fbef24ccdbe80bb0135fdb261cffe7a47f2b4353e5b1`.
@@ -19762,7 +19763,7 @@ python3 -B "$work/independent-archive.py" evals/reports/v0.1/development
 git diff --check
 ```
 
-The [saved record](../evals/reports/v0.1/development/manifest.json) had SHA-256
+The [saved record](../../evals/reports/v0.1/development/manifest.json) had SHA-256
 `c4f6ebd6ad6b453e4c4fa4fe9e1c4cd8c5657967e8eee0efb713ed16c60bdfb8`.
 The receipt inventory after this step had SHA-256
 `99509abb39d41b4c7890ce199db15af13d661828e5e52433a66e2f32cad5c1b4`.
@@ -19796,7 +19797,7 @@ process cost was 246.106 s, including 82.358 s for the pipeline.
 The original score replay took 0.027 s. The repeat does not
 replace that work or restore unseen status.
 
-The [reused development set](../evals/reports/v0.1/development/summary.md)
+The [reused development set](../../evals/reports/v0.1/development/summary.md)
 passed the gate. All 112 observations matched the earlier attempt
 outside the approved application identity and measured clocks.
 No new allocation question was expected or observed. Independent
@@ -19832,7 +19833,7 @@ python3 -B "$work/independent-archive.py" evals/reports/v0.1/validation
 git diff --check
 ```
 
-The [saved record](../evals/reports/v0.1/validation/manifest.json) had SHA-256
+The [saved record](../../evals/reports/v0.1/validation/manifest.json) had SHA-256
 `e0ca4a4d59dde95206dff77f145199af3fb01aa03531bca370f526d81ad3cf9d`.
 The receipt inventory after this step had SHA-256
 `b1fc65e0f701edf6641933c8558853f88a49d244a4d906444f17225355aa5dbb`.
@@ -19866,7 +19867,7 @@ process cost was 270.537 s, including 150.121 s for the pipeline.
 The original score replay took 0.217 s. The repeat does not
 replace that work or restore unseen status.
 
-All [nine validation cases](../evals/reports/v0.1/validation/summary.md)
+All [nine validation cases](../../evals/reports/v0.1/validation/summary.md)
 were reused. Both independent checks reconcile the 184 observations.
 Exactly seven records for alder-32 each gained two field questions.
 Outside the registered software, measured clocks, reconstructed
@@ -19915,7 +19916,7 @@ python3 -B "$work/count-advice-pairs.py" evals/reports/v0.1
 git diff --check
 ```
 
-The [saved record](../evals/reports/v0.1/advisory/observations.json.gz) had SHA-256
+The [saved record](../../evals/reports/v0.1/advisory/observations.json.gz) had SHA-256
 `44414487dfe29a599d4f9fb58b24aac39edb2892acc21ac10214e7c20394ab50`.
 The receipt inventory after this step had SHA-256
 `6cce77077f834d186c6b26c25a401add8e582f41358c4888b75e007b27d94acd`.
@@ -19956,7 +19957,7 @@ python3 -B "$work/cross-advice-server.py" "$work/t15-advisory-acquisition-server
 python3 -B "$work/count-advice-pairs.py" evals/reports/v0.1
 ```
 
-The [model summary](../evals/reports/v0.1/advisory/summary.json)
+The [model summary](../../evals/reports/v0.1/advisory/summary.json)
 and all 47 journal entries reconcile with 23 pairs. Each population
 had seven distinct requests. Five on development and two on validation
 had recorded provider input and output and a non-transport result.
@@ -19986,7 +19987,7 @@ uv run --offline --frozen python -Bu - decision bef488f3fc26d3d9f667e94412716645
 git diff --check
 ```
 
-The [saved record](../evals/reports/v0.1/decision.json) had SHA-256
+The [saved record](../../evals/reports/v0.1/decision.json) had SHA-256
 `febec90e1c6eb82d4e2308a1833586f0e1f74dedee74027850162dd613398306`.
 The receipt inventory after this step had SHA-256
 `3481e83299b8d88b1a63e94c550cff0a4dda7ea352eb0f7663a815477766f424`.
@@ -20024,7 +20025,7 @@ python3 -B "$work/independent-archive.py" evals/reports/v0.1/test
 git diff --check
 ```
 
-The [saved record](../evals/reports/v0.1/test/manifest.json) had SHA-256
+The [saved record](../../evals/reports/v0.1/test/manifest.json) had SHA-256
 `c8281ce9c137ea525ddae2d7ec0920126a661b64e1ca87cc06f14e8e3e0dc380`.
 The receipt inventory after this step had SHA-256
 `083f401520c977af0e7fcb6759920fea4cc2cdd213432c8f5e5e91f9257a6e66`.
@@ -20050,8 +20051,8 @@ time was 1.463 s. Each command stayed within the frozen caps.
 There were 160 candidate checks and 36 incomplete comparisons,
 zero model calls and no service charges.
 
-The sole v0.1 execution used the [committed decision](../evals/reports/v0.1/decision.json).
-The [test result](../evals/reports/v0.1/test/summary.md) passed the
+The sole v0.1 execution used the [committed decision](../../evals/reports/v0.1/decision.json).
+The [test result](../../evals/reports/v0.1/test/summary.md) passed the
 predeclared gate. There were six orders from three new synthetic
 families. Five orders were fully correct, with 5/6 useful maps,
 3/3 correct refusals, 0/3 wrong acceptances and 0/1 on the critical
@@ -20061,7 +20062,7 @@ precision 48/48 and selection precision 9/9. Function discovery
 recovered 10/10 resolvable targets after expansion. No row search
 was used. The six orders do not establish field performance.
 
-On [kite-62](../evals/reports/v0.1/test/kite-62.json) the application
+On [kite-62](../../evals/reports/v0.1/test/kite-62.json) the application
 rightly refused a same-function composition on F-LEVEL. Its empty
 map also omitted the independent F-BEACON choice SHADE.1.
 A correct refusal alone did not earn whole-order credit. The
@@ -20146,7 +20147,7 @@ Both paired commands verified their existing archives. The test
 command confirmed reuse of original observations without another
 execution. Ruff checked formatting on 379 files. Git checks passed.
 
-The [420-line report](../evals/reports/release-v0.1.md) has SHA-256
+The [420-line report](../../evals/reports/release-v0.1.md) has SHA-256
 `16f20a1251672075b3ea637a4a28e1edc34199d62f8cc20804b0b4ea07215a00`.
 The independent check verified 57 links, 133 metric fractions,
 ten families, all 23 missed order and policy combinations, seven
@@ -20168,7 +20169,7 @@ tests in 988.07 s with no skips, errors or failures. I checked
 the XML as well as the command exit. The three reviewers independently
 checked the scenario mapping, event history, costs, judgements,
 human-facing report and software identity. See their
-[findings and checks](reviews/findings.md#t15--cumulative-feature-review-at-7a37af4).
+[findings and checks](findings.md#t15--cumulative-feature-review-at-7a37af4).
 
 ```sh
 export BUSCONFIG_MODEL_MODE=disabled
@@ -20301,7 +20302,7 @@ I also checked the full Git range from `fc9c38d` and the six paths
 modified since `7a37af4`. The only non-documentation edits are the
 report generator and its focused tests. Both original reviewers of
 the reported issues approved their repairs. See the
-[independent checks](reviews/findings.md#t15--report-corrections-at-3aa1e18).
+[independent checks](findings.md#t15--report-corrections-at-3aa1e18).
 
 ```sh
 git diff --check main..HEAD
@@ -20358,9 +20359,9 @@ The recorded software history, lint, formatting, Git, evidence
 and all three population readbacks passed. The working tree and
 HEAD remained unchanged. No new observations or policy changes.
 
-**T15 gate passed locally.** The [registered decision](../evals/reports/v0.1/decision.json)
+**T15 gate passed locally.** The [registered decision](../../evals/reports/v0.1/decision.json)
 retains function discovery at 20 with the model disabled. The
-[report](../evals/reports/release-v0.1.md) retains the 3/9 validation
+[report](../../evals/reports/release-v0.1.md) retains the 3/9 validation
 and 5/6 test results, the incomplete first measurement, failed
 controls and missing human measurements. The test orders have
 been seen. Give the operational package its own version and keep
@@ -20465,7 +20466,7 @@ pinned registry for persisted input. Regenerate pre-repair contextual T06
 artifacts from pinned sources. Context-free legacy records remain readable
 but cannot pass this replay entry point. Replay verifies consistency against
 retained interpretation inputs. Original source authenticity requires
-separate verification. See [the replay contract](source-language-templates.md#replay-and-compatibility).
+separate verification. See [the replay contract](../reference/source-language-templates.md#replay-and-compatibility).
 
 ## T06.1–T06.3 — Independent order interpretation and linking
 
@@ -20633,8 +20634,9 @@ order facts by the rule evaluator.
 
 # Historical record
 
-Design: Bus_Config_AI_Detailed_Design_EN_v3.md
-Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
+> Archived service history. Older paths and instructions refer to their original commits.
+> See the [current handoff](../status.md) and [task map](../README.md).
+
 Current milestone: M1 (deterministic baseline)
 Current subtask: post-M0 review repairs for T03 through T05.2
 Status: verified locally on `codex/post-m0-review-repairs`
@@ -20676,7 +20678,7 @@ and validating the publication gate.
 
 ## T05.2 — Reviewed experience rules
 
-The [authoring workbook](../templates/experience_rules.xlsx) and [compiled predicates](experience-rules-example.json)
+The [authoring workbook](../../templates/experience_rules.xlsx) and [compiled predicates](../examples/experience-rules-example.json)
 contain one fictional example of each of the seven rule types. On the dark-trim
 example, selecting `SEND.1` activates the receiver dependency and its explicit
 exception to `DARK.1`. Replacing it with `STORE.1` removes both the derived receiver
@@ -20717,8 +20719,8 @@ validation, checksums and the knowledge CLI. The compiled rule example is a draf
 
 ## T05.1 — Reviewed configuration attribute import
 
-The [authoring workbook](../templates/configuration_attributes.xlsx) indexes five
-fictional library facts over three configuration revisions. The [import report](attribute-import-example.json)
+The [authoring workbook](../../templates/configuration_attributes.xlsx) indexes five
+fictional library facts over three configuration revisions. The [import report](../examples/attribute-import-example.json)
 records three definitions, both input hashes, workbook row cells, native DOCX
 blocks and zero issues. E22 produces a blocker with the edited row and the
 contradictory source block. Duplicate keys have no winner. Current effective
@@ -20744,7 +20746,7 @@ All uv commands used `UV_CACHE_DIR=/tmp/busconfig-uv-cache`.
 | Focused compiler runs with `-k 'not template'`, `-k template`, `-k scoped_typed`, `-k distinct_ids` and `-k historical_library` | First 21 import checks passed, then the native template passed. Later RED checks exposed two incorrect unit acceptances, one unsupported explicit dimensionless label, a document ID collision, and missing catalog identity/lifecycle in the assertion. |
 | `uv run pytest tests/unit/test_knowledge_compiler.py tests/unit/test_rules.py -q` | Exit 4, missing T05.2 test file, zero tests collected. Ran the T05.1 test file separately. `uv run busconfig --help` lists only `doctor`; the knowledge CLI is assigned to T05.3. |
 | Bundled Node, `/private/tmp/busconfig-t051/build.mjs` and `/private/tmp/busconfig-t051/check-view.mjs` | Rendered and inspected all three sheets. Reloaded the saved workbook in the artifact engine and verified FALSE, numeric zero, an edited TRUE and duplicate detection. Native Excel interaction was not tested. |
-| `uv run python -` with the code in [the authoring guide](knowledge-authoring.md#reproduce-the-example-import), then `cmp - docs/attribute-import-example.json` on replay | Produced the checked-in report and verified byte-for-byte replay. |
+| `uv run python -` with the code in [the authoring guide](../guides/knowledge-authoring.md#reproduce-the-example-import), then `cmp - docs/attribute-import-example.json` on replay | Produced the checked-in report and verified byte-for-byte replay. |
 | `uv run pytest tests/unit/test_knowledge_compiler.py -q`, `uv run pytest tests/unit -q`, `uv run pytest tests/integration -q`, `uv run pytest -q` | 36 attribute tests, 151 unit tests, 86 integration tests and 293 full-suite tests passed on the final code. |
 | `uv run ruff check .`, `uv run ruff format --check src synthetic evals tests`, `git diff --cached --check` and scoped staged diff review | Lint passed, all 27 Python files passed format checking and the staged diff passed whitespace checking. Reviewed the eight task files; the existing root `.DS_Store` edit remained unstaged. |
 
@@ -20757,7 +20759,7 @@ Snapshot compilation and the knowledge CLI belong to T05.3.
 
 ## T04.3 — DOCX extraction completeness and structural loss
 
-The [extraction report and visual review](docx-profile.md#extraction-completeness-report-and-visual-review)
+The [extraction report and visual review](../reference/docx-profile.md#extraction-completeness-report-and-visual-review)
 reconciles five source configuration headings with four mapped occurrences in
 the synthetic fixture. Two occurrences claim the same revision. The unmapped
 heading, its unassigned clause, both conflicting bodies, and the unsupported
@@ -20796,7 +20798,7 @@ attribute assertions, the derived wide display and import validation.
 
 ## T04.2 — Explicit DOCX effective content
 
-The synthetic [E21 document](../tests/fixtures/docx/e21.docx) produced three
+The synthetic [E21 document](../../tests/fixtures/docx/e21.docx) produced three
 configuration revisions, 23 source blocks and zero issues under its declared
 `WORD_FINAL` policy. The first revision retained 15 body blocks and returned
 13 in its effective view. “Pulse twice” and the nested-cell “West” were both
@@ -20836,7 +20838,7 @@ approval. T04.3 owns the structural inventory and duplicate active-identity chec
 
 ## T04.1 — DOCX heading and table hierarchy
 
-The [native fixture](../tests/fixtures/docx/hierarchy.docx) produced **three
+The [native fixture](../../tests/fixtures/docx/hierarchy.docx) produced **three
 configuration revisions under two functions**, with 18 source blocks and zero
 structural issues. The first revision has ten body blocks. Its nested table
 sits between two paragraphs of the same outer cell. The next two revisions
@@ -20885,7 +20887,7 @@ duplicate active-identity checks.
 The unknown-header case added a column to an otherwise fully mapped sheet.
 The issue names `pins!F5`, the unmapped column is `pins!F`, and the parser
 retains the raw text at `pins!F6` as unresolved. The four checked-in reports
-replayed exactly. The [partial pin report](../tests/fixtures/xlsx/partial/pins.normalized.json)
+replayed exactly. The [partial pin report](../../tests/fixtures/xlsx/partial/pins.normalized.json)
 has seven blocking layout issues. The switch value report has three formula
 issues. The reordered pin and value pin reports are complete.
 
@@ -20931,8 +20933,8 @@ the task commit.
 
 | Scenario | Source cells and observed result |
 | --- | --- |
-| E11–E12 | In the [pin report](../tests/fixtures/xlsx/value-rules/pins.normalized.json), D4/E4/F4 contain current vent, historical lamp and planned spare. North and South have the same J1/P7 in B4:C4 and B5:C5. Their rows have distinct source subjects. All 12 cells produced assertions and the report has zero issues. |
-| E13–E15 | In the [switch report](../tests/fixtures/xlsx/value-rules/switches.normalized.json), D4 is Boolean false, F4 is integer zero, G4 is a slash blank, and E5 is an ordinary blank. Blank E4 is inapplicable with explicit false D4 as evidence. C4 retains `0/1/2/3`. B5 records two physical positions and C5 independently retains the five-state sequence. |
+| E11–E12 | In the [pin report](../../tests/fixtures/xlsx/value-rules/pins.normalized.json), D4/E4/F4 contain current vent, historical lamp and planned spare. North and South have the same J1/P7 in B4:C4 and B5:C5. Their rows have distinct source subjects. All 12 cells produced assertions and the report has zero issues. |
+| E13–E15 | In the [switch report](../../tests/fixtures/xlsx/value-rules/switches.normalized.json), D4 is Boolean false, F4 is integer zero, G4 is a slash blank, and E5 is an ordinary blank. Blank E4 is inapplicable with explicit false D4 as evidence. C4 retains `0/1/2/3`. B5 records two physical positions and C5 independently retains the five-state sequence. |
 | E26 | The switch report has 21 source blocks and 21 assertions. B6 contains `=1+1` with no stored result. D6 and F6 contain `=TRUE()` and `=2+2` with deliberately inconsistent stored false and zero. All three asserted results are missing. One `FORMULA_CACHE_MISSING` issue and two `FORMULA_CACHE_UNVERIFIED` issues cite the exact blocks and make the report incomplete. |
 
 ### Commands and observed results
@@ -20976,9 +20978,9 @@ parser's complete output, including the mapping diagnostics.
 | `tests/fixtures/xlsx/{reordered,partial}/pins.xlsx` and adjacent `pins.normalized.json` | Two synthetic derivatives of the M32 pin workbook. Each JSON contains the source hash, native cell evidence, issues and completeness report. |
 | `docs/{decisions,progress}.md` | Record the mapping rules, verification and handoff. |
 
-**Parser issue report.** The [reordered sample](../tests/fixtures/xlsx/reordered/pins.normalized.json)
+**Parser issue report.** The [reordered sample](../../tests/fixtures/xlsx/reordered/pins.normalized.json)
 has five blocks and zero issues. Its planned and historical columns have exchanged
-positions. The [partial sample](../tests/fixtures/xlsx/partial/pins.normalized.json)
+positions. The [partial sample](../../tests/fixtures/xlsx/partial/pins.normalized.json)
 has five blocks and seven blocking `PARSE_INCOMPLETE` issues. B5 and C5 lost
 their merged scope, D5 sits under an incorrect scope, three required pairs are
 therefore missing, and one worksheet has no mapping. The values in B6:D6 remain
@@ -21013,7 +21015,7 @@ tables require their own mappings.
 
 ## M0 review repairs
 
-The review reopened the [foundation gate](Bus_Config_AI_Implementation_Plan_EN_v1.md#8-stage-gates-and-verification-commands)
+The review reopened the [foundation gate](../design/Bus_Config_AI_Implementation_Plan_EN_v1.md#8-stage-gates-and-verification-commands)
 after the original 137 tests passed. A stale order context survived JSON reload,
 and the acceptance suite admitted bad fixture variants even after their digests
 were updated. The repair branch starts at clean `main` commit `2d5dfeb`.
@@ -21055,7 +21057,7 @@ provenance while preserving current, historical and planned column scopes.
 
 ## T02.3 — Native anchor fixtures
 
-The [input-only native manifest](../tests/fixtures/anchors/manifest.json) inventories
+The [input-only native manifest](../../tests/fixtures/anchors/manifest.json) inventories
 22 XLSX files and one DOCX, totalling 159,118 native-file bytes. Twelve order
 revisions share one MICA-K1 catalog. The 12 independent references still specify
 five selections, five required abstentions, one resolved exclusion and one
@@ -21342,8 +21344,9 @@ whole-order validation, model-client or deployment qualification.
 
 # Historical record — T01.2
 
-Design: Bus_Config_AI_Detailed_Design_EN_v3.md
-Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
+> Archived service history. Older paths and instructions refer to their original commits.
+> See the [current handoff](../status.md) and [task map](../README.md).
+
 Current milestone: M0
 Current subtask: T01.2
 Status: verified
@@ -21437,8 +21440,9 @@ remaining tasks/gates pass.
 
 # Historical record — T01.1
 
-Design: Bus_Config_AI_Detailed_Design_EN_v3.md
-Plan: Bus_Config_AI_Implementation_Plan_EN_v1.md
+> Archived service history. Older paths and instructions refer to their original commits.
+> See the [current handoff](../status.md) and [task map](../README.md).
+
 Current milestone: M0
 Current subtask: T01.1
 Status: verified

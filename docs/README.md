@@ -1,0 +1,45 @@
+# Documentation map
+
+Start with [current state and next work](status.md). Use the row for the change
+and read only the referenced sections. Paths in the table start at
+[`src/busconfig/`](../src/busconfig/) unless prefixed with `/` for the repo root.
+Test names are selectors for `uv run --frozen pytest -q` under [tests](../tests/).
+
+## Choose a task
+
+| Change | Read first | Entry points | Focused tests |
+| --- | --- | --- | --- |
+| Setup, documentation, CI or PR | [Contributor workflow](guides/contributing.md) | [check_repo.py](../scripts/check_repo.py) | [`unit/test_check_repo.py`](../tests/unit/test_check_repo.py) |
+| Windows desktop or new product scope | [Desktop decisions and gaps](design/desktop.md) | Service reuse starts at [`pipeline.py`](../src/busconfig/pipeline.py) | Follow the desktop acceptance table. No desktop test runner exists yet. |
+| Service behavior and invariants | [Design v3](design/Bus_Config_AI_Detailed_Design_EN_v3.md) §§1–5, 8 and [contracts](reference/contracts.md) | [`domain/`](../src/busconfig/domain/), [`pipeline.py`](../src/busconfig/pipeline.py) | [`unit/test_identity_contracts.py`](../tests/unit/test_identity_contracts.py) |
+| Workbook or document ingestion | [DOCX profile](reference/docx-profile.md), design §6 | [`ingest/`](../src/busconfig/ingest/) | [`integration/test_xlsx_parser.py`](../tests/integration/test_xlsx_parser.py), [`integration/test_docx_parser.py`](../tests/integration/test_docx_parser.py) |
+| Knowledge and requirements | [Authoring](guides/knowledge-authoring.md), [source templates](reference/source-language-templates.md), §§7, 9 | [`knowledge/`](../src/busconfig/knowledge/), [`orders/`](../src/busconfig/orders/) | [`unit/test_rules.py`](../tests/unit/test_rules.py), [`unit/test_order_interpretation.py`](../tests/unit/test_order_interpretation.py) |
+| Matching, constraints and selection | [Retrieval](reference/retrieval-baseline.md), [validation](reference/engineering-validation.md), §§10–12 | [`retrieval/`](../src/busconfig/retrieval/), [`validation/`](../src/busconfig/validation/), [`selection/`](../src/busconfig/selection/) | [`unit/test_retrieval.py`](../tests/unit/test_retrieval.py), [`unit/test_candidate_validation.py`](../tests/unit/test_candidate_validation.py), [`unit/test_selection_contracts.py`](../tests/unit/test_selection_contracts.py) |
+| Model behavior | [Local endpoint](reference/model-endpoint.md), §13 | [`models/`](../src/busconfig/models/), [`prompts/`](../src/busconfig/prompts/) | [`unit/test_model_contracts.py`](../tests/unit/test_model_contracts.py) |
+| Storage and recovery | [Development database](operations/database.md), §14 | [`persistence/`](../src/busconfig/persistence/), [`workflow/`](../src/busconfig/workflow/), [`/migrations/`](../migrations/) | [`integration/test_revision_repository.py`](../tests/integration/test_revision_repository.py) |
+| Review, API and UI | [Transitions](reference/review-transitions.md), [HTTP contract](reference/api.md), §§15–16 | [`review/`](../src/busconfig/review/), [`api/`](../src/busconfig/api/), [`ui/`](../src/busconfig/ui/) | [`integration/test_http_api.py`](../tests/integration/test_http_api.py), [`browser/test_review_flow.py`](../tests/browser/test_review_flow.py) |
+| Export | [Column contract](reference/export-columns.md), §17 | [`export/`](../src/busconfig/export/) | [`integration/test_workbook_export.py`](../tests/integration/test_workbook_export.py), [`browser/test_export_flow.py`](../tests/browser/test_export_flow.py) |
+| Evaluation | [Synthetic data](reference/synthetic-data.md), [frozen protocol](evaluation-protocol.md), §18 | [`/synthetic/`](../synthetic/), [`/evals/`](../evals/) | [`acceptance/test_release_report.py`](../tests/acceptance/test_release_report.py) |
+| Release and recovery | [Environment](operations/environment.md), [operator runbook](operations/runbook.md), [release evidence](operations/release-readiness.md) | [`operations/`](../src/busconfig/operations/), [`/deploy/`](../deploy/), [`/scripts/`](../scripts/) | [`unit/test_release_bundle.py`](../tests/unit/test_release_bundle.py), [`acceptance/test_operations_evidence.py`](../tests/acceptance/test_operations_evidence.py) |
+
+For a walkthrough use the [model-free draft](guides/m1-demo.md),
+[review demo](guides/review-demo.md) or [end-to-end demo](guides/demo.md).
+For service task IDs and dependencies search the [implementation plan](design/Bus_Config_AI_Implementation_Plan_EN_v1.md)
+by task number. It records the service milestones. The desktop has separate requirements.
+
+## Where to write
+
+| Directory | One home for each kind of material |
+| --- | --- |
+| [design](design/) | Product scope, architecture, decisions, implementation plans and acceptance design |
+| [guides](guides/) | Step-by-step tasks for developers and users |
+| [reference](reference/) | Current interfaces, input semantics, validation and domain behavior |
+| [operations](operations/) | Environment inventory, deployment, recovery and release records |
+| [examples](examples/) | Synthetic artifacts and their local captions. Keep reusable blank forms in [templates](../templates/). |
+| [history](history/) | Superseded [ledger](history/progress.md), [decisions](history/decisions.md), [review notes](history/findings.md) and [past goal](history/persistent-goal.txt). Search by ID when investigating earlier behavior. |
+
+Keep the current handoff short. Replace obsolete status here in [status.md](status.md).
+Use Git and PRs for per-change history. Link a maintained page from this index
+instead of copying it elsewhere. Keep generated measurements in [evals/reports](../evals/reports/).
+The protocol is hashed at its original path. Six title-only forwarding pages
+at this level keep frozen links usable. Do not add content to those pages.

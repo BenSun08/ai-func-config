@@ -14,7 +14,7 @@ configuration heading levels, and a catalog keyed by exact heading text.
 Configuration labels are local to each function. Each entry declares a
 configuration ID, configuration revision ID, revision and optional lifecycle.
 An omitted lifecycle stays unknown. Duplicate JSON keys are rejected before
-building the catalog. The [synthetic profile](../tests/fixtures/docx/hierarchy.profile.json)
+building the catalog. The [synthetic profile](../../tests/fixtures/docx/hierarchy.profile.json)
 maps two revisions under Beacon and one under Latch.
 
 A same-level or shallower heading closes the corresponding section. Deeper
@@ -30,8 +30,8 @@ In `ParseResult.configurations`, resolve `function_heading_id`,
 `configuration_heading_id` and the ordered `body_block_ids` against
 `source_blocks`. A table contributes a structural block followed by its physical
 cells' content in row order. A nested table appears between the surrounding
-paragraphs in its cell. The native [fixture](../tests/fixtures/docx/hierarchy.docx)
-and its [hierarchy JSON](../tests/fixtures/docx/hierarchy.json) show the result.
+paragraphs in its cell. The native [fixture](../../tests/fixtures/docx/hierarchy.docx)
+and its [hierarchy JSON](../../tests/fixtures/docx/hierarchy.json) show the result.
 
 Every block cites the document ID and hash. Its locator records the heading
 path, zero-based traversal index and main-part XML path. XML sibling positions
@@ -77,8 +77,8 @@ or inherited-style issue blocks the whole import. The result's completeness
 flag covers the whole document. The catalog lifecycle stays separate from the
 final-text view. Knowledge approval and publication belong to T05.
 
-The [E21 profile](../tests/fixtures/docx/e21.profile.json) and
-[native fixture](../tests/fixtures/docx/e21.docx) show the policy in use.
+The [E21 profile](../../tests/fixtures/docx/e21.profile.json) and
+[native fixture](../../tests/fixtures/docx/e21.docx) show the policy in use.
 The parser retains “pulse twice” and the nested-cell “West” as deleted evidence.
 The current clause reads “On contact, pulse once.” The following wrapped
 paragraph reads “Wait for the return signal.”
@@ -123,7 +123,7 @@ versions outside release membership.
 
 Use the declared levels and exact catalog entries at publication,
 on reload and when passing `profile=` to
-[`import_attributes`](knowledge-authoring.md). Require the
+[`import_attributes`](../guides/knowledge-authoring.md). Require the
 reported number of function headings when present. A mapped
 function can have an empty occurrence. Every configuration
 heading must have its own unit. Earlier standalone reports
@@ -173,8 +173,8 @@ inspection. Content uncertainty at such a boundary blocks the effective import.
 
 ### Extraction completeness report and visual review
 
-Reviewed the [synthetic loss fixture](../tests/fixtures/docx/structural-loss.docx)
-with the [E21 profile](../tests/fixtures/docx/e21.profile.json). Its SHA-256 is
+Reviewed the [synthetic loss fixture](../../tests/fixtures/docx/structural-loss.docx)
+with the [E21 profile](../../tests/fixtures/docx/e21.profile.json). Its SHA-256 is
 `567f0504701a71e65094e7e49784bebca232a6886f13c2f6698bd3d236656a0f`.
 The independent inventory uses native paragraph positions in
 `word/document.xml` and the rendered heading labels. The integration test

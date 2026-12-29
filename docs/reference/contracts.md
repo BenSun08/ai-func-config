@@ -625,7 +625,7 @@ default. Schema validation is not evidence that a result was correctly produced.
 `Requirement`, `SignalBinding`, `EntityLink`, `ObligationAllocation`, `BranchGuard`,
 `CoverageLink`, `DependencyEdge`, `SourceSpan` and the snapshot types provide typed
 supporting records. Source behavior and legacy `RuleRevision` expressions remain
-inert text. The [T05.2 compiler](knowledge-authoring.md#authoring-experience-rules)
+inert text. The [T05.2 compiler](../guides/knowledge-authoring.md#authoring-experience-rules)
 validates a restricted, typed condition tree and action before evaluation. Input commands, verifier ASTs and execution policies are
 completed in their owning tasks before consumers are implemented, with schema and
 caller updates where necessary.
@@ -847,7 +847,7 @@ list to the library hash. `ConfigRevision.parent_block_ids` identifies
 effective parent material separately from `source_block_ids`. The
 `definition_ids` union is used by evidence checks. Both formal behavior
 and each port retain their own citations. Legacy snapshots omit the new
-fields. The [authoring contract](knowledge-authoring.md#reviewed-engineering-supplement)
+fields. The [authoring contract](../guides/knowledge-authoring.md#reviewed-engineering-supplement)
 also defines `ONE_OF` on an enumerated property.
 
 The supplement and retrieval use the same `AttributeDefinition.comparison_spec`
@@ -1050,7 +1050,7 @@ spans. Every pair remains UNCERTAIN with UNREVIEWED state. Proposals stay
 outside the linked order. Invalid sets return a blocking issue and no
 partial proposals.
 
-The [source prompts](../prompts) link to the packaged resources under
+The [source prompts](../../prompts) link to the packaged resources under
 `src/busconfig/prompts`. Each trusted contract has a versioned name and
 content hash. Source strings in the user JSON cannot create new message
 roles or invoke tools.
@@ -1147,7 +1147,7 @@ independently and cannot supply or replace a dictionary exclusion.
 ## T11 · Persistence contract
 
 `persistence.repository.Repository` defines the T11.2–3 protocol.
-`PostgresRepository` implements it. See [the transaction sequence](database.md).
+`PostgresRepository` implements it. See [the transaction sequence](../operations/database.md).
 
 The application opens an explicit PostgreSQL URL. Each public write owns
 one short transaction. Migrations take a transaction-scoped advisory
@@ -1404,7 +1404,7 @@ any of these pins.
 
 `orders.native.native_document_id` includes the byte hash, business
 revision, role and reader/layout profile, preserving the existing v2
-Mica v1 identifiers described in [database identity](database.md#durable-identity-registration).
+Mica v1 identifiers described in [database identity](../operations/database.md#durable-identity-registration).
 Each of `mica-pins-v2`, `mica-logic-v2` and `mica-switches-v2` pins
 the layout explicitly in its document ID, alongside `xlsx-values-v2`.
 These independent role versions use the existing `mica-v1` language.
@@ -1414,7 +1414,7 @@ IDs remain supported. The caller must not reuse an opaque ID for
 different evidence.
 
 The web importer reserves `DOC-READ1-` plus 64 lowercase hexadecimal
-digits for a [proven change to the native reading](database.md#durable-identity-registration).
+digits for a [proven change to the native reading](../operations/database.md#durable-identity-registration).
 Hash the source metadata excluding the path and ID, and all native
 blocks in parser order excluding their generated block and document
 IDs. The resulting document ID also changes row, block, assertion
@@ -1441,7 +1441,7 @@ must reproduce the entire previous input with its original catalog,
 filenames and active answers. A current policy name alone cannot
 establish that the reader still produces that input. If a new interpretation
 needs v11, replay alone cannot authorize a fresh report on an
-old link. Read the [two provisional v10 builds](decisions.md#t06-link-07--development-receipts)
+old link. Read the [two provisional v10 builds](../history/decisions.md#t06-link-07--development-receipts)
 only at the original commit. Never relabel their output.
 
 For a custom row compare all native labels, reviewed references,
@@ -1781,7 +1781,7 @@ describes the anticipated whole-order report. A signature additionally
 requires a current decision, report and valid native originals. Manual verification
 requires the exact check digest, and gap confirmation the recorded
 search digest. All requests are independently authorized and checked
-at the HTTP and command boundaries. See [browser replay](review-demo.md).
+at the HTTP and command boundaries. See [browser replay](../guides/review-demo.md).
 
 A function detail without an assessment uses the same evidence
 projection as an assessed function. Review entries in the view are
@@ -2229,7 +2229,7 @@ For the outage check, keep a new worker relay attached. The
 monitor must first verify the pinned model name through that
 relay. At the prompt the operator has 240 seconds to stop the
 dedicated process, verify exit on the workstation and use the
-[one-time confirmation](runbook.md#optional-real-worker-interruption).
+[one-time confirmation](../operations/runbook.md#optional-real-worker-interruption).
 Use the operator's own new, single-link, 0600 regular file.
 Three spaced probes must each connect to the same private forward
 and observe closure without receiving a single response byte.
@@ -2495,7 +2495,7 @@ reproduction, excluding cold builds and refusal controls.
 
 ## T15 · Offline evaluation
 
-The independent [protocol](evaluation-protocol.md) and frozen inventories
+The independent [protocol](../evaluation-protocol.md) and frozen inventories
 live outside the application. A case carries one order ID, family,
 whole acceptable plan maps, the demand partition and evidence relationships.
 The observer supplies individual decision rows before any collapsing into
@@ -2512,9 +2512,9 @@ Changing a frozen reference or split is a new experiment version.
 
 For the committed v0.1 study, run `python -m scripts.check_artifacts`
 from the locked project environment. The command binds the
-[final receipt file](../evals/reports/v0.1/receipts.json) and the
+[final receipt file](../../evals/reports/v0.1/receipts.json) and the
 advice acquisition commit independently. It also checks the
-[report](../evals/reports/release-v0.1.md) against its rendering.
+[report](../../evals/reports/release-v0.1.md) against its rendering.
 The three population commands use recorded evidence when the
 archives exist. A missing or damaged file invalidates verification.
 Never remove a test directory or test seal to obtain a fresh score.
@@ -2540,7 +2540,7 @@ A dispatched timeout counts once, among sent requests.
 
 Measurement version 2 binds the original registration, receipts
 and both earlier manifests in `first_attempt`. Check the complete
-[earlier inventory](evaluation-protocol.md#measurement-history-and-reuse).
+[earlier inventory](../evaluation-protocol.md#measurement-history-and-reuse).
 Absent `required_issues` means no additional paper codes for the
 replay diagnostics. It never waives the per-function issue test.
 
@@ -2572,7 +2572,7 @@ separate from the application API and from the historical M1 smoke report.
 The evaluator requires recorded comparison operands, revision definitions
 and search priorities. A digest alone can establish the identity of a
 record without establishing the validity of what was measured. See
-[measurement checks](evaluation-protocol.md#what-an-observation-must-establish).
+[measurement checks](../evaluation-protocol.md#what-an-observation-must-establish).
 
 Each observation carries an exact `components` map. Its `package`,
 `link_policy`, `source_actions` and `domain_evidence` identify the
@@ -2598,7 +2598,7 @@ digests and `sources` with original roles, versions and decision tables.
 The table records use ordered rows and preserve the parent metadata.
 Read the original files before examining application output. A revised
 parser report cannot change the identity or type of an input.
-See the [frozen profile and search bounds](evaluation-protocol.md#what-an-observation-must-establish).
+See the [frozen profile and search bounds](../evaluation-protocol.md#what-an-observation-must-establish).
 
 The first automatic revision has no parent or human edit. The recorded
 preference must match the selected member of that function's actual

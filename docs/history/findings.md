@@ -3,7 +3,7 @@
 All references are local commits. Each review reads the cumulative changes against
 the design and the parent task. An implementation pass and regression evidence
 are separate from reviewer acceptance. Severity and line references refer to the
-reviewed version. The [progress ledger](../progress.md) records verification runs.
+reviewed version. The [progress ledger](progress.md) records verification runs.
 
 ## T16 cumulative review
 
@@ -11,7 +11,7 @@ Three independent read-only reviews of
 `4e22bd61a4488543c4f92c3f76c3c9590748bf70` through
 `196a4f52f0e2327161a0754c0175db86e7d69700` requested the
 following checks. All reproductions use synthetic data. A reader
-can find the [repair runs](../progress.md#t16-cumulative-review-and-operator-checks)
+can find the [repair runs](progress.md#t16-cumulative-review-and-operator-checks)
 in the T16 ledger.
 
 | ID and severity | Evidence at the reviewed commit | Disposition and required recheck |
@@ -19,7 +19,7 @@ in the T16 ledger.
 | T16-FW-01 · P2 | `operations/monitor.py:136–156` could accept the served name at or beyond the deadline after JSON processing or connection close. A delayed match falsely confirmed the provider. | Start the clock before setup and check after close and matching. Exercise both limits, equality, late completion and a timely positive. |
 | T16-FW-02 · P3 | `scripts/drill_worker.py:127–159` accepted an otherwise successful retry with no model diagnosis or a mismatched profile. | Require `MODEL_UNAVAILABLE` on the completed retry in both interruption cases. Check a timeout separately. |
 | T16-SHIP-OBS1 · P3 | `tests/acceptance/test_operations_evidence.py:63–100` accepted removal or substitution of reported host, wheel and build-project data. | Check the fixed platform, valid host fields, exact wheel plan and build identity derived from the runtime. The receipt alone cannot independently measure a machine. |
-| T16-SHIP-OBS2 · P3 | A private macOS pytest directory inherited group 0. Two operator tests failed until the reviewer used the intended primary group. | Added the directory precondition to [environment setup](../environment.md#configure-the-full-test-suite). Keep the ownership checks. |
+| T16-SHIP-OBS2 · P3 | A private macOS pytest directory inherited group 0. Two operator tests failed until the reviewer used the intended primary group. | Added the directory precondition to [environment setup](../operations/environment.md#configure-the-full-test-suite). Keep the ownership checks. |
 | T16-FR01 · P1 | `operations/inventory_sources.py:100` and `persistence/artifacts.py:79` called the current publication check for prior installations. This blocked backup, decisions, packetless function pages and connected workbook verification. | Require exact archived knowledge and evidence without granting authority for new work. Test native and API releases, approvals, mixed inventories, drafts and damaged files. |
 | T16-FR02 · P2 | `api/orders.py:37–38` checked eligibility before matching the CREATE key. `api/intake.py:249–265` denied both the first upload and an empty rebind. | Return the original exact receipt. Reject a changed actor or body for the same key. Offer an explicit, audited way to submit all documents with a replacement pin. |
 
@@ -46,7 +46,7 @@ and passed 104 offline checks plus nine assertions on recorded
 deployment and recovery results. Two clean builds of the source
 archive matched at 575,977 bytes. In a package assembled from the
 later candidate, only the commit field of `origin.json` changed.
-Use the [original source and digest](../release-readiness.md#reproduce-this-installation).
+Use the [original source and digest](../operations/release-readiness.md#reproduce-this-installation).
 
 The reviewer checked the registration histories, six Git evidence
 pins, all 17 measures on each split, the restored approval and five
@@ -56,7 +56,7 @@ did not repeat the live services or collect new evaluation data.
 **T16-DOC-COUNT · P3 · Confirmed.** At `af6fe59`,
 `docs/progress.md:100–101,184,1310–1312` paired the number of
 test names from both documents with the file count from the plan.
-That obscured the two additional design paths. The [recheck](../progress.md#t16-doc-count--count-the-plan-and-design-paths-separately)
+That obscured the two additional design paths. The [recheck](progress.md#t16-doc-count--count-the-plan-and-design-paths-separately)
 found both files in all four revisions and ran both modules.
 No test or score changed. Independent wording recheck pending.
 
@@ -84,12 +84,12 @@ The deployment and candidate environments both used 0.1.1.
 
 These were offline reviews. Two reviewers applied the deployment
 and restore assertions to existing receipts. The recovery review used
-in-memory rows for the additional history checks. The [live exercises](../progress.md#t163--reproduce-a-delivery-from-the-tested-source)
+in-memory rows for the additional history checks. The [live exercises](progress.md#t163--reproduce-a-delivery-from-the-tested-source)
 ran separately on private PostgreSQL, Chrome, Calc and Linux.
 The [cumulative findings](#t16-cumulative-review) remain
 FIXED_AND_VERIFIED. No new blocking or acceptance-related issue
 was found. Repeated listing is faster, but the cost of the first
-read still applies. See [measurements and limits](../progress.md#t16-picker--display-installed-releases-across-pages).
+read still applies. See [measurements and limits](progress.md#t16-picker--display-installed-releases-across-pages).
 
 ### T16-OBS · Acceptance gate
 
@@ -102,7 +102,7 @@ injector expected two values and a single label. The linker now
 returns the invalid flag as well as the dispute flag and retains
 sets of labels and owner claims. Both `complete` and `E01` failed
 in capture before the evaluator could check the injected owner.
-The [targeted repair](../progress.md#t16-obs--test-an-incorrect-instance-owner)
+The [targeted repair](progress.md#t16-obs--test-an-incorrect-instance-owner)
 preserves both flags and changes the owner and labels only in
 the synthetic worker. Require the recorded incorrect owners and
 the evaluator's native instance error. No change to the application,
@@ -121,7 +121,7 @@ measurement. Four further controls showed that either removing
 the injection or bypassing the owner check would fail the tests.
 There was no new finding.
 
-The reviewed commit passed all four [test groups](../progress.md#t16-grouped-verification), including both fault cases. **FIXED_AND_VERIFIED.**
+The reviewed commit passed all four [test groups](progress.md#t16-grouped-verification), including both fault cases. **FIXED_AND_VERIFIED.**
 
 ### Independent recheck through 95accef
 
@@ -129,7 +129,7 @@ Three reviewers returned APPROVED on
 `95accefc6844458f6375a7bf89950269b0d1bc10` for the software changes
 after `fcdeb74`. The independent tests used isolated archives with
 synthetic files and in-memory repository boundaries. See the
-[PostgreSQL, HTTP and browser regressions](../progress.md#t16-fw-03--recheck-installed-readers)
+[PostgreSQL, HTTP and browser regressions](progress.md#t16-fw-03--recheck-installed-readers)
 for the separate application runs.
 
 - **T16-FW-03 — FIXED_AND_VERIFIED.** The workflow reviewer
@@ -199,7 +199,7 @@ PostgreSQL, Chrome or the Linux host is recorded separately.
 | T16-SHIP-OBS4 · P3 | Replacing only `SnapshotCompilation._verify` within a running process changed eligibility but left the previous displayed status. Deployment already requires a restart. | Refresh display status on a change of this verifier. Preserve independent command checks. |
 | T16-SHIP-OBS5 · P3 | A changed installation with the same ID returned HTTP 422 for altered membership and truncated data, while trailing space returned 409. All three refused the bytes. | Treat invalid installed records as HTTP 409 on both release lists. Preserve underlying validation diagnostics outside this presentation boundary. |
 
-See the [new regressions](../progress.md#t16-fw-03--recheck-installed-readers).
+See the [new regressions](progress.md#t16-fw-03--recheck-installed-readers).
 Independent confirmation passed on `95accef` as recorded above.
 
 ### T16 knowledge repair after recheck
@@ -211,9 +211,9 @@ read the exact original. A mismatched digest, native reference,
 projection, membership or workbook still prevents verification.
 New publication, associations, edits, signatures and runs require
 an eligible release. T16-FR02 now checks prior commands first and
-permits [explicit replacement](../api.md#recover-an-order-after-a-knowledge-change)
+permits [explicit replacement](../reference/api.md#recover-an-order-after-a-knowledge-change)
 with the first or complete upload. Retained roles cannot be silently
-reinterpreted. The [repair evidence](../progress.md#t16-fr01-and-t16-fr02--knowledge-history-and-first-upload)
+reinterpreted. The [repair evidence](progress.md#t16-fr01-and-t16-fr02--knowledge-history-and-first-upload)
 includes failures, permanent regressions and probes using the prior
 program. Independent software verification passed on `fcdeb74`.
 Rehearse recovery with the updated delivery before closing T16.3.
@@ -223,7 +223,7 @@ Rehearse recovery with the updated delivery before closing T16.3.
 A current v11 order failed the rebind check on `196a4f5`. Its
 workbooks were reproducible. The early check in `workflow/stages.py`
 allowed only v9 and the job version omitted the custom reader.
-The [local repair](../progress.md#t16-replay--reader-version-on-a-retained-order)
+The [local repair](progress.md#t16-replay--reader-version-on-a-retained-order)
 requires an exact replay for either policy and pins both in the
 queue. Independent rechecks confirmed that mismatched readings
 and registry changes block reassociation. Review of the same
@@ -242,7 +242,7 @@ in-memory fictional Office documents, reviewed catalog inputs, snapshot
 replay and the deterministic order pipeline. They reached validation
 eligibility without signing in a database. Neither ran the evaluation.
 Both requested changes. The two reports of a Word field conflict are
-one issue. See [owner checks](../progress.md#current-execution).
+one issue. See [owner checks](progress.md#current-execution).
 
 | ID | Priority | Initial evidence at dc176fd and required action |
 |---|---|---|
@@ -311,7 +311,7 @@ progress were outside the checked paths.
 For **M4-T03-R1** the owner confirmed that old or planned signatures
 could appear in a complete current table. The first repair still allowed
 a second note cell beside the caption. Both cases now require review.
-See the [implementation record](../progress.md#current-execution) for
+See the [implementation record](progress.md#current-execution) for
 the version change and rechecks. The independent disposition is pending.
 
 ### M4 native recheck at 25416e1
@@ -629,7 +629,7 @@ The two incompatible builds are confined to an unmerged branch.
   Six others and 16 pre-v10 receipts succeeded. Inspect transient
   bytes with the original producer. Use v11 for the completed
   reader and reject the ambiguous v10 token. See the
-  [support boundary](../decisions.md#t06-link-07--development-receipts).
+  [support boundary](decisions.md#t06-link-07--development-receipts).
 - **T06-PERF-01 · P3.** `domain/order_demands.py:327–329`
   replicated the whole group's evidence even for functions with
   no root in the catalog. The reviewer observed 66,820 references
@@ -683,7 +683,7 @@ lack the new ownership questions. Comparing their hashes to
 today's deterministic output made the full gate fail. Changing
 the old hashes would misrepresent the measured inference.
 Preserve the existing byte pins. Check the original v2 controls
-in both directions and make a fresh [development measurement](../model-endpoint.md#current-custom-order-comparison).
+in both directions and make a fresh [development measurement](../reference/model-endpoint.md#current-custom-order-comparison).
 Validate the two changed inputs and issue lists separately from
 the complete replay. Exercise edits to each capture, directory
 redirection and changes to unrelated decisions and packets.
@@ -752,7 +752,7 @@ This pass used isolated synthetic data and no live services.
 
 ### T07-M1-DOC-03 · P3 · Distinguish replay from approval
 
-The reviewer found that the [progress log](../progress.md#order-evidence-after-linking)
+The reviewer found that the [progress log](progress.md#order-evidence-after-linking)
 at `2bed79d` overstated two older orders' eligibility and
 reported evidence counts as root counts. The owner re-created
 the orders in `dc176fd` and checked them in both later commits.
@@ -832,9 +832,9 @@ to the findings at `9b27e4a`.
 
 | Reviewer | Disposition | Evidence |
 |---|---|---|
-| `t16_lineage_recheck` | R02b, R03b, R04b · FIXED_AND_VERIFIED | Migration 003 and the old headers agreed in eight probes. The wrong Boolean, hard failure and resolved demand were refused. Seven additional attempt probes and both sides of `ff3d726` explain the two v2 formats. See [owner checks](../progress.md#t162-r02b04b--reconcile-the-backup-with-the-recorded-generation). |
+| `t16_lineage_recheck` | R02b, R03b, R04b · FIXED_AND_VERIFIED | Migration 003 and the old headers agreed in eight probes. The wrong Boolean, hard failure and resolved demand were refused. Seven additional attempt probes and both sides of `ff3d726` explain the two v2 formats. See [owner checks](progress.md#t162-r02b04b--reconcile-the-backup-with-the-recorded-generation). |
 | `t16_engine_recheck` | B1-R1, W02a · FIXED_AND_VERIFIED | Approved. Each installation purpose rejected 19 malformed records before allocation. Valid double build and independent stop passed. Three mixed model profiles refused ordinary smoke before any write. Both host and worker commands now require two builds. |
-| `t16_loss_recheck` | W03a, UI1a · FIXED_AND_VERIFIED | Approved. Eleven relay probes and 16 exit sequences distinguished the first response byte from a closed connection. The browser test holds the exact pending script and selects both files before release. See [owner checks](../progress.md#t163-b1-r1-w03a-and-follow-up-operator-checks). |
+| `t16_loss_recheck` | W03a, UI1a · FIXED_AND_VERIFIED | Approved. Eleven relay probes and 16 exit sequences distinguished the first response byte from a closed connection. The browser test holds the exact pending script and selects both files before release. See [owner checks](progress.md#t163-b1-r1-w03a-and-follow-up-operator-checks). |
 
 The lineage reviewer requested changes on R03c. The engine
 reviewer also found a new diagnostic issue. Both reproduced
@@ -844,7 +844,7 @@ through the standard interface.
 | ID and severity | Evidence at `7d965e2` | Correction and required regression |
 |---|---|---|
 | T16.2-R03c · P2 | `operations/inventory_lineage.py:45–61` missed the projected fact check in `review/clarifications.py:54–56`. An interrupted second answer addressing the original `Socket` instead of `socket` could pass inventory but fail resume. The reviewer reproduced this with a linked order and a condition substitute. | Share the recorded target check. Require rejection with the old ID and successful readback and resume with the effective ID. Use actual PostgreSQL, matching request and snapshot hashes, and a valid parent in both cases. |
-| T16.3-B1-R1a · P3 | `scripts/release_engine.py:200` read a field of a non-object JSON root. Installation failed before creation but `scripts/release.py:407–414` did not catch AttributeError. | Check the root type. The [CLI regression](../progress.md#t163-b1-r1a--diagnose-the-receipt-before-reading-fields) at `94ab5eb` checks fixed diagnostics and no new instance for null, Boolean, number, list and string. |
+| T16.3-B1-R1a · P3 | `scripts/release_engine.py:200` read a field of a non-object JSON root. Installation failed before creation but `scripts/release.py:407–414` did not catch AttributeError. | Check the root type. The [CLI regression](progress.md#t163-b1-r1a--diagnose-the-receipt-before-reading-fields) at `94ab5eb` checks fixed diagnostics and no new instance for null, Boolean, number, list and string. |
 
 ### Targeted recheck at 6fef1fd
 
@@ -861,7 +861,7 @@ of the Linux rehearsals. Neither reviewer used live services.
   one rejected all three. Current IDs passed. Parent records and
   original assertions were unchanged. Another 212 comparisons
   found no change to current input targeting. See
-  [PostgreSQL and UI checks](../progress.md#t162-r03c--a-second-answer-must-name-the-effective-field).
+  [PostgreSQL and UI checks](progress.md#t162-r03c--a-second-answer-must-name-the-effective-field).
 - **T16.3-B1-R1a · FIXED_AND_VERIFIED**. `t16_engine_recheck`
   exercised the CLI and JSON decoder in memory. Sixteen non-object
   records across the two installation purposes returned 1 with
@@ -918,7 +918,7 @@ second requested changes before integration.
   operator client required an explicit current response. A read
   snapshot cannot account for later writes. The reviewer used Git
   objects and in-memory substitutes. The [owner's two-page Chrome
-  and PostgreSQL tests](../progress.md#t16-w06--verify-the-displayed-approval-again-on-transfer)
+  and PostgreSQL tests](progress.md#t16-w06--verify-the-displayed-approval-again-on-transfer)
   exercised real browser and application behavior separately.
 
 - **T16-W07 · corrected in `397d43a`**. `handoff_integrity`
@@ -961,7 +961,7 @@ second requested changes before integration.
   the owner's collection record and both unchanged test files.
   The reviewer did not run the suite.
 - **T16-W07 · FIXED_AND_VERIFIED**. On the independent
-  [clean installation](../progress.md#interruption-with-the-dedicated-cpu-model),
+  [clean installation](progress.md#interruption-with-the-dedicated-cpu-model),
   each delivered reply had a worker receipt for the first
   ASSESS attempt, within its timeout. The profile and both usage
   counts matched. Killing the worker with a held request gave
@@ -969,7 +969,7 @@ second requested changes before integration.
   cases](../examples/operations/worker-restart.json). The model
   process and SSH forward were observed separately.
 - **T16-LH-S01 · FIXED_AND_VERIFIED**. Exercised the suggested
-  [interruption across restoration](../progress.md#recover-an-interrupted-clarification)
+  [interruption across restoration](progress.md#recover-an-interrupted-clarification)
   on a separate five-order installation. The two real HTTP
   resumes had the same response. The new site recorded a single
   REVIEW. The original kept its pending event after restart.
@@ -980,7 +980,7 @@ second requested changes before integration.
 
 The following dispositions close the findings raised at
 `3c7c977`. The checks above identify the review scope at each
-intermediate commit. The [clean handoff](../release-readiness.md)
+intermediate commit. The [clean handoff](../operations/release-readiness.md)
 and [Linux evidence](../examples/operations/deployment.json)
 use the corrected source. The original confirmations of code
 defects and the separate failure-injection experiments have
@@ -1132,7 +1132,7 @@ plans. The reviewer rejected 21 mutations and reproduced two reasons
 on a single branch. The review covered the freeze and registration
 inputs, without database, model, validation or test execution.
 
-See [the repair checks](../progress.md#t152--verify-competing-claims-before-registration).
+See [the repair checks](progress.md#t152--verify-competing-claims-before-registration).
 The [independent recheck](#t152--recheck-at-ae4ec67) follows.
 
 ## T15.2 · Recheck at ae4ec67
@@ -1674,7 +1674,7 @@ on titles containing JSON. The review reopened 29 files, 54
 source cells, 13 headings and the M38 and M42 history. Nine
 timing samples reached 32,767 characters. Ruff, format and
 diff passed. No Office, model, database or business evaluation.
-See [the repair checks](../progress.md#m0-02r1921--inspect-each-quoted-key-once).
+See [the repair checks](progress.md#m0-02r1921--inspect-each-quoted-key-once).
 
 ## EG-06 · Evidence for first-table headings at a1e149e
 
@@ -1703,7 +1703,7 @@ two source blocks. D4 remained unresolved, approval returned
 Preserve every affected source once in v2 and cite its cache
 issue. Keep v1 stable. The review did not repeat a database
 upgrade, browser, full regression or business evaluation.
-See [the repair and upgrade](../progress.md#eg-06-w66--retain-first-table-formula-evidence).
+See [the repair and upgrade](progress.md#eg-06-w66--retain-first-table-formula-evidence).
 
 ## M0 · Decimal readings and whole keys at 2e9d68e
 
@@ -1739,7 +1739,7 @@ source locations, 13 revision headings, both M38 submissions,
 M42 history, 63 rejected retries, long paths and the earlier
 interval controls. Ruff, format and diff passed. The reviewer
 did not run Office, a database, a model or split evaluation.
-See [the reproductions and repair](../progress.md#m0-02r1718--keep-readings-and-check-complete-quoted-keys).
+See [the reproductions and repair](progress.md#m0-02r1718--keep-readings-and-check-complete-quoted-keys).
 
 ## EG-06 · Structural formula ownership at e3d2c17
 
@@ -1772,7 +1772,7 @@ on 0a0fc04. This affected structure and provenance. The report
 remained incomplete with no assertions. The v2 and two HTTP
 controls passed. Preserve range ownership in both readers and
 test each region without adding cache metadata to v1.
-See the [repair evidence](../progress.md#eg-06-w65--preserve-formula-ownership-in-structural-reports).
+See the [repair evidence](progress.md#eg-06-w65--preserve-formula-ownership-in-structural-reports).
 The review excluded browser, performance, full regression,
 model execution and split evaluation.
 
@@ -1809,7 +1809,7 @@ adjacent path, and allow ordinary prose followed by a reading.
 space before a unit or reading, including a working header
 and title from cd41456. A regular note survived. Accept single
 line horizontal spacing without removing meaningful breaks.
-All three findings are confirmed. See [the repair and native controls](../progress.md#m0-02r1416--preserve-intervals-and-spaced-paths).
+All three findings are confirmed. See [the repair and native controls](progress.md#m0-02r1416--preserve-intervals-and-spaced-paths).
 
 ## EG-06 · Joint review of formula boundaries at cd41456
 
@@ -1840,7 +1840,7 @@ Clarify and test both, preserving false and zero as literals.
 
 Reproductions from `local/nativecheck.py` and `local/test_joint.py`
 used the real loopback service and a temporary PostgreSQL schema.
-See the [repair evidence](../progress.md#eg-06-w64--keep-formula-outputs-from-joining-tables).
+See the [repair evidence](progress.md#eg-06-w64--keep-formula-outputs-from-joining-tables).
 
 ### EG-06 · W62 and W63 approval at 9de7e5a
 
@@ -1907,7 +1907,7 @@ to `input["Expected (°C)"]["09:00"]` reached logic!B4 while
 the key `Expected (°C)["M31-r1"]` reached ConfigAttributes!C7:D7
 and the first DOCX table. The opposite forms were refused.
 Check the complete field under both entry points and preserve
-a standalone reading. See [the reproduction and repair](../progress.md#m0-02r1113--check-enclosed-assignments).
+a standalone reading. See [the reproduction and repair](progress.md#m0-02r1113--check-enclosed-assignments).
 
 No Office UI, database, external services, model or held-out
 business evaluation was part of this review.
@@ -1945,7 +1945,7 @@ distinct from a numbered order qualifier and reopen the files.
 The review used private `pairs.py`, `structured.py`,
 `adjacent.py`, `extra.py`, `prior_public.py`, `readback.py` and
 `validpaths.py` in an isolated candidate. No business evaluation,
-office UI, database or model was needed. See [the recheck](../progress.md#m0-02r910--check-qualified-assignments-and-units).
+office UI, database or model was needed. See [the recheck](progress.md#m0-02r910--check-qualified-assignments-and-units).
 
 ## EG-06 · Wrapped tokens at 76f0e33
 
@@ -1976,7 +1976,7 @@ controls retained strict mapping. Ignore whitespace in the
 whole-cell comparison used to stop extraction, preserve source
 spans and verify both the current and historical API paths.
 
-See [the regression and upgrade results](../progress.md#eg-06-w63--recognize-wrapped-words-in-later-tables).
+See [the regression and upgrade results](progress.md#eg-06-w63--recognize-wrapped-words-in-later-tables).
 
 ## EG-01 · Altered file after a partial summary at 8e207a7
 
@@ -2017,7 +2017,7 @@ selected row and supplying a fresh digest incorrectly gave
 `MANIFEST_MISMATCH`. No altered file passed. Preserve the
 file diagnosis after a successful comparison, including a
 duplicate selection, without accepting any additional bytes.
-See [the recheck](../progress.md#eg-01-rk07--diagnose-altered-supplementary-workbooks).
+See [the recheck](progress.md#eg-01-rk07--diagnose-altered-supplementary-workbooks).
 
 ## M0 · Structured assignments at d8eb549
 
@@ -2056,7 +2056,7 @@ C7:D7 or the first DOCX function heading. Apply the same checks
 to each independent field and open the native results. Keep
 the uppercase identifier, units and normal expectations.
 
-See [the follow-up](../progress.md#m0-02r78--qualified-names-and-assignments).
+See [the follow-up](progress.md#m0-02r78--qualified-names-and-assignments).
 
 ## EG-06 · Range outputs and a linked separator at 8e74525
 
@@ -2120,7 +2120,7 @@ Compare the displayed words conservatively at a possible later
 boundary. Keep exact matching for accepting the first table,
 retain source text and test both live and earlier first approval.
 
-See [the repair and upgrade runs](../progress.md#eg-06-w5962--range-outputs-and-table-boundaries).
+See [the repair and upgrade runs](progress.md#eg-06-w5962--range-outputs-and-table-boundaries).
 
 ## EG-01 · Scalar eligibility and legacy reports at 53861b2
 
@@ -2166,7 +2166,7 @@ had four passes and five new failures, then eight passes and
 two new failures. The initial browser sandbox limitation was
 resolved by repeating that group with local Chromium access.
 No full historical deployments or held-out measurements.
-See [the follow-up](../progress.md#eg-01-rk0506--eligible-rule-inputs-and-partial-reports).
+See [the follow-up](progress.md#eg-01-rk0506--eligible-rule-inputs-and-partial-reports).
 
 ## M0 · Authored annotation boundaries at 35f31c7
 
@@ -2210,7 +2210,7 @@ Both reopened with their original coordinates and widths.
 
 These were newly pinned synthetic mutations. No leak was observed
 in the committed pack. See the
-[reproductions and regression](../progress.md#m0-02r36--authored-annotation-boundaries).
+[reproductions and regression](progress.md#m0-02r36--authored-annotation-boundaries).
 
 ## EG-06 · Formula outputs at cf36c81
 
@@ -2259,7 +2259,7 @@ array or data table owns the cell. Compare identical source
 bytes before and after the policy change.
 
 That independent review did not run the whole suite, a browser, model or
-held-out evaluation. See the [repair evidence](../progress.md#eg-06-w5658--formula-outputs-and-stored-claims).
+held-out evaluation. See the [repair evidence](progress.md#eg-06-w5658--formula-outputs-and-stored-claims).
 
 ## EG-01 · Inventory of condition operands
 
@@ -2273,7 +2273,7 @@ both paths supplied a positive control. A blanket removal of
 projected facts would lose a real citation there.
 
 Check the complete inventory as well as the issue links and the
-browser. See [the repair and compatibility tests](../progress.md#eg-01-rk04--inventory-of-condition-operands).
+browser. See [the repair and compatibility tests](progress.md#eg-01-rk04--inventory-of-condition-operands).
 
 ## M0 · Input isolation at 8c67060
 
@@ -2321,7 +2321,7 @@ These were synthetic mutations with newly pinned hashes. The
 existing pack did not contain the added labels. The reviewer
 did not exercise external CI, Office rendering, a model, a live
 database or any held-out business cases. See the
-[follow-up](../progress.md#m0-02r--native-headings-and-sparse-sheets).
+[follow-up](progress.md#m0-02r--native-headings-and-sparse-sheets).
 
 ## EG-06 · Linked native ranges at 9ae0dd3
 
@@ -2365,7 +2365,7 @@ New probe results on v19 were eight passes and eight failures.
 Validate collection ownership before interpreting links, reconcile
 the effective positions, and keep absent caches typed. Recheck
 the prior reader, historical evidence, the new generation and both
-approval paths. See the [repair evidence](../progress.md#eg-06-w5255--links-and-inherited-display).
+approval paths. See the [repair evidence](progress.md#eg-06-w5255--links-and-inherited-display).
 
 ## EG-01 · Condition citations at a8bd753
 
@@ -2408,7 +2408,7 @@ the browser. No evidence of changed business decisions. Resolve
 roles from the recorded conflict and its condition, test both
 directions of the collision, and stop legacy verification at the
 oldest possible writer. Recheck with the real queue and earlier
-receipts. See the [repair record](../progress.md#eg-01-rk0103--condition-citations).
+receipts. See the [repair record](progress.md#eg-01-rk0103--condition-citations).
 
 ## M0 · Independent foundation recheck at 40ef44c
 
@@ -2435,8 +2435,8 @@ Office session, remote CI or held-out execution was part of this pass.
 The source bundle as committed had none of these added columns
 or cross-family moves. These reproductions did not establish an
 incorrect downstream approval. Follow the
-[numeric checks](../progress.md#m0-01--preserve-numeric-facts-before-hashing)
-and the [T02 checks](../progress.md#m0-0204--anchor-identity-and-input-isolation)
+[numeric checks](progress.md#m0-01--preserve-numeric-facts-before-hashing)
+and the [T02 checks](progress.md#m0-0204--anchor-identity-and-input-isolation)
 before closing M0.
 
 ## Earlier gate audit before the M4 freeze
@@ -2583,7 +2583,7 @@ The draft export retained all four original cells.
 | L01 P2 | `api/views.py:43–61,154–155,196–197` and `review/service.py:31–50,149–165` checked the link marker only. A changed alias reviewer or owner still left a draft ready for approval. After signing, reconfirming an old mechanism returned 200 and invalidated the approval. | Check the ledger before displaying editability, previewing or accepting changes. Retain the earlier receipt and generation. Exercise a full replacement and retry. |
 | L02 P2 | `api/views.py:63–90,129–141` and `ui/templates/decision.html:23–29` exposed IDs without original name and location for an unassigned row. Two identical labels had no online route to pins!A4/B4 and A5/B5. | Link the original clauses to their issue IDs and cells. Check a missing or unknown owner, repeated names, multiple spans and scope with the API and a browser. |
 
-See [the local correction](../progress.md#eg-01-l01l02--actions-and-unassigned-rows).
+See [the local correction](progress.md#eg-01-l01l02--actions-and-unassigned-rows).
 Repeat independent review on the corrected branch.
 
 ### EG-01 · Checkpoint authority and non-demand rows at d6463f2
@@ -2599,7 +2599,7 @@ passed and three failed. Verdict CHANGES_REQUESTED.
 | M01 P2 | `workflow/jobs.py:25–46,215,278` omitted the registry. After INGEST or PLAN, changing the owner or reviewer left the version unchanged. `workflow/stages.py:219–229,288–323` reused the old order. `runner.py:113–128` replaced an approved decision with an unreviewable draft. Original approval replay still worked. | Pin the registry digest. Exercise each checkpoint, active attachment, retry, unchanged continuation and replacement. Keep both pointers on failure. |
 | M02 P2 | `domain/order_demands.py:290–303,336–345` correctly kept a baseline reference separate from a demand. `api/views.py:45–82` and `ui/templates/decision.html:23–37` could not locate six blocking issues on two unknown rows when there was no residual demand. | Resolve row and span citations by issue ID. Exercise identical baselines, absent descriptions, repeated clauses, working and historical scopes, keyboard links and desktop and narrow screens. |
 
-See [the corrections](../progress.md#eg-01-m01m02--worker-authority-and-row-issues).
+See [the corrections](progress.md#eg-01-m01m02--worker-authority-and-row-issues).
 Repeat independent review on the combined changes.
 
 ### EG-01 · Validation evidence at fe8ef0e
@@ -2616,7 +2616,7 @@ CHANGES_REQUESTED.
 | --- | --- | --- |
 | N01 P2 | `api/views.py:47–85,171–195` limited the source index to intake issues. `validation/order.py:171`, `validation/source_behavior.py:89–118` and `validation/composition.py:173–188` could cite original clauses or assertions after a clean intake. Opposing commands in E4, bilingual E4/E5 conflicts and a dependency opposed by a negative declaration all blocked approval correctly. On both decision and function pages the blockers had no source links. | Use the displayed issues and the pinned source ledger. Verify exact spans, row identity, historical replay and keyboard access. Do not infer rows from matching labels or add demands. |
 
-See [the correction and real browser checks](../progress.md#eg-01-n01--locate-validation-evidence).
+See [the correction and real browser checks](progress.md#eg-01-n01--locate-validation-evidence).
 Repeat independent review on the combined changes.
 
 ### EG-06 · Scope anchors and redirected links at 40ef44c
@@ -2649,7 +2649,7 @@ past XFD. In the old order path a single XFE1 reference, a
 range link and a merge ending in XFE passed. Check the last
 column in preflight and retain the original member on refusal.
 
-See [the v19 verification](../progress.md#eg-06-w4951--scope-anchors-and-redirected-links).
+See [the v19 verification](progress.md#eg-06-w4951--scope-anchors-and-redirected-links).
 
 ### EG-06 · Three worksheet boundaries at e245d59
 
@@ -2697,7 +2697,7 @@ and inherited dark paper the reviewer could find B3 and B4 but
 not B2. Report both causes, keeping the anchor and the real header.
 
 No incorrect choice was demonstrated. See the [implementation and
-verification](../progress.md#eg-06-w4548--native-worksheet-boundaries).
+verification](progress.md#eg-06-w4548--native-worksheet-boundaries).
 
 ### EG-06 · Title extent at 8daaf89
 
@@ -2736,7 +2736,7 @@ table list covered unused cells. In
 `ingest/xlsx_parser.py:535–536` that list blocked a flat title
 where strict review passed. Apply the existing empty decoration
 exception to tables. Retain merged title, scope and data controls.
-See the [verification record](../progress.md#eg-06-w4244--title-and-blank-cells).
+See the [verification record](progress.md#eg-06-w4244--title-and-blank-cells).
 
 ### EG-01 · Rule and function references at a73cd7b
 
@@ -2781,7 +2781,7 @@ unattributed. All three orders remained blocked for approval.
 Verify the rule's source before using its actual effect to link
 the question. Keep ordinary applicability questions separate.
 
-See the [verification record](../progress.md#eg-01-p0305--distinct-rule-references).
+See the [verification record](progress.md#eg-01-p0305--distinct-rule-references).
 
 ### EG-01 · Function evidence scope at a23f44b
 
@@ -2793,7 +2793,7 @@ Its API and excerpt showed only trim A6 through D6. A reviewer
 could attribute a demand to an unrelated function. Keep the
 order finding and keyboard link, qualify its scope, and check
 the decision and both functions. See the
-[verification record](../progress.md#eg-01-ui01--scope-of-an-uncovered-requirement).
+[verification record](progress.md#eg-01-ui01--scope-of-an-uncovered-requirement).
 
 ### EG-01 · Independently required lamp at 0d310e3
 
@@ -2819,7 +2819,7 @@ the parent. A 409 on INK.2 and successful WAX.1 replacement showed
 that approval checks still held. Join the saved rule source to the
 guard and rejected choice. Retain current conflicts and verify
 READY copies and incomplete jobs across versions. See the
-[verification record](../progress.md#eg-01-p02--independent-child-demand).
+[verification record](progress.md#eg-01-p02--independent-child-demand).
 
 ### EG-01 · Branch history at c931f41
 
@@ -2847,7 +2847,7 @@ The full run chose WAX.1. The issue did not permit approval.
 Keep failed attempts in both the plan and report. Distinguish
 them from active obligations in the action controls, issue cards
 and workbook. Reopen both old and new files. See the
-[verification record](../progress.md#eg-01-p01--rejected-dependencies).
+[verification record](progress.md#eg-01-p01--rejected-dependencies).
 
 ### EG-01 · Diagnostic search before allocation
 
@@ -2859,7 +2859,7 @@ stopped normally in the application. Approval remained blocked.
 The observation check rejected the extra visit. Require the actual
 allocation result to be clear before exploring any pool. Test both
 source layouts and preserve search for omissions alone.
-The [ledger](../progress.md#eg-01-q01--fixed-pool-allocation)
+The [ledger](progress.md#eg-01-q01--fixed-pool-allocation)
 records the reproducer. **FIXED_AND_VERIFIED** in the independent
 review at `0d310e3`. Three disputed inputs changed from one visit
 to none. An omitted candidate still allowed one visit. The full
@@ -2908,7 +2908,7 @@ seven-case native probe confirmed the remaining mixed-identity gap.
 | O01 · P2 confirmed | `domain/order_linking.py:450,475–487` left the instance unassigned. The function conflicts survived in `domain/order_demands.py:309–325`. With A4 F-TAG, C4 UNKNOWN and E4 requiring F-LEVEL, `retrieval/evidence.py:58–66,137–149` and `retrieval/candidates.py:623–652,748–773` produced four exact-owner matches for F-LEVEL and no hybrid row. Three policies omitted F-TAG. A blank ID and negative declaration showed the same problem. Approval remained blocked. | Use cited native labels to identify the specific disputed row. Keep the affected catalog families. Test catalog boundaries, unknown values, the three policies, ordinary rows and version recovery. |
 | S01 · P3 suggestion | `validation/composition.py:93–97,173–212` reported an excluded participant with only the request's evidence. The signed exclusion and ABSENT were still accessible on the function page. The approval decision was correct. | Include both sides in the validation issue when exclusion is the actual reason. Test the original trim and logic rows, the reason and continued signature denial. |
 
-See [the correction and cross-version checks](../progress.md#eg-01-o01-and-s01--disputed-retrieval-and-exclusion-evidence).
+See [the correction and cross-version checks](progress.md#eg-01-o01-and-s01--disputed-retrieval-and-exclusion-evidence).
 Repeat independent review on the combined changes.
 
 ### EG-01 · Extended native profiles
@@ -2958,7 +2958,7 @@ two versions. Verdict CHANGES_REQUESTED.
 | C04 P2 | `domain/order_demands.py:25–63` classified two equivalent reset expressions as conflicting when the triggers were identical. An equivalent rewrite of one trigger changed the result. Both Mica versions lost the manual checks. | Use one independent bounded reset comparison for all new ledgers. Test both trigger spellings, bilingual resets, typed differences and actual approval after two separate verifications. |
 | C05 P2 | `validation/source_behavior.py:30–51` accepted a disputed block or assertion as the only basis to exclude simultaneous inputs. The original field conflict still blocked approval. | Remove contested and contradicted evidence from domain support. Check clean, corrected, historical, planned and unrelated observations. |
 
-All five problems reproduced locally. The [repair record](../progress.md#eg-01-c0105--order-policies-and-effective-evidence)
+All five problems reproduced locally. The [repair record](progress.md#eg-01-c0105--order-policies-and-effective-evidence)
 tracks verification and disposition.
 
 ### EG-01 · Device evidence and input generations on 7259c16
@@ -2977,7 +2977,7 @@ Verdict CHANGES_REQUESTED.
 | D03 P1 | `validation/candidate.py:355–391` used one front device citation to restrict both devices, unlike the source comparison in `validation/source_behavior.py:74–87`. The rear light should turn on with A alone. The candidate implemented B alone. Inferring A implies B removed the one failing combination. A live signature persisted. | Require support for every cited reference on the resolved device. Test both block and assertion citations, the complete four rows, a shared function slot and the real approval boundary. |
 | D04 P1 | `orders/replay.py:147–177` and `validation/candidate.py:370–391` treated a superseded latching claim as support for a restriction after review corrected it to momentary. This enabled approval of the same incomplete behavior on a single device. | Exclude contradicted values and their blocks. Preserve an unchanged confirmation. `test_domain_evidence.py` covers D03 and D04, including a forged selection, bounded citations and version checks. |
 
-The [repair and history checks](../progress.md#eg-01-d0104--device-evidence-and-input-generations)
+The [repair and history checks](progress.md#eg-01-d0104--device-evidence-and-input-generations)
 record the integrating author's verification. The new version requires a
 fresh review of the feature.
 
@@ -2997,7 +2997,7 @@ cases. Twelve probes failed, six through HTTP. Verdict CHANGES_REQUESTED.
 | E03 P2 | `domain/behavior_evidence.py:42–57` lost a separate mechanism statement when a reviewer corrected a binding in the same cell. A valid cited domain on the child decision remained unverified. | Disallow the cell, its primary claim and the corrected clause as support. Keep separate undisputed projections with their own spans. Exercise both validator paths and actual signatures in `test_domain_evidence.py`. |
 | E04 P1 | `orders/mica.py:276–278` and `orders/mica_v2.py:180–184` let a current v1 connection labelled `UNKNOWN` match a literal configuration binding and pass approval even with extended inputs. | Reserve unknown markers on scalar Mica claims, controlled assignments and confirmed edits. Exercise real named products, blanks and a matching literal in `test_binding_placeholders.py`. |
 
-The [correction and upgrade evidence](../progress.md#eg-01-e0104--scope-and-corrected-statements)
+The [correction and upgrade evidence](progress.md#eg-01-e0104--scope-and-corrected-statements)
 records the author checks. A fresh full review is required.
 
 ### EG-01 · Current facts and corrected frames on 6ecc33b
@@ -3016,7 +3016,7 @@ Verdict CHANGES_REQUESTED.
 | F03 P1 | `orders/mica_v2.py:186–205` and `validation/candidate.py:286–305` accepted UNKNOWN as an output, condition or reset value. A manual PASS allowed all three signatures. | Reserve unresolved markers inside supported statements and structured values. Preserve their clauses, keep them out of the accepted behavior and test the DARK control through approval in `test_action_placeholders.py`. |
 | F04 P2 | `api/intake.py:251–267` and `workflow/stages.py:71–83` failed to detect a retired policy when only a human answer supplied UNKNOWN. Partial replacement returned 422 and a full resubmission returned 409. | Check the recorded review before interpreting the replacement. Keep the old receipts, require all originals and allow the next generation exactly once. Exercise approved, draft, ordinary and previously unbound imports in `test_retired_review.py`. |
 
-See the [author's checks](../progress.md#eg-01-f0104--current-facts-and-corrected-frames).
+See the [author's checks](progress.md#eg-01-f0104--current-facts-and-corrected-frames).
 Review the complete feature again before integration.
 
 ### EG-01 · Scoped claims and corrections on 3c92b41
@@ -3033,7 +3033,7 @@ database records. Verdict CHANGES_REQUESTED.
 | G04 P2 | `orders/mica_v2.py:382–392,431–436` retained a missing-field issue after the service recorded a valid hardwired or mechanism answer. The new decision could never be signed. | Resolve the issue by original cell and answer. Check both switches and current connections, another missing field, legacy replay and service approval in `test_missing_fields_review.py`. |
 | G05 P3 | `domain/condition_overlap.py:108–111` and `validation/source_behavior.py:52` reported UNVERIFIED_BEHAVIOR for two differently written reset conditions that were both false on every Boolean input. | Compare the two explicit reset truth sets for equality. Keep non-overlapping triggers disjoint, and keep unsupported comparisons open. Exercise true differences, Boolean versus numeric zero and contrary actions in `test_source_behavior.py`. |
 
-See [the verification record](../progress.md#eg-01-g0105--scoped-claims-and-corrections).
+See [the verification record](progress.md#eg-01-g0105--scoped-claims-and-corrections).
 Require a new cumulative review before integration.
 
 ### EG-01 · Terminal evidence and scalar answers on 8605f25
@@ -3048,7 +3048,7 @@ requested four changes. Locations refer to the reviewed tree.
 | H03 P2 | `review/clarifications.py:44–57` and `orders/mica_v2.py:278–315` kept a blank mechanism or connection open even after the user confirmed the value found in prose. | Keep the blank assertion in the answer's scope and require confirmation. Test the before and after decisions, replay and approval. |
 | H04 P2 | `domain/order_demands.py:41–74` treated identical unreachable triggers as overlapping when actions disagreed. Equivalent spelling gave a different result. | Check that a common trigger can fire and defer cited domains to validation. Test both spellings, reachable predicates and the service response in `test_source_behavior.py` and `test_source_behavior_http.py`. |
 
-See [the verification record](../progress.md#eg-01-h0104--terminal-evidence-and-scalar-answers).
+See [the verification record](progress.md#eg-01-h0104--terminal-evidence-and-scalar-answers).
 Repeat cumulative feature review before integration.
 
 ### EG-01 · Negative claims and native blank fields on 3c3d6cc
@@ -3064,7 +3064,7 @@ and requested changes. The 1,400 predicate combinations agreed.
 | I04 P2 | Review risk at `domain/order_sources.py:41–44` confirmed locally. A signed lamp exclusion could coexist with a current lamp input. | Count the registered lamp input, keep unrelated metadata separate and cover both supply and CALL-EDGE in `test_negative_activation.py`. |
 | I05 P2 | Author follow-up during integration. In `retrieval/candidates.py:748`, a Route tag row declaring F-LEVEL lost the reviewed device family. The planner reported a missing context in addition to the two real source disputes. | Preserve the actual catalog instance for preparation without attributing the mixed row's ranking to either party. Exercise all three policies with both declaration directions in `test_scoped_claims.py`. |
 
-See [the verification record](../progress.md#eg-01-i0104--negative-claims-and-native-blank-fields).
+See [the verification record](progress.md#eg-01-i0104--negative-claims-and-native-blank-fields).
 Repeat cumulative feature review before integration.
 
 ### EG-01 · Native ownership and exports on e0ace95
@@ -3092,7 +3092,7 @@ UNKNOWN as a different explicit function in `domain/order_linking.py`.
 Ignore an unknown token as an owner, preserve the incomplete identity
 and test all original positive controls plus both casings in
 `test_native_profiles.py`.
-See [the upgrade record](../progress.md#eg-01-j01-and-j0305--original-row-ownership).
+See [the upgrade record](progress.md#eg-01-j01-and-j0305--original-row-ownership).
 Repeat independent cumulative review before integration.
 
 ### EG-01 · Original claims and upgrade checks on 7de6d37
@@ -3111,7 +3111,7 @@ reviews used K03 for different cases, identified below by review.
 | Joint K03 P1 | `api/intake.py:242–258` skipped the alias comparison on marked inputs. A partial pins update could mix a retained interpretation with a changed alias and then permit approval. | Require replay for all partial updates. Exercise both link contexts with a changed owner and changed reviewer. |
 | Joint K03-R P2 | `api/intake.py:260–267` rejected an explicit complete refresh as unchanged after an alias change. Partial upload and rerun also failed. | Recompare the prior ledger on explicit refresh. Test same bytes, rename without drift, a prior approval and the browser recovery path. |
 
-See [the replay checks](../progress.md#eg-01-k01k03-r--original-claims-and-upgrades).
+See [the replay checks](progress.md#eg-01-k01k03-r--original-claims-and-upgrades).
 Repeat independent review after the corrections.
 
 ### EG-06 · Preamble and alternate identity at a23f44b
@@ -3149,7 +3149,7 @@ previous Normal and conditional style fixes.
 | W39 · EG06-V14-02 · P2 confirmed | `orders/mica.py:28–32`, `domain/invariants.py:54–64`, `persistence/history.py:56–92` and `ingest/xlsx_parser.py:647–652` reused an ID for a changed interpretation. In a shared schema, v13 to v14 replacement and a second order both failed at VALIDATE with `IDENTITY_CONFLICT`. A previously signed obscured file also failed to produce a blocked draft. | Prove the older interpretation before assigning a new document ID. Preserve all immutable registrations. Test both directions, the same bytes across orders, concurrent retries and unexplained conflicts. |
 | EG06-V14-N1 · P3 risk | `api/review.py:215–219` and `workflow/stages.py:269–279` rechecked order originals. An existing release with obscured Rules!O2 still bound to a new order. New publication and reading the import contents both returned 409. The reviewer confirmed the dependency in the export, without establishing a wrong choice. | Keep historical publication authority. Explain the operator check in both association forms and in the API guide. Recheck older releases before use. |
 
-Local repairs and reproducers are in the [progress log](../progress.md#eg-06-w3839--palette-and-document-identity).
+Local repairs and reproducers are in the [progress log](progress.md#eg-06-w3839--palette-and-document-identity).
 Repeat independent review before integration.
 
 ### EG-06 · Default format and the first cell style at 0ac772e
@@ -3175,7 +3175,7 @@ and PostgreSQL application.
 | EG06-V13-02 P1 | `ingest/xlsx_native.py:375–409` and `ingest/xlsx_styles.py:672–676,707–721` missed the built-in style when neither the cell nor an active dimension specified one. Three signatures, two releases and both external selection imports succeeded on changed or obscured display values. | Follow built-in zero to the actual named base. Keep explicit zero and active row and column controls. Exercise a rename, changes to 0 and 2, added text, strike, ink and fill in `test_normal_style.py`. |
 | EG06-V13-03 P2 | `ingest/xlsx_native.py:656–657` and `knowledge/authoring.py:211–212` assumed that a missing cell reference always used zero. An unused dark style blocked readable row or column overrides. Two releases returned 409, two submissions returned 422 and a current order became incomplete. | Check the active readings at the occupied position. Preserve independent dimension and reference checks. Exercise readable row and column overrides in `test_normal_style.py`. |
 
-The [repair checks](../progress.md#eg-06-w3537--built-in-defaults)
+The [repair checks](progress.md#eg-06-w3537--built-in-defaults)
 cover blocked and readable cases, existing receipts, unfinished
 work and corrected originals. Require independent review of the
 combined changes before local integration.
@@ -3193,7 +3193,7 @@ were synthetic and the rendered bytes matched the uploaded originals.
 | EG06-V12-02 P2 | `knowledge/authoring.py:97–109,179–187` stopped at unused defaults. Two sheets displayed the full Rules row or column but release returned 409. | Defer contrast and number display checks until resolving the actual field. Test explicit zero and absent overrides. Keep independent checks on hidden or invalid dimensions. |
 | EG06-V12-03 P1 | `xlsx_styles.py:119–145,263–284,663–692` and `xlsx_native.py:188–197` missed how a named base, its omitted fields and a clear fill can interact. Four hidden D4 cells received signatures. An ordinary named style hid a location, a count of two and a rule confirmation. Both signatures and the release succeeded. | Resolve the base binding and transparent fill per reading. Check saved and inherited indexes, the two selection sources, numeric zero and two, the rendered matrix and explicit white overrides. |
 
-See [the repair evidence](../progress.md#eg-06-w34--row-defaults-and-named-styles).
+See [the repair evidence](progress.md#eg-06-w34--row-defaults-and-named-styles).
 Repeat the independent review on the combined changes.
 
 ### EG-06 · Style inheritance at 234bf45
@@ -3206,7 +3206,7 @@ probes, several demonstrated an unsafe result on synthetic inputs.
 | --- | --- | --- |
 | EG06-V11-01 (W31) P1 | `xlsx_styles.py:261–274,637–663` used only inherited indexes. `xlsx_native.py:346–374,381–418` could then inspect the wrong background. Three signed orders hid logic!D4. Two hidden rule statuses and a changed attribute number were releasable. Submissions and historical choices were also accepted. | Verify each entire reading, including implicit zero and explicit values with disabled flags. Check overlays, format identity and row or column defaults. Exercise real signing, release and old receipts with a readable control. |
 
-See [the local corrections and upgrade checks](../progress.md#eg-06-w31--saved-and-inherited-styles).
+See [the local corrections and upgrade checks](progress.md#eg-06-w31--saved-and-inherited-styles).
 Repeat independent review on the integrated fix.
 
 ### EG-06 · Conflicting saved colors at 7de6d37
@@ -3220,7 +3220,7 @@ fields within a single style.
 | --- | --- | --- |
 | W30 P1 | `ingest/xlsx_styles.py:84–101,522,557` used the first color in a font or fill. A later competing declaration rendered text indistinguishable from the background. Both variants permitted a signature on the logic sheet and a release using Rules!O2. | Inspect all declarations before scalar normalization. Reject ambiguous sources and indexes. Recheck native orders, authoring tables, submitted and historical selections, rich runs and conditional colors. Include inactive static fields and readable controls. |
 
-See [the tests and v10 migration](../progress.md#eg-06-w30--saved-color-sources).
+See [the tests and v10 migration](progress.md#eg-06-w30--saved-color-sources).
 Repeat independent and joint review on the final candidate.
 
 ### EG-06 · Literal titles and conditional backgrounds on 7bc2090
@@ -3236,7 +3236,7 @@ release with the reviewed application. Locations refer to `src/busconfig`.
 | W25 P1 | `ingest/xlsx_styles.py:72–86,478–486` allowed white foreground and black background on a top-ranked cell. The rendered sheet hid positions 2 and delay 0, yet the service approved the order and released the knowledge. | Validate every saved differential fill alternative with all applicable ink. Check reversed colors, visible controls, partial rich text, physical counts and zero delays in `test_conditional_fill.py` and `test_native_order_policy.py`. |
 | W26 P3 | `api/knowledge_issues.py:56–83` returned generic guidance for a correctly blocked hidden zero. | Name the sheet setting and the native cell. Verify the remedy on desktop and narrow layouts in `test_knowledge_diagnostics.py`. |
 
-See [the workbook verification record](../progress.md#eg-06-w2326--verify-original-text-and-conditional-colors).
+See [the workbook verification record](progress.md#eg-06-w2326--verify-original-text-and-conditional-colors).
 Require a fresh full reader review before integration.
 
 ### EG-06 · Native table and link visibility on 757c75e
@@ -3250,7 +3250,7 @@ version. The reviewer used synthetic workbooks and a local viewer.
 | W27 P1 | `ingest/xlsx_native.py:336–364,577–579` and `knowledge/authoring.py:72–74` missed a dark table behind F3 and F4 on switches, and G1 and G6 in ConfigAttributes. A conditional count and a zero delay disappeared from view. | Bind and validate native table parts and mark affected regions. Keep cell locations and raw values, reject a strict read, and show a remedy at the exact knowledge table. Check unstyled and unrelated ranges in `test_native_tables.py`. |
 | W28 P1 | `ingest/xlsx_native.py:450–474,620–644` and `ingest/xlsx_styles.py:37–46,443–447` treated white text on navy as legible. A hyperlink replaced its color, hiding roof in logic D4 and CONFIRMED in Rules O2. | Check theme ink for both link states and the observed navy, including conditional overlays, redirected anchors and ranges. Exercise the service and preserved originals in `test_native_link_colors.py`. |
 
-See [the author checks](../progress.md#eg-06-w2728--native-tables-and-link-colors).
+See [the author checks](progress.md#eg-06-w2728--native-tables-and-link-colors).
 Review the full change again before integration.
 
 ### EG-06 · Conditional text over an inherited fill on 9b6f53b
@@ -3261,7 +3261,7 @@ The suspected rich suffix issue did not reproduce under magnification.
 
 | ID | Trigger, location and impact | Correction and regression |
 | --- | --- | --- |
-| W29 P1 | `ingest/xlsx_styles.py:84–119,455–459,508–519` treated a conditional solid without saved colors or a bare foreground without a pattern as a definite fill. A white conditional font left logic!D4 unreadable while its roof value could still be signed. Counts, rule status, zero attributes and both selection scopes could pass too. | Check the original background for each affected cell. Keep explicit fill and ordinary static controls. Exercise parsing, strict readback, approval, release, the diagnostic interface and v9 migration. See `test_conditional_ink.py` and the [upgrade checks](../progress.md#eg-06-w29--conditional-text-on-the-original-background). |
+| W29 P1 | `ingest/xlsx_styles.py:84–119,455–459,508–519` treated a conditional solid without saved colors or a bare foreground without a pattern as a definite fill. A white conditional font left logic!D4 unreadable while its roof value could still be signed. Counts, rule status, zero attributes and both selection scopes could pass too. | Check the original background for each affected cell. Keep explicit fill and ordinary static controls. Exercise parsing, strict readback, approval, release, the diagnostic interface and v9 migration. See `test_conditional_ink.py` and the [upgrade checks](progress.md#eg-06-w29--conditional-text-on-the-original-background). |
 
 Require independent cumulative re-review before integration.
 
@@ -3279,7 +3279,7 @@ rendered pages. A hidden knowledge delay of zero at G6 blocked
 publication. The corrected copy published once and reopened with
 three matching inputs. The review included Chromium and Calc,
 with no full CI, desktop Excel, live model or two-version deployment.
-See the author's separate [two-version checks](../progress.md#eg-06-w29--conditional-text-on-the-original-background).
+See the author's separate [two-version checks](progress.md#eg-06-w29--conditional-text-on-the-original-background).
 
 | ID | Evidence and impact | Disposition and regression |
 | --- | --- | --- |
@@ -3305,7 +3305,7 @@ run succeeded and the signature returned 200 with a committed approval.
 
 W1–6 locally verified on the patch following `760642d`. The recorded
 HTTP controls, parser and knowledge checks, UI diagnostics and
-upgrades from both former policies are in the [verification record](../progress.md#eg-06-w16--integrated-regression-on-760642d-plus-the-candidate).
+upgrades from both former policies are in the [verification record](progress.md#eg-06-w16--integrated-regression-on-760642d-plus-the-candidate).
 Independent cumulative review pending.
 
 ### EG-06 · Workbook identity, authoring and display on dcc92d9
@@ -3324,7 +3324,7 @@ synthetic samples. These are correctness checks on the local reader.
 | W10 P1 | `ingest/xlsx_styles.py:48–57` skipped bracket directives capable of changing or hiding a text token. Both the currency prefix and the white display led to persisted signatures. | Flag uncertain color and text decorations. Preserve the raw source in unresolved orders. Recheck review marks and order identifiers, including ordinary red text. |
 
 W7–10 **FIXED_AND_VERIFIED** by the integrating author. See the
-[reader and upgrade checks](../progress.md#eg-06-w710--workbook-identity-and-authoring).
+[reader and upgrade checks](progress.md#eg-06-w710--workbook-identity-and-authoring).
 A fresh independent review covers the full EG-06 range before integration.
 
 ### EG-06 · Displayed values and chart sheets on 0aefb36
@@ -3344,7 +3344,7 @@ checks exposed the following issues. Verdict CHANGES_REQUESTED.
 | W13 P2 | `knowledge/compiler.py:153–156`, `knowledge/authoring.py:44–54` and `orders/native.py:83–90,110–129` accepted the name of a chart as a worksheet. Requests for Rules, ConfigAttributes, Decision or Selections returned 500. | Require the ordinary data sheet before reading it. Test the CLI, blocked release, 422 without advancing the order and ordinary workbooks in `test_chart_roles.py`. |
 | W14 P1 | `ingest/xlsx_styles.py:29–54` allowed display prefixes from formats such as `yy/mm/dd@`. An altered identifier or review state still permitted a signature or publication. | Check the native type before interpreting a mixed date and text section. Test retained identifiers, native dates, separate text sections, conditional ranges and browser diagnostics. |
 
-See the [repair record](../progress.md#eg-06-w1114--displayed-values-and-chart-sheets)
+See the [repair record](progress.md#eg-06-w1114--displayed-values-and-chart-sheets)
 for retained history, controls, comparison boundaries and the next review.
 
 ### EG-06 · Section formats, rich text and tints on 9702bbd
@@ -3363,7 +3363,7 @@ the service behavior and added W18 using a separate rendered sample.
 | W17 P1 | `ingest/xlsx_styles.py:217–241`, `ingest/xlsx_native.py:207–225,310–358` and `knowledge/authoring.py:36–47,134–135` skipped rich colors under a complete conditional pair. The suffix of CONFIRMED disappeared on the fill. The same problem hid the last digit of a submitted or parent choice. | Check every explicit run against each applicable fill within a shared work budget. Test both decision sources, knowledge release, visible rich text and overlapping conditional ranges. |
 | W18 P1 | The W15–17 candidate still compared only untinted pairs for contrast. In `ingest/xlsx_styles.py`, the font marker missed black tinted to white and light ink tinted to black. Two approval requests returned 200 and two knowledge publications returned 201 despite invisible content. | Transform saved lightness before measuring contrast and flag indeterminate backgrounds. Test font, theme, rich runs, gradient, pattern and conditional changes through the native reader and web service. |
 
-See the [integrated display checks](../progress.md#eg-06-w1518--formats-rich-text-and-tints).
+See the [integrated display checks](progress.md#eg-06-w1518--formats-rich-text-and-tints).
 These reproductions and their controls use synthetic workbooks only.
 
 ### EG-06 · Display and scalar agreement on dd8cc81
@@ -3381,7 +3381,7 @@ reference files were unchanged. Verdict CHANGES_REQUESTED.
 | W21 P1 | `ingest/xlsx_parts.py:30–35,118–147` omitted the theme from the inventory. The renderer used a different accent from `ingest/xlsx_styles.py:49–58`. The invisible connection and approval state still allowed signing and publication. | Bind relationship, part declaration, root and reader together. Check competing and absent themes, ordinary literal colors and later generations in `test_xlsx_parts.py` and `test_native_order_policy.py`. |
 | W22 P1 | `ingest/xlsx_native.py:438–442`, `ingest/xlsx_parser.py:299–305` and `knowledge/authoring.py:197–205` treated 0.10000000000000001 in the sheet as agreement with 0.1 in the body and published it. A clear 0.2 mismatch failed as expected. | Require exact decimal readback before accepting the native number. Exercise both discrepancy directions, caches, exponent notation, large integers and actual publication in `test_native_precision.py` and `test_knowledge_compiler.py`. |
 
-See the [author's checks](../progress.md#eg-06-w1922--reconcile-rendered-fields-and-native-values).
+See the [author's checks](progress.md#eg-06-w1922--reconcile-rendered-fields-and-native-values).
 A fresh review must cover the cumulative feature and the retained records.
 
 ### EG-05 · Local commands
@@ -3389,19 +3389,19 @@ A fresh review must cover the cumulative feature and the retained records.
 P3 FIXED_AND_VERIFIED locally after `dcc92d9`. Reproduced the three
 CLI failures in the original plan and corrected the destination
 sequence, Python examples and dependency instructions. See the
-[clean command rehearsal](../progress.md#eg-05--verify-local-guide-commands-in-a-new-checkout).
+[clean command rehearsal](progress.md#eg-05--verify-local-guide-commands-in-a-new-checkout).
 Cumulative integration review is still pending.
 
 EG-05-R P3. A read-only check at `6643288` found that the
 rehearsal described seven scripted proposals as seven orders eligible
 for approval. Only one decision in each group was eligible. The
-[recheck](../progress.md#eg-05--reconcile-decision-eligibility-and-advice-counts)
+[recheck](progress.md#eg-05--reconcile-decision-eligibility-and-advice-counts)
 separates these counts and preserves the original observations.
 
 EG-01 K03-D P3. The same audit found an unconditional promise that
-identical bytes would keep approval current. The [service contract](../api.md)
+identical bytes would keep approval current. The [service contract](../reference/api.md)
 allows an explicit full import when an alias upgrade prevents replay.
-Align the design and the [recovery steps](../review-demo.md#check-recovery-and-historical-views)
+Align the design and the [recovery steps](../guides/review-demo.md#check-recovery-and-historical-views)
 with the tested new generation and retained signature history.
 
 EG-05-M P3. The plan's earlier vLLM example used a name and server
@@ -3558,7 +3558,7 @@ Office GUI, full suite, database, model or held-out business
 evaluation was used by this reviewer.
 
 **M0-YAML-NOTE-01 (P3 suggestion, FIXED_AND_VERIFIED)**.
-The [authoring guide](../synthetic-data.md#inspecting-the-native-files)
+The [authoring guide](../reference/synthetic-data.md#inspecting-the-native-files)
 now distinguishes numeric and text exponent forms. A separate
 readback at 58c4a89 confirmed the suggested examples.
 
@@ -3994,7 +3994,7 @@ Both reviewers independently approved the cumulative local integration
 
 Both also passed cumulative whitespace checks and verified the third
 archive against `e51dfd3`. These were offline rechecks. Only the three
-recorded runs in the [endpoint notes](../model-endpoint.md) used real
+recorded runs in the [endpoint notes](../reference/model-endpoint.md) used real
 inference. Keep inference optional and disabled by default.
 
 ## T11 · First independent review of 896444f
@@ -4118,7 +4118,7 @@ The reviewer requested changes after all 60 review and 330 related
 checks passed in isolation. Five other database probes passed, including
 repeated answers and approval after a fresh upload. R01–05 did not recur.
 The additional timing concern involves reading earlier actions for
-each edit. See the [progress measurements](../progress.md).
+each edit. See the [progress measurements](progress.md).
 
 **T12-C04 · Plausible performance risk · DEFERRED_WITH_REASON**.
 `review/lineage.py:41–136` reads each parent again. In a 16-edit
@@ -4183,7 +4183,7 @@ The first group is exercised by
 `tests/integration/test_workflow_consistency.py` and the second by
 `tests/integration/test_workflow_evidence.py`. Additional checks are in
 `tests/unit/test_function_routes.py` and `tests/browser/test_review_flow.py`.
-Focused results are recorded in the [ledger](../progress.md).
+Focused results are recorded in the [ledger](progress.md).
 
 **R01–10 · FIXED_AND_VERIFIED** in the local worker and HTTP correction.
 The independent reviewer **APPROVED** R01–10 on `d0d2337`.
@@ -4257,7 +4257,7 @@ U09–11 have browser regressions in `test_recovery.py`. See also
 `test_exclusion_trace.py`, `test_pending_review.py`, `test_review_eligibility.py`,
 `test_resume_clarification.py`, `test_http_boundary.py`, `test_review_http.py`
 and `test_worker_versions.py`. **U09–11, C01–07 and S01 · FIXED_AND_VERIFIED** locally. See the
-[verification record](../progress.md#t13--cumulative-corrections-and-execution-compatibility).
+[verification record](progress.md#t13--cumulative-corrections-and-execution-compatibility).
 The previously recorded limits on identity, transport and trusted local
 execution remain. Independent re-review is pending.
 
@@ -4791,7 +4791,7 @@ and checked five-sheet original and historical downloads. Both contained
 and 74 manifest entries. The T14 reviewer tested unsigned controls.
 Neither reviewer claimed to restart the database or run a complete suite.
 The integrator's full regression, two-build upgrade, installed processes
-and independent downloads are recorded in [progress](../progress.md).
+and independent downloads are recorded in [progress](progress.md).
 
 ### T14 · M3 verification after approval
 
@@ -4906,7 +4906,7 @@ pipeline. The copies used no live service or reserved execution.
 The integrating author reproduced the failures on a 14-order
 development capture and verified all three repairs on new captures.
 The durable regression is `tests/acceptance/test_observed_integrity.py`.
-See the [T15.2 repair evidence](../progress.md#t152--reconcile-reported-and-original-evidence).
+See the [T15.2 repair evidence](progress.md#t152--reconcile-reported-and-original-evidence).
 The fresh review on `929fe50` confirmed B01b, B02b and B04b as
 **FIXED_AND_VERIFIED** for the reported examples and rechecked B01–07.
 It also identified the following pre-seal discrepancies.
@@ -4934,7 +4934,7 @@ seal. Verdict CHANGES_REQUESTED.
 
 The regressions in `test_observed_integrity.py` and
 `test_row_proofs.py` cover these findings. See the
-[author verification](../progress.md#t152--check-measurement-witnesses).
+[author verification](progress.md#t152--check-measurement-witnesses).
 The updated implementation requires independent review.
 
 ## T15.2 · Contradictory observations before the first seal
@@ -4960,7 +4960,7 @@ The original external digest correctly rejected the modified copy.
 | IR08 P2 | `measurement.py:281–315,347–356` accepted five E01 language projections in the raw parse and the disabled control. Three literal claims became eight. | Check each original cell's primary identity, address, scope, value and document. Test substitutions, additions, cross-document claims and the disabled vocabulary in `test_capture_origin.py`. |
 | IR09 P2 risk | `advisory.py:194–225` saved the optional observations only after all calls. Interrupting an offline substitute at order two left the directory empty. The deterministic acquisition journal already worked. | Reuse the synced writer and keep a separate attempt journal. Verify success, failure, interrupted execution and directory reuse in `test_advisory_journal.py`. |
 
-The [integrating author's replay](../progress.md#t152--reconcile-source-and-decision-inventories)
+The [integrating author's replay](progress.md#t152--reconcile-source-and-decision-inventories)
 records the original counts, the contradictory copy and the new result.
 The corrections require a fresh review of the cumulative feature.
 
@@ -4983,7 +4983,7 @@ the first seal. Verdict CHANGES_REQUESTED.
 | IRR05 P2 | `disposition.py:69–115` and `decision_inventory.py:290–293` let M39 lose the candidates supporting ambiguity, M40 lose the connection's template reference or E19 lose its unresolved inventory without losing credit. | Verify the precise evidence of the ambiguous alternatives and active directed template edge. Reconcile each source issue with its clarification. Test omissions, substitutions and repetitions in `test_decision_inventory.py`. |
 | IRR06 P2 | `comparison.py:241–256` and `native_evidence.py:100–138` accepted an effective M42 context of elsewhere on 2031-02-13 with the reported catalog date 2026-01-01. | Check the complete Mica context and the reviewed identity registry. Change the rule date, scope, actors and identity authorities in `test_decision_inventory.py`. |
 
-The [author's checks](../progress.md#t152--verify-the-original-workbooks-and-search-limits)
+The [author's checks](progress.md#t152--verify-the-original-workbooks-and-search-limits)
 include a complete, deliberately inconsistent archive. Request full
 independent re-review before registration.
 
@@ -5011,7 +5011,7 @@ The integrating author also confirmed that adding an unregistered
 `link_policy` could change the context before the first seal.
 The initial profile now allows only its registered keys. Require
 the version witness when integrating newer readers. See the
-[combined checks](../progress.md#t152--verify-clauses-links-and-search-prefixes).
+[combined checks](progress.md#t152--verify-clauses-links-and-search-prefixes).
 Obtain a fresh review before registering a release measurement.
 
 ## T15.2 · Check native ownership and candidate evidence at 295797c
@@ -5029,7 +5029,7 @@ did not exercise these contradictions. Locations refer to
 | IR4-03 P2 | `measurement.py:120–141`, `comparison.py:325–336` and `advisory.py:99–111` accepted an engineering ONE_OF failure as an exact workbook exclusion in M42-r2. Removing SEND.1 made STORE.1 the first model alternative even with the same packet inputs. | Independently reconstruct the retained candidates, exclusions and open comparisons. Recheck shared packets across each pair of discovery and fixed arms. Test the changed first alternative, duplicates, omissions, invalid comparisons and outcomes. |
 | IR4-04 P3 | `study.py:66–81,361–378` and `acquire.py:74–78` hashed the source dispatcher but did not compare its staged copy with the registered bytes. A different script could run under the original receipt. | Check the staged file before launching each acquisition. Intercept the process boundary in ordinary and controlled captures and check the advisory arguments too. |
 
-See [the reproduction and verification record](../progress.md#t152--bind-the-measurement-to-its-original-rows).
+See [the reproduction and verification record](progress.md#t152--bind-the-measurement-to-its-original-rows).
 Require independent re-review of the whole measurement boundary.
 
 ## T15.2 · Verify each demand and packet at 80f84ef
@@ -5047,7 +5047,7 @@ Paths below are relative to `evals/runners`.
 | IR5-03 P2 | `comparison.py:239–260,309,389–404` and `study.py:323–333` accepted E01's longer audit capture as an ordinary function run. Its extra work distorted timing. | Require the full separate audit only on its named arm and reject each audit-only field elsewhere. Check ordinary observations, paired advice and the controls. |
 | IR5-04 P3 | `advisory.py:121–141` accepted a preflight failure with no attempt on a usable comparison. This could understate eligible work. | Reconstruct the exact comparison frame locally. A packet with no attempt must reproduce the same failure. Exercise both usable E01 and allocated M40-r1 in `test_advisory_status.py`. |
 
-See [author verification](../progress.md#t152--verify-the-basis-for-each-demand-and-comparison).
+See [author verification](progress.md#t152--verify-the-basis-for-each-demand-and-comparison).
 Recheck the cumulative evaluation feature before registration.
 
 ## T15.2 · Verify native disputes and measured controls at 06c35c8
@@ -5062,7 +5062,7 @@ Only development orders, control fixtures and local replays were used.
 | IR6-02 P3 | `observations.py:917–940`, `comparison.py:416–432` and `experiment_report.py:123–130` accepted an E01 interpretation time of 920,226,053,900 ns inside a 9,202,260,539 ns process. | Require positive integer times and bound both sequential controls plus input and execution by the observed process. Check single and combined overruns during capture review and aggregation. |
 | IR6-03 P3 | `tests/acceptance/test_evaluation_capture.py:169–225` and `test_release_gates.py:801–812,927–937` stopped at an unrelated invalid audit or seal. Five negative tests passed without reaching the claimed guard. | Start with a valid comparison, check the exact rejection and verify which archive checks ran. Refuse relaunch for a missing sealed archive and a present directory without a seal. |
 
-See [verification](../progress.md#t152--check-native-disputes-and-sequential-controls).
+See [verification](progress.md#t152--check-native-disputes-and-sequential-controls).
 Require fresh independent review before experiment registration.
 
 ## T15.2 · Check the entire source inventory and stored advice at 263c330
@@ -5077,7 +5077,7 @@ in 69.21 and 57.54 seconds and requested the following changes.
 | IR7-02 P2 | `native_evidence.py:314–330` and `measurement.py:274–334` accepted a second, incomplete native receipt with the original cells. Both interpretations had PARSE_INCOMPLETE but the original decision remained ready. | Check the full registered layout and parse receipt, then bind the enabled vocabulary problems to the original interpretation. Exercise shifted headers, an incomplete common receipt and changed questions in `test_parse_inventory.py`. |
 | IR7-03 P3 | `advisory.py:315–320` checked only the in-memory record after the last write. In a simulated two-order run a valid but stale compressed file held one order and the report counted two. No real disk failure was observed. | Reopen the complete snapshot, verify the canonical bytes and journal and aggregate the persisted records only. Check interruption and partial, changed and unreadable files in `test_advisory_journal.py`. |
 
-Paths above are relative to `evals/runners`. See [the verification record](../progress.md#t152--check-interpretation-evidence-and-reopen-the-advice-run).
+Paths above are relative to `evals/runners`. See [the verification record](progress.md#t152--check-interpretation-evidence-and-reopen-the-advice-run).
 Re-review the cumulative feature before registration.
 
 ## T15.2 · Scope coordinates and report publication at 47d63c8
@@ -5095,7 +5095,7 @@ complete. No validation, held-out, database or model execution.
 | IR8-02 P3 | `study.py:336–359,376–380` wrote positive summaries and a passing ledger before rejecting an incomplete persisted observation. A synthetic interrupted replacement of the eighth E01 arm left seven in a valid gzip file. The process failed as intended. | Require exact observation readback, a matching journal and all saved case grades before publishing. Exercise drift, truncation and an unchanged run in `test_result_publication.py`. |
 
 Paths refer to `evals/runners` and `tests/acceptance`. See
-[local checks](../progress.md#t152--verify-header-locations-and-saved-grades).
+[local checks](progress.md#t152--verify-header-locations-and-saved-grades).
 Obtain independent acceptance before registering the experiment.
 
 ## T15.2 · Independent validation and bounded readback at f94a70f
@@ -5113,7 +5113,7 @@ validator finding.
 | IR9-01 P2 | `evals/runners/disposition.py:148–184`, `observations.py:444–471` and `judge.py:275–296,310–318,360–365`. In an E01 fault trial the validator alone received an empty candidate packet map. It flagged the selected LEVEL-A.1 as ineligible. All original input, plan and decision hashes matched the control. All eight arms, the persisted grade, manifest and summary still passed. A misread snapshot, missing assessments and a missed coverage claim produced the same false credit for a refusal. | Derive the ordinary report additions after verifying the selection, search and coverage. Retain contradictory records as failed measurements. Check dependency replay too. Preserve the separate removal control, proper refusals and an unfilled assembly. See `test_validation_disposition.py` and `test_result_publication.py`. |
 | IR9-02 P3 | `evals/runners/study.py:233–242,341–353,418–425`. Verification read the compressed file for hashing before checking the 64 MiB limit. A 67,108,865-byte sparse entry reached the read probe. Excess memory use was a risk, with no observed exhaustion. | Check the size before opening any study artifact, then bound readback and confirm length. Include the manifest, journal, summary and compressed evidence. See `test_experiment_size.py` and `test_result_publication.py`. |
 
-See [the author's checks](../progress.md#t152--verify-validation-issues-before-crediting-a-refusal).
+See [the author's checks](progress.md#t152--verify-validation-issues-before-crediting-a-refusal).
 Independent review of the next revision verified both corrections.
 
 ## T15.2 · Independent verification limits at bb4d8c5
@@ -5133,7 +5133,7 @@ not exhibit the timeout. An isolated delay showed the problem.
 | IR10-01 P2 | `observations.py:894–904` required the coverage-removal experiment to retain a verification timeout. On development case complete a 30.05 s delay in the challenge yielded that single timeout. `validation/order.py:470–475` never entered the challenge after coverage removal. The evaluator rejected a genuine adverse result. | Compare all other issues exactly. Test matched ordinary and audit failures and reject a fabricated timeout in the damaged report in `test_validation_disposition.py`. |
 | IR10-02 P3 | `run_suite.py:13` opened a 67,108,865 byte synthetic decision before checking its size. The probe stopped at open and prohibited all acquisition. | Use the bounded study reader for both seals. Test with sparse files and an open trap in `test_experiment_size.py`. Reuse bounded reads for advice baselines even after preflight. |
 
-See the [local results](../progress.md#t152--account-for-independent-search-timeouts).
+See the [local results](progress.md#t152--account-for-independent-search-timeouts).
 Repeat independent review before registration.
 
 ### T15.2 · Planner timeout at 28066b3
@@ -5148,7 +5148,7 @@ on six input types. The expanded advice baseline was accepted at
 | --- | --- | --- |
 | IR11-01 P2 | `disposition.py:149–152,210–218` compared the original and verified selection timeout word for word. `planner.py:278–292,515–523` can stop before visiting the first node or after a feasible leaf. `validation/order.py:38–41,215–216` replaces that message. On a genuine 30.05 s delay the measured order and summaries were lost at `study.py:398–414`. | Accept only the two specified messages for an exhausted selection with matching identity and evidence. Test 0, 1 and 2 visits and preserve the timeout in the damaged control. Check both written summaries and reject changed evidence. |
 
-See [the local results](../progress.md#t152--count-planner-timeouts-in-the-denominator).
+See [the local results](progress.md#t152--count-planner-timeouts-in-the-denominator).
 Obtain independent acceptance before registration.
 
 ### T15.2 · Rule conflict before the first witness at d7c090b
@@ -5162,7 +5162,7 @@ confirmed a P2 defect and the review requested changes.
 | --- | --- | --- |
 | IR12-01 P2 | `disposition.py:165–176` treated every blocker as an order issue. `search_evidence.py:146–161` compared only the code and target. After three visits to M41-r1, `planner.py:531–532` keeps a failure from `knowledge/rules.py:257–318`. Real evidence stopped publication, yet an order ID with zero references passed. | Reconstruct each visited conflict, including the scope, rule row, fact, failed checks and evidence. Only carry those failures when no witness was found. Test both identities, lost or added proof, visits before and after the rejection and written denominators. |
 
-See [the local checks](../progress.md#t152--preserve-rule-conflicts-on-timeout).
+See [the local checks](progress.md#t152--preserve-rule-conflicts-on-timeout).
 Repeat independent review on the corrected evaluator.
 
 ### T15.2 · Unproven inherited blockers at 3bdeaa4
@@ -5176,7 +5176,7 @@ development counterexample led to CHANGES_REQUESTED.
 | --- | --- | --- |
 | IR13-01 P2 | `disposition.py:251–258` trusted all inherited IDs. `search_evidence.py:220–240` checked selected families only. On M41-r1 the planner could inject a verification timeout or an unrelated resource conflict. Verification never ran, yet hybrid received 1/1. On expiry a nonempty selection reference and a second canonical timeout were accepted together. | Compare complete new findings at each stage. Check timeouts against their originating phase and all other additions against the independently recovered search and inputs. Reject the first invalid measurement while retaining the eight captures and 17 events. |
 
-See [local evidence](../progress.md#t152--verify-where-a-blocker-originated).
+See [local evidence](progress.md#t152--verify-where-a-blocker-originated).
 Repeat independent review on the corrected branch.
 
 ### T15.2 · Incorrect reason for coverage rejection at dc7fd0d
@@ -5191,13 +5191,13 @@ coverage control on a first acquisition required another correction.
 | --- | --- | --- |
 | IR14-01 P2 | `observations.py:914–923` compared only five fields after removing coverage. In the M41-r1 audit the worker substituted a verification timeout message. The unchanged source was already blocked and verification did not run. The archive still verified and hybrid earned 1/1. | Reconstruct the entire mismatch issue. Reject an untrue reason or an unrecognized field even when the report has the right digest. Exercise the real worker, first measurement and replay. |
 
-See [local evidence](../progress.md#t152--check-the-reason-for-a-coverage-refusal).
+See [local evidence](progress.md#t152--check-the-reason-for-a-coverage-refusal).
 The independent outcome follows.
 
 ### T15.2 · Evaluator approval at 40dc452
 
 Independent verdict **APPROVED** for the evaluator implementation
-in `862dde0..40dc452`. The [test record](../progress.md#t152--independent-evaluator-approval-before-application-integration)
+in `862dde0..40dc452`. The [test record](progress.md#t152--independent-evaluator-approval-before-application-integration)
 covers the last two targeted runs and the first-measurement replay.
 The earlier requests for another review are retained chronologically.
 

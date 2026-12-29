@@ -1,0 +1,36 @@
+# Current handoff
+
+The source checkout contains the Python 0.1.1 service and CLI. The
+[Windows desktop](design/desktop.md) is specified only. Start at the
+[task map](README.md). The [old service ledger](history/progress.md) is historical.
+
+## Next action
+
+Investigate the existing M1 native replay discrepancy before release verification.
+Reproduce with `BUSCONFIG_MODEL_MODE=disabled uv run --frozen python -m scripts.check_artifacts`.
+Compare the knowledge identity and decision in a fresh temporary draft with
+`docs/examples/m1/E01/`. Preserve frozen evidence. A new reference needs its
+own documented version and provenance. Then rerun the affected acceptance cases
+and the complete [Linux verification](operations/environment.md#configure-the-full-test-suite).
+
+## Current evidence
+
+Before this reorganization, `uv run --frozen pytest tests/unit -q` passed
+1,456 tests on Linux. Artifact replay failed with `Draft differs from fresh native replay`.
+The synthetic order matched and the knowledge snapshot identity differed.
+No target Windows test or new AI quality measurement has been performed.
+
+## Repository reorganization checks
+
+Local Linux, Python 3.12, disabled model. The counts overlap.
+
+- `python scripts/check_repo.py quick` passed 219 tests.
+- `python scripts/check_repo.py core` passed the documentation, lock and
+  Ruff checks plus 1,579 tests. `python scripts/check_repo.py review` passed.
+- With a disposable local PostgreSQL database, `uv run --frozen pytest -q`
+  passed 140 tests in `tests/integration/test_{revision_repository,docx_parser,xlsx_parser}.py`.
+  The separate run of `tests/acceptance/test_{operations_evidence,release_report}.py`,
+  `tests/unit/test_rules.py` and `tests/browser/test_review_flow.py` passed 92 tests.
+- Repeated the [draft commands](guides/m1-demo.md). Both versions select
+  `LEVEL-A.1` for E01. The artifact check above still fails at the same comparison.
+  The complete Linux release rehearsal remains unverified.

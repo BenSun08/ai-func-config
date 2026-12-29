@@ -299,7 +299,9 @@ def test_template_compiles_to_saved_typed_predicates(monkeypatch):
     from busconfig.knowledge.rules import RuleSet, compile_rules
 
     monkeypatch.chdir(ROOT)
-    sample = RuleSet.model_validate_json((ROOT / "docs/experience-rules-example.json").read_bytes())
+    sample = RuleSet.model_validate_json(
+        (ROOT / "docs/examples/experience-rules-example.json").read_bytes()
+    )
     compiled = compile_rules(
         source(Path("templates/experience_rules.xlsx")),
         fact_paths=PATHS,

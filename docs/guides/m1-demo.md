@@ -21,7 +21,10 @@ The path supplied to `--knowledge` is a local trust decision. Compilation
 writes `snapshot.id` separately from the validated snapshot and byte checksum.
 For independent pinning or an older directory, pass `--knowledge-id` with the
 trusted compilation ID. Never accept a supplied directory as proof of its
-own authorship. The current extended demo ID is
+own authorship. The extended demo at service source revision
+`bb257a2` compiled to
+`sha256:fe016e2b5faceb01831b453901c0bf1307ba0bf9051517beb218fba2e2e11ead`.
+The [archived E01 draft](../examples/m1/E01/manifest.json) uses the earlier ID
 `sha256:3af2c1ee19512da76c2457a14e0718498ea09e53365ac7d20b77de8ae5ea1480`.
 
 ## What to inspect
@@ -42,7 +45,7 @@ own authorship. The current extended demo ID is
 
 Exit 0 means the draft was written, including any blockers. Invalid inputs
 or pins return 2. An already existing output returns 3 and is left intact.
-The [sample directory](examples/m1/E01/) contains the following artifacts.
+The [sample directory](../examples/m1/E01/) contains the following artifacts.
 
 | File | Purpose |
 | --- | --- |
@@ -66,4 +69,4 @@ validation together before it creates the output. If a destination is
 already in use or writing fails, the process returns 3. Choose a fresh
 directory and verify write access and space. The diagnostic omits raw
 storage exception text. `uv run python -m scripts.check_artifacts` also
-checks the archived demonstration and regenerates its visible draft.
+checks the archived demonstration against a fresh replay. See [current status](../status.md) for the known mismatch.

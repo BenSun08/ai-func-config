@@ -6,11 +6,11 @@ still leave an order unready for approval.
 
 ## Choose a route
 
-- **Read a result.** Open the [Linux rehearsal](examples/operations/deployment.json).
+- **Read a result.** Open the [Linux rehearsal](../examples/operations/deployment.json).
   Find `demo.scenarios`, then compare `demo.history` with the current
-  `demo` receipt. The [delivery record](release-readiness.md) identifies
+  `demo` receipt. The [delivery record](../operations/release-readiness.md) identifies
   the source commit, measured recovery point and example files.
-- **Run the automated demonstration.** Follow the [private runbook](runbook.md)
+- **Run the automated demonstration.** Follow the [private runbook](../operations/runbook.md)
   through **Disposable rehearsal**. The receipt is
   `$work/trial/rehearsal.json`. The approved original and replay
   workbooks are under `trial/demo/` and `trial/replay/`. No model
@@ -52,7 +52,7 @@ Retrieving an alternative makes its evidence available for comparison.
 Selection needs a compatible complete revision. One function has
 one selection slot even when it controls multiple devices. Different
 functions may share an obligation if their connection and combined
-behavior pass the [composition checks](engineering-validation.md#connected-behavior).
+behavior pass the [composition checks](../reference/engineering-validation.md#connected-behavior).
 
 ## Replace the driver
 
@@ -76,10 +76,10 @@ separately. A stale edit has its own [two-tab exercise](review-demo.md#review-an
 
 ## Inspect the export and replay
 
-Open [the recovered `approved.xlsx`](examples/operations/approved.xlsx)
-read-only, alongside the [rehearsal receipt](examples/operations/deployment.json).
-Use the [column reference](export-columns.md).
-The earlier [TRIAL workbook](../tests/fixtures/exports/approved.xlsx)
+Open [the recovered `approved.xlsx`](../examples/operations/approved.xlsx)
+read-only, alongside the [rehearsal receipt](../examples/operations/deployment.json).
+Use the [column reference](../reference/export-columns.md).
+The earlier [TRIAL workbook](../../tests/fixtures/exports/approved.xlsx)
 belongs to a different order and shows the earlier driver.
 
 1. In **Configuration Results**, filter `selected` to true.
@@ -92,7 +92,7 @@ belongs to a different order and shows the earlier driver.
 4. In **Run Manifest**, compare the order, knowledge, decision,
    validation and approval against the receipt. All sheets carry
    the `APPROVED` label.
-5. Follow [restore and replay](runbook.md#6-restore-beside-the-original).
+5. Follow [restore and replay](../operations/runbook.md#6-restore-beside-the-original).
    The restored original must keep its exact manifest and file
    digest. A new export has a fresh job ID. Compare its five sheet
    hashes with the original. There is no additional run or approval.
@@ -103,7 +103,7 @@ Clearing the filter reveals the rejected `INK.1` and the
 alternative `INK.2`. Compare the revision at the top with
 `decision_revision_id` in the manifest.
 
-![Recovered APPROVED workbook filtered to one selected row, F-TAG with WAX.1 and COMPLETE_SUPPORTED](examples/operations/calc-recovered.png)
+![Recovered APPROVED workbook filtered to one selected row, F-TAG with WAX.1 and COMPLETE_SUPPORTED](../examples/operations/calc-recovered.png)
 
 ## Turn a review into a reproducible correction
 
@@ -117,10 +117,10 @@ block approval. Without inspection evidence, leave the conflict open.
 
 In this separate browser exercise, generation 2 shows the choice
 on the left and the original `logic!B4` and `pins!B4` claims on the
-right. Return to **全单审核**. The [whole order on a narrow screen](examples/operations/review-remaining.png)
+right. Return to **全单审核**. The [whole order on a narrow screen](../examples/operations/review-remaining.png)
 shows one choice and four functions still awaiting evidence.
 
-![F-LEVEL after a recorded correction. LEVEL-A.1 is selected and both DIAL-A and DIAL-B remain in the evidence pane.](examples/operations/review-correction.png)
+![F-LEVEL after a recorded correction. LEVEL-A.1 is selected and both DIAL-A and DIAL-B remain in the evidence pane.](../examples/operations/review-correction.png)
 
 ### Follow up on reviewer feedback
 
@@ -131,7 +131,7 @@ shows one choice and four functions still awaiting evidence.
   incorrect document, upload a new version with a reason. Recheck
   all affected facts, applicability, manual tests, choices and gaps.
   A material correction can invalidate them immediately. See
-  [review transitions](review-transitions.md).
+  [review transitions](../reference/review-transitions.md).
 - For a recurring problem, author an independent synthetic case and
   its expected decision or refusal first. Review the mapping, parser,
   [attribute, rule or template](knowledge-authoring.md) involved.
@@ -154,20 +154,20 @@ a rule or changes a library silently from reviewer activity.
 
 ## Limits to explain at handoff
 
-- Native, profiled workbooks and [structured DOCX](docx-profile.md)
+- Native, profiled workbooks and [structured DOCX](../reference/docx-profile.md)
   are required. Scans, macros, template workbooks, ambiguous
   tracked changes, hidden material and inaccessible content need
   rejection, correction or review. Formula values are never
   calculated. A blank cell supplies no evidence of absence.
-- [Registered clauses](source-language-templates.md) and bounded
-  [behavior checks](engineering-validation.md) have finite coverage.
+- [Registered clauses](../reference/source-language-templates.md) and bounded
+  [behavior checks](../reference/engineering-validation.md) have finite coverage.
   Unsupported prose, arbitrary arithmetic, unbounded timing and
   feedback loops cannot establish an automatic pass. Narrow the
   claim or obtain evidence for the exact supported check. The
   application cannot invent or rebind a configuration.
-- The [real model comparison](../evals/reports/m2-comparison.md)
+- The [real model comparison](../../evals/reports/m2-comparison.md)
   showed no usable gain. Successful scripted cases exercise the
-  acceptance path. In the [frozen v0.1 study](../evals/reports/release-v0.1.md)
+  acceptance path. In the [frozen v0.1 study](../../evals/reports/release-v0.1.md)
   the retained function policy completed 3/9 validation and 5/6
   held-out orders. In `kite-62`, refusing a combination was correct
   but another function missed `SHADE.1`. The optional comparison

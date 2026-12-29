@@ -4,8 +4,8 @@ Use this procedure for synthetic inputs on a dedicated Linux x86-64
 host or VM under one operator's control. The only host port belongs
 to the API on loopback. PostgreSQL, the worker and maintenance tools
 stay on a private network. The model is off by default. Keep the
-matching source checkout for [instructions](demo.md) and
-[measurements](../evals/reports/release-v0.1.md). The smaller kit
+matching source checkout for [instructions](../guides/demo.md) and
+[measurements](../../evals/reports/release-v0.1.md). The smaller kit
 contains the application, operator commands and four orders.
 
 For the fastest trial, build the kit in [step 1](#1-assemble-a-clean-kit)
@@ -205,7 +205,7 @@ disabled on both API and worker. The host checks both profiles
 before the client writes anything. If the check fails, finish
 pending work and run `up` without `--local-model` first.
 A successful run writes synthetic orders, approvals and exports. Keep `demo/report.json` for replay.
-See [the four expected outcomes](demo.md#four-orders). To use the
+See [the four expected outcomes](../guides/demo.md#four-orders). To use the
 interface open [Mica](http://127.0.0.1:8000/) and supply the value
 from `active/private/reviewer` only in the local password field.
 Use your approved private file or password manager workflow.
@@ -259,12 +259,12 @@ The archive is unencrypted and contains synthetic native evidence,
 history and workbooks. Keep the original kit and build receipt
 for recovery. Keep `demo/report.json` separately for this drill.
 
-Use a local Linux volume with [anonymous file publication](contracts.md#interrupted-object-publication).
+Use a local Linux volume with [anonymous file publication](../reference/contracts.md#interrupted-object-publication).
 Keep the private 512 MiB `/tmp` mount separate. Run the disposable
 exercise to check these facilities on the host before admitting work.
 
 The backup pairs a PostgreSQL custom dump with the complete object
-directory. The [maintenance contract](contracts.md#locked-storage-boundary)
+directory. The [maintenance contract](../reference/contracts.md#locked-storage-boundary)
 explains the exported snapshot, locks and file checks. The private
 manifest identifies every stored object, table and sequence, the
 schema, source generations, knowledge snapshots, report hashes,
@@ -293,7 +293,7 @@ operator-owned directory (0700), with its receipt and transfer
 tree intact. Use an operator-owned location and group for the new
 copy. Keep the source still during this step. Copying under
 `umask 077` alone can leave the mounted files unreadable by UID
-10001. The following [staging step](contracts.md#operator-backup-and-recovery)
+10001. The following [staging step](../reference/contracts.md#operator-backup-and-recovery)
 preserves the source, creates a new private parent and grants group
 read access inside the read-only transfer mount. Allow space for a
 full independent copy. After any error, retain partial copies for
@@ -364,9 +364,9 @@ a different content address. Each file must match its own manifest.
 For a different synthetic installation use the original order and
 revision identifiers, approved manifest and workbook from that
 installation. Do not apply an unrelated demo receipt to an order.
-Check the revision and source hashes via the [review API](api.md#decision-and-review-routes),
+Check the revision and source hashes via the [review API](../reference/api.md#decision-and-review-routes),
 then request a fresh export with the matching
-[scope and report](api.md#export-requests).
+[scope and report](../reference/api.md#export-requests).
 
 ## 7. Restart, upgrade and roll back
 
@@ -426,7 +426,7 @@ installation may contain releases that passed earlier checks. A
 successful restore preserves these records without allowing new work
 on them. A damaged record or a missing required object still stops
 verification. Keep both installations separate and investigate a
-mismatch before admitting users. Use [a reviewed replacement](api.md#recover-an-order-after-a-knowledge-change)
+mismatch before admitting users. Use [a reviewed replacement](../reference/api.md#recover-an-order-after-a-knowledge-change)
 for further work and check the new generation separately.
 
 The recovery point is the recorded capture boundary. Later
@@ -441,7 +441,7 @@ can take additional time.
 ## Optional real worker interruption
 
 This is a disposable fault exercise. It kills only the worker it
-created. It requires the [pinned local model](model-endpoint.md#reproduce-the-local-endpoint)
+created. It requires the [pinned local model](../reference/model-endpoint.md#reproduce-the-local-endpoint)
 and a private Unix socket on the Linux host that reaches that
 model. No model is needed for the ordinary release. Start the
 dedicated model on workstation loopback, then use a separate

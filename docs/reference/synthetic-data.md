@@ -7,7 +7,7 @@ invented for this suite.
 
 ## Reading an order
 
-Open the [engineering world](../synthetic/worlds/core.yaml). The keys under each
+Open the [engineering world](../../synthetic/worlds/core.yaml). The keys under each
 function's `revisions` are the eligible alternatives in release `MICA-K1`.
 Select one versioned entry under `orders` for the order material. Its row IDs
 and the table headers identify current, historical and planned statements.
@@ -18,7 +18,7 @@ records the file hashes. Ingestion assigns parser-generated source block IDs.
 
 The world loader returns the catalog and the requested order. The renderer also
 packages the reviewed knowledge templates for local compilation. M38 includes the submitted rows under review. M42 includes the prior
-decision that the change request addresses. The [reference file](../evals/gold/anchors.json)
+decision that the change request addresses. The [reference file](../../evals/gold/anchors.json)
 is a separate, evaluator-only document with source relationships, issue codes,
 the acceptable result and the reasoning for each case. A reference result can
 specify acceptable complete selection maps, a resolved exclusion, a required
@@ -26,7 +26,7 @@ abstention or a rejected submission.
 
 ### Loading fixture inputs
 
-The [input manifest](../synthetic/worlds/manifest.json) pins the catalog ID,
+The [input manifest](../../synthetic/worlds/manifest.json) pins the catalog ID,
 the order IDs and the SHA-256 of the authored YAML. Give the fixture loader the
 manifest's directory and one order ID. It returns the shared catalog and that
 order's source material, including any submitted rows or historical decision
@@ -114,7 +114,7 @@ From the repository root, run:
 uv run python -m synthetic.renderers.fixtures --suite anchors --output runtime/anchors
 ```
 
-The [canonical pack](../tests/fixtures/anchors/manifest.json) contains 24 workbooks, one Word
+The [canonical pack](../../tests/fixtures/anchors/manifest.json) contains 24 workbooks, one Word
 library, and the layout, composition and knowledge-input files used by T05.3. The command writes the same engineering material to the
 requested directory. An identical existing pack can be reused. If a pack was
 edited or contains other files, render to a fresh directory to preserve those edits.
@@ -154,10 +154,10 @@ rectangle between a title and a distant source row.
 
 | Open | What to inspect |
 | --- | --- |
-| [M32-r1 pin sheet](../tests/fixtures/anchors/orders/M32-r1/pins.xlsx) | B6 is the current DIAL-A connection. D6 records historical DIAL-B. E6 is planned use. |
-| [Logic sheet](../tests/fixtures/anchors/orders/M32-r1/logic.xlsx) and [switch sheet](../tests/fixtures/anchors/orders/M32-r1/switches.xlsx) | B8 keeps the awake-only 0/2/5/0 cycle and the sleep exception in one multiline cell. The momentary mechanism and PETAL switch model occupy B5 and D5 on the switch sheet. |
-| [Function library](../tests/fixtures/anchors/knowledge/function-library.docx) | Each function heading owns its revision headings and field/value tables. |
-| [Attributes](../tests/fixtures/anchors/knowledge/attributes.xlsx) and [experience](../tests/fixtures/anchors/knowledge/experience.xlsx) | Inspect the typed candidate values, decision roles, hardware catalog, reviewed rules and timed composition trace. Sequence and mapping cells use JSON. |
+| [M32-r1 pin sheet](../../tests/fixtures/anchors/orders/M32-r1/pins.xlsx) | B6 is the current DIAL-A connection. D6 records historical DIAL-B. E6 is planned use. |
+| [Logic sheet](../../tests/fixtures/anchors/orders/M32-r1/logic.xlsx) and [switch sheet](../../tests/fixtures/anchors/orders/M32-r1/switches.xlsx) | B8 keeps the awake-only 0/2/5/0 cycle and the sleep exception in one multiline cell. The momentary mechanism and PETAL switch model occupy B5 and D5 on the switch sheet. |
+| [Function library](../../tests/fixtures/anchors/knowledge/function-library.docx) | Each function heading owns its revision headings and field/value tables. |
+| [Attributes](../../tests/fixtures/anchors/knowledge/attributes.xlsx) and [experience](../../tests/fixtures/anchors/knowledge/experience.xlsx) | Inspect the typed candidate values, decision roles, hardware catalog, reviewed rules and timed composition trace. Sequence and mapping cells use JSON. |
 
 Give a consumer the shared `knowledge/` files and one `orders/` directory.
 The plan's public demo path `orders/E01` contains business revision `M31-r1`.
@@ -167,7 +167,7 @@ current change request. Keep answer lookups in the offline evaluator.
 
 ### Independent evaluation
 
-The offline [split manifest](../evals/splits.json) assigns whole families to
+The offline [split manifest](../../evals/splits.json) assigns whole families to
 partitions. The suite loader checks every case's declared split against that
 assignment. Reusing a pinned order under a new family ID fails validation.
 It also compares M31-r1 with M32-r1 and M35-r1 with M36-r1
@@ -204,7 +204,7 @@ policy, `literal-catalog-terms-v1`. Within the shelf-dial family, count each
 distinct catalog term appearing in the lowercased current cells of one row once.
 Sort by decreasing count and then by revision ID. At a cutoff of one, the three
 rows return B, C and D respectively. These ranks are fixture expectations for
-the stated policy. The [T09.3 development report](../evals/reports/m1/summary.md)
+the stated policy. The [T09.3 development report](../../evals/reports/m1/summary.md)
 shows how family expansion recovered the missing revision in the checked runs.
 
 For **E04.positive**, compare the four current cells identified in the reference

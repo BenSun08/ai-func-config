@@ -42,7 +42,7 @@ def _check_sources(revision, manifests):
 
 
 def test_delivery_record_identifies_the_archive_and_recovery_outputs():
-    record = regular(ROOT / "docs/release-readiness.md").read_text(encoding="utf-8")
+    record = regular(ROOT / "docs/operations/release-readiness.md").read_text(encoding="utf-8")
     commands = re.findall(r"^export (RELEASE_COMMIT|KIT_SHA256)=(.*)$", record, re.MULTILINE)
     assert len(commands) == 2
     kit = read_json(regular(EVIDENCE / "kit.json"))
