@@ -212,6 +212,14 @@ members and 250,000 cells. Use literal text for metadata and authoring.
 The [profile reader](../../src/busconfig/desktop/workbooks.py) checks native
 coordinates, visibility and headers before accepting authoring rows.
 
+For [native readers](../design/selection-implementation-plan.md#d15-native-inputs),
+apply [passive package checks](../../src/busconfig/ingest/passive_ooxml.py)
+to the same ZIP-guarded bytes before interpreting any table or chapter.
+Unsupported binary parts, macros, external or ambiguous relationships, DTDs
+and embedded objects stop the import. Embedded raster images are inert evidence.
+Cell formulas require separate review and must never supply an evaluated value.
+This gate applies to new readers only. Keep older pinned imports reproducible.
+
 1. Pick `library`, call `library.import`, inspect `read` of `library`, then
    `library.publish` with the returned draft digest. Sheet 功能配置 starts with
    功能库, the business version and `library-v1`. Row 2 names 系统、功能编号、
