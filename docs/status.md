@@ -28,18 +28,31 @@ provider traffic. Do not tune or enroll using Prism.
 | D10 #20 | 176 desktop, five Windows native and 77 local service model tests passed. Only mock advice exercised. |
 | D11.1–3 #21 | [Workstation](guides/desktop.md#workstation-checks) on `77099d4` passed 182 portable tests per OS. WebView2 ran six real file picks, correction, confirmation, D1, pair readback and restart. |
 | D12.1–2 #22 | [Installed rehearsal](operations/desktop.md#supplemental-installer-rehearsal) on `4b0bb53`. Three complete Server repetitions, eight real child exits each. The VM had active adapters and preinstalled Python and WebView2. |
-| D13.1 | Inventory, eligibility, isolated collection, scoring and diagnostics implemented. [Reproduce](operations/desktop-quality.md#current-scope-and-reproduction) without opening any blind labels. |
+| D13.1 #23 | Inventory, eligibility, collection, scoring and diagnostics implemented. [Reproduce](operations/desktop-quality.md#current-scope-and-reproduction) without opening any blind labels. |
 
-- D13 on D12, Linux, Python 3.12.14, disabled models. Repository `quick`
-  passed 221 and `core` 1,581. `uv run --frozen pytest -q tests/desktop`
-  passed 195. The [quality suite](../tests/acceptance/test_desktop_quality.py)
-  passed 36 and the installer and acceptance suites passed 37. Chromium
-  passed seven with a simulated Tauri bridge. Non-ASCII processor names
-  preserve the client record hash across the D12 and D13 commands. Existing
-  evaluation capture, origin and release gate controls passed 141. The four
-  real disabled worker runs had 36 raw groups,
-  18 comparable correct choices, 18 blank exclusions and no dispatch.
-  The scorer excludes both historic Windows and canonical Prism hashes.
+- D11–12 follow-up. A short or narrow viewport hid the project or model
+  mode. Both stay visible through the [keyboard workflow](guides/desktop.md#workstation-checks)
+  at 640 × 420 CSS pixels with simulated 1.5 scaling. Both the normal
+  and compact runs recovered one correction and one pair after lost
+  replies. Linux Chromium passed eight workstation tests with the real
+  worker and simulated bridge. The Windows script now exercises cancelled
+  replacement, invalid template recovery and a separate conflict order.
+  Client DPI and disconnected installation checks remain open.
+  Local `quick` passed 221, `core` 1,581, desktop 195, installer and client
+  checks 37, quality 36 and service anchor and workbook checks 354.
+  Rust 1.94.0 passed four local tests and built the GNU x64 host.
+- D13 `84f081b` passed `uv run --frozen pytest -q tests/desktop` (195)
+  on Linux and Windows Server 2025. Five native host tests also passed.
+  The [installed MSVC build](https://github.com/BenSun08/ai-func-config/actions/runs/52530198016/job/162521380641)
+  passed three recovery rounds. The 19 input workbooks and manifest matched
+  across platforms. The four disabled orders on each platform produced
+  36 raw groups, 18 comparable correct choices, 18 blank exclusions
+  and zero dispatches per platform. Both historic Windows and
+  canonical Prism hashes remain excluded from blind use.
+  The [quality suite](../tests/acceptance/test_desktop_quality.py) passed
+  36 on Linux with Python 3.12.14. Non-ASCII processor names preserve
+  the client record hash across D12 and D13. Existing evaluation capture,
+  origin and release gate controls passed 141.
 - D12 PR checks on Python 3.12 and Rust 1.94.0. Windows Server 2025
   passed five native and 194 portable tests plus the installed rehearsal.
   Linux passed core 1,581, portable 194, installer and acceptance 35, and
@@ -58,9 +71,9 @@ provider traffic. Do not tune or enroll using Prism.
 ## Service next action
 
 Investigate existing M1 and M2 replay discrepancies before service release verification.
-The full `uv run --frozen pytest -q tests/integration` run after D06 on
-Linux, PostgreSQL 16.2 and disabled models passed 3,160 and failed 11.
-All 11 are in `tests/integration/test_model_comparison_report.py`.
+The full `uv run --frozen pytest -q tests/integration` runs after D06 and
+D12 on Linux with PostgreSQL 16.2 and disabled models each passed 3,160
+and failed 11. All 11 are in `tests/integration/test_model_comparison_report.py`.
 The same selector on the unchanged `f8bc3e9` tree and D10, with the same
 interpreter and lock, returned the same 97 passes and 11 failures by ID.
 Preserve the historical M2 controls while investigating their identity pins.

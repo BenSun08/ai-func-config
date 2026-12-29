@@ -119,9 +119,19 @@ class Window:
     def screen(self, name):
         content = self.page.locator("#content").inner_text()
         assert "undefined" not in content and "[object Object]" not in content
+        expect(self.page.locator("#mode span")).to_be_visible()
+        expect(self.page.locator("#mode span")).to_be_in_viewport(ratio=0.99)
+        expect(self.page.locator("#status")).to_be_in_viewport(ratio=0.99)
+        if name != "projects":
+            expect(self.page.locator("#top-identity b")).to_be_in_viewport(ratio=0.99)
+        assert self.page.locator("body, #content, #sidebar").evaluate_all(
+            "items => items.every(e => e.scrollWidth <= e.clientWidth)"
+        )
         if folder := os.environ.get("BUSCONFIG_UI_SCREENS"):
             path = Path(folder)
             path.mkdir(exist_ok=True, parents=True)
+            if self.page.evaluate("devicePixelRatio") == 1.5:
+                name = "compact-" + name
             self.page.screenshot(path=path / (name + ".png"))
 
     def step(self, n):
@@ -179,6 +189,26 @@ def window(page, tmp_path, files):
 
 
 def test_keyboard_only_review_restart_export_and_reopen(window):
+    keyboard_journey(window)
+
+
+@pytest.mark.browser_context_args(device_scale_factor=1.5)
+def test_compact_keyboard_workflow_keeps_the_project_and_mode_visible(window):
+    p = window.page
+    p.set_viewport_size({"width": 640, "height": 420})
+    assert p.evaluate("devicePixelRatio") == 1.5
+    keyboard_journey(window)
+    expect(p.locator("#mode span")).to_have_text("模型已禁用")
+    expect(p.locator("#top-identity b")).to_have_text("展车样例 08")
+    for width, height in [(854, 480), (1280, 680), (1280, 840), (800, 540)]:
+        p.set_viewport_size({"width": width, "height": height})
+        expect(p.locator("#mode span")).to_be_in_viewport(ratio=0.99)
+        expect(p.locator("#top-identity b")).to_be_in_viewport(ratio=0.99)
+        expect(p.locator("#retry")).to_be_in_viewport(ratio=0.99)
+    assert len(window.pipe.rows("exports")) == 1
+
+
+def keyboard_journey(window):
     w = window
     c = w.pipe
     p = w.page
@@ -192,6 +222,7 @@ def test_keyboard_only_review_restart_export_and_reopen(window):
     expect(p.locator("#correction-reason")).to_have_value("调整显示方式")
     assert p.evaluate("!JSON.stringify(sessionStorage).includes('调整显示方式')")
     w.press("preview")
+    expect(p.locator("#apply-review")).to_be_in_viewport(ratio=0.99)
     w.screen("impact")
     w.reload(("review.commit", "after_commit"))
     assert not p.locator("#dialog").is_visible() and len(c.rows("revisions")) == 1
@@ -211,6 +242,7 @@ def test_keyboard_only_review_restart_export_and_reopen(window):
     assert not p.locator("#confirm").count()
     w.press("view-current")
     w.press("confirm")
+    expect(p.locator("#confirm-save")).to_be_in_viewport(ratio=0.99)
     w.press("confirm-save")
     revision = c.state["revision"]
     w.press("next")
@@ -340,6 +372,9 @@ def test_restore_picker_cancel_and_pending_project_lookup(window):
     w.fill("model", "fixture-v1")
     w.fill("credential-ref", "projectA")
     w.press("connection-save")
+    p.set_viewport_size({"width": 800, "height": 540})
+    expect(p.get_by_role("status", name="外部模型")).to_be_visible()
+    expect(p.locator("#mode span")).to_be_in_viewport(ratio=0.99)
     expect(p.locator("#credential-name")).to_have_value(
         c.rows("command", target=c.rows("events")[0]["key"])[0]["result"]["credential_name"]
     )
@@ -351,6 +386,7 @@ def test_restore_picker_cancel_and_pending_project_lookup(window):
     w.press("restore")
     assert len(c.rows("projects")) == 2
     assert c.state["connection"] == {"mode": "disabled"}
+    expect(p.locator("#mode span")).to_have_text("模型已禁用")
     w.step(8)
     expect(p.locator("#mode-select")).to_have_value("disabled")
     expect(p.locator("#endpoint")).not_to_be_visible()
@@ -388,6 +424,7 @@ def test_rule_authoring_pinned_fallback_and_separate_reference(window):
     w.fill("model", "fixture-v1")
     w.press("connection-save")
     assert not c.state["connection"]["allow_redacted"]
+    expect(p.locator("#mode span")).to_have_text("内网模型")
     w.step(4)
     w.run()
     assert c.rows("trace", target="model")[0]["fallback"] == "REDACTION_DENIED"
@@ -400,11 +437,15 @@ def test_rule_authoring_pinned_fallback_and_separate_reference(window):
     w.choices["template"] = w.files / "experience.xlsx"
     w.press("template")
     w.press("export")
-    expect(p.locator("#notice.warn")).to_be_visible()
+    expect(p.locator("#notice.warn")).to_contain_text("工作表名称或数量不符合要求")
+    expect(p.locator("#notice.warn")).to_contain_text("(WRONG_WORKSHEET)")
     assert not list(w.output.glob("BusConfig-*"))
     w.press("template")
+    w.choices["template"] = w.files / "template.xlsx"
+    w.press("template")
     w.press("export")
-    assert len(c.rows("exports")) == 1
+    (result,) = c.rows("exports")
+    assert result["blank"] is True
     before = c.rows("events")
     w.press("reference-blank")
     (blank,) = w.output.glob("Comparison-*/人工对照空表.xlsx")

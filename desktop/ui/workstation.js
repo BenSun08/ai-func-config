@@ -196,6 +196,7 @@ const UI = (() => {
     INVALID_CLARIFICATION: "无法核验这条澄清。请检查来源和数据类型。",
     SELECTION_CONFLICT: "与其他选配或经验规则冲突。",
     TEMPLATE_MISMATCH: "空白模板和当前发布库不匹配。",
+    WRONG_WORKSHEET: "工作表名称或数量不符合要求，请核对所选文件。",
     REFERENCE_MISMATCH: "对照表的订单或功能库版本不匹配。",
     INVALID_DESTINATION: "请选择交付目录之外的可写文件夹。",
     STORAGE_ERROR: "无法读写。请检查文件锁、权限和磁盘空间。",
