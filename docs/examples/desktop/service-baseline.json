@@ -1,0 +1,90 @@
+{
+  "base": "f8bc3e9de49892df0c0119707b49dec2ed33741a",
+  "libraries": {
+    "ai-func-config": "0.1.1",
+    "openpyxl": "3.1.5",
+    "pydantic": "2.14.3",
+    "python-docx": "1.2.0"
+  },
+  "observations": {
+    "archived": {
+      "attempt_id": "ATTEMPT-9e441832315a1fab3f99ee0ed55375e76cf8590a9a556f4b671158086d9f62c8",
+      "decision_revision_id": "ffee8827-9479-52fe-b674-e8d57890a4d7",
+      "discovery_policy": "function",
+      "files": {
+        "decision.json": "sha256:1eefa7ae4e07e87beb28701d42730d6c56f4b6c47c5f00449a6bf7b11e31a77b",
+        "discovery.json": "sha256:f09ffd2361657dc7e589cb3b2c93eadd1becbda4a6ed3c6d741de1add7afe8fc",
+        "draft.md": "sha256:77349635525207632727c7ae661129ee58a93cef729f573987afebce0526150e",
+        "order.json": "sha256:ba9389c574fc65688118c1dd81e5989e8569820eaa64ec941f4cbfb152d02ca5",
+        "plan.json": "sha256:8d01ee276c2b39b137c57e72f9024b7a0a742370625279fd3a661b0c28a29142",
+        "preparation.json": "sha256:099bed99adc247b626b4ca875ddbf181c5eceea7252d8ce3fbbed0fbfac9eb8c",
+        "validation.json": "sha256:d59d4223e4b594b547ff616d92f285c1c2fdf1d1c13336495c56d20f9e00dd34"
+      },
+      "knowledge_snapshot_id": "sha256:3af2c1ee19512da76c2457a14e0718498ea09e53365ac7d20b77de8ae5ea1480",
+      "label": "DRAFT",
+      "model_calls": 0,
+      "model_mode": "disabled",
+      "order_snapshot_id": "ORDER-c8926b7d60fd297f9f878f160d953be18f881ef719c591dd94d64f622e059a38",
+      "payload_hash": "sha256:ac5ae70e348d0b4c623b347fbed306aa5f260c815484f7269bfa4d1e67f0a51e",
+      "report_hash": "sha256:2dde6144ad0205dd5364b8354f735d9ae5353e559cc6047c47980b37b7e52f76",
+      "row_hit_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "run_id": "RUN-c462b3d3616da9dae6cd5480915fedbdd3f4e6b45a397773ae5c932d272d0c6b",
+      "schema_version": "1.0"
+    },
+    "budget": {
+      "max_nodes": 10000,
+      "timeout_seconds": 30.0
+    },
+    "eligible": false,
+    "fresh": {
+      "attempt_id": "ATTEMPT-b5e495c93ecc817100df6b6cea6bbb58443826f256705bd1b121f59e366f6606",
+      "decision_revision_id": "3fc4dec9-30f3-57ee-8bc3-017ce31df08e",
+      "discovery_policy": "function",
+      "files": {
+        "decision.json": "sha256:ea508a23bb0c498a447538b87c5537b7be3f9c5b317c6b2da7c7e5a68cb8c87c",
+        "discovery.json": "sha256:da812a229975b31bce79c2437626ca8f2b5d3d0ac59ec6e548ceab96c4e5b9b5",
+        "draft.md": "sha256:04a92b4fb176ef51cb58c82e38341e2217034d29b77bda91df5d0d94e42c783e",
+        "order.json": "sha256:ba9389c574fc65688118c1dd81e5989e8569820eaa64ec941f4cbfb152d02ca5",
+        "plan.json": "sha256:5599eef8328a2176e790a4eb33d991a97453d753abdc1227fcf1f9ea639e6218",
+        "preparation.json": "sha256:efd7b3aa3f0f242979fed20ffae14d5f692afd50649444d23b480f19ac4d8973",
+        "validation.json": "sha256:c1385e05d5f9a1d3c8914af519fc6ef6fd42cf92f07baa9e495bb2cd577b7598"
+      },
+      "knowledge_snapshot_id": "sha256:fe016e2b5faceb01831b453901c0bf1307ba0bf9051517beb218fba2e2e11ead",
+      "label": "DRAFT",
+      "model_calls": 0,
+      "model_mode": "disabled",
+      "order_snapshot_id": "ORDER-c8926b7d60fd297f9f878f160d953be18f881ef719c591dd94d64f622e059a38",
+      "payload_hash": "sha256:2ba024207c13a52e9536b9256c1a45e30a1614c9920d92fdeae7526543bd55c9",
+      "report_hash": "sha256:44566b3b50a3bb63064ec2045c808d44087fc60023218319e007476a2cab2725",
+      "row_hit_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "run_id": "RUN-c561f9425916654307e087b9709657337ea2257a6201697435239e48c7cc6055",
+      "schema_version": "1.0"
+    },
+    "paired_sha256": {
+      "E01": {
+        "archived": "83884269fe8b21b4e07b76720eb61e83822fb0ae08d3090443dc044f0235d895",
+        "fresh": "414e91e005e507de451bbc1d1dc6456f82f4d14b6dbc09622b3d603047fa13f8"
+      },
+      "E01.three-table": {
+        "archived": "037030533d44d463cc34727c76fc8231a70b73a2fb2265c205ad180b728e6777",
+        "fresh": "db67642aea1843fa29292ea5c50dc9b8d3aba695920f7918f8f9c7e8c5a15cd3"
+      },
+      "E04": {
+        "archived": "594664e48d403d2cee0c3913a04367b39ef3eecf7295fedf5a0f1bd9f9677889",
+        "fresh": "e8b0c3bd4acb79dabaa3fee8393bfa1ef2b6aea07cc5fad20a44dff9da3e0323"
+      },
+      "E04.positive": {
+        "archived": "752a8726191e21b8c57102dc416432e469c593a478a71b6d22f7db6c0eea36a3",
+        "fresh": "8d7d3800a64077bbbc4d2d1eab333ff4836b8a867bdb2c66185f812bdadff3be"
+      }
+    },
+    "preparation_limit": 500,
+    "row_limit": 20,
+    "selections": {
+      "F-LEVEL": "LEVEL-A.1"
+    }
+  },
+  "platform": "Linux",
+  "python": "3.12.14",
+  "uv": "uv 0.13.9 (x86_64-unknown-linux-gnu)"
+}

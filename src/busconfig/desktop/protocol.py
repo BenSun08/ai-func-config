@@ -1,0 +1,156 @@
+"""Length-delimited pipe session with one bounded command or read batch per frame."""
+
+import json
+import re
+import struct
+from pathlib import Path
+from typing import BinaryIO
+
+from busconfig.desktop import SYSTEMS
+from busconfig.desktop.boundary import Application, Clock, Fault, Grants, milliseconds
+from busconfig.desktop.commands import (
+    MAX_BATCH,
+    MAX_DEADLINE_MS,
+    MAX_FRAME,
+    VERSION,
+    Close,
+    Grant,
+    Health,
+    Hello,
+    Open,
+    Page,
+    Query,
+    Read,
+    Request,
+    Response,
+)
+from busconfig.domain.serialization import canonical_json, validate_domain_json
+
+PREFIX = struct.Struct(">I")
+
+
+def read_exact(stream: BinaryIO, size: int) -> bytes:
+    data = bytearray()
+    while len(data) < size:
+        chunk = stream.read(size - len(data))
+        if not chunk:
+            raise EOFError
+        data.extend(chunk)
+    return bytes(data)
+
+
+def read_frame(stream, limit=MAX_FRAME):
+    (size,) = PREFIX.unpack(read_exact(stream, PREFIX.size))
+    if size == 0 or size > limit:
+        raise Fault("INVALID_LENGTH")
+    return read_exact(stream, size)
+
+
+def frame(payload: bytes):
+    return PREFIX.pack(len(payload)) + payload
+
+
+class Session:
+    def __init__(self, app: Application | None = None, *, grants=None, clock: Clock = milliseconds):
+        self.clock = clock
+        self.grants = grants or Grants(clock)
+        self.app = app
+        self.ready = False
+        self.limit, self.batch = MAX_FRAME, MAX_BATCH
+
+    def page(self, query: Query):
+        if query.resource == "systems":
+            rows = [{"name": name} for name in SYSTEMS]
+        elif self.app:
+            rows = self.app.read(query)
+        else:
+            raise Fault("NO_PROJECT")
+        stop = query.cursor + query.limit
+        return Page(
+            rows=rows[query.cursor : stop],
+            total=len(rows),
+            next_cursor=stop if stop < len(rows) else None,
+        ).model_dump(mode="json")
+
+    def execute(self, req: Request):
+        def check():
+            now = self.clock()
+            if req.expires <= now:
+                raise Fault("DEADLINE")
+            if req.expires - now > MAX_DEADLINE_MS:
+                raise Fault("INVALID_DEADLINE")
+
+        check()
+        command = req.body
+        if isinstance(command, Hello):
+            if self.ready:
+                raise Fault("ALREADY_CONNECTED")
+            self.limit, self.batch, self.ready = command.frame, command.batch, True
+            return {"version": VERSION, "frame": self.limit, "batch": self.batch}
+        if not self.ready:
+            raise Fault("HELLO_REQUIRED")
+        if isinstance(command, Health):
+            return {"ready": True, "version": VERSION}
+        if isinstance(command, Read):
+            if len(command.queries) > self.batch:
+                raise Fault("BATCH_LIMIT")
+            return {"pages": [self.page(q) for q in command.queries]}
+        if isinstance(command, Grant):
+            return {"handle": self.grants.issue(Path(command.path), command.purpose)}
+        if isinstance(command, Close):
+            if self.app:
+                self.app.close()
+            self.grants.clear()
+            return {"closed": True}
+        if not self.app:
+            raise Fault("UNAVAILABLE")
+        result = self.app.execute(command, check)
+        if isinstance(command, Open):
+            self.grants.clear()
+        return result
+
+    def reply(self, data: bytes) -> bytes:
+        ident = None
+        try:
+            text = data.decode("utf-8")
+            validate_domain_json(text)
+            raw = json.loads(text)
+            if not isinstance(raw, dict):
+                raise Fault("INVALID_REQUEST")
+            # Correlate errors only after validating the envelope ID.
+            candidate = raw.get("id")
+            if isinstance(candidate, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,80}", candidate):
+                ident = candidate
+            if type(raw.get("v")) is not int or raw["v"] != VERSION:
+                raise Fault("VERSION_MISMATCH")
+            request = Request.model_validate_json(data)
+            result = self.execute(request)
+            if self.clock() >= request.expires:
+                raise Fault("DEADLINE")
+            payload = canonical_json(Response(id=ident, result=result))
+            if len(payload) > self.limit:
+                raise Fault("RESPONSE_LIMIT")
+            return payload
+        except Fault as exc:
+            code = exc.code
+        except (ValueError, RecursionError, OverflowError):
+            code = "INVALID_REQUEST"
+        except OSError:
+            code = "STORAGE_ERROR"
+        except Exception:
+            code = "WORKER_ERROR"
+        return canonical_json(Response(id=ident, error=code))
+
+    def serve(self, reader: BinaryIO, writer: BinaryIO):
+        try:
+            while True:
+                data = read_frame(reader, self.limit)
+                writer.write(frame(self.reply(data)))
+                writer.flush()
+        except (EOFError, BrokenPipeError, Fault):
+            # Never try to resynchronize after ambiguous framing.
+            return
+        finally:
+            self.grants.clear()
+            if self.app:
+                self.app.close()

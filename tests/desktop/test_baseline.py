@@ -1,0 +1,67 @@
+import json
+from collections import Counter
+from dataclasses import replace
+
+import pytest
+from openpyxl import load_workbook
+
+from evals.desktop.inventory import INVENTORY, validate_inventory
+from synthetic.renderers.desktop import CASES, ROLES, inventory, render
+from tests.desktop.expected import ALTERNATIVE, COMPLETE, SYSTEMS
+
+
+def test_prism_repeated_render_and_inventory(tmp_path):
+    left, right = (render(tmp_path / name) for name in ("one", "合成 订单"))
+    manifest = json.loads((left / "manifest.json").read_bytes())
+    assert inventory(left) == manifest == inventory(right)
+    assert manifest["systems"] == list(SYSTEMS)
+    counts = Counter(item["role"] for item in manifest["files"])
+    assert counts == dict.fromkeys(ROLES, len(CASES)) | {
+        "library": 1,
+        "template": 1,
+        "experience": 1,
+    }
+    with pytest.raises(FileExistsError):
+        render(left)
+    (right / "orders/complete/human.xlsx").write_bytes(b"unexpected")
+    with pytest.raises(ValueError, match="Unexpected"):
+        inventory(right)
+
+
+def test_prism_alternatives_and_source_roles(tmp_path):
+    root = render(tmp_path / "demo")
+
+    def rows(name, start=3):
+        book = load_workbook(root / f"{name}.xlsx")
+        return list(book.active.iter_rows(min_row=start, values_only=True))
+
+    revisions = rows("library")
+    assert revisions == rows("template")
+    assert len(revisions) == 18
+    assert all(row[1] == SYSTEMS[row[0]] and row[-1] is None for row in revisions)
+    assert {row[3] for row in revisions} == set(COMPLETE.values()) | set(ALTERNATIVE.values())
+    assert rows("experience")[0][5:8] == ("F-GLOW", "GLOW-A.1", "CALL-A.1")
+    for case in CASES:
+        items = [row for role in ROLES for row in rows(f"orders/{case}/{role}", 4)]
+        assert Counter(row[0] for row in items) == dict.fromkeys(COMPLETE, 1) | {"F-SKY": 2}
+        assert len({row[1] for row in items}) == 10
+        assert all("previous" in row[3] and "previous" not in row[2] for row in items)
+        conditions = [row[2].count("设置") for row in items]
+        assert (0 in conditions) == (case == "missing")
+        assert (2 in conditions) == (case == "conflict")
+
+
+def test_development_exposure_is_not_blind():
+    validate_inventory(INVENTORY)
+    [prism] = INVENTORY
+    assert set(prism.orders) == set(CASES)
+    assert set(prism.counts) == SYSTEMS.keys()
+    assert not any(f.split == "reserved" for f in INVENTORY)
+    for invalid in [
+        (prism, prism),
+        (prism, replace(prism, family_id="copy")),
+        (replace(prism, split="reserved"),),
+        (replace(prism, counts={"车身": (2, 2)}),),
+    ]:
+        with pytest.raises(ValueError):
+            validate_inventory(invalid)

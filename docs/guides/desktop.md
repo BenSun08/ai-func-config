@@ -1,0 +1,92 @@
+# Desktop development and evidence
+
+Follow [the implementation plan](../design/desktop-implementation-plan.md)
+and [current handoff](../status.md#desktop-next-action). Use Python 3.12 and
+[the locked setup](contributing.md). All files below are invented. Run from
+the checkout root and choose a new output directory.
+
+## Service control
+
+```sh
+uv run --frozen python -m scripts.desktop_baseline
+```
+
+This checks the [D00.1 receipt](../examples/desktop/service-baseline.json)
+at service base `f8bc3e9`. It compares all seven fresh E01 file digests
+and their manifest, discovery and search budgets, and four paired smoke
+cases against that base. The paired hashes omit only the five elapsed-time
+samples per case via `measured_result`. Platform, dependency versions and
+commit are printed separately. The script writes no reference files.
+
+The unchanged base fails `uv run --frozen python -m scripts.check_artifacts`
+and two of 36 cases in `uv run --frozen pytest -q tests/acceptance/test_m1_pipeline.py`.
+The [demo](m1-demo.md) records the two knowledge pins. E01 retains identical
+order bytes, the LEVEL-A.1 choice, four issues and a blocked report.
+The knowledge identity differs in discovery, candidate material, preparation,
+plan and decision bindings. This changes validation and manifest identifiers
+and the three identity lines of the draft. For each paired case the only
+changed leaf fields after timing removal were knowledge_snapshot_id,
+knowledge_hash, raw_artifact_hash, trace_hash, preparation_hash,
+decision_hash and report_hash. Selection and eligibility stayed the same.
+D00 checks stability across desktop changes. Service release replay remains
+open until the historical comparison is resolved separately.
+
+## Prism development orders
+
+```sh
+uv run --frozen python -m synthetic.renderers.desktop --output runtime/prism
+uv run --frozen pytest -q tests/desktop
+```
+
+This creates a versioned inventory, library, blank template, draft experience
+and four orders under `orders/`. Each has vehicle, pin, switch and logic
+workbooks, historical observations and two devices for one function.
+`complete` and `alternative` exercise different choices across nine systems.
+`conflict` contains two incompatible fan observations. `missing` lacks a
+trim condition. The CALL-GLOW example connects two systems.
+
+The [offline inventory](../../evals/desktop/inventory.py) assigns all
+four to one exposed development family. Each system has two [synthetic
+choice controls](../../tests/desktop/expected.py) and two cases reserved
+for checking blockers without whole-order labels. There are zero independent
+validation or blind families. The older Mica study covers a different
+catalog. None of these counts provides an estimate of field accuracy.
+
+## Worker protocol v1
+
+Start `uv run --frozen python -I -m busconfig.desktop` with private stdin and
+stdout pipes. The [command schema](../../src/busconfig/desktop/commands.py)
+declares the full vocabulary. Generate JSON Schema with
+`uv run --frozen python -c "from busconfig.desktop.commands import Request; import json; print(json.dumps(Request.model_json_schema()))"`.
+Unimplemented commands fail closed. No output other than protocol frames
+belongs on stdout. Each request has one response, in order.
+
+Each frame starts with a 4-byte unsigned big-endian length of the UTF-8 JSON
+body. A zero, truncated or oversized frame ends the session. The initial
+limit is 1,048,576 bytes. A single hello negotiates 1,024 through 1,048,576
+bytes and 1 through 8 read queries per request. Each query has a zero-based
+cursor and a page size of 1 through 100 (default 25). Use the returned
+`next_cursor` until null. For a large result lower the page size. IDs use 1
+through 80 ASCII letters, digits, underscores or hyphens. Set `expires` to
+a Unix time in milliseconds up to 300,000 ms in the future. Replace the
+example timestamp for every call.
+
+```json
+{"v":1,"id":"a","expires":1800000000000,"body":{"op":"hello","frame":1048576,"batch":8}}
+{"v":1,"id":"b","expires":1800000000000,"body":{"op":"read","queries":[{"resource":"systems","limit":3}]}}
+```
+
+Responses echo `v` and `id` (null for an invalid envelope) and have a result
+object or a bounded error code. Reject duplicate keys, non-finite numbers,
+unknown fields, unknown operations and unsupported protocol versions.
+Discard stale or unmatched replies. A timeout can happen after commit.
+Correlate by request ID, recover by durable command key. A mutation binds
+project, expected input generation and expected working revision, including
+explicit null before the first revision. Use `run.status` and `run.cancel`
+with the run ID. Multi-operation frames support reads only.
+
+Only the trusted host may use `host.grant` after a native picker. A window
+gets a random, purpose-bound handle, never authority to pass an arbitrary
+path. Each worker holds up to 128 handles for 15 minutes. Project close,
+switch or worker termination revokes them. Do not put handles, source paths
+or file contents in diagnostics.

@@ -109,8 +109,8 @@ and run the relevant file, for example,
 portable group with `uv run --frozen pytest -q tests/desktop` after each
 phase. Keep Windows-only checks under `desktop/tests/` with their own target
 commands. [Current CI](../../.github/workflows/checks.yml) runs core on Linux
-and omits these new groups. Add the portable command to CI with D00 and
-the isolated scorer tests with D13. Never count an empty group as a pass.
+and includes the portable command from D00. Add the isolated scorer
+tests with D13. Never count an empty group as a pass.
 
 **Existing regressions.** Each linked test file is a repository-root selector
 for `uv run --frozen pytest -q`. Run the affected ones as well as new tests.
