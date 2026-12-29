@@ -105,19 +105,28 @@ powershell -NoProfile -File .\drill\rehearsal.ps1 -Candidate .\candidate -Eviden
 4. [Worker rehearsal](../../desktop/tests/rehearse.py) starts actual child
    processes against the installed modules. A test-only parent exits children
    at write boundaries for import, planning, confirmation, mock dispatch,
-   publication, backup, migration and first project publication. Check one R0
+   delivery, backup, migration and first project publication. Interrupt
+   one delivery after each workbook write, before the rename and after
+   the rename. Reopen the same request with a new grant each time.
+   The drill checks the entire disposable destination for leftover files,
+   including hidden staging directories. Check one R0
    per run, a single confirmation, one simulated attempt, a single complete
    workbook pair, rejection of a damaged copy and restoration of the valid
    one. Reconcile source and release identities, events, revision and export
-   receipts, D1 and workbook hashes. The fixture has no live provider.
+   receipts, D1 and workbook hashes. After retrying the interrupted upgrade,
+   verify every published backup and check that the only project folders
+   are the original and its upgraded copy. The fixture has no live provider.
 5. Retain sanitized `machine.json`, `host.json` and `runs/metrics.json`
    with the candidate and kit checksums, scaling, manual notes, failed
    attempts and any missing rows. The host records two time-to-ready samples
    and host peak working set at readiness. For each repetition, measure
    interpreter startup through handshake, ten health round trips,
    selection through completion, project creation through export, worker
-   peak working set and reopening after each fault. Recovery times stop at
-   state readback. Restore includes replay. The distributions show sample
+   peak working set and reopening after each fault. Each repetition now has
+   11 forced child exits. The first three export reopen times use the fault
+   names `audit_written`, `delivery_written` and `before_pair_publish`.
+   `export_reopen_ms` still measures the post-rename case. Recovery times
+   stop at state readback. Restore includes replay. The distributions show sample
    count, minimum, nearest-rank median and p95, maximum and raw observations.
    No combined process-tree peak or client performance is inferred.
    Preserve incomplete records too. A completed script alone cannot establish
@@ -155,6 +164,9 @@ needed to create a long field or an invalid template.
 
 Keep manual evidence outside the candidate and kit. On each disposable client
 save sanitized walkthrough notes in `notes.txt` in its evidence directory.
+Use UTF-8 or BOM-marked UTF-16, at most 4 MiB. Include visible text.
+Blank, undecodable and NUL-containing notes fail validation. Hash the
+original bytes, including any byte order mark.
 Include build and update levels, evidence or screen digests, scaling, failed
 attempts and the observed outcome at each step. Copy `manual.template.json`
 from the kit to that directory as `manual.json`. Record true only for
@@ -174,6 +186,9 @@ uv run --frozen python -m desktop.tests.acceptance --candidate .\candidate --kit
 The [checker](../../desktop/tests/acceptance.py) verifies both inventories,
 the installer and machine record pins, client builds, cold WebView2 setup,
 host samples, all requested worker repetitions and distribution summaries.
+Use integer host rounds 1 and 2 in order, positive integer byte counts
+for peak memory, and integer repetition and sample counts. Repeat older
+rehearsals with the updated kit to collect all four export timings.
 It rejects Server runs, warm-only installs, partial work and incomplete
 manual checks. Missing evidence leaves the gate open. The resulting JSON
 contains measured distributions and evidence hashes. Check its provenance
@@ -212,7 +227,13 @@ A failed shortcut can leave a fully verified installation.
    releases and export history. Reopen both files at their original location.
 4. After interruption, reconnect first and look up the project and command
    status. Use a committed copy once. If none exists, inspect backups before
-   retrying. Incomplete staging is never a project. If verification fails,
+   retrying. For an interrupted backup or upgrade, retry from the original
+   project and select the same backup directory again. After an interrupted
+   restore, reselect the original backup. A fresh request key
+   is allowed. The worker uses its local receipt to verify the unpublished
+   copy before removing it. It never searches other destinations. Earlier
+   versions left no ownership receipts. Preserve any unidentified files
+   for operator review. Incomplete staging is never a project. If verification fails,
    leave the failing bytes untouched. Close the new version and use the
    previous Start menu entry with the original slot, or **还原备份** into
    another slot with a compatible version. Never copy a database over a live

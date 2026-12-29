@@ -78,7 +78,8 @@ with read-only content access. It checks the merge result against its first
 parent, installs from the lockfile, then runs `core` and `tests/desktop` on Linux.
 The [workstation checks](desktop.md#workstation-checks) add a local Chromium
 workflow on Linux and a native picker and WebView2 order on Windows Server.
-The Windows job also runs the portable desktop suite and
+The Windows job also runs the portable desktop suite, synthetic client
+record checks including Windows text encodings, and
 [locked host checks](desktop.md#windows-host). A separate Windows Server job builds
 the [offline installer](../operations/desktop.md) and runs the installed
 host, order and recovery scripts in its disposable profile. Linux also

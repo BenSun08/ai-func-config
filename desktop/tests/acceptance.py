@@ -1,6 +1,7 @@
 """Reconcile two retained client rehearsals without reading projects or workbook contents."""
 
 import argparse
+import codecs
 import hashlib
 import json
 import math
@@ -31,6 +32,9 @@ METRICS = (
     "import_reopen_ms",
     "selection_reopen_ms",
     "confirm_reopen_ms",
+    "audit_written_reopen_ms",
+    "delivery_written_reopen_ms",
+    "before_pair_publish_reopen_ms",
     "export_reopen_ms",
     "restore_ms",
     "dispatch_reopen_ms",
@@ -47,20 +51,36 @@ def pin(file):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def evidence_bytes(file):
+    if file.is_symlink() or not file.is_file() or file.stat().st_size > 4_194_304:
+        raise ValueError("Invalid evidence file")
+    return file.read_bytes()
+
+
 def read(file):
     def unique(rows):
         if len(dict(rows)) != len(rows):
             raise ValueError("Duplicate evidence key")
         return dict(rows)
 
-    if file.is_symlink() or not file.is_file() or file.stat().st_size > 4_194_304:
-        raise ValueError("Invalid evidence file")
-    return json.loads(file.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
+    return json.loads(evidence_bytes(file).decode("utf-8-sig"), object_pairs_hook=unique)
 
 
 def check(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def notes_pin(file):
+    # Windows PowerShell can write UTF-16 with a BOM. Hash exactly the bytes we validate.
+    data = evidence_bytes(file)
+    utf16 = data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
+    text = data.decode("utf-16" if utf16 else "utf-8-sig")
+    check(
+        "\x00" not in text and any(c.isprintable() and not c.isspace() for c in text),
+        "Missing or invalid manual notes",
+    )
+    return hashlib.sha256(data).hexdigest()
 
 
 def package(folder):
@@ -82,9 +102,15 @@ def package(folder):
     return pin(checks), files
 
 
-def distribution(values):
+def measurement(value, peak):
+    if peak:
+        return type(value) is int and value > 0
+    return type(value) in (float, int) and math.isfinite(value) and value >= 0
+
+
+def distribution(values, *, peak=False):
     check(
-        values and all(type(n) in (float, int) and math.isfinite(n) and n >= 0 for n in values),
+        isinstance(values, list) and values and all(measurement(n, peak) for n in values),
         "Invalid measurement",
     )
     data = sorted(values)
@@ -96,6 +122,25 @@ def distribution(values):
         "max": data[-1],
         "samples": values,
     }
+
+
+def check_distribution(summary, count, *, peak=False):
+    # Equality alone lets True stand in for 1 and 2.0 for an integer sample count.
+    check(
+        isinstance(summary, dict)
+        and type(summary.get("n")) is int
+        and summary["n"] == count
+        and all(measurement(summary.get(k), peak) for k in ("min", "p50", "p95", "max"))
+        and summary == distribution(summary.get("samples"), peak=peak),
+        "Inconsistent measured distribution",
+    )
+
+
+def check_worker(metrics, repetitions):
+    check(set(metrics) == set(METRICS), "Missing rehearsal observations")
+    for metric, summary in metrics.items():
+        count = repetitions * (10 if metric == "pipe_health_ms" else 1)
+        check_distribution(summary, count, peak=metric == "worker_peak_bytes")
 
 
 def check_machine(system, version, cpu, webview, cores, memory_kib, install_ms):
@@ -116,9 +161,7 @@ def check_machine(system, version, cpu, webview, cores, memory_kib, install_ms):
         "Missing machine observations",
     )
     check(
-        isinstance(webview, str)
-        and webview != "0.0.0.0"
-        and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", webview),
+        isinstance(webview, str) and re.fullmatch(r"[1-9][0-9]*(?:\.[0-9]+){3}", webview),
         "Missing WebView2 version",
     )
 
@@ -158,24 +201,25 @@ def client(folder, system, pins, sample):
     )
     n = runs["completed"]
     check(
-        type(n) is int and n in range(1, 21) and n == runs["requested"] == machine["requested"],
+        type(n) is int
+        and n in range(1, 21)
+        and all(type(k) is int and k == n for k in (runs["requested"], machine["requested"])),
         "Missing repetitions",
     )
-    check(set(runs["distributions"]) == set(METRICS), "Missing rehearsal observations")
-    for metric, summary in runs["distributions"].items():
-        expected = n * (10 if metric == "pipe_health_ms" else 1)
-        check(
-            len(summary["samples"]) == expected and summary == distribution(summary["samples"]),
-            "Inconsistent measured distribution",
-        )
-    check([s["round"] for s in host] == [1, 2], "Missing host restart")
+    check_worker(runs["distributions"], n)
+    check(
+        isinstance(host, list)
+        and len(host) == 2
+        and all(type(s["round"]) is int and s["round"] == i for i, s in enumerate(host, 1)),
+        "Missing host restart",
+    )
+    notes = notes_pin(folder / "notes.txt")
     check(
         set(manual) == set(MANUAL) | {"notes_sha256"}
         and all(manual[key] is True for key in MANUAL)
-        and manual["notes_sha256"] == pin(folder / "notes.txt"),
+        and manual["notes_sha256"] == notes,
         "Incomplete manual observations",
     )
-    check((folder / "notes.txt").stat().st_size > 0, "Missing manual notes")
     # Only selected non-identifying machine facts, digests and observations leave this folder.
     return {
         "system": system,
@@ -187,18 +231,13 @@ def client(folder, system, pins, sample):
         "install_ms": machine["installMs"],
         "runs": n,
         "host_ready_ms": distribution([s["readyMs"] for s in host]),
-        "host_peak_at_ready_bytes": distribution([s["hostPeakAtReady"] for s in host]),
+        "host_peak_at_ready_bytes": distribution([s["hostPeakAtReady"] for s in host], peak=True),
         "worker": runs["distributions"],
         "records": {
             key: pin(folder / key)
-            for key in (
-                "machine.json",
-                "host.json",
-                "runs/metrics.json",
-                "manual.json",
-                "notes.txt",
-            )
-        },
+            for key in ("machine.json", "host.json", "runs/metrics.json", "manual.json")
+        }
+        | {"notes.txt": notes},
     }
 
 

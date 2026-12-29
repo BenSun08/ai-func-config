@@ -9,10 +9,11 @@ from busconfig.desktop import review
 from busconfig.desktop.backup import verify
 from busconfig.desktop.boundary import Fault
 from busconfig.desktop.schema import VERSION, verify_schema
-from busconfig.desktop.storage import writer
+from busconfig.desktop.storage import digest, writer
 from busconfig.desktop.store import ignore, project_connection
 from tests.desktop.expected import COMPLETE
 from tests.desktop.helpers import Client
+from tests.desktop.pipe_host import Pipe
 from tests.desktop.prior import PRIOR, evidence, prior
 from tests.desktop.test_exports import opened
 
@@ -170,3 +171,144 @@ def test_requires_quiescent_legacy_source_and_never_copies_the_active_schema(con
         c.send("project.upgrade", **request(c, tmp_path))
     assert before == evidence(folder) and not list(tmp_path.glob("backup-*"))
     assert c.send("project.open", project=live["project"]) == live
+
+
+@pytest.mark.parametrize(
+    "point",
+    ["backup_database", "before_backup_publish", "migration", "before_commit", "install_verified"],
+)
+def test_worker_exit_reclaims_only_the_registered_copy_on_reauthorized_upgrade(tmp_path, point):
+    with Pipe(tmp_path) as c:
+        old = prior(c.home)
+        before = evidence(old)
+        c.start(("project.upgrade", point))
+        with pytest.raises(Fault, match="DISCONNECTED"):
+            c.send("project.upgrade", **request(c, tmp_path))
+        assert c.child.wait(timeout=10) == 86
+        c.start()
+        staged = [*tmp_path.glob(".staging-*"), *c.home.glob(".install-*")]
+        assert len(staged) == 1 and (staged[0] / "project.sqlite").is_file()
+        published = {p: evidence(p) for p in tmp_path.glob("backup-*")}
+        assert not c.rows("projects", target="upgrade")
+        with writer(old), pytest.raises(Fault, match="PROJECT_BUSY"):
+            c.send("project.upgrade", **request(c, tmp_path))
+        assert staged[0].exists()
+        foreign = staged[0].with_name(staged[0].name + "-other")
+        foreign.mkdir()
+        (foreign / "project.sqlite").write_bytes(b"unrelated")
+        result = c.send(
+            "project.upgrade", key="retry", project=PRIOR, destination=c.pick(tmp_path, "backup")
+        )
+        assert {row["project"] for row in c.rows("projects")} == {PRIOR, result["project"]}
+        assert (foreign / "project.sqlite").read_bytes() == b"unrelated"
+        assert evidence(old) == before
+        assert all(evidence(p) == saved for p, saved in published.items())
+        assert not staged[0].exists() and not list(c.home.glob(".copy-*"))
+        assert verify(tmp_path / result["backup"]["folder"])["schema"] == 1
+        c.close()
+        opened_slot = c.home / result["project"]
+        with closing(project_connection(opened_slot / "project.sqlite", readonly=True)) as db:
+            assert db.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
+            verify_schema(db, VERSION)
+
+
+def test_backup_object_interruption_requires_the_same_destination_and_source(confirmed, tmp_path):
+    c = confirmed
+    project = c.state["project"]
+    c.close()
+    output = tmp_path / "副本"
+    output.mkdir()
+    worker = Pipe(tmp_path)
+    worker.home = c.home
+    with worker:
+        worker.start(("project.backup", "backup_object"))
+        worker.send("project.open", project=project)
+        with pytest.raises(Fault, match="DISCONNECTED"):
+            worker.backup(output)
+        assert worker.child.wait(timeout=10) == 86
+        worker.start()
+        worker.send("project.open", project=project)
+        (staged,) = output.glob(".staging-*")
+        before = evidence(staged)
+        assert len(before) == 2
+        worker.backup(tmp_path)
+        assert evidence(staged) == before
+        snapshot = worker.backup(output)
+        assert not staged.exists() and not list(worker.home.glob(".copy-*"))
+        assert verify(snapshot)["objects"]
+
+
+@pytest.mark.parametrize("damage", ["extra", "changed", "replaced", "receipt", "link", "install"])
+def test_unrecognized_staging_is_retained_in_full(tmp_path, damage):
+    c = Client(tmp_path)
+    old = prior(c.home)
+    before = evidence(old)
+    install = damage == "install"
+    point = "install_verified" if install else "before_backup_publish"
+
+    def tamper(where):
+        if where != point:
+            return
+        (stage,) = c.home.glob(".install-*") if install else tmp_path.glob(".staging-*")
+        file = stage / "project.sqlite"
+        if damage == "extra":
+            (stage / "writer.lock").touch()
+        elif damage == "changed":
+            file.write_bytes(b"other")
+        elif damage == "replaced":
+            (stage / "objects").rename(tmp_path / "displaced")
+            (stage / "objects").mkdir()
+        elif damage == "receipt":
+            (record,) = c.home.glob(".copy-*")
+            record.write_bytes(b'{"scope":0}')
+        elif damage == "install":
+            (stage / "foreign.txt").write_bytes(b"other")
+        else:
+            (tmp_path / "linked").hardlink_to(file)
+
+    c.app.inject = tamper
+    try:
+        with pytest.raises(Fault, match="STAGING_MISMATCH"):
+            c.send("project.upgrade", **request(c, tmp_path))
+        (stage,) = c.home.glob(".install-*") if install else tmp_path.glob(".staging-*")
+        remaining = evidence(stage)
+        assert (stage / "project.sqlite").is_file() and (stage / "objects").is_dir()
+        assert len(c.rows("projects")) == 1
+        if not install:
+            assert not list(tmp_path.glob("backup-*"))
+        c.app.inject = ignore
+        with pytest.raises(Fault, match="STAGING_MISMATCH"):
+            c.send("project.upgrade", **request(c, tmp_path))
+        assert evidence(stage) == remaining and evidence(old) == before
+        if damage == "extra":
+            assert (stage / "writer.lock").is_file()
+    finally:
+        c.close()
+
+
+@pytest.mark.parametrize("point", ["restore_verified", "migration", "install_verified"])
+def test_restore_reclaims_only_its_own_copy_and_never_locks_the_backup(tmp_path, point):
+    with Pipe(tmp_path) as c:
+        if point == "migration":
+            prior(c.home)
+            upgraded = c.send("project.upgrade", **request(c, tmp_path))
+            backup = tmp_path / upgraded["backup"]["folder"]
+        else:
+            c.create()
+            backup = c.backup(tmp_path)
+        projects = c.rows("projects")
+        before = evidence(backup)
+        c.start(("project.restore", point))
+        with pytest.raises(Fault, match="DISCONNECTED"):
+            c.send("project.restore", key="restore", handle=c.pick(backup, "restore"))
+        assert c.child.wait(timeout=10) == 86
+        c.start()
+        (stage,) = c.home.glob(".install-*")
+        with writer(c.home), pytest.raises(Fault, match="PROJECT_BUSY"):
+            c.send("project.restore", key="busy", handle=c.pick(backup, "restore"))
+        assert stage.exists()
+        result = c.send("project.restore", key="retry", handle=c.pick(backup, "restore"))
+        assert result["restored"] == digest((backup / "manifest.json").read_bytes())
+        assert not stage.exists() and not list(c.home.glob(".copy-*"))
+        assert not (backup / "writer.lock").exists() and evidence(backup) == before
+        assert len(c.rows("projects")) == len(projects) + 1

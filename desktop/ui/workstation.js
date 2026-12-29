@@ -201,6 +201,7 @@ const UI = (() => {
     INVALID_DESTINATION: "请选择交付目录之外的可写文件夹。",
     STORAGE_ERROR: "无法读写。请检查文件锁、权限和磁盘空间。",
     OUTPUT_MISMATCH: "文件复核未通过。保留原文件，另选新目录。",
+    STAGING_MISMATCH: "无法核验上次操作的临时文件。已保留现场，请先核对原目录和备份。",
     TEST_EXPERIENCE_FIRST: "当前经验草稿尚未通过测试。",
     NEW_RULE_VERSION_REQUIRED: "已发布的规则不能改变含义。请修改版本号。",
     RUN_IN_PROGRESS: "正在选配。请等待完成或取消运行。",

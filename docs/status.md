@@ -26,6 +26,20 @@ one full candidate and one kit. Test them disconnected on clean Windows
 D02, D11 and D12 remain open on those targets. No installer has been
 published. Recheck both targets after a build change.
 
+The [recovery drill](operations/desktop.md#install-on-the-test-machines)
+now interrupts one delivery four times and checks the destination as well
+as the journal. Use a fresh kit with 11 child exits per round. Reauthorize
+the original directory after interrupted backup, restore or upgrade.
+Preserve unidentified files from older builds for review. The
+[record checker](operations/desktop.md#check-both-client-records) and D13
+now require 17 distributions, including all four export reopen timings.
+On Linux the ten independent checks went from eight failures on
+`65b2062` to ten passes. Three synthetic rounds left one delivery pair
+and no unregistered database copies per round. The original project
+and published backups verified. The store, recovery and release bundle
+tests passed 66 cases. The separate PostgreSQL workbook and text checks
+passed 47. Repeat client verification on every new installer build.
+
 [D13](operations/desktop-quality.md) has **insufficient evidence** in all
 three modes and all nine systems. One exposed development family, no blind
 orders. Leave D13.2–3 open. They require the checked build, independent

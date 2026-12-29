@@ -83,8 +83,8 @@ jobs:
         run: powershell -NoProfile -File desktop/tests/host.ps1
       - name: Exercise a whole order in the native WebView2 workstation
         run: powershell -NoProfile -File desktop/tests/workstation.ps1
-      - name: Exercise the portable desktop suite on Windows
-        run: uv run --frozen pytest -q tests/desktop
+      - name: Exercise desktop recovery and client record validation on Windows
+        run: uv run --frozen pytest -q tests/desktop desktop/tests/test_acceptance.py
 
   installer:
     name: Windows installer (Server, supplemental)

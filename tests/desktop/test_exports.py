@@ -10,6 +10,7 @@ from busconfig.desktop.boundary import Fault
 from busconfig.desktop.storage import digest
 from synthetic.renderers.desktop import library
 from tests.desktop.expected import COMPLETE
+from tests.desktop.pipe_host import Pipe
 
 
 def request(c, folder, template=None, **fields):
@@ -127,7 +128,9 @@ def test_malformed_or_incompatible_template_cannot_publish(confirmed, tmp_path, 
     assert not c.rows("exports") and not list(tmp_path.glob("BusConfig-*"))
 
 
-@pytest.mark.parametrize("point", ["audit_written", "before_pair_publish", "after_pair_publish"])
+@pytest.mark.parametrize(
+    "point", ["audit_written", "delivery_written", "before_pair_publish", "after_pair_publish"]
+)
 def test_pair_recovery_at_publication_boundaries(confirmed, tmp_path, point):
     c = confirmed
     keys = [r["choice"] for r in c.rows("library", target="published")]
@@ -156,6 +159,95 @@ def test_pair_recovery_at_publication_boundaries(confirmed, tmp_path, point):
     opened(tmp_path, result, req["title"], keys, COMPLETE)
 
 
+def test_interrupted_cleanup_resumes_only_in_the_original_parent(confirmed, tmp_path, monkeypatch):
+    c = confirmed
+    destination = tmp_path / "交付"
+    destination.mkdir()
+    req = request(c, destination)
+
+    def fail(point):
+        if point == "before_pair_publish":
+            raise OSError("interrupted")
+
+    def locked(path):
+        raise PermissionError("locked")
+
+    with monkeypatch.context() as faults:
+        faults.setattr(c.app.store, "inject", fail)
+        faults.setattr(type(destination), "rmdir", locked)
+        with pytest.raises(Fault, match="STORAGE_ERROR"):
+            c.send("export.pair", **req)
+    [stage] = destination.glob(".pair-*")
+    assert not list(stage.iterdir())
+    c.reopen()
+    old = destination.rename(tmp_path / "old")
+    destination.mkdir()
+    with pytest.raises(Fault, match="EXPORT_MISMATCH"):
+        c.mutate(
+            "export.recover", original=req["key"], destination=c.pick(destination, "destination")
+        )
+    assert not list(destination.iterdir())
+    destination.rename(tmp_path / "other")
+    old.rename(destination)
+    result = c.mutate(
+        "export.recover", original=req["key"], destination=c.pick(destination, "destination")
+    )
+    assert set(destination.iterdir()) == {destination / result["folder"]}
+    assert not c.rows("exports", target="pending")
+
+
+def test_worker_exits_resume_the_same_directory_at_each_write_and_publish(tmp_path, prism):
+    destination = tmp_path / "交付"
+    destination.mkdir()
+    foreign = destination / ".pair-foreign"
+    foreign.mkdir()
+    (foreign / delivery.AUDIT).write_bytes(b"unrelated")
+    with Pipe(tmp_path) as c:
+        project = c.create()["project"]
+        c.publish_library(prism / "library.xlsx")
+        c.publish_experience(c.import_experience(prism)["draft"])
+        c.bind(prism)
+        c.confirm(c.run())
+        keys = [r["choice"] for r in c.rows("library", target="published")]
+        original = "paired"
+        for point in (
+            "audit_written",
+            "delivery_written",
+            "before_pair_publish",
+            "after_pair_publish",
+        ):
+            first = point == "audit_written"
+            operation = "export.pair" if first else "export.recover"
+            fields = {"key": original, "title": "展车"} if first else {"original": original}
+            c.start((operation, point))
+            c.send("project.open", project=project)
+            with pytest.raises(Fault, match="DISCONNECTED"):
+                c.mutate(operation, destination=c.pick(destination, "destination"), **fields)
+            assert c.child.wait(timeout=10) == 86
+            (folder,) = set(destination.iterdir()) - {foreign}
+            if first:
+                identity = folder.stat().st_ino
+            assert folder.stat().st_ino == identity
+            assert folder.name.startswith(
+                "BusConfig-" if point == "after_pair_publish" else ".pair-"
+            )
+            assert {p.name for p in folder.iterdir()} == (
+                {delivery.AUDIT} if first else {delivery.AUDIT, delivery.DELIVERY}
+            )
+        c.start()
+        c.send("project.open", project=project)
+        (pending,) = c.rows("exports", target="pending")
+        req = request(c, destination, original=original)
+        result = c.send("export.recover", **req)
+        assert result["manifest"] == pending["manifest"]
+        assert result == c.send("export.recover", **req)
+        assert len(c.rows("exports")) == 1 and not c.rows("exports", target="pending")
+        assert sum(e["op"] == "export.pair" for e in c.rows("events")) == 1
+        assert set(destination.iterdir()) == {foreign, destination / result["folder"]}
+        assert (foreign / delivery.AUDIT).read_bytes() == b"unrelated"
+        opened(destination, result, "展车", keys, COMPLETE)
+
+
 def test_interrupted_pair_refuses_changed_destination_and_tampered_copy(confirmed, tmp_path):
     c = confirmed
 
@@ -173,6 +265,11 @@ def test_interrupted_pair_refuses_changed_destination_and_tampered_copy(confirme
     with pytest.raises(Fault, match="EXPORT_MISMATCH"):
         c.mutate("export.recover", original=req["key"], destination=c.pick(other, "destination"))
     [folder] = tmp_path.glob("BusConfig-*")
+    moved = folder.rename(tmp_path / "moved")
+    with pytest.raises(Fault, match="STAGING_MISMATCH"):
+        c.mutate("export.recover", original=req["key"], destination=c.pick(tmp_path, "destination"))
+    assert not folder.exists() and not list(tmp_path.glob(".pair-*"))
+    moved.rename(folder)
     path = folder / delivery.AUDIT
     path.write_bytes(b"changed")
     with pytest.raises(Fault, match="OUTPUT_MISMATCH"):
@@ -225,17 +322,44 @@ def test_locked_output_and_changed_confirmation_block_publication(confirmed, tmp
     assert not c.rows("exports") and not list(tmp_path.glob("BusConfig-*"))
 
 
-def test_last_moment_staging_tamper_cannot_release_a_partial_directory(confirmed, tmp_path):
+@pytest.mark.parametrize("change", ["changed", "extra", "hardlink", "replaced", "cleanup"])
+def test_last_moment_staging_tamper_cannot_release_a_partial_directory(confirmed, tmp_path, change):
     c = confirmed
 
+    cleaning = False
+
     def tamper(point):
+        nonlocal cleaning
+        if point == "before_publish" and cleaning:
+            [path] = tmp_path.glob(".pair-*")
+            (path / delivery.AUDIT).write_bytes(b"changed during cleanup")
         if point == "before_pair_publish":
             [path] = tmp_path.glob(".pair-*")
-            (path / delivery.DELIVERY).write_bytes(b"changed")
+            if change == "cleanup":
+                cleaning = True
+                raise OSError("interrupted")
+            if change == "changed":
+                (path / delivery.DELIVERY).write_bytes(b"changed")
+            elif change == "extra":
+                (path / "extra").write_bytes(b"foreign")
+            elif change == "hardlink":
+                (tmp_path / "external").hardlink_to(path / delivery.DELIVERY)
+            else:
+                old = path.rename(tmp_path / "old")
+                path.mkdir()
+                for file in old.iterdir():
+                    (path / file.name).write_bytes(file.read_bytes())
 
     c.app.store.inject = tamper
-    with pytest.raises(Fault, match="OUTPUT_MISMATCH"):
-        c.send("export.pair", **request(c, tmp_path))
+    req = request(c, tmp_path)
+    with pytest.raises(Fault, match="OUTPUT_MISMATCH|STAGING_MISMATCH"):
+        c.send("export.pair", **req)
+    [stage] = tmp_path.glob(".pair-*")
+    snapshot = {p.name: p.read_bytes() for p in stage.iterdir()}
+    c.reopen()
+    with pytest.raises(Fault, match="STAGING_MISMATCH"):
+        c.mutate("export.recover", original=req["key"], destination=c.pick(tmp_path, "destination"))
+    assert {p.name: p.read_bytes() for p in stage.iterdir()} == snapshot
     assert not c.rows("exports") and not list(tmp_path.glob("BusConfig-*"))
 
 

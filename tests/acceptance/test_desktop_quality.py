@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from desktop.tests.acceptance import assemble
+from desktop.tests.acceptance import assemble, distribution
 from desktop.tests.test_acceptance import records as records
 from evals.desktop import acquire, study
 from evals.desktop.inventory import SYSTEMS
@@ -609,12 +609,16 @@ def test_client_record_must_pin_both_clients_and_the_installed_build(records):
     cases = record["clients"]
     plan = update(plan, build="sha256:" + record["manifest"], client_evidence=identity(record))
     study.clients(record, plan)
+    zero_peak = distribution([0, 42])
+    bad_worker = cases[1]["worker"] | {"worker_peak_bytes": zero_peak}
     for change in (
         {"clients": cases[:1]},
         {"manifest": "0" * 64},
         {"status": "incomplete"},
         {"clients": [cases[0], cases[1] | {"records": {"a": PIN}}]},
         {"clients": [cases[0], cases[1] | {"worker": {"b": PIN}}]},
+        {"clients": [cases[0], cases[1] | {"worker": bad_worker}]},
+        {"clients": [cases[0], cases[1] | {"host_peak_at_ready_bytes": zero_peak}]},
         {"clients": [cases[0], cases[1] | {"runs": -1}]},
         {"clients": [cases[0], cases[1] | {"version": "10.0.19045"}]},
         {"clients": [cases[0], cases[1] | {"cpu": None}]},

@@ -180,6 +180,15 @@ upgrade, create or close revokes outstanding grants.
   backup and restore receipts. An old slot, a new slot and the verified
   backup remain separate. After reply loss look up the command key in
   `projects` before retrying. See [upgrade and rollback](../operations/desktop.md#manual-upgrade-and-rollback).
+- For backups, restores and upgrades the worker stores a local
+  [copy receipt](../../src/busconfig/desktop/copies.py) under the project home.
+  It binds the operation, source and selected directory to the staged
+  directory IDs and allowed file digests. Reauthorizing the same location
+  lets the worker check the remaining files before cleanup. A mismatched
+  receipt or unrecognized entry stops the retry. The old project or backup
+  stays read-only during migration. Restore and upgrade use an in-memory SQLite
+  copy, so allow memory for the database and its serialized image. The
+  normal workstation continues to use a file-backed database.
 - Use `uv run --frozen pytest -q tests/desktop/test_store.py` for synthetic
   abrupt process loss, lock, migration, stale write, disk error, dispatch
   and recovery cases. Verify Windows filesystem behavior again during D12.
@@ -390,9 +399,13 @@ macros and active content are outside the profile.
   key using `command` before doing anything else. If `exports` with target
   `pending` lists the request, select the same folder again, then submit
   `export.recover` with a new key, the old key as `original` and the new
-  destination grant. The same confirmation must still be active. Existing
-  bytes must match both saved digests. Missing or altered files in an
-  already published directory stop recovery. A request that failed before
+  destination grant. The same confirmation must still be active. New
+  requests pin the destination and staging directory identities before
+  writing. Recovery verifies each existing workbook in write order and
+  writes only the missing ones. Never move or edit a pending directory.
+  A changed identity, link, extra entry or digest mismatch stops recovery.
+  Missing or altered files in an already published directory stop recovery.
+  A request that failed before
   the pair was pinned can be corrected and submitted with a fresh key.
 
 Exercise the complete publication path with

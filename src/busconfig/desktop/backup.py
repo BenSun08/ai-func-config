@@ -1,12 +1,10 @@
 """Verified, portable project copies. A restore never replaces its source or live project."""
 
-import os
-import sqlite3
 from contextlib import closing
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from busconfig.desktop.boundary import Fault
+from busconfig.desktop.copies import Copy
 from busconfig.desktop.schema import APP_ID, integrity, verify_schema
 from busconfig.desktop.storage import (
     MAX_DATABASE,
@@ -65,7 +63,6 @@ def verify(folder: Path):
 
 
 def copy_objects(source, target, objects, inject):
-    target.mkdir()
     for key, size in objects.items():
         data = verify_object(source, key, size)
         write_file(target / hex_digest(key), data)
@@ -80,45 +77,39 @@ def snapshot(store: Store, destination: Path, request: str, check):
     if not local(final).exists():
         store.verify()
         check()
-        with TemporaryDirectory(prefix=".staging-", dir=destination) as path:
-            staging = Path(path)
-            file = staging / DB
-            with closing(sqlite3.connect(file)) as target:
-                store.db.backup(target)
-                objects = inventory(target)
-                target_version = target.execute("PRAGMA user_version").fetchone()[0]
+        copy = Copy(store.folder.parent, store.folder, destination)
+        # No command or runner can write during the snapshot. Serialize SQLite's
+        # consistent image and register its digest before writing sensitive data.
+        image = store.db.serialize()
+        meta = {
+            "version": 1,
+            "schema": store.db.execute("PRAGMA user_version").fetchone()[0],
+            "database": digest(image),
+            "objects": inventory(store.db),
+            "project": store.state()["identity"],
+            "request": request,
+        }
+        with copy.staged(meta) as staging:
+            write_file(staging / DB, image)
+            del image
             store.inject("backup_database")
-            with file.open("r+b") as stream:
-                os.fsync(stream.fileno())
-            copy_objects(store.objects, staging / "objects", objects, store.inject)
-            write_file(
-                staging / MANIFEST,
-                canonical_json(
-                    {
-                        "version": 1,
-                        "schema": target_version,
-                        "database": digest(read_file(file, MAX_DATABASE)),
-                        "objects": objects,
-                        "project": store.state()["identity"],
-                        "request": request,
-                    }
-                ),
-            )
+            copy_objects(store.objects, staging / "objects", meta["objects"], store.inject)
+            write_file(staging / MANIFEST, canonical_json(meta))
             verify(staging)
             sync_folder(staging)
             store.inject("before_backup_publish")
+            copy.verify_complete()
             check()
             publish(staging, final)
-            store.inject("after_backup_publish")
+        store.inject("after_backup_publish")
     meta = verify(final)
     if meta["request"] != request or meta["project"] != store.state()["identity"]:
         raise Fault("DESTINATION_EXISTS")
     return {"folder": final.name, "manifest": canonical_hash(meta)}
 
 
-def restore_into(source: Path, folder: Path, inject):
+def restore_into(source: Path, folder: Path, inject, meta):
     """Copy only the declared files, then verify the copy again before opening it writable."""
-    meta = verify(source)
     write_file(folder / DB, read_file(source / DB, MAX_DATABASE))
     copy_objects(source / "objects", folder / "objects", meta["objects"], inject)
     write_file(folder / MANIFEST, canonical_json(meta))

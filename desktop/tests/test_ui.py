@@ -330,6 +330,36 @@ def test_conflict_history_and_markup_at_narrow_widths(window):
     w.screen("evidence-narrow")
 
 
+def test_pending_export_warns_about_foreign_files_then_resumes_the_same_pair(window):
+    w, p, c = window, window.page, window.pipe
+    w.ready()
+    w.run()
+    w.press("confirm")
+    w.press("confirm-save")
+    w.press("next")
+    w.reload(("export.pair", "audit_written"))
+    w.fill("delivery-title", TITLE)
+    w.press("export")
+    expect(p.locator("#status")).to_have_text("工作进程未连接")
+    w.press("retry")
+    (pending,) = c.rows("exports", target="pending")
+    recover = "recover-" + pending["key"]
+    (stage,) = w.output.glob(".pair-*")
+    audit = (stage / "审核明细.xlsx").read_bytes()
+    extra = stage / "unrelated.txt"
+    extra.write_bytes(b"synthetic")
+    w.press(recover)
+    expect(p.locator("#notice")).to_contain_text("无法核验上次操作的临时文件")
+    assert extra.read_bytes() == b"synthetic" and not c.rows("exports")
+    extra.rename(w.output / extra.name)
+    w.press(recover)
+    expect(p.locator("#notice")).to_contain_text("已生成并核验两份工作簿")
+    expect(p.locator("#delivery-title")).to_have_value(TITLE)
+    (result,) = c.rows("exports")
+    assert not c.rows("exports", target="pending") and not stage.exists()
+    assert (w.output / result["folder"] / "审核明细.xlsx").read_bytes() == audit
+
+
 def test_history_paging_and_reload_preserve_latest_title(window):
     w, p, c = window, window.page, window.pipe
     w.ready()

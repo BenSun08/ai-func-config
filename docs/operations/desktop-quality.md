@@ -31,9 +31,9 @@ uv run --frozen pytest -q tests/acceptance/test_desktop_quality.py
 | Reproducible input or output | SHA-256 |
 | --- | --- |
 | D00 Prism manifest | `1070dbe5c345ce5c0ef1026996b838e20c1fee4818d73a48ae2fbc75b6a01631` |
-| Criteria and scorer code | `6874355cca869163a213655d6378ec5b1d7168a6991d3aacb0ba2c797c41a7fc` |
-| Canonical inventory report | `ffa341f2882d77a3c1fbf05287174601a166360f1557b50dfcf910180fb896c1` |
-| Registration and label schema | `9fa968f0ac07159f87ff5bcf457dfe4181c9da6665b6c2e19bae0da2ae9c4957` |
+| Criteria and scorer code | `e2db43d9725bf2e752e1806c34604cc76cc023afe47e95b2b749f8121ed6ebbd` |
+| Canonical inventory report | `979b2d0f016a6f378ee9892c525dffc5eeb52308cfd01524eca9729db870c5b4` |
+| Registration and label schema | `715dd1792e89ef85dde70bf1d1cebe182d2af24df3811625a0c881aae5c2c1ce` |
 
 The scorer fingerprint covers the criteria, every Python file in
 `evals/desktop`, the D12 payload verifier and client checker, and `uv.lock`,
