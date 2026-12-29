@@ -4,6 +4,7 @@ import re
 from datetime import date
 
 from busconfig.desktop.boundary import Fault
+from busconfig.desktop.sheets import fits_cell
 from busconfig.desktop.workbooks import TOKEN, source, stable
 from busconfig.domain.contracts import (
     ArchiveLimits,
@@ -311,6 +312,10 @@ def _row(grid, document, layout, row):
         if problem:
             meta["review"] = problem
         text = cell.text
+        # The audit workbook also retains unresolved, historical and planned
+        # cells. Reject a lossy source before the engineer approves the layout.
+        if not fits_cell(text):
+            raise Fault("TEXT_LIMIT_" + address(*pos))
         locator = XlsxLocator(
             sheet=grid.sheet, cells=(address(*pos),), text_span=TextSpan(start=0, end=len(text))
         )

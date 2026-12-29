@@ -17,6 +17,11 @@ const UI = (() => {
     edit: null,
   };
   const screens = {};
+  const roles = { vehicle: "车型配置", pins: "引脚定义", switches: "开关布局", logic: "逻辑表" };
+  const compactName = (text) => {
+    const parts = Array.from(text);
+    return parts.length > 18 ? parts.slice(0, 17).join("") + "…" : text;
+  };
   const names = {
     projects: "项目中心",
     library: "功能库",
@@ -177,6 +182,7 @@ const UI = (() => {
     caption.id = "dialog-title";
     const close = h("button", "icon-only", icon("close"));
     close.type = "button";
+    close.id = "dialog-close";
     close.setAttribute("aria-label", "关闭");
     close.addEventListener("click", () => dialog.close());
     dialog.replaceChildren(line(caption, close), ...children.filter(Boolean));
@@ -186,8 +192,14 @@ const UI = (() => {
   }
   const faults = {
     STALE_STATE: "项目已变更，已刷新。请以当前版本重新操作。",
+    PREVIEW_CHANGED: "预览已过期或文件内容已变化。请重新核对原件版式。",
+    DUPLICATE_INPUT: "发现内容完全相同的文件。请为四份资料分别选取正确的工作簿。",
+    MIXED_ORDERS: "订单号、修订或生效日期不一致，请核对四份资料。",
+    INCOMPLETE_SYSTEMS: "功能库须包含九个系统的完整版本。",
+    WORD_NEW_VERSION_REQUIRED: "已发布的版本清单发生变化，请更换功能库业务版本。",
     STALE_PREVIEW: "预览已过期。请重新预览。",
     INVALID_GRANT: "文件选择已过期。请重新选择。",
+    GRANT_LIMIT: "本次打开的文件过多。请关闭并重新打开项目后重新选择。",
     WRONG_PROJECT: "当前项目已变更。请重新打开。",
     PROJECT_BUSY: "项目已在其他窗口打开。请先关闭其他窗口。",
     NOT_ELIGIBLE: "仍有阻断项，暂不能确认。请先复核整单。",
@@ -220,7 +232,22 @@ const UI = (() => {
   function explain(code) {
     code = String(code);
     const safe = /^[A-Z0-9_]{1,64}$/.test(code) ? code : "CLIENT_ERROR";
+    if (safe.startsWith("WORD_") && safe.includes("_B")) {
+      const blocks = safe.match(/B[0-9]+/g);
+      let reason = "请检查 Word 的标题归属、有效内容和适用条件。";
+      if (safe.includes("VERSION_CONFLICT")) reason = "已发布的版本内容发生变化，请更换业务版本。";
+      if (safe.includes("TEXT_LIMIT")) reason = "请缩短过长的章节文字或修订内容。";
+      return reason + (blocks ? " 原文块 " + blocks.join("、") : "") + " (" + safe + ")";
+    }
     const location = safe.match(/_([A-Z]?\d+)$/);
+    const role = roles[safe.split("_", 1)[0].toLowerCase()];
+    if (role) {
+      const where = location ? "的 " + location[1] + " 位置" : "的工作表和版式";
+      if (safe.includes("_TEXT_LIMIT_")) {
+        return role + where + "的文字超出审核表单元格上限。请核对原件。 (" + safe + ")";
+      }
+      return "请检查" + role + where + "。 (" + safe + ")";
+    }
     return (
       (faults[safe] ||
         (location
@@ -453,6 +480,8 @@ const UI = (() => {
     state,
     screens,
     names,
+    roles,
+    compactName,
     icon,
     h,
     btn,

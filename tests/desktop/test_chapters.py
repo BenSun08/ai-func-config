@@ -17,6 +17,7 @@ from evals.selection.reference import Catalog
 from synthetic.renderers.fixtures import save_native
 from synthetic.renderers.quartz import SCHEDULES, schedules
 from synthetic.renderers.quartz_word import CHAPTERS, chapters, revision
+from tests.desktop.expected import QUARTZ
 
 
 def save(doc, root):
@@ -40,21 +41,10 @@ def test_nine_complete_families_in_source_order_and_independent_inventory(librar
     assert details["document"]["original_path"] == "library.docx"
     assert details["document"]["byte_hash"] == digest(library.read_bytes())
     assert len(details["blocks"]) == 115
-    expected = [
-        ("车身", "4路展示", "sun", "sky"),
-        ("底盘", "轮廓图形", "wave", "dot"),
-        ("电器", "4路展示", "wave", "dot"),
-        ("热管理", "送风动画", "flash", "still"),
-        ("三电", "能量面板", "pulse", "steady"),
-        ("上下客", "呼叫灯光", "flash", "still"),
-        ("饰件", "侧边饰图", "sun", "sky"),
-        ("上退电", "欢迎界面", "pulse", "steady"),
-        ("通用", "标牌底纹", "sun", "sky"),
-    ]
     assert len(inventory.rows) == 18
     assert [r.row for r in inventory.rows] == sorted(r.row for r in inventory.rows)
-    for n, (system, name, first, second) in enumerate(expected, 1):
-        for i, value in enumerate((first, second), 1):
+    for n, (system, name, first, second) in enumerate(QUARTZ, 1):
+        for i, (value, description) in enumerate((first, second), 1):
             pos = (n - 1) * 2 + i - 1
             entry = inventory.rows[pos]
             assert entry.key == (system, "08.2")
@@ -65,9 +55,8 @@ def test_nine_complete_families_in_source_order_and_independent_inventory(librar
             row = details["rows"][pos]
             assert row["fields"] == {"pattern": value} and not row["unknown"]
             assert details["blocks"][row["row"] - 1]["raw_text"] == f"08.2.0{i} {i}号图案"
-            assert entry.body_digest == canonical_hash(
-                [row["description"], f"设置 pattern = {value}"]
-            )
+            assert row["description"] == description
+            assert entry.body_digest == canonical_hash([description, f"设置 pattern = {value}"])
     snapshot = catalog(pin, details)
     index = CatalogIndex(snapshot)
     assert len(index.families) == 9

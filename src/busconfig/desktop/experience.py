@@ -116,8 +116,7 @@ def published(store, details):
     return tested(store, key, details)
 
 
-def rows_for(store, target):
-    state = store.state()
+def rows_for(store, target, *, manifest=None):
     if target == "releases":
         return [
             dict(r)
@@ -125,8 +124,13 @@ def rows_for(store, target):
                 "SELECT r.digest,r.published_at,r.published_by,d.kind,d.library FROM releases r "
                 "JOIN drafts d ON d.digest=r.digest ORDER BY r.published_at DESC, r.digest"
             )
+            if not manifest or r["digest"] in (manifest["experience"], manifest["library"])
         ]
-    key = state["experience"] if target == "published" else state["experience_draft"]
+    if manifest:
+        key = manifest["experience"]
+    else:
+        state = store.state()
+        key = state["experience"] if target == "published" else state["experience_draft"]
     if not key:
         return []
     if target in ("receipt", "cases"):

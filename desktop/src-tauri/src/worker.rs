@@ -38,6 +38,7 @@ pub fn allowed(body: &Value) -> bool {
                 | "experience.select"
                 | "experience.edit"
                 | "experience.export"
+                | "order.preview"
                 | "order.bind"
                 | "connection.set"
                 | "run.start"

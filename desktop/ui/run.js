@@ -118,6 +118,13 @@
             )
           )
         ),
+        item.local_choice &&
+          btn(
+            "查看章节 " + item.local_choice,
+            () => UI.chapter(item, revision),
+            "original-" + item.row,
+            "compact"
+          ),
         note(item.description),
         h("pre", "source", item.condition),
         ...item.checks.map((check) =>
@@ -126,7 +133,7 @@
       )
     );
     modal(
-      (items[0]?.name || owner) + " · 候选比较",
+      UI.compactName(items[0]?.name || owner) + " · 候选比较",
       actions(
         ...facts.flatMap((f) =>
           f.blocks.map((b) =>

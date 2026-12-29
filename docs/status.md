@@ -2,23 +2,28 @@
 
 ## Selection core next action
 
-**Ready · D15.3**  [Connect selection, binding, replay and audit](design/selection-implementation-plan.md#d15-native-inputs).
+**Ready · D16.1**  [Order facts and experience](design/selection-implementation-plan.md#d16-order-facts-and-experience).
 Check the branch and open PRs, then run
-`uv run --frozen pytest -q tests/desktop/test_chapters.py tests/desktop/test_native_orders.py`.
-Keep H independent. Test stale bytes and canceled grants before approving
-any new input. Preserve the standard path and old audit replay.
+`uv run --frozen pytest -q tests/desktop/test_native_orders.py tests/desktop/test_native_workstation.py`.
+Start with two devices sharing a signal. Trace subject, direction, timing,
+negation and counterevidence across the four sources. Keep H independent.
 
-**D15.2 · `codex/d15-word-chapters`**, after
-[D15.1](https://github.com/BenSun08/ai-func-config/pull/31), Linux, Python
-3.12, disabled models. [Word chapters](guides/desktop.md#word-chapter-libraries)
-retain all 18 annotated versions in nine systems and 115 native blocks.
-Both library formats reopened from pinned bytes. Two synthetic Quartz
-orders selected the expected 18 of 18 positive groups in the shared pipeline.
-The old path rejected the Word file. These are exposed development
-checks with no prior native score or AI gain. On the standard Prism controls
-all four sets of digests still match `ec3b47f`. The known M1 difference
-remains unchanged. An unresolved current action can still block eight
-unaffected groups in Quartz. Measure independent retention in D18.
+**D15 · `codex/d15-original-workstation`**, after [calibrated schedules](https://github.com/BenSun08/ai-func-config/pull/31)
+and [Word publication](https://github.com/BenSun08/ai-func-config/pull/32). The
+[original document walkthrough](guides/desktop.md#original-document-walkthrough)
+covers publication, preview, binding, replay and audit. On Linux, Python
+3.12, model disabled, three exposed Quartz orders including mixed choices
+gave 27 TP, zero FP/FN. An uncertain action excluded one blank group and
+withheld all eight other positives. Across the four cases precision was
+27/27 and recall 27/35. Investigate independent retention in D18.
+A separate negative control (`QUARTZ-NEG`) kept eight correct picks
+and ignored a historical positive. G8 remains [pending negative evidence](../src/busconfig/domain/order_demands.py)
+without signed coverage of every instance. Preserve that safeguard
+in D16.1. The old reader rejected the originals.
+These development controls establish no prior native score or AI gain.
+All four standard Prism cases match the ledger, links, knowledge,
+decisions and validation at `ec3b47f`.
+The known M1 difference remains unchanged.
 
 ## Desktop next action
 

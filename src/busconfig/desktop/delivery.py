@@ -11,7 +11,9 @@ from busconfig.desktop.boundary import Fault
 from busconfig.desktop.library import SHEET, read_library
 from busconfig.desktop.storage import hex_digest
 from busconfig.desktop.workbooks import LIBRARY
+from busconfig.domain.contracts import CandidateSource
 from busconfig.domain.invariants import validate_selection_rows
+from busconfig.domain.serialization import canonical_json
 from busconfig.pipeline import Draft
 
 AUDIT = "审核明细.xlsx"
@@ -61,6 +63,13 @@ class Pair:
     delivery: list
     draft: Draft
     history: list
+    chapters: list
+    layouts: str | None
+    sources: tuple[CandidateSource, ...]
+
+    @property
+    def audit_schema(self):
+        return 3 if self.layouts or self.chapters else 2
 
     @property
     def selected(self):
@@ -85,9 +94,19 @@ def resolve(store, checked, title, template_key):
     if not set(draft.plan.selections.items()) <= {key(r) for r in rows}:
         raise Fault("UNMAPPED_SELECTION")
     history = []
+    review = draft.order.context.review
+    active = {f.source_revision_id: f.request_hash for f in review.facts} if review else {}
     for head in chain:
         proof = store.load(head["change"]) if head["change"] else {}
         update = proof.get("change", {})
+        extra = ()
+        if context.manifest["version"] == 2:
+            # Keep the submitted value on every revision. A superseded
+            # correction no longer authorizes checks on the confirmed draft.
+            extra = (
+                canonical_json(update["value"]).decode() if update else None,
+                active.get(head["parent"]),
+            )
         history.append(
             (
                 head["run"],
@@ -102,6 +121,7 @@ def resolve(store, checked, title, template_key):
                 head["manifest"],
                 context.knowledge.experience,
                 receipt if head["revision"] == chain[-1]["revision"] else None,
+                *extra,
             )
         )
     return Pair(
@@ -115,6 +135,9 @@ def resolve(store, checked, title, template_key):
         rows,
         draft,
         history,
+        context.details["blocks"] if "library_source" in context.manifest else [],
+        context.manifest.get("layouts"),
+        context.knowledge.sources,
     )
 
 
@@ -136,6 +159,112 @@ def first_page(workbook, pair, *, audit):
     sheet.merge_cells("D1:G1")
     sheet.row_dimensions[1].height = min(390, 42 + 18 * (len(pair.title) // 38))
     sheet.auto_filter.ref = f"A2:G{2 + len(rows)}"
+
+
+def _coordinates(values):
+    return ".".join(str(i + 1) for i in values) or None
+
+
+def _word_rows(pair):
+    choices = {i: r["choice"] for r in pair.native for i in range(r["row"] - 1, r["end"])}
+    for b in pair.chapters:
+        loc = b["locator"]
+        index = loc["block_index"]
+        meta = b["formatting"]
+        yield (
+            b["block_id"],
+            b["document_hash"],
+            f"B{index + 1}",
+            choices.get(index),
+            " / ".join(loc["heading_path"]) or None,
+            _coordinates(loc["table_path"]),
+            _coordinates(loc["cell"] or []),
+            loc["xml_path"],
+            meta["kind"],
+            b["effective_status"],
+            meta.get("revision_kind"),
+            b["raw_text"] or None,
+        )
+
+
+def _layout_rows(pair):
+    profiles = {d.document_id: d.layout_profile for d in pair.draft.order.source_documents}
+    for b in pair.draft.order.source_blocks:
+        f = b.formatting
+        yield (
+            b.block_id,
+            profiles[b.document_id],
+            b.locator.sheet,
+            b.locator.cells[0],
+            f["scope_text"],
+            f["scope_cell"],
+            f.get("scope_range"),
+            f["label"],
+            f["header_cell"],
+            f.get("unit"),
+            f.get("merged_range"),
+            f.get("inherited_from"),
+            f.get("formula_cell"),
+            f.get("review"),
+        )
+
+
+def _origins(pair, choices):
+    """Trace each checked reference using the linked revision, including reviewed facts."""
+    order = pair.draft.order
+    assertions = {a.assertion_id: a for a in order.assertions}
+    facts = {f.fact_id: f for f in order.facts}
+    review = order.context.review
+    edits = {f.request_hash: f for f in review.facts} if review else {}
+    active = {f.fact_id: f.request_hash for f in edits.values()}
+    blocks = {b.block_id: b for b in order.source_blocks}
+    for source in pair.sources:
+        for block in (
+            source.function_heading,
+            *source.function_preamble,
+            source.configuration_heading,
+            *source.body,
+        ):
+            blocks[block.block_id] = block
+
+    def locate(block_id):
+        block = blocks.get(block_id)
+        if not block:
+            return block_id, None, None, None
+        loc = block.locator
+        if loc.kind == "xlsx":
+            return block_id, block.document_hash, loc.sheet, ",".join(loc.cells)
+        return block_id, block.document_hash, "Word", f"B{loc.block_index + 1}"
+
+    refs = sorted({ref for r in choices for check in r["checks"] for ref in check["evidence_ids"]})
+    for ref in refs:
+        if ref in edits:
+            item, kind = edits[ref], "人工补证"
+        elif ref in facts:
+            item, kind = facts[ref], "事实"
+        elif ref in assertions:
+            item, kind = assertions[ref], "断言"
+        else:
+            block_id = ref if ref in blocks else None
+            kind = "原文" if block_id else "其他依据"
+            yield ref, kind, None, None, None, None, *locate(block_id), None, None
+            continue
+        fact_id = None if ref in assertions else item.fact_id
+        ids = item.assertion_ids if fact_id else (ref,)
+        for key in ids or (None,):
+            assertion = assertions.get(key)
+            for block_id in assertion.source_block_ids if assertion else (None,):
+                yield (
+                    ref,
+                    kind,
+                    item.subject_id,
+                    item.property,
+                    key,
+                    assertion.origin if assertion else None,
+                    *locate(block_id),
+                    fact_id,
+                    active.get(fact_id),
+                )
 
 
 def audit_pages(pair, *, legacy=False):
@@ -189,6 +318,65 @@ def audit_pages(pair, *, legacy=False):
             for b in draft.order.source_blocks
         ],
     )
+    if pair.audit_schema == 3:
+        yield (
+            "证据关联",
+            (
+                "证据编号",
+                "类型",
+                "主体",
+                "属性",
+                "断言编号",
+                "断言来源",
+                "原文编号",
+                "文档摘要",
+                "工作表或文档",
+                "位置",
+                "事实编号",
+                "生效补证摘要",
+            ),
+            list(_origins(pair, choices)),
+        )
+    if pair.layouts:
+        yield (
+            "版式定位",
+            (
+                "证据编号",
+                "校准版式",
+                "工作表",
+                "单元格",
+                "范围",
+                "范围位置",
+                "范围合并",
+                "字段",
+                "表头位置",
+                "单位",
+                "合并区域",
+                "继承自",
+                "公式位置",
+                "待核原因",
+            ),
+            list(_layout_rows(pair)),
+        )
+    if pair.chapters:
+        yield (
+            "章节证据",
+            (
+                "证据编号",
+                "文档摘要",
+                "块号",
+                "版本",
+                "章节路径",
+                "表格",
+                "行列",
+                "XML 路径",
+                "类型",
+                "状态",
+                "修订",
+                "原文",
+            ),
+            list(_word_rows(pair)),
+        )
     yield (
         "待核项",
         ("编号", "类别", "级别", "对象", "说明", "证据编号"),
@@ -222,6 +410,7 @@ def audit_pages(pair, *, legacy=False):
             "运行清单",
             "经验",
             "确认回执",
+            *(("变更值（JSON）", "生效补证摘要") if pair.audit_schema == 3 else ()),
         ),
         pair.history,
     )

@@ -101,6 +101,15 @@ class Session:
         if query.resource == "trace" and query.target in {"discovery", "search"} and rows:
             rows = list(trace_rows(rows[0], self.limit))
         stop = query.cursor + query.limit
+        if query.resource in {"chapters", "evidence"}:
+            # Word runs and schedule history can each fill a whole audit cell.
+            # Keep a page inside the pipe frame without splitting a block.
+            size = 0
+            for index in range(query.cursor, min(stop, len(rows))):
+                size += len(canonical_json(rows[index])) + 1
+                if index > query.cursor and size > self.limit - 1024:
+                    stop = index
+                    break
         return Page(
             rows=rows[query.cursor : stop],
             total=len(rows),

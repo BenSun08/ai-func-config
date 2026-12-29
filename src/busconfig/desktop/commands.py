@@ -56,6 +56,7 @@ class Query(DomainModel):
         "events",
         "command",
         "library",
+        "chapters",
         "experience",
         "requirements",
         "inputs",
@@ -138,12 +139,24 @@ class Publish(Mutation):
     draft: Digest
 
 
-class Intake(Mutation):
-    op: Literal["order.bind"]
+class OrderFiles(DomainModel):
     vehicle: Id
     pins: Id
     switches: Id
     logic: Id
+
+
+class OrderPreview(OrderFiles):
+    op: Literal["order.preview"]
+    project: Id
+    generation: Annotated[int, Field(ge=0)]
+    revision: Id | None
+    recalibrate: bool = False
+
+
+class Intake(Mutation, OrderFiles):
+    op: Literal["order.bind"]
+    calibration: Digest | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class EditExperience(Mutation):
@@ -284,6 +297,7 @@ Operation = Annotated[
     | Import
     | Publish
     | Intake
+    | OrderPreview
     | EditExperience
     | Clone
     | Retire

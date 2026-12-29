@@ -50,8 +50,8 @@ and input cache, use a fresh output and append `--offline`. Use
   the pinned Python distribution beside its executable. The payload excludes
   projects, answer sets, credentials,
   comparison data and test tools. Keep the **drill** folder separate.
-  It contains only test scripts, Prism inputs and a generated v1 project
-  for migration rehearsal. Its project identities and timestamps vary.
+  It contains test scripts, synthetic Prism and Quartz inputs and a
+  generated v1 project for migration rehearsal. Its project identities and timestamps vary.
   Use the same kit bytes on both machines.
 - For a Linux x64 cross-check, install Rust 1.94.0 with the
   `x86_64-pc-windows-gnu` target, MinGW-w64 and `dpkg-deb`. Configure
@@ -96,6 +96,8 @@ powershell -NoProfile -File .\drill\rehearsal.ps1 -Candidate .\candidate -Eviden
    inputs, selection, clarification, confirmation, D1, both workbook hashes
    and restart. That script also cancels an input replacement, recovers from
    an incompatible template and checks the conflict in another project.
+   A separate Quartz project exercises the Word picker, preview cancellation,
+   calibration and the audit evidence for both vehicle devices.
    Also complete the [keyboard walkthrough](../guides/desktop.md#workstation-walkthrough)
    manually at 100% and 150% scaling, including the conflict, long Chinese
    evidence, cancelled picker, lost reply and failed export paths. Record

@@ -1,14 +1,15 @@
 """Extract and seal the native four-source ledger before consulting a catalog."""
 
+from dataclasses import dataclass
 from datetime import date
 
 from busconfig.desktop.boundary import Fault
 from busconfig.desktop.layouts import read_schedule
 from busconfig.desktop.library import validate_library
-from busconfig.desktop.storage import hex_digest, read_file
+from busconfig.desktop.storage import digest, hex_digest, read_file
 from busconfig.desktop.workbooks import HEADERS, ROLES, TOKEN, read_rows, source, stable
 from busconfig.domain.contracts import AliasRegistry, LayoutProfile, OrderContext
-from busconfig.domain.order_sources import issue, order_id
+from busconfig.domain.order_sources import SCHEDULE_PARSER, issue, order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.xlsx_parser import parse_xlsx
 from busconfig.orders.interpreter import interpret_order
@@ -134,17 +135,111 @@ def link(ledger, metadata, details, review=None):
     return resolve_links(ledger.model_copy(update={"context": context}), AliasRegistry())
 
 
-def bind(store, files, command):
+def _saved_profiles(store):
+    for (key,) in store.db.execute("SELECT binding FROM generations ORDER BY generation DESC"):
+        binding = store.load(key)
+        if "layouts" in binding:
+            return store.load(binding["layouts"])
+    return None
+
+
+def _confirmation(state, command, keys, layouts):
+    return canonical_hash(
+        [
+            SCHEDULE_PARSER,
+            state["project"],
+            state["generation"],
+            state["revision"],
+            state["library"],
+            state["experience"],
+            {role: getattr(command, role) for role in ROLES},
+            keys,
+            layouts,
+        ]
+    )
+
+
+def _samples(ledger, layouts):
+    for doc in ledger.source_documents:
+        layout = layouts[doc.role]
+        fields = layout["columns"]
+        blocks = [b for b in ledger.source_blocks if b.document_id == doc.document_id]
+        yield dict(
+            layout,
+            digest=canonical_hash(layout),
+            source=doc.byte_hash,
+            rows=len(blocks) // len(fields),
+            samples=[
+                {
+                    "cell": b.locator.cells[0],
+                    "text": b.raw_text[:80],
+                    "truncated": len(b.raw_text) > 80,
+                    "status": b.effective_status,
+                    "review": b.formatting.get("review"),
+                }
+                for b in blocks[: len(fields)]
+            ],
+        )
+
+
+@dataclass(frozen=True)
+class Calibration:
+    confirmation: str
+    layouts: dict
+
+
+def preview(store, files, command, check):
+    """Inspect literal headers and first-row evidence without writing project objects."""
+    state = store.guard(command)
+    if not state["library"]:
+        raise Fault("PUBLISH_LIBRARY_FIRST")
+    paths = {}
+    for role in ROLES:
+        check()
+        path = files.resolve(getattr(command, role), role)
+        paths[role] = (path, digest(read_file(path)))
+    saved = None if command.recalibrate else _saved_profiles(store)
+    metadata, ledger, layouts = extract_native(paths, profiles=saved)
+    check()
+    keys = {role: key for role, (_, key) in paths.items()}
+    token = _confirmation(state, command, keys, layouts)
+    return Calibration(token, layouts), {
+        **metadata,
+        "calibration": token,
+        "reused": saved is not None,
+        "layouts": list(_samples(ledger, layouts)),
+        "issues": len(ledger.issues),
+        "requirements": len(ledger.requirements),
+    }
+
+
+def bind(store, files, command, previewed=None):
     state = store.state()
     library, experience = state["library"], state["experience"]
     if not library:
         raise Fault("PUBLISH_LIBRARY_FIRST")
+    originals = {}
+    if command.calibration:
+        if previewed is None or previewed.confirmation != command.calibration:
+            raise Fault("PREVIEW_CHANGED")
+        # Never store rejected bytes. Re-parse the same originals against the
+        # precise columns shown in this session, including any ignored sheets.
+        originals = {role: read_file(files.resolve(getattr(command, role), role)) for role in ROLES}
+        keys = {role: digest(data) for role, data in originals.items()}
+        if _confirmation(state, command, keys, previewed.layouts) != command.calibration:
+            raise Fault("PREVIEW_CHANGED")
     source_paths = {}
     for role in ROLES:
-        path = files.resolve(getattr(command, role), role)
-        key = store.put(read_file(path))
+        data = (
+            originals[role] if originals else read_file(files.resolve(getattr(command, role), role))
+        )
+        key = store.put(data)
         source_paths[role] = (store.objects / hex_digest(key), key)
-    metadata, ledger = extract(source_paths)
+    if command.calibration:
+        metadata, ledger, layouts = extract_native(source_paths, profiles=previewed.layouts)
+        metadata["layouts"] = store.save(layouts)
+    else:
+        metadata, ledger = extract(source_paths)
     ledger_key = store.save(ledger)
     # Never pass a catalog or rules to the extraction path above.
     details = validate_library(store, library)
@@ -213,7 +308,12 @@ def replay(store):
         store.get(content)
         paths[role] = store.objects / hex_digest(content), content
         pins[role] = store.load(pin)
-    metadata, ledger = extract(paths)
+    if "layouts" in binding:
+        saved = store.load(binding["layouts"])
+        metadata, ledger, layouts = extract_native(paths, profiles=saved)
+        metadata["layouts"] = canonical_hash(layouts)
+    else:
+        metadata, ledger = extract(paths)
     if (
         canonical_hash(ledger) != binding["ledger"]
         or store.get(binding["ledger"]) != canonical_json(ledger)

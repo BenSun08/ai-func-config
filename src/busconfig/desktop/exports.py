@@ -124,7 +124,7 @@ def describe(pair, key, request, destination, files, template):
     return {
         "key": key,
         "request": request,
-        "audit_schema": 2,
+        "audit_schema": pair.audit_schema,
         "destination": canonical_hash(str(destination)),
         "folder": "BusConfig-" + hex_digest(canonical_hash([key, pair.receipt]))[:24],
         "revision": pair.revision,

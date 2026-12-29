@@ -1,6 +1,7 @@
 # Desktop development and evidence
 
-This guide covers the existing [D00–D13 workstation](../design/desktop-implementation-plan.md).
+This guide covers the [workstation](../design/desktop-implementation-plan.md)
+and [original input formats](#original-document-walkthrough).
 See the [current handoff](../status.md) for active work. Use Python 3.12 and
 [the locked setup](contributing.md). All files below are invented. Run from
 the checkout root and choose a new output directory.
@@ -299,6 +300,10 @@ two-cell anchor every cell in its inclusive range requires review. A drawing
 can overlap current content even when it starts in a planned column. Text
 referring to a missing figure also requires review. Unknown, blank, slash
 and explicit 不适用 retain their spelling. False and zero retain their types.
+Every original cell, including historical and planned text, must fit the
+32,767 UTF-16 code units of one audit cell. Preview identifies overlong
+cells by role and address before binding. Use the returned cursor to read
+long evidence pages in full.
 
 `intake.extract_native` returns the order metadata, independent ledger and
 four reusable layout descriptions. Passing `profiles` checks the calibrated
@@ -354,6 +359,54 @@ the published inventory, invalid inputs and reopening both library formats.
    description or condition requires a new business version. Publishing
    reads the pinned original and invalidates dependent current bindings.
    Earlier releases retain their original parser, evidence and identities.
+
+### Original document walkthrough
+
+Generate the public Quartz controls outside the checkout, in a new directory.
+The command prints `Quartz documents created` after writing all ten
+files. It keeps Unicode directory names out of the console output.
+
+```sh
+uv run --frozen python -m synthetic.renderers.quartz --output ../quartz-demo
+uv run --frozen pytest -q tests/desktop/test_native_workstation.py
+```
+
+1. Create a project with the model disabled. In **功能库** choose
+   `library.docx`. Use **查看章节** to inspect the function, version,
+   tracked changes and nested tables. Expand **原件位置** for the full heading
+   and XML path. Publish the library, import `experience.xlsx`, test the
+   rule and publish it. Import pins the Word bytes before publication.
+2. In **订单资料** select `vehicle.xlsx`, `pins.xlsx`, `switches.xlsx` and
+   `logic.xlsx` from `orders/complete`. Choose **核对原件版式**. Use the four
+   tabs to inspect sheet names, row counts, ignored sheets, header paths,
+   units, scopes and first-row samples. Cancel once and check that the
+   current order and its generation have not changed.
+3. Preview again and choose **确认版式并绑定**. This saves the four originals,
+   layouts, ledger and links. Read the issues and open **定位** for original
+   cells, inherited values or drawing anchors. Run the whole order, compare
+   versions and open **查看章节** from a candidate. Check the nine selections
+   before confirming and exporting both workbooks.
+4. Repeat with `orders/alternative`. Inspect **复用已核对版式** before binding
+   the new order. For a changed sheet name, check the files and use
+   **重新校准** to review the new layout. An unsupported column or a mixed
+   order still fails. Keep H outside the project.
+
+For the pipe, send `order.preview` with project, generation, revision and the
+four purpose-bound handles. This read creates no project objects or events.
+Only the latest preview in that open project can authorize a fresh native
+`order.bind`. Supply its `calibration` digest, the same handles and a new
+mutation key. The worker rechecks the bytes and layout before committing.
+Use `recalibrate: true` on the preview to inspect a replacement layout.
+A lost commit reply is recoverable by its original key even after reopening.
+Omitting `calibration` selects the standard reader.
+
+Use `read` of `chapters` with the version key as `target`. Follow
+`next_cursor` even on short pages. Large fragments can limit the number
+of blocks per frame. Pass a revision when reading historical chapters,
+library, experience, inputs, requirements or evidence. The worker follows
+that run's releases and original input binding across later imports and
+order changes. New runs with either original format use manifest v2.
+Earlier v1 runs, including Word with standard orders, retain their pins.
 
 ## Experience authoring
 
@@ -490,7 +543,14 @@ macros and active content are outside the profile.
 
 - `审核明细.xlsx` covers every candidate and a yes/no flag, candidate checks,
   original blocks with sheet, cells and text spans, open items, system
-  coverage and revision history for the confirmed run.
+  coverage and revision history for the confirmed run. For original inputs,
+  follow a check's 证据编号 through **证据关联** to its assertion and native
+  block. **版式定位** gives schedule header and merge coordinates.
+  **章节证据** lists every Word block in source order, including withdrawn
+  text. Look for the two distinct device records in 整车项目 G5 and G6.
+  For a corrected fact, follow 生效补证摘要 to **运行记录** for the revision,
+  engineer, reason and typed JSON value. Superseded changes keep their
+  submitted values. The original order text remains unchanged.
 - `交付配置.xlsx` marks only chosen rows with `是` in G and writes D1 as text.
   Both files reopen and reconcile to exactly the same verified selections.
   Neither includes a reference sheet or comparison. Export needs no H.
@@ -609,7 +669,7 @@ network connection or human reference is needed in the application.
    Editing, copying and retiring a rule create drafts. Switching a release
    requires a new order binding. A draft alone leaves the active run intact.
 3. In **订单资料** choose the four workbooks under `orders/complete/` in
-   vehicle, pins, switches and logic order. Choose **绑定四份资料**. Inspect
+   vehicle, pins, switches and logic order. Choose **绑定标准表**. Inspect
    source issues and **定位** to see original sheet, cells, text and scope.
    A new binding moves earlier runs into history.
 4. In **整单选配** choose **开始选配**, or cancel or resume an interrupted
@@ -644,8 +704,10 @@ actions regardless of which UI controls were enabled.
 
 The order table, evidence dialog and new audit workbooks distinguish
 statement scope (current order, historical reference or planned use) from
-cell status. Audit schema 2 adds the separate status column. Recovery
-checks older prepared pairs against their original columns and hashes.
+cell status. Audit schema 2 adds the separate status column. Schema 3
+adds evidence links and the applicable schedule and chapter sheets for
+original inputs. Recovery checks older prepared pairs against their
+original columns and hashes.
 History navigation never changes D1. Reopen defaults to the latest
 committed title for the current revision.
 
@@ -673,15 +735,17 @@ On a disposable Windows test account run
 `powershell -NoProfile -File desktop/tests/workstation.ps1` from the checkout
 root after the [host build](#windows-host). This uses Windows UI Automation
 against WebView2, the real pickers and the isolated worker. It cancels a
-replacement picker, waits for **已取消选择。** and verifies that the previous
+replacement picker, waits for the **已取消选择。** message and verifies that the previous
 filename is still displayed before opening the next picker. It also tests
-an incompatible workbook, checks the output
-directory is empty and retries with the matching blank template. It
+an incompatible workbook, checks that the output directory is empty and
+retries with the matching blank template. It
 reopens the result, checks the saved D1 and reconciles both files to the
 local Rn. A second project checks that a conflicting order cannot be
-confirmed or exported. The optional `-Binary`, `-Python` and `-Sample` paths
-select an installed build, its interpreter and the rendered Prism directory.
-The script keeps both disposable projects and the workbooks. Record native
+confirmed or exported. A third opens a Word chapter, cancels the four-file
+preview, binds the originals and checks the exported Quartz R0 against the
+project. When supplying an installed build use `-Binary`, `-Python`, `-Sample`
+and `-Quartz` for the executable, interpreter and the two sample directories.
+The script keeps the disposable projects and workbooks. Record native
 and portable results separately. Chromium viewport tests do not verify
 Windows display scaling.
 

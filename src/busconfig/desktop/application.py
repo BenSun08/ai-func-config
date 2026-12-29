@@ -9,6 +9,7 @@ from threading import RLock
 
 from busconfig.desktop import (
     advice,
+    chapters,
     comparison,
     experience,
     exports,
@@ -26,6 +27,7 @@ from busconfig.desktop.commands import (
     Import,
     Intake,
     Open,
+    OrderPreview,
     Preview,
     Publish,
     Query,
@@ -33,7 +35,7 @@ from busconfig.desktop.commands import (
     Upgrade,
 )
 from busconfig.desktop.copies import Copy
-from busconfig.desktop.intake import bind, current_binding
+from busconfig.desktop.intake import bind, current_binding, preview
 from busconfig.desktop.library import import_library, publish_library
 from busconfig.desktop.schema import VERSION
 from busconfig.desktop.storage import local, publish, sync_folder, writer
@@ -86,6 +88,7 @@ class Workstation:
         self.transport = transport if transport is not None else provider.Direct()
         self.inject = inject
         self.active: Store | None = None
+        self.order_preview = None
 
     @property
     def store(self) -> Store:
@@ -96,6 +99,7 @@ class Workstation:
     @locked
     def close(self):
         self.runner.job = None
+        self.order_preview = None
         if self.active:
             self.active.close()
             self.active = None
@@ -152,14 +156,33 @@ class Workstation:
             return records.read(store, query)
         if query.resource == "evidence" and query.revision:
             return records.read(store, query)
+        # An explicit revision always follows that run's pins, even after
+        # rebinding another order, changing a draft or selecting a new release.
+        manifest = None
+        if query.revision and query.resource in {
+            "library",
+            "chapters",
+            "experience",
+            "inputs",
+            "requirements",
+        }:
+            manifest = store.load(records.summary(store, query.revision)["manifest"])
         if query.resource == "experience":
-            return experience.rows_for(store, query.target)
-        if query.resource == "library":
-            state = store.state()
-            key = state["library"] if query.target == "published" else state["library_draft"]
-            return store.load(key)["rows"] if key else []
+            return experience.rows_for(store, query.target, manifest=manifest)
+        if query.resource in {"library", "chapters"}:
+            if manifest:
+                key = manifest["library"]
+            else:
+                state = store.state()
+                key = state["library"] if query.target == "published" else state["library_draft"]
+            if not key:
+                return []
+            details = store.load(key)
+            if query.resource == "chapters":
+                return chapters.evidence(details, query.target)
+            return details["rows"]
         if query.resource in {"requirements", "evidence", "inputs"}:
-            binding = current_binding(store)
+            binding = store.load(manifest["binding"]) if manifest else current_binding(store)
             if query.resource == "inputs" and query.target in {
                 "issues",
                 "root_demands",
@@ -325,8 +348,14 @@ class Workstation:
             return store.apply(
                 command, check, lambda: experience.execute(store, self.files, command, check)
             )
+        if isinstance(command, OrderPreview):
+            self.order_preview = None
+            self.order_preview, result = preview(store, self.files, command, check)
+            return result
         if isinstance(command, Intake):
-            return store.apply(command, check, lambda: bind(store, self.files, command))
+            return store.apply(
+                command, check, lambda: bind(store, self.files, command, self.order_preview)
+            )
         if isinstance(command, Backup):
             return store.apply(
                 command,
