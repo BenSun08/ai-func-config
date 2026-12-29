@@ -1,7 +1,7 @@
 # Desktop development and evidence
 
-Follow [the implementation plan](../design/desktop-implementation-plan.md)
-and [current handoff](../status.md#desktop-next-action). Use Python 3.12 and
+This guide covers the existing [D00–D13 workstation](../design/desktop-implementation-plan.md).
+See the [current handoff](../status.md) for active work. Use Python 3.12 and
 [the locked setup](contributing.md). All files below are invented. Run from
 the checkout root and choose a new output directory.
 

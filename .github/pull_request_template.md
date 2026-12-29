@@ -1,16 +1,24 @@
 ## Outcome
 
-What changes for the user? Which contract and documentation apply?
+Which task and observable behavior changed? Link the contract or handoff.
+For docs, describe the route or instruction you verified.
 
-## Verification
+## Evidence
 
-- Commands, environment, results and regression coverage
-- Known failures, skipped checks and target environments still unverified
-- For AI changes, matched baseline, exclusions and changed errors
+| Check | Environment and command | Observed result |
+| --- | --- | --- |
+| Focused case and failure path | | |
+| Affected regressions | | |
+| Output or workflow verification | | |
 
-## Review and rollout
+State any skipped or failing checks, matched base results and unverified targets.
+For selection changes include matched orders, exclusions, changed FP/FN,
+fallback and critical errors. Keep private evidence out of the PR.
 
-- [ ] Inspected the cumulative diff for unintended edits, private data and secrets.
-- [ ] Updated the relevant documentation and handoff.
-- [ ] Checked deployment triggers, compatibility and recovery options.
-- [ ] Recorded required checks and outstanding reviews.
+## Review and continuation
+
+- [ ] Reviewed the cumulative diff for regressions, privacy and unrelated edits.
+- [ ] Checked compatibility, deployment triggers and recovery.
+- [ ] Updated affected documentation and the handoff where needed.
+
+Record any remaining review or merge blocker and the next ready task.

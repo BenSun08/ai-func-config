@@ -1,17 +1,19 @@
 # Bus function configuration
 
-Build a draft from fictional Mica workbooks, examine the cited cells
-and clauses, then review, approve and export one revision. Each function
-can select **one complete configuration at most**. Missing evidence,
-source conflicts and unverified behavior remain visible.
+The Windows workstation and the Python service share a selection engine.
+Each function can select **one complete configuration at most**. Missing
+evidence, source conflicts and unverified behavior remain visible.
 
-**Contributing or resuming work?** Read [AGENTS.md](AGENTS.md), then
-choose one route in the [documentation map](docs/README.md).
-The [Windows desktop design](docs/design/desktop.md) is a future target.
-The commands here exercise the existing Python service and CLI.
+**Working on the repository?** Start with [AGENTS.md](AGENTS.md).
+[Resume implementation](docs/status.md) or [find a specific task](docs/README.md).
+
+The workstation supports standardized synthetic inputs. The
+[native engineering migration](docs/design/selection-implementation-plan.md)
+is planned. The shell commands below cover the service and CLI.
 
 | To try | Start here |
 |---|---|
+| Desktop workflow with synthetic orders | [Workstation walkthrough](docs/guides/desktop.md#workstation-walkthrough) and [Windows evidence](docs/operations/desktop.md) |
 | A model-free draft without services | [Local setup](#local-setup) and [native draft](#run-a-native-draft) |
 | Interactive review in a local browser | [Development walkthrough](docs/guides/review-demo.md) |
 | Four example orders and a signed workbook | [Demonstration and learning guide](docs/guides/demo.md) |

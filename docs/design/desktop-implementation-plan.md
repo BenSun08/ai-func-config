@@ -17,37 +17,20 @@ Capability, target performance and blind R0 quality need separate evidence.
 
 D00–D13 describe the standardized workstation path. For native engineering
 documents, see the [selection core](selection-core.md) and
-[D14–D20 implementation slices](selection-core.md#9-implementation-slices).
+[D14–D20 implementation plan](selection-implementation-plan.md).
 Keep D10 advice as the regression control. The new design places verifiable
 model evidence before selection. Keep the original D13 registration and
 results separate from future studies with a changed protocol.
 
 ## Resume a task
 
-1. Read [AGENTS](../../AGENTS.md), [status](../status.md) and the
-   [contributor workflow](../guides/contributing.md). Check the actual base,
-   outstanding changes and last verified task. The table is a dependency graph.
-   Start at **D00.1** on a fresh implementation. Otherwise pick the lowest
-   unfinished, unblocked ID with satisfied dependencies. Within a row, follow
-   numbered tasks in order. The dependencies govern phase completion. Early
-   integration points are listed below the table.
-2. Deliver one reviewable change at a time. Write the listed success and
-   failure tests with the code. Keep service interfaces compatible. Change a
-   shared contract, its callers, tests and reference together. Run the
-   [checks](#verification-contract) and inspect the diff before advancing.
-   Close a phase only when its tests and exit criteria have evidence. Continue
-   to the next ready task within the authorized scope.
-3. If a check fails, reproduce on the unchanged base with identical inputs.
-   Fix regressions before dependent work. For missing infrastructure record
-   the exact pending check and continue independent tasks. A mock, skip or
-   missing receipt cannot close a target gate. Never regenerate frozen answers
-   to clear a failure. Use only synthetic data, including in screenshots.
-4. Keep a single short desktop entry in [status](../status.md). Record
-   `completed IDs | commit or PR | OS and versions | commands and results |
-   pending evidence or blocker | next ready ID and first action`. Keep long
-   logs outside Git and sanitized evidence in the PR. Reopen affected gates
-   if inputs, contracts or the candidate build change. Follow the repository
-   PR process. This plan grants no release, deployment or destructive permissions.
+This table describes the standardized desktop path. Consult the
+[current handoff](../status.md) for open work and existing evidence.
+Use the numbered steps below for the phase being changed. Dependencies
+govern phase completion. Early integration points follow the table.
+Reopen affected gates after a change to their inputs, contract or build.
+See the [delivery loop](../guides/contributing.md#review-and-hand-off)
+for review, regression handling and handoff.
 
 | Phase | Requires | Observable result | Decisions |
 | --- | --- | --- | --- |
@@ -96,38 +79,17 @@ needs it. Keep platform I/O out of the domain.
 
 ## Verification contract
 
-Run existing commands from the root in Python 3.12. Use disabled models and
-temporary project directories. Set `BUSCONFIG_MODEL_MODE=disabled` in the shell.
-Use a writable `UV_CACHE_DIR` for direct uv calls if needed.
+Follow the [verification matrix](../guides/contributing.md#select-verification-by-impact)
+and the tests and exit criteria of the affected phase. Paths for desktop
+Python tests below are relative to [tests/desktop](../../tests/desktop/)
+unless specified otherwise. Native and installer tests live in
+[desktop/tests](../../desktop/tests/). Repeat the portable suite after
+each phase. Keep PostgreSQL out of desktop prerequisites.
 
-```sh
-python scripts/check_repo.py setup
-python scripts/check_repo.py quick
-python scripts/check_repo.py core
-```
-
-Use `quick` during iteration and `core` before code PRs. For documentation,
-run `python scripts/check_repo.py docs`. After selective staging run
-`python scripts/check_repo.py review` and the branch review from the
-[workflow](../guides/contributing.md#review-and-hand-off).
-
-**New tests.** Proposed Python test filenames below are relative to
-`tests/desktop/` unless a full path is given. Create them with each phase
-and run the relevant file, for example,
-`uv run --frozen pytest -q tests/desktop/test_baseline.py`. Repeat the entire
-portable group with `uv run --frozen pytest -q tests/desktop` after each
-phase. Keep Windows-only checks under `desktop/tests/` with their own target
-commands. [Current CI](../../.github/workflows/checks.yml) runs core on Linux
-and includes the portable command from D00. D02 adds a supplemental Windows
-Server check. Add the isolated scorer
-tests with D13. Never count an empty group as a pass.
-
-**Existing regressions.** Each linked test file is a repository-root selector
-for `uv run --frozen pytest -q`. Run the affected ones as well as new tests.
-Database-backed service tests need the [isolated test database](../operations/database.md).
-Browser tests also need [Chromium](../operations/environment.md#configure-the-full-test-suite).
-Follow the contributor guide for the full affected groups. Keep these services
-out of the desktop test prerequisites.
+For shared changes, also exercise affected service callers and compare
+with the [service control](../guides/desktop.md#service-control).
+[PR checks](../guides/contributing.md#pull-request-automation) provide
+supplemental evidence. A skip, mock or Server run cannot close a client gate.
 
 ## D00 Baseline and fixtures
 
