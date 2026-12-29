@@ -15,17 +15,19 @@ collective conflicts, exclusions and expiry.
 D06 passed (#16), 96 desktop tests each on Linux and Windows Server.
 Shared computation checks passed 125 locally. The 9,000 ID paging
 regression and 34 related protocol and R0 checks also passed.
-D07.1–3 on `f6f31ae` passed locally. Next
-[D08.1](design/desktop-implementation-plan.md#d08-workbook-pair) resolves
-one confirmed revision and its pinned layout and title.
+D07 passed (#17), 111 desktop tests on Linux and Windows Server. Local
+service review and approval checks passed 30.
+D08.1–3 on `821a1be` passed locally. Next
+[D09.1](design/desktop-implementation-plan.md#d09-independent-comparison)
+adds an isolated human comparison for frozen results.
 
-- D07 [review and confirmation](guides/desktop.md#review-and-confirmation)
-  on Linux, Python 3.12.14, disabled model. `uv run --frozen pytest -q tests/desktop`
-  passed 110 including 15 review cases. Corrected test requests which
-  conflated a reserved key or stale revision with the expected business
-  rejection. Rechecked those cases separately. `python scripts/check_repo.py core`
-  passed 1,581. Review and approval integration tests passed 30 with
-  PostgreSQL 16.2 on a marked disposable database.
+- D08 [workbook pair](guides/desktop.md#confirmed-workbook-pair), Linux
+  Python 3.12.14, disabled model. `uv run --frozen pytest -q tests/desktop`
+  passed 129 with 18 export cases. `python scripts/check_repo.py core`
+  passed 1,581. Text encoding, workbook export and integrity passed 47 on
+  disposable PostgreSQL 16.2. Rust 1.94.0 passed formatting, four native
+  tests and Windows MSVC target checks. Test interrupted publication with
+  the installer on both clients before closing the delivery gate.
 - D00 on service base `f8bc3e9`, Python 3.12.14, model disabled.
   `python scripts/check_repo.py setup` and `quick` passed (221 tests).
   `uv run --frozen python -m scripts.desktop_baseline` reproduced the

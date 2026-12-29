@@ -344,3 +344,40 @@ text span even after another order has been bound.
    restores delivery eligibility. Retry a lost reply with the original key.
 
 Run `uv run --frozen pytest -q tests/desktop/test_review.py` on synthetic inputs.
+
+## Confirmed workbook pair
+
+The proposed D1 title is `state.binding.title`, from the order and business
+revision. Present it before export. Submit `export.pair` with the current
+confirmed revision, a fresh mutation key, a `destination` folder grant and
+an optional `title` (1–2,048 characters). A literal edit survives reopening.
+The worker never evaluates spreadsheet formulas.
+
+By default delivery uses the pinned library layout. For a separate `template`
+grant use the same seven-column specification with A1 `交付模板` and G blank
+below the header. Version, complete set of keys and all six data fields must
+agree. Rows may be shuffled. The renderer rebuilds this supported layout
+from validated data and preserves the template's row order. Custom styles,
+macros and active content are outside the profile.
+
+- `审核明细.xlsx` covers every candidate and a yes/no flag, candidate checks,
+  original blocks with sheet, cells and text spans, open items, system
+  coverage and revision history for the confirmed run.
+- `交付配置.xlsx` marks only chosen rows with `是` in G and writes D1 as text.
+  Both files reopen and reconcile to exactly the same verified selections.
+  Neither includes a reference sheet or comparison. Export needs no H.
+- The worker pins both file hashes, template, confirmation, destination digest
+  and title, stages the files together, checks the current revision and
+  publishes one new directory by rename. Select a parent folder outside a
+  prior pair. Never replace a workbook in a published directory.
+- Read `exports` for completed pairs. For a lost reply, check the original
+  key using `command` before doing anything else. If `exports` with target
+  `pending` lists the request, select the same folder again, then submit
+  `export.recover` with a new key, the old key as `original` and the new
+  destination grant. The same confirmation must still be active. Existing
+  bytes must match both saved digests. Missing or altered files in an
+  already published directory stop recovery. A request that failed before
+  the pair was pinned can be corrected and submitted with a fresh key.
+
+Exercise the complete publication path with
+`uv run --frozen pytest -q tests/desktop/test_exports.py`.

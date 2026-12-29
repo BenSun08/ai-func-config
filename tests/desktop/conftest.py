@@ -31,3 +31,9 @@ def released(library_client, prism):
 def bound(released, prism):
     released.bind(prism)
     return released
+
+
+@pytest.fixture
+def confirmed(bound):
+    bound.confirm(bound.run())
+    return bound
