@@ -215,3 +215,51 @@ execution means the report was written. Read the decision for each arm
 and system. The report contains reference keys and must remain protected.
 After any tuning retire all opened families. Register fresh ones for the
 next blind measurement. Never use an exposed order to improve its own result.
+
+## Native reference inventory
+
+Run [the v2 reader](../../evals/selection/reference.py) in the independent
+evaluation checkout. The reader accepts no selections. Keep the original
+reference, its byte digest and the independently confirmed publication with
+the custodian. Never infer version identity from the predictions. The
+[synthetic controls](../../tests/unit/test_reference_alignment.py) run with
+`uv run --frozen pytest -q tests/unit/test_reference_alignment.py`.
+
+Use a single visible worksheet named 原生对照. The first row holds
+`原生对照-v2`, order key, library version, scope, optional independently verified
+release digest and an empty cell. Row 2 has these six literal headers.
+
+| 系统 | 功能 | 配置版本 | 人工标记 | 正文摘要 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| 车身 | 8.2 4路提示 | 8.2.01 首次 | 是 | | |
+| 车身 | 8.2.02 重复 | / | 否 | | |
+
+These example rows have only structural evidence. Strict comparison also
+requires the complete version group, matching scope, order and published
+release digest, identical titles and each effective body digest. Use the
+canonical digest of the ordered pair of effective description and condition
+text, including null. Version titles start with the full local number and
+whitespace. A literal slash moves the version title to the function column
+and identifies the parent by removing exactly the last dotted segment.
+Keep zeros and separators intact. Only vertical merges in A or B within the
+data may supply an ancestor. A merged title cannot serve as both function
+and version. Use literal text. Unexpected numeric and boolean marks are
+kept as unknown. Missing or unknown systems cannot group rows by a bare
+local number. Formulas, cached formula strings, defined names, hidden rows,
+external links and macros are rejected. The 10,000-row ceiling excludes
+the header rows.
+
+Use `Catalog.from_release(details, pin, critical=critical_function_ids)`
+with the published chapter data and a separately retained release pin, or
+`Catalog.parse(inventory)` for an independently registered projection.
+The custodian must verify that projected digests cover real, effective text.
+The projection rejects digests of empty and null pairs, but a digest alone
+cannot prove its source or validate the underlying text.
+Use `read_reference(path, expected_pin=reference_pin)` to check the retained
+SHA-256 byte digest before decoding the sheet. A read without a supplied
+digest is for initial inventory only.
+`reconcile(catalog, reference, order=order_key)` preserves raw
+cells, source rows, merge origins, conflicts on both sides and every reason
+in fixed precedence. Count the first reason once per quarantined group.
+Neither a structural match nor a digest supplied only by the reference
+establishes a blind label. Leave earlier `desktop-r0-v1` records untouched.
