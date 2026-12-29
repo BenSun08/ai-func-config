@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import RLock
 
-from busconfig.desktop import experience, exports, records, review, runs
+from busconfig.desktop import comparison, experience, exports, records, review, runs
 from busconfig.desktop.backup import restore_into, snapshot
 from busconfig.desktop.boundary import Fault, Files
 from busconfig.desktop.commands import (
@@ -216,6 +216,8 @@ class Workstation:
             return self.runner.execute(command, check)
         if self.runner.job:
             raise Fault("RUN_IN_PROGRESS")
+        if command.op in ("compare", "compare.template"):
+            return comparison.execute(store, self.files, command, check)
         if command.op.startswith("export."):
             return exports.execute(store, self.files, command, check)
         if isinstance(command, Preview):
