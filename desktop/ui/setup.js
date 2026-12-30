@@ -421,12 +421,56 @@
       })
     );
   }
+  UI.coverageWarning = (r) => {
+    const all = r.in_scope_count === 0 ? "未覆盖草稿的生效期或适用范围。" : "";
+    const edited = r.inactive_change_count ? "未覆盖 " + r.inactive_change_count + " 条新增或修改的规则。" : "";
+    return all + edited;
+  };
+  UI.publicationNotice = (r, prefix = "") => {
+    if (!r) return notice(prefix + "这次发布没有历史回归记录，请核对原订单。", true);
+    const outcome = r.reason === "NO_HISTORY" ? "暂无同库历史订单。"
+      : r.reason ? "历史订单对照未核实。"
+      : "历史回归 " + UI.short(r.revision) + " · " + r.changed + " 组决定变化。";
+    const warning = UI.coverageWarning(r) +
+      (r.lost ? "不再选用 " + r.lost + " 组。" : "") +
+      (r.lost_eligibility ? "原版本可确认，草稿不可确认。" : "");
+    const unverified = r.reason && r.reason !== "NO_HISTORY";
+    notice(prefix + "已发布经验版本。" + outcome + warning + "请绑定四份订单资料。", !!(warning || unverified));
+  };
+
   screens.experience = async () => {
     const p = s.project;
     if (!p.library) return [heading("经验规则"), panel("需要先发布功能库", forward("library"))];
     const draft = p.experience_draft;
     const [receipt] = await rows("experience", { target: "receipt" });
     const published = !!draft && draft === p.experience;
+    const history = !published && receipt?.passed
+      ? await rows("revisions", { target: "baselines" })
+      : [];
+    const baseline = history.length && select("check-revision",
+      history.map((r) => [
+        r.revision || "",
+        "第 " + r.generation + " 代 · " + (r.revision
+          ? UI.short(r.revision) + " · " + r.selected + " 项"
+          : "完成记录不一致，请核对备份"),
+      ])
+    );
+    async function withBaseline(control, action) {
+      if (control && !control.value) throw "INVALID_RUN";
+      if (control) control.disabled = true;
+      try {
+        await action(control ? control.value : null);
+      } finally {
+        if (control) control.disabled = false;
+      }
+    }
+    const compare = (control) => withBaseline(control, (revision) => UI.compareRelease(draft, revision));
+    if (baseline) {
+      if (s.releaseBaseline && history.some((r) => r.revision === s.releaseBaseline)) {
+        baseline.value = s.releaseBaseline;
+      }
+      baseline.addEventListener("change", () => { s.releaseBaseline = baseline.value; });
+    }
     const data = await page("experience", {}, "experience", 10);
     async function edit(row) {
       const all = await rows("experience");
@@ -475,12 +519,21 @@
             btn(
               "运行测试",
               async () => {
+                const selected = baseline && baseline.value;
                 const result = await mutate("experience.test", { draft });
                 await render();
                 notice(
-                  result.passed ? "测试已通过，可以发布。" : "测试未通过，请核对冲突。",
+                  result.passed ? "规则测试已通过。" : "测试未通过，请核对冲突。",
                   !result.passed
                 );
+                if (result.passed && !published && $("check-revision")) {
+                  const current = $("check-revision");
+                  if (selected && selected !== current.value) {
+                    notice("先前选择的历史 R0 已不可用，请重新选择。", true);
+                    return;
+                  }
+                  await compare(current);
+                }
               },
               "experience-test",
               "",
@@ -490,12 +543,9 @@
               ? forward("order", "绑定资料")
               : btn(
                   "发布经验",
-                  async () => {
-                    await mutate("experience.publish", { draft });
-                    reset();
-                    await render();
-                    notice("已发布经验版本，请绑定四份订单资料。");
-                  },
+                  () => withBaseline(baseline, (revision) =>
+                    mutate("experience.publish", { draft, baseline: revision })
+                  ),
                   "experience-publish",
                   "primary",
                   !receipt?.passed,
@@ -529,6 +579,13 @@
               "plain"
             )
           ),
+        !published && receipt?.passed && (history.length
+          ? actions(
+              field("同一功能库的历史 R0", baseline),
+              btn("历史回归", () => compare(baseline), "release-check"),
+              note("选择一份原运行，核对整份草稿对选型和校验的影响。")
+            )
+          : note("本项目暂无使用同一功能库的首次运行 R0，未做历史订单对照。")),
         !!p.experience &&
           !published &&
           h("p", "caution", "当前运行使用已发布的经验。切换版本后请重新绑定订单。"),

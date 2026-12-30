@@ -223,6 +223,10 @@ const UI = (() => {
     INVALID_RULE_SET: "请检查规则版本的重叠日期、例外关系和循环依赖。",
     NEW_RULE_VERSION_REQUIRED: "已发布的规则不能改变含义。请修改版本号。",
     RUN_IN_PROGRESS: "正在选配。请等待完成或取消运行。",
+    INVALID_RUN: "无法核实原运行的完成记录。请核对项目备份和历史订单。",
+    RUN_INPUTS_CHANGED: "原运行的资料或固定清单不一致。请核对项目备份。",
+    INVALID_BASELINE: "请选择首次运行 R0，不能使用手工修订。",
+    WRONG_LIBRARY: "请选择使用同一功能库的历史订单。",
     INVALID_REQUEST: "请检查必填项、文本长度或输入类型。",
     NEWER_SCHEMA: "请使用支持此项目的新版本。旧程序不能降级项目。",
     RECOVER_WITH_PRIOR_VERSION: "请在旧版本中恢复未完成的操作，关闭旧程序后再升级。",
@@ -368,22 +372,30 @@ const UI = (() => {
     state.view = null;
     state.pages = {};
     state.comparison = null;
+    state.releaseBaseline = null;
     state.title = null;
     state.edit = null;
     state.running = false;
   }
   async function mutate(op, args = {}) {
+    const publishing = op === "experience.publish";
     const installing = ["project.create", "project.restore", "project.upgrade"].includes(op);
     const body = { ...(installing ? {} : expected()), ...args, key: key() };
     save("pending", { op, key: body.key, project: body.project });
+    let committed = false;
     try {
       const reply = await send(op, body);
-      if (installing) reset();
+      committed = true;
+      if (installing || publishing) reset();
+      // Show the receipt before another read can fail. Keep its key until the screen is current.
+      if (publishing) UI.publicationNotice(reply.regression);
       await refresh();
+      if (publishing) await render();
       save("pending", null);
       return reply;
     } catch (e) {
-      if (!["TIMEOUT", "DEADLINE", "DISCONNECTED", "INVALID_RESPONSE", "STORAGE_ERROR"].includes(e)) {
+      if (publishing && (committed || e === "STORAGE_ERROR")) throw "DISCONNECTED";
+      if (!committed && !["TIMEOUT", "DEADLINE", "DISCONNECTED", "INVALID_RESPONSE", "STORAGE_ERROR"].includes(e)) {
         save("pending", null);
       }
       throw e;

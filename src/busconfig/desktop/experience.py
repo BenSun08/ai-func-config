@@ -280,10 +280,45 @@ def execute(store, files, command, check):
             "failures": receipt["failures"][:20],
         }
     if command.op == "experience.publish":
+        from busconfig.desktop.rule_trace import compare_tested
+
         require_reviewed(store, key)
-        tested(store, key, details)
+        rules = tested(store, key, details)
         version_check(store, key)
+        check()
+        comparison = compare_tested(store, key, command.baseline, details, rules)
+        if comparison.get("reason") == "REVIEWED":
+            raise Fault("INVALID_BASELINE")
+        # The journal must still fit a command-status read at the smallest
+        # negotiated frame. The result already pins the published draft.
+        # Keep the historical pins and warnings local to this project.
+        summary = (
+            "revision",
+            "manifest",
+            "previous",
+            "as_of",
+            "impact",
+            "side",
+            "reason",
+            "rule_count",
+            "in_scope_count",
+            "revised_count",
+            "inactive_change_count",
+            "eligible",
+            "draft_eligible",
+            "lost_eligibility",
+            "changed",
+            "lost",
+            "gained",
+            "missing_count",
+        )
+        regression = {k: comparison[k] for k in summary if k in comparison}
+        regression["digest"] = canonical_hash(comparison)
         publish_release(store, key)
         rebind(store, library, key)
-        return {"experience": key, "generation": store.state()["generation"]}
+        return {
+            "experience": key,
+            "generation": store.state()["generation"],
+            "regression": regression,
+        }
     raise Fault("UNAVAILABLE")

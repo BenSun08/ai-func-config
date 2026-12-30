@@ -259,9 +259,36 @@ def scopes(order, owner):
         yield item | {"cells": sorted(cells, key=lambda cell: cell["cell"])}
 
 
+def baselines(store):
+    """Keep a broken completed run visible instead of falling back to an older R0."""
+    rows = store.db.execute(
+        "SELECT u.generation,u.status,u.stage,r.id,e.revision,e.generation FROM runs u "
+        "LEFT JOIN revisions r ON r.run=u.id AND r.parent IS NULL "
+        "LEFT JOIN events e ON e.key='finish:' || u.id AND e.op='run.finish' "
+        "WHERE u.library=? AND (u.status='complete' OR u.stage='complete' OR "
+        "e.seq IS NOT NULL OR EXISTS(SELECT 1 FROM revisions WHERE run=u.id)) "
+        # An unsequenced completion might be the most recent one.
+        "ORDER BY e.seq IS NULL DESC,e.seq DESC,u.generation DESC,u.id",
+        (store.state()["library"],),
+    )
+    for generation, status, stage, root, finished, recorded in rows:
+        if root and root == finished and generation == recorded and status == stage == "complete":
+            yield summary(store, root)
+        else:
+            yield {"generation": generation, "revision": None}
+
+
 def read(store, query):
+    if query.resource == "release_checks":
+        from busconfig.desktop.rule_trace import compare_release
+
+        if query.cursor or not query.target:
+            raise Fault("INVALID_REQUEST")
+        return [compare_release(store, query.target, query.revision)]
     revision = query.revision or store.state()["revision"]
     if query.resource == "revisions":
+        if query.target == "baselines":
+            return list(baselines(store))
         if query.revision:
             return [summary(store, revision)]
         return [

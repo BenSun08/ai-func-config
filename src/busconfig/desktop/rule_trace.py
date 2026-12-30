@@ -6,12 +6,17 @@ Neither the hypothetical catalog nor the resulting draft may be published.
 
 from collections import defaultdict
 
+from busconfig.desktop import experience
 from busconfig.desktop.boundary import Fault
 from busconfig.desktop.library import catalog
 from busconfig.domain.serialization import canonical_hash
 from busconfig.knowledge.rule_contracts import effect_functions
 from busconfig.pipeline import run_pipeline
 from busconfig.validation.constraints import OrderConstraints
+
+
+def _in_scope(rule, context):
+    return rule.in_scope(context.rule_scope, context.rule_as_of)
 
 
 def _decisions(draft):
@@ -23,6 +28,21 @@ def _decisions(draft):
         }
         for a in draft.plan.assessments
     }
+
+
+def _changes(before, after, targets=()):
+    # A search can stop at a different explanation of the same
+    # unselected group. Report this separately from a changed decision.
+    differences = {k for k in before if before[k] != after[k]}
+    changed = sorted(
+        (
+            k
+            for k in differences
+            if any(before[k][field] != after[k][field] for field in ("choice", "demand"))
+        ),
+        key=lambda k: (k not in targets, k),
+    )
+    return changed, len(differences) - len(changed)
 
 
 def _incomplete(draft):
@@ -186,7 +206,6 @@ class RuleTrace:
             evidence = list(outcome.evidence_ids) if outcome else []
             sources = list(self._sources(key, evidence))
             row = self.rows_by_id[key]
-            active = rule.in_scope(context.rule_scope, context.rule_as_of)
             yield {
                 "rule": key,
                 "basis": rule.basis,
@@ -201,7 +220,7 @@ class RuleTrace:
                 "author": rule.owner,
                 "layer": rule.priority_category,
                 "retrieved": self.retrieved[key],
-                "in_scope": active,
+                "in_scope": _in_scope(rule, context),
                 "as_of": context.rule_as_of.isoformat(),
                 "parent": row["前提版本"],
                 "condition": outcome.outcome if outcome else None,
@@ -302,17 +321,7 @@ class RuleTrace:
         if actual.keys() != alternative.keys() or set(actual) != set(control.function_ids):
             return result | {"reason": "INCOMPLETE"}
         targets = effect_functions(self.rules[key].action)
-        # A search can stop at a different explanation of the same
-        # unselected group. Report this separately from a changed decision.
-        differences = {k for k in actual if actual[k] != alternative[k]}
-        changed = sorted(
-            (
-                k
-                for k in differences
-                if any(actual[k][field] != alternative[k][field] for field in ("choice", "demand"))
-            ),
-            key=lambda k: (k not in targets, k),
-        )
+        changed, diagnostics = _changes(actual, alternative, targets)
         rejected = self._rejected(key)
         witnessed = any(item.rule_revision_id == key for item in self.final.effects) or any(
             issue.code == "UNKNOWN_REQUIRED_FIELD" and issue.resolution_target == key
@@ -325,7 +334,7 @@ class RuleTrace:
             "eligible": draft.validation.approval_eligible,
             "without_eligible": other.validation.approval_eligible,
             "rejected": rejected,
-            "diagnostics_only": len(differences) - len(changed),
+            "diagnostics_only": diagnostics,
             "changed": len(changed),
             "changes": [
                 {
@@ -337,3 +346,106 @@ class RuleTrace:
                 for k in changed[:20]
             ],
         }
+
+
+def compare_release(store, key, revision=None):
+    """Apply a tested draft to one historical R0 without rebinding or writing a revision."""
+    from busconfig.desktop.library import validate_library
+
+    state = store.state()
+    if key != state["experience_draft"]:
+        raise Fault("STALE_DRAFT")
+    library = state["library"]
+    details = validate_library(store, library)
+    rules = experience.tested(store, key, details)
+    return compare_tested(store, key, revision, details, rules)
+
+
+def compare_tested(store, key, revision, details, rules):
+    """Use only a verified release and project-local R0, never a reference answer."""
+    from busconfig.desktop import records
+
+    library = store.state()["library"]
+    result = {"draft": key, "library": library, "impact": "UNVERIFIED"}
+    if revision:
+        header = records.summary(store, revision)
+    else:
+        header = next(records.baselines(store), None)
+        if header is None:
+            return result | {"reason": "NO_HISTORY"}
+        revision = header["revision"]
+        if not revision:
+            raise Fault("INVALID_RUN")
+    if header["library"] != library:
+        raise Fault("WRONG_LIBRARY")
+    original = records.load_draft(store, revision)
+    context = original.order.context
+    result.update(
+        revision=revision,
+        as_of=context.rule_as_of.isoformat(),
+        rule_count=len(rules.rules),
+        in_scope_count=sum(_in_scope(r, context) for r in rules.rules),
+    )
+    # Inconclusive history must still belong to a verified, completed run.
+    trace = RuleTrace(store, header, original)
+    # A retained, active rule cannot demonstrate coverage of a new or
+    # edited row. Compare authored rows, ignoring their workbook positions.
+    revised = {
+        name
+        for row in store.load(key)["rows"]
+        if trace.rows_by_id.get(name := row["编号"] + "." + row["版本"]) != row
+    }
+    inactive = sorted(
+        r.rule_revision_id
+        for r in rules.rules
+        if r.rule_revision_id in revised and not _in_scope(r, context)
+    )
+    result.update(
+        previous=trace.knowledge.experience,
+        manifest=header["manifest"],
+        revised_count=len(revised),
+        inactive_change_count=len(inactive),
+    )
+    if inactive:
+        result["inactive_changes"] = inactive[:20]
+    if reason := _incomplete(original):
+        return result | {"side": "ORIGINAL", "reason": reason}
+    if "layouts" in trace.manifest and not original.order.context.schedule:
+        return result | {"side": "ORIGINAL", "reason": "LEGACY"}
+    candidate = catalog(library, details, experience=key, rules=rules)
+    simulated = trace.rerun(candidate)
+    if reason := _incomplete(simulated):
+        return result | {"side": "DRAFT", "reason": reason}
+    before, after = _decisions(original), _decisions(simulated)
+    if before.keys() != after.keys() or set(before) != set(candidate.function_ids):
+        return result | {"reason": "INCOMPLETE"}
+    changed, diagnostics = _changes(before, after)
+    lost = {k for k in changed if before[k]["choice"] and not after[k]["choice"]}
+    gained = {k for k in changed if after[k]["choice"] and not before[k]["choice"]}
+    changed.sort(key=lambda k: (k not in lost, k not in gained, k))
+    revisions = {r.rule_revision_id for r in rules.rules}
+    blockers = sorted(
+        {
+            i.resolution_target
+            for i in simulated.validation.issues
+            if i.code == "UNKNOWN_REQUIRED_FIELD" and i.resolution_target in revisions
+        }
+    )
+    return result | {
+        "impact": "CHANGED" if changed else "UNCHANGED",
+        "eligible": original.validation.approval_eligible,
+        "draft_eligible": simulated.validation.approval_eligible,
+        "lost_eligibility": original.validation.approval_eligible
+        and not simulated.validation.approval_eligible,
+        "selected": len(original.plan.selections),
+        "draft_selected": len(simulated.plan.selections),
+        "lost": len(lost),
+        "gained": len(gained),
+        "missing": blockers[:20],
+        "missing_count": len(blockers),
+        "diagnostics_only": diagnostics,
+        "changed": len(changed),
+        "changes": [
+            {"function": k, "original": before[k], "draft": after[k]} for k in changed[:20]
+        ],
+    }

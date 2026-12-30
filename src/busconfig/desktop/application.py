@@ -161,6 +161,7 @@ class Workstation:
             "targets",
             "scopes",
             "rule_checks",
+            "release_checks",
         }:
             return records.read(store, query)
         if query.resource == "evidence" and query.revision:

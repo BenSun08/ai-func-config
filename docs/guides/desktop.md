@@ -641,6 +641,75 @@ the counterexample, the effective period and a second device. Additional
 checks cover split evidence and present or unresolved exceptions when
 applicable. See the [paired examples](../../tests/desktop/test_scoped_experience.py).
 
+## Compare a draft with a prior order
+
+In **经验规则**, choose **运行测试** on an unpublished draft. When the
+tests pass, the workstation opens a comparison with the latest first
+run (R0) under the same library in this project. Select another R0 and
+choose **历史回归** to inspect it. Rerunning the tests keeps that selection.
+Check the business date and count of rules in scope. A retained rule
+can apply while a new or edited one falls outside the scope or date.
+For each such warning, inspect the listed rules and select another
+R0 covering the missing period or scope. Only rows in the draft count.
+For a shortened period, an adjusted scope or a removed rule, check
+orders on both sides of the change. An April order cannot test a
+May retirement. A project with no matching R0 says so. The comparison
+is read-only. The R0 selector stays locked while a comparison or
+publication is pending. To repeat the check after reopening the
+project, choose the same R0.
+
+Look for a loss of validation eligibility, a previously selected group
+left empty, a different revision or a new demand. Check the named rules
+that lacked required fields. A draft can pass its examples yet drop all
+nine Quartz choices when the condition for a ban is unresolved. A rule
+that repeats an explicit order demand can leave all nine choices intact
+and still prevent confirmation. Check both warnings before
+publishing. The publication notice also flags lost choices, lost
+eligibility and gaps in scope. If the reply is lost or the screen fails
+to refresh after publication, reconnect before doing anything else.
+The workstation checks the original command and restores the warning
+from its receipt. A successful reply displays the warning even if the
+subsequent refresh fails.
+The preview replays the order with the entire draft. It cannot isolate
+one rule's effect or establish which choice is correct.
+
+For IPC, read `revisions` with target `baselines` to list initial runs
+from the active library in descending order of completion events.
+A null revision marks an inconsistent completion record. A run
+missing its completion event comes first because its position is unknown.
+An interrupted or cancelled attempt without a revision does not count
+as history. An inconsistent latest run prevents automatic comparison.
+Inspect the backup or explicitly choose another intact R0.
+
+Read `release_checks` in a single-query request at cursor zero.
+Use the full 1,048,576-byte frame for the comparison. It returns
+one atomic row. If a smaller frame yields `RESPONSE_LIMIT`,
+reconnect with the full limit and repeat the read.
+Supply the current tested draft digest as `target` and optionally the R0 as
+`revision`. The worker replays the stored generation and verifies the
+publication, sources and manifest. It keeps the policy and budget fixed.
+A completed check reports `lost_eligibility` separately from changes to
+demand and choice. It returns up to 20 changed groups, prioritizing
+lost choices, and up to 20 rules missing evidence, both with totals.
+`revised_count` counts new or edited rows against the R0 workbook.
+`inactive_change_count` counts those outside the order's scope or date.
+`inactive_changes` lists up to 20 of their IDs when present. A superseded
+or untested draft and a different library are rejected. An older
+unscoped schedule, a manual edit, ambiguity, truncation or an
+exhausted budget leaves impact unverified. The preview does not read reference
+answers, change bindings or call a model.
+
+At publication, `experience.publish` repeats the comparison. Its optional
+`baseline` pins the selected R0. Omit it to use the latest matching R0.
+The local command receipt stores a compact `regression` result and the
+digest of the full comparison. Read `command` with the command key
+as `target` to recover this receipt even with a 1,024-byte frame.
+The reusable rule set contains no historical choices or order IDs.
+A mismatched manifest, an inconsistent completion record or a manual
+baseline stops publication. No history or an inconclusive comparison
+is recorded as unverified. The author must judge intentional
+changes before publishing. See the [regression cases](../../tests/desktop/test_release_checks.py).
+
 ## Check a rule's effect
 
 Choose **核对经验规则** on the latest result or open a historical R0.
