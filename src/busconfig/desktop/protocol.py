@@ -138,7 +138,10 @@ class Session:
         if isinstance(command, Read):
             if len(command.queries) > self.batch or (
                 len(command.queries) > 1
-                and any(q.resource == "rule_checks" and q.target for q in command.queries)
+                and any(
+                    q.resource == "release_checks" or (q.resource == "rule_checks" and q.target)
+                    for q in command.queries
+                )
             ):
                 raise Fault("BATCH_LIMIT")
             return {"pages": [self.page(q) for q in command.queries]}

@@ -857,3 +857,238 @@ def test_device_rule_receipt_evidence_and_matched_impact(window, tmp_path, multi
     compare("LOOK.1")
     expect(modal).to_contain_text("决定未变")
     assert before == w.pipe.rows("events")
+
+
+@pytest.mark.parametrize(
+    "ban,recover",
+    [(True, None), (False, None), (True, "lost"), (True, "state"), (True, "experience")],
+    ids=["choices", "eligibility", "recover-warning", "failed-refresh", "failed-render"],
+)
+def test_review_historical_losses_before_publishing_a_tested_draft(
+    window, tmp_path, ban, recover, monkeypatch
+):
+    from synthetic.renderers.quartz import render as render_quartz
+    from tests.desktop.test_native_workstation import expected
+    from tests.desktop.test_scoped_experience import BASE, HARD, HINT, S4
+
+    w, p, c = window, window.page, window.pipe
+    q = render_quartz(tmp_path / "历史订单", reviewed=True)
+    w.files = q
+    w.choices["library"] = q / "library.docx"
+    w.fill("project-name", "历史回归")
+    w.fill("actor", "复核员")
+    for step in (
+        "create",
+        "library-import",
+        "library-publish",
+        "next",
+        "experience-import",
+        "experience-test",
+    ):
+        w.press(step)
+    expect(p.locator("#content")).to_contain_text("未做历史订单对照")
+    expect(p.locator("#dialog")).to_be_hidden()
+    for step in (
+        "experience-publish",
+        "next",
+        "pick-vehicle",
+        "pick-pins",
+        "pick-switches",
+        "pick-logic",
+        "calibrate",
+        "calibration-confirm",
+        "next",
+        "start",
+    ):
+        w.press(step)
+    p.locator("#compare-" + S4).wait_for()
+    w.wait()
+    assert len(c.selections()) == 9
+    previous = c.state["experience"]
+    revision = c.state["revision"]
+    rule = HARD | {"作用": "禁止", "目标版本": expected("111111111")[S4]} if ban else HARD
+    c.edit_experience([BASE, rule, HINT])
+    w.step(3)
+    expect(p.locator("#experience-publish")).to_be_disabled()
+    w.press("experience-test")
+    modal = p.locator("#dialog")
+    loss = ("草稿 0 项", "不再选用 9 组", S4) if ban else ("草稿 9 项", "不再选用 0 组")
+    for text in ("历史回归", "原版本 9 项", "原版本可确认，草稿不可确认", "NEED.1", *loss):
+        expect(modal).to_contain_text(text)
+    w.screen("history-regression" if ban else "history-eligibility")
+    p.keyboard.press("Escape")
+    expect(p.locator("#check-revision")).to_have_value(revision)
+    before = c.state, c.rows("events"), c.rows("revisions")
+    w.press("release-check")
+    expect(modal).to_contain_text("发布前请核对")
+    assert before == (c.state, c.rows("events"), c.rows("revisions"))
+    assert c.state["experience"] == previous and c.state["revision"] == revision
+    p.keyboard.press("Escape")
+    if recover == "lost":
+        w.reload(("experience.publish", "after_commit"))
+    elif recover:
+        # Deliver the successful publish reply, then fail one state or screen read.
+        send = c.send
+        acknowledged = False
+
+        def fail_once(op, **params):
+            nonlocal acknowledged
+            if acknowledged and op == "read" and params["queries"][0]["resource"] == recover:
+                acknowledged = False
+                raise Fault("STORAGE_ERROR")
+            result = send(op, **params)
+            if op == "experience.publish":
+                acknowledged = True
+            return result
+
+        monkeypatch.setattr(c, "send", fail_once)
+    w.press("experience-publish")
+    notice = p.locator("#notice")
+    if recover:
+        if recover != "lost":
+            expect(notice).to_contain_text("不再选用 9 组")
+        expect(p.locator("#status")).to_have_text("工作进程未连接")
+        w.press("retry")
+        expect(notice).to_contain_text("上次操作已保存")
+        events = [r for r in c.rows("events") if r["op"] == "experience.publish"]
+        assert len(events) == 2
+        [saved] = c.rows("command", target=events[0]["key"])
+        assert saved["result"]["regression"]["revision"] == revision
+        w.screen("recovered-release")
+    expect(notice).to_contain_text("已发布经验版本")
+    expect(notice).to_contain_text("原版本可确认，草稿不可确认")
+    expect(notice).to_contain_text("不再选用 9 组" if ban else "0 组决定变化")
+    expect(notice).to_have_class("warn")
+    assert c.state["experience"] != previous
+    if recover:
+        published = c.state, c.rows("events")
+        w.reload()
+        assert published == (c.state, c.rows("events"))
+        expect(notice).not_to_contain_text("上次操作已保存")
+
+
+def test_broken_latest_run_is_not_silently_replaced_with_an_earlier_order(window):
+    from contextlib import closing
+
+    from busconfig.desktop.schema import transaction
+    from busconfig.desktop.store import project_connection
+
+    w, p, c = window, window.page, window.pipe
+    w.ready()
+    w.run()
+    earlier = c.state["revision"]
+    latest = c.run()["revision"]
+    [source] = c.rows("experience")
+    draft = c.edit_experience([source | {"版本": "2"}])["draft"]
+    assert c.mutate("experience.test", draft=draft)["passed"]
+    project = c.state["project"]
+    c.close()
+    with closing(project_connection(c.home / project / "project.sqlite")) as db, transaction(db):
+        db.execute("UPDATE revisions SET parent=id WHERE id=?", (latest,))
+    c.send("project.open", project=project)
+    w.step(3)
+    selector = p.locator("#check-revision")
+    expect(selector).to_have_value("")
+    expect(selector.locator("option:checked")).to_contain_text("完成记录不一致")
+    before = c.state, c.rows("events")
+    for action in ("release-check", "experience-publish"):
+        w.press(action)
+        expect(p.locator("#notice")).to_contain_text("INVALID_RUN")
+        expect(p.locator("#dialog")).to_be_hidden()
+        assert before == (c.state, c.rows("events"))
+    selector.select_option(earlier)
+    w.press("release-check")
+    expect(p.locator("#dialog")).to_contain_text(earlier[:10])
+    assert before == (c.state, c.rows("events"))
+
+
+def test_inactive_changes_remain_visible_when_an_earlier_rule_is_active(window):
+    from tests.desktop.test_release_checks import _trim_ban
+
+    w, p, c = window, window.page, window.pipe
+    w.ready()
+    w.run()
+    [source] = c.rows("experience")
+    c.edit_experience([source, _trim_ban(source, "2026-05-01")])
+    w.step(3)
+    w.press("experience-test")
+    modal = p.locator("#dialog")
+    expect(modal).to_contain_text("只核对本单的业务日和范围")
+    expect(modal).to_contain_text("范围和日期适用 1 / 2 条")
+    expect(modal).to_contain_text("未覆盖 1 条新增或修改的规则")
+    expect(modal).to_contain_text("TRIM.2")
+    p.keyboard.press("Escape")
+    w.press("experience-publish")
+    expect(p.locator("#notice")).to_contain_text("未覆盖 1 条新增或修改的规则")
+    expect(p.locator("#notice")).to_have_class("warn")
+
+
+def test_retesting_preserves_the_chosen_r0_and_discloses_zero_scope_coverage(window):
+    w, p, c = window, window.page, window.pipe
+    w.ready()
+    w.run()
+    earlier = c.state["revision"]
+    c.bind(w.files, "alternative")
+    latest = c.run()["revision"]
+    [source] = c.rows("experience")
+    ban = source | {"版本": "2", "作用": "禁止", "前提版本": None}
+    c.edit_experience([ban])
+    w.step(3)
+    w.press("experience-test")
+    modal = p.locator("#dialog")
+    expect(modal).to_contain_text(latest[:10])
+    expect(modal).to_contain_text("不再选用 0 组")
+    p.keyboard.press("Escape")
+    selector = p.locator("#check-revision")
+    selector.select_option(earlier)
+
+    def check_locked(step):
+        p.evaluate(
+            """() => {
+              const bridge = window.__TAURI__.core;
+              const original = bridge.invoke;
+              bridge.invoke = async (op, args) => {
+                const reply = await original(op, args);
+                if (args.body?.queries?.[0].resource === "release_checks" ||
+                    args.body?.op === "experience.publish") {
+                  bridge.invoke = original;
+                  document.body.dataset.waiting = "reply";
+                  await new Promise(done => { window.resumeCheck = done; });
+                  delete document.body.dataset.waiting;
+                }
+                return reply;
+              };
+            }"""
+        )
+        w.focus("#" + step)
+        p.keyboard.press("Enter")
+        p.locator("body[data-waiting=reply]").wait_for()
+        expect(selector).to_be_disabled()
+        p.evaluate("window.resumeCheck()")
+        w.wait()
+
+    for step in ("release-check", "experience-test"):
+        check_locked(step)
+        expect(selector).to_be_enabled()
+        expect(modal).to_contain_text(earlier[:10])
+        expect(modal).to_contain_text("不再选用 9 组")
+        expect(modal).to_contain_text("范围和日期适用 1 / 1 条")
+        p.keyboard.press("Escape")
+        expect(selector).to_have_value(earlier)
+    c.edit_experience([ban | {"版本": "3", "生效日期": "2026-05-01"}])
+    w.step(3)
+    w.press("experience-test")
+    expect(modal).to_contain_text(earlier[:10])
+    expect(modal).to_contain_text("业务日期 2026-04-01")
+    expect(modal).to_contain_text("未覆盖草稿的生效期或适用范围")
+    expect(modal).to_contain_text("范围和日期适用 0 / 1 条")
+    expect(modal).to_contain_text("不再选用 0 组")
+    assert c.state["revision"] == latest
+    p.keyboard.press("Escape")
+    check_locked("experience-publish")
+    event = next(row for row in c.rows("events") if row["op"] == "experience.publish")
+    [command] = c.rows("command", target=event["key"])
+    assert command["result"]["regression"]["revision"] == earlier
+    assert command["result"]["regression"]["in_scope_count"] == 0
+    expect(p.locator("#notice")).to_contain_text("未覆盖草稿的生效期或适用范围")
+    expect(p.locator("#notice")).to_have_class("warn")

@@ -242,24 +242,63 @@
     if (rule.parent && !rule.condition) return "当前选择未满足前提";
     return "未应用";
   }
+  const decisionLabel = (r) => [caption(r.demand), caption(r.resolution), r.choice || "未选"].join(" · ");
+  const comparisonReasons = {
+    LIMIT: "搜索或验证达到上限。",
+    UNWITNESSED: "两次运行有差异，未找到该规则影响选择的证据。",
+    REFERENCED: "其他规则引用了这条规则，无法单独移除。",
+    INCOMPLETE: "两边的候选或证据不完整。",
+    AMBIGUOUS: "存在无法区分的最优方案。",
+    REVIEWED: "只对首次运行 R0 核对影响。",
+    LEGACY: "旧版原件缺少设备范围，需按当前版本重新绑定并运行。",
+    NO_HISTORY: "本项目暂无使用同一功能库的首次运行 R0。",
+  };
+  UI.compareRelease = async (draft, revision) => {
+    const [r] = await rows("release_checks", { target: draft, revision });
+    if (r.reason === "NO_HISTORY") return;
+    const warning = r.lost || r.lost_eligibility;
+    modal(
+      "历史回归 · " + UI.short(r.revision),
+      actions(r.previous && note("原经验"), r.previous && hash(r.previous), note("测试草稿"), hash(r.draft)),
+      note("业务日期 " + r.as_of + " · 范围和日期适用 " + r.in_scope_count + " / " + r.rule_count + " 条"),
+      UI.coverageWarning(r) && h("p", "caution",
+        "本次 R0 " + UI.coverageWarning(r) + "请选择其他历史订单复核。",
+        r.inactive_changes?.length > 0 && note("未覆盖的增改规则（最多 20 条） · " + r.inactive_changes.join("、"))
+      ),
+      note("使用原运行的四表、功能库与预算，替换整份经验。只比较结果，不判定对错，也不保存新选型。"),
+      note("只核对本单的业务日和范围。缩短有效期、调整范围或移除规则时，请另选受影响的历史订单复核。"),
+      r.reason && h("p", "caution",
+        "未能核实变化。" + (r.side === "DRAFT" ? "草稿" : "原运行") + " · " + comparisonReasons[r.reason]
+      ),
+      r.changes && line(
+        pill("原版本 " + r.selected + " 项 · " + (r.eligible ? "校验通过" : "待复核")),
+        pill("草稿 " + r.draft_selected + " 项 · " + (r.draft_eligible ? "校验通过" : "待复核")),
+        note(r.changed + " 组决定变化")
+      ),
+      r.changes && h("p", warning ? "caution" : "muted",
+        "不再选用 " + r.lost + " 组，新增 " + r.gained + " 组。" +
+        (r.lost_eligibility ? "原版本可确认，草稿不可确认。" : "") +
+        (warning ? "发布前请核对规则范围、缺证策略和其他受影响的功能。" : "")
+      ),
+      r.missing_count > 0 && note("缺少必要证据的规则 " + r.missing.join("、") +
+        (r.missing_count > 20 ? "（共 " + r.missing_count + " 条）" : "")),
+      r.diagnostics_only > 0 && note(r.diagnostics_only + " 组仅诊断原因不同。"),
+      r.changed > 0 && table(
+        ["功能", "原决定", "草稿对照"],
+        r.changes.map((d) => [d.function, decisionLabel(d.original), decisionLabel(d.draft)])
+      ),
+      r.changed > 20 && note("列出前 20 组，不再选用的功能优先。")
+    );
+  };
   async function compareRule(revision, rule) {
     const [result] = await rows("rule_checks", { revision, target: rule.rule });
-    const reasons = {
-      LIMIT: "搜索或验证达到上限。",
-      UNWITNESSED: "两次运行有差异，未找到该规则影响选择的证据。",
-      REFERENCED: "其他规则引用了这条规则，无法单独移除。",
-      INCOMPLETE: "两边的候选或证据不完整。",
-      AMBIGUOUS: "存在无法区分的最优方案。",
-      REVIEWED: "只对首次运行 R0 核对影响。",
-    };
-    const value = (r) => [caption(r.demand), caption(r.resolution), r.choice || "未选"].join(" · ");
     const status = { CHANGED: "已改变决定", UNCHANGED: "决定未变", UNVERIFIED: "影响未证实" };
     modal(
       rule.rule + " · " + status[result.impact] + " · " + UI.short(result.revision),
       result.changes && note("同一份原件、功能库与搜索预算，仅在本次离线对照中移除这条规则。原决定和发布记录保留。"),
       result.reason && note(
         (result.side === "ORIGINAL" ? "原决定 · " : result.side === "WITHOUT" ? "移除后 · " : "") +
-        reasons[result.reason]
+        comparisonReasons[result.reason]
       ),
       result.consumers && note("引用规则 " + result.consumers.join("、")),
       result.changes &&
@@ -277,8 +316,8 @@
           ["功能", "原决定", "移除后"],
           result.changes.map((d) => [
             h("div", "wrap", d.function, note(d.target ? "规则目标" : "其他变化")),
-            value(d.with),
-            value(d.without),
+            decisionLabel(d.with),
+            decisionLabel(d.without),
           ])
         ),
       result.changed > 20 && note("列出前 20 组，规则目标优先。"),

@@ -69,6 +69,7 @@ class Query(DomainModel):
         "targets",
         "scopes",
         "rule_checks",
+        "release_checks",
         "evidence",
         "revisions",
         "exports",
@@ -137,8 +138,14 @@ class Import(Mutation):
 
 
 class Publish(Mutation):
-    op: Literal["library.publish", "experience.publish", "experience.test"]
+    op: Literal["library.publish", "experience.test"]
     draft: Digest
+
+
+class PublishExperience(Mutation):
+    op: Literal["experience.publish"]
+    draft: Digest
+    baseline: Id | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class OrderFiles(DomainModel):
@@ -298,6 +305,7 @@ Operation = Annotated[
     | Backup
     | Import
     | Publish
+    | PublishExperience
     | Intake
     | OrderPreview
     | EditExperience

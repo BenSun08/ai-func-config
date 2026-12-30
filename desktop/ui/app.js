@@ -101,6 +101,7 @@
         "online"
       );
       let message = "";
+      let checked, publication;
       const installing = ["project.create", "project.restore", "project.upgrade"].includes(pending?.op);
       const [recovered] = installing ? await rows("projects", { target: pending.key }) : [];
       const projects = await rows("projects");
@@ -133,7 +134,9 @@
                 : record.stage === "prepared"
                   ? "上次操作尚未完成。请先检查当前状态及待恢复的导出。"
                   : "未找到上次操作记录。请核对项目状态。";
-            save("pending", null);
+            checked = true;
+            if (record.stage === "committed" && record.op === "experience.publish")
+              publication = record;
           } else if (prior) message = "已重新连接。临时文件选择和复核预览已清除。";
         } catch (e) {
           s.project = null;
@@ -146,7 +149,9 @@
         message = "上次新建、还原或升级未完成。请先核对本机项目。";
       }
       await render(true);
-      if (message) notice(message, !s.project);
+      if (publication) UI.publicationNotice(publication.result?.regression, message);
+      else if (message) notice(message, !s.project);
+      if (checked) save("pending", null);
     } catch {
       fail();
     } finally {
