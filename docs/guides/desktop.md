@@ -496,7 +496,8 @@ inputs and reader.
    field, such as `F-CALL.call = text`. A changed subject, an unknown
    value or the positive value repeated cannot distinguish the rule.
    Order IDs, free-form code and direct answer actions are outside
-   this grammar. All four effects are hard constraints. 证据缺失 is 阻断.
+   this grammar. These four scalar effects use 证据缺失 set to 阻断.
+   For conditions on individual devices see [same-device rules](#same-device-rules).
    Supply 依据, 作者 and an inclusive ISO 生效日期. 截止日期 is optional.
    An exception lists the opposing revisions it suppresses as comma-separated
    `编号.版本` IDs. A rule cannot act while an applicable exception is
@@ -542,6 +543,104 @@ inputs and reader.
 | 依赖 | Required function | Allowed revision | Triggering revision of another function |
 | 互斥 | Owner | First excluded revision | Incompatible revision of another function |
 
+### Same-device rules
+
+Use the reviewed workbook with calibrated original schedules. Select an
+owner from the published library. In 触发证据 put the owner, a colon, then
+one to 16 equalities separated by `&`. Each equality uses a [registered
+field and value](../../src/busconfig/knowledge/schedule_rules.py). Use
+`TRUE` or `FALSE` for a boolean, whole pieces such as `1件` for a count
+and milliseconds such as `0ms` for the time window. Labels and numeric
+message IDs cannot stand in for a verified device or direction.
+
+For example, use the following test clause for the synthetic Quartz
+function. Keep it on one line in the cell.
+
+```text
+F-Q-S1-08_2:vehicle.option_selected=TRUE & vehicle.count=1件 & pins.direction=输入 & switches.message_role=事件 & switches.enabled=TRUE & logic.window_ms=0ms
+```
+
+1. For `ENTRY.1`, set 作用 to 推导 and 目标功能 to `F-Q-S1-08_2`. Leave
+   both revision columns blank. Set 例外 to `pins.multiplex=维护`,
+   反例 to `pins.direction=输出` and 证据缺失 to 待核. A positive result
+   establishes this predicate for one device. It cannot select a function.
+2. To require an operating interface, use a separate 要求 row with
+   `F-Q-S1-08_2:derived.ENTRY.1=TRUE` and target `F-Q-S4-08_2`. Use
+   阻断 and repeat the original distinguishing counterexample. Enter
+   无 if there is no additional field exception. The parent's exception
+   still applies. A hard rule can remove choices across a blocked order.
+3. For a non-binding question, set 作用 to 提示, target the group to inspect
+   and put the question in 依据. Leave both revision columns blank and use
+   待核. The suggestion appears in candidate comparison only on a match.
+   It cannot satisfy a requirement, block approval, prove a catalog gap
+   or justify selecting a particular revision.
+
+[Verification](../../src/busconfig/validation/schedule_rules.py) requires
+one device across the referenced sheets and one row per role. A fitment
+condition must combine an explicit selection with a positive count.
+If the device has pins or switches, each of those sheets must supply at
+least one available branch on the device, even when the rule names only
+the other sheet. A disabled switch, a reserved pin or an unconnected
+endpoint cannot be that branch. The evidence links identify the active
+branch. On a logic row, enter 无 for no exception or 不适用 when the field
+does not apply. A blank or slash leaves the exception unresolved.
+For a scoped rule, 无连接 on the peer and 仅预留 on the switch entry
+both indicate an unavailable branch. Standalone NC or ＮＣ。 needs
+review even with punctuation. A named endpoint such as NC/001
+keeps its identity. A missing input type on a disabled switch cannot make
+it a possible match. These checks affect the new rule evaluation only.
+The rule view marks a reviewed input as 人工补证 and keeps the original
+cell link. Its review request stays in the decision evidence.
+Missing evidence or an unresolved exception cannot create a derived fact.
+
+A missing hard prerequisite always blocks confirmation. A ban, dependency
+or unresolved conflict can leave the entire draft empty. The workstation
+can retain choices for **one pending requirement** under strict conditions.
+Candidate lists must be complete and the search must finish within budget.
+Disputed requirements, other hard rules in force on the order date,
+shared resources, ports or joint behaviors rule out retention. Each
+group needs one version verified by independent field comparisons
+and a refutation of every alternative. The
+comparisons cannot depend on a schedule field used to activate the rule.
+
+If a device has a vehicle entry or a rule tests fitment, all participating
+devices need verified fitment. A function may be described entirely on
+one other sheet, such as the pin list. In that case the order must
+explicitly require the function, all of its devices must appear only on
+that sheet, and the condition must use only that sheet. The worker can
+then keep independent choices without inferring installation. No row
+may be disputed. A missing polarity cannot make the rule fire.
+
+- If only the target lacks an explicit demand, all sheets used by the
+  condition must cover every device of the trigger's owner. The target
+  stays pending and empty.
+- If the order already requires every group, the rule can only repeat
+  an existing demand. All verified choices can remain. Compare eligibility
+  even when removing the rule leaves the choices unchanged.
+
+The [proof](../../src/busconfig/validation/pending_demand.py) covers
+requiring or not requiring the target with the **same order evidence**.
+Independent validation reconstructs the proof and the blocker. A correction
+or change to a source needs a new evaluation. No pending rule can count
+as applied, and the draft has no certified whole-order optimum.
+
+Use a field on a tested sheet for a local exception. A derivation must
+have the same owner and cover the consumer's effective dates. Circular
+references and conflicting inherited fields fail at compilation. The
+counterexample must change one of the underlying tested fields.
+The publication check expands inherited conditions and rejects a fixed
+parent or target revision that contradicts the trigger on the same
+function. For example, an event cannot come from a switch that the
+parent revision explicitly requires to be disabled. A demand must
+leave a compatible version after applicable bans. A test receipt checks
+these predicates and obligations. The current order still needs its
+own candidate and whole-order checks.
+
+The workstation shows the tested inputs and results for missing evidence,
+the counterexample, the effective period and a second device. Additional
+checks cover split evidence and present or unresolved exceptions when
+applicable. See the [paired examples](../../tests/desktop/test_scoped_experience.py).
+
 ## Check a rule's effect
 
 Choose **核对经验规则** on the latest result or open a historical R0.
@@ -549,9 +648,10 @@ Each row shows the author, release test receipt, rule location, effective
 date, candidate groups that retrieved the rule and source cells behind its
 evaluation. **已检索** means a candidate packet included that revision.
 The final branch can still miss its prerequisite, fail the predicate, lack
-evidence or be subject to a reviewed exception. **已触发** means the final
-branch actually used the hard rule. A redundant requirement can trigger
-without changing any choice.
+evidence or be subject to a reviewed exception. **已触发** describes the use
+of a binding effect on the final branch. Derivations show the matched
+device and supporting assertions. Hints show review questions. A redundant
+requirement can trigger without changing any choice.
 
 Choose **核对影响** for a single rule. The worker verifies the original
 generation by replaying all four pinned sources and the library. It
@@ -576,8 +676,8 @@ rule revision as `target` in a single-query request to compare, starting
 at cursor zero. The comparison shows up to 20 changed groups with targets
 first. It inspects up to 32 recorded rejected branches for evidence of
 activation. Their reasons come from the saved search. A missing witness,
-a dependent exception, a manual edit, incomplete preparation, an ambiguous
-optimum or a limit on either side leaves impact unverified. Use the original
+a dependent exception or derivation, a manual edit, incomplete preparation,
+an ambiguous optimum or a limit on either side leaves impact unverified. Use the original
 R0 and keep unresolved cases out of improvement claims.
 
 

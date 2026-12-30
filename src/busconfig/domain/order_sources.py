@@ -453,6 +453,17 @@ def issue(code, scope, target, evidence, message):
     )
 
 
+def applicability_issue(scope, owner, instances):
+    """The pending applicability question belongs to every instance of its owner."""
+    return issue(
+        "UNKNOWN_REQUIRED_FIELD",
+        scope,
+        owner,
+        tuple(i.instance_id for i in instances),
+        f"Confirm applicability of {owner} for this order.",
+    )
+
+
 def clause_text(block, native):
     # Data columns and unsupported blocks keep their full native span.
     if (

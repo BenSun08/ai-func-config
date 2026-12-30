@@ -26,12 +26,17 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.immutable import FrozenMap
 from busconfig.domain.invariants import source_block_id
+from busconfig.knowledge.schedule_rules import (
+    Derivation,
+    ScheduleTrigger,
+    validate_program,
+)
 
 REVIEWED_PROFILE = "experience-v2"
 
 type Scalar = bool | int | float | str
 type PathType = Literal["BOOLEAN", "INTEGER", "NUMBER", "STRING"]
-type Priority = Literal["HARD", "PREFERENCE", "HINT", "INFORMATIONAL"]
+type Priority = Literal["HARD", "PREFERENCE", "HINT", "INFORMATIONAL", "DERIVATION"]
 
 
 class Group(DomainModel):
@@ -92,7 +97,8 @@ class CompiledRule(VersionedModel):
     effective_through: date | None
     condition: Predicate | None
     counterexample: Comparison | None = Field(default=None, exclude_if=lambda v: v is None)
-    action: Action
+    action: Action | Derivation
+    schedule: ScheduleTrigger | None = Field(default=None, exclude_if=lambda v: v is None)
     priority_category: Priority
     exceptions: tuple[Identifier, ...]
     source_ref: Nonblank
@@ -105,13 +111,32 @@ class CompiledRule(VersionedModel):
 
     _unique = field_validator("exceptions")(sorted_ids)
 
+    def in_scope(self, scope: str | None, as_of: date | None) -> bool:
+        return (
+            self.scope == scope
+            and as_of is not None
+            and self.effective_from <= as_of <= (self.effective_through or date.max)
+        )
+
     @model_validator(mode="after")
     def reviewed_contract(self) -> Self:
         category = {
             "PREFER_CONFIG": "PREFERENCE",
+            "DERIVE_FACT": "DERIVATION",
             "EVIDENCE_HINT": "HINT",
             "INFORMATIONAL": "INFORMATIONAL",
         }.get(self.action.type, "HARD")
+        if isinstance(self.action, Derivation) and not self.schedule:
+            raise ValueError("Derivations require a reviewed schedule condition")
+        if self.schedule and (
+            self.condition != Comparison(op="eq", path=f"check/{self.rule_revision_id}", value=True)
+            or category not in {"HARD", "DERIVATION", "HINT"}
+            or (
+                not isinstance(self.action, Note)
+                and self.schedule.target not in effect_functions(self.action)
+            )
+        ):
+            raise ValueError("Mismatched schedule proof and effect")
         if self.counterexample and (
             not isinstance(self.condition, Comparison)
             or self.condition.path != self.counterexample.path
@@ -268,6 +293,7 @@ class RuleSet(VersionedModel):
                 other = by_revision.get(target)
                 if (
                     other is None
+                    or other.schedule
                     or other.exceptions
                     or other.scope != r.scope
                     or (r.effective_through or date.max) < other.effective_from
@@ -281,6 +307,10 @@ class RuleSet(VersionedModel):
                         "Exception needs a named, overlapping hard rule; chains are unsupported",
                         *involved,
                     )
+        if any(r.schedule for r in self.rules):
+            if self.source.layout_profile != REVIEWED_PROFILE or self.source.role != "experience":
+                raise ValueError("Scoped rules require their native publication profile")
+            validate_program(self.rules, functions)
         if self.source.layout_profile == REVIEWED_PROFILE:
             _check_dependency_cycles(self.rules)
         for ranges in windows.values():
@@ -299,6 +329,9 @@ class FactSet(VersionedModel):
     as_of: date
     facts: tuple[ResolvedFact, ...]
     assessments: tuple[CandidateAssessment, ...] = ()
+    parents: FrozenMap[Identifier, tuple[Identifier, ...]] = Field(
+        default_factory=lambda: FrozenMap({}), exclude_if=lambda v: not v
+    )
 
     @model_validator(mode="after")
     def scoped_context(self) -> Self:

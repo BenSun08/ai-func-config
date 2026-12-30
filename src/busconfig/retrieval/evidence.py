@@ -38,9 +38,11 @@ from busconfig.domain.order_sources import (
 )
 from busconfig.domain.serialization import canonical_hash
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
+from busconfig.knowledge.tabular import TabularSnapshot
 from busconfig.orders import mica_v2
 from busconfig.orders.replay import replay_issue
 from busconfig.retrieval.material import LibrarySources
+from busconfig.validation.schedule_rules import ScheduleProjection
 
 
 class OrderIndex:
@@ -50,6 +52,7 @@ class OrderIndex:
         if order.context is None or order.registry is None:
             raise ValueError("Rebuild the linked order with its context and registry")
         self.order = order
+        self._projections = {}
         self.replay_issue = replay_issue(order)
         self.order_hash = canonical_hash(order)
         self.blocks = {b.block_id: b for b in order.source_blocks}
@@ -247,6 +250,18 @@ class OrderIndex:
                 for ref in item.assertion_ids:
                     clauses[ref].add(item.clause_id)
         return clauses
+
+    def schedule_projection(self, knowledge):
+        if not isinstance(knowledge, TabularSnapshot) or not knowledge.rules:
+            return None
+        key = knowledge.snapshot_id
+        if key not in self._projections:
+            self._projections[key] = (
+                ScheduleProjection(self, knowledge.rules)
+                if any(r.schedule for r in knowledge.rules.rules)
+                else None
+            )
+        return self._projections[key]
 
     def require_catalog(self, knowledge):
         if self.order.context.catalog_function_ids != knowledge.function_ids:
@@ -511,7 +526,10 @@ def _build_order_evidence(
     )
     conditions = _conditions(family, knowledge, mica_endpoints=mica_endpoints)
     review = order.context.review
+    projection = index.schedule_projection(knowledge)
+    hints = projection.hints.get(function_id, {}) if projection else {}
     context = OrderEvidenceContext(
+        review_hints=hints,
         reviewed_facts=tuple(r for r in review.facts if r.function_id == function_id)
         if review
         else (),

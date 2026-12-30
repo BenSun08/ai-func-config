@@ -1,0 +1,1143 @@
+"""Real releases and paired original orders for the three engineering layers."""
+
+import pytest
+
+from busconfig.desktop import records, runs
+from busconfig.desktop.boundary import Fault
+from busconfig.domain.reviews import gap_supported
+from busconfig.domain.serialization import canonical_hash
+from busconfig.knowledge.rule_contracts import REVIEWED_PROFILE
+from busconfig.validation.constraints import RuleContext
+from tests.desktop.test_native_workstation import (
+    accept,
+    expected,
+    grants,
+    preview,
+    publish_conditions,
+    unchanged,
+)
+from tests.desktop.test_native_workstation import (
+    author as author,
+)
+from tests.desktop.test_native_workstation import (
+    quartz as quartz,
+)
+from tests.desktop.test_schedule_facts import SIGNAL, write_originals
+
+S4 = "F-Q-S4-08_2"
+S5 = "F-Q-S5-08_2"
+BASE = {
+    "编号": "ENTRY",
+    "版本": "1",
+    "范围": "Q",
+    "触发证据": SIGNAL + ":vehicle.option_selected=TRUE & vehicle.count=1件 & "
+    "pins.direction=输入 & switches.message_role=事件 & "
+    "switches.enabled=TRUE & logic.window_ms=0ms",
+    "作用": "推导",
+    "目标功能": SIGNAL,
+    "目标版本": None,
+    "前提版本": None,
+    "例外": "pins.multiplex=维护",
+    "证据缺失": "待核",
+    "依据": "合成接口条款。核实同一面板的输入与请求时窗。",
+    "作者": "合成工程师",
+    "生效日期": "2026-01-01",
+    "截止日期": "2026-12-31",
+    "反例": "pins.direction=输出",
+}
+HARD = BASE | {
+    "编号": "NEED",
+    "触发证据": SIGNAL + ":derived.ENTRY.1=TRUE",
+    "作用": "要求",
+    "目标功能": S4,
+    "例外": "无",
+    "证据缺失": "阻断",
+    "依据": "合成接口条款。存在本地请求时要求操作入口。",
+}
+HINT = HARD | {
+    "编号": "LOOK",
+    "目标功能": S5,
+    "作用": "提示",
+    "证据缺失": "待核",
+    "依据": "复核面板的例外和提示复位条件。",
+}
+
+
+def publish(client, rows):
+    key = client.edit_experience(rows)["draft"]
+    return client.publish_experience(key)
+
+
+def bind(client, folder, updates=None, **params):
+    changes = {"switches": {"I7": "设置 pattern = flash"}, "pins": {"H8": "常用", "H9": "常用"}}
+    for role, cells in (updates or {}).items():
+        changes.setdefault(role, {}).update(cells)
+    write_originals(folder / "orders/complete", changes, pair=True)
+    files = grants(client, folder)
+    accept(client, files, preview(client, files))
+    head = client.run(**params)
+    return head, records.load_draft(client.app.store, head["revision"])
+
+
+def projection(client):
+    ctx = runs.inputs(client.app.store, "fixed", 10000)
+    return RuleContext(ctx.order, ctx.knowledge)
+
+
+def test_verified_derivation_activates_one_rule_and_a_separate_hint(author, quartz):
+    c = author
+    publish(c, [HARD, HINT, BASE])
+    [receipt] = c.rows("experience", target="receipt")
+    assert receipt["compiler"] == REVIEWED_PROFILE and receipt["passed"]
+    cases = c.rows("experience", target="cases")
+    assert len(cases) == 3 * 8
+    assert all(r["passed"] and r["observed"] == r["expected"] for r in cases)
+    negative = next(r for r in cases if r["rule"] == "NEED.1" and r["case"] == "counterexample")
+    assert negative["inputs"][0]["pins.direction"] == "输出"
+    head, draft = bind(c, quartz)
+    assert head["eligible"] and c.selections() == expected("111111111")
+    rules = projection(c)
+    assert rules.schedule.outcomes == {"ENTRY.1": "TRUE", "NEED.1": "TRUE", "LOOK.1": "TRUE"}
+    [derived] = rules.schedule.facts.values()
+    assert derived.property == "derived.ENTRY.1" and derived.value is True
+    included = [a for a in draft.order.assertions if a.assertion_id in derived.assertion_ids]
+    assert {a.value for a in included if a.property == "Component ID"} == {"ART-1"}
+    assert {a.property for a in included} >= {"count", "direction", "enabled", "event", "window_ms"}
+    assert all(a.statement_scope == "CURRENT_ORDER" for a in included)
+    outcome = rules.evaluate(draft.plan.selections)
+    [effect] = outcome.effects
+    assert effect.rule_revision_id == "NEED.1"
+    assert {derived.fact_id, *derived.assertion_ids} <= set(effect.evidence_ids)
+    assert set(effect.evidence_ids) <= set(draft.validation.evidence_ids)
+    assert len(draft.plan.active_derived_requirements) == 1
+    packet = draft.preparation.packets[S5]
+    assert packet.context.review_hints == {"LOOK.1": HINT["依据"]}
+    assert HINT["依据"] not in packet.context.unanswered_questions
+    assert "LOOK.1" in {r.rule_revision_id for r in packet.rules}
+    before = unchanged(c)
+    trace = {r["rule"]: r for r in c.rows("rule_checks")}
+    entry, need, look = (trace[k] for k in ("ENTRY.1", "NEED.1", "LOOK.1"))
+    assert entry["layer"] == "DERIVATION" and not entry["applied"]
+    assert entry["device_count"] == 1 and entry["derived"][0]["device"] == "ART-1"
+    assert entry["derived"][0]["fact"] == derived.fact_id
+    shown = {s["field"]: s for s in entry["sources"] if "field" in s}
+    assert shown["logic.window_ms"]["value"] == 0 and shown["logic.window_ms"]["unit"] == "ms"
+    assert shown["pins.multiplex"]["cell"] == "H8"
+    assert need["layer"] == "HARD" and need["applied"] and need["parents"] == ["ENTRY.1"]
+    assert look["layer"] == "HINT" and not look["applied"] and look["hint"]
+    assert look["retrieved"] == [S5]
+    [dependency] = c.rows("rule_checks", target="ENTRY.1")
+    assert dependency["reason"] == "REFERENCED" and dependency["consumers"] == ["LOOK.1", "NEED.1"]
+    [hint] = c.rows("rule_checks", target="LOOK.1")
+    assert hint["impact"] == "UNCHANGED" and hint["changed"] == 0
+    [check] = c.rows("rule_checks", target="NEED.1")
+    assert check["impact"] == "CHANGED" and check["changed"] == 1
+    assert check["changes"][0]["function"] == S4
+    assert unchanged(c) == before
+    c.reopen()
+    assert c.confirm(head)["revision"] == head["revision"]
+
+
+@pytest.mark.parametrize(
+    "changes,expected_state",
+    [
+        ({"pins": {"D8": "输出", "D9": "输入"}}, "FALSE"),
+        ({"logic": {"G10": 100, "G11": 0}}, "FALSE"),
+        ({"pins": {"H8": "维护"}}, "EXCEPTED"),
+        ({"pins": {"H8": "/"}}, "UNKNOWN"),
+        ({"pins": {"H8": "未知"}}, "UNKNOWN"),
+    ],
+)
+def test_never_join_half_matches_or_assume_an_exception_is_absent(
+    author, quartz, changes, expected_state
+):
+    publish(author, [BASE, HARD, HINT])
+    head, draft = bind(author, quartz, changes)
+    rules = projection(author)
+    assert rules.schedule.outcomes["NEED.1"] == expected_state
+    rows = author.rows("rule_checks")
+    assert all(r["match"] == expected_state and not r["applied"] for r in rows)
+    assert not any(r.get("hint") or r.get("derived") for r in rows)
+    assert not rules.schedule.facts and not rules.schedule.hints
+    assert not rules.evaluate({}).effects and not draft.plan.active_derived_requirements
+    assert S4 not in author.selections() and not head["eligible"]
+    if expected_state == "UNKNOWN":
+        assert any(
+            i.code == "UNKNOWN_REQUIRED_FIELD" and i.resolution_target == "NEED.1"
+            for i in rules.evaluate({}).issues
+        )
+    else:
+        assert author.selections() == expected("111011111")
+
+
+def test_hint_and_derivation_cannot_supply_a_demand_or_a_candidate_check(author, quartz):
+    publish(author, [BASE, HINT])
+    head, first = bind(author, quartz)
+    assert not head["eligible"] and S4 not in author.selections()
+    assert not first.plan.active_derived_requirements
+    assert first.preparation.packets[S5].context.review_hints == {"LOOK.1": HINT["依据"]}
+    checks = canonical_hash(first.validation.checks)
+    answers = author.selections()
+    publish(author, [BASE])
+    _, second = bind(author, quartz)
+    assert author.selections() == answers
+    assert canonical_hash(second.validation.checks) == checks
+    assert not second.preparation.packets[S5].context.review_hints
+
+
+def test_withdrawn_or_expired_hint_never_enters_current_retrieval(author, quartz):
+    publish(author, [BASE, HINT | {"截止日期": "2026-04-30"}])
+    _, draft = bind(author, quartz)
+    packet = draft.preparation.packets[S5]
+    assert HINT["依据"] not in packet.context.unanswered_questions
+    assert not packet.context.review_hints
+    assert "LOOK.1" not in {r.rule_revision_id for r in packet.rules}
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"触发证据": SIGNAL + ":vehicle.order_id=QUARTZ-1"},
+        {"触发证据": SIGNAL + ":pins.peer=ART-1"},
+        {"触发证据": SIGNAL + ":logic.window_ms=0"},
+        {"触发证据": SIGNAL + ":logic.window_ms=0s"},
+        {"触发证据": SIGNAL + ":switches.enabled=1"},
+        {"触发证据": SIGNAL + ":logic.window_ms=FALSE"},
+        {"触发证据": SIGNAL + ":derived.ENTRY.1=TRUE"},
+        {
+            "触发证据": SIGNAL + ":vehicle.option_selected=TRUE",
+            "反例": "vehicle.option_selected=FALSE",
+            "例外": "无",
+        },
+        {"反例": "pins.direction=输入"},
+        {"反例": "pins.controller=MAIN"},
+        {"反例": None},
+        {"目标功能": S5},
+        {"例外": None},
+        {"例外": "pins.direction=输出"},
+        {"证据缺失": "忽略"},
+    ],
+)
+def test_rules_cannot_encode_answers_or_publish_without_a_discriminator(author, update):
+    with pytest.raises(Fault):
+        author.edit_experience([BASE | update])
+
+
+@pytest.mark.parametrize(
+    "vehicle,expected_state",
+    [
+        ({"C5": False, "D5": 0, "F5": "未安装", "G5": None}, "FALSE"),
+        ({"D5": None, "F5": "选配", "G5": None}, "UNKNOWN"),
+    ],
+)
+def test_device_fitment_follows_the_endpoint_across_sheets(author, quartz, vehicle, expected_state):
+    entry = BASE | {"触发证据": SIGNAL + ":pins.direction=输入", "例外": "无"}
+    publish(author, [entry, HARD, HINT])
+    changes = {
+        "vehicle": vehicle,
+        "pins": {"J8": None},
+        "logic": {"J10": None},
+        "switches": {"I9": None},
+    }
+    _, draft = bind(author, quartz, changes)
+    rules = projection(author)
+    assert rules.schedule.outcomes["ENTRY.1"] == expected_state
+    assert not rules.schedule.facts and not rules.schedule.hints
+    assert not rules.evaluate({}).effects and not draft.plan.active_derived_requirements
+    facts = rules.schedule.operands
+    fields = {
+        a.property for a in draft.order.assertions if a.assertion_id in facts[0].assertion_ids
+    }
+    assert {"direction", "option_selected", "count"} <= fields
+    # The same label on another, installed device is an independent witness.
+    changes["pins"]["D9"] = "输入"
+    _, other = bind(author, quartz, changes)
+    [fact] = projection(author).schedule.facts.values()
+    assert {
+        a.value
+        for a in other.order.assertions
+        if a.property == "Component ID" and a.assertion_id in fact.assertion_ids
+    } == {"ART-2"}
+
+
+@pytest.mark.parametrize(
+    "trigger,negative,exception",
+    [
+        ("switches.message_role=事件", "switches.message_role=反馈", "switches.enabled=TRUE"),
+        ("vehicle.option_selected=TRUE & pins.direction=输入", "pins.direction=输出", "无"),
+        ("vehicle.count=1件 & pins.direction=输入", "pins.direction=输出", "无"),
+        ("pins.multiplex=预留", "pins.multiplex=独占", "无"),
+    ],
+)
+def test_publication_needs_an_active_positive_witness(author, trigger, negative, exception):
+    row = HARD | {"触发证据": SIGNAL + ":" + trigger, "反例": negative, "例外": exception}
+    with pytest.raises(Fault, match="INVALID_RULE_SET"):
+        author.edit_experience([row])
+
+
+def _enabled_rule(owner):
+    return HARD | {"触发证据": owner + ":switches.enabled=TRUE", "反例": "switches.enabled=FALSE"}
+
+
+@pytest.mark.parametrize("effect", ["依赖", "互斥"])
+@pytest.mark.parametrize("end", ["parent", "target", "inherited"])
+def test_scoped_witness_must_agree_with_both_fixed_endpoints(author, quartz, effect, end):
+    owner = "F-Q-S6-08_2"
+    parent, target = (S4, owner) if end == "target" else (owner, S4)
+    publish_conditions(author, quartz, {owner: ("enabled", "FALSE")})
+    first = _enabled_rule(owner)
+    rule = first | {
+        "作用": effect,
+        "前提版本": expected("111111111")[parent],
+        "目标功能": target,
+        "目标版本": expected("111111111")[target],
+    }
+    rows = [rule]
+    if end == "inherited":
+        derived = first | {"编号": "SW", "作用": "推导", "目标功能": owner, "证据缺失": "待核"}
+        rows = [rule | {"触发证据": owner + ":derived.SW.1=TRUE"}, derived]
+    code = "INCOMPATIBLE_TARGET_G3" if end == "target" else "INCOMPATIBLE_PARENT_H3"
+    before = author.state, author.rows("events")
+    with pytest.raises(Fault, match=code):
+        author.edit_experience(rows)
+    assert (author.state, author.rows("events")) == before
+
+
+def test_scoped_witness_respects_implicit_availability_on_a_fixed_endpoint(author, quartz):
+    owner = "F-Q-S6-08_2"
+    publish_conditions(author, quartz, {owner: ("enabled", "FALSE")})
+    rule = HARD | {
+        "作用": "依赖",
+        "触发证据": owner + ":switches.message_role=事件",
+        "反例": "switches.message_role=反馈",
+        "前提版本": expected("111111111")[owner],
+        "目标版本": expected("111111111")[S4],
+    }
+    with pytest.raises(Fault, match="INCOMPATIBLE_PARENT_H3"):
+        author.edit_experience([rule])
+
+
+def test_scoped_witness_uses_a_fixed_non_exempt_value(author, quartz):
+    first, second = (expected(k * 9)[S5] for k in "12")
+    publish_conditions(author, quartz, {first: ("window_ms", "0"), second: ("window_ms", "75")})
+    rule = HARD | {
+        "触发证据": S5 + ":logic.action=提示",
+        "反例": "logic.action=闪烁",
+        "例外": "logic.window_ms=0ms",
+        "作用": "依赖",
+        "前提版本": first,
+        "目标版本": expected("111111111")[S4],
+    }
+    with pytest.raises(Fault, match="INCOMPATIBLE_PARENT_H3"):
+        author.edit_experience([rule])
+    publish(author, [rule | {"前提版本": second}])
+    [positive] = [r for r in author.rows("experience", target="cases") if r["case"] == "positive"]
+    assert positive["passed"] and positive["applied"]
+    assert positive["inputs"] == [{"logic.action": "提示", "logic.window_ms": 75}]
+
+
+@pytest.mark.parametrize("ban", [False, True])
+def test_scoped_demand_has_to_leave_a_compatible_revision(author, quartz, ban):
+    owner = "F-Q-S6-08_2"
+    yes = expected("111111111")[owner]
+    no = expected("222222222")[owner]
+    conditions = {owner: ("enabled", "FALSE")}
+    if ban:
+        conditions[yes] = ("enabled", "TRUE")
+    publish_conditions(author, quartz, conditions)
+    demand = _enabled_rule(owner) | {"目标功能": owner}
+    prohibit = demand | {"编号": "BAN", "作用": "禁止", "目标版本": yes}
+    rows = [demand, prohibit] if ban else [demand]
+    key = author.edit_experience(rows)["draft"]
+    result = author.mutate("experience.test", draft=key)
+    assert not result["passed"] and any(
+        failure.startswith("DEPENDENCY_CONFLICT/") for failure in result["failures"]
+    )
+    with pytest.raises(Fault, match="TEST_EXPERIENCE_FIRST"):
+        author.mutate("experience.publish", draft=key)
+    if ban:
+        publish(author, [demand, prohibit | {"目标版本": no}])
+
+
+def test_scoped_witness_does_not_bind_a_different_functions_switch(author, quartz):
+    owner = "F-Q-S6-08_2"
+    publish_conditions(author, quartz, {S4: ("enabled", "FALSE")})
+    row = _enabled_rule(owner) | {
+        "作用": "依赖",
+        "前提版本": expected("111111111")[owner],
+        "目标版本": expected("111111111")[S4],
+    }
+    publish(author, [row])
+    assert all(r["passed"] for r in author.rows("experience", target="cases"))
+
+
+def test_hint_does_not_change_the_independent_catalog_gap_proof(author, quartz):
+    changes = {
+        "switches": {"I7": f"功能 {S4} 必需\n设置 pattern = flash"},
+        "logic": {"J8": f"功能 {S5} 必需\n设置 pattern = unseen"},
+    }
+    keys = []
+    for rows in ([BASE], [BASE, HINT]):
+        publish(author, rows)
+        _, draft = bind(author, quartz, changes)
+        packet = draft.preparation.packets[S5]
+        knowledge = runs.inputs(author.app.store, "fixed", 10000).knowledge
+        key = canonical_hash(packet.candidates.search)
+        keys.append((canonical_hash(draft.order), key))
+        assert bool(packet.context.review_hints) == (len(rows) == 2)
+        assert not packet.context.unanswered_questions
+        assert gap_supported(draft.order, draft.preparation, S5, knowledge, key)
+    assert keys[0] == keys[1]
+
+
+def test_exception_filters_the_child_witness_without_erasing_parent_lineage(author, quartz):
+    entry = BASE | {"触发证据": SIGNAL + ":pins.direction=输入", "例外": "无"}
+    publish(author, [entry, HARD | {"例外": "pins.polarity=低"}])
+    changes = {"pins": {"copy": [(8, 10)], "C10": "018", "G10": "低", "H10": "常用"}}
+    _, draft = bind(author, quartz, changes)
+    rules = projection(author)
+    [parent] = rules.schedule.facts.values()
+    [effect] = rules.evaluate(draft.plan.selections).effects
+
+    def pins(refs):
+        return {
+            a.value
+            for a in draft.order.assertions
+            if a.property == "pin" and a.assertion_id in refs
+        }
+
+    assert pins(parent.assertion_ids) == {"017", "018"}
+    assert parent.fact_id in effect.evidence_ids
+    assert pins(effect.evidence_ids) == {"017"}
+    assert "ENTRY.1" in {r.rule_revision_id for r in draft.preparation.packets[S4].rules}
+
+
+def test_validator_rebuilds_the_dependency_and_rejects_a_forged_plan(author, quartz):
+    from busconfig.validation.order import validate_order
+
+    publish(author, [BASE, HARD, HINT])
+    _, draft = bind(author, quartz)
+    knowledge = runs.inputs(author.app.store, "fixed", 10000).knowledge
+    assert validate_order(draft.order, draft.plan, knowledge).approval_eligible
+    omitted = draft.plan.model_copy(update={"active_derived_requirements": ()})
+    report = validate_order(draft.order, omitted, knowledge)
+    assert not report.approval_eligible
+    assert "DEPENDENCY_REPLAY_MISMATCH" in {issue.code for issue in report.issues}
+    # A stored, valid version for the same target is still insufficient
+    # when the new order cannot prove its engineering prerequisite.
+    _, missing = bind(author, quartz, {"pins": {"H8": "未知"}})
+    overclaim = missing.plan.model_copy(
+        update={
+            "selections": draft.plan.selections,
+            "active_derived_requirements": draft.plan.active_derived_requirements,
+        }
+    )
+    invalid = validate_order(missing.order, overclaim, knowledge)
+    assert not invalid.approval_eligible
+    assert {"UNKNOWN_REQUIRED_FIELD", "DEPENDENCY_REPLAY_MISMATCH"} <= {
+        i.code for i in invalid.issues
+    }
+
+
+@pytest.mark.parametrize(
+    "parent,child",
+    [
+        (BASE, HARD | {"触发证据": S4 + ":derived.ENTRY.1=TRUE"}),
+        (BASE | {"生效日期": "2026-01-02"}, HARD),
+        (BASE | {"截止日期": "2026-12-30"}, HARD),
+        (BASE, HARD | {"触发证据": SIGNAL + ":derived.MISSING.1=TRUE"}),
+        (BASE | {"作用": "提示"}, HARD),
+        (BASE, HARD | {"触发证据": SIGNAL + ":derived.ENTRY.1=TRUE & pins.direction=输出"}),
+        (
+            BASE | {"触发证据": SIGNAL + ":derived.NEED.1=TRUE"},
+            HARD | {"作用": "推导", "目标功能": SIGNAL, "证据缺失": "待核"},
+        ),
+    ],
+)
+def test_only_a_same_subject_active_acyclic_derivation_can_feed_a_rule(author, parent, child):
+    with pytest.raises(Fault, match="INVALID_RULE_SET"):
+        author.edit_experience([parent, child])
+
+
+def test_same_device_conjunction_must_use_one_row_for_each_role(author, quartz):
+    entry = BASE | {"触发证据": SIGNAL + ":pins.direction=输入", "例外": "无"}
+    need = HARD | {"触发证据": SIGNAL + ":derived.ENTRY.1=TRUE & pins.polarity=低"}
+    publish(author, [entry, need])
+    changes = {"pins": {"copy": [(8, 10)], "C10": "018", "D10": "输出", "G10": "低"}}
+    _, draft = bind(author, quartz, changes)
+    rules = projection(author)
+    assert rules.schedule.outcomes == {"ENTRY.1": "TRUE", "NEED.1": "FALSE"}
+    assert S4 not in draft.plan.selections and not draft.plan.active_derived_requirements
+    changes["pins"]["D10"] = "输入"
+    head, _ = bind(author, quartz, changes)
+    assert head["eligible"] and author.selections() == expected("111111111")
+
+
+SAME_PRESS = {
+    "触发证据": SIGNAL + ":pins.direction=输入 & logic.event=再次按下 & "
+    "logic.action=提示 & logic.window_ms=0ms",
+    "例外": "无",
+}
+COMPETING = {
+    "copy": [(10, 12)],
+    "D10": "再次按下",
+    "F10": "提示",
+    "I10": "无",
+    "D12": "再按",
+    "F12": "报警",
+    "I12": "无",
+}
+
+
+@pytest.mark.parametrize(
+    "rule_changes,edits,code",
+    [
+        (SAME_PRESS, {"logic": COMPETING}, "SOURCE_CONFLICT"),
+        (SAME_PRESS, {"logic": COMPETING | {"G12": "/"}}, "UNKNOWN_REQUIRED_FIELD"),
+        (SAME_PRESS, {"logic": COMPETING | {"E12": "/"}}, "UNKNOWN_REQUIRED_FIELD"),
+        ({}, {"pins": {"E8": "AUX / 017", "D9": "输入"}}, "SOURCE_CONFLICT"),
+        ({}, {"pins": {"E8": "AUX / 017", "D9": "输入", "H9": "/"}}, "UNKNOWN_REQUIRED_FIELD"),
+        (
+            {"触发证据": BASE["触发证据"] + " & logic.guard=维护 & logic.action=提示"},
+            {"logic": {"E10": "维护", "F10": "提示", "I10": "维护时关闭提示"}},
+            "UNKNOWN_REQUIRED_FIELD",
+        ),
+    ],
+    ids=("same-event", "window", "guard", "opposing-endpoints", "multiplex", "opaque-exception"),
+)
+def test_counterevidence_must_withhold_all_three_layers(author, quartz, rule_changes, edits, code):
+    publish(author, [BASE | rule_changes, HARD, HINT])
+    head, draft = bind(author, quartz, edits)
+    assert not head["eligible"] and S4 not in author.selections()
+    assert code in {i.code for i in draft.order.issues}
+    assert not draft.plan.active_derived_requirements
+    trace = author.rows("rule_checks")
+    assert {r["rule"] for r in trace} == {"ENTRY.1", "LOOK.1", "NEED.1"}
+    assert all(r["match"] == "UNKNOWN" for r in trace)
+    assert not any(r["applied"] or r.get("derived") or r.get("hint") for r in trace)
+    with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+        author.confirm(head)
+
+
+def test_a_separately_verified_device_keeps_its_own_witness(author, quartz):
+    publish(author, [BASE, HARD, HINT])
+    changes = {"logic": {"copy": [(11, 12)], "G12": "/", "F12": "报警"}}
+    head, draft = bind(author, quartz, changes)
+    assert not head["eligible"] and any(
+        i.code == "UNKNOWN_REQUIRED_FIELD" for i in draft.order.issues
+    )
+    rules = projection(author)
+    assert rules.schedule.outcomes == {"ENTRY.1": "TRUE", "NEED.1": "TRUE", "LOOK.1": "TRUE"}
+    [derived] = rules.schedule.facts.values()
+    devices = {
+        a.value
+        for a in draft.order.assertions
+        if a.property == "Component ID" and a.assertion_id in derived.assertion_ids
+    }
+    assert devices == {"ART-1"}
+
+
+def test_derivation_uses_reviewed_switch_without_rewriting_the_source(author, quartz):
+    c = author
+    owner = "F-Q-S6-08_2"
+    publish_conditions(c, quartz, {owner: ("enabled", "TRUE")})
+    counter = {"反例": "switches.enabled=FALSE"}
+    entry = (
+        BASE
+        | counter
+        | {
+            "目标功能": owner,
+            "触发证据": owner + ":switches.enabled=TRUE",
+            "例外": "无",
+        }
+    )
+    need = HARD | counter | {"触发证据": owner + ":derived.ENTRY.1=TRUE"}
+    publish(c, [entry, need])
+    head, before = bind(c, quartz, {"switches": {"G8": "未知"}})
+    assert not head["eligible"] and S4 not in c.selections()
+    assert {r["match"] for r in c.rows("rule_checks")} == {"UNKNOWN"}
+    [fact] = [f for f in c.rows("targets", target=owner) if f["property"] == "enabled"]
+    assert fact["value_state"] == "MISSING"
+    updated = c.edit(
+        dict(action="clarify", target=fact["fact_id"], value=True, reason="已核准使能")
+    )
+    assert updated["eligible"] and c.selections() == expected("111111111")
+    draft = records.load_draft(c.app.store, updated["revision"])
+    assert draft.order.assertions == before.order.assertions
+    [answer] = draft.order.context.review.facts
+    assert answer.request_hash in draft.validation.evidence_ids
+    checks = {r["rule"]: r for r in c.rows("rule_checks")}
+    assert checks["NEED.1"]["applied"] and checks["ENTRY.1"]["device_count"] == 1
+    for check in checks.values():
+        assert check["match"] == "TRUE" and answer.request_hash in check["evidence"]
+        [cell] = [s for s in check["sources"] if s.get("field") == "switches.enabled"]
+        assert cell["reviewed"] and cell["value"] is True
+        assert cell["cell"] == "G8" and cell["state"] == "KNOWN"
+    c.reopen()
+    assert c.confirm(updated)["revision"] == updated["revision"]
+    assert records.load_draft(c.app.store, head["revision"]).order == before.order
+
+    # A superseding answer must withdraw the derivation and its consumer.
+    withdrawn = c.edit(
+        dict(action="clarify", target=fact["fact_id"], value=False, reason="核准为停用")
+    )
+    assert not withdrawn["eligible"] and S4 not in c.selections()
+    revised = records.load_draft(c.app.store, withdrawn["revision"])
+    assert not revised.plan.active_derived_requirements
+    [replacement] = revised.order.context.review.facts
+    for check in c.rows("rule_checks"):
+        assert not check["applied"] and not check.get("derived")
+        assert check["match"] != "TRUE"
+        assert replacement.request_hash in check["evidence"]
+        assert answer.request_hash not in check["evidence"]
+        [cell] = [s for s in check["sources"] if s.get("field") == "switches.enabled"]
+        assert cell["reviewed"] and cell["value"] is False
+
+
+@pytest.mark.parametrize("changes", [{"pins": {"H8": "/"}}, {"logic": {"G10": "/"}}])
+def test_unknown_sole_demand_preserves_only_proven_choices(author, quartz, changes):
+    from busconfig.validation.order import validate_order
+
+    publish(author, [BASE, HARD, HINT])
+    head, draft = bind(author, quartz, changes)
+    assert not head["eligible"] and author.selections() == expected("111011111")
+    plan = draft.plan
+    assert plan.search.complete and plan.search.unresolved_function_ids == (S4,)
+    assert not plan.active_derived_requirements and not plan.dependency_edges
+    assert not plan.preference_optimal and not plan.best_plan_count
+    proof = plan.pending_demand
+    assert proof.rule_revision_id == "NEED.1" and proof.function_id == S4
+    assert not proof.already_required
+    assert dict(proof.verified) == expected("111111111")
+    assert set(proof.refuted) == set(expected("222222222").values())
+    [blocker] = [i for i in plan.issues if i.issue_id == proof.issue_id]
+    assert blocker.code == "UNKNOWN_REQUIRED_FIELD" and blocker.resolution_target == "NEED.1"
+    assert blocker in draft.validation.issues and blocker.severity == "BLOCKING"
+    assert "ASSESSMENT_MISMATCH" not in {i.code for i in draft.validation.issues}
+    author.reopen()
+    assert records.load_draft(author.app.store, head["revision"]).plan == plan
+    rule = next(r for r in author.rows("rule_checks") if r["rule"] == "NEED.1")
+    assert rule["match"] == "UNKNOWN" and not rule["applied"] and rule["retained"] == 8
+    assert any(s.get("raw") == "/" and s["state"] == "MISSING" for s in rule["sources"])
+    [trace] = author.rows("rule_checks", target="NEED.1")
+    assert trace["impact"] == "UNCHANGED" and not trace["changed"]
+    assert not trace["eligible"] and not trace["without_eligible"]
+    with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+        author.confirm(head)
+    knowledge = runs.inputs(author.app.store, "fixed", 10000).knowledge
+    retained = tuple(i for i in plan.issues if i.resolution_target != S4)
+    assert len(retained) + 1 == len(plan.issues)
+    for change in (
+        {"issues": retained},
+        {"pending_demand": None},
+        {"pending_demand": proof.model_copy(update={"refuted": ()})},
+        {"pending_demand": proof.model_copy(update={"already_required": True})},
+        {"search": plan.search.model_copy(update={"nodes_visited": 1000})},
+        {
+            "assessments": tuple(
+                a.model_copy(update={"resolution": "EXCLUDED", "unresolved_questions": ()})
+                if a.function_id == S4
+                else a
+                for a in plan.assessments
+            )
+        },
+        {"issues": (), "preference_optimal": True, "best_plan_count": 1},
+        {"selections": expected("111111111")},
+    ):
+        report = validate_order(draft.order, plan.model_copy(update=change), knowledge)
+        assert not report.approval_eligible and blocker in report.issues
+        assert "ASSESSMENT_MISMATCH" in {i.code for i in report.issues}
+
+
+def test_pending_demand_cannot_use_a_truncated_search(author, quartz):
+    publish(author, [BASE, HARD])
+    head, draft = bind(author, quartz, {"pins": {"H8": "/"}}, max_nodes=8)
+    assert head["exhausted"] and not head["eligible"]
+    assert not draft.plan.selections and not draft.plan.pending_demand
+    [row] = author.rows("rule_checks", target="NEED.1")
+    assert row["impact"] == "UNVERIFIED" and row["reason"] == "LIMIT"
+
+
+def test_an_unproven_rule_can_only_repeat_an_explicit_root(author, quartz):
+    publish(author, [BASE, HARD])
+    head, draft = bind(
+        author,
+        quartz,
+        {"pins": {"H8": "/"}, "switches": {"I7": f"功能 {S4} 必需\n设置 pattern = flash"}},
+    )
+    assert not head["eligible"] and author.selections() == expected("111111111")
+    assert draft.plan.pending_demand.already_required
+    assert not draft.plan.active_derived_requirements
+    assert not draft.plan.preference_optimal and not draft.plan.best_plan_count
+    assert any(i.resolution_target == "NEED.1" for i in draft.validation.issues)
+    rule = next(r for r in author.rows("rule_checks") if r["rule"] == "NEED.1")
+    assert rule["already_required"] and rule["retained"] == 9 and not rule["applied"]
+    [control] = author.rows("rule_checks", target="NEED.1")
+    assert control["impact"] == "UNCHANGED" and not control["eligible"]
+    assert control["without_eligible"] and not control["changes"]
+    with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+        author.confirm(head)
+
+
+def test_mutual_exclusion_makes_a_pending_demand_material_to_another_choice(author, quartz):
+    exclude = HARD | {
+        "编号": "PAIR",
+        "触发证据": SIGNAL + ":pins.direction=输入",
+        "作用": "互斥",
+        "目标版本": expected("111111111")[S4],
+        "前提版本": expected("111111111")[S5],
+    }
+    publish(author, [BASE, HARD, exclude])
+    head, draft = bind(author, quartz, {"pins": {"H8": "/"}})
+    assert not head["eligible"] and not draft.plan.selections and not draft.plan.pending_demand
+    assert projection(author).schedule.outcomes == {
+        "ENTRY.1": "UNKNOWN",
+        "NEED.1": "UNKNOWN",
+        "PAIR.1": "TRUE",
+    }
+
+
+def test_pending_demand_requires_complete_domains_without_shared_resources(author, quartz):
+    from busconfig.domain.contracts import ResourceClaim
+    from busconfig.knowledge.tabular import TabularSnapshot, identity
+    from busconfig.pipeline import run_pipeline
+
+    publish(author, [BASE, HARD])
+    _, draft = bind(author, quartz, {"pins": {"H8": "/"}})
+    knowledge = runs.inputs(author.app.store, "fixed", 10000).knowledge
+    assert draft.plan.pending_demand is not None
+    truncated = run_pipeline(draft.order, knowledge, preparation_limit=8)
+    assert not truncated.preparation.completeness.complete
+    assert not truncated.plan.selections and not truncated.plan.pending_demand
+
+    def shared(revision):
+        if revision.function_id not in {S4, S5}:
+            return revision
+        claim = ResourceClaim(
+            resource_id="EXCLUSIVE", direction="OUTPUT", evidence_ids=revision.source_block_ids
+        )
+        return revision.model_copy(update={"resources": (claim,)})
+
+    revisions = tuple(shared(r) for r in knowledge.config_revisions)
+    key = identity(
+        knowledge.library, knowledge.experience, revisions, knowledge.sources, knowledge.rules
+    )
+    altered = TabularSnapshot.model_validate(
+        knowledge.model_copy(update={"config_revisions": revisions, "snapshot_id": key})
+    )
+    coupled = run_pipeline(draft.order, altered)
+    assert coupled.preparation.completeness.complete
+    assert not coupled.plan.selections and not coupled.plan.pending_demand
+    assert not coupled.validation.approval_eligible
+
+
+def test_an_unknown_ban_is_not_an_optional_demand(author, quartz):
+    forbid = HARD | {"作用": "禁止", "目标版本": expected("111111111")[S4]}
+    publish(author, [BASE, forbid])
+    head, draft = bind(author, quartz, {"pins": {"H8": "/"}})
+    assert not head["eligible"] and not draft.plan.selections and not draft.plan.pending_demand
+    assert any(i.resolution_target == "NEED.1" for i in draft.validation.issues)
+
+
+def test_a_setting_without_a_verified_version_cannot_support_both_demand_states(author, quartz):
+    publish(author, [BASE, HARD])
+    head, draft = bind(
+        author,
+        quartz,
+        {"pins": {"H8": "/"}, "switches": {"I7": "设置 pattern = unseen"}},
+    )
+    assert not head["eligible"] and not draft.plan.selections and not draft.plan.pending_demand
+    assert not any(assessment.eligible for assessment in draft.preparation.packets[S4].assessments)
+
+
+def _pin_condition(author, quartz, polarity, *, fitment=None, require_vehicle=False):
+    owner = "F-Q-S2-08_2"
+    trigger = "pins.polarity=低"
+    if require_vehicle:
+        trigger += " & vehicle.option_selected=TRUE & vehicle.count=1件"
+    rule = HARD | {"触发证据": owner + ":" + trigger, "反例": "pins.polarity=高"}
+    publish(author, [rule])
+    changes = {"pins": {"G6": polarity}, "switches": {"I7": "设置 pattern = flash"}}
+    if fitment:
+        device, selected, count = fitment
+        changes["vehicle"] = {
+            "copy": [(5, 9)],
+            "A9": owner,
+            "B9": device,
+            "C9": selected,
+            "D9": count,
+            "G9": None,
+        }
+    write_originals(quartz / "orders/complete", changes)
+    files = grants(author, quartz)
+    accept(author, files, preview(author, files))
+    head = author.run()
+    return head, records.load_draft(author.app.store, head["revision"])
+
+
+@pytest.mark.parametrize(
+    "polarity,fitment,match",
+    [
+        ("低", None, "TRUE"),
+        ("高", None, "FALSE"),
+        ("/", None, "UNKNOWN"),
+        (None, None, "UNKNOWN"),
+        ("/", ("LIGHT-2", True, 1), "UNKNOWN"),
+    ],
+    ids=["match", "opposite", "pin-only", "empty", "fitted"],
+)
+def test_a_pin_only_rule_needs_no_unrelated_fitment_to_retain_choices(
+    author, quartz, polarity, fitment, match
+):
+    head, draft = _pin_condition(author, quartz, polarity, fitment=fitment)
+    triggered = match == "TRUE"
+    [row] = author.rows("rule_checks")
+    assert row["match"] == match and row["applied"] == triggered
+    assert head["eligible"] == triggered
+    assert author.selections() == expected("111111111" if triggered else "111011111")
+    assert bool(draft.plan.pending_demand) == (match == "UNKNOWN")
+    if match == "UNKNOWN":
+        assert not draft.plan.active_derived_requirements
+        assert draft.plan.search.unresolved_function_ids == (S4,)
+        assert "ASSESSMENT_MISMATCH" not in {i.code for i in draft.validation.issues}
+        assert row["retained"] == 8
+        with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+            author.confirm(head)
+
+
+@pytest.mark.parametrize(
+    "fitment",
+    [None, ("LIGHT-2", True, None), ("LIGHT-2", False, 0), ("OTHER", True, 1)],
+    ids=["requires-fitment", "unknown-count", "absent", "different-device"],
+)
+def test_a_pin_only_rule_must_respect_any_required_or_declared_fitment(author, quartz, fitment):
+    head, draft = _pin_condition(author, quartz, "/", fitment=fitment, require_vehicle=not fitment)
+    assert not head["eligible"] and S4 not in author.selections()
+    assert not draft.plan.pending_demand and not draft.plan.active_derived_requirements
+    with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+        author.confirm(head)
+
+
+def test_a_single_logic_sheet_can_keep_explicit_versions_without_supplying_fitment(author, quartz):
+    rule = HARD | {"触发证据": S5 + ":logic.window_ms=100ms", "反例": "logic.window_ms=0ms"}
+    publish(author, [rule])
+    write_originals(
+        quartz / "orders/complete",
+        {"logic": {"G8": "/"}, "switches": {"I7": "设置 pattern = flash"}},
+    )
+    files = grants(author, quartz)
+    accept(author, files, preview(author, files))
+    head = author.run()
+    assert not head["eligible"] and author.selections() == expected("111011111")
+    [row] = author.rows("rule_checks")
+    assert row["match"] == "UNKNOWN" and not row["applied"] and row["retained"] == 8
+    assert not any(s.get("field", "").startswith("vehicle.") for s in row["sources"])
+
+
+def test_a_single_sheet_cannot_establish_its_own_missing_demand(author, quartz):
+    owner = "F-Q-S2-08_2"
+    rule = HARD | {
+        "目标功能": owner,
+        "触发证据": owner + ":pins.polarity=低",
+        "反例": "pins.polarity=高",
+    }
+    publish(author, [rule])
+    write_originals(quartz / "orders/complete", {"pins": {"G6": "/", "J6": "设置 pattern = wave"}})
+    files = grants(author, quartz)
+    accept(author, files, preview(author, files))
+    head = author.run()
+    draft = records.load_draft(author.app.store, head["revision"])
+    assert not draft.order.issues and not head["eligible"]
+    assert projection(author).schedule.outcomes["NEED.1"] == "UNKNOWN"
+    assert not draft.plan.pending_demand and not draft.plan.active_derived_requirements
+    assert not author.selections()
+
+
+def test_missing_installation_does_not_support_the_pending_demand_proof(author, quartz):
+    publish(author, [BASE, HARD])
+    head, draft = bind(author, quartz, {"vehicle": {"D5": None}})
+    assert projection(author).schedule.outcomes["NEED.1"] == "UNKNOWN"
+    assert not head["eligible"] and not draft.plan.selections and not draft.plan.pending_demand
+
+
+def test_proof_is_bound_to_the_same_order_not_a_later_contradiction(author, quartz):
+    from busconfig.validation.order import validate_order
+
+    publish(author, [BASE, HARD])
+    _, missing = bind(author, quartz, {"pins": {"H8": "/"}})
+    assert missing.plan.pending_demand
+    head, reserved = bind(author, quartz, {"pins": {"H8": "预留"}})
+    assert not head["eligible"] and not reserved.plan.pending_demand
+    assert SIGNAL not in reserved.plan.selections
+    assert any(i.code == "SOURCE_CONFLICT" for i in reserved.order.issues)
+    knowledge = runs.inputs(author.app.store, "fixed", 10000).knowledge
+    altered = validate_order(reserved.order, missing.plan, knowledge)
+    assert not altered.approval_eligible
+    assert {"SNAPSHOT_MISMATCH", "ASSESSMENT_MISMATCH"} <= {i.code for i in altered.issues}
+
+
+@pytest.mark.parametrize("direct", [True, False])
+def test_missing_role_cannot_supply_a_new_requirement(author, quartz, direct):
+    publish(author, [BASE, HARD, HINT])
+    if not direct:
+        write_originals(quartz / "orders/complete", {"switches": {"I7": "设置 pattern = flash"}})
+    files = grants(author, quartz)
+    accept(author, files, preview(author, files))
+    head = author.run()
+    draft = records.load_draft(author.app.store, head["revision"])
+    assert not head["eligible"] and projection(author).schedule.outcomes["NEED.1"] == "UNKNOWN"
+    assert not draft.plan.active_derived_requirements
+    if direct:
+        assert author.selections() == expected("111111111")
+        assert draft.plan.pending_demand.already_required
+        assert not draft.plan.search.unresolved_function_ids
+        assert "ASSESSMENT_MISMATCH" not in {i.code for i in draft.validation.issues}
+    else:
+        assert not draft.plan.selections and not draft.plan.pending_demand
+
+
+def test_an_existing_demand_still_needs_a_complete_search_and_a_matching_proof(author, quartz):
+    from busconfig.domain.contracts import SearchBudget
+    from busconfig.pipeline import run_pipeline
+    from busconfig.validation.order import validate_order
+
+    publish(author, [BASE, HARD | {"目标功能": S5}])
+    changes = {"pins": {"H8": "/"}, "switches": {"I7": f"功能 {S4} 必需\n设置 pattern = flash"}}
+    head, draft = bind(author, quartz, changes)
+    proof = draft.plan.pending_demand
+    assert proof.already_required and proof.function_id == S5
+    assert not head["eligible"] and author.selections() == expected("111111111")
+    assert draft.plan.search.nodes_visited == len(draft.plan.selections) + 1
+    knowledge = runs.inputs(author.app.store, "fixed", 10000).knowledge
+    changed = proof.model_copy(update={"already_required": False})
+    forged = draft.plan.model_copy(update={"pending_demand": changed})
+    bad = validate_order(draft.order, forged, knowledge)
+    assert not bad.approval_eligible and any(i.code == "ASSESSMENT_MISMATCH" for i in bad.issues)
+    exhausted = run_pipeline(draft.order, knowledge, budget=SearchBudget(max_nodes=9))
+    assert exhausted.plan.search.budget_exhausted and not exhausted.plan.pending_demand
+    assert not exhausted.plan.selections and not exhausted.validation.approval_eligible
+
+
+@pytest.mark.parametrize("kind", ["expired", "future", "active"])
+def test_pending_demand_counts_only_hard_rules_in_force_on_the_order_date(author, quartz, kind):
+    current = HARD | {"生效日期": "2026-05-01", "截止日期": "2026-05-01"}
+    other = {
+        "expired": HARD | {"版本": "0", "截止日期": "2026-04-30"},
+        "future": HARD | {"版本": "2", "生效日期": "2026-05-02"},
+        "active": HARD | {"编号": "SECOND", "截止日期": "2026-05-01"},
+    }[kind]
+    publish(author, [BASE, other, current])
+    head, draft = bind(author, quartz, {"pins": {"H8": "/"}})
+    assert not head["eligible"] and not draft.plan.active_derived_requirements
+    by_id = {r["rule"]: r for r in author.rows("rule_checks")}
+    assert by_id["NEED.1"]["in_scope"] and by_id["NEED.1"]["match"] == "UNKNOWN"
+    extra = by_id[other["编号"] + "." + other["版本"]]
+    assert extra["in_scope"] == (kind == "active")
+    if kind == "active":
+        assert not draft.plan.pending_demand and not author.selections()
+    else:
+        assert extra["match"] is None and not extra["applied"]
+        assert author.selections() == expected("111011111")
+        assert draft.plan.pending_demand.rule_revision_id == "NEED.1"
+        author.reopen()
+        assert records.load_draft(author.app.store, head["revision"]).plan == draft.plan
+    with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+        author.confirm(head)
+
+
+@pytest.mark.parametrize("text", ["/", None, "未知", "无", "不适用"])
+def test_a_logic_witness_must_account_for_its_native_exception(author, quartz, text):
+    publish(author, [BASE, HARD, HINT])
+    head, draft = bind(author, quartz, {"logic": {"I10": text}})
+    known = text in ("无", "不适用")
+    schedule = projection(author).schedule
+    assert set(schedule.outcomes.values()) == ({"TRUE"} if known else {"UNKNOWN"})
+    assert bool(schedule.facts) == bool(schedule.hints) == known
+    assert bool(draft.plan.active_derived_requirements) == known
+    assert head["eligible"] == known and (S4 in author.selections()) == known
+    if not known:
+        with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+            author.confirm(head)
+
+
+@pytest.mark.parametrize("entry", ["总线", "/"])
+def test_missing_field_on_a_disabled_channel_cannot_block_a_separate_demand(author, quartz, entry):
+    _fitment_only_library(author, quartz)
+    base = BASE | {
+        "触发证据": SIGNAL + ":switches.message_role=事件 & switches.entry=总线",
+        "反例": "switches.message_role=反馈",
+        "例外": "无",
+    }
+    counter = {"反例": base["反例"]}
+    publish(author, [base, HARD | counter, HINT | counter])
+    changes = {
+        "vehicle": {"G5": None, "G6": f"功能 {SIGNAL} 必需"},
+        "pins": {"J8": None, "J9": None},
+        "switches": {
+            "I7": f"功能 {S4} 必需\n设置 pattern = flash",
+            "C9": entry,
+            "G9": False,
+            "I9": None,
+            "I10": None,
+        },
+        "logic": {"J10": None, "J11": None},
+    }
+    head, draft = bind(author, quartz, changes)
+    assert not draft.order.issues
+    assert set(projection(author).schedule.outcomes.values()) == {"FALSE"}
+    assert not draft.plan.active_derived_requirements
+    assert head["eligible"] and author.selections() == expected("111111111")
+
+
+@pytest.mark.parametrize(
+    "role,pos,text,expected_state",
+    [
+        ("pins", "E8", "不连接", "CONTRARY"),
+        ("pins", "E8", "未使用", "CONTRARY"),
+        ("pins", "E8", "未布线", "CONTRARY"),
+        ("pins", "E8", "未接入", "CONTRARY"),
+        ("pins", "E8", "请勿接线", "CONTRARY"),
+        ("pins", "E8", "未 接 线", "CONTRARY"),
+        ("pins", "E8", "ＮＣ", "UNCERTAIN"),
+        ("pins", "E8", "ＮＣ。", "UNCERTAIN"),
+        ("pins", "E8", "端子：N.C.；", "UNCERTAIN"),
+        ("pins", "E8", "NC/001", "ACTIVE"),
+        ("pins", "E8", "SYNC", "ACTIVE"),
+        ("pins", "H8", "仅 预 留端子", "UNCERTAIN"),
+        ("pins", "H8", "非 预 留，已接线", "ACTIVE"),
+        ("logic", "F10", "需要提示吗．", "UNCERTAIN"),
+        ("logic", "F10", "上版：提示", "UNCERTAIN"),
+        ("logic", "F10", "停用提示", "CONTRARY"),
+        ("pins", "E8", "并非未使用", "UNCERTAIN"),
+        ("pins", "E8", "旧版无连接", "UNCERTAIN"),
+        ("pins", "E8", "无人区信号", "ACTIVE"),
+        ("pins", "H8", "非预留，已接线", "ACTIVE"),
+        ("switches", "C9", "未连接", "CONTRARY"),
+        ("switches", "C9", "未启用", "CONTRARY"),
+        ("switches", "C9", "未接入时备用", "UNCERTAIN"),
+        ("vehicle", "F5", "不装车", "CONTRARY"),
+    ],
+)
+def test_physical_branch_wording_keeps_the_source_cell(tmp_path, role, pos, text, expected_state):
+    from busconfig.domain.schedule_facts import ScheduleFacts
+    from tests.desktop.test_native_orders import block
+    from tests.desktop.test_schedule_facts import original
+
+    order = original(tmp_path, {role: {pos: text}}, pair=True)
+    source = block(order, role, pos)
+    assert source.raw_text == text
+    rows = ScheduleFacts(order).rows.values()
+    [(row, cell)] = [
+        (r, c) for r in rows for c in r.cells.values() if source.block_id in c.source_block_ids
+    ]
+    opposed, missing = row.concerns(for_rule=True)
+    assert (cell in opposed, cell in missing) == (
+        expected_state == "CONTRARY",
+        expected_state == "UNCERTAIN",
+    )
+
+
+def _fitment_only_library(author, quartz):
+    from busconfig.desktop import delivery
+    from synthetic.renderers.desktop import library
+
+    # Both devices have independent installation evidence. Only one
+    # declares the feature, so a disabled sibling has no demand conflict.
+    book = library()
+    book.active["B1"] = "Q.2"
+    for index, row in enumerate(author.rows("library", target="published"), 3):
+        if row["function"] == SIGNAL:
+            value = "TRUE" if row["choice"] == expected("111111111")[SIGNAL] else "FALSE"
+            row["condition"] = "设置 option_selected = " + value
+        for column, text in enumerate(delivery.cells(row), 1):
+            book.active.cell(index, column).value = text
+    path = quartz / "fitment.xlsx"
+    book.save(path)
+    book.close()
+    author.publish_library(path)
+
+
+@pytest.mark.parametrize(
+    "kind,device",
+    [
+        ("disabled", None),
+        ("reserved", None),
+        ("unconnected", None),
+        ("disconnected", None),
+        ("unused-entry", None),
+        ("unclear-terminal", None),
+        ("named-terminal", "ART-1"),
+        ("passive", "ART-1"),
+        ("active-terminal", "ART-1"),
+        ("enabled", "ART-1"),
+        ("active-channel", "ART-1"),
+        ("active-device", "ART-2"),
+    ],
+)
+def test_a_rule_on_another_sheet_respects_physical_availability(author, quartz, kind, device):
+    _fitment_only_library(author, quartz)
+    entry = BASE | {"触发证据": SIGNAL + ":pins.direction=输入", "例外": "无"}
+    changes = {
+        "vehicle": {"G5": None, "G6": f"功能 {SIGNAL} 必需"},
+        "pins": {"J8": None, "J9": None},
+        "switches": {"G9": False, "I9": None, "I10": None},
+        "logic": {"J10": None, "J11": None},
+    }
+    terminal = {
+        "reserved": {"H8": "仅预留"},
+        "active-terminal": {"H8": "仅预留"},
+        "unconnected": {"E8": "未接线"},
+        "disconnected": {"E8": "无连接"},
+        "unclear-terminal": {"E8": "ＮＣ。"},
+        "named-terminal": {"E8": "NC/001"},
+        "passive": {"E8": "无源触点"},
+    }
+    if kind in terminal:
+        entry.update(
+            {
+                "触发证据": SIGNAL + ":switches.message_role=事件",
+                "反例": "switches.message_role=反馈",
+            }
+        )
+        changes["pins"].update(terminal[kind])
+        if kind == "active-terminal":
+            changes["pins"].update({"copy": [(8, 10)], "C10": "018", "H10": "常用", "J10": None})
+        changes["switches"]["G9"] = True
+    elif kind == "unused-entry":
+        changes["switches"].update({"C9": "仅预留", "G9": True})
+    elif kind == "enabled":
+        changes["switches"]["G9"] = True
+    elif kind == "active-channel":
+        changes["switches"].update({"copy": [(9, 11)], "F11": "03", "G11": True, "I11": None})
+    elif kind == "active-device":
+        changes["pins"]["D9"] = "输入"
+    counter = {"反例": entry["反例"]}
+    publish(author, [entry, HARD | counter, HINT | counter])
+    head, draft = bind(author, quartz, changes)
+    schedule = projection(author).schedule
+    if kind == "unclear-terminal":
+        assert set(schedule.outcomes.values()) == {"UNKNOWN"}
+        assert (
+            not schedule.facts and not schedule.hints and not draft.plan.active_derived_requirements
+        )
+        assert not head["eligible"] and S4 not in author.selections()
+        with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+            author.confirm(head)
+        return
+    assert not draft.order.issues
+    assert set(schedule.outcomes.values()) == ({"TRUE"} if device else {"FALSE"})
+    assert bool(schedule.hints) == bool(draft.plan.active_derived_requirements) == bool(device)
+    assert head["eligible"] == bool(device) and (S4 in author.selections()) == bool(device)
+    if not device:
+        assert not schedule.facts and author.selections() == expected("111011111")
+        with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+            author.confirm(head)
+        return
+    [derived] = schedule.facts.values()
+    cells = [a for a in draft.order.assertions if a.assertion_id in derived.assertion_ids]
+    assert {a.value for a in cells if a.property == "Component ID"} == {device}
+    assert [a.value for a in cells if a.property == "enabled"] == [True]
+    if kind == "active-terminal":
+        assert [a.value for a in cells if a.property == "pin"] == ["018"]
+    assert author.selections() == expected("111111111")
+    author.confirm(head)

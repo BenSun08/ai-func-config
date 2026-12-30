@@ -2,26 +2,41 @@
 
 ## Selection core next action
 
-**Ready · D16.2 device rules**  [Order facts and experience](design/selection-implementation-plan.md#d16-order-facts-and-experience).
-Check conditions on the same device and branch. Keep derivations,
-hard requirements and review hints separate through independent validation.
-Use `uv run --frozen pytest -q tests/desktop/test_rule_trace.py tests/desktop/test_schedule_facts.py`.
+**Ready · D16.2 historical regression**  [Order facts and experience](design/selection-implementation-plan.md#d16-order-facts-and-experience).
+Compare a tested draft against an earlier R0 before publication. Preserve
+the input pins and budget. Expose lost choices and lost eligibility without
+writing a new decision. Start with `uv run --frozen pytest -q tests/desktop/test_rule_trace.py`.
 
-**D16.2 · `codex/d16-reviewed-experience`**  [Reviewed publication](guides/desktop.md#experience-authoring)
-requires a distinct engineer-supplied counterexample per new hard rule.
-Run `uv run --frozen pytest -q tests/desktop/test_experience.py tests/desktop/test_native_orders.py`.
-Linux synthetic checks reject a missing counterexample, an impossible
-pair of versions and dependency cycles on overlapping dates. The checks
-include typed order values outside the library and refuse an assignment
-that contradicts the trigger. A missing exception operand withholds
-the effect. Old authoring receipts replay at their original
-pins. New bindings and runs require reviewed rows. Both Prism
-profiles have separate four-case receipt checks. The workbook's new
-column changes the knowledge and decision identities.
+**D16.2 · `codex/d16-device-rules`**  [Device rules](guides/desktop.md#same-device-rules)
+distinguish derivations, binding effects and review hints.
+Run `uv run --frozen pytest -q tests/desktop/test_scoped_experience.py`.
+On Linux with the model disabled, all 30 single-rule comparisons agreed
+with separate publications. A hard rule was retrieved 15 times and
+active five times. Four active effects and two missing prerequisites
+changed decisions. Three other orders kept their choices and lost
+eligibility. Five hints prompted review without changing a decision.
+Where only a pin list described the trigger, blank polarity kept eight
+explicit choices without activating the rule or enabling confirmation.
+An expired or future rule did not erase unrelated choices. Publication
+rejects a fixed endpoint that contradicts its inherited conditions.
+A device rule cannot use a disconnected pin or a reserved switch
+entry through another sheet. A disabled channel with a missing entry
+type stays inactive while an available sibling keeps its own evidence.
+The prototype selected and confirmed all nine groups with ＮＣ。 on
+the only pin. The fix raised a question, kept the target empty and
+refused confirmation. The named NC/001 endpoint stayed usable.
 
-**D16.2 rule impact**  [Compare a single rule](guides/desktop.md#check-a-rules-effect)
-on a pinned R0. Removing a redundant rule preserved all nine Quartz
-choices. Removing a necessary rule left eight and blocked confirmation.
+On a separate exposed 12-order synthetic panel, holding each order fixed,
+a hint gave 97 TP, zero FP and four FN. A falling-edge rule alone gave
+93 TP, three FP and eight FN. The full same-device rule gave 101 TP and
+zero FP/FN with the same two blanks excluded. It withheld both unknown
+targets and kept 16 independent choices lost by the initial prototype.
+No incorrect confirmations on this arm. See the PR for controls and limits.
+
+A broader rule tested on four original Quartz orders kept 27 TP, zero FP
+and eight FN with one blank excluded. It blocked three otherwise eligible
+orders. On the separate QUARTZ-NEG control, the same rule added eight
+misses. Multiple blockers still need independent proof in D18.
 
 **D16.1**  [Device evidence](guides/desktop.md#device-evidence) keeps
 order branches and reviewed prerequisites separate. Missing qualifiers

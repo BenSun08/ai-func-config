@@ -11,6 +11,7 @@ from busconfig.domain.contracts import (
     Demand,
     Dependency,
     Exclusion,
+    Note,
     ResolvedFact,
     SelectionInput,
     ValueState,
@@ -27,7 +28,14 @@ from busconfig.knowledge.rule_contracts import (
     effect_functions,
 )
 from busconfig.knowledge.rules import evaluate_rules, known_rule_conflicts
+from busconfig.knowledge.schedule_rules import (
+    Derivation,
+    ScheduleTrigger,
+    Term,
+    compile_conditions,
+)
 from busconfig.orders.templates import parse_clause
+from busconfig.validation.schedule_rules import Reading, evaluate
 
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 PREDICATE = re.compile(r"(F-[A-Z0-9][A-Z0-9_-]*)\.([A-Za-z_][A-Za-z0-9_-]*)\s*=\s*(\S+)")
@@ -65,11 +73,16 @@ def parse_date(value, cell):
         raise Fault("INVALID_DATE_" + cell) from exc
 
 
-def action(row, n, owners):
+def action(row, n, owners, *, scoped):
     effect, target = row["作用"], row["目标功能"]
     choice, parent = row["目标版本"], row["前提版本"]
     if target not in owners.values():
         raise Fault(f"UNKNOWN_TARGET_F{n}")
+    if scoped and not choice and not parent:
+        if effect == "推导":
+            return Derivation(type="DERIVE_FACT", function_id=target)
+        if effect == "提示":
+            return Note(type="EVIDENCE_HINT", text=row["依据"])
     if effect == "要求" and not choice and not parent:
         return Demand(type="REQUIRE_FUNCTION", function_id=target)
     if not choice or owners.get(choice) != target:
@@ -114,6 +127,26 @@ def _predicate(row, n, paths, details):
     return Comparison(op="eq", path=path, value=clause.value)
 
 
+def _schedule_trigger(row, n, details):
+    owner, sep, expression = row["触发证据"].partition(":")
+    if not sep or owner not in details["types"]:
+        raise Fault(f"UNREGISTERED_FACT_D{n}")
+    if not row["例外"]:
+        raise Fault(f"EXCEPTION_I{n}")
+    if not row.get("反例"):
+        raise Fault(f"COUNTEREXAMPLE_O{n}")
+    try:
+        return ScheduleTrigger(
+            owner=owner,
+            target=row["目标功能"],
+            when=tuple(Term.read(text) for text in expression.split("&")),
+            unless=None if row["例外"] == "无" else Term.read(row["例外"]),
+            counterexample=Term.read(row["反例"]),
+        )
+    except ValueError as exc:
+        raise Fault(f"INVALID_SCHEDULE_RULE_D{n}") from exc
+
+
 def _counterexample(row, n, paths, details, condition):
     if not row.get("反例"):
         # Allow a multi-row legacy workbook to be filled in one row at a time.
@@ -135,16 +168,31 @@ def _opposes(value, expected):
     )
 
 
-def _check_pair(condition, row, revisions, n):
-    if row["作用"] not in ("依赖", "互斥"):
-        return
-    owner, prop = condition.path.rsplit(".", 1)
-    for field, code in (("前提版本", "PARENT_H"), ("目标版本", "TARGET_G")):
-        revision = revisions[row[field]]
-        if owner == revision["function"]:
-            value = revision["fields"].get(prop)
-            if _opposes(value, condition.value):
-                raise Fault(f"INCOMPATIBLE_{code}{n}")
+def _endpoints(action):
+    if isinstance(action, Dependency):
+        yield action.parent.config_revision_id, "PARENT_H"
+        for key in action.allowed_configs:
+            yield key, "TARGET_G"
+    elif isinstance(action, Exclusion):
+        yield action.left.config_revision_id, "PARENT_H"
+        yield action.right.config_revision_id, "TARGET_G"
+
+
+def _check_pair(rule, conditions, revisions, n):
+    for config, code in _endpoints(rule.action):
+        revision = revisions[config]
+        fields = revision["fields"]
+        if rule.schedule:
+            if revision["function"] != rule.schedule.owner:
+                continue
+            compatible = conditions[rule.rule_revision_id].witness(fields) is not None
+        else:
+            owner, prop = rule.condition.path.rsplit(".", 1)
+            if revision["function"] != owner:
+                continue
+            compatible = not _opposes(fields.get(prop), rule.condition.value)
+        if not compatible:
+            raise Fault(f"INCOMPATIBLE_{code}{n}")
 
 
 def compile_rows(rows, doc, details, reviewer):
@@ -164,8 +212,19 @@ def compile_rows(rows, doc, details, reviewer):
         seen.add(revision)
         if row["范围"] != details["scope"]:
             raise Fault(f"INVALID_SCOPE_C{n}")
-        condition = _predicate(row, n, paths, details)
-        if row["证据缺失"] != "阻断":
+        trigger = None
+        priority = "HARD"
+        if doc.layout_profile == REVIEWED_PROFILE and re.match(
+            r"F-[A-Z0-9][A-Z0-9_-]*:", row["触发证据"]
+        ):
+            trigger = _schedule_trigger(row, n, details)
+            path = f"check/{revision}"
+            paths[path] = "BOOLEAN"
+            condition = Comparison(op="eq", path=path, value=True)
+            priority = {"推导": "DERIVATION", "提示": "HINT"}.get(row["作用"], "HARD")
+        else:
+            condition = _predicate(row, n, paths, details)
+        if row["证据缺失"] != ("阻断" if priority == "HARD" else "待核"):
             raise Fault(f"INVALID_MISSING_POLICY_J{n}")
         start = parse_date(row["生效日期"], f"M{n}")
         end = parse_date(row["截止日期"], f"N{n}") if row["截止日期"] else None
@@ -173,12 +232,10 @@ def compile_rows(rows, doc, details, reviewer):
             raise Fault(f"INVALID_DATE_N{n}")
         columns = "ABCDEFGHIJKLMNO" if doc.layout_profile == REVIEWED_PROFILE else "ABCDEFGHIJKLMN"
         locator = XlsxLocator(sheet="经验", cells=tuple(f"{c}{n}" for c in columns))
-        exceptions = tuple(row["例外"].split(",")) if row["例外"] else ()
+        exceptions = tuple(row["例外"].split(",")) if row["例外"] and not trigger else ()
         if len(exceptions) != len(set(exceptions)):
             raise Fault(f"EXCEPTION_I{n}")
-        effect = action(row, n, owners)
-        if doc.layout_profile == REVIEWED_PROFILE:
-            _check_pair(condition, row, revisions, n)
+        effect = action(row, n, owners, scoped=trigger is not None)
         rules.append(
             CompiledRule(
                 rule_id=ident,
@@ -188,9 +245,12 @@ def compile_rows(rows, doc, details, reviewer):
                 effective_from=start,
                 effective_through=end,
                 condition=condition,
-                counterexample=_counterexample(row, n, paths, details, condition),
+                schedule=trigger,
+                counterexample=None
+                if trigger
+                else _counterexample(row, n, paths, details, condition),
                 action=effect,
-                priority_category="HARD",
+                priority_category=priority,
                 exceptions=exceptions,
                 source_ref=f"经验!A{n}:{columns[-1]}{n}",
                 basis=row["依据"],
@@ -202,7 +262,7 @@ def compile_rows(rows, doc, details, reviewer):
             )
         )
     try:
-        return RuleSet(
+        result = RuleSet(
             source=doc,
             fact_paths=paths,
             config_owners=owners,
@@ -212,6 +272,12 @@ def compile_rows(rows, doc, details, reviewer):
     except ValueError as exc:
         # Do not include any untrusted cell content in diagnostics.
         raise Fault("INVALID_RULE_SET") from exc
+    if doc.layout_profile == REVIEWED_PROFILE:
+        # Resolve even forward references before checking either fixed endpoint.
+        conditions = compile_conditions(result.rules)
+        for n, rule in enumerate(rules, 3):
+            _check_pair(rule, conditions, revisions, n)
+    return result
 
 
 def assess(operands, scope, when, choices, rules):
@@ -356,13 +422,7 @@ def _positive_inputs(rule, rules, registered, revisions, when):
                 inputs[path] = min(alternatives)
     # Do not invent an alternate fact for a pinned endpoint merely to
     # avoid an exception. The positive receipt may show a suppressed rule.
-    action = rule.action
-    endpoints = ()
-    if isinstance(action, Dependency):
-        endpoints = (action.parent.config_revision_id, *action.allowed_configs)
-    elif isinstance(action, Exclusion):
-        endpoints = (action.left.config_revision_id, action.right.config_revision_id)
-    for config in endpoints:
+    for config, _ in _endpoints(rule.action):
         row = revisions[config]
         for prop, value in row["fields"].items():
             path = f"{row['function']}.{prop}"
@@ -374,12 +434,17 @@ def _positive_inputs(rule, rules, registered, revisions, when):
     return inputs | {rule.condition.path: rule.condition.value}
 
 
-def _compatible(choices, operands, revisions):
+def _compatible(choices, operands, revisions, schedules):
     """Refute a hypothetical parent or alternative only on explicit disagreement."""
     if not revisions:
         return choices
     possible = choices.copy()
     for path, value in operands.items():
+        if path in schedules:
+            owner, allowed = schedules[path]
+            if value is True and owner in possible:
+                possible[owner] = [key for key in possible[owner] if key in allowed]
+            continue
         owner, _, prop = path.rpartition(".")
         if owner in possible:
             possible[owner] = [
@@ -390,7 +455,7 @@ def _compatible(choices, operands, revisions):
     return possible
 
 
-def interactions(rules, registered, revisions):
+def interactions(rules, registered, revisions, schedules):
     boundaries = {r.effective_from for r in rules.rules}
     boundaries.update(
         r.effective_through + timedelta(days=1)
@@ -404,11 +469,18 @@ def interactions(rules, registered, revisions):
     checked = set()
     for day in sorted(boundaries):
         active = [
-            r for r in rules.rules if r.effective_from <= day <= (r.effective_through or date.max)
+            r
+            for r in rules.rules
+            if r.priority_category == "HARD"
+            and r.effective_from <= day <= (r.effective_through or date.max)
         ]
         for owners, group in groups(active):
-            if len(group) < 2 or not any(isinstance(r.action, (Demand, Dependency)) for r in group):
+            if not any(isinstance(r.action, (Demand, Dependency)) for r in group):
                 continue
+            if len(group) == 1:
+                only = group[0]
+                if not only.schedule or only.schedule.owner not in owners:
+                    continue
             signature = frozenset(r.rule_revision_id for r in group)
             if signature in checked:
                 continue
@@ -428,8 +500,8 @@ def interactions(rules, registered, revisions):
                 elif alternatives:
                     paths[path].add(min(alternatives))
             for operands in combinations(paths):
-                possible = _compatible(choices, operands, revisions)
-                for chosen in combinations(_compatible(parents, operands, revisions)):
+                possible = _compatible(choices, operands, revisions, schedules)
+                for chosen in combinations(_compatible(parents, operands, revisions, schedules)):
                     tested, feasible = assignment(
                         operands, group[0].scope, day, chosen, rules, owners, possible, tested
                     )
@@ -440,13 +512,74 @@ def interactions(rules, registered, revisions):
     return tested, []
 
 
+def native_cases(rule, condition, positive):
+    """Exercise the same per-row predicate as the runtime, including a supplied counterexample."""
+    negative = rule.schedule.counterexample
+    counter = positive | {negative.path: negative.value}
+    missing = positive.copy()
+    del missing[negative.path]
+    cases = [
+        ("positive", [positive], "TRUE"),
+        ("counterexample", [counter], "FALSE"),
+        ("missing", [missing], "UNKNOWN"),
+        ("second_device", [counter, positive], "TRUE"),
+    ]
+    if len(condition.when) > 1:
+        other = next(k for k in condition.when if k != negative.path)
+        cases.append(("split_device", [counter, positive | {other: None}], "UNKNOWN"))
+    for key, excluded in condition.unless.items():
+        cases.extend(
+            [
+                ("exception/" + key, [positive | {key: excluded}], "EXCEPTED"),
+                ("unknown_exception/" + key, [positive | {key: None}], "UNKNOWN"),
+            ]
+        )
+    for case, examples, expected in cases:
+        devices = {
+            str(i): {
+                role: [Reading(role, {k: v for k, v in values.items() if k.startswith(role + ".")})]
+                for role in condition.roles
+            }
+            for i, values in enumerate(examples)
+        }
+        actual, _ = evaluate(condition, devices)
+        value = None if actual == "UNKNOWN" else actual == "TRUE"
+        yield case, value, expected, actual, examples
+    yield "regression", True, None, None, []
+
+
+def _schedule_cases(rules, conditions, revisions):
+    schedules, examples_by_rule = {}, {}
+    for rule in rules.rules:
+        if not rule.schedule:
+            continue
+        key, owner = rule.rule_revision_id, rule.schedule.owner
+        condition = conditions[key]
+        # A true check stands for the expanded native conjunction, not an
+        # independent boolean that could admit a contradictory version.
+        witnesses = {
+            config: example
+            for config, row in revisions.items()
+            if row["function"] == owner
+            and (example := condition.witness(row["fields"])) is not None
+        }
+        schedules[rule.condition.path] = (owner, frozenset(witnesses))
+        fixed = next((c for c, _ in _endpoints(rule.action) if c in witnesses), None)
+        if not fixed and isinstance(rule.action, Demand) and rule.action.function_id == owner:
+            fixed = min(witnesses, default=None)
+        examples_by_rule[key] = witnesses[fixed] if fixed else condition.witness({})
+    return schedules, examples_by_rule
+
+
 def exercise(rules, details):
     """Evaluate all rows with their exact library, versions and competing rules."""
     failures = [i.code for i in known_rule_conflicts(rules)]
     registered = _exception_values(rules, details)
     reviewed = rules.source.layout_profile == REVIEWED_PROFILE
     revisions = {r["choice"]: r for r in details["rows"]} if reviewed else {}
-    count, problems = interactions(rules, registered, revisions)
+    conditions = compile_conditions(rules.rules)
+    schedules, examples_by_rule = _schedule_cases(rules, conditions, revisions)
+    count, problems = interactions(rules, registered, revisions, schedules)
     failures.extend(problems)
     cases = []
     for rule in rules.rules:
@@ -464,12 +597,17 @@ def exercise(rules, details):
             negative = positive + 1
         else:
             negative = positive + "-different"
-        for case, value, expected in (
-            ("positive", positive, "TRUE"),
-            ("counterexample", negative, "FALSE"),
-            ("missing", None, "UNKNOWN"),
-            ("regression", positive, None),
-        ):
+        trials = (
+            native_cases(rule, conditions[key], examples_by_rule[key])
+            if rule.schedule
+            else (
+                ("positive", positive, "TRUE", "TRUE", None),
+                ("counterexample", negative, "FALSE", "FALSE", None),
+                ("missing", None, "UNKNOWN", "UNKNOWN", None),
+                ("regression", positive, None, None, None),
+            )
+        )
+        for case, value, expected, observed, examples in trials:
             when = rule.effective_from
             if case == "regression":
                 when = when - timedelta(days=1) if when > date.min else when
@@ -486,15 +624,23 @@ def exercise(rules, details):
             fired = any(
                 e.rule_revision_id == key and e.action == rule.action for e in result.effects
             )
-            passed = actual == expected and fired == (
-                expected == "TRUE" and key not in result.excepted_rule_revision_ids
+            hard = rule.priority_category == "HARD"
+            passed = observed == expected and actual == (
+                "FALSE" if expected == "EXCEPTED" else expected
             )
-            if case == "missing":
-                passed &= any(
+            passed &= fired == (
+                hard and expected == "TRUE" and key not in result.excepted_rule_revision_ids
+            )
+            if expected == "UNKNOWN":
+                passed &= hard == any(
                     i.code == "UNKNOWN_REQUIRED_FIELD" and i.resolution_target == key
                     for i in result.issues
                 )
-            if case == "positive" and any(i.code == "DEPENDENCY_CONFLICT" for i in result.issues):
+            if (
+                hard
+                and case == "positive"
+                and any(i.code == "DEPENDENCY_CONFLICT" for i in result.issues)
+            ):
                 passed = False
             if not passed:
                 failures.append(f"{key}/{case}")
@@ -504,7 +650,9 @@ def exercise(rules, details):
                 "passed": passed,
                 "result": canonical_hash(result),
             }
-            if reviewed:
+            if rule.schedule:
+                receipt.update(inputs=examples, observed=observed, expected=expected)
+            elif reviewed:
                 receipt.update(inputs=[inputs], observed=actual, expected=expected)
             if reviewed and rule.priority_category == "HARD":
                 applied = {e.rule_revision_id for e in result.effects}

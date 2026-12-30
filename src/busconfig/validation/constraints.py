@@ -89,6 +89,7 @@ class RuleContext:
         self.rule_set = snapshot_rules(knowledge)
         self.issues = []
         self.facts = None
+        self.schedule = None
         if index.replay_issue:
             self.issues.append(index.replay_issue)
         self.issues.extend(scope_issues(order))
@@ -125,11 +126,18 @@ class RuleContext:
                 )
             )
         if not self.issues:
+            self.schedule = index.schedule_projection(knowledge)
+            projected = tuple(project_rule_facts(index, knowledge))
+            parents = {}
+            if self.schedule:
+                projected += tuple(self.schedule.operands)
+                parents = self.schedule.parents
             self.facts = FactSet(
                 order_snapshot_id=order.order_snapshot_id,
                 scope=order.context.rule_scope,
                 as_of=order.context.rule_as_of,
-                facts=tuple(project_rule_facts(index, knowledge)),
+                facts=projected,
+                parents=parents,
                 assessments=tuple(assessments),
             )
 

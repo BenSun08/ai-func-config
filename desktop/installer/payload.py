@@ -41,7 +41,7 @@ MODULES = {
     ),
     "knowledge": (
         "__init__ authoring command compiler compositions engineering rule_contracts rules "
-        "snapshots tabular"
+        "schedule_rules snapshots tabular"
     ),
     "models": "__init__ coverage",
     "orders": "__init__ interpreter linker mica mica_v2 native replay templates",
@@ -51,7 +51,7 @@ MODULES = {
     "selection": "__init__ planner",
     "validation": (
         "__init__ behavior candidate composition conditions constraints drives order "
-        "source_behavior"
+        "pending_demand schedule_rules source_behavior"
     ),
 }
 WHEELS = set(

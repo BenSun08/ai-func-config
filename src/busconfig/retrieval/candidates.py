@@ -296,16 +296,26 @@ class CatalogIndex:
         )
         return ranked[:limit], len(ranked), search
 
-    def related_rules(self, function_ids) -> tuple[RuleRevision, ...]:
+    def related_rules(self, function_ids, active_hints=()) -> tuple[RuleRevision, ...]:
         rule_set = self.rule_set
         if not rule_set:
             return ()
         relevant = {
             r.rule_revision_id
             for r in self.rules
-            if r.scope in function_ids
-            or effect_functions(r.action) & function_ids
-            or (isinstance(r.action, Dependency) and r.action.parent.function_id in function_ids)
+            if (
+                not r.schedule
+                or r.priority_category != "HINT"
+                or r.rule_revision_id in active_hints
+            )
+            and (
+                r.scope in function_ids
+                or effect_functions(r.action) & function_ids
+                or (r.schedule and r.schedule.target in function_ids)
+                or (
+                    isinstance(r.action, Dependency) and r.action.parent.function_id in function_ids
+                )
+            )
         }
         # Rules reference reviewed exceptions by revision ID. Supply those
         # definitions as well so the consumer can see the whole condition.
@@ -313,16 +323,21 @@ class CatalogIndex:
         pending = list(relevant)
         while pending:
             rule = by_id[pending.pop()]
-            for exception in rule.exceptions:
-                if exception not in relevant:
-                    pending.append(exception)
-                    relevant.add(exception)
+            parents = rule.schedule.parents if rule.schedule else ()
+            for revision in (*rule.exceptions, *parents):
+                if revision not in relevant:
+                    pending.append(revision)
+                    relevant.add(revision)
         return tuple(
             RuleRevision(
                 rule_revision_id=rule.rule_revision_id,
                 revision=rule.revision,
                 scope=rule.scope,
-                predicate=rule.condition.model_dump_json() if rule.condition else "Informational",
+                predicate=rule.schedule.model_dump_json()
+                if rule.schedule
+                else rule.condition.model_dump_json()
+                if rule.condition
+                else "Informational",
                 effect=rule.action.model_dump_json(),
                 exceptions=rule.exceptions,
                 evidence_ids=(rule.source_block_id,),
@@ -546,7 +561,7 @@ def _retrieve_candidates(context: OrderEvidenceContext, index: CatalogIndex) -> 
         else "NO_MATCH_FOUND",
         exclusions=tuple(exclusions),
         sources=sources,
-        rules=index.related_rules(owners),
+        rules=index.related_rules(owners, context.review_hints),
         composition_templates=tuple(
             t for t in index.compositions if owners.intersection(t.participants)
         ),

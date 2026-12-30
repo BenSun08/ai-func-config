@@ -705,23 +705,12 @@ def test_behavior_request_is_a_positive_claim_on_its_own_branch(tmp_path, later)
 def test_review_of_missing_schedule_cells_rechecks_only_the_answered_device(
     bound_original, tmp_path
 ):
-    from busconfig.desktop.delivery import cells
-    from synthetic.renderers.desktop import library
+    from tests.desktop.test_native_workstation import publish_conditions
 
     c = bound_original({"logic": {"F8": None}, "pins": {"E6": "未知"}})
     folder = tmp_path / "originals"
-    book = library()
-    book.active["B1"] = "Q.1"
     names = {"F-Q-S5-08_2": ("action", "ALERT"), "F-Q-S2-08_2": ("peer", "LIGHT")}
-    for i, row in enumerate(c.rows("library", target="published"), 3):
-        if row["function"] in names:
-            key, value = names[row["function"]]
-            row["condition"] += f"\n设置 {key} = {value}"
-        for column, value in enumerate(cells(row), 1):
-            book.active.cell(i, column).value = value
-    book.save(folder / "library.xlsx")
-    book.close()
-    c.publish_library(folder / "library.xlsx")
+    publish_conditions(c, folder, names)
     c.publish_experience(c.import_experience(folder)["draft"])
     files = grants(c, folder)
     accept(c, files, preview(c, files))
