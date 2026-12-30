@@ -46,6 +46,10 @@ class Inputs:
     order: LinkedOrder
     knowledge: TabularSnapshot
 
+    def require_current_reading(self):
+        if "layouts" in self.manifest and not self.order.context.schedule:
+            raise Fault("SCHEDULE_REBIND_REQUIRED")
+
     @property
     def run(self):
         return self.manifest["run"]
@@ -177,12 +181,14 @@ class Runner:
                 if store.state()["run"] != run or status(store, run)["status"] != "interrupted":
                     raise Fault("NOT_RESUMABLE")
                 context = pinned(store, run)
+                context.require_current_reading()
                 store.db.execute(
                     "UPDATE runs SET status='queued',stage='queued' WHERE id=?", (run,)
                 )
             else:
                 run = secrets.token_hex(16)
                 context = inputs(store, run, command.max_nodes)
+                context.require_current_reading()
                 store.db.execute(
                     "INSERT INTO runs VALUES(?,?,?,?,'queued','queued')",
                     (

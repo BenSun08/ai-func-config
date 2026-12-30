@@ -8,6 +8,7 @@ from busconfig.domain.contracts import Issue, ValueState
 from busconfig.domain.serialization import canonical_hash
 
 SCHEDULE_PARSER = "calibrated-schedules-v1"
+MAX_LINK_GROUP = 128
 
 
 def schedule_literal(block):
@@ -340,7 +341,7 @@ def _custom_scope(order):
 
 def link_policy(order, registry=None):
     """Select the reader from the native source profile before resolving owners."""
-    if _custom_scope(order):
+    if (order.context and order.context.schedule) or _custom_scope(order):
         return CUSTOM_LINK_POLICY
     if any(
         c.kind == "DEMAND"

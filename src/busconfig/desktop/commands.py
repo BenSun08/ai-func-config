@@ -67,6 +67,7 @@ class Query(DomainModel):
         "issues",
         "confirmations",
         "targets",
+        "scopes",
         "evidence",
         "revisions",
         "exports",

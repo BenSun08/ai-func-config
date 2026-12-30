@@ -1216,7 +1216,15 @@ class ChangeImpact(VersionedModel):
     approval_eligible: bool
 
 
+class ScheduleReading(DomainModel):
+    """The four original schedules certify one effective date, not an open-ended interval."""
+
+    version: Literal["scoped-schedules-v1"] = "scoped-schedules-v1"
+    as_of: date
+
+
 class OrderContext(VersionedModel):
+    schedule: ScheduleReading | None = Field(default=None, exclude_if=lambda v: v is None)
     link_policy: (
         Literal[
             "order-link-v2",
@@ -1256,6 +1264,10 @@ class OrderContext(VersionedModel):
     def other_revisions_only(self) -> Self:
         if (self.rule_scope is None) != (self.rule_as_of is None):
             raise ValueError("Rule scope and effective date must be supplied together")
+        if self.schedule and (
+            self.language_profile or self.rule_as_of not in (None, self.schedule.as_of)
+        ):
+            raise ValueError("Schedule profile and effective date must match the original order")
         if any(b.snapshot_id == self.order_snapshot_id for b in self.baselines):
             raise ValueError("A baseline must be a different order snapshot")
         return self
@@ -1335,6 +1347,8 @@ class Clarification(DomainModel):
 
 class DemandEvidence(DomainModel):
     function_id: FunctionId
+    negative_ids: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda v: not v)
+    unverified_ids: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda v: not v)
     evidence_ids: tuple[Identifier, ...]
     policy_id: Identifier | None = None
 

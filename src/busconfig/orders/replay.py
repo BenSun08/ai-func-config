@@ -8,7 +8,7 @@ from busconfig.domain.invariants import source_block_id
 from busconfig.domain.order_sources import SCHEDULE_PARSER, issue, order_id, schedule_marker
 from busconfig.domain.serialization import canonical_json
 from busconfig.orders import mica_v2
-from busconfig.orders.interpreter import _ledger, native_requirement
+from busconfig.orders.interpreter import _ledger, native_requirement, valid_schedule
 from busconfig.orders.mica import COLUMNS, parse_mica, projections, valid_native_identity
 from busconfig.orders.templates import REGISTRY_VERSION, parse_clause
 
@@ -59,6 +59,8 @@ def replay_issue(order):
         for d in documents.values()
         if not valid_native_identity(d, order.source_blocks)
     }
+    if not valid_schedule(order):
+        bad.add(order.order_snapshot_id)
     for b in order.source_blocks:
         doc = documents[b.document_id]
         if (doc.parser_version == SCHEDULE_PARSER) != (

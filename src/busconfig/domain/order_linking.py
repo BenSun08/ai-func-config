@@ -19,6 +19,7 @@ from busconfig.domain.order_sources import (
     CUSTOM_LINK_POLICY,
     ENDPOINT,
     LABEL_FIELDS,
+    MAX_LINK_GROUP,
     NATIVE_FIELDS,
     NATIVE_ID,
     SIGNAL_IDENTITY,
@@ -38,6 +39,7 @@ from busconfig.domain.order_sources import (
     projected_assertion_ids,
     schedule_literal,
 )
+from busconfig.domain.schedule_facts import ScheduleFacts
 from busconfig.domain.serialization import canonical_json
 
 _IDENTITY_FIELDS = frozenset(
@@ -51,7 +53,6 @@ _IDENTITY_FIELDS = frozenset(
     }
 )
 _FACT_FIELDS = NATIVE_FIELDS.difference(LABEL_FIELDS)
-_MAX_LINK_GROUP = 128
 
 
 @dataclass(frozen=True)
@@ -204,7 +205,7 @@ def _link_rows(order, observations, disputed):
 
     pairs, oversized, issues = set(), set(), []
     for (kind, key), members in by_key.items():
-        if len(members) > _MAX_LINK_GROUP:
+        if len(members) > MAX_LINK_GROUP:
             oversized.update(members)
             target = order_id("LINK-GROUP", scope, kind, key)
             issues.append(
@@ -501,6 +502,9 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
     ]
     from busconfig.domain.reviews import apply_fact_answers
 
+    schedule = ScheduleFacts(order, current) if order.context.schedule else None
+    if schedule:
+        fact_claims = schedule.scalar_claims(fact_claims, canonical, issues)
     slots = _review_slots(order, fact_claims, blocks, derived_ids)
     facts, fact_issues = _resolve_facts(order, slots, canonical)
     facts, fact_issues = apply_fact_answers(order, facts, fact_issues)
@@ -520,7 +524,16 @@ def derive_links(order: OrderInterpretation, aliases: AliasRegistry, source_issu
         for subject in sorted(instance_ids)
     )
     demand = build_demands(
-        order, aliases, native, observations, canonical, instances, facts, issues, source_issues
+        order,
+        aliases,
+        native,
+        observations,
+        canonical,
+        instances,
+        facts,
+        issues,
+        source_issues,
+        schedule,
     )
     return dict(
         issues=tuple(issues),

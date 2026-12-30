@@ -152,7 +152,15 @@ class Workstation:
                 )
                 if not query.revision or query.revision == row[1]
             ]
-        if query.resource in {"revisions", "coverage", "trace", "choices", "issues", "targets"}:
+        if query.resource in {
+            "revisions",
+            "coverage",
+            "trace",
+            "choices",
+            "issues",
+            "targets",
+            "scopes",
+        }:
             return records.read(store, query)
         if query.resource == "evidence" and query.revision:
             return records.read(store, query)

@@ -192,6 +192,7 @@ const UI = (() => {
   }
   const faults = {
     STALE_STATE: "项目已变更，已刷新。请以当前版本重新操作。",
+    SCHEDULE_REBIND_REQUIRED: "旧版原件记录仅供回放。请重新预览并绑定四份原件，再运行或复核。",
     PREVIEW_CHANGED: "预览已过期或文件内容已变化。请重新核对原件版式。",
     DUPLICATE_INPUT: "发现内容完全相同的文件。请为四份资料分别选取正确的工作簿。",
     MIXED_ORDERS: "订单号、修订或生效日期不一致，请核对四份资料。",

@@ -94,6 +94,53 @@
     }, 900);
   }
 
+  const sourceNames = { vehicle: "车型配置", pins: "引脚定义", switches: "开关布局", logic: "低压控制" };
+  const scopeFields = {
+    Location: "位置", qualification: "限定", controller: "控制器", pin: "端子", direction: "方向",
+    multiplex: "复用", entry: "入口", channel: "通道", message_role: "报文角色", prior: "前态",
+    event: "事件", guard: "守卫", window_ms: "时窗（毫秒）",
+  };
+  function reading(row) {
+    if (row.value == null) return row.raw || "空白";
+    if (typeof row.value === "boolean") return row.value ? "是" : "否";
+    if (typeof row.value === "object") return JSON.stringify(row.value);
+    return String(row.value) + (row.unit ? " " + row.unit : "");
+  }
+  async function scopes(owner, revision, more = false) {
+    if (!more) delete s.pages.scopes;
+    const data = await page("scopes", { revision, target: owner }, "scopes", 10, () =>
+      scopes(owner, revision, true)
+    );
+    modal(
+      owner + " · 设备证据",
+      note("仅列出本单原件。点击单元格可查看依据或同一范围内的反证。"),
+      table(
+        ["设备与生效日", "来源与范围", "字段与取值", "原件位置"],
+        data.rows.map((row, i) => {
+          const context = Object.entries(row.context)
+            .filter(([key, value]) => scopeFields[key] && value != null)
+            .map(([key, value]) => scopeFields[key] + " " + value);
+          const label = row.property === "function.required" ? "功能必需" : row.cells[0]?.label;
+          return [
+            h("div", "wrap", h("b", "", row.device || "待核设备"), note(row.as_of)),
+            h("div", "wrap", sourceNames[row.role], note(context.join(" · "))),
+            h("div", "wrap", label, h("pre", "source", reading(row))),
+            actions(...row.cells.map((cell, j) =>
+              btn(
+                (cell.side === "support" ? "依据 " : "反证 ") + cell.cell,
+                () => UI.evidence(cell.block, revision),
+                "scope-source-" + i + "-" + j,
+                "compact"
+              )
+            )),
+          ];
+        })
+      ),
+      data.nav,
+      btn("返回候选比较", () => UI.candidates(owner, revision, true), "scopes-back")
+    );
+  }
+
   UI.candidates = async (owner, revision, more = false) => {
     if (!more) delete s.pages.alternatives;
     const data = await page("choices", { revision, target: owner }, "alternatives", 6, () =>
@@ -135,6 +182,7 @@
     modal(
       UI.compactName(items[0]?.name || owner) + " · 候选比较",
       actions(
+        items[0]?.scoped && btn("查看设备证据", () => scopes(owner, revision), "open-scopes", "compact"),
         ...facts.flatMap((f) =>
           f.blocks.map((b) =>
             btn(f.property + " · 查看来源", () => UI.evidence(b, revision), "", "compact")

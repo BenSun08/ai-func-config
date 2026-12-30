@@ -35,6 +35,8 @@ def report_version(order: LinkedOrder | None = None) -> str:
         components += (source_behavior.VERSION,)
     if order is not None and (policy := link_policy(order)):
         components += (policy,)
+    if order is not None and order.context and order.context.schedule:
+        components += (order.context.schedule.version,)
     if behavior_evidence.applies(order):
         components += (behavior_evidence.VERSION,)
     if components == _V1_COMPONENTS:

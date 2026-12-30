@@ -187,6 +187,7 @@ def prepare(store, files, command, cleanup):
 
     if recovering:
         raise Fault("NO_PENDING_EXPORT")
+    checked[0].require_current_reading()
     with transaction(store.db):
         template = None
         if command.template:

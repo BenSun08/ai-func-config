@@ -169,6 +169,8 @@ def apply_demand_answers(order, result, claims, connections):
                 )
             ),
             policy_id="REVIEWED_DEMAND",
+            negative_ids=previous.negative_ids if previous else (),
+            unverified_ids=previous.unverified_ids if previous else (),
         )
     return dict(
         result,

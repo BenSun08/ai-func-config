@@ -192,6 +192,7 @@ def current(store):
 def execute(store, command):
     state = store.guard(command)
     context, before, chain = replay(store)
+    context.require_current_reading()
     if isinstance(command, Confirm):
         data = confirmation(context, before, chain, state["actor"])
         if data["payload"] != command.payload or data["report"] != command.report:
