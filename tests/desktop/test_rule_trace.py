@@ -158,7 +158,8 @@ def test_an_exception_cannot_suppress_an_unevaluated_dependency(library_client, 
         "编号": "OTHER",
         "作用": "互斥",
         "例外": "CALL-GLOW.1",
-        "触发证据": "F-CALL.call = text",
+        "触发证据": "F-TRIM.trim = birch",
+        "反例": "F-TRIM.trim = jade",
     }
     client.publish_experience(client.edit_experience([parent, opposite])["draft"])
     client.bind(prism, "alternative")
@@ -180,7 +181,8 @@ def test_inactive_exception_cannot_take_credit_for_changed_rejection_text(bound_
         "编号": "EX",
         "作用": "互斥",
         "例外": RULE,
-        "触发证据": f"{S6}.pattern = still",
+        "触发证据": "F-Q-S5-08_2.pattern = steady",
+        "反例": "F-Q-S5-08_2.pattern = pulse",
         "截止日期": expiry,
     }
     client.publish_experience(client.edit_experience([original, expired])["draft"])
@@ -230,6 +232,51 @@ def test_impact_rejects_a_replaced_manifest_or_receipt(bound, change):
         with pytest.raises(Fault, match=expected):
             c.rows("rule_checks", **query)
     assert before == unchanged(c)
+
+
+def test_a_true_dependency_waits_for_its_unresolved_named_exception(bound_original):
+    from busconfig.desktop import runs
+    from busconfig.validation.constraints import RuleContext
+
+    changes = ONLY_SETTING | {"logic": {"J8": "功能 F-Q-S5-08_2 必需"}}
+    c = bound_original(changes)
+    [first] = c.rows("experience")
+    exception = first | {
+        "编号": "EX",
+        "作用": "互斥",
+        "例外": RULE,
+        "触发证据": "F-Q-S5-08_2.pattern = pulse",
+        "反例": "F-Q-S5-08_2.pattern = steady",
+        "生效日期": "2026-04-01",
+        "截止日期": "2026-05-31",
+    }
+    c.publish_experience(c.edit_experience([first, exception])["draft"])
+    bound_original(changes)
+    ctx = runs.inputs(c.app.store, "fixed", 10000)
+    result = RuleContext(ctx.order, ctx.knowledge).evaluate({S6: first["前提版本"]})
+    assert {r.rule_revision_id: r.outcome for r in result.outcomes} == {
+        RULE: "TRUE",
+        "EX.1": "UNKNOWN",
+    }
+    assert not result.effects and not result.derived_requirements
+    assert not result.excepted_rule_revision_ids
+    assert any(
+        i.code == "UNKNOWN_REQUIRED_FIELD" and i.resolution_target == "EX.1" for i in result.issues
+    )
+    assert not c.run()["eligible"]
+
+
+def test_the_positive_case_must_be_possible_for_its_pinned_parent(bound_original):
+    c = bound_original({})
+    [original] = c.rows("experience")
+    impossible = original | {"触发证据": original["反例"], "反例": original["触发证据"]}
+    # A rejected edit can roll back SQLite writes. Check the visible draft,
+    # release, event history and stored rows after reopening the project.
+    before = c.state, c.rows("events"), c.rows("experience")
+    with pytest.raises(Fault, match="INCOMPATIBLE_PARENT_H3"):
+        c.edit_experience([impossible])
+    c.reopen()
+    assert (c.state, c.rows("events"), c.rows("experience")) == before
 
 
 @pytest.mark.parametrize("changed", ["order", "budget", "revision", "knowledge"])

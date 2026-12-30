@@ -226,6 +226,7 @@
   function ruleState(rule) {
     if (!rule.in_scope) return "范围或日期不符";
     if (rule.excepted_by.length) return "被例外阻止 · " + rule.excepted_by.join("、");
+    if (rule.pending_exceptions.length) return "例外缺证 · " + rule.pending_exceptions.join("、");
     if (rule.condition === "UNKNOWN") return "缺少证据";
     if (rule.condition === "FALSE") return "条件不成立";
     if (rule.applied) return "已触发";

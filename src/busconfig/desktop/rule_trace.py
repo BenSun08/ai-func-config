@@ -144,6 +144,13 @@ class RuleTrace:
                 )
                 if key in self.final.excepted_rule_revision_ids
                 else [],
+                "pending_exceptions": sorted(
+                    other
+                    for other, result in outcomes.items()
+                    if result.outcome == "UNKNOWN" and key in self.rules[other].exceptions
+                )
+                if outcome and outcome.outcome == "TRUE" and key not in applied
+                else [],
                 "applied": key in applied,
                 "impact": "UNMEASURED",
             }

@@ -1,6 +1,7 @@
 """Typed, serializable experience rules and their evaluation context."""
 
 from datetime import date
+from graphlib import CycleError, TopologicalSorter
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
@@ -25,6 +26,8 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.immutable import FrozenMap
 from busconfig.domain.invariants import source_block_id
+
+REVIEWED_PROFILE = "experience-v2"
 
 type Scalar = bool | int | float | str
 type PathType = Literal["BOOLEAN", "INTEGER", "NUMBER", "STRING"]
@@ -88,6 +91,7 @@ class CompiledRule(VersionedModel):
     effective_from: date
     effective_through: date | None
     condition: Predicate | None
+    counterexample: Comparison | None = Field(default=None, exclude_if=lambda v: v is None)
     action: Action
     priority_category: Priority
     exceptions: tuple[Identifier, ...]
@@ -108,6 +112,14 @@ class CompiledRule(VersionedModel):
             "EVIDENCE_HINT": "HINT",
             "INFORMATIONAL": "INFORMATIONAL",
         }.get(self.action.type, "HARD")
+        if self.counterexample and (
+            not isinstance(self.condition, Comparison)
+            or self.condition.path != self.counterexample.path
+            or self.condition.op != "eq"
+            or self.counterexample.op != "eq"
+            or self.condition.value == self.counterexample.value
+        ):
+            raise ValueError("Counterexample must change the value of the tested field")
         if self.priority_category != category:
             raise ValueError("Priority category must agree with the rule action")
         if (self.condition is None) != (category == "INFORMATIONAL"):
@@ -115,6 +127,20 @@ class CompiledRule(VersionedModel):
         if self.effective_through and self.effective_through < self.effective_from:
             raise ValueError("Effective range ends before it starts")
         return self
+
+
+def _check_dependency_cycles(rules):
+    """Every new dependency edge starts on one of these inclusive boundaries."""
+    dependencies = [r for r in rules if isinstance(r.action, Dependency)]
+    for day in {r.effective_from for r in dependencies}:
+        edges = {}
+        for r in dependencies:
+            if r.effective_from <= day <= (r.effective_through or date.max):
+                edges.setdefault(r.action.function_id, set()).add(r.action.parent.function_id)
+        try:
+            TopologicalSorter(edges).prepare()
+        except CycleError as exc:
+            raise ValueError("Circular experience dependency") from exc
 
 
 def effect_functions(action):
@@ -210,6 +236,10 @@ class RuleSet(VersionedModel):
             if r.condition is not None:
                 try:
                     validate_predicate(r.condition, self.fact_paths)
+                    if r.counterexample:
+                        if self.source.layout_profile != REVIEWED_PROFILE:
+                            raise ValueError("Counterexample needs a reviewed profile")
+                        validate_predicate(r.counterexample, self.fact_paths)
                 except ValueError as exc:
                     raise RuleViolation(str(exc), r) from exc
             act = r.action
@@ -251,6 +281,8 @@ class RuleSet(VersionedModel):
                         "Exception needs a named, overlapping hard rule; chains are unsupported",
                         *involved,
                     )
+        if self.source.layout_profile == REVIEWED_PROFILE:
+            _check_dependency_cycles(self.rules)
         for ranges in windows.values():
             ordered = sorted(ranges, key=lambda row: row.effective_from)
             for prior, following in zip(ordered, ordered[1:]):

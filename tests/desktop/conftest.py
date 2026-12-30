@@ -6,7 +6,7 @@ from tests.desktop.helpers import Client
 
 @pytest.fixture(scope="session")
 def prism(tmp_path_factory):
-    return render(tmp_path_factory.mktemp("prism") / "展车")
+    return render(tmp_path_factory.mktemp("prism") / "展车", reviewed=True)
 
 
 @pytest.fixture

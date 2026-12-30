@@ -27,6 +27,7 @@ EXPERIENCE = (
     "生效日期",
     "截止日期",
 )
+EXTENDED_EXPERIENCE = (*EXPERIENCE, "反例")
 ROLES = {"vehicle": "车型配置", "pins": "引脚定义", "switches": "开关布局", "logic": "逻辑表"}
 HEADERS = ("Item", "Component ID", "要求", "历史记录")
 TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")

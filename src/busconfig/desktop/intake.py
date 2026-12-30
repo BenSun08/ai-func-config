@@ -226,6 +226,10 @@ def bind(store, files, command, previewed=None):
     library, experience = state["library"], state["experience"]
     if not library:
         raise Fault("PUBLISH_LIBRARY_FIRST")
+    if experience:
+        from busconfig.desktop.experience import require_reviewed
+
+        require_reviewed(store, experience)
     originals = {}
     if command.calibration:
         if previewed is None or previewed.confirmation != command.calibration:

@@ -174,7 +174,7 @@ class Window:
 
 @pytest.fixture(scope="session")
 def files(tmp_path_factory):
-    return render(tmp_path_factory.mktemp("ui-inputs") / "展车")
+    return render(tmp_path_factory.mktemp("ui-inputs") / "展车", reviewed=True)
 
 
 @pytest.fixture
@@ -461,6 +461,9 @@ def test_rule_authoring_pinned_fallback_and_separate_reference(window):
     w.press("experience-test")
     w.press("cases")
     expect(p.locator("#dialog tbody tr")).to_have_count(4)
+    expect(p.locator("#dialog")).to_contain_text("工程反例")
+    expect(p.locator("#dialog")).to_contain_text("F-CALL.call = text")
+    expect(p.locator("#dialog")).to_contain_text("预期 不成立，实测 不成立")
     p.keyboard.press("Escape")
     w.press("experience-publish")
     w.step(8)
@@ -533,7 +536,7 @@ def test_original_layout_preview_cancel_chapters_and_pinned_decision(window, tmp
 
     w = window
     c, p = w.pipe, w.page
-    q = render_quartz(tmp_path / "合成原件")
+    q = render_quartz(tmp_path / "合成原件", reviewed=True)
     w.files = q
     w.fill("project-name", "原件复核")
     w.fill("actor", "示例审核员")
@@ -665,7 +668,7 @@ def test_native_long_names_source_changes_and_recalibration(window, tmp_path):
 
     w, p, c = window, window.page, window.pipe
     p.set_viewport_size({"width": 640, "height": 420})
-    w.files = render_quartz(tmp_path / "长名称")
+    w.files = render_quartz(tmp_path / "长名称", reviewed=True)
     doc = chapters()
     doc.paragraphs[2].text = "08.2 " + "展" * 2048
     doc.paragraphs[5].text = "08.2.01 " + "图" * 2048

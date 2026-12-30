@@ -28,7 +28,24 @@ uv run --frozen python -m evals.desktop.study demo --output "$work/prism"
 uv run --frozen pytest -q tests/acceptance/test_desktop_quality.py
 ```
 
-| Reproducible input or output | SHA-256 |
+The demo now uses the [reviewed workbook](../guides/desktop.md#experience-authoring).
+The four orders, library, label commitment and scoring rules are unchanged.
+Of 19 workbook files in the sample, only `experience.xlsx` changed.
+The inventory and schema files differ from their previous versions only
+in the scorer fingerprint, which includes the development input generator.
+
+| Current input or output | SHA-256 |
+| --- | --- |
+| Reviewed Prism manifest | `0ce066b5de0d7395f7aec042b9bb9d9b317ea35251c3cf0e09193e0ca4cc9ea4` |
+| Criteria and scorer code | `a6c025109a87359126a16dadb3480a06999be77b5c208d2ecb73e6bfcd38b750` |
+| Canonical inventory report | `58c3133ae001b848543d853a3256e8b56c1752b81f1e1d73020261a822e32394` |
+| Registration and label schema | `11cfc723893e82276659102a19e45c58e8b84f44843ecbc0383cfb4dd23f4bc6` |
+
+For earlier runs, keep these original pins. The sample generator without
+`--reviewed` still gives the original manifest. Use the original checkout
+and lock to verify an earlier registration.
+
+| Historical input or output | SHA-256 |
 | --- | --- |
 | D00 Prism manifest | `1070dbe5c345ce5c0ef1026996b838e20c1fee4818d73a48ae2fbc75b6a01631` |
 | Criteria and scorer code | `e2db43d9725bf2e752e1806c34604cc76cc023afe47e95b2b749f8121ed6ebbd` |

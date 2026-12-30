@@ -37,6 +37,7 @@ from busconfig.knowledge.compiler import (
     read_authoring_rows,
 )
 from busconfig.knowledge.rule_contracts import (
+    REVIEWED_PROFILE,
     Comparison,
     CompiledRule,
     FactSet,
@@ -373,6 +374,7 @@ def _evaluate_rules(facts, rules, selections, *, include_preferences):
     assessments = {a.config_revision_id: a for a in facts.assessments}
     outcomes, guards, questions, issues = [], [], [], []
     active = {}
+    pending_exceptions = set()
     assertion_ids = {}
     for rule in rules.rules:
         if (
@@ -419,6 +421,10 @@ def _evaluate_rules(facts, rules, selections, *, include_preferences):
             )
         )
         if truth is None:
+            if rules.source.layout_profile == REVIEWED_PROFILE:
+                # In reviewed workbooks a hard effect must wait for all
+                # in-scope exceptions to be excluded. Preserve v1 replay.
+                pending_exceptions.update(rule.exceptions)
             question = f"Resolve {', '.join(sorted(unknown))} for {rule.rule_revision_id}"
             questions.append(question)
             if rule.priority_category == "HARD":
@@ -442,19 +448,20 @@ def _evaluate_rules(facts, rules, selections, *, include_preferences):
         for ref in r.exceptions
         if ref in active
     }
+    withheld = excepted | pending_exceptions
     hard = [
         active[r.rule_revision_id]
         for r in rules.rules
         if r.priority_category == "HARD"
         and r.rule_revision_id in active
-        and r.rule_revision_id not in excepted
+        and r.rule_revision_id not in withheld
     ]
     domains, contradictions = _constraints(hard, rules, selections, facts)
     issues.extend(contradictions)
     effects, requirements = [], []
     for rule in rules.rules:
         item = active.get(rule.rule_revision_id)
-        if item is None or rule.rule_revision_id in excepted:
+        if item is None or rule.rule_revision_id in withheld:
             continue
         act = item.action
         if act.type == "PREFER_CONFIG":

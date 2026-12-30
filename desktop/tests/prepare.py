@@ -49,8 +49,8 @@ def build(destination):
     with TemporaryDirectory(dir=output.parent) as temp:
         stage = Path(temp)
         kit = stage / "kit"
-        sample = render(kit / "sample")
-        render_quartz(kit / "quartz")
+        sample = render(kit / "sample", reviewed=True)
+        render_quartz(kit / "quartz", reviewed=True)
         history_probe(kit / "conflict-long-vehicle.xlsx")
         with closing(Client(stage)) as client:
             client.create()

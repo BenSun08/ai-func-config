@@ -216,6 +216,11 @@ const UI = (() => {
     OUTPUT_MISMATCH: "文件复核未通过。保留原文件，另选新目录。",
     STAGING_MISMATCH: "无法核验上次操作的临时文件。已保留现场，请先核对原目录和备份。",
     TEST_EXPERIENCE_FIRST: "当前经验草稿尚未通过测试。",
+    COUNTEREXAMPLE_REQUIRED: "旧经验仅供回放。请给每条规则填写反例，已发布的规则请使用新版本号。",
+    INVALID_COUNTEREXAMPLE: "反例需要同一字段的另一个已登记取值。",
+    INCOMPATIBLE_PARENT: "触发值与前提版本的必要属性不一致。请核对前提版本及触发条件。",
+    INCOMPATIBLE_TARGET: "触发值与目标版本的必要属性不一致。请核对目标版本及触发条件。",
+    INVALID_RULE_SET: "请检查规则版本的重叠日期、例外关系和循环依赖。",
     NEW_RULE_VERSION_REQUIRED: "已发布的规则不能改变含义。请修改版本号。",
     RUN_IN_PROGRESS: "正在选配。请等待完成或取消运行。",
     INVALID_REQUEST: "请检查必填项、文本长度或输入类型。",
@@ -251,6 +256,8 @@ const UI = (() => {
     }
     return (
       (faults[safe] ||
+        (location && faults[safe.slice(0, location.index)] &&
+          faults[safe.slice(0, location.index)] + " 位置 " + location[1]) ||
         (location
           ? "请检查输入表中的 " + location[1] + " 位置。"
           : "操作未完成。请检查输入、版本和文件权限。")) +

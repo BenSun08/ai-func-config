@@ -28,12 +28,17 @@ LIBRARY = "sha256:23596542b01967b00d3f34da8611df54a3d6bb53ab286ee6f051dac78952e7
 EXPERIENCE = "sha256:ec072de02d2a28c34848502e865e2350d775d7121d59df1e05b72eaa7aee2138"
 
 
-def prepare(folder, build=None):
+# The original experience release above stays pinned for historical controls.
+REVIEWED_EXPERIENCE = "sha256:a489cfbaecd649f43f94817dd98af614c52aa6398a7620def8ec86d6b09f7478"
+
+
+def prepare(folder, build=None, *, reviewed=True):
     from desktop.installer.payload import ROOT, worker_files
     from synthetic.renderers.desktop import render
     from tests.desktop.expected import ALTERNATIVE, COMPLETE, SYSTEMS
 
-    sample = render(folder / "prism")
+    sample = render(folder / "prism", reviewed=reviewed)
+    experience = REVIEWED_EXPERIENCE if reviewed else EXPERIENCE
     families = []
     for source in INVENTORY:
         data = asdict(source)
@@ -55,7 +60,7 @@ def prepare(folder, build=None):
             shutil.copyfile(src / file.name, file)
             workbook[role] = digest(file.read_bytes())
         cases.append(
-            Case(order=order, files=workbook, library=LIBRARY, experience=EXPERIENCE, groups=groups)
+            Case(order=order, files=workbook, library=LIBRARY, experience=experience, groups=groups)
         )
         control = {"complete": COMPLETE, "alternative": ALTERNATIVE}.get(order)
         for group in groups:

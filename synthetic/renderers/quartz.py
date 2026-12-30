@@ -178,11 +178,11 @@ def schedules(output, *, alternative=False):
     return output
 
 
-def experience():
+def experience(*, reviewed=False):
     book = workbook()
     sheet = book.create_sheet("经验")
-    sheet.append(["经验草稿", "experience-v1"])
-    sheet.append(EXPERIENCE_HEADERS)
+    sheet.append(["经验草稿", "experience-v2" if reviewed else "experience-v1"])
+    sheet.append((*EXPERIENCE_HEADERS, "反例") if reviewed else EXPERIENCE_HEADERS)
     sheet.append(
         [
             "CALL-AIR",
@@ -199,6 +199,7 @@ def experience():
             "示例工程师",
             "2026-01-01",
             None,
+            *(["F-Q-S6-08_2.pattern = still"] if reviewed else []),
         ]
     )
     for cell in sheet[2]:
@@ -207,11 +208,11 @@ def experience():
     return book
 
 
-def render(output):
+def render(output, *, reviewed=False):
     """Write an original library, one example rule and two compatible orders."""
     output.mkdir(parents=True, exist_ok=False)
     save_native(chapters(), output / "library.docx", zip_system=3)
-    save_native(experience(), output / "experience.xlsx", zip_system=3)
+    save_native(experience(reviewed=reviewed), output / "experience.xlsx", zip_system=3)
     for case in ("complete", "alternative"):
         schedules(output / "orders" / case, alternative=case == "alternative")
     return output
@@ -220,5 +221,9 @@ def render(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    render(parser.parse_args().output)
+    parser.add_argument(
+        "--reviewed", action="store_true", help="Include the reviewed counterexample"
+    )
+    args = parser.parse_args()
+    render(args.output, reviewed=args.reviewed)
     print("Quartz documents created")
