@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from itertools import product
 
 from busconfig.desktop.boundary import Fault
-from busconfig.desktop.workbooks import EXPERIENCE
+from busconfig.desktop.workbooks import EXPERIENCE, EXTENDED_EXPERIENCE
 from busconfig.domain.contracts import (
     CandidateAction,
     Demand,
@@ -19,6 +19,7 @@ from busconfig.domain.contracts import (
 from busconfig.domain.invariants import source_block_id
 from busconfig.domain.serialization import canonical_hash
 from busconfig.knowledge.rule_contracts import (
+    REVIEWED_PROFILE,
     Comparison,
     CompiledRule,
     FactSet,
@@ -37,13 +38,17 @@ def normalize(rows):
     if not 1 <= len(rows) <= 500:
         raise Fault("ROW_COUNT")
     result = []
+    extended = any("反例" in row for row in rows)
+    columns = EXTENDED_EXPERIENCE if extended else EXPERIENCE
     for n, row in enumerate(rows, 3):
-        if set(row) != set(EXPERIENCE):
+        if extended:
+            row = {"反例": None} | row
+        if set(row) != set(columns):
             raise Fault(f"EXPERIENCE_COLUMNS_{n}")
         fields = {}
-        for c, key in enumerate(EXPERIENCE):
+        for c, key in enumerate(columns):
             text = row[key]
-            if (text is None or not text.strip()) and c not in (6, 7, 8, 13):
+            if (text is None or not text.strip()) and c not in (6, 7, 8, 13, 14):
                 raise Fault(f"REQUIRED_{chr(65 + c)}{n}")
             fields[key] = text if text and text.strip() else None
         result.append(fields)
@@ -87,8 +92,64 @@ def action(row, n, owners):
     )
 
 
+def _predicate(row, n, paths, details):
+    match = PREDICATE.fullmatch(row["触发证据"])
+    if not match:
+        raise Fault(f"UNSUPPORTED_PREDICATE_D{n}")
+    owner, prop, literal = match.groups()
+    clause = parse_clause(f"设置 {prop} = {literal}", frozenset())
+    path = f"{owner}.{prop}"
+    if (
+        path not in paths
+        or not clause
+        or clause.kind != "FACT"
+        or clause.value in ("UNKNOWN", "NOT_APPLICABLE")
+        or not any(
+            r["function"] == owner
+            and canonical_hash(r["fields"].get(prop)) == canonical_hash(clause.value)
+            for r in details["rows"]
+        )
+    ):
+        raise Fault(f"UNREGISTERED_FACT_D{n}")
+    return Comparison(op="eq", path=path, value=clause.value)
+
+
+def _counterexample(row, n, paths, details, condition):
+    if not row.get("反例"):
+        # Allow a multi-row legacy workbook to be filled in one row at a time.
+        # The reviewed publication test rejects every missing example.
+        return None
+    try:
+        other = _predicate({"触发证据": row["反例"]}, n, paths, details)
+    except Fault as exc:
+        raise Fault("INVALID_COUNTEREXAMPLE") from exc
+    if other.path != condition.path or other.value == condition.value:
+        raise Fault("INVALID_COUNTEREXAMPLE")
+    return other
+
+
+def _opposes(value, expected):
+    # Treat an unspecified library field as unresolved. Preserve zero versus false.
+    return value not in (None, "UNKNOWN") and (
+        type(value) is not type(expected) or value != expected
+    )
+
+
+def _check_pair(condition, row, revisions, n):
+    if row["作用"] not in ("依赖", "互斥"):
+        return
+    owner, prop = condition.path.rsplit(".", 1)
+    for field, code in (("前提版本", "PARENT_H"), ("目标版本", "TARGET_G")):
+        revision = revisions[row[field]]
+        if owner == revision["function"]:
+            value = revision["fields"].get(prop)
+            if _opposes(value, condition.value):
+                raise Fault(f"INCOMPATIBLE_{code}{n}")
+
+
 def compile_rows(rows, doc, details, reviewer):
-    owners = {r["choice"]: r["function"] for r in details["rows"]}
+    revisions = {r["choice"]: r for r in details["rows"]}
+    owners = {key: r["function"] for key, r in revisions.items()}
     paths = {
         f"{function}.{key}": TYPES[kind]
         for function, fields in details["types"].items()
@@ -103,34 +164,21 @@ def compile_rows(rows, doc, details, reviewer):
         seen.add(revision)
         if row["范围"] != details["scope"]:
             raise Fault(f"INVALID_SCOPE_C{n}")
-        match = PREDICATE.fullmatch(row["触发证据"])
-        if not match:
-            raise Fault(f"UNSUPPORTED_PREDICATE_D{n}")
-        owner, prop, literal = match.groups()
-        clause = parse_clause(f"设置 {prop} = {literal}", frozenset())
-        path = f"{owner}.{prop}"
-        if (
-            path not in paths
-            or not clause
-            or clause.kind != "FACT"
-            or clause.value in ("UNKNOWN", "NOT_APPLICABLE")
-            or not any(
-                r["function"] == owner
-                and canonical_hash(r["fields"].get(prop)) == canonical_hash(clause.value)
-                for r in details["rows"]
-            )
-        ):
-            raise Fault(f"UNREGISTERED_FACT_D{n}")
+        condition = _predicate(row, n, paths, details)
         if row["证据缺失"] != "阻断":
             raise Fault(f"INVALID_MISSING_POLICY_J{n}")
         start = parse_date(row["生效日期"], f"M{n}")
         end = parse_date(row["截止日期"], f"N{n}") if row["截止日期"] else None
         if end and end < start:
             raise Fault(f"INVALID_DATE_N{n}")
-        locator = XlsxLocator(sheet="经验", cells=tuple(f"{c}{n}" for c in "ABCDEFGHIJKLMN"))
+        columns = "ABCDEFGHIJKLMNO" if doc.layout_profile == REVIEWED_PROFILE else "ABCDEFGHIJKLMN"
+        locator = XlsxLocator(sheet="经验", cells=tuple(f"{c}{n}" for c in columns))
         exceptions = tuple(row["例外"].split(",")) if row["例外"] else ()
         if len(exceptions) != len(set(exceptions)):
             raise Fault(f"EXCEPTION_I{n}")
+        effect = action(row, n, owners)
+        if doc.layout_profile == REVIEWED_PROFILE:
+            _check_pair(condition, row, revisions, n)
         rules.append(
             CompiledRule(
                 rule_id=ident,
@@ -139,11 +187,12 @@ def compile_rows(rows, doc, details, reviewer):
                 scope=row["范围"],
                 effective_from=start,
                 effective_through=end,
-                condition=Comparison(op="eq", path=path, value=clause.value),
-                action=action(row, n, owners),
+                condition=condition,
+                counterexample=_counterexample(row, n, paths, details, condition),
+                action=effect,
                 priority_category="HARD",
                 exceptions=exceptions,
-                source_ref=f"经验!A{n}:N{n}",
+                source_ref=f"经验!A{n}:{columns[-1]}{n}",
                 basis=row["依据"],
                 owner=row["作者"],
                 review_state="CONFIRMED",
@@ -212,8 +261,7 @@ def groups(active):
 
 
 def combinations(domains):
-    # Omitting one path also exercises a non-firing exception. The evaluator
-    # distinguishes a missing predicate from a contradictory hard obligation.
+    # Omission represents missing evidence, distinct from a known non-match.
     keys = sorted(domains)
     for values in product(*[(None, *sorted(domains[key])) for key in keys]):
         yield {k: v for k, v in zip(keys, values, strict=True) if v is not None}
@@ -260,7 +308,89 @@ def extend(branch, owner, choices):
         yield branch | {owner: choice}
 
 
-def interactions(rules):
+def _exception_values(rules, details):
+    if rules.source.layout_profile != REVIEWED_PROFILE:
+        return {}
+    values = {r.condition.path: set() for r in rules.rules if r.exceptions}
+    if values:
+        for row in details["rows"]:
+            for key, value in row["fields"].items():
+                path = f"{row['function']}.{key}"
+                if path in values and value not in ("UNKNOWN", "NOT_APPLICABLE"):
+                    values[path].add(value)
+    return values
+
+
+def _nonmatches(path, triggers, registered, rules):
+    """Cover known non-matches separately from a missing exception operand."""
+    if path not in registered:  # v1 receipts did not test this case.
+        return set()
+    alternatives = registered[path] - triggers
+    kind = rules.fact_paths[path]
+    if alternatives or kind == "BOOLEAN":
+        return alternatives
+    # Equality triggers can exhaust the library without covering the order's
+    # string or integer domain. One other typed value represents the rest.
+    for i in range(len(triggers) + 1):
+        value = i if kind == "INTEGER" else f"other_{i}"
+        if value not in triggers:
+            return {value}
+
+
+def _positive_inputs(rule, rules, registered, revisions, when):
+    """Prefer reviewed counterexamples that exclude all applicable exceptions."""
+    inputs, excluded = {}, {}
+    for other in rules.rules:
+        if (
+            rule.rule_revision_id in other.exceptions
+            and other.effective_from <= when <= (other.effective_through or date.max)
+            and other.counterexample
+        ):
+            path = other.condition.path
+            inputs.setdefault(path, other.counterexample.value)
+            excluded.setdefault(path, set()).add(other.condition.value)
+    for path, triggers in excluded.items():
+        if inputs[path] in triggers:
+            alternatives = _nonmatches(path, triggers, registered, rules)
+            if alternatives:
+                inputs[path] = min(alternatives)
+    # Do not invent an alternate fact for a pinned endpoint merely to
+    # avoid an exception. The positive receipt may show a suppressed rule.
+    action = rule.action
+    endpoints = ()
+    if isinstance(action, Dependency):
+        endpoints = (action.parent.config_revision_id, *action.allowed_configs)
+    elif isinstance(action, Exclusion):
+        endpoints = (action.left.config_revision_id, action.right.config_revision_id)
+    for config in endpoints:
+        row = revisions[config]
+        for prop, value in row["fields"].items():
+            path = f"{row['function']}.{prop}"
+            if path in inputs and value != "UNKNOWN":
+                if value == "NOT_APPLICABLE":
+                    inputs.pop(path)
+                else:
+                    inputs[path] = value
+    return inputs | {rule.condition.path: rule.condition.value}
+
+
+def _compatible(choices, operands, revisions):
+    """Refute a hypothetical parent or alternative only on explicit disagreement."""
+    if not revisions:
+        return choices
+    possible = choices.copy()
+    for path, value in operands.items():
+        owner, _, prop = path.rpartition(".")
+        if owner in possible:
+            possible[owner] = [
+                key
+                for key in possible[owner]
+                if not _opposes(revisions[key]["fields"].get(prop), value)
+            ]
+    return possible
+
+
+def interactions(rules, registered, revisions):
     boundaries = {r.effective_from for r in rules.rules}
     boundaries.update(
         r.effective_through + timedelta(days=1)
@@ -290,10 +420,18 @@ def interactions(rules):
                 if isinstance(rule.action, Dependency):
                     p = rule.action.parent
                     parents.setdefault(p.function_id, set()).add(p.config_revision_id)
+            for path in {r.condition.path for r in group if r.exceptions}:
+                alternatives = _nonmatches(path, paths[path], registered, rules)
+                if path.rpartition(".")[0] in owners:
+                    # Two non-matches can allow different target or parent revisions.
+                    paths[path].update(alternatives)
+                elif alternatives:
+                    paths[path].add(min(alternatives))
             for operands in combinations(paths):
-                for chosen in combinations(parents):
+                possible = _compatible(choices, operands, revisions)
+                for chosen in combinations(_compatible(parents, operands, revisions)):
                     tested, feasible = assignment(
-                        operands, group[0].scope, day, chosen, rules, owners, choices, tested
+                        operands, group[0].scope, day, chosen, rules, owners, possible, tested
                     )
                     if feasible is None:
                         return tested, ["INTERACTION_LIMIT"]
@@ -302,10 +440,13 @@ def interactions(rules):
     return tested, []
 
 
-def exercise(rules):
+def exercise(rules, details):
     """Evaluate all rows with their exact library, versions and competing rules."""
     failures = [i.code for i in known_rule_conflicts(rules)]
-    count, problems = interactions(rules)
+    registered = _exception_values(rules, details)
+    reviewed = rules.source.layout_profile == REVIEWED_PROFILE
+    revisions = {r["choice"]: r for r in details["rows"]} if reviewed else {}
+    count, problems = interactions(rules, registered, revisions)
     failures.extend(problems)
     cases = []
     for rule in rules.rules:
@@ -315,7 +456,9 @@ def exercise(rules):
             ref = rule.action.parent
             chosen[ref.function_id] = ref.config_revision_id
         positive = rule.condition.value
-        if isinstance(positive, bool):
+        if reviewed:
+            negative = rule.counterexample.value if rule.counterexample else None
+        elif isinstance(positive, bool):
             negative = not positive
         elif isinstance(positive, int):
             negative = positive + 1
@@ -330,8 +473,13 @@ def exercise(rules):
             when = rule.effective_from
             if case == "regression":
                 when = when - timedelta(days=1) if when > date.min else when
+            inputs = {rule.condition.path: value}
             if case == "regression" and when == rule.effective_from:
-                result = assess({}, rule.scope + "-other", when, chosen, rules)
+                inputs = {}
+                result = assess(inputs, rule.scope + "-other", when, chosen, rules)
+            elif reviewed and case == "positive":
+                inputs = _positive_inputs(rule, rules, registered, revisions, when)
+                result = assess(inputs, rule.scope, when, chosen, rules)
             else:
                 result = witness(rule, value, when, chosen, rules)
             actual = next((r.outcome for r in result.outcomes if r.rule_revision_id == key), None)
@@ -350,7 +498,25 @@ def exercise(rules):
                 passed = False
             if not passed:
                 failures.append(f"{key}/{case}")
-            cases.append(
-                {"rule": key, "case": case, "passed": passed, "result": canonical_hash(result)}
-            )
+            receipt = {
+                "rule": key,
+                "case": case,
+                "passed": passed,
+                "result": canonical_hash(result),
+            }
+            if reviewed:
+                receipt.update(inputs=[inputs], observed=actual, expected=expected)
+            if reviewed and rule.priority_category == "HARD":
+                applied = {e.rule_revision_id for e in result.effects}
+                receipt.update(
+                    applied=fired,
+                    excepted_by=sorted(
+                        r.rule_revision_id
+                        for r in rules.rules
+                        if key in r.exceptions and r.rule_revision_id in applied
+                    )
+                    if key in result.excepted_rule_revision_ids
+                    else [],
+                )
+            cases.append(receipt)
     return {"cases": cases, "interactions": count, "failures": failures, "passed": not failures}

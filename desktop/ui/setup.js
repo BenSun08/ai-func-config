@@ -325,6 +325,7 @@
     "作者",
     "生效日期",
     "截止日期",
+    "反例",
   ];
   function editor(all, index) {
     const p = s.project;
@@ -358,7 +359,27 @@
     modal(
       index == null ? "新增经验规则" : "编辑经验规则",
       note("依赖、互斥需要前提版本。修改已发布的含义时请使用新版本号。"),
+      note("反例需给出同一字段的另一项库内取值。例如触发条件 F-CALL.call = blink 的反例为 F-CALL.call = text。"),
       form([h("div", "grid fields", fields)], "保存草稿", "rule-save", saveRule)
+    );
+  }
+  function testKind(name) {
+    const [kind, field] = name.split("/");
+    const label = {
+      positive: "正例", counterexample: "工程反例", missing: "缺证", regression: "有效期回归",
+    }[kind] || kind;
+    return field ? label + " · " + field : label;
+  }
+  function showCase(r) {
+    const outcome = (value) => ({ TRUE: "成立", FALSE: "不成立", UNKNOWN: "缺证" }[value] || "不适用");
+    if (!r.inputs) return note("旧版自动测试");
+    return h("div", "wrap",
+      ...r.inputs.map((input) =>
+        note(Object.entries(input).map(([key, value]) => key + " = " + (value ?? "缺证")).join(" · "))
+      ),
+      note("预期 " + outcome(r.expected) + "，实测 " + outcome(r.observed)),
+      r.applied != null && note(r.applied ? "已触发" : r.excepted_by.length
+        ? "被例外阻止 · " + r.excepted_by.join("、") : "未触发")
     );
   }
   function revise(rule, clone) {
@@ -480,12 +501,11 @@
                 modal(
                   "测试记录",
                   table(
-                    ["规则", "类型", "结果"],
+                    ["规则", "类型", "输入与判断", "结果"],
                     cases.map((r) => [
                       r.rule,
-                      { positive: "正例", counterexample: "反例", missing: "缺证", regression: "回归" }[
-                        r.case
-                      ],
+                      r.case === "counterexample" && !r.inputs ? "自动反例" : testKind(r.case),
+                      showCase(r),
                       r.passed ? "通过" : "失败",
                     ])
                   )

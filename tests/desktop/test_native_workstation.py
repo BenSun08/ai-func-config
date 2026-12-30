@@ -30,7 +30,7 @@ from tests.unit.test_reference_alignment import write
 
 @pytest.fixture
 def quartz(tmp_path):
-    return render(tmp_path / "展车原件")
+    return render(tmp_path / "展车原件", reviewed=True)
 
 
 def test_quartz_cli_preserves_unicode_paths_on_a_legacy_console(tmp_path):
@@ -230,7 +230,7 @@ def test_import_pins_word_bytes_and_history_follows_the_reviewed_release(author,
     assert c.app.store.load(draft)["document"]["byte_hash"] == before
     assert c.rows("library", target="published", revision=head["revision"]) == inventory
     assert c.rows("chapters")[0]["raw_text"] == "功能库 Q.2"
-    book = experience()
+    book = experience(reviewed=True)
     book.active["B3"] = "2"
     book.active["G3"] = "C-Q-S4-08_2_01.2"
     book.active["H3"] = "C-Q-S6-08_2_01.2"

@@ -169,7 +169,7 @@ def test_table_sources_and_rules_reach_shared_engine(library_client, prism):
     client.bind(prism)
     binding, ledger, details, linked = replay(client.app.store)
     snap = catalog(binding["library"], details)
-    doc = stable(source(prism / "experience.xlsx", "experience", "experience-v1"), "1")
+    doc = stable(source(prism / "experience.xlsx", "experience", "experience-v2"), "1")
     locator = XlsxLocator(sheet="经验", cells=("A3",))
     rule = CompiledRule(
         rule_id="TEST",
@@ -179,6 +179,7 @@ def test_table_sources_and_rules_reach_shared_engine(library_client, prism):
         effective_from=date(2026, 1, 1),
         effective_through=None,
         condition=Comparison(op="eq", path="F-CALL.call", value="blink"),
+        counterexample=Comparison(op="eq", path="F-CALL.call", value="text"),
         action=CandidateAction(
             type="FORBID_CONFIG", function_id="F-GLOW", config_revision_id="GLOW-B.1"
         ),

@@ -91,7 +91,7 @@ def library(*, template=False):
     )
 
 
-def experience():
+def experience(*, reviewed=False):
     row = (
         "CALL-GLOW",
         "1",
@@ -108,6 +108,13 @@ def experience():
         "2026-01-01",
         None,
     )
+    if reviewed:
+        return _book(
+            "经验",
+            ("经验草稿", "experience-v2"),
+            (*EXPERIENCE_HEADERS, "反例"),
+            ((*row, "F-CALL.call = text"),),
+        )
     return _book("经验", ("经验草稿", "experience-v1"), EXPERIENCE_HEADERS, (row,))
 
 
@@ -167,7 +174,8 @@ def inventory(folder):
     }
 
 
-def render(output: Path):
+def render(output: Path, *, reviewed=False):
+    """Keep D00 bytes by default. New publications require reviewed counterexamples."""
     if output.exists() or output.is_symlink():
         raise FileExistsError("Use a fresh demo directory")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -176,7 +184,7 @@ def render(output: Path):
         folder.mkdir()
         save_prism(library(), folder / "library.xlsx")
         save_prism(library(template=True), folder / "template.xlsx")
-        save_prism(experience(), folder / "experience.xlsx")
+        save_prism(experience(reviewed=reviewed), folder / "experience.xlsx")
         for case in CASES:
             dest = folder / "orders" / case
             dest.mkdir(parents=True)
@@ -194,5 +202,9 @@ def render(output: Path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    render(parser.parse_args().output)
+    parser.add_argument(
+        "--reviewed", action="store_true", help="Include the reviewed counterexample"
+    )
+    args = parser.parse_args()
+    render(args.output, reviewed=args.reviewed)
     print("Prism workbooks created")

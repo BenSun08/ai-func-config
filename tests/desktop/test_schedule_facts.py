@@ -326,7 +326,7 @@ def test_reciprocal_endpoints_use_controller_direction(tmp_path, opposite):
 
 @pytest.fixture
 def bound_original(tmp_path):
-    quartz = render(tmp_path / "originals")
+    quartz = render(tmp_path / "originals", reviewed=True)
     client = Client(tmp_path)
     try:
         client.create()

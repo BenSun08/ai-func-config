@@ -6,7 +6,7 @@ from zipfile import ZipFile
 import pytest
 
 from evals.desktop.acquire import observe
-from evals.desktop.development import LIBRARY, prepare
+from evals.desktop.development import EXPERIENCE, LIBRARY, REVIEWED_EXPERIENCE, prepare
 from evals.desktop.protocol import Attempt, identity
 from evals.selection.coverage import Frozen, report
 from evals.selection.reference import Catalog, read_reference
@@ -34,6 +34,21 @@ def inventory():
                 )
             )
     return Catalog.parse(dict(release=LIBRARY, version="PRISM.1", scope="PRISM", rows=rows))
+
+
+def test_reviewed_demo_retains_all_exposed_orders_and_independent_labels(tmp_path):
+    legacy, before, original = prepare(tmp_path / "legacy", reviewed=False)
+    current, after, settings = prepare(tmp_path / "current")
+    assert before == after and settings == original
+    assert current.label_commitment == legacy.label_commitment
+    assert current.max_nodes == legacy.max_nodes and current.build == legacy.build
+    assert REVIEWED_EXPERIENCE != EXPERIENCE
+    for left, right in zip(legacy.cases, current.cases, strict=True):
+        assert left.experience == EXPERIENCE and right.experience == REVIEWED_EXPERIENCE
+        assert left.order == right.order and left.groups == right.groups
+        assert left.native() == right.native() and left.library == right.library
+        assert left.files.keys() == right.files.keys()
+        assert {k for k in left.files if left.files[k] != right.files[k]} == {"experience"}
 
 
 def first(c, catalog, folder):

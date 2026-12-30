@@ -35,7 +35,7 @@ open until the historical comparison is resolved separately.
 ## Prism development orders
 
 ```sh
-uv run --frozen python -m synthetic.renderers.desktop --output runtime/prism
+uv run --frozen python -m synthetic.renderers.desktop --reviewed --output runtime/prism
 uv run --frozen pytest -q tests/desktop
 ```
 
@@ -422,7 +422,7 @@ The command prints `Quartz documents created` after writing all ten
 files. It keeps Unicode directory names out of the console output.
 
 ```sh
-uv run --frozen python -m synthetic.renderers.quartz --output ../quartz-demo
+uv run --frozen python -m synthetic.renderers.quartz --reviewed --output ../quartz-demo
 uv run --frozen pytest -q tests/desktop/test_native_workstation.py
 ```
 
@@ -465,11 +465,23 @@ Earlier v1 runs, including Word with standard orders, retain their pins.
 
 ## Experience authoring
 
-Use the 经验 sheet in the generated `experience.xlsx` for the 14 literal
-headers and order. The metadata row is 经验草稿 and `experience-v1`. The
-[compiler](../../src/busconfig/desktop/experience_rules.py) and
+Use the 经验 sheet in a generated `experience.xlsx`. Pass `--reviewed` to
+either sample generator for the 15 literal headers, in order from 编号
+through 反例. The metadata row contains 经验草稿 and `experience-v2`.
+The [compiler](../../src/busconfig/desktop/experience_rules.py) and
 [release commands](../../src/busconfig/desktop/experience.py) use one
 validation path for workbook and UI data. Each draft has 1–500 rows.
+
+The original 14-column `experience-v1` workbooks remain readable.
+The sample generators keep the D00 bytes by default. Import an old
+workbook as a draft and add a counterexample for each row. Use a new
+version number for previously published rows. You can edit a batch
+one row at a time. Incomplete batches cannot pass the publication tests.
+Older releases keep their original test receipts, existing order bindings,
+confirmations and exports. Migrate before publishing again, binding
+a new order or starting another R0, even on a previous binding.
+Existing interrupted runs can resume only with their original compatible
+inputs and reader.
 
 1. Publish a library first. Pick `experience` for `experience.import` or send
    `experience.edit` with the current draft digest (null for the first edit)
@@ -480,11 +492,19 @@ validation path for workbook and UI data. Each draft has 1–500 rows.
 2. Use a stable 编号 and 版本 of ASCII letters, digits, hyphens or underscores.
    范围 must equal the library scope. 触发证据 is a registered, typed equality,
    for example `F-CALL.call = blink`. Only released property values are
-   accepted. Order IDs, free-form code and direct answer actions are outside
+   accepted. In 反例 give a different registered value for that exact
+   field, such as `F-CALL.call = text`. A changed subject, an unknown
+   value or the positive value repeated cannot distinguish the rule.
+   Order IDs, free-form code and direct answer actions are outside
    this grammar. All four effects are hard constraints. 证据缺失 is 阻断.
    Supply 依据, 作者 and an inclusive ISO 生效日期. 截止日期 is optional.
    An exception lists the opposing revisions it suppresses as comma-separated
-   `编号.版本` IDs. Chains and overlapping versions of one rule are invalid.
+   `编号.版本` IDs. A rule cannot act while an applicable exception is
+   unresolved. The test receipt distinguishes a true predicate from a
+   rule that actually took effect. It also names any suppressing rule.
+   A trigger must be compatible with both pinned versions in a dependency
+   or mutual exclusion. Exception chains, overlapping versions of one rule
+   and dependency cycles with intersecting dates are invalid.
 3. Use `experience.clone` with draft, rule, new_id and version, or
    `experience.retire` with draft, rule and inclusive through date. A change
    of meaning to a published row needs a new version. An earlier retirement
@@ -494,7 +514,16 @@ validation path for workbook and UI data. Each draft has 1–500 rows.
    against the whole rule set. For each distinct group of active rules touching
    the same functions, combine compatible predicates and parent choices at
    every effective boundary, including the day after an exception expires.
-   Each group must admit a full choice assignment, including all exclusions.
+   For named exceptions, check missing evidence and known values that
+   exclude every exception on the field. An order can contain a typed
+   string or integer outside the library, even if the exceptions use
+   all the registered values. A boolean has only two known values.
+   When the field controls a version, try each registered alternative.
+   A fixed parent or target cannot use an opposing value to avoid an
+   exception in its positive example. Each group must admit a full
+   assignment respecting explicit field values and exclusions. A missing
+   library field alone cannot rule out a version. The order must still
+   pass independent checks before confirmation.
    A contradiction or more than 4,096 search steps blocks publication.
    Read targets `receipt` and
    `cases` for results. Publication recomputes the receipt with the pinned

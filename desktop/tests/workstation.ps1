@@ -21,11 +21,11 @@ New-Item -ItemType Directory -Path $work | Out-Null
 $output = New-Item -ItemType Directory -Path (Join-Path $work "output")
 if (!$Sample) {
     $Sample = Join-Path $work "sample"
-    & $Python -m synthetic.renderers.desktop --output $Sample
+    & $Python -m synthetic.renderers.desktop --reviewed --output $Sample
     if ($LASTEXITCODE) { throw "Cannot create the synthetic inputs" }
     if (!$Quartz) {
         $Quartz = Join-Path $work "quartz"
-        & $Python -m synthetic.renderers.quartz --output $Quartz
+        & $Python -m synthetic.renderers.quartz --reviewed --output $Quartz
         if ($LASTEXITCODE) { throw "Cannot create the synthetic original documents" }
     }
 }

@@ -47,7 +47,7 @@ def block(ledger, role, cell):
     )
 
 
-def test_unchanged_prism_receipts_on_ec3b47f(released, prism):
+def _prism_receipts(released, prism):
     # Fixed request ID, generation sequence and node budget. No clocks or model calls.
     receipts = []
     for case in CASES:
@@ -64,8 +64,43 @@ def test_unchanged_prism_receipts_on_ec3b47f(released, prism):
                 canonical_hash(draft.validation),
             ]
         )
-    assert canonical_hash(receipts) == (
-        "sha256:412a05a8b1df4511800d706fb10b196f1c789dc8943dcb0c4229443a034775ec"
+    return canonical_hash(receipts)
+
+
+def test_unchanged_prism_receipts_on_ec3b47f(library_client, tmp_path, monkeypatch):
+    from busconfig.desktop import experience
+    from synthetic.renderers.desktop import render
+
+    # Construct the original v1 project under its historical authoring
+    # policy. Replay, validation, source bytes and the frozen pin are real.
+    c = library_client
+    prism = render(tmp_path / "legacy")
+    with monkeypatch.context() as prior:
+        prior.setattr(experience, "require_reviewed", lambda store, key: None)
+        key = c.import_experience(prism)["draft"]
+        c.publish_experience(key)
+        result = _prism_receipts(c, prism)
+        c.bind(prism, "complete")
+        head = c.run()
+        confirmation = c.confirm(head)
+    assert result == "sha256:412a05a8b1df4511800d706fb10b196f1c789dc8943dcb0c4229443a034775ec"
+    c.reopen()
+    assert c.rows("confirmations")[0]["receipt"] == confirmation["receipt"]
+    assert c.rows("rule_checks")[0]["rule"] == "CALL-GLOW.1"
+    before = c.state
+    for action in (
+        lambda: c.run(),
+        lambda: c.bind(prism),
+        lambda: c.mutate("experience.publish", draft=key),
+    ):
+        with pytest.raises(Fault, match="COUNTEREXAMPLE_REQUIRED"):
+            action()
+        assert c.state == before
+
+
+def test_reviewed_prism_receipts_have_their_own_pin(released, prism):
+    assert _prism_receipts(released, prism) == (
+        "sha256:550f0808e769dcf5a80f49e913ff262324519946ad833c4931f52c471ea962a8"
     )
 
 

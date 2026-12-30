@@ -9,29 +9,42 @@ from busconfig.desktop.experience_rules import compile_rows, exercise, normalize
 from busconfig.desktop.library import catalog, publish_release, rebind, validate_library
 from busconfig.desktop.sheets import book, encoded, table
 from busconfig.desktop.storage import hex_digest, local, read_file, write_file
-from busconfig.desktop.workbooks import EXPERIENCE, read_rows, source, stable
+from busconfig.desktop.workbooks import EXPERIENCE, EXTENDED_EXPERIENCE, read_rows, source, stable
 from busconfig.domain.serialization import canonical_hash
+from busconfig.knowledge.rule_contracts import REVIEWED_PROFILE
 
 PROFILE = "experience-v1"
 
 
+def profile(rows):
+    return REVIEWED_PROFILE if "反例" in rows[0] else PROFILE
+
+
 def read_experience(path, key=None):
     doc = source(path, "experience", PROFILE, key)
-    meta, header, *records = read_rows(doc, "经验", len(EXPERIENCE))
-    if header != EXPERIENCE or meta != ("经验草稿", PROFILE, *([None] * 12)):
+    meta, header, *records = read_rows(doc, "经验", len(EXTENDED_EXPERIENCE))
+    if meta == ("经验草稿", PROFILE, *([None] * 13)) and header == (*EXPERIENCE, None):
+        if any(row[-1] is not None for row in records):
+            raise Fault("EXPERIENCE_PROFILE")
+        header = EXPERIENCE
+        records = [row[:-1] for row in records]
+    elif header != EXTENDED_EXPERIENCE or meta != ("经验草稿", REVIEWED_PROFILE, *([None] * 13)):
         raise Fault("EXPERIENCE_PROFILE")
     return normalize([dict(zip(header, values, strict=True)) for values in records])
 
 
 def workbook(rows):
     wb = book()
+    extended = profile(rows) == REVIEWED_PROFILE
+    fields = EXTENDED_EXPERIENCE if extended else EXPERIENCE
     table(
         wb,
         "经验",
-        EXPERIENCE,
-        [[row[key] for key in EXPERIENCE] for row in rows],
-        first=("经验草稿", PROFILE),
-        widths=(20, 12, 16, 36, 14, 18, 18, 18, 20, 15, 48, 20, 18, 18),
+        fields,
+        [[row[key] for key in fields] for row in rows],
+        first=("经验草稿", profile(rows)),
+        widths=(20, 12, 16, 36, 14, 18, 18, 18, 20, 15, 48, 20, 18, 18)
+        + ((32,) if extended else ()),
     )
     return encoded(wb)
 
@@ -42,11 +55,11 @@ def draft(store, rows, library, details):
     path = store.objects / hex_digest(key)
     if read_experience(path, key) != rows:
         raise Fault("EXPERIENCE_ROUNDTRIP")
-    doc = stable(source(path, "experience", PROFILE, key), canonical_hash(rows))
+    doc = stable(source(path, "experience", profile(rows), key), canonical_hash(rows))
     rules = compile_rows(rows, doc, details, store.state()["actor"])
     draft_key = store.save(
         {
-            "version": PROFILE,
+            "version": profile(rows),
             "library": library,
             "source": key,
             "rows": rows,
@@ -72,15 +85,15 @@ def load_rules(store, key, details, *, library=None):
     if (
         record["library"] != entry[0]
         or record["source"] != entry[1]
-        or record["version"] != PROFILE
+        or record["version"] not in {PROFILE, REVIEWED_PROFILE}
     ):
         raise Fault("EXPERIENCE_CHANGED")
     store.get(entry[1])
     file = store.objects / hex_digest(entry[1])
     rows = read_experience(file, entry[1])
-    if rows != record["rows"]:
+    if rows != record["rows"] or profile(rows) != record["version"]:
         raise Fault("EXPERIENCE_CHANGED")
-    doc = stable(source(file, "experience", PROFILE, entry[1]), canonical_hash(rows))
+    doc = stable(source(file, "experience", profile(rows), entry[1]), canonical_hash(rows))
     rules = compile_rows(rows, doc, details, state["actor"])
     if record["compiled"] != canonical_hash(rules):
         raise Fault("EXPERIENCE_CHANGED")
@@ -91,11 +104,11 @@ def run_tests(store, key, details, *, library=None):
     library = library or store.state()["library"]
     rules, prior = load_rules(store, key, details, library=library)
     knowledge = catalog(library, details, experience=key, rules=rules)
-    receipt = exercise(rules) | {
+    receipt = exercise(rules, details) | {
         "draft": key,
         "library": library,
         "knowledge": knowledge.snapshot_id,
-        "compiler": PROFILE,
+        "compiler": rules.source.layout_profile,
     }
     return rules, prior, receipt
 
@@ -166,6 +179,13 @@ def write_draft(store, key, folder, command_key, check):
     if read_file(file) != data:
         raise Fault("DESTINATION_EXISTS")
     return {"name": file.name, "digest": item["source"]}
+
+
+def require_reviewed(store, key):
+    # A legacy release can still reconstitute its pinned runs and receipts.
+    # Never apply its generated-only counterexample to a new order.
+    if store.load(key)["version"] != REVIEWED_PROFILE:
+        raise Fault("COUNTEREXAMPLE_REQUIRED")
 
 
 def version_check(store, key):
@@ -248,6 +268,8 @@ def execute(store, files, command, check):
             store, key, files.resolve(command.destination, "destination"), command.key, check
         )
     if command.op == "experience.test":
+        if not store.db.execute("SELECT 1 FROM releases WHERE digest=?", (key,)).fetchone():
+            require_reviewed(store, key)
         _, _, receipt = run_tests(store, key, details)
         result = store.save(receipt)
         store.db.execute("UPDATE drafts SET tested=? WHERE digest=?", (result, key))
@@ -258,6 +280,7 @@ def execute(store, files, command, check):
             "failures": receipt["failures"][:20],
         }
     if command.op == "experience.publish":
+        require_reviewed(store, key)
         tested(store, key, details)
         version_check(store, key)
         publish_release(store, key)

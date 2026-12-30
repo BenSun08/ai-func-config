@@ -216,6 +216,7 @@ class Runner:
                 run = secrets.token_hex(16)
                 context = inputs(store, run, command.max_nodes)
                 context.require_current_reading()
+                experience.require_reviewed(store, context.knowledge.experience)
                 store.db.execute(
                     "INSERT INTO runs VALUES(?,?,?,?,'queued','queued')",
                     (
