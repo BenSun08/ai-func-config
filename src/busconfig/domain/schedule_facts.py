@@ -6,6 +6,7 @@ function-wide field is never manufactured by joining two different branches.
 """
 
 import re
+import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from itertools import combinations
@@ -106,10 +107,61 @@ def _prohibits(body):
     )
 
 
-def _wording(field, text, event, action):
+_NATIVE_TEXT = {
+    "qualification",
+    "peer",
+    "multiplex",
+    "polarity",
+    "entry",
+    "Location",
+    "prior",
+    "event",
+    "guard",
+    "action",
+    "reset",
+    "exception",
+}
+_QUESTION = re.compile(r"是否|[?？]|(?:[吗呢]|与否)(?!\w)|要不要|需不需要|能否|可否")
+# Historical qualifiers can be adjacent to the value with no punctuation.
+_QUOTED = re.compile(
+    r"旧版|上一?版|上个版本|原修订|基础订单|原订单|历史版本|改前|变更前|已删|已撤回"
+    r"|历史(?:$|[：:,，。；;“「（(]|要求|记录|为)"
+)
+_PROHIBIT = re.compile(r"请勿|切勿|勿|不准|不许|不要|不可以|不可|禁用")
+_PHYSICAL_NEGATIVE = re.compile(r"禁止|严禁|不得|不允许|不应|无需|无须|不用|不予|不必")
+_PHYSICAL_BAN = re.compile(
+    rf"(?:{_PHYSICAL_NEGATIVE.pattern}|未|不|无|没有)"
+    r"(?:安装|装配|装车|选装|接线|连线|布线|接入|连接|接通|接|启用|使用|分配|配备)"
+    r"|(?:已)?(?:断开|停用)|闲置|空脚"
+)
+
+
+def _unresolved_context(field, text):
+    if field not in _NATIVE_TEXT or not isinstance(text, str):
+        return False
+    compact = "".join(text.split())
+    return bool(_QUESTION.search(compact) or _QUOTED.search(compact))
+
+
+def _wording(field, text, event, action, current):
     """Recognize closed negative forms. Never turn an opaque exception into a positive."""
-    if field in {"qualification", "peer", "multiplex"}:
+    if current and _unresolved_context(field, text):
+        return "UNCERTAIN"
+    if field in {"qualification", "peer", "multiplex"} or (current and field == "entry"):
         words = _SEPARATORS.split(text.strip())
+        if current:
+            # Compare a normalized copy only. Keep native spellings and spans as evidence.
+            text = unicodedata.normalize("NFKC", "".join(text.split())).rstrip("!")
+            text = _PROHIBIT.sub("禁止", text)
+            parts = _SEPARATORS.split(text)
+            # NC is ambiguous as a standalone token, including in a note.
+            # Keep endpoint names such as NC/001 and SYNC intact.
+            if field == "peer" and any(_NC.fullmatch(part.rstrip("!.")) for part in parts):
+                return "UNCERTAIN"
+            if any(word in _RESERVED or _PHYSICAL_BAN.fullmatch(word) for word in parts):
+                return "CONTRARY"
+            if _PHYSICAL_NEGATIVE.search(text) or _PHYSICAL_BAN.search(text):
+                return "UNCERTAIN"
         if any(word in _RESERVED for word in words):
             return "CONTRARY"
         # NC can mean a normally closed contact or an unconnected pin.
@@ -120,6 +172,8 @@ def _wording(field, text, event, action):
     if field not in {"action", "exception"}:
         return None
     body = _SEPARATORS.sub("", text)
+    if current:
+        body = _PROHIBIT.sub("禁止", body.replace("停用", "禁用")).rstrip("！!")
     later = _NEXT_CLAUSE.fullmatch(body)
     event = event_key(event)
     same_press = later and event == _NEXT_PRESS[0]
@@ -219,7 +273,7 @@ class ScheduleRow:
             refs.update(self.reviewed[k].resolution_method for k in keys & self.reviewed.keys())
         return refs
 
-    def concerns(self):
+    def concerns(self, *, for_rule=False):
         """Return contrary and unknown evidence. Neither proves whole-group absence."""
         contrary, missing = [], []
         for key, cell in self.cells.items():
@@ -238,7 +292,7 @@ class ScheduleRow:
                 if key in _REQUIRED[self.role] and value.strip() == "无":
                     missing.append(cell)
                     continue
-                status = _wording(key, value, self.value("event"), self.value("action"))
+                status = _wording(key, value, self.value("event"), self.value("action"), for_rule)
                 if status == "CONTRARY":
                     contrary.append(cell)
                 elif status == "UNCERTAIN":

@@ -218,9 +218,16 @@ def choices(draft, details):
     }
     for row in details["rows"]:
         item = checked.get(row["choice"])
+        packet = draft.preparation.packets.get(row["function"])
+        hints = packet.context.review_hints if packet else {}
         yield (
             row
             | ({"scoped": True} if draft.order.context.schedule else {})
+            | (
+                {"hints": dict(sorted(hints.items())[:3]), "hint_count": len(hints)}
+                if hints
+                else {}
+            )
             | {
                 "selected": draft.plan.selections.get(row["function"]) == row["choice"],
                 "eligible": item.eligible if item else None,

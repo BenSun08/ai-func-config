@@ -189,6 +189,10 @@
           )
         )
       ),
+      ...Object.entries(items[0]?.hints || {}).map(([rule, text]) =>
+        note("复核建议 · " + rule + " · " + text)
+      ),
+      items[0]?.hint_count > 3 && note("其余建议请查看经验核对。"),
       ...edges.map((e) =>
         note(e.source_function_id + " → " + e.target_function_id + " · " + e.rule_revision_id)
       ),
@@ -227,8 +231,13 @@
     if (!rule.in_scope) return "范围或日期不符";
     if (rule.excepted_by.length) return "被例外阻止 · " + rule.excepted_by.join("、");
     if (rule.pending_exceptions.length) return "例外缺证 · " + rule.pending_exceptions.join("、");
+    if (rule.match === "EXCEPTED") return "被字段例外阻止";
+    if (rule.already_required) return "订单已明确要求该功能。规则条件仍待核，保留 " + rule.retained + " 组选择，整单不可确认。";
+    if (rule.retained) return "目标待核。按本单现有证据，无论是否要求该功能，均保留 " + rule.retained + " 组选择，整单不可确认。";
     if (rule.condition === "UNKNOWN") return "缺少证据";
     if (rule.condition === "FALSE") return "条件不成立";
+    if (rule.hint) return "已加入复核建议";
+    if (rule.device_count) return "已推导 · " + rule.device_count + " 台设备";
     if (rule.applied) return "已触发";
     if (rule.parent && !rule.condition) return "当前选择未满足前提";
     return "未应用";
@@ -252,12 +261,15 @@
         (result.side === "ORIGINAL" ? "原决定 · " : result.side === "WITHOUT" ? "移除后 · " : "") +
         reasons[result.reason]
       ),
+      result.consumers && note("引用规则 " + result.consumers.join("、")),
       result.changes &&
         line(
           pill("原版本" + (result.eligible ? "校验通过" : "待复核")),
           pill("移除后" + (result.without_eligible ? "校验通过" : "待复核")),
           note(result.changed + " 组决定变化")
         ),
+      result.impact === "UNCHANGED" && result.eligible !== result.without_eligible &&
+        h("p", "caution", result.without_eligible ? "需求和选型未变，移除规则后可确认。" : "需求和选型未变，移除规则后不可确认。"),
       result.diagnostics_only > 0 && note(result.diagnostics_only + " 组仅诊断原因不同。"),
       result.rejected && note("在被拒分支触发。" + (result.rejected.length ? "分支问题 " + result.rejected.join("、") : "")),
       result.changed > 0 &&
@@ -286,9 +298,19 @@
           h("div", "wrap", r.retrieved.length ? "已检索" : "未检索",
             note(r.retrieved.join("、")), note(r.as_of + (r.in_scope ? " · 适用" : " · 不适用"))),
           h("div", "wrap", r.trigger, r.parent && note((r.effect === "互斥" ? "互斥版本 " : "前提版本 ") + r.parent),
+            r.unless && r.unless !== "无" && note("字段例外 " + r.unless),
+            r.parents?.length > 0 && note("依据推导 " + r.parents.join("、")),
+            ...(r.derived || []).map((d) => actions(note("设备 " + d.device + " · " + d.assertions + " 项断言"), hash(d.fact))),
+            r.device_count > 8 && note("显示前 8 台设备"),
             h("div", "rule-sources", ...r.sources.map((cell) =>
-              btn(cell.sheet + " " + cell.cell, () => UI.evidence(cell.block, revision), "", "compact")
-            )), r.source_count > 8 && note("共 " + r.source_count + " 个位置，显示前 8 个")),
+              btn(
+                cell.sheet + " " + cell.cell + (cell.field ? " · " + cell.field + " = " +
+                  (cell.state === "NOT_APPLICABLE" ? "不适用" : reading(cell)) +
+                  (cell.reviewed ? "（人工补证）" : "") : ""),
+                () => UI.evidence(cell.block, revision), "", "compact"
+              )
+            )), r.source_count > 8 && note("共 " + r.source_count + " 个位置，显示前 8 个"),
+            r.owner && btn("全部设备证据", () => scopes(r.owner, revision), "", "compact")),
           h("div", "wrap", r.effect + " " + (r.version || r.target), note(ruleState(r)),
             btn("核对影响", () => compareRule(revision, r), "impact-" + i, "compact")),
         ])

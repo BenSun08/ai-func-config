@@ -334,7 +334,7 @@
     const controls = {};
     const fields = columns.map((name, i) => {
       const options =
-        name === "作用" ? ["要求", "禁止", "依赖", "互斥"] : name === "证据缺失" ? ["阻断"] : null;
+        name === "作用" ? ["要求", "禁止", "依赖", "互斥", "推导", "提示"] : name === "证据缺失" ? ["阻断", "待核"] : null;
       const control = options
         ? select(
             "rule-" + i,
@@ -347,6 +347,11 @@
       controls[name] = control;
       return field(name + (control.required ? " *" : ""), control);
     });
+    const policy = () => {
+      controls["证据缺失"].value = ["推导", "提示"].includes(controls["作用"].value) ? "待核" : "阻断";
+    };
+    controls["作用"].addEventListener("change", policy);
+    controls["证据缺失"].disabled = true;
     const saveRule = async () => {
       const edited = Object.fromEntries(columns.map((k) => [k, controls[k].value.trim() || null]));
       const changed = [...all];
@@ -359,7 +364,13 @@
     modal(
       index == null ? "新增经验规则" : "编辑经验规则",
       note("依赖、互斥需要前提版本。修改已发布的含义时请使用新版本号。"),
-      note("反例需给出同一字段的另一项库内取值。例如触发条件 F-CALL.call = blink 的反例为 F-CALL.call = text。"),
+      note("库内规则的触发条件和反例需使用同一字段的两个取值，如 F-CALL.call = blink 和 F-CALL.call = text。"),
+      h("details", "",
+        h("summary", "", "同设备条件、推导和提示的填写示例"),
+        note("同一设备上各条件同时成立。如 F-PANEL:pins.direction=输入 & switches.enabled=TRUE，反例 pins.direction=输出。"),
+        note("例外填写 pins.multiplex=维护 或 无。数量写 1件，时窗写 0ms。推导的目标功能必须与条件主体相同。"),
+        note("引用推导用 F-PANEL:derived.ENTRY.1=TRUE，反例仍填原始字段。提示只增加复核建议，问题写在依据中。")
+      ),
       form([h("div", "grid fields", fields)], "保存草稿", "rule-save", saveRule)
     );
   }
@@ -367,15 +378,18 @@
     const [kind, field] = name.split("/");
     const label = {
       positive: "正例", counterexample: "工程反例", missing: "缺证", regression: "有效期回归",
+      second_device: "第二台设备命中", split_device: "不同设备各满足部分条件",
+      exception: "例外", unknown_exception: "例外缺证",
     }[kind] || kind;
     return field ? label + " · " + field : label;
   }
   function showCase(r) {
-    const outcome = (value) => ({ TRUE: "成立", FALSE: "不成立", UNKNOWN: "缺证" }[value] || "不适用");
+    const outcome = (value) => ({ TRUE: "成立", FALSE: "不成立", UNKNOWN: "缺证", EXCEPTED: "被例外阻止" }[value] || "不适用");
     if (!r.inputs) return note("旧版自动测试");
     return h("div", "wrap",
-      ...r.inputs.map((input) =>
-        note(Object.entries(input).map(([key, value]) => key + " = " + (value ?? "缺证")).join(" · "))
+      ...r.inputs.map((input, i) =>
+        note((r.inputs.length > 1 ? "设备 " + (i + 1) + " · " : "") +
+          Object.entries(input).map(([key, value]) => key + " = " + (value ?? "缺证")).join(" · "))
       ),
       note("预期 " + outcome(r.expected) + "，实测 " + outcome(r.observed)),
       r.applied != null && note(r.applied ? "已触发" : r.excepted_by.length

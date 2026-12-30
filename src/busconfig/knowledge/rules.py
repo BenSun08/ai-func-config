@@ -377,12 +377,7 @@ def _evaluate_rules(facts, rules, selections, *, include_preferences):
     pending_exceptions = set()
     assertion_ids = {}
     for rule in rules.rules:
-        if (
-            rule.scope != facts.scope
-            or facts.as_of < rule.effective_from
-            or (rule.effective_through and facts.as_of > rule.effective_through)
-            or rule.condition is None
-        ):
+        if not rule.in_scope(facts.scope, facts.as_of) or rule.condition is None:
             continue
         act = rule.action
         if act.type == "PREFER_CONFIG" and not include_preferences:
@@ -399,6 +394,8 @@ def _evaluate_rules(facts, rules, selections, *, include_preferences):
             if selections.get(act.parent.function_id) != act.parent.config_revision_id:
                 continue
         evidence = {rule.source_block_id}
+        if rule.schedule:
+            evidence.update(facts.parents.get(rule.rule_revision_id, ()))
         unknown, conflicts = set(), set()
         truth = _truth(rule.condition, by_path, rules.fact_paths, evidence, unknown, conflicts)
         for path in sorted(conflicts):
@@ -420,6 +417,10 @@ def _evaluate_rules(facts, rules, selections, *, include_preferences):
                 evidence_ids=ids,
             )
         )
+        # Scoped derivations and review hints are reported by the evidence
+        # pass. Neither is an obligation, a preference or a choice.
+        if rule.schedule and rule.priority_category != "HARD":
+            continue
         if truth is None:
             if rules.source.layout_profile == REVIEWED_PROFILE:
                 # In reviewed workbooks a hard effect must wait for all

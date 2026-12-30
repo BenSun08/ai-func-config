@@ -16,10 +16,11 @@ from busconfig.domain.contracts import (
     SelectionInput,
     SelectionPlan,
 )
-from busconfig.domain.order_sources import issue
+from busconfig.domain.order_sources import applicability_issue, issue
 from busconfig.domain.serialization import canonical_hash
 from busconfig.retrieval.preparation import replay_preparation
 from busconfig.validation.constraints import OrderConstraints
+from busconfig.validation.pending_demand import pending_demand
 
 
 def _distinct(issues):
@@ -174,6 +175,7 @@ class _Search:
         self.rejected = []
         self.nodes = 0
         self.exhausted = False
+        self.proof = None
         self.missing = set()
         self.joint_results = {}
         rule_set = problem.rule_context.rule_set
@@ -236,8 +238,21 @@ class _Search:
                     self.ambiguous.add(key)
                     self.consensus.pop(key, None)
 
+    def _blocking(self, state):
+        # The blocker stays in the plan and validation. It cannot affect
+        # search when the only possible effect is disjoint or redundant.
+        if (
+            self.proof
+            and len(state.issues) == 1
+            and state.issues[0].issue_id == self.proof.issue_id
+        ):
+            return ()
+        return state.issues
+
     def _visit(self, choices):
         branch = self.problem.branch(choices)
+        if not choices and branch.issues:
+            self.proof = pending_demand(self.problem, self.preparation, branch)
         pending = branch.required - choices.keys() - self.cleared
         missing = pending - self.options.keys()
         if missing:
@@ -247,7 +262,7 @@ class _Search:
         # A later guard can activate a reviewed exception. Defer rule pruning
         # in that case until all active parents have a choice.
         if not pending or not self.exceptions:
-            failures.extend(branch.issues)
+            failures.extend(self._blocking(branch))
         for key in sorted(choices.keys() - branch.required):
             failures.append(
                 issue(
@@ -296,6 +311,8 @@ class _Search:
     def draft(self):
         """Keep only independently justified consensus. Never retain an orphan."""
         selected = (self.witness if self.exhausted else self.consensus).copy()
+        if self.proof and (self.exhausted or selected != self.proof.common_choices):
+            return {}
         while selected:
             state = self.problem.branch(selected)
             discard = selected.keys() - state.required
@@ -305,7 +322,7 @@ class _Search:
             if remove:
                 selected = {k: v for k, v in selected.items() if k not in remove}
                 continue
-            if state.issues or any(self.problem.resource_issues(selected)):
+            if self._blocking(state) or any(self.problem.resource_issues(selected)):
                 return {}
             if any(r.behavior.outcome != "PASS" for r in self.joint(selected)):
                 return {}
@@ -425,15 +442,7 @@ def _inventory(search, choices, state, issues, complete):
             else:
                 resolution = "NEEDS_EVIDENCE"
         elif demand == "UNDETERMINED" and packet and packet.context.instances:
-            issues.append(
-                issue(
-                    "UNKNOWN_REQUIRED_FIELD",
-                    problem.scope,
-                    owner,
-                    tuple(i.instance_id for i in packet.context.instances),
-                    f"Confirm applicability of {owner} for this order.",
-                )
-            )
+            issues.append(applicability_issue(problem.scope, owner, packet.context.instances))
         if demand == "REQUIRED" and not selected and complete and problem.order.context.review:
             from busconfig.domain.reviews import gap_supported
 
@@ -556,8 +565,9 @@ def plan_selection(
         discovery_policy=preparation.policy,
         row_limit=preparation.row_limit,
         budget=budget,
-        preference_optimal=complete and search.count > 0,
-        best_plan_count=search.count,
+        pending_demand=search.proof if choices else None,
+        preference_optimal=complete and search.count > 0 and not search.proof,
+        best_plan_count=0 if search.proof else search.count,
         selections=choices,
         assessments=assessments,
         coverage_claims=tuple(_coverage(search, choices)),

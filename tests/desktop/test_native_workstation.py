@@ -734,17 +734,25 @@ def test_confirmed_human_fact_links_the_typed_change_and_unedited_source(
     audit.close()
 
 
-def test_calibrated_orders_can_reuse_an_equivalent_standard_catalog(author, quartz, tmp_path):
-    c = author
+def publish_conditions(c, quartz, conditions):
+    """Republish the same synthetic library with selected extra prerequisites."""
     book = library()
     book.active["B1"] = "Q.1"
     for i, row in enumerate(c.rows("library", target="published"), 3):
+        if extra := conditions.get(row["choice"], conditions.get(row["function"])):
+            key, value = extra
+            row["condition"] += f"\n设置 {key} = {value}"
         for column, text in enumerate(delivery.cells(row), 1):
             book.active.cell(i, column).value = text
     path = quartz / "library.xlsx"
     book.save(path)
     book.close()
     c.publish_library(path)
+
+
+def test_calibrated_orders_can_reuse_an_equivalent_standard_catalog(author, quartz, tmp_path):
+    c = author
+    publish_conditions(c, quartz, {})
     c.publish_experience(c.import_experience(quartz)["draft"])
     files = grants(c, quartz)
     accept(c, files, preview(c, files))

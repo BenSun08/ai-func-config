@@ -452,8 +452,10 @@ def test_rule_authoring_pinned_fallback_and_separate_reference(window):
         if not value:
             continue
         field = p.locator(f"#rule-{index}")
-        if index in (4, 9):
+        if index == 4:
             field.select_option(value)
+        elif index == 9:
+            expect(field).to_have_value(value)
         else:
             field.fill(value)
     w.press("rule-save")
@@ -743,3 +745,115 @@ def test_native_long_names_source_changes_and_recalibration(window, tmp_path):
     expect(p.locator("#dialog")).to_contain_text("调整后的端子表")
     p.keyboard.press("Escape")
     assert c.state == saved
+
+
+@pytest.mark.parametrize(
+    "multiplex,direct",
+    [("常用", False), ("/", False), ("/", True)],
+    ids=["active", "pending", "independent"],
+)
+def test_device_rule_receipt_evidence_and_matched_impact(window, tmp_path, multiplex, direct):
+    from synthetic.renderers.quartz import render as render_quartz
+    from tests.desktop.test_schedule_facts import write_originals
+    from tests.desktop.test_scoped_experience import BASE, HARD, HINT, S4, S5
+
+    w, p = window, window.page
+    q = render_quartz(tmp_path / "同设备经验", reviewed=True)
+    w.files = q
+    w.choices["library"] = q / "library.docx"
+    write_originals(
+        q / "orders/complete",
+        {
+            "switches": {"I7": (f"功能 {S4} 必需\n" if direct else "") + "设置 pattern = flash"},
+            "pins": {"H8": multiplex, "H9": "常用"},
+        },
+        pair=True,
+    )
+    w.fill("project-name", "同设备经验复核")
+    w.fill("actor", "示例审核员")
+    for name in ("create", "library-import", "library-publish", "next"):
+        w.press(name)
+    modal = p.locator("#dialog")
+    for row in (BASE, HARD, HINT):
+        w.press("rule-add")
+        for i, value in enumerate(row.values()):
+            if value is None:
+                continue
+            control = p.locator(f"#rule-{i}")
+            if i == 4:
+                control.select_option(value)
+            elif i == 9:
+                expect(control).to_have_value(value)
+                expect(control).to_be_disabled()
+            else:
+                control.fill(value)
+        w.press("rule-save")
+        expect(modal).to_be_hidden()
+    w.press("experience-test")
+    w.press("cases")
+    expect(modal).to_contain_text("不同设备各满足部分条件")
+    expect(modal).to_contain_text("例外缺证")
+    expect(modal).to_contain_text("pins.direction = 输出")
+    p.keyboard.press("Escape")
+    for name in (
+        "experience-publish",
+        "next",
+        "pick-vehicle",
+        "pick-pins",
+        "pick-switches",
+        "pick-logic",
+        "calibrate",
+        "calibration-confirm",
+        "next",
+        "start",
+    ):
+        w.press(name)
+    p.locator("#compare-" + S5).wait_for()
+    w.wait()
+    before = w.pipe.rows("events")
+    if multiplex == "/":
+        count = 9 if direct else 8
+        assert len(w.pipe.selections()) == count
+        w.press("rule-checks")
+        row = modal.get_by_role("row").filter(has=p.get_by_text("NEED.1", exact=True))
+        expect(row).to_contain_text("订单已明确要求该功能" if direct else "目标待核")
+        expect(row).to_contain_text("pins.multiplex = /")
+        assert row.locator(".rule-sources button").evaluate_all(
+            "buttons => buttons.length > 1 && buttons.every(b => b.offsetHeight <= 68)"
+        )
+        row.scroll_into_view_if_needed()
+        expect(row).to_contain_text(f"保留 {count} 组选择，整单不可确认")
+        w.screen("independent-rule" if direct else "pending-rule")
+        row.get_by_role("button", name="核对影响").press("Enter")
+        w.wait()
+        expect(modal).to_contain_text("决定未变")
+        expect(modal).to_contain_text("0 组决定变化")
+        if direct:
+            expect(modal).to_contain_text("需求和选型未变，移除规则后可确认")
+        assert before == w.pipe.rows("events")
+        return
+    assert len(w.pipe.selections()) == 9
+    w.press("compare-" + S5)
+    expect(modal).to_contain_text("复核建议 · LOOK.1")
+    p.keyboard.press("Escape")
+    w.press("rule-checks")
+    for value in ("设备 ART-1", "已推导", "已触发", "已加入复核建议", "依据推导 ENTRY.1"):
+        expect(modal).to_contain_text(value)
+    w.screen("device-rules")
+
+    def compare(key):
+        row = modal.get_by_role("row").filter(has=p.get_by_text(key, exact=True))
+        row.get_by_role("button", name="核对影响").press("Enter")
+        w.wait()
+
+    compare("ENTRY.1")
+    expect(modal).to_contain_text("影响未证实")
+    expect(modal).to_contain_text("引用规则 LOOK.1、NEED.1")
+    w.press("impact-back")
+    compare("NEED.1")
+    expect(modal).to_contain_text("1 组决定变化")
+    expect(modal).to_contain_text("规则目标")
+    w.press("impact-back")
+    compare("LOOK.1")
+    expect(modal).to_contain_text("决定未变")
+    assert before == w.pipe.rows("events")

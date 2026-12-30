@@ -958,9 +958,9 @@ class RuleRevision(DomainModel):
     rule_id: Identifier | None = Field(default=None, exclude_if=lambda v: v is None)
     effective_from: date | None = Field(default=None, exclude_if=lambda v: v is None)
     effective_through: date | None = Field(default=None, exclude_if=lambda v: v is None)
-    priority_category: Literal["HARD", "PREFERENCE", "HINT", "INFORMATIONAL"] | None = Field(
-        default=None, exclude_if=lambda v: v is None
-    )
+    priority_category: (
+        Literal["HARD", "PREFERENCE", "HINT", "INFORMATIONAL", "DERIVATION"] | None
+    ) = Field(default=None, exclude_if=lambda v: v is None)
     source_ref: Nonblank | None = Field(default=None, exclude_if=lambda v: v is None)
     basis: Nonblank | None = Field(default=None, exclude_if=lambda v: v is None)
     owner: Nonblank | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -1553,6 +1553,11 @@ class EvidenceExcerpt(DomainModel):
 
 
 class OrderEvidenceContext(LinkedOrder):
+    # Suggestions are not unresolved conditions. In particular they must
+    # never invalidate a complete check that establishes a catalog gap.
+    review_hints: FrozenMap[Identifier, str] = Field(
+        default_factory=lambda: FrozenMap({}), exclude_if=lambda v: not v
+    )
     reviewed_facts: tuple[ReviewedFact, ...] = Field(default=(), exclude_if=lambda v: not v)
     manual: tuple[ManualVerification, ...] = Field(default=(), exclude_if=lambda v: not v)
     allocation_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -2196,7 +2201,25 @@ class RejectedBranch(DomainModel):
     affected_functions: tuple[FunctionId, ...]
 
 
+class PendingDemandProof(DomainModel):
+    """Both states of one pending demand agree on the retained choices."""
+
+    rule_revision_id: Identifier
+    issue_id: Identifier
+    function_id: FunctionId
+    already_required: bool
+    verified: FrozenMap[FunctionId, ConfigRevisionId]
+    refuted: tuple[ConfigRevisionId, ...]
+
+    @property
+    def common_choices(self):
+        if self.already_required:
+            return dict(self.verified)
+        return {k: v for k, v in self.verified.items() if k != self.function_id}
+
+
 class SelectionPlan(VersionedModel):
+    pending_demand: PendingDemandProof | None = Field(default=None, exclude_if=lambda v: v is None)
     candidate_pool: tuple[ConfigRevisionId, ...] | None = Field(
         default=None, exclude_if=lambda v: v is None
     )

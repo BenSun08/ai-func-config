@@ -15,13 +15,14 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.decisions import decision_from_plan
 from busconfig.domain.invariants import SelectionInvariantError, validate_selection_rows
-from busconfig.domain.order_sources import issue, link_policy, order_id
+from busconfig.domain.order_sources import applicability_issue, issue, link_policy, order_id
 from busconfig.domain.serialization import canonical_hash
 from busconfig.retrieval.preparation import allocated_context, replay_preparation
 from busconfig.validation import behavior, candidate, composition, source_behavior
 from busconfig.validation.candidate import _check_candidate
 from busconfig.validation.composition import joint_trace_check
 from busconfig.validation.constraints import OrderConstraints
+from busconfig.validation.pending_demand import pending_demand
 
 VERSION = "whole-order-v1"
 # The v1 identifier already denotes this tuple in signed and frozen reports.
@@ -340,8 +341,55 @@ class _Validation:
                     "No active demand justifies this selection.",
                 )
 
+    def _pending_demand(self):
+        # Rebuild both domains from fresh local checks even though the
+        # whole-order blocker prevents a normal preference challenge.
+        proof = pending_demand(self.problem, self.preparation, self.state)
+        plan = self.plan
+        questions = {
+            a.function_id: (a.resolution, a.unresolved_questions)
+            for a in plan.assessments
+            if a.function_id not in self.selected
+        }
+        expected = {
+            r.function_id: (r.resolution, r.unresolved_questions)
+            for r in self.order.root_demands
+            if r.demand_state == "UNDETERMINED"
+        }
+        blockers = [*self.state.issues, *self.order.issues]
+        for owner in expected:
+            packet = self.preparation.packets.get(owner)
+            if packet and packet.context.instances:
+                blockers.append(
+                    applicability_issue(self.problem.scope, owner, packet.context.instances)
+                )
+        if (
+            not proof
+            or proof != plan.pending_demand
+            or self.selected != proof.common_choices
+            or questions != expected
+            or any(i not in plan.issues for i in blockers)
+            or not plan.search.complete
+            or plan.search.budget_exhausted
+            or not len(self.selected) + 1 == plan.search.nodes_visited <= plan.budget.max_nodes
+            or plan.rejected_branches
+            or not plan.budget.timeout_seconds
+            or plan.preference_optimal
+            or plan.best_plan_count
+        ):
+            self.add(
+                "ASSESSMENT_MISMATCH",
+                "pending-demand",
+                self.selected.values(),
+                "Retained choices lack a replayable proof for both demand states.",
+            )
+
     def constraints(self):
         self.issues.extend(self.state.issues)
+        if self.plan.pending_demand or (
+            self.selected and self.state.issues and self.problem.rule_context.schedule
+        ):
+            self._pending_demand()
         self.issues.extend(self.problem.resource_issues(self.selected))
         self.issues.extend(self.problem.allocation_issues)
         for effect in self.state.rules.effects:
