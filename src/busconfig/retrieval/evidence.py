@@ -143,6 +143,9 @@ class OrderIndex:
                     )
                 )
         self.facts = {(f.subject_id, f.property): f for f in order.facts}
+        self.unverified_evidence = {
+            ref for demand in order.demand_evidence for ref in demand.unverified_ids
+        }
         self.conflict_evidence = set()
         disputed_labels = set()
         applicability = {a.function_id for a in order.root_demands if a.resolution == "CONFLICT"}

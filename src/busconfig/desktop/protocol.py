@@ -101,7 +101,7 @@ class Session:
         if query.resource == "trace" and query.target in {"discovery", "search"} and rows:
             rows = list(trace_rows(rows[0], self.limit))
         stop = query.cursor + query.limit
-        if query.resource in {"chapters", "evidence"}:
+        if query.resource in {"chapters", "evidence", "scopes"}:
             # Word runs and schedule history can each fill a whole audit cell.
             # Keep a page inside the pipe frame without splitting a block.
             size = 0

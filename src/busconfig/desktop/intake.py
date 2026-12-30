@@ -8,11 +8,11 @@ from busconfig.desktop.layouts import read_schedule
 from busconfig.desktop.library import validate_library
 from busconfig.desktop.storage import digest, hex_digest, read_file
 from busconfig.desktop.workbooks import HEADERS, ROLES, TOKEN, read_rows, source, stable
-from busconfig.domain.contracts import AliasRegistry, LayoutProfile, OrderContext
+from busconfig.domain.contracts import AliasRegistry, LayoutProfile, OrderContext, ScheduleReading
 from busconfig.domain.order_sources import SCHEDULE_PARSER, issue, order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.xlsx_parser import parse_xlsx
-from busconfig.orders.interpreter import interpret_order
+from busconfig.orders.interpreter import interpret_order, schedule_id
 from busconfig.orders.linker import resolve_links
 from busconfig.orders.templates import REGISTRY_VERSION
 
@@ -83,7 +83,7 @@ def extract(paths):
     return _interpret([read_order(paths[role][0], role, paths[role][1]) for role in ROLES])
 
 
-def extract_native(paths, *, profiles=None):
+def extract_native(paths, *, profiles=None, legacy=False):
     """Read only the four original schedules. No aliases, catalog or answers."""
     _check_paths(paths)
     if profiles is not None and set(profiles) != set(ROLES):
@@ -99,17 +99,21 @@ def extract_native(paths, *, profiles=None):
         except Fault as exc:
             raise Fault(f"{role.upper()}_{exc.code}") from exc
         parts.append((info, result))
-    return (*_interpret(parts), layouts)
+    return (*_interpret(parts, scoped=not legacy), layouts)
 
 
-def _interpret(parts):
+def _interpret(parts, *, scoped=False):
     if len({meta for meta, _ in parts}) != 1:
         raise Fault("MIXED_ORDERS")
     name, revision, when = parts[0][0]
     parsed = [result for _, result in parts]
     pins = [result.document for result in parsed]
+    schedule = ScheduleReading(as_of=when) if scoped else None
     context = OrderContext(
-        order_snapshot_id=order_id("ORDER", REGISTRY_VERSION, pins),
+        order_snapshot_id=schedule_id(pins, schedule)
+        if schedule
+        else order_id("ORDER", REGISTRY_VERSION, pins),
+        schedule=schedule,
         catalog_function_ids=(),
     )
     ledger = interpret_order(parsed, context)
@@ -121,6 +125,10 @@ def _interpret(parts):
         "language": REGISTRY_VERSION,
     }
     return metadata, ledger
+
+
+def _mapping(ledger):
+    return ledger.context.schedule.version if ledger.context.schedule else MAPPING
 
 
 def link(ledger, metadata, details, review=None):
@@ -248,7 +256,7 @@ def bind(store, files, command, previewed=None):
         {
             **metadata,
             "ledger": ledger_key,
-            "mapping": MAPPING,
+            "mapping": _mapping(ledger),
             "library": library,
             "experience": experience,
             "linked": store.save(linked),
@@ -310,7 +318,9 @@ def replay(store):
         pins[role] = store.load(pin)
     if "layouts" in binding:
         saved = store.load(binding["layouts"])
-        metadata, ledger, layouts = extract_native(paths, profiles=saved)
+        metadata, ledger, layouts = extract_native(
+            paths, profiles=saved, legacy=binding["mapping"] == MAPPING
+        )
         metadata["layouts"] = canonical_hash(layouts)
     else:
         metadata, ledger = extract(paths)
@@ -325,7 +335,7 @@ def replay(store):
     expected = {
         **metadata,
         "ledger": canonical_hash(ledger),
-        "mapping": MAPPING,
+        "mapping": _mapping(ledger),
         "library": state["library"],
         "experience": state["experience"],
         "linked": canonical_hash(linked),

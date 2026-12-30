@@ -10,6 +10,7 @@ from busconfig.domain.contracts import (
     ValidationReport,
 )
 from busconfig.domain.invariants import validate_selection_rows
+from busconfig.domain.schedule_facts import ScheduleFacts
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.pipeline import Draft
 from busconfig.retrieval.candidates import DiscoveryTrace
@@ -217,11 +218,38 @@ def choices(draft, details):
     }
     for row in details["rows"]:
         item = checked.get(row["choice"])
-        yield row | {
-            "selected": draft.plan.selections.get(row["function"]) == row["choice"],
-            "eligible": item.eligible if item else None,
-            "checks": [c.model_dump(mode="json") for c in item.checks] if item else [],
-        }
+        yield (
+            row
+            | ({"scoped": True} if draft.order.context.schedule else {})
+            | {
+                "selected": draft.plan.selections.get(row["function"]) == row["choice"],
+                "eligible": item.eligible if item else None,
+                "checks": [c.model_dump(mode="json") for c in item.checks] if item else [],
+            }
+        )
+
+
+def scopes(order, owner):
+    """Keep source navigation on the reviewed revision, even after rebinding."""
+    if not order.context.schedule:
+        return
+    blocks = {b.block_id: b for b in order.source_blocks}
+    for item in ScheduleFacts(order).trace(owner):
+        cells = []
+        for side in ("support", "contrary"):
+            for ref in item[side]:
+                if block := blocks.get(ref):
+                    cells.append(
+                        {
+                            "block": ref,
+                            "cell": block.locator.cells[0],
+                            "side": side,
+                            "label": item["property"]
+                            if block.formatting["header"] == "要求"
+                            else block.formatting["label"],
+                        }
+                    )
+        yield item | {"cells": sorted(cells, key=lambda cell: cell["cell"])}
 
 
 def read(store, query):
@@ -252,6 +280,8 @@ def read(store, query):
             for r in choices(draft, details)
             if not query.target or query.target in (r["choice"], r["function"])
         ]
+    if query.resource == "scopes":
+        return list(scopes(draft.order, query.target))
     if query.resource == "trace":
         if query.target == "alternatives":
             return list(alternatives(draft))

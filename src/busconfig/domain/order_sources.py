@@ -8,6 +8,7 @@ from busconfig.domain.contracts import Issue, ValueState
 from busconfig.domain.serialization import canonical_hash
 
 SCHEDULE_PARSER = "calibrated-schedules-v1"
+MAX_LINK_GROUP = 128
 
 
 def schedule_literal(block):
@@ -39,6 +40,57 @@ FUNCTION = r"F-[A-Z0-9][A-Z0-9_-]*"
 NATIVE_ID = r"[A-Za-z0-9_-]+"
 ENDPOINT = re.compile(rf"{NATIVE_ID}/{NATIVE_ID}\.{NATIVE_ID}(?:@{NATIVE_ID})?")
 SIGNAL_IDENTITY = ("Network ID", "Frame ID", "Frame format", "Signal ID")
+
+SCHEDULE_UNITS = {"count": "件", "window_ms": "ms"}
+_SCHEDULE_IDS = {
+    "Item",
+    "Component ID",
+    "controller",
+    "pin",
+    "direction",
+    "message_role",
+    "channel",
+}
+_SCHEDULE_ENUMS = {"direction": {"输入", "输出", "双向"}, "message_role": {"标识", "事件", "反馈"}}
+
+
+def schedule_problem(key, value):
+    """Require the same field type and wording on intake and clarification."""
+    if value is None or (type(value) is str and schedule_marker(value)):
+        return "missing identity" if key in _SCHEDULE_IDS else None
+    if type(value) is str and any(
+        word in value
+        for word in (
+            "?",
+            "？",
+            "是否",
+            "待定",
+            "取消",
+            "作废",
+            "撤销",
+            "删除",
+            "已停用",
+            "已失效",
+            "已废止",
+        )
+    ):
+        return "unresolved wording"
+    if type(value) is str and any(word in value for word in ("见图", "如图", "附图")):
+        return "missing image"
+    if key in {"option_selected", "enabled"}:
+        valid = type(value) is bool
+    elif key in SCHEDULE_UNITS:
+        valid = type(value) is int and 0 <= value <= 2**31 - 1
+    else:
+        valid = type(value) is str and bool(value.strip()) and len(value) <= 4096
+        if valid and key in _SCHEDULE_ENUMS:
+            valid = value in _SCHEDULE_ENUMS[key]
+        if valid and key in {"Item", "Component ID"}:
+            valid = re.fullmatch(FUNCTION if key == "Item" else NATIVE_ID, value)
+    if not valid:
+        raise ValueError("Invalid schedule field value")
+    return None
+
 
 # Recognized fixed columns. Other mapped text still needs a controlled clause.
 NATIVE_FIELDS = frozenset(
@@ -340,7 +392,7 @@ def _custom_scope(order):
 
 def link_policy(order, registry=None):
     """Select the reader from the native source profile before resolving owners."""
-    if _custom_scope(order):
+    if (order.context and order.context.schedule) or _custom_scope(order):
         return CUSTOM_LINK_POLICY
     if any(
         c.kind == "DEMAND"

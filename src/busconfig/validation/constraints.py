@@ -31,6 +31,10 @@ def project_rule_facts(index, knowledge):
     rules = snapshot_rules(knowledge)
     tabular = isinstance(knowledge, TabularSnapshot)
     subjects = defaultdict(list)
+    instances = defaultdict(set)
+    if tabular and order.context.schedule:
+        for subject, owner in index.functions.items():
+            instances[owner].add(subject)
     for fact in order.facts:
         owner = index.functions.get(fact.subject_id)
         path = f"{owner}.{fact.property}" if tabular else fact.property
@@ -43,6 +47,14 @@ def project_rule_facts(index, knowledge):
         [fact] = facts
         owner = index.functions.get(fact.subject_id)
         if not owner or owner not in knowledge.function_ids or fact.subject_id in index.uncertain:
+            continue
+        # A withheld branch on another device must not turn the remaining
+        # device into a unique source of a scalar rule operand.
+        if owner in instances and instances[owner] != {fact.subject_id}:
+            continue
+        # A SET without an explicit demand may have no blocking issue yet.
+        # It still cannot supply a rule while its prerequisite is unverified.
+        if not index.unverified_evidence.isdisjoint(fact.assertion_ids):
             continue
         if order.context.language_profile == "mica-v1":
             if key == "count_once" and owner != "F-CALL":
@@ -154,6 +166,9 @@ class OrderConstraints:
             | self.local.keys()
         )
         self.pending_negatives = pending_negatives(order)
+        self.unverified = {
+            d.function_id: d.unverified_ids for d in order.demand_evidence if d.unverified_ids
+        }
         self.excluded = {
             a.function_id for a in order.root_demands if a.demand_state == "NOT_REQUIRED"
         }
@@ -214,6 +229,23 @@ class OrderConstraints:
                 ):
                     evidence.update((effect.rule_revision_id, *effect.evidence_ids))
             issues.append(issue("DEPENDENCY_CONFLICT", self.scope, owner, evidence, message))
+        for owner in sorted(required & self.unverified.keys()):
+            refs = set(self.unverified[owner])
+            for effect in result.effects:
+                if (
+                    isinstance(effect.action, (Demand, Dependency))
+                    and effect.action.function_id == owner
+                ):
+                    refs.update((effect.rule_revision_id, *effect.evidence_ids))
+            issues.append(
+                issue(
+                    "UNKNOWN_REQUIRED_FIELD",
+                    self.scope,
+                    owner,
+                    refs,
+                    "Verify the current schedule evidence before applying this requirement.",
+                )
+            )
         edges = []
         for effect in result.effects:
             action = effect.action

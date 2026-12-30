@@ -140,17 +140,26 @@ def _policy_claims(order, registry, native, observations, canonical, functions, 
             )
 
 
-def _assess(function, entries, instances, uncertain, conflicts, scope, complete, issues):
+def _assess(
+    function, entries, instances, uncertain, conflicts, scope, complete, issues, missing, scoped
+):
     positives = [claim for claim in entries if claim.required]
     negatives = [claim for claim in entries if not claim.required]
     policies = tuple(sorted({claim.policy_id for claim in entries if claim.policy_id}))
     covered = {claim.subject for claim in negatives if claim.policy_id}
-    evidence = tuple(sorted({ref for claim in entries for ref in claim.evidence} | conflicts))
+    evidence = tuple(
+        sorted({ref for claim in entries for ref in claim.evidence} | conflicts | missing)
+    )
     questions = ()
     if conflicts or (positives and negatives):
         state, resolution = "UNDETERMINED", "CONFLICT"
         question = f"Is {function} required? Resolve conflicting current applicability evidence."
         issues.append(issue("SOURCE_CONFLICT", scope, function, evidence, question))
+        questions = (question,)
+    elif missing and positives:
+        state, resolution = "UNDETERMINED", "NEEDS_EVIDENCE"
+        question = f"Verify the missing current schedule evidence before enabling {function}."
+        issues.append(issue("UNKNOWN_REQUIRED_FIELD", scope, function, evidence, question))
         questions = (question,)
     elif positives:
         state, resolution = "REQUIRED", "NEEDS_EVIDENCE"
@@ -171,6 +180,10 @@ def _assess(function, entries, instances, uncertain, conflicts, scope, complete,
         DemandEvidence(
             function_id=function,
             evidence_ids=evidence,
+            negative_ids=tuple(sorted({ref for c in negatives for ref in c.evidence}))
+            if scoped
+            else (),
+            unverified_ids=tuple(sorted(missing)),
             policy_id=policies[0] if len(policies) == 1 else None,
         )
         if evidence
@@ -179,10 +192,10 @@ def _assess(function, entries, instances, uncertain, conflicts, scope, complete,
 
 
 def pending_negatives(order):
-    """Only negative claims can contribute evidence to an unresolved, undisputed root.
+    """Return negative claims on unresolved, undisputed roots.
 
-    _assess promotes any positive to REQUIRED or CONFLICT. Silence has no
-    DemandEvidence. A reviewed answer also leaves this set. Do not promote
+    Incomplete schedule evidence remains explicitly unverified. Silence
+    has no DemandEvidence. A reviewed answer leaves this set. Do not promote
     a partial schedule or ABSENT to a complete exclusion.
     """
     if not order.context or order.context.link_policy not in V7_OR_LATER:
@@ -192,11 +205,13 @@ def pending_negatives(order):
         for root in order.root_demands
         if root.demand_state == "UNDETERMINED" and root.resolution == "NEEDS_EVIDENCE"
     }
-    return {
-        e.function_id: e.evidence_ids
-        for e in order.demand_evidence
-        if e.function_id in pending and e.evidence_ids
-    }
+    result = {}
+    for item in order.demand_evidence:
+        # Earlier ledgers have only negative claims on an undisputed pending root.
+        refs = item.negative_ids if order.context.schedule else item.evidence_ids
+        if item.function_id in pending and refs:
+            result[item.function_id] = refs
+    return result
 
 
 def _uncatalogued_rows(order, native, canonical, functions, catalog, residual, issues):
@@ -353,7 +368,16 @@ def _custom_ownership(order, observations, canonical, catalog, issues, conflicts
 
 
 def build_demands(
-    order, registry, native, observations, canonical, instances, facts, issues, source_issues
+    order,
+    registry,
+    native,
+    observations,
+    canonical,
+    instances,
+    facts,
+    issues,
+    source_issues,
+    schedule,
 ):
     scope = order.order_snapshot_id
     catalog = set(order.context.catalog_function_ids)
@@ -552,6 +576,21 @@ def build_demands(
     for instance in instances:
         if instance.function_id:
             by_function[instance.function_id].add(instance.instance_id)
+    missing = defaultdict(set)
+    if schedule:
+        claimed = {owner for owner, entries in claims.items() if entries}
+        for subject, state, refs in schedule.barriers(canonical, facts, functions):
+            function = functions.get(subject)
+            if function not in catalog:
+                continue
+            if state == "CONFLICT":
+                conflicts[function].update(refs)
+            elif state == "UNKNOWN":
+                missing[function].update(refs)
+            elif function not in claimed:
+                # An idle instance is not a global exclusion. Preserve the
+                # evidence when a rule alone would activate this function.
+                claims[function].append(DemandClaim(subject, tuple(sorted(refs)), False))
     assessments, bases = [], []
     for function in sorted(catalog):
         assessment, basis = _assess(
@@ -563,6 +602,8 @@ def build_demands(
             scope,
             complete,
             issues,
+            missing[function],
+            schedule is not None,
         )
         assessments.append(assessment)
         if basis:

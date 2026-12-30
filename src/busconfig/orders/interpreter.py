@@ -26,6 +26,32 @@ from busconfig.orders.mica import COLUMNS, parse_mica, projections
 from busconfig.orders.templates import REGISTRY_VERSION, parse_clause
 
 
+def schedule_id(documents, reading):
+    """Pin the reading and day before a catalog, experience or review can be attached."""
+    by_role = {doc.role: doc for doc in documents}
+    roles = ("vehicle", "pins", "switches", "logic")
+    if (
+        len(documents) != len(roles)
+        or set(by_role) != set(roles)
+        or any(d.parser_version != SCHEDULE_PARSER for d in documents)
+    ):
+        raise ValueError("Expected all four calibrated schedule roles")
+    pins = [by_role[role] for role in roles]
+    if reading is None:
+        return order_id("ORDER", REGISTRY_VERSION, pins)  # pre-D16 bindings
+    return order_id("ORDER", REGISTRY_VERSION, pins, reading)
+
+
+def valid_schedule(order):
+    reading = order.context.schedule if order.context else None
+    if not reading and not any(d.parser_version == SCHEDULE_PARSER for d in order.source_documents):
+        return True
+    try:
+        return schedule_id(order.source_documents, reading) == order.order_snapshot_id
+    except ValueError:
+        return False
+
+
 def native_requirement(snapshot, clause_id, subject, refs, match):
     """Shared projection for extraction and source replay at a trust boundary."""
     behavior = match.behavior

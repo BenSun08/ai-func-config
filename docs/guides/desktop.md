@@ -317,6 +317,61 @@ verified historical or planned column stays unresolved in the audit and
 provides no current evidence or blocker. Drawing overlays still require
 review. Keep independent H out of this path.
 
+### Device evidence
+
+New bindings of the original schedules use
+[scoped-schedules-v1](../../src/busconfig/domain/schedule_facts.py).
+The four agreeing F2 dates certify that day alone. Reopening rechecks the
+original bytes, layout, reading and date. Older calibrated bindings keep
+their original reader for replay. An already staged delivery can finish
+recovery with its saved hashes. Preview and bind again before a new run,
+resume, review, confirmation or export. Standard four-sheet projects keep
+their original mapping.
+
+Open **比较 → 查看设备证据** for a function. The worker query is
+`read` with resource `scopes`, the revision and an optional function ID
+as target. Follow the cursor and open a cell to inspect its original text.
+Each value retains the device, source, effective date, unit, branch, supporting
+references and competing values in that branch. A cell with disagreeing
+clauses appears on both sides. The issue list also links contradictions
+across sources. Only current, readable cells supply evidence.
+
+- Keep leading zeros and device IDs. Read pin direction at the named
+  controller. Invert the observation only at an exact reciprocal
+  `controller/pin` endpoint. Horizontal spaces and a full-width slash are
+  allowed. A shared signal name proves no connection. Two named multiplex
+  modes can separate different directions. If only one mode is known and
+  directions disagree, verify both rows before using that terminal.
+  Event, feedback and identifier messages on one channel remain distinct.
+- Keep the prior state, event, guard, time window, action, reset and
+  exception together. 再按, 再次按下 and 第二次按下 refer to the same
+  later press. Compare their actions within one branch and keep every
+  source spelling accessible. A missing condition cannot separate competing
+  actions, resets or exceptions. Verify both rows unless another known
+  condition separates them. A prohibition on a separate later event needs
+  no second configuration setting. A parsed composition request also
+  activates its branch. Active or unresolved branches still need consistent
+  settings. A controlled setting cannot replace a dedicated column.
+  Rules that need one scalar cannot borrow it from the only device whose
+  value happened to be visible or use a setting with an unresolved
+  prerequisite, even when there is no explicit demand.
+- Explicit negatives such as 未选装, 未接 or 无提示 on the applicable
+  branch can contradict a positive claim. A double negative, an ambiguous
+  endpoint such as NC or N.C., an unrecognized exception or a missing
+  prerequisite needs review.
+  A rule cannot override either.
+  A negative without signed coverage remains pending. An unknown in the
+  same row cannot erase that negative or establish exclusion.
+- For an editable catalog condition, clarify a missing field on its
+  own device and branch. Revalidation checks the value against the
+  calibrated column and rechecks exceptions and reciprocal direction.
+  The answer cannot fill another device's field or a scalar spanning
+  different branches. The device view keeps the original cells. The
+  revision and audit retain the reviewer's correction and reason.
+
+Run `uv run --frozen pytest -q tests/desktop/test_schedule_facts.py` for
+paired devices, mixed evidence, legacy recovery and synthetic R0 controls.
+
 ### Word chapter libraries
 
 Use [chapters-v1](../../src/busconfig/desktop/chapters.py) for the

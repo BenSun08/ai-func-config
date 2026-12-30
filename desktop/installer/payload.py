@@ -33,7 +33,7 @@ MODULES = {
     ),
     "domain": (
         "__init__ behavior_evidence condition_overlap contracts decisions diagnostics immutable "
-        "invariants order_demands order_linking order_sources reviews serialization"
+        "invariants order_demands order_linking order_sources reviews schedule_facts serialization"
     ),
     "ingest": (
         "__init__ calibrated_xlsx docx_headings docx_parser file_guard passive_ooxml "
