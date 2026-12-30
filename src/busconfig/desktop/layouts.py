@@ -1,6 +1,5 @@
 """Calibrate one native schedule without reference to a catalog or to another order."""
 
-import re
 from datetime import date
 
 from busconfig.desktop.boundary import Fault
@@ -18,13 +17,13 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.invariants import source_block_id
 from busconfig.domain.order_sources import (
-    FUNCTION,
-    NATIVE_ID,
     SCHEDULE_PARSER,
+    SCHEDULE_UNITS,
     issue,
     order_id,
     placeholder,
     schedule_marker,
+    schedule_problem,
     schedule_reference,
 )
 from busconfig.domain.serialization import canonical_hash
@@ -101,9 +100,6 @@ _FIELDS = {
         "原修订": {"控制要求": "要求"},
     },
 }
-_UNITS = {"count": "件", "window_ms": "ms"}
-_REQUIRED = {"Item", "Component ID", "controller", "pin", "direction", "message_role", "channel"}
-_ENUMS = {"direction": {"输入", "输出", "双向"}, "message_role": {"标识", "事件", "反馈"}}
 _MERGE = {"vehicle": "Item", "pins": "controller"}
 
 
@@ -175,7 +171,7 @@ def _layout(grid, role, count):
                 "scope_cell": address(*origin),
                 "scope_range": region,
                 "statement_scope": _SCOPES[scope],
-                "unit": _UNITS.get(key),
+                "unit": SCHEDULE_UNITS.get(key),
             }
         )
     for pos, (anchor, _) in grid.merges.items():
@@ -202,40 +198,10 @@ def _layout(grid, role, count):
 
 
 def _check_value(key, value, pos):
-    if value is None or (type(value) is str and schedule_marker(value)):
-        return "missing identity" if key in _REQUIRED else None
-    if type(value) is str and any(
-        word in value
-        for word in (
-            "?",
-            "？",
-            "是否",
-            "待定",
-            "取消",
-            "作废",
-            "撤销",
-            "删除",
-            "已停用",
-            "已失效",
-            "已废止",
-        )
-    ):
-        return "unresolved wording"
-    if type(value) is str and any(word in value for word in ("见图", "如图", "附图")):
-        return "missing image"
-    if key in {"option_selected", "enabled"}:
-        valid = type(value) is bool
-    elif key in _UNITS:
-        valid = type(value) is int and 0 <= value <= 2**31 - 1
-    else:
-        valid = type(value) is str and bool(value.strip()) and len(value) <= 4096
-        if valid and key in _ENUMS:
-            valid = value in _ENUMS[key]
-        if valid and key in {"Item", "Component ID"}:
-            valid = re.fullmatch(FUNCTION if key == "Item" else NATIVE_ID, value)
-    if not valid:
-        raise Fault("VALUE_" + address(*pos))
-    return None
+    try:
+        return schedule_problem(key, value)
+    except ValueError:
+        raise Fault("VALUE_" + address(*pos)) from None
 
 
 def _requirement_review(values):

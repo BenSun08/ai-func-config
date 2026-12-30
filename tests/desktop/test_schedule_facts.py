@@ -664,3 +664,184 @@ def test_a_literal_reciprocal_endpoint_survives_horizontal_spacing(tmp_path, pee
 def test_a_label_or_different_pin_cannot_establish_a_reciprocal_endpoint(tmp_path, peer):
     linked = original(tmp_path, {"pins": {"E8": peer, "D9": "输入"}}, pair=True)
     assert not linked.issues and root(linked, 1).demand_state == "REQUIRED"
+
+
+@pytest.mark.parametrize("later", [False, True])
+def test_behavior_request_is_a_positive_claim_on_its_own_branch(tmp_path, later):
+    request = "COMPOSE PAIR CLAUSES emit,activate DOMAIN powered INTERFACE linked"
+    update = {"F8": "不提示", "J8": request}
+    if later:
+        update = {
+            "copy": [(8, 10)],
+            "D10": "再次按下",
+            "G10": 100,
+            "F10": "不提示",
+            "J10": request,
+        }
+    linked = original(tmp_path, {"logic": update})
+    [clause] = [c for c in linked.clauses if c.raw_text == request]
+    assert clause.kind == "BEHAVIOR" and clause.requirement_id
+    assert root(linked, 5).resolution == "CONFLICT"
+    action = block(linked, "logic", "F10" if later else "F8")
+    assert any(
+        {action.block_id, clause.clause_id, clause.source_span.block_id} <= set(issue.evidence_ids)
+        for issue in linked.issues
+        if issue.code == "SOURCE_CONFLICT"
+    )
+    views = list(ScheduleFacts(linked).trace(root(linked, 5).function_id))
+    assert any(
+        row["property"] == "function.required"
+        and row["value"] is True
+        and clause.clause_id in row["support"]
+        for row in views
+    )
+    [owner] = [i for i in linked.instances if i.function_id == root(linked, 5).function_id]
+    assert not any(
+        f.subject_id == owner.instance_id and f.property == "pattern" for f in linked.facts
+    )
+    assert replay_issue(linked) is None
+
+
+def test_review_of_missing_schedule_cells_rechecks_only_the_answered_device(
+    bound_original, tmp_path
+):
+    from busconfig.desktop.delivery import cells
+    from synthetic.renderers.desktop import library
+
+    c = bound_original({"logic": {"F8": None}, "pins": {"E6": "未知"}})
+    folder = tmp_path / "originals"
+    book = library()
+    book.active["B1"] = "Q.1"
+    names = {"F-Q-S5-08_2": ("action", "ALERT"), "F-Q-S2-08_2": ("peer", "LIGHT")}
+    for i, row in enumerate(c.rows("library", target="published"), 3):
+        if row["function"] in names:
+            key, value = names[row["function"]]
+            row["condition"] += f"\n设置 {key} = {value}"
+        for column, value in enumerate(cells(row), 1):
+            book.active.cell(i, column).value = value
+    book.save(folder / "library.xlsx")
+    book.close()
+    c.publish_library(folder / "library.xlsx")
+    c.publish_experience(c.import_experience(folder)["draft"])
+    files = grants(c, folder)
+    accept(c, files, preview(c, files))
+    first = c.run()
+    assert not first["eligible"]
+    before = records.load_draft(c.app.store, first["revision"]).order
+    for owner, (key, value) in names.items():
+        [fact] = [f for f in c.rows("targets", target=owner) if f["property"] == key]
+        assert fact["value_state"] == "MISSING"
+        head = c.edit(
+            dict(action="clarify", target=fact["fact_id"], value=value, reason="现场复核")
+        )
+        order = records.load_draft(c.app.store, head["revision"]).order
+        assert order.assertions == before.assertions and order.source_blocks == before.source_blocks
+        [demand] = [d for d in order.demand_evidence if d.function_id == owner]
+        assert not demand.unverified_ids
+        assert root(order, 5).demand_state == "REQUIRED"
+        assert owner in c.selections()
+        if key == "action":
+            assert not head["eligible"] and root(order, 2).demand_state == "UNDETERMINED"
+    assert head["eligible"] and len(c.selections()) == 9
+    c.reopen()
+    assert c.confirm(head)["revision"] == head["revision"]
+    assert records.load_draft(c.app.store, first["revision"]).order == before
+
+
+@pytest.mark.parametrize("opposite", [False, True])
+def test_composed_and_explicit_demands_in_one_cell_keep_both_clauses(tmp_path, opposite):
+    text = "COMPOSE PAIR CLAUSES emit,activate DOMAIN powered INTERFACE linked"
+    claim = "功能 F-Q-S5-08_2 " + ("缺席" if opposite else "必需")
+    order = original(tmp_path, {"logic": {"J8": text + "\n" + claim}})
+    ids = {c.raw_text: c.clause_id for c in order.clauses if c.raw_text in {text, claim}}
+    rows = {
+        r["value"]: r
+        for r in ScheduleFacts(order).trace(root(order, 5).function_id)
+        if r["property"] == "function.required"
+    }
+    assert ids[text] in rows[True]["support"]
+    if opposite:
+        assert ids[text] in rows[False]["contrary"] and ids[claim] in rows[True]["contrary"]
+        assert root(order, 5).resolution == "CONFLICT"
+    else:
+        assert ids[claim] in rows[True]["support"] and not rows[True]["contrary"]
+
+
+def _answer(ledger, metadata, fact, function, value):
+    from busconfig.domain.contracts import ReviewedFact, ReviewState
+
+    answer = ReviewedFact(
+        request_hash="sha256:" + "b" * 64,
+        source_revision_id="R1",
+        reviewer="desk",
+        reason="仅核实当前设备",
+        basis="合成复查记录",
+        source_fact_id=fact.fact_id,
+        fact_id=fact.fact_id,
+        subject_id=fact.subject_id,
+        function_id=function,
+        property=fact.property,
+        assertion_ids=fact.assertion_ids,
+        value=value,
+    )
+    return intake.link(ledger, metadata, DETAILS, ReviewState(facts=(answer,)))
+
+
+def test_schedule_answers_cannot_mask_counterevidence_or_supply_another_device(tmp_path):
+    write_originals(tmp_path, {"logic": {"F10": None, "F11": "未知"}}, pair=True)
+    metadata, ledger, _ = intake.extract_native(paths(tmp_path))
+    order = intake.link(ledger, metadata, DETAILS)
+    cells = [block(order, "logic", cell).block_id for cell in ("F10", "F11")]
+    first = next(a for a in order.assertions if cells[0] in a.source_block_ids)
+    [fact] = [f for f in order.facts if first.assertion_id in f.assertion_ids]
+    revised = _answer(ledger, metadata, fact, SIGNAL, "提示")
+    [basis] = [d for d in revised.demand_evidence if d.function_id == SIGNAL]
+    assert cells[0] not in basis.unverified_ids and cells[1] in basis.unverified_ids
+    assert root(revised, 1).demand_state == "UNDETERMINED"
+    contrary = _answer(ledger, metadata, fact, SIGNAL, "不提示")
+    assert root(contrary, 1).resolution == "CONFLICT"
+    assert any(
+        contrary.context.review.facts[0].request_hash in issue.evidence_ids
+        for issue in contrary.issues
+        if issue.code == "SOURCE_CONFLICT"
+    )
+    for owner, value in ((SIGNAL, False), (SIGNAL, "/"), (SIGNAL, "待定"), ("F-Q-S5-08_2", "提示")):
+        with pytest.raises(ValueError):
+            _answer(ledger, metadata, fact, owner, value)
+
+
+def test_one_scalar_cannot_clarify_distinct_branch_inputs(tmp_path):
+    changes = {"logic": {"copy": [(8, 10)], "F8": None, "F10": None, "G10": 100}}
+    write_originals(tmp_path, changes)
+    metadata, ledger, _ = intake.extract_native(paths(tmp_path))
+    order = intake.link(ledger, metadata, DETAILS)
+    [fact] = [f for f in order.facts if f.property == "action" and len(f.assertion_ids) == 2]
+    with pytest.raises(ValueError, match="Invalid schedule clarification"):
+        _answer(ledger, metadata, fact, "F-Q-S5-08_2", "提示")
+
+
+@pytest.mark.parametrize("guard", [False, True])
+def test_review_basis_follows_only_the_interpreted_cells(tmp_path, guard):
+    edits = {"I8": "首次按下不提示"} if guard else {"D8": None}
+    write_originals(tmp_path, {"logic": {"F8": None, **edits}})
+    metadata, ledger, _ = intake.extract_native(paths(tmp_path))
+    order = intake.link(ledger, metadata, DETAILS)
+    owner = root(order, 5).function_id
+    action = block(order, "logic", "F8")
+    [ref] = [a.assertion_id for a in order.assertions if action.block_id in a.source_block_ids]
+    [fact] = [f for f in order.facts if ref in f.assertion_ids]
+    revised = _answer(ledger, metadata, fact, owner, "提示")
+    [answer] = revised.context.review.facts
+    [basis] = [d for d in revised.demand_evidence if d.function_id == owner]
+    if guard:
+        assert root(revised, 5).resolution == "CONFLICT"
+        assert any(
+            answer.request_hash in issue.evidence_ids
+            for issue in revised.issues
+            if issue.code == "SOURCE_CONFLICT"
+        )
+    else:
+        assert root(revised, 5).demand_state == "UNDETERMINED"
+        assert block(order, "logic", "D8").block_id in basis.unverified_ids
+        assert answer.request_hash not in basis.unverified_ids
+        assert all(answer.request_hash not in issue.evidence_ids for issue in revised.issues)

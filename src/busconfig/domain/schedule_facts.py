@@ -7,15 +7,17 @@ function-wide field is never manufactured by joining two different branches.
 
 import re
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
-from busconfig.domain.contracts import SourceAssertion, SourceClause, ValueState
+from busconfig.domain.contracts import ResolvedFact, SourceAssertion, SourceClause, ValueState
 from busconfig.domain.order_sources import (
     MAX_LINK_GROUP,
     issue,
     order_id,
     placeholder,
     projected_assertion_ids,
+    schedule_marker,
+    schedule_problem,
 )
 from busconfig.domain.serialization import canonical_json
 
@@ -177,8 +179,11 @@ class ScheduleRow:
     cells: dict[str, SourceAssertion]
     settings: tuple[SourceAssertion, ...]
     demands: tuple[SourceClause, ...]
+    reviewed: dict[str, ResolvedFact] = field(default_factory=dict)
 
     def value(self, name):
+        if name in self.reviewed:
+            return self.reviewed[name].value
         a = self.cells.get(name)
         return a.value if a else None
 
@@ -199,11 +204,25 @@ class ScheduleRow:
             )
         return None
 
+    def evidence(self, cells):
+        cells = tuple(cells)
+        refs = _refs(cells)
+        if self.reviewed:
+            keys = {cell.property for cell in cells}
+            # Only wording that was actually read can depend on another
+            # answer. An unanswered event does not depend on a filled action.
+            if "exception" in keys and self.value("exception"):
+                keys.update(("event", "action"))
+            if "action" in keys and self.value("action"):
+                keys.add("event")
+            refs.update(self.reviewed[k].resolution_method for k in keys & self.reviewed.keys())
+        return refs
+
     def concerns(self):
         """Return contrary and unknown evidence. Neither proves whole-group absence."""
         contrary, missing = [], []
         for key, cell in self.cells.items():
-            value = cell.value
+            value = self.value(key)
             if key in {"Item", "Component ID", "要求"}:
                 continue
             if value is None:
@@ -243,7 +262,7 @@ def _wire_conflicts(rows):
         terminal = controller, pin
         branch = row.value("multiplex")
         direction = row.value("direction")
-        evidence = _refs(row.cells[k] for k in (*row.context, "peer") if k in row.cells)
+        evidence = row.evidence(row.cells[k] for k in (*row.context, "peer") if k in row.cells)
         directions[terminal, branch][direction].append((row.subject, evidence))
         # A bare signal label or multiline description is not an endpoint.
         if peer and (endpoint := _ENDPOINT.fullmatch(peer)):
@@ -273,7 +292,7 @@ def _rows(order, current):
         if (
             clause.statement_scope == "CURRENT_ORDER"
             and clause.disposition == "PARSED"
-            and clause.kind == "DEMAND"
+            and (clause.kind == "DEMAND" or clause.requirement_id)
         ):
             demands[clause.subject_id].append(clause)
     sizes = Counter(
@@ -383,13 +402,51 @@ class ScheduleFacts:
             for a in group
         ]
 
-    def barriers(self, canonical):
+    def effective_rows(self, facts, functions):
+        """Use validated clarifications on one device and branch, leaving raw cells intact."""
+        review = self.order.context.review
+        if not review or not review.facts:
+            return self.rows
+        rows = {a.assertion_id: r for r in self.rows.values() for a in r.cells.values()}
+        by_id = {f.fact_id: f for f in facts}
+        updates = defaultdict(dict)
+        for answer in review.facts:
+            refs = answer.assertion_ids
+            if rows.keys().isdisjoint(refs):
+                continue  # Projected SET values are not native schedule fields.
+            fact = by_id[answer.fact_id]
+            key = fact.property
+            # apply_fact_answers has already checked the source fact and exact
+            # assertion set. A scalar shared by different branches cannot
+            # authorize a change to all their physical observations.
+            if (
+                fact.review_state != "CONFIRMED"
+                or fact.resolution_method != answer.request_hash
+                or functions.get(fact.subject_id) != answer.function_id
+                or any(ref not in rows for ref in refs)
+                or len({rows[ref].scope for ref in refs}) != 1
+                or any(
+                    rows[ref].cells[key].value_state == ValueState.NOT_APPLICABLE for ref in refs
+                )
+                or schedule_problem(key, fact.value)
+                or (isinstance(fact.value, str) and schedule_marker(fact.value))
+            ):
+                raise ValueError("Invalid schedule clarification")
+            for ref in refs:
+                updates[rows[ref].subject][key] = fact
+        return {
+            subject: replace(row, reviewed=updates[subject]) if subject in updates else row
+            for subject, row in self.rows.items()
+        }
+
+    def barriers(self, canonical, facts, functions):
         """Locate counterevidence on its own device, including across the four sources."""
         by_device = defaultdict(list)
-        for row in self.rows.values():
+        effective = self.effective_rows(facts, functions)
+        for row in effective.values():
             by_device[canonical.get(row.subject, row.subject)].append(row)
         wires = defaultdict(set)
-        for subject, refs in _wire_conflicts(self.rows.values()):
+        for subject, refs in _wire_conflicts(effective.values()):
             wires[canonical.get(subject, subject)].update(refs)
         for subject, rows in by_device.items():
             contrary, missing, positive, invalid = set(), set(), set(), set()
@@ -406,12 +463,12 @@ class ScheduleFacts:
                 # A prohibition on another named branch does not negate a
                 # declaration on the first. An installation or enable flag
                 # on the only branch still applies across documents.
-                opposed, unknown = self.concerns[row.subject]
-                missing.update(_refs(unknown))
+                opposed, unknown = row.concerns() if row.reviewed else self.concerns[row.subject]
+                missing.update(row.evidence(unknown))
                 active = declared[row.role]
                 if active and None not in active and row.branch() and row.branch() not in active:
                     continue
-                contrary.update(_refs(opposed))
+                contrary.update(row.evidence(opposed))
             invalid.update(wires[subject])
             if invalid or (contrary and positive):
                 yield subject, "CONFLICT", invalid | contrary | positive | missing

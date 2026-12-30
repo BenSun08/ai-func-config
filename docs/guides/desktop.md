@@ -345,7 +345,8 @@ across sources. Only current, readable cells supply evidence.
   exception together. 再按, 再次按下 and 第二次按下 refer to the same
   later press. Compare their actions within one branch and keep every
   source spelling accessible. A prohibition on a separate later event needs
-  no second configuration setting. Active or unresolved branches
+  no second configuration setting. A parsed composition request also
+  activates its branch. Active or unresolved branches
   still need consistent settings. A controlled setting cannot replace a
   dedicated column. Rules that need one scalar cannot borrow it from the
   only device whose value happened to be visible.
@@ -356,6 +357,12 @@ across sources. Only current, readable cells supply evidence.
   A rule cannot override either.
   A negative without signed coverage remains pending. An unknown in the
   same row cannot erase that negative or establish exclusion.
+- For an editable catalog condition, clarify a missing field on its
+  own device and branch. Revalidation checks the value against the
+  calibrated column and rechecks exceptions and reciprocal direction.
+  The answer cannot fill another device's field or a scalar spanning
+  different branches. The device view keeps the original cells. The
+  revision and audit retain the reviewer's correction and reason.
 
 Run `uv run --frozen pytest -q tests/desktop/test_schedule_facts.py` for
 paired devices, mixed evidence, legacy recovery and synthetic R0 controls.

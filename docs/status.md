@@ -10,6 +10,8 @@ and keep hints out of proofs.
 
 **D16.1 · `codex/d16-order-facts`**  [Device evidence](guides/desktop.md#device-evidence)
 covers new original bindings and read-only recovery of older ones.
+A composed request keeps its branch active. A reviewed prerequisite
+clears only its own missing evidence, with the original cells preserved.
 Run `uv run --frozen pytest -q tests/desktop/test_schedule_facts.py`.
 On Linux with Python 3.12 and the model disabled, five exposed Quartz
 variants against `b375729` went from 24 TP, 1 FP and 18 FN to 42 TP,

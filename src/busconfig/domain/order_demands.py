@@ -579,7 +579,7 @@ def build_demands(
     missing = defaultdict(set)
     if schedule:
         claimed = {owner for owner, entries in claims.items() if entries}
-        for subject, state, refs in schedule.barriers(canonical):
+        for subject, state, refs in schedule.barriers(canonical, facts, functions):
             function = functions.get(subject)
             if function not in catalog:
                 continue
