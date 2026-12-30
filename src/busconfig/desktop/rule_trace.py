@@ -1,0 +1,258 @@
+"""Reconstruct the stages of reviewed experience on a pinned revision.
+
+An impact check removes exactly one rule from an in-memory comparison.
+Neither the hypothetical catalog nor the resulting draft may be published.
+"""
+
+from collections import defaultdict
+from datetime import date
+
+from busconfig.desktop.boundary import Fault
+from busconfig.desktop.library import catalog
+from busconfig.domain.serialization import canonical_hash
+from busconfig.knowledge.rule_contracts import effect_functions
+from busconfig.pipeline import run_pipeline
+from busconfig.validation.constraints import OrderConstraints
+
+
+def _decisions(draft):
+    return {
+        a.function_id: {
+            "demand": a.demand_state,
+            "resolution": a.resolution,
+            "choice": draft.plan.selections.get(a.function_id),
+        }
+        for a in draft.plan.assessments
+    }
+
+
+def _incomplete(draft):
+    if draft.decision.payload.parent_revision_id or draft.order.context.review:
+        return "REVIEWED"
+    issues = {i.code for i in draft.validation.issues}
+    # A business conflict can be the effect being measured. A failed
+    # independent reconstruction or a tied optimum cannot prove it.
+    if not draft.preparation.completeness.complete or issues & {
+        "INCOMPLETE_PREPARATION",
+        "MISSING_ASSESSMENT_CONTEXT",
+        "SOURCE_REPLAY_MISMATCH",
+        "SNAPSHOT_MISMATCH",
+        "ASSESSMENT_MISMATCH",
+        "DEPENDENCY_REPLAY_MISMATCH",
+        "COVERAGE_REPLAY_MISMATCH",
+        "PREFERENCE_MISMATCH",
+    }:
+        return "INCOMPLETE"
+    search = draft.plan.search
+    if not search.complete or search.budget_exhausted or "SEARCH_LIMIT_REACHED" in issues:
+        return "LIMIT"
+    if (
+        draft.plan.best_plan_count > 1
+        or "AMBIGUOUS_CHOICE" in issues
+        or any(a.resolution == "AMBIGUOUS_CHOICE" for a in draft.plan.assessments)
+    ):
+        return "AMBIGUOUS"
+    return None
+
+
+class RuleTrace:
+    def __init__(self, store, header, draft):
+        from busconfig.desktop import runs
+
+        # Historical reads must reconstruct the generation that ran, even
+        # after switching releases. This also rechecks the publication tests.
+        context = runs.pinned(store, header["run"], historical=True)
+        manifest, knowledge = context.manifest, context.knowledge
+        key, rules = knowledge.experience, knowledge.rules
+        if (
+            canonical_hash(manifest) != header["manifest"]
+            or manifest["library"] != header["library"]
+            or manifest["budget"] != draft.plan.budget.model_dump(mode="json")
+            or manifest["policy"] != draft.plan.discovery_policy
+            or manifest["row_limit"] != draft.plan.row_limit
+            or manifest["preparation_limit"] != draft.plan.preparation_limit
+            or manifest["generation"] != draft.decision.payload.input_generation
+            or canonical_hash(knowledge) != draft.plan.knowledge_hash
+            or (not header["parent"] and manifest["linked"] != canonical_hash(draft.order))
+        ):
+            raise Fault("RUN_INPUTS_CHANGED")
+        self.details, self.knowledge, self.draft = context.details, knowledge, draft
+        self.manifest = manifest
+        self.receipt = store.db.execute(
+            "SELECT tested FROM drafts WHERE digest=?", (key,)
+        ).fetchone()[0]
+        self.rows_by_id = {row["编号"] + "." + row["版本"]: row for row in store.load(key)["rows"]}
+        self.rules = {r.rule_revision_id: r for r in rules.rules}
+        self.retrieved = defaultdict(list)
+        for owner, packet in sorted(draft.preparation.packets.items()):
+            for rule in packet.rules:
+                self.retrieved[rule.rule_revision_id].append(owner)
+        checked = [a for group in draft.preparation.assessments.values() for a in group]
+        self.constraints = OrderConstraints(draft.order, knowledge, checked)
+        branch = self.constraints.branch(draft.plan.selections)
+        if (
+            branch.edges != draft.plan.dependency_edges
+            or branch.rules.derived_requirements != draft.plan.active_derived_requirements
+        ):
+            raise Fault("REPLAY_MISMATCH")
+        self.final = branch.rules
+
+    def _sources(self, refs):
+        index = self.constraints.index
+        blocks = {ref for ref in refs if ref in index.blocks}
+        for ref in refs:
+            if a := index.assertions.get(ref):
+                blocks.update(a.source_block_ids)
+        for ref in sorted(blocks):
+            locator = index.blocks[ref].locator
+            yield {"block": ref, "sheet": locator.sheet, "cell": locator.cells[0]}
+
+    def rows(self):
+        context = self.draft.order.context
+        outcomes = {o.rule_revision_id: o for o in self.final.outcomes}
+        applied = {e.rule_revision_id for e in self.final.effects}
+        for key, rule in self.rules.items():
+            outcome = outcomes.get(key)
+            evidence = list(outcome.evidence_ids) if outcome else []
+            sources = list(self._sources(evidence))
+            row = self.rows_by_id[key]
+            active = rule.scope == context.rule_scope and (
+                rule.effective_from <= context.rule_as_of <= (rule.effective_through or date.max)
+            )
+            yield {
+                "rule": key,
+                "basis": rule.basis,
+                "trigger": row["触发证据"],
+                "effect": row["作用"],
+                "target": row["目标功能"],
+                "version": row["目标版本"],
+                "receipt": self.receipt,
+                "sources": sources[:8],
+                "source_count": len(sources),
+                "source": rule.source_ref,
+                "author": rule.owner,
+                "layer": rule.priority_category,
+                "retrieved": self.retrieved[key],
+                "in_scope": active,
+                "as_of": context.rule_as_of.isoformat(),
+                "parent": row["前提版本"],
+                "condition": outcome.outcome if outcome else None,
+                "evidence": evidence[:64],
+                "evidence_count": len(evidence),
+                "excepted_by": sorted(
+                    other for other in applied if key in self.rules[other].exceptions
+                )
+                if key in self.final.excepted_rule_revision_ids
+                else [],
+                "applied": key in applied,
+                "impact": "UNMEASURED",
+            }
+
+    def _rejected(self, key):
+        # This describes a recorded search branch. The report alone does not
+        # certify the rejection or establish that a rule made a difference.
+        for rejected in self.draft.plan.rejected_branches[:32]:
+            choices = {c.function_id: c.config_revision_id for c in rejected.choices}
+            branch = self.constraints.branch(choices)
+            if any(e.rule_revision_id == key for e in branch.rules.effects):
+                return list(rejected.reasons)
+        return None
+
+    def rerun(self, control):
+        """Change only the rules for this R0. Neither plan can reach the store."""
+        from busconfig.desktop.records import verify
+
+        draft = self.draft
+        verify(draft, self.knowledge)
+        other = run_pipeline(
+            draft.order,
+            control,
+            policy=draft.plan.discovery_policy,
+            row_limit=draft.plan.row_limit,
+            preparation_limit=draft.plan.preparation_limit,
+            budget=draft.plan.budget,
+            input_generation=draft.decision.payload.input_generation,
+            decision_revision_id=draft.decision.decision_revision_id,
+        )
+        if (
+            other.plan.order_content_hash != draft.plan.order_content_hash
+            or other.plan.knowledge_hash != canonical_hash(control)
+            or other.plan.discovery_policy != draft.plan.discovery_policy
+            or other.plan.row_limit != draft.plan.row_limit
+            or other.plan.preparation_limit != draft.plan.preparation_limit
+            or other.plan.budget != draft.plan.budget
+            or other.decision.payload.input_generation != draft.decision.payload.input_generation
+            or other.decision.decision_revision_id != draft.decision.decision_revision_id
+            or other.decision.payload.parent_revision_id
+        ):
+            raise Fault("REPLAY_MISMATCH")
+        verify(other, control)
+        return other
+
+    def impact(self, key):
+        if key not in self.rules:
+            raise Fault("UNKNOWN_RULE")
+        draft = self.draft
+        result = {
+            "rule": key,
+            "revision": draft.decision.decision_revision_id,
+            "impact": "UNVERIFIED",
+        }
+        if reason := _incomplete(draft):
+            return result | {"reason": reason, "side": "ORIGINAL"}
+        rest = tuple(r for ref, r in self.rules.items() if ref != key)
+        if any(key in r.exceptions for r in rest):
+            return result | {"reason": "REFERENCED"}
+        # The original release remains fixed. Use a distinct, non-published
+        # identity for the diagnostic subset, retaining every other rule.
+        reduced = self.knowledge.rules.model_copy(update={"rules": rest}) if rest else None
+        control = catalog(
+            self.knowledge.library,
+            self.details,
+            experience=canonical_hash(["without", self.knowledge.experience, key])
+            if rest
+            else None,
+            rules=reduced,
+        )
+        other = self.rerun(control)
+        if reason := _incomplete(other):
+            return result | {"reason": reason, "side": "WITHOUT"}
+        actual, alternative = _decisions(draft), _decisions(other)
+        if actual.keys() != alternative.keys() or set(actual) != set(control.function_ids):
+            return result | {"reason": "INCOMPLETE"}
+        targets = effect_functions(self.rules[key].action)
+        # A search can stop at a different explanation of the same
+        # unselected group. Report this separately from a changed decision.
+        differences = {k for k in actual if actual[k] != alternative[k]}
+        changed = sorted(
+            (
+                k
+                for k in differences
+                if any(actual[k][field] != alternative[k][field] for field in ("choice", "demand"))
+            ),
+            key=lambda k: (k not in targets, k),
+        )
+        rejected = self._rejected(key)
+        witnessed = any(item.rule_revision_id == key for item in self.final.effects) or any(
+            issue.code == "UNKNOWN_REQUIRED_FIELD" and issue.resolution_target == key
+            for issue in self.final.issues
+        )
+        if changed and not witnessed and rejected is None:
+            return result | {"reason": "UNWITNESSED"}
+        return result | {
+            "impact": "CHANGED" if changed else "UNCHANGED",
+            "eligible": draft.validation.approval_eligible,
+            "without_eligible": other.validation.approval_eligible,
+            "rejected": rejected,
+            "diagnostics_only": len(differences) - len(changed),
+            "changed": len(changed),
+            "changes": [
+                {
+                    "function": k,
+                    "target": k in targets,
+                    "with": actual[k],
+                    "without": alternative[k],
+                }
+                for k in changed[:20]
+            ],
+        }

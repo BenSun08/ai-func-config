@@ -29,7 +29,7 @@ MODULES = {
     "desktop": (
         "__init__ __main__ advice application backup boundary chapters commands comparison copies "
         "delivery experience experience_rules exports intake layouts library protocol provider "
-        "records review runs schema sheets storage store triage workbooks"
+        "records review rule_trace runs schema sheets storage store triage workbooks"
     ),
     "domain": (
         "__init__ behavior_evidence condition_overlap contracts decisions diagnostics immutable "

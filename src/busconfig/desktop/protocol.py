@@ -101,7 +101,7 @@ class Session:
         if query.resource == "trace" and query.target in {"discovery", "search"} and rows:
             rows = list(trace_rows(rows[0], self.limit))
         stop = query.cursor + query.limit
-        if query.resource in {"chapters", "evidence", "scopes"}:
+        if query.resource in {"chapters", "evidence", "scopes", "rule_checks"}:
             # Word runs and schedule history can each fill a whole audit cell.
             # Keep a page inside the pipe frame without splitting a block.
             size = 0
@@ -136,7 +136,10 @@ class Session:
         if isinstance(command, Health):
             return {"ready": True, "version": VERSION}
         if isinstance(command, Read):
-            if len(command.queries) > self.batch:
+            if len(command.queries) > self.batch or (
+                len(command.queries) > 1
+                and any(q.resource == "rule_checks" and q.target for q in command.queries)
+            ):
                 raise Fault("BATCH_LIMIT")
             return {"pages": [self.page(q) for q in command.queries]}
         if isinstance(command, Grant):

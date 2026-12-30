@@ -513,6 +513,45 @@ validation path for workbook and UI data. Each draft has 1–500 rows.
 | 依赖 | Required function | Allowed revision | Triggering revision of another function |
 | 互斥 | Owner | First excluded revision | Incompatible revision of another function |
 
+## Check a rule's effect
+
+Choose **核对经验规则** on the latest result or open a historical R0.
+Each row shows the author, release test receipt, rule location, effective
+date, candidate groups that retrieved the rule and source cells behind its
+evaluation. **已检索** means a candidate packet included that revision.
+The final branch can still miss its prerequisite, fail the predicate, lack
+evidence or be subject to a reviewed exception. **已触发** means the final
+branch actually used the hard rule. A redundant requirement can trigger
+without changing any choice.
+
+Choose **核对影响** for a single rule. The worker verifies the original
+generation by replaying all four pinned sources and the library. It
+recomputes the original publication receipt and manifest, checks the
+completion command and event against R0, then runs a local comparison
+with exactly that rule removed. The four files, library, other rules,
+input generation, preparation policy and search budget stay fixed.
+The worker checks these pins against the returned decision and validates
+both sides independently. This comparison never calls a model, publishes
+an experience version or saves a new decision.
+
+It reports both validation results and counts changes to a function's
+demand or selected revision. Changes limited to diagnostic labels appear
+separately. A rule can affect a rejected branch even when it is absent
+from the final branch. The display distinguishes its targets from other
+changes. In particular, a conflict that stops a whole order can hide
+otherwise selectable functions.
+
+For IPC, read `rule_checks` with a revision. Rows include the first eight
+source locations and first 64 evidence IDs with their totals. Add one
+rule revision as `target` in a single-query request to compare, starting
+at cursor zero. The comparison shows up to 20 changed groups with targets
+first. It inspects up to 32 recorded rejected branches for evidence of
+activation. Their reasons come from the saved search. A missing witness,
+a dependent exception, a manual edit, incomplete preparation, an ambiguous
+optimum or a limit on either side leaves impact unverified. Use the original
+R0 and keep unresolved cases out of improvement claims.
+
+
 ## Whole-order run
 
 With all four inputs bound to the selected library and published experience,

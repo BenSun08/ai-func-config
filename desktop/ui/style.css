@@ -693,6 +693,23 @@ td .actions {
 td .pill {
   white-space: nowrap;
 }
+dialog:has(.rule-sources) {
+  width: min(1120px, 94vw);
+}
+td:has(.rule-sources) {
+  width: 45%;
+}
+.rule-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 7px 0;
+}
+.rule-sources button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
 tbody tr:hover {
   background: #f7fbfa;
 }

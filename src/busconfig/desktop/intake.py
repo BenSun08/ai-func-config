@@ -305,10 +305,20 @@ def current_binding(store):
     return store.load(row[0])
 
 
-def replay(store):
+def replay(store, *, generation=None):
     """Re-read pinned originals, never an edited working copy or a UI-supplied link."""
-    state = store.state()
-    binding = current_binding(store)
+    if generation is None:
+        state = store.state()
+        binding = current_binding(store)
+    else:
+        state = store.db.execute(
+            "SELECT * FROM generations WHERE generation=?", (generation,)
+        ).fetchone()
+        if not state:
+            raise Fault("RUN_INPUTS_CHANGED")
+        binding = store.load(state["binding"])
+        if binding["ledger"] != state["ledger"]:
+            raise Fault("RUN_INPUTS_CHANGED")
     paths, pins = {}, {}
     for role, content, pin in store.db.execute(
         "SELECT role,content,pin FROM sources WHERE generation=?", (state["generation"],)
