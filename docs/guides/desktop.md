@@ -339,17 +339,22 @@ across sources. Only current, readable cells supply evidence.
 - Keep leading zeros and device IDs. Read pin direction at the named
   controller. Invert the observation only at an exact reciprocal
   `controller/pin` endpoint. Horizontal spaces and a full-width slash are
-  allowed. A shared signal name proves no connection.
+  allowed. A shared signal name proves no connection. Two named multiplex
+  modes can separate different directions. If only one mode is known and
+  directions disagree, verify both rows before using that terminal.
   Event, feedback and identifier messages on one channel remain distinct.
 - Keep the prior state, event, guard, time window, action, reset and
   exception together. 再按, 再次按下 and 第二次按下 refer to the same
   later press. Compare their actions within one branch and keep every
-  source spelling accessible. A prohibition on a separate later event needs
+  source spelling accessible. A missing condition cannot separate competing
+  actions, resets or exceptions. Verify both rows unless another known
+  condition separates them. A prohibition on a separate later event needs
   no second configuration setting. A parsed composition request also
-  activates its branch. Active or unresolved branches
-  still need consistent settings. A controlled setting cannot replace a
-  dedicated column. Rules that need one scalar cannot borrow it from the
-  only device whose value happened to be visible.
+  activates its branch. Active or unresolved branches still need consistent
+  settings. A controlled setting cannot replace a dedicated column.
+  Rules that need one scalar cannot borrow it from the only device whose
+  value happened to be visible or use a setting with an unresolved
+  prerequisite, even when there is no explicit demand.
 - Explicit negatives such as 未选装, 未接 or 无提示 on the applicable
   branch can contradict a positive claim. A double negative, an ambiguous
   endpoint such as NC or N.C., an unrecognized exception or a missing

@@ -845,3 +845,118 @@ def test_review_basis_follows_only_the_interpreted_cells(tmp_path, guard):
         assert block(order, "logic", "D8").block_id in basis.unverified_ids
         assert answer.request_hash not in basis.unverified_ids
         assert all(answer.request_hash not in issue.evidence_ids for issue in revised.issues)
+
+
+@pytest.mark.parametrize("missing", [None, "/", "未知", "不适用"])
+@pytest.mark.parametrize(
+    "pins",
+    [
+        {"E8": "AUX / 017", "D9": "输入", "H8": "常用"},
+        {"E8": "AUX / 017", "D9": "输入", "H9": "常用"},
+        {"B9": "MAIN", "H9": "常用"},
+    ],
+)
+def test_incomplete_multiplex_cannot_separate_opposing_directions(tmp_path, pins, missing):
+    edits = {"H8": missing, "H9": missing} | pins
+    linked = original(tmp_path, {"pins": edits}, pair=True)
+    _unverified_pair(linked, 1, "pins", ("D8", "D9", "E8", "H8", "H9"))
+
+
+@pytest.mark.parametrize("other,mode", [("输入", "维护"), ("输出", "/"), ("输出", "常用")])
+def test_a_distinct_mode_or_consistent_direction_needs_no_repair(tmp_path, other, mode):
+    pins = {"E8": "AUX / 017", "D9": other, "H8": "常用", "H9": mode}
+    linked = original(tmp_path, {"pins": pins}, pair=True)
+    assert not linked.issues and root(linked, 1).demand_state == "REQUIRED"
+
+
+def _unverified_pair(linked, n, role, cells):
+    item = root(linked, n)
+    assert (item.demand_state, item.resolution) == ("UNDETERMINED", "NEEDS_EVIDENCE")
+    ids = {block(linked, role, key).block_id for key in cells}
+    [basis] = [d for d in linked.demand_evidence if d.function_id == item.function_id]
+    assert ids <= set(basis.unverified_ids)
+    assert any(
+        i.code == "UNKNOWN_REQUIRED_FIELD" and ids <= set(i.evidence_ids) for i in linked.issues
+    )
+    assert all(r.demand_state == "REQUIRED" for r in linked.root_demands if r != item)
+    assert replay_issue(linked) is None
+
+
+@pytest.mark.parametrize(
+    "key,output,other",
+    [
+        ("G10", "F", "报警"),
+        ("E10", "F", "报警"),
+        ("C8", "F", "报警"),
+        ("D10", "F", "报警"),
+        ("G8", "H", "断电"),
+        ("G10", "I", "再按不重复"),
+    ],
+)
+def test_missing_branch_qualifier_cannot_hide_competing_effects(tmp_path, key, output, other):
+    edits = {
+        "copy": [(8, 10)],
+        "D8": "再次按下",
+        "I8": "无",
+        "D10": "再按",
+        "I10": "无",
+        key: "/",
+        output + "10": other,
+    }
+    if output == "I":
+        edits.update(D8="首次按下", D10="首次按下")
+    linked = original(tmp_path, {"logic": edits})
+    _unverified_pair(linked, 5, "logic", (key, "D8", "D10", output + "8", output + "10"))
+
+
+@pytest.mark.parametrize(
+    "distinct", [{"G10": 100}, {"E10": "门打开"}, {"D10": "松开"}, {"F10": "提示"}]
+)
+def test_known_separation_or_same_action_with_partial_context_is_preserved(tmp_path, distinct):
+    edits = {"copy": [(8, 10)], "C10": "/", "F10": "报警", "I8": "无", "I10": "无"}
+    linked = original(tmp_path, {"logic": edits | distinct})
+    assert not linked.issues and root(linked, 5).demand_state == "REQUIRED"
+
+
+@pytest.mark.parametrize(
+    "role,n,edits,cells",
+    [
+        ("pins", 2, {"copy": [(6, 8)], "H8": "常用", "G8": "低"}, ("G6", "G8", "H6", "H8")),
+        ("pins", 2, {"copy": [(6, 8)], "H8": "常用", "E8": "新灯"}, ("E6", "E8", "H6", "H8")),
+        ("vehicle", 1, {"copy": [(5, 9)], "E9": "/", "D9": 2}, ("E5", "E9", "D5", "D9")),
+    ],
+)
+def test_partial_native_identity_does_not_hide_disagreeing_values(tmp_path, role, n, edits, cells):
+    linked = original(tmp_path, {role: edits})
+    _unverified_pair(linked, n, role, cells)
+
+
+@pytest.mark.parametrize(
+    "role,n,edits",
+    [
+        ("pins", 2, {"copy": [(6, 8)], "D8": "输入", "H8": "常用"}),
+        ("logic", 5, {"copy": [(8, 10)], "F10": "报警", "G10": "/"}),
+    ],
+)
+def test_partial_conflicts_are_not_confirmable_after_reopen(bound_original, role, n, edits):
+    c = bound_original({role: edits})
+    head = c.run()
+    assert not head["eligible"]
+    c.reopen()
+    order = records.load_draft(c.app.store, head["revision"]).order
+    item = root(order, n)
+    assert item.function_id not in c.selections()
+    assert len(c.selections()) == 8
+    with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+        c.confirm(head)
+
+
+@pytest.mark.parametrize("enabled,triggered", [("未知", False), (True, True)])
+def test_a_setting_alone_cannot_bypass_an_unverified_input(bound_original, enabled, triggered):
+    client = bound_original({"switches": {"I8": "设置 pattern = flash", "G8": enabled}})
+    ctx = runs.inputs(client.app.store, "fixed", 10000)
+    assert not ctx.order.issues
+    evaluation = RuleContext(ctx.order, ctx.knowledge).evaluate({"F-Q-S6-08_2": "C-Q-S6-08_2_01.1"})
+    assert bool(evaluation.effects) is triggered
+    if not triggered:
+        assert evaluation.outcomes[0].outcome == "UNKNOWN"

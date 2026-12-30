@@ -12,6 +12,8 @@ and keep hints out of proofs.
 covers new original bindings and read-only recovery of older ones.
 A composed request keeps its branch active. A reviewed prerequisite
 clears only its own missing evidence, with the original cells preserved.
+Competing rows with incomplete qualifiers need evidence from both sides.
+A setting alone cannot override a missing prerequisite.
 Run `uv run --frozen pytest -q tests/desktop/test_schedule_facts.py`.
 On Linux with Python 3.12 and the model disabled, five exposed Quartz
 variants against `b375729` went from 24 TP, 1 FP and 18 FN to 42 TP,
@@ -22,7 +24,13 @@ excluded. Two FP fell to zero. All six now require review.
 Four event variants went from 0 to 33 TP and 33 to zero FN, zero FP
 on both sides, with three blanks excluded. Four repeat-press controls
 kept 25 TP, eight FN and one blank exclusion. Two FP fell to zero.
-These are diagnostics in one family. They establish no blind or AI gain.
+These variants belong to one exposed family. Across all 28 scored
+runs including Prism, 217 positives and six negatives were comparable.
+Excluding 29 blank groups, precision rose from 150/155 to 201/201
+and recall from 150/217 to 201/217. Eligibility fell from 17 to nine.
+Of 11 newly blocked orders, five lost a false positive and six lost an
+unlabeled choice. Three other orders gained eligibility. These counts
+describe only the synthetic mix. They establish no blind or AI gain.
 
 The four original Quartz orders stayed at 27 TP, zero FP, 8 FN and one
 blank exclusion. The uncertain action still withholds eight other positives.

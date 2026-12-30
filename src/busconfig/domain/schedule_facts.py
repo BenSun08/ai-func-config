@@ -8,6 +8,7 @@ function-wide field is never manufactured by joining two different branches.
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
+from itertools import combinations
 
 from busconfig.domain.contracts import ResolvedFact, SourceAssertion, SourceClause, ValueState
 from busconfig.domain.order_sources import (
@@ -245,9 +246,18 @@ class ScheduleRow:
         return contrary, missing
 
 
+def _opposite_directions(group, other, state):
+    # Bound each citation even for a terminal shared by many devices.
+    for direction, members in group.items():
+        opposed = {ref for d, rows in other.items() if d != direction for ref in rows[0][1]}
+        if opposed:
+            for subject, refs in members:
+                yield subject, state, refs | opposed
+
+
 def _wire_conflicts(rows):
     """Normalize a reciprocal literal endpoint to the controller's direction."""
-    directions = defaultdict(lambda: defaultdict(list))
+    directions = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     for row in rows:
         if row.role != "pins" or not row.value("direction"):
             continue
@@ -263,19 +273,51 @@ def _wire_conflicts(rows):
         branch = row.value("multiplex")
         direction = row.value("direction")
         evidence = row.evidence(row.cells[k] for k in (*row.context, "peer") if k in row.cells)
-        directions[terminal, branch][direction].append((row.subject, evidence))
+        directions[terminal][branch][direction].append((row.subject, evidence))
         # A bare signal label or multiline description is not an endpoint.
         if peer and (endpoint := _ENDPOINT.fullmatch(peer)):
             far = endpoint.groups()
-            directions[far, branch][_INVERT[direction]].append((row.subject, evidence))
-    for group in directions.values():
-        if len(group) > 1:
-            # Cite each row and a witness for each direction. Do not
-            # duplicate the entire group on every device at a shared pin.
-            witnesses = {ref for rows in group.values() for ref in rows[0][1]}
-            for members in group.values():
-                for subject, refs in members:
-                    yield subject, refs | witnesses
+            directions[far][branch][_INVERT[direction]].append((row.subject, evidence))
+    for branches in directions.values():
+        for group in branches.values():
+            if len(group) > 1:
+                yield from _opposite_directions(group, group, "CONFLICT")
+        # Two named multiplex modes can be independent. A blank mode
+        # cannot prove isolation from any of the named modes.
+        if None in branches and len(branches) > 1:
+            unknown = branches[None]
+            known = defaultdict(list)
+            for mode, group in branches.items():
+                if mode is not None:
+                    for direction, members in group.items():
+                        known[direction].extend(members)
+            yield from _opposite_directions(unknown, known, "UNKNOWN")
+            yield from _opposite_directions(known, unknown, "UNKNOWN")
+
+
+def _overlap_evidence(rows):
+    """Keep competing readings when no known qualifier separates their branches."""
+    # The linker already limits identified devices to MAX_LINK_GROUP rows.
+    for left, right in combinations(rows, 2):
+        if left.role != right.role or left.scope == right.scope:
+            continue  # Exact scopes are compared by scalar_claims and _resolve_facts.
+        keys = _BRANCH[left.role]
+        if any(_disagree(left, right, key) for key in keys):
+            continue
+        fields = (left.cells.keys() & right.cells.keys()) - {*left.context, "要求"}
+        opposed = {key for key in fields if _disagree(left, right, key)}
+        if opposed:
+            for row in (left, right):
+                yield from row.evidence(
+                    row.cells[k] for k in (*row.context, *opposed) if k in row.cells
+                )
+
+
+def _disagree(left, right, key):
+    a, b = left.value(key), right.value(key)
+    if key == "event":
+        a, b = event_key(a), event_key(b)
+    return a is not None and b is not None and a != b
 
 
 def _rows(order, current):
@@ -446,8 +488,8 @@ class ScheduleFacts:
         for row in effective.values():
             by_device[canonical.get(row.subject, row.subject)].append(row)
         wires = defaultdict(set)
-        for subject, refs in _wire_conflicts(effective.values()):
-            wires[canonical.get(subject, subject)].update(refs)
+        for subject, state, refs in _wire_conflicts(effective.values()):
+            wires[canonical.get(subject, subject), state].update(refs)
         for subject, rows in by_device.items():
             contrary, missing, positive, invalid = set(), set(), set(), set()
             declared = defaultdict(set)
@@ -469,7 +511,9 @@ class ScheduleFacts:
                 if active and None not in active and row.branch() and row.branch() not in active:
                     continue
                 contrary.update(row.evidence(opposed))
-            invalid.update(wires[subject])
+            invalid.update(wires[subject, "CONFLICT"])
+            missing.update(wires[subject, "UNKNOWN"])
+            missing.update(_overlap_evidence(rows))
             if invalid or (contrary and positive):
                 yield subject, "CONFLICT", invalid | contrary | positive | missing
             else:

@@ -52,6 +52,10 @@ def project_rule_facts(index, knowledge):
         # device into a unique source of a scalar rule operand.
         if owner in instances and instances[owner] != {fact.subject_id}:
             continue
+        # A SET without an explicit demand may have no blocking issue yet.
+        # It still cannot supply a rule while its prerequisite is unverified.
+        if not index.unverified_evidence.isdisjoint(fact.assertion_ids):
+            continue
         if order.context.language_profile == "mica-v1":
             if key == "count_once" and owner != "F-CALL":
                 continue
