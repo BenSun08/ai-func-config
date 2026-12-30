@@ -61,12 +61,12 @@ def draft(store, rows, library, details):
     return {"draft": draft_key, "rows": len(rows), "compiled": canonical_hash(rules)}
 
 
-def load_rules(store, key, details):
+def load_rules(store, key, details, *, library=None):
     state = store.state()
     entry = store.db.execute(
         "SELECT library,source,tested FROM drafts WHERE digest=? AND kind='experience'", (key,)
     ).fetchone()
-    if not entry or state["library"] != entry[0]:
+    if not entry or (library or state["library"]) != entry[0]:
         raise Fault("WRONG_LIBRARY")
     record = store.load(key)
     if (
@@ -87,9 +87,9 @@ def load_rules(store, key, details):
     return rules, entry[2]
 
 
-def run_tests(store, key, details):
-    rules, prior = load_rules(store, key, details)
-    library = store.state()["library"]
+def run_tests(store, key, details, *, library=None):
+    library = library or store.state()["library"]
+    rules, prior = load_rules(store, key, details, library=library)
     knowledge = catalog(library, details, experience=key, rules=rules)
     receipt = exercise(rules) | {
         "draft": key,
@@ -100,8 +100,8 @@ def run_tests(store, key, details):
     return rules, prior, receipt
 
 
-def tested(store, key, details):
-    rules, prior, receipt = run_tests(store, key, details)
+def tested(store, key, details, *, library=None):
+    rules, prior, receipt = run_tests(store, key, details, library=library)
     if not prior or prior != canonical_hash(receipt) or not receipt["passed"]:
         raise Fault("TEST_EXPERIENCE_FIRST")
     if store.load(prior) != receipt:
@@ -109,11 +109,12 @@ def tested(store, key, details):
     return rules
 
 
-def published(store, details):
-    key = store.state()["experience"]
+def published(store, details, *, binding=None):
+    pins = binding or store.state()
+    key = pins["experience"]
     if not key or not store.db.execute("SELECT 1 FROM releases WHERE digest=?", (key,)).fetchone():
         raise Fault("PUBLISH_EXPERIENCE_FIRST")
-    return tested(store, key, details)
+    return tested(store, key, details, library=pins["library"])
 
 
 def rows_for(store, target, *, manifest=None):

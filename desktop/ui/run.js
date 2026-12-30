@@ -223,12 +223,85 @@
     );
   };
 
+  function ruleState(rule) {
+    if (!rule.in_scope) return "范围或日期不符";
+    if (rule.excepted_by.length) return "被例外阻止 · " + rule.excepted_by.join("、");
+    if (rule.condition === "UNKNOWN") return "缺少证据";
+    if (rule.condition === "FALSE") return "条件不成立";
+    if (rule.applied) return "已触发";
+    if (rule.parent && !rule.condition) return "当前选择未满足前提";
+    return "未应用";
+  }
+  async function compareRule(revision, rule) {
+    const [result] = await rows("rule_checks", { revision, target: rule.rule });
+    const reasons = {
+      LIMIT: "搜索或验证达到上限。",
+      UNWITNESSED: "两次运行有差异，未找到该规则影响选择的证据。",
+      REFERENCED: "其他规则引用了这条规则，无法单独移除。",
+      INCOMPLETE: "两边的候选或证据不完整。",
+      AMBIGUOUS: "存在无法区分的最优方案。",
+      REVIEWED: "只对首次运行 R0 核对影响。",
+    };
+    const value = (r) => [caption(r.demand), caption(r.resolution), r.choice || "未选"].join(" · ");
+    const status = { CHANGED: "已改变决定", UNCHANGED: "决定未变", UNVERIFIED: "影响未证实" };
+    modal(
+      rule.rule + " · " + status[result.impact] + " · " + UI.short(result.revision),
+      result.changes && note("同一份原件、功能库与搜索预算，仅在本次离线对照中移除这条规则。原决定和发布记录保留。"),
+      result.reason && note(
+        (result.side === "ORIGINAL" ? "原决定 · " : result.side === "WITHOUT" ? "移除后 · " : "") +
+        reasons[result.reason]
+      ),
+      result.changes &&
+        line(
+          pill("原版本" + (result.eligible ? "校验通过" : "待复核")),
+          pill("移除后" + (result.without_eligible ? "校验通过" : "待复核")),
+          note(result.changed + " 组决定变化")
+        ),
+      result.diagnostics_only > 0 && note(result.diagnostics_only + " 组仅诊断原因不同。"),
+      result.rejected && note("在被拒分支触发。" + (result.rejected.length ? "分支问题 " + result.rejected.join("、") : "")),
+      result.changed > 0 &&
+        table(
+          ["功能", "原决定", "移除后"],
+          result.changes.map((d) => [
+            h("div", "wrap", d.function, note(d.target ? "规则目标" : "其他变化")),
+            value(d.with),
+            value(d.without),
+          ])
+        ),
+      result.changed > 20 && note("列出前 20 组，规则目标优先。"),
+      btn("返回经验核对", () => ruleChecks(revision, true), "impact-back")
+    );
+  }
+  async function ruleChecks(revision, more = false) {
+    if (!more) delete s.pages.rules;
+    const data = await page("rule_checks", { revision }, "rules", 6, () => ruleChecks(revision, true));
+    modal(
+      "经验核对 · " + data.total + " 条 · " + UI.short(revision),
+      note("检索记录来自候选组。触发状态按本次选择复算。点击核对影响，查看移除单条规则后的变化。"),
+      table(
+        ["经验与依据", "检索与范围", "触发条件与本单证据", "最终选择中的作用"],
+        data.rows.map((r, i) => [
+          h("div", "wrap", h("b", "", r.rule), note(r.basis), note(r.author + " · " + r.source)),
+          h("div", "wrap", r.retrieved.length ? "已检索" : "未检索",
+            note(r.retrieved.join("、")), note(r.as_of + (r.in_scope ? " · 适用" : " · 不适用"))),
+          h("div", "wrap", r.trigger, r.parent && note((r.effect === "互斥" ? "互斥版本 " : "前提版本 ") + r.parent),
+            h("div", "rule-sources", ...r.sources.map((cell) =>
+              btn(cell.sheet + " " + cell.cell, () => UI.evidence(cell.block, revision), "", "compact")
+            )), r.source_count > 8 && note("共 " + r.source_count + " 个位置，显示前 8 个")),
+          h("div", "wrap", r.effect + " " + (r.version || r.target), note(ruleState(r)),
+            btn("核对影响", () => compareRule(revision, r), "impact-" + i, "compact")),
+        ])
+      ),
+      data.nav,
+      data.rows.length > 0 && actions(note("经验版本测试回执"), hash(data.rows[0].receipt))
+    );
+  }
+
   async function trace(revision) {
     const [model] = await rows("trace", { revision, target: "model" });
     const [manifest] = await rows("trace", { revision, target: "manifest" });
     const dependency = await page("trace", { revision, target: "dependencies" }, "edges", 8);
     const rejected = await page("trace", { revision, target: "rejected" }, "rejected", 6);
-    const rules = await page("trace", { revision, target: "rules" }, "rules", 8);
     return panel(
       "运行依据",
       actions(
@@ -256,13 +329,7 @@
             model.comparisons.map((r) => [r.choice, caption(r.advice), r.checks.length])
           )
         ),
-      h(
-        "details",
-        "",
-        h("summary", "", "适用规则 · " + rules.total),
-        ...rules.rows.map((r) => line(h("b", "", r.rule_revision_id), note(r.basis))),
-        rules.nav
-      ),
+      actions(btn("核对经验规则", () => ruleChecks(revision), "rule-checks", "compact")),
       h(
         "details",
         "",
@@ -405,7 +472,11 @@
                     const prior = await send("run.status", { run: r.id });
                     delete s.pages.archive;
                     const show = async () =>
-                      modal("历史 R0 · " + UI.short(r.id), await UI.coverage(prior.r0.revision, show));
+                      modal(
+                        "历史 R0 · " + UI.short(r.id),
+                        btn("核对经验规则", () => ruleChecks(prior.r0.revision), "history-rules", "compact"),
+                        await UI.coverage(prior.r0.revision, show)
+                      );
                     await show();
                   },
                   "",

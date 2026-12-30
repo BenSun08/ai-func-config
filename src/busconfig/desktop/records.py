@@ -282,6 +282,15 @@ def read(store, query):
         ]
     if query.resource == "scopes":
         return list(scopes(draft.order, query.target))
+    if query.resource == "rule_checks":
+        from busconfig.desktop.rule_trace import RuleTrace
+
+        trace = RuleTrace(store, header, draft)
+        if query.target:
+            if query.cursor:
+                raise Fault("INVALID_REQUEST")
+            return [trace.impact(query.target)]
+        return list(trace.rows())
     if query.resource == "trace":
         if query.target == "alternatives":
             return list(alternatives(draft))

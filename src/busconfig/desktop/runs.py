@@ -63,16 +63,16 @@ class Inputs:
         return SearchBudget.model_validate(self.manifest["budget"])
 
 
-def inputs(store, run, nodes, *, connection=None, legacy=False):
+def inputs(store, run, nodes, *, connection=None, legacy=False, generation=None):
     state = store.state()
-    binding, ledger, details, order = replay(store)
-    rule_set = experience.published(store, details)
+    binding, ledger, details, order = replay(store, generation=generation)
+    rule_set = experience.published(store, details, binding=binding)
     snap = catalog(binding["library"], details, experience=binding["experience"], rules=rule_set)
     manifest = {
         "version": 1,
         "run": run,
         "project": state["identity"],
-        "generation": state["generation"],
+        "generation": state["generation"] if generation is None else generation,
         "binding": canonical_hash(binding),
         "sources": [doc.model_dump(mode="json") for doc in order.source_documents],
         "ledger": binding["ledger"],
@@ -108,8 +108,32 @@ def inputs(store, run, nodes, *, connection=None, legacy=False):
     return Inputs(manifest, ledger, details, order, snap)
 
 
-def pinned(store, run):
-    row = store.db.execute("SELECT manifest FROM runs WHERE id=?", (run,)).fetchone()
+def _verify_completion(store, run):
+    history = status(store, run)
+    if history["status"] != "complete" or history["stage"] != "complete":
+        raise Fault("INVALID_RUN")
+    root = history["r0"]
+    command = Finish(key="finish:" + run, manifest=history["manifest"])
+    # The completed command and event bind the original manifest and R0,
+    # even when the current project has moved on to another generation.
+    expected = {"op": command.op, "stage": "committed", "result": root}
+    event = store.db.execute(
+        "SELECT 1 FROM commands c JOIN events e ON e.key=c.key AND e.op=c.op "
+        "WHERE c.key=? AND c.request=? AND e.result=? AND e.revision=? AND e.generation=?",
+        (
+            command.key,
+            canonical_hash(command),
+            canonical_hash(root),
+            root["revision"],
+            root["generation"],
+        ),
+    ).fetchone()
+    if not event or store.command_status(command.key) != expected:
+        raise Fault("INVALID_RUN")
+
+
+def pinned(store, run, *, historical=False):
+    row = store.db.execute("SELECT manifest,generation FROM runs WHERE id=?", (run,)).fetchone()
     if not row:
         raise Fault("UNKNOWN_RUN")
     manifest = store.load(row[0])
@@ -119,9 +143,12 @@ def pinned(store, run):
         manifest["budget"]["max_nodes"],
         connection=manifest["connection"],
         legacy=manifest.get("version") == 1,
+        generation=row[1] if historical else None,
     )
     if canonical_hash(context.manifest) != row[0]:
         raise Fault("RUN_INPUTS_CHANGED")
+    if historical:
+        _verify_completion(store, run)
     return context
 
 
