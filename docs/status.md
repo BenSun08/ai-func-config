@@ -2,14 +2,57 @@
 
 ## Selection core next action
 
-**Open · D16.1 wording**  On synthetic Quartz, keep the current
-demands and set logic F8 to 请勿提示, vehicle F7 to 禁止安装 and pins E6
-to 不得接线. The workstation incorrectly confirms nine choices. Recheck
-these cells individually and together before any release. See [PR 35](https://github.com/BenSun08/ai-func-config/pull/35).
-Start with `uv run --frozen pytest -q tests/desktop/test_schedule_facts.py`.
-Check questions and older quotations alongside direct demands. Preserve
-unrelated choices and require a fresh binding before a new decision.
-Keep older revisions reproducible. Then continue with [D17.1](design/selection-implementation-plan.md#d17-retrieval-and-version-choice).
+**Ready · D17.1**  [Retrieval and version choice](design/selection-implementation-plan.md#d17-retrieval-and-version-choice).
+Inventory all groups and preserve unmatched demands. Start with
+`uv run --frozen pytest -q tests/unit/test_retrieval.py tests/desktop/test_r0.py`.
+Check a correct revision ranked last, an unrequested singleton and
+truncated preparation. Keep exact and lexical controls.
+
+**D16.1 · `codex/d16-schedule-wording`**  [Current wording](guides/desktop.md#device-evidence)
+keeps direct prohibitions, questions and quotations separate on native
+orders. Run `uv run --frozen pytest -q tests/desktop/test_schedule_facts.py tests/desktop/test_scoped_experience.py`.
+On a separate set of 12 synthetic Quartz orders with one changed cell
+each, erroneous confirmations fell from nine to zero. All three
+affirmative controls confirmed. Both readings kept 99 correct versions
+and excluded the nine disputed targets. This exposed set does not test
+general language understanding. A regression also caught stale
+exceptions after review. Clarifying a missing action now distinguishes
+a ban on the current event from one on the next press. Both outcomes
+survived reopening. In **复核确认**, open **核对经验规则** for the
+displayed revision. The initial and last confirmed tabs show historical
+checks. Only the current working tab offers confirmation. A quotation
+alongside a prohibition stays unresolved in candidate evidence. Recover
+interrupted exports before rebinding older native projects. Keep
+historical receipts pinned.
+
+In another 12 synthetic orders only pins E6 varied. A first attempt
+missed four NC markers in notes and confirmed all four orders.
+The corrected reader withheld S2 in all six ambiguous cases and
+confirmed all six named endpoints. All 96 other choices stayed the
+same. Check both （ＮＣ） and NC/001 when changing the peer reader.
+
+For device exceptions, run `uv run --frozen pytest -q tests/desktop/test_scoped_experience.py -k 'disputed_trigger or direct_ban or explicit_exception_state'`.
+Four of eight new workstation checks initially lost all proposals.
+A pin excluded for maintenance and an explicit ban on the requested
+action now each retain seven other choices. An isolated action
+question with 不适用 or NOT_APPLICABLE in 例外 keeps eight. All
+four still refuse confirmation. A blank, slash or 未知 cannot
+establish the exception state.
+
+In 20 paired synthetic orders designed after this review, these
+exception and prohibition checks recovered 37 correct versions
+on five orders. Across 150 positives,
+correct choices rose from 32 to 69 with no wrong versions. We excluded
+30 disputed targets and checked they stayed empty. Eleven orders still
+lost all 81 of their labelled versions. Both readings confirmed only
+the same positive control. Keep this diagnostic separate from the
+28-order comparison below.
+
+For the separate display check, run `uv run --frozen pytest -q tests/desktop/test_scoped_experience.py -k rule_summary_keeps`.
+The eight-cell summary once hid the only matching maintenance exception
+among 140 sources. Check both the ban and the input's maintenance cell.
+Only that input should show **命中例外** when ten other outputs carry
+ordinary or identical maintenance labels.
 
 **D16.2 · `codex/d16-release-regression`**  [Historical comparison](guides/desktop.md#compare-a-draft-with-a-prior-order)
 replays a tested workbook against a same-library R0 without publishing,
@@ -29,26 +72,49 @@ distinguishes retrieval, activation and a change of decision. Thirty
 comparisons agreed with separate publications. Five review hints
 changed no decisions.
 
-**D16 measurements**  Linux, exposed synthetic development cases, model
-disabled. The [device reader](guides/desktop.md#device-evidence) against
-`b375729` moved precision from 150/155 to 201/201 and recall from 150/217
-to 201/217 across 28 runs. Both excluded 29 blanks. Eligibility fell
-from 17 to nine orders. Eligible orders matching nine known versions
-rose from six to nine. Correct versions on confirmed orders fell from
-142 to 81. Eleven orders retained 88 correct proposals but now need
-review after dropping five wrong and six unscored choices. Three new
-confirmations accounted for 27 of the 51 recovered versions.
-The [reviewed profile](guides/desktop.md#experience-authoring)
-changed experience and evidence identities. Decisions and scores matched across
-the migration. No blind, model or target-client result.
+**D16 measurements**  We ran 28 exposed synthetic orders on Linux
+with the model disabled. At `b375729`, first-run exact-version precision
+was 150/155 and recall was 150/217. The first device reader reached
+201/201 and 201/217. The [current reading](guides/desktop.md#device-evidence)
+reached 217/217 on both. We included six known negatives and excluded
+29 blanks. A wrong revision counts as both a miss and a wrong choice.
+The last 16 recoveries came from two orders used in development.
+QUARTZ-CHECK asks an action question. ACTIVE_NO_EXCEPTION lacks a
+setting for a second event. Each retained eight correct versions,
+left S5 open and refused confirmation.
+
+Confirmed orders fell from 17 to nine. Orders confirmed with nine
+known correct versions rose from six to nine. Correct versions in
+confirmed orders fell from 142 to 81. Of the 19 orders awaiting review,
+17 retained eight correct proposals each, 136 in total. The two
+unlabelled Prism orders had no selections. We matched the four source
+hashes and library per order. The [reviewed profile](guides/desktop.md#experience-authoring)
+changed experience and evidence identities without changing scores.
+No blind, model or target-client result.
 
 On a separate 12-order panel the [same-device rule](guides/desktop.md#same-device-rules)
-gave 101 TP and zero FP/FN with two blanks excluded after correcting
-16 misses in a prototype. These arms are separate from the 28 runs.
-A broader rule still adds eight misses on QUARTZ-NEG. Keep vehicle G8
-pending without signed coverage. In the regular 28 runs, an uncertain
-action and a second event without a setting still cost eight positives
-each. Revisit independent retention in D18.
+gave 101 TP and zero FP/FN with two blanks excluded. On QUARTZ-NEG, a
+broader rule repeating an explicit demand now keeps eight choices.
+Vehicle G8 remains unsigned, so S9 stays open and the order cannot be
+confirmed. On two further probes an explicit prohibition ruled out
+every matching device. Both disputed groups stayed empty and the
+other seven choices returned on each order. The same check applies
+when a switch and timing rule omits the pin field. A sole prohibited
+pin still rules out that device. Another usable pin or another matching
+device keeps the disputed trigger open.
+
+A separate wording test went from 65 to 81 correct versions out of
+98. Two orders failed preview on both sides because their time cells
+held text. Replacing only those cells with numeric zero in a separate
+check gave 90/98 correct versions, up from 74/98. All nine disputed
+targets stayed empty and the orders stayed in review. Keep these
+panels separate from the 28 orders above.
+
+Eight misses remain on W06. One device requires S5 and a second asks a
+question about it. S5 remains required and lacks a verified version.
+For [D18.1](design/selection-implementation-plan.md#d18-whole-order-proof)
+recheck the S6 to S4 dependency activated by a partial selection before
+retaining the other choices.
 
 ## Desktop next action
 

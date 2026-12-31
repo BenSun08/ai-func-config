@@ -14,13 +14,22 @@ from busconfig.domain.schedule_facts import ScheduleFacts
 from busconfig.domain.serialization import canonical_json
 from busconfig.orders.linker import replay_linked_order
 from busconfig.orders.replay import replay_issue
+from busconfig.retrieval.evidence import OrderIndex
 from busconfig.validation.constraints import OrderConstraints, RuleContext
 from evals.selection.reference import Catalog
 from synthetic.renderers.fixtures import save_native
 from synthetic.renderers.quartz import SCHEDULES, render, schedule
 from tests.desktop.helpers import Client
 from tests.desktop.test_native_orders import block, paths
-from tests.desktop.test_native_workstation import accept, capture, expected, grants, preview, score
+from tests.desktop.test_native_workstation import (
+    accept,
+    capture,
+    expected,
+    grants,
+    preview,
+    score,
+    use_first_schedule_reading,
+)
 
 DETAILS = {"scope": "Q", "types": {f"F-Q-S{n}-08_2": {} for n in range(1, 10)}}
 SIGNAL = "F-Q-S1-08_2"
@@ -420,7 +429,7 @@ def test_scoped_r0_on_matched_development_controls(
     head = client.run()
     assert head["eligible"] is eligible and client.selections() == expected(wanted)
     [manifest] = client.rows("trace", target="manifest")
-    assert manifest["mapping"] == "scoped-schedules-v1"
+    assert manifest["mapping"] == "scoped-schedules-v2"
     observed = capture(client, head)
     catalog = Catalog.from_release(client.app.store.load(observed.library), observed.library)
     excluded = {"blank": 1} if "-" in annotation else {}
@@ -660,6 +669,75 @@ def test_a_literal_reciprocal_endpoint_survives_horizontal_spacing(tmp_path, pee
     assert any(ids <= set(i.evidence_ids) for i in conflict.issues)
 
 
+@pytest.mark.parametrize(
+    "peer,direction,conflict",
+    [
+        ("前门控制器／017", "输入", True),
+        ("前门控制器 / 017", "输出", False),
+        ("前门控制器/17", "输入", False),
+        ("信号 前门控制器/017", "输入", False),
+        ("未接来电指示灯/017", "输入", True),
+    ],
+)
+def test_named_controller_is_still_a_literal_endpoint(tmp_path, peer, direction, conflict):
+    name = "未接来电指示灯" if peer.startswith("未接") else "前门控制器"
+    change = {"pins": {"E8": peer, "B9": name, "D9": direction}}
+    order = original(tmp_path, change, pair=True)
+    assert block(order, "pins", "E8").raw_text == peer and replay_issue(order) is None
+    if conflict:
+        assert root(order, 1).resolution == "CONFLICT"
+        cells = {block(order, "pins", pos).block_id for pos in ("D8", "D9", "E8")}
+        assert any(
+            i.code == "SOURCE_CONFLICT" and cells <= set(i.evidence_ids) for i in order.issues
+        )
+    else:
+        assert not order.issues and root(order, 1).demand_state == "REQUIRED"
+
+
+@pytest.mark.parametrize("far_end", ["输入", "输出"])
+def test_named_endpoints_use_the_direction_observed_at_each_controller(bound_original, far_end):
+    c = bound_original(
+        {
+            "pins": {
+                "B6": "主控",
+                "B7": "前门控制器",
+                "E6": "前门控制器／001",
+                "E7": "主控 / 001",
+                "D7": far_end,
+            }
+        }
+    )
+    head = c.run()
+    if far_end == "输入":
+        assert head["eligible"] and c.selections() == expected("111111111")
+        assert c.confirm(head)["revision"] == head["revision"]
+        return
+    assert not head["eligible"] and c.selections() == expected("100111111")
+    c.reopen()
+    order = records.load_draft(c.app.store, head["revision"]).order
+    sources = {block(order, "pins", cell).block_id for cell in ("D6", "D7", "E6", "E7")}
+    conflicts = [i for i in order.issues if i.code == "SOURCE_CONFLICT"]
+    assert len(conflicts) == 2 and all(sources <= set(i.evidence_ids) for i in conflicts)
+    with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+        c.confirm(head)
+
+
+def test_first_reading_keeps_its_endpoint_and_wording_interpretation(tmp_path):
+    changes = {
+        "pins": {
+            "E8": "前门控制器/017",
+            "B9": "前门控制器",
+            "D9": "输入",
+            "E6": "未接来电指示灯/001",
+        },
+        "logic": {"F8": "播放“禁止吸烟”提示音"},
+    }
+    first = original(tmp_path, changes, pair=True, reading="scoped-schedules-v1")
+    assert replay_issue(first) is None
+    assert root(first, 1).demand_state == "REQUIRED"
+    assert root(first, 2).resolution == root(first, 5).resolution == "NEEDS_EVIDENCE"
+
+
 @pytest.mark.parametrize("peer", ["AUX/17", "AUX\n/017", "信号 AUX/017", "AUX/017（规划）"])
 def test_a_label_or_different_pin_cannot_establish_a_reciprocal_endpoint(tmp_path, peer):
     linked = original(tmp_path, {"pins": {"E8": peer, "D9": "输入"}}, pair=True)
@@ -809,6 +887,85 @@ def test_one_scalar_cannot_clarify_distinct_branch_inputs(tmp_path):
         _answer(ledger, metadata, fact, "F-Q-S5-08_2", "提示")
 
 
+@pytest.mark.parametrize(
+    "event,action,exception,expected",
+    [
+        (None, "首次按下不提示", "无", "CONFLICT"),
+        (None, "提示", "首次按下不提示", "CONFLICT"),
+        ("首次按下", None, "首次按下时请勿提示！", "CONFLICT"),
+        (None, "提示", "再次按下不提示", "REQUIRED"),
+        ("首次按下", None, "再次按下不提示", "REQUIRED"),
+        ("首次按下", None, "首次按下不报警", "UNDETERMINED"),
+        ("首次按下", None, "首次按下不提示吗", "UNDETERMINED"),
+        ("首次按下", None, "旧版：首次按下不提示", "UNDETERMINED"),
+    ],
+)
+def test_review_rechecks_current_action_and_exception(tmp_path, event, action, exception, expected):
+    write_originals(tmp_path, {"logic": {"D8": event, "F8": action, "I8": exception}})
+    metadata, ledger, _ = intake.extract_native(paths(tmp_path))
+    order = intake.link(ledger, metadata, DETAILS)
+    item = root(order, 5)
+    assert item.demand_state == "UNDETERMINED"
+    key, value = ("event", "首次按下") if event is None else ("action", "提示")
+    [fact] = [f for f in order.facts if f.property == key and f.value_state == "MISSING"]
+    revised = _answer(ledger, metadata, fact, item.function_id, value)
+    [answer] = revised.context.review.facts
+    assert order.assertions == revised.assertions and order.source_blocks == revised.source_blocks
+    assert replay_issue(revised) is None
+    result = root(revised, 5)
+    if expected == "CONFLICT":
+        assert result.resolution == "CONFLICT"
+        source = block(order, "logic", "F8" if exception == "无" else "I8")
+        assert any(
+            {answer.request_hash, source.block_id} <= set(issue.evidence_ids)
+            for issue in revised.issues
+            if issue.code == "SOURCE_CONFLICT"
+        )
+    else:
+        assert result.demand_state == expected
+        if expected == "UNDETERMINED":
+            assert result.resolution == "NEEDS_EVIDENCE"
+            assert any(
+                block(order, "logic", "I8").block_id in i.evidence_ids for i in revised.issues
+            )
+        else:
+            assert not revised.issues
+
+
+@pytest.mark.parametrize("event", ["首次按下", "再次按下"])
+def test_reviewed_action_respects_the_prohibited_press_after_reopen(
+    bound_original, tmp_path, event
+):
+    from tests.desktop.test_native_workstation import publish_conditions
+
+    c = bound_original({"logic": {"F8": None, "I8": event + "禁止ALERT"}})
+    folder = tmp_path / "originals"
+    owner = "F-Q-S5-08_2"
+    publish_conditions(c, folder, {owner: ("action", "ALERT")})
+    c.publish_experience(c.import_experience(folder)["draft"])
+    files = grants(c, folder)
+    accept(c, files, preview(c, files))
+    first = c.run()
+    assert not first["eligible"] and owner not in c.selections()
+    [target] = [t for t in c.rows("targets", target=owner) if t["property"] == "action"]
+    head = c.edit(
+        dict(action="clarify", target=target["fact_id"], value="ALERT", reason="核实动作")
+    )
+    c.reopen()
+    draft = records.load_draft(c.app.store, head["revision"])
+    before = records.load_draft(c.app.store, first["revision"])
+    assert draft.order.source_blocks == before.order.source_blocks
+    assert draft.order.assertions == before.order.assertions
+    if event == "首次按下":
+        assert root(draft.order, 5).resolution == "CONFLICT"
+        assert not head["eligible"] and owner not in c.selections()
+        with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+            c.confirm(head)
+    else:
+        assert c.selections() == expected("111111111")
+        assert head["eligible"] and c.confirm(head)["revision"] == head["revision"]
+
+
 @pytest.mark.parametrize("guard", [False, True])
 def test_review_basis_follows_only_the_interpreted_cells(tmp_path, guard):
     edits = {"I8": "首次按下不提示"} if guard else {"D8": None}
@@ -949,3 +1106,532 @@ def test_a_setting_alone_cannot_bypass_an_unverified_input(bound_original, enabl
     assert bool(evaluation.effects) is triggered
     if not triggered:
         assert evaluation.outcomes[0].outcome == "UNKNOWN"
+
+
+@pytest.mark.parametrize(
+    "role,coord,wording,n",
+    [
+        ("logic", "F8", "请勿提示", 5),
+        ("logic", "F8", "首次按下时切勿提示。", 5),
+        ("logic", "F8", "勿提示", 5),
+        ("logic", "I8", "请勿提示", 5),
+        ("vehicle", "F7", "禁止安装", 7),
+        ("vehicle", "F7", "只列选配，不得安装", 7),
+        ("vehicle", "F7", "请 勿 装 配。", 7),
+        ("pins", "E6", "不得接线", 2),
+        ("pins", "E6", "禁止接线", 2),
+        ("pins", "H6", "请勿连接", 2),
+        ("vehicle", "F7", "禁止装车", 7),
+        ("pins", "E6", "请勿接", 2),
+        ("pins", "E6", "无连接", 2),
+        ("pins", "E6", "未 接 线", 2),
+        ("switches", "C8", "仅预留", 6),
+        ("switches", "C8", "未启用", 6),
+        ("logic", "F8", "禁用提示", 5),
+        ("logic", "F8", "停用提示", 5),
+    ],
+)
+def test_current_prohibition_refutes_an_explicit_demand(tmp_path, role, coord, wording, n):
+    order = original(tmp_path, {role: {coord: wording}})
+    owner = root(order, n)
+    assert (owner.demand_state, owner.resolution) == ("UNDETERMINED", "CONFLICT")
+    assert owner.function_id not in pending_negatives(order)
+    source = block(order, role, coord)
+    assert source.raw_text == wording
+    assert any(
+        i.code == "SOURCE_CONFLICT" and source.block_id in i.evidence_ids for i in order.issues
+    )
+    assert all(other.demand_state == "REQUIRED" for other in order.root_demands if other != owner)
+    assert replay_issue(order) is None
+
+
+@pytest.mark.parametrize(
+    "role,coord,wording,n",
+    [
+        ("logic", "F8", "需要提示吗", 5),
+        ("logic", "F8", "需要提示吗.", 5),
+        ("logic", "F8", "需要提示吗．", 5),
+        ("logic", "F8", "需要提示吗……", 5),
+        ("logic", "F8", "上版：提示", 5),
+        ("logic", "F8", "要不要提示", 5),
+        ("logic", "F8", "旧版：提示", 5),
+        ("logic", "F8", "已删：提示", 5),
+        ("logic", "F8", "旧版：不提示；本单：提示", 5),
+        ("logic", "F8", "维护时请勿提示", 5),
+        ("logic", "F8", "并非禁止提示", 5),
+        ("vehicle", "F7", "需要安装吗", 7),
+        ("vehicle", "F7", "旧版：未安装；本单：已安装", 7),
+        ("vehicle", "F7", "并非禁止安装", 7),
+        ("pins", "E6", "需要接线吗", 2),
+        ("pins", "E6", "旧版：未接线；本单：LIGHT/001", 2),
+        ("pins", "E6", "仅检修时禁止接线", 2),
+        ("logic", "F8", "旧版提示", 5),
+        ("logic", "F8", "上个版本提示", 5),
+        ("logic", "F8", "变更前提示", 5),
+        ("logic", "F8", "已删提示", 5),
+        ("vehicle", "F7", "原订单已安装", 7),
+        ("pins", "E6", "旧版接线至指示灯", 2),
+        ("pins", "E6", "请勿重复接线", 2),
+        ("vehicle", "F7", "禁止自行装配", 7),
+        ("vehicle", "F7", "不得不安装", 7),
+        ("pins", "E6", "ＮＣ", 2),
+        ("pins", "E6", "ＮＣ。", 2),
+        ("pins", "E6", "NC；", 2),
+        ("pins", "E6", "N.C.。", 2),
+        ("pins", "E6", "（ＮＣ）", 2),
+        ("pins", "E6", "端子 NC", 2),
+        ("pins", "E6", "[N.C.]", 2),
+        ("pins", "E6", "LIGHT/001（NC）", 2),
+        ("pins", "E6", "LIGHT/001\nN / C", 2),
+        ("pins", "H6", "仅 预 留端子", 2),
+        ("pins", "E6", "并非未连接", 2),
+        ("pins", "E6", "未接/001", 2),
+        ("pins", "E6", "未接线/001", 2),
+        ("pins", "E6", "未接来电指示灯未连接/001", 2),
+        ("pins", "E6", "未接来电指示灯/001（仅预留）", 2),
+        ("logic", "F8", "旧版：播放“请勿倚靠”提示音", 5),
+        ("logic", "F8", "请勿播放“请勿倚靠”提示音", 5),
+        ("logic", "F8", "播放“请勿倚靠”提示音；禁止闪烁", 5),
+        ("logic", "F8", "播放“请勿倚靠提示音", 5),
+        ("logic", "F8", "播放“请勿倚靠”提示音吗", 5),
+        ("switches", "C8", "旧版：未启用", 6),
+    ],
+)
+def test_unclear_current_wording_keeps_raw_cell_but_cannot_assert_a_value(
+    tmp_path, role, coord, wording, n
+):
+    order = original(tmp_path, {role: {coord: wording}})
+    owner = root(order, n)
+    assert (owner.demand_state, owner.resolution) == ("UNDETERMINED", "NEEDS_EVIDENCE")
+    source = block(order, role, coord)
+    assert source.raw_text == wording
+    assert any(
+        i.code == "UNKNOWN_REQUIRED_FIELD" and source.block_id in i.evidence_ids
+        for i in order.issues
+    )
+    assert not any(i.code == "SOURCE_CONFLICT" for i in order.issues)
+    refs = {a.assertion_id for a in order.assertions if source.block_id in a.source_block_ids}
+    assert refs and all(not refs.intersection(f.assertion_ids) for f in order.facts)
+    [entry] = [r for r in ScheduleFacts(order).trace() if source.block_id in r["support"]]
+    assert (entry["state"], entry["value"], entry["raw"]) == ("UNRESOLVED", None, wording)
+    assert not entry["contrary"]
+    assert replay_issue(order) is None
+
+
+@pytest.mark.parametrize(
+    "role,cell,n,wording",
+    [
+        ("pins", "E6", 2, "未接来电指示灯/001"),
+        ("pins", "E6", 2, "未接来电提醒器 ／ 017"),
+        ("pins", "E6", 2, "NC ／ 001"),
+        ("pins", "E6", 2, "SYNC/001"),
+        ("pins", "E6", 2, "NC-12/001"),
+        ("pins", "E6", 2, "LIGHT / NC"),
+        ("pins", "E6", 2, "NC_2/001"),
+        ("logic", "F8", 5, "播放“请勿倚靠”提示音"),
+        ("logic", "F8", 5, "播放「禁止吸烟」语音"),
+        ("logic", "F8", 5, '显示"禁止通行"'),
+    ],
+)
+def test_named_content_is_not_a_prohibition_on_its_carrier(tmp_path, role, cell, n, wording):
+    order = original(tmp_path, {role: {cell: wording}})
+    assert not order.issues and root(order, n).demand_state == "REQUIRED"
+    assert block(order, role, cell).raw_text == wording and replay_issue(order) is None
+
+
+@pytest.mark.parametrize(
+    "peer,expected",
+    [
+        ("LIGHT/001 / NC", "NEEDS_EVIDENCE"),
+        ("NC/", "NEEDS_EVIDENCE"),
+        ("LIGHT/001\n-NC", "NEEDS_EVIDENCE"),
+        ("ＮＣ⑴／０１７", "REQUIRED"),
+        ("NC-12", "REQUIRED"),
+        ("NC/001（已核）", "REQUIRED"),
+        ("接到 NC ／ 001", "REQUIRED"),
+        ("接到 指示灯/NC", "REQUIRED"),
+        ("NC/001（端子 N/C）", "NEEDS_EVIDENCE"),
+        ("不得接线，端子 NC", "CONFLICT"),
+    ],
+)
+def test_contact_note_keeps_literal_names_and_explicit_prohibitions(tmp_path, peer, expected):
+    order = original(tmp_path, {"pins": {"E6": peer}})
+    item = root(order, 2)
+    assert block(order, "pins", "E6").raw_text == peer and replay_issue(order) is None
+    if expected == "REQUIRED":
+        assert not order.issues and item.demand_state == expected
+    else:
+        assert item.resolution == expected
+        assert item.demand_state == "UNDETERMINED"
+
+
+def test_earlier_reading_retains_the_original_contact_note_in_rule_evidence(tmp_path):
+    change = {"pins": {"E6": "（ＮＣ）"}}
+    order = original(tmp_path, change, reading="scoped-schedules-v1")
+    assert not order.issues and replay_issue(order) is None
+    cell = block(order, "pins", "E6")
+    [row] = [
+        r
+        for r in ScheduleFacts(order).rows.values()
+        if "peer" in r.cells and cell.block_id in r.cells["peer"].source_block_ids
+    ]
+    assert row.value("peer") == cell.raw_text
+    assert row.concerns(for_rule=True) == ([], [])
+
+
+def test_current_order_with_named_content_and_explicit_demands_can_confirm(bound_original):
+    c = bound_original(
+        {"logic": {"F8": "播放“请勿倚靠”提示音"}, "pins": {"E6": "未接来电指示灯/001"}}
+    )
+    head = c.run()
+    assert head["eligible"] and c.selections() == expected("111111111")
+    assert c.confirm(head)["revision"] == head["revision"]
+    c.reopen()
+    assert c.selections() == expected("111111111")
+
+
+@pytest.mark.parametrize("wording", ["旧版：提示", "需要提示吗", "已删：不提示"])
+def test_prior_quotation_cannot_replace_or_dispute_a_current_action(tmp_path, wording):
+    order = original(tmp_path, {"logic": {"copy": [(8, 10)], "F10": wording, "J10": None}})
+    assert not any(i.code == "SOURCE_CONFLICT" for i in order.issues)
+    before = block(order, "logic", "F8")
+    after = block(order, "logic", "F10")
+    [subject] = [
+        i.instance_id for i in order.instances if i.function_id == root(order, 5).function_id
+    ]
+    [fact] = [f for f in order.facts if f.subject_id == subject and f.property == "action"]
+    assert fact.value == "提示"
+    assert [
+        a.source_block_ids for a in order.assertions if a.assertion_id in fact.assertion_ids
+    ] == [(before.block_id,)]
+    entries = [r for r in ScheduleFacts(order).trace() if r["property"] == "action"]
+    for key in (before.block_id, after.block_id):
+        [reading] = [r for r in entries if key in r["support"]]
+        assert not reading["contrary"]
+
+
+def test_current_observations_are_not_changed_by_neutral_or_out_of_scope_qualifiers(tmp_path):
+    order = original(
+        tmp_path,
+        {
+            "logic": {"F8": "不间断提示", "I8": "无例外", "K8": "旧版：请勿提示"},
+            "vehicle": {"F7": "已安装", "H7": "禁止安装"},
+            "pins": {"E6": "LIGHT/001", "H6": "非预留", "K6": "请勿接线"},
+        },
+    )
+    assert not order.issues
+    assert all(item.demand_state == "REQUIRED" for item in order.root_demands)
+
+
+@pytest.mark.parametrize(
+    "changes,kept",
+    [
+        ({"logic": {"F8": "请勿提示"}}, "111101111"),
+        ({"vehicle": {"F7": "禁止安装"}}, "111111011"),
+        ({"pins": {"E6": "不得接线"}}, "101111111"),
+        ({"pins": {"E6": "（ＮＣ）"}}, "101111111"),
+        ({"logic": {"F8": "需要提示吗"}}, "111101111"),
+        ({"logic": {"F8": "需要提示吗……"}, "pins": {"E6": "ＮＣ。"}}, "101101111"),
+        ({"logic": {"F8": "旧版：提示"}}, "111101111"),
+        (
+            {
+                "logic": {"F8": "请勿提示"},
+                "vehicle": {"F7": "禁止安装"},
+                "pins": {"E6": "不得接线"},
+            },
+            "101101011",
+        ),
+        (
+            {
+                "logic": {"F8": "需要提示吗", "F9": "旧版提示"},
+                "vehicle": {"F7": "需要安装吗"},
+                "pins": {"E6": "需要接线吗"},
+            },
+            "101101001",
+        ),
+    ],
+)
+def test_keep_other_choices_while_blocking_disputed_wording(bound_original, changes, kept):
+    c = bound_original(changes)
+    head = c.run()
+    assert not head["eligible"]
+    assert c.selections() == expected(kept)
+    c.reopen()
+    with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+        c.confirm(head)
+
+
+@pytest.mark.parametrize("different_device", [False, True])
+def test_unanswered_action_stays_pending_beside_a_complete_branch(bound_original, different_device):
+    extra = {"copy": [(8, 10)], "F8": "是否提示？", "D10": "松开", "G10": 100, "I10": "无"}
+    if different_device:
+        extra["A10"] = "BUTTON-2"
+    client = bound_original({"logic": extra})
+    head = client.run()
+    assert not head["eligible"]
+    assert "F-Q-S5-08_2" not in client.selections()
+    with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+        client.confirm(head)
+
+
+def test_question_on_a_second_device_cannot_downgrade_an_explicit_demand(bound_original):
+    device = {"copy": [(8, 10)], "A10": "PANEL-B", "F10": "报警还是静默？", "G10": 0}
+    client = bound_original({"logic": device})
+    head = client.run()
+    draft = records.load_draft(client.app.store, head["revision"])
+    required = root(draft.order, 5)
+    assert required.demand_state == "REQUIRED"
+    assert required.function_id not in client.selections() and not head["eligible"]
+    packet = draft.preparation.packets[required.function_id]
+    assert len(packet.context.instances) == 2
+    assert not any(c.eligible for c in packet.assessments)
+    assert any(i.code == "MISSING_REQUIRED_SELECTION" for i in draft.validation.issues)
+    assert not draft.plan.pending_demand
+    with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+        client.confirm(head)
+
+
+def earlier_scoped_run(bound_original, monkeypatch, *, pending_export=None):
+    changes = {"logic": {"F8": "请勿提示"}}
+    with monkeypatch.context() as previous:
+        use_first_schedule_reading(previous)
+        c = bound_original(changes)
+        old = c.run()
+        assert old["eligible"] and len(c.selections()) == 9
+        if pending_export is not None:
+            c.confirm(old)
+
+            def interrupt(point):
+                if point == "after_pair_publish":
+                    raise OSError("Simulated lost export reply")
+
+            previous.setattr(c.app.store, "inject", interrupt)
+            with pytest.raises(Fault, match="STORAGE_ERROR"):
+                c.mutate("export.pair", destination=c.pick(pending_export, "destination"))
+    return c, old, changes
+
+
+def test_earlier_scoped_reading_is_pinned_and_cannot_authorize_a_new_confirmation(
+    bound_original, monkeypatch
+):
+    c, old, changes = earlier_scoped_run(bound_original, monkeypatch)
+    c.reopen()
+    context, draft, _ = review.replay(c.app.store)
+    assert context.manifest["mapping"] == "scoped-schedules-v1"
+    assert draft.order.context.schedule.version == context.manifest["mapping"]
+    before = c.state
+    [comparison] = c.rows("release_checks", target=c.state["experience_draft"])
+    assert (comparison["impact"], comparison["reason"]) == ("UNVERIFIED", "LEGACY")
+    with pytest.raises(Fault, match="SCHEDULE_REBIND_REQUIRED"):
+        c.confirm(old)
+    with pytest.raises(Fault, match="SCHEDULE_REBIND_REQUIRED"):
+        c.mutate("run.start")
+    assert c.state == before
+    bound_original(changes)
+    new = c.run()
+    assert not new["eligible"] and c.selections() == expected("111101111")
+    c.reopen()
+    prior = records.load_draft(c.app.store, old["revision"])
+    latest = records.load_draft(c.app.store, new["revision"])
+    assert prior.order == draft.order
+    assert latest.order.order_snapshot_id != prior.order.order_snapshot_id
+    assert latest.order.source_documents == prior.order.source_documents
+    assert latest.order.context.schedule.version == "scoped-schedules-v2"
+    assert c.selections(old["revision"]) == expected("111111111")
+
+
+def test_a_pinned_schedule_version_cannot_be_downgraded_in_place(tmp_path):
+    original(tmp_path, {"pins": {"E6": "请勿接线"}})
+    metadata, ledger, _ = intake.extract_native(paths(tmp_path))
+    reading = ledger.context.schedule.model_copy(update={"version": "scoped-schedules-v1"})
+    edited = ledger.model_copy(
+        update={"context": ledger.context.model_copy(update={"schedule": reading})}
+    )
+    assert replay_issue(edited).code == "SOURCE_REPLAY_MISMATCH"
+    with pytest.raises(ValueError, match="Schedule"):
+        intake.link(edited, metadata, DETAILS)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "是否提示？",
+        "是否需要重复",
+        "报警?",
+        "需要点亮吗？",
+        "是否闪烁？提示灯常亮。",
+        "显示图标。要不要报警？保持背光。",
+        "点亮指示灯。需不需要重复？",
+        "提示还是静默？",
+        "静默还是报警?",
+        "闪烁还是熄灭？",
+    ],
+)
+def test_closed_action_question_keeps_the_entire_row_requirement_unresolved(tmp_path, text):
+    order = original(tmp_path, {"logic": {"F8": text}})
+    assert root(order, 5).demand_state == "UNDETERMINED" and len(order.requirements) == 9
+    assert not any(i.code == "PARSE_INCOMPLETE" for i in order.issues)
+    for pos in ("F8", "J8"):
+        source = block(order, "logic", pos)
+        assert source.effective_status == "UNRESOLVED" and source.raw_text
+        assert not any(source.block_id in a.source_block_ids for a in order.assertions)
+        assert any(
+            i.code == "UNKNOWN_REQUIRED_FIELD" and source.block_id in i.evidence_ids
+            for i in order.issues
+        )
+        assert any(
+            i.code == "UNPARSED_REQUIREMENT" and source.block_id in i.evidence_ids
+            for i in order.issues
+        )
+    assert block(order, "logic", "F8").raw_text == text
+    assert replay_issue(order) is None
+    assert replay_linked_order(canonical_json(order), order.registry) == order
+
+
+def test_local_display_question_keeps_trailing_spacing_as_source_text(tmp_path):
+    requirement = "功能 F-Q-S5-08_2 必需  \n设置 pattern = pulse "
+    order = original(tmp_path, {"logic": {"F8": "是否提示？", "J8": requirement}})
+    assert block(order, "logic", "J8").raw_text == requirement
+    assert root(order, 5).demand_state == "UNDETERMINED"
+    assert not any(i.code == "PARSE_INCOMPLETE" for i in order.issues)
+    assert replay_issue(order) is None
+
+
+@pytest.mark.parametrize("options", [{"legacy": True}, {"reading": "scoped-schedules-v1"}])
+def test_previous_readers_keep_their_document_wide_action_blocker(tmp_path, options):
+    order = original(tmp_path, {"logic": {"F8": "是否提示？"}}, **options)
+    assert {i.resolution_target for i in order.issues if i.code == "PARSE_INCOMPLETE"} == {
+        "动作明细!F8",
+        "动作明细!J8",
+    }
+    assert replay_issue(order) is None
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        {"A8": None},
+        {"B8": "/"},
+        {"E8": "未知"},
+        {"G8": None},
+        {"I8": "是否重复"},
+        {"F8": "是否提示？\n门开时报警"},
+        {"F8": "是否禁止报警？"},
+        {"F8": "旧版：是否提示？"},
+        {"F8": "是否提示并报警？"},
+        {"F8": "点亮图标。是否提示？是否报警？"},
+        {"F8": "是否提示？启动电机。"},
+        {"F8": "旧版：显示图标。要不要报警？"},
+        {"F8": "点亮图标。是否提示？保持背光。报警。"},
+        {"F8": "门开时点亮图标。是否报警？"},
+        {"F8": "提示还是静默？功能 F-Q-S4-08_2 必需"},
+        {"F8": "提示还是启动？"},
+        {"F8": "静默还是禁止报警？"},
+        {"F8": "播放“请勿倚靠”提示音吗？"},
+        {"F8": "点亮图标。是否提示？关闭背光。"},
+        {"J8": "功能 F-Q-S5-08_2 必需\n设置 Item = F-Q-S4-08_2"},
+        {"J8": "功能 F-Q-S5-08_2 必需\n设置 action = TRUE"},
+        {"J8": "功能 F-Q-S5-08_2 必需\n设置 controller = X"},
+        {"J8": "功能 F-Q-S5-08_2 必需\n设置 pattern = NOT_APPLICABLE"},
+        {"J8": "功能 F-Q-S5-08_2 必需\n设置 pattern = pulse\n设置 pattern = steady"},
+        {"J8": "功能 F-Q-S5-08_2 必需\n设置 power = 假\n设置 power = 0"},
+        {"J8": "功能 F-Q-S5-08_2 必需\n 设置 pattern = pulse"},
+        {"F8": '="是否提示？"'},
+        {"J8": None},
+        {"J8": "设置 pattern = pulse"},
+        {"J8": "功能 F-Q-S5-08_2 缺席"},
+        {"J8": "功能 F-Q-S8-08_2 必需"},
+        {"J8": "功能 F-Q-S5-08_2 必需\n功能 F-Q-S5-08_2 必需"},
+        {"J8": "功能 F-Q-S5-08_2 必需\n设置 pattern = UNKNOWN"},
+        {"J8": "功能 F-Q-S5-08_2 必需\n基线 R1"},
+    ],
+)
+def test_unproved_action_context_still_blocks_the_document(tmp_path, other):
+    order = original(tmp_path, {"logic": {"F8": "是否提示？", **other}})
+    assert any(
+        i.code == "PARSE_INCOMPLETE" and i.resolution_target == "动作明细!F8" for i in order.issues
+    )
+    assert block(order, "logic", "J8").effective_status == "UNRESOLVED"
+    assert replay_issue(order) is None
+
+
+@pytest.mark.parametrize("text", [None, "/", "未知", "无", "不适用"])
+def test_unknown_native_exception_is_not_an_explicit_absence(tmp_path, text):
+    order = original(tmp_path, {"logic": {"I8": text}})
+    source = block(order, "logic", "I8")
+    if text in ("无", "不适用"):
+        assert not order.issues and root(order, 5).demand_state == "REQUIRED"
+    else:
+        assert root(order, 5).demand_state == "UNDETERMINED"
+        assert any(
+            i.code == "UNKNOWN_REQUIRED_FIELD" and source.block_id in i.evidence_ids
+            for i in order.issues
+        )
+    assert replay_issue(order) is None
+
+
+@pytest.mark.parametrize("exception", [None, "无"])
+def test_second_event_with_no_setting_cannot_inherit_the_first_version(bound_original, exception):
+    c = bound_original(
+        {
+            "logic": {
+                "copy": [(8, 10)],
+                "D10": "再次按下",
+                "G10": 100,
+                "I10": exception,
+                "J10": "功能 F-Q-S5-08_2 必需",
+            }
+        }
+    )
+    head = c.run()
+    assert not head["eligible"]
+    # Even an explicit absence of exceptions cannot supply a missing setting.
+    assert c.selections() == (expected("111101111") if exception is None else {})
+    with pytest.raises(Fault, match="NOT_ELIGIBLE"):
+        c.confirm(head)
+
+
+@pytest.mark.parametrize(
+    "role,cell,wording",
+    [
+        ("logic", "F8", "需要提示吗"),
+        ("logic", "F8", "旧版：提示"),
+        ("vehicle", "F7", "需要安装吗"),
+        ("pins", "E6", "旧版接线至指示灯"),
+    ],
+)
+def test_review_wording_cannot_be_shown_as_support_during_candidate_comparison(
+    tmp_path, role, cell, wording
+):
+    changes = {role: {cell: wording}}
+    for reading, expected_role in [
+        ("scoped-schedules-v1", "SUPPORT"),
+        ("scoped-schedules-v2", "UNRESOLVED"),
+    ]:
+        order = original(tmp_path, changes, reading=reading)
+        idx = OrderIndex(order)
+        source = block(order, role, cell)
+        [clause] = [c for c in order.clauses if c.source_span.block_id == source.block_id]
+        excerpt = idx.excerpt(clause)
+        assert excerpt.clause.raw_text == wording
+        assert excerpt.role == expected_role
+        assert replay_issue(order) is None
+
+
+@pytest.mark.parametrize(
+    "role,number,ban,quote",
+    [
+        ("logic", 5, ("F8", "请勿提示"), ("I8", "旧版：提示")),
+        ("pins", 2, ("E6", "不得接线"), ("H6", "旧版：常用")),
+    ],
+)
+def test_conflict_cannot_turn_a_quotation_into_opposing_evidence(
+    tmp_path, role, number, ban, quote
+):
+    order = original(tmp_path, {role: dict([ban, quote])})
+    owner = root(order, number)
+    assert owner.resolution == "CONFLICT"
+    excerpts = OrderIndex(order).evidence_for(owner.function_id)[2]
+    roles = {e.clause.source_span.block_id: e.role for e in excerpts}
+    assert roles[block(order, role, ban[0]).block_id] == "CONTRARY"
+    assert roles[block(order, role, quote[0]).block_id] == "UNRESOLVED"

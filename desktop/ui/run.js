@@ -78,6 +78,10 @@
   const caption = (value) => labels[value] || value;
   const metric = (v, label, detail) =>
     h("article", "metric", note(label), h("strong", "", v), h("small", "", detail));
+  UI.passedLabel = (current, action) => {
+    if (!current) return "当时通过核验";
+    return s.project.confirmed ? "已确认" : action;
+  };
   const badge = (value) =>
     pill(
       caption(value),
@@ -101,6 +105,7 @@
     event: "事件", guard: "守卫", window_ms: "时窗（毫秒）",
   };
   function reading(row) {
+    if (row.state === "UNRESOLVED") return "待核实 · " + row.raw;
     if (row.value == null) return row.raw || "空白";
     if (typeof row.value === "boolean") return row.value ? "是" : "否";
     if (typeof row.value === "object") return JSON.stringify(row.value);
@@ -232,7 +237,8 @@
     if (rule.excepted_by.length) return "被例外阻止 · " + rule.excepted_by.join("、");
     if (rule.pending_exceptions.length) return "例外缺证 · " + rule.pending_exceptions.join("、");
     if (rule.match === "EXCEPTED") return "被字段例外阻止";
-    if (rule.already_required) return "订单已明确要求该功能。规则条件仍待核，保留 " + rule.retained + " 组选择，整单不可确认。";
+    if (rule.already_required) return "订单已明确要求该功能。规则条件仍待核，保留 " +
+      rule.retained + " 组选择，整单不可确认。" + (rule.deferred ? rule.deferred + " 仍待核，未选版本。" : "");
     if (rule.retained) return "目标待核。按本单现有证据，无论是否要求该功能，均保留 " + rule.retained + " 组选择，整单不可确认。";
     if (rule.condition === "UNKNOWN") return "缺少证据";
     if (rule.condition === "FALSE") return "条件不成立";
@@ -250,7 +256,7 @@
     INCOMPLETE: "两边的候选或证据不完整。",
     AMBIGUOUS: "存在无法区分的最优方案。",
     REVIEWED: "只对首次运行 R0 核对影响。",
-    LEGACY: "旧版原件缺少设备范围，需按当前版本重新绑定并运行。",
+    LEGACY: "旧版原件使用较早的读入规则，需重新绑定并运行。",
     NO_HISTORY: "本项目暂无使用同一功能库的首次运行 R0。",
   };
   UI.compareRelease = async (draft, revision) => {
@@ -277,7 +283,7 @@
       ),
       r.changes && h("p", warning ? "caution" : "muted",
         "不再选用 " + r.lost + " 组，新增 " + r.gained + " 组。" +
-        (r.lost_eligibility ? "原版本可确认，草稿不可确认。" : "") +
+        UI.eligibilityWarning(r) +
         (warning ? "发布前请核对规则范围、缺证策略和其他受影响的功能。" : "")
       ),
       r.missing_count > 0 && note("缺少必要证据的规则 " + r.missing.join("、") +
@@ -308,7 +314,9 @@
           note(result.changed + " 组决定变化")
         ),
       result.impact === "UNCHANGED" && result.eligible !== result.without_eligible &&
-        h("p", "caution", result.without_eligible ? "需求和选型未变，移除规则后可确认。" : "需求和选型未变，移除规则后不可确认。"),
+        h("p", "caution", result.without_eligible
+          ? "需求和选型未变。移除规则后，对照结果通过校验。"
+          : "需求和选型未变。移除规则后，对照结果未通过校验。"),
       result.diagnostics_only > 0 && note(result.diagnostics_only + " 组仅诊断原因不同。"),
       result.rejected && note("在被拒分支触发。" + (result.rejected.length ? "分支问题 " + result.rejected.join("、") : "")),
       result.changed > 0 &&
@@ -324,12 +332,25 @@
       btn("返回经验核对", () => ruleChecks(revision, true), "impact-back")
     );
   }
+  UI.ruleButton = (revision, id = "rule-checks") =>
+    btn("核对经验规则", () => ruleChecks(revision), id, "compact");
+
+  function ruleSource(cell, revision) {
+    const label = cell.sheet + " " + cell.cell + (cell.field ? " · " + cell.field + " = " +
+      (cell.state === "NOT_APPLICABLE" ? "不适用" : reading(cell)) +
+      (cell.reviewed ? "（人工补证）" : "") : "");
+    return btn(
+      cell.matched_exception ? [label, pill("命中例外", "amber")] : label,
+      () => UI.evidence(cell.block, revision), "", "compact"
+    );
+  }
+
   async function ruleChecks(revision, more = false) {
     if (!more) delete s.pages.rules;
     const data = await page("rule_checks", { revision }, "rules", 6, () => ruleChecks(revision, true));
     modal(
       "经验核对 · " + data.total + " 条 · " + UI.short(revision),
-      note("检索记录来自候选组。触发状态按本次选择复算。点击核对影响，查看移除单条规则后的变化。"),
+      note("检索记录来自候选组。触发状态按所选版本复算。仅首次运行 R0 能核对移除单条规则后的影响。"),
       table(
         ["经验与依据", "检索与范围", "触发条件与本单证据", "最终选择中的作用"],
         data.rows.map((r, i) => [
@@ -341,14 +362,8 @@
             r.parents?.length > 0 && note("依据推导 " + r.parents.join("、")),
             ...(r.derived || []).map((d) => actions(note("设备 " + d.device + " · " + d.assertions + " 项断言"), hash(d.fact))),
             r.device_count > 8 && note("显示前 8 台设备"),
-            h("div", "rule-sources", ...r.sources.map((cell) =>
-              btn(
-                cell.sheet + " " + cell.cell + (cell.field ? " · " + cell.field + " = " +
-                  (cell.state === "NOT_APPLICABLE" ? "不适用" : reading(cell)) +
-                  (cell.reviewed ? "（人工补证）" : "") : ""),
-                () => UI.evidence(cell.block, revision), "", "compact"
-              )
-            )), r.source_count > 8 && note("共 " + r.source_count + " 个位置，显示前 8 个"),
+            h("div", "rule-sources", ...r.sources.map((cell) => ruleSource(cell, revision))),
+            r.source_count > 8 && note("共 " + r.source_count + " 个位置，显示前 8 个"),
             r.owner && btn("全部设备证据", () => scopes(r.owner, revision), "", "compact")),
           h("div", "wrap", r.effect + " " + (r.version || r.target), note(ruleState(r)),
             btn("核对影响", () => compareRule(revision, r), "impact-" + i, "compact")),
@@ -391,7 +406,7 @@
             model.comparisons.map((r) => [r.choice, caption(r.advice), r.checks.length])
           )
         ),
-      actions(btn("核对经验规则", () => ruleChecks(revision), "rule-checks", "compact")),
+      actions(UI.ruleButton(revision)),
       h(
         "details",
         "",
@@ -457,9 +472,11 @@
     const head = heading(
       "整单选配",
       p.binding.title + " · 输入代次 " + p.generation,
-      running || stopped ? cancel : start,
-      stopped && resume,
-      !!p.revision && forward("review", "复核结果")
+      running || stopped ? cancel : !p.rebind_required && start,
+      stopped && !p.rebind_required && resume,
+      p.rebind_required
+        ? forward("order", "重新绑定")
+        : !!p.revision && forward("review", "复核结果")
     );
     if (running) {
       const key = job.stage;
@@ -478,7 +495,9 @@
         ),
       ];
     }
+    const legacy = p.rebind_required && h("p", "caution", UI.rebindNotice);
     if (!job || job.status !== "complete") {
+      if (legacy) return [head, legacy];
       return [
         head,
         panel(
@@ -504,15 +523,21 @@
       ];
     }
     const root = job.r0;
+    const current = !legacy && p.revision === root.revision;
     const history = await page("runs", {}, "history", 8);
     return [
       head,
+      legacy,
       h(
         "div",
         "metrics",
         metric("R0", "复核前版本", UI.short(root.revision)),
         metric(root.selected, "已选功能", "每个功能至多一个版本"),
-        metric(root.issues, "核验提示", root.eligible ? "可进入确认" : "有未解决项")
+        metric(
+          root.issues,
+          "核验提示",
+          root.eligible ? UI.passedLabel(current, "可进入确认") : "有未解决项"
+        )
       ),
       root.exhausted && h("p", "caution", "本次搜索达到上限，不能确认。"),
       p.revision !== root.revision && note("下方保留复核前结果。请在复核确认中查看最新工作版。"),
@@ -536,7 +561,7 @@
                     const show = async () =>
                       modal(
                         "历史 R0 · " + UI.short(r.id),
-                        btn("核对经验规则", () => ruleChecks(prior.r0.revision), "history-rules", "compact"),
+                        UI.ruleButton(prior.r0.revision, "history-rules"),
                         await UI.coverage(prior.r0.revision, show)
                       );
                     await show();

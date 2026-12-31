@@ -8,6 +8,7 @@ from collections import defaultdict
 
 from busconfig.desktop import experience
 from busconfig.desktop.boundary import Fault
+from busconfig.desktop.intake import needs_rebinding
 from busconfig.desktop.library import catalog
 from busconfig.domain.serialization import canonical_hash
 from busconfig.knowledge.rule_contracts import effect_functions
@@ -121,7 +122,8 @@ class RuleTrace:
         projection = self.constraints.rule_context.schedule
         condition = projection.conditions.get(key) if projection else None
         blocks = {ref for ref in refs if ref in index.blocks}
-        fields = {}
+        fields, concerns, exceptions = {}, set(), set()
+        matched = projection.exception_evidence.get(key, ()) if projection else ()
         for ref in refs:
             if not (a := index.assertions.get(ref)):
                 continue
@@ -130,20 +132,35 @@ class RuleTrace:
                 for block in a.source_block_ids:
                     b = index.blocks[block]
                     path = f"{index.documents[b.document_id].role}.{a.property}"
-                    if path in condition.when or path in condition.unless:
+                    if ref in projection.concerns:
+                        concerns.add(block)
+                    if (
+                        path in condition.when
+                        or path in condition.unless
+                        or block in concerns
+                        or ref in projection.reviewed
+                    ):
                         reading = projection.reviewed.get(ref, a)
+                        withheld = ref in index.withheld_wording
                         fields[block] = {
                             "field": path,
-                            "value": reading.value,
-                            "state": reading.value_state.value,
+                            "value": None if withheld else reading.value,
+                            "state": "UNRESOLVED" if withheld else reading.value_state.value,
                             "raw": a.raw_text,
                             "reviewed": ref in projection.reviewed,
                             "unit": b.formatting.get("unit"),
                         }
+                        if ref in matched:
+                            exceptions.add(block)
+                            fields[block]["matched_exception"] = True
 
         def priority(ref):
-            # Show missing inputs and explicit exceptions before context
-            # cells when the publication cites many source locations.
+            # A blocking cell on another sheet can explain a non-match
+            # even when the engineer did not name it in the predicate.
+            if ref in concerns:
+                return -2, ref
+            if ref in exceptions:
+                return -1, ref
             item = fields.get(ref)
             if not item:
                 return 2, ref
@@ -175,6 +192,8 @@ class RuleTrace:
         if proof and proof.rule_revision_id == key:
             result["retained"] = len(proof.common_choices)
             result["already_required"] = proof.already_required
+            if proof.deferred:
+                result["deferred"] = proof.deferred
         if not projection or rule.priority_category != "DERIVATION":
             return result
         facts = []
@@ -410,7 +429,7 @@ def compare_tested(store, key, revision, details, rules):
         result["inactive_changes"] = inactive[:20]
     if reason := _incomplete(original):
         return result | {"side": "ORIGINAL", "reason": reason}
-    if "layouts" in trace.manifest and not original.order.context.schedule:
+    if needs_rebinding(trace.manifest):
         return result | {"side": "ORIGINAL", "reason": "LEGACY"}
     candidate = catalog(library, details, experience=key, rules=rules)
     simulated = trace.rerun(candidate)

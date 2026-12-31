@@ -11,7 +11,13 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from itertools import combinations
 
-from busconfig.domain.contracts import ResolvedFact, SourceAssertion, SourceClause, ValueState
+from busconfig.domain.contracts import (
+    CURRENT_SCHEDULE_READING,
+    ResolvedFact,
+    SourceAssertion,
+    SourceClause,
+    ValueState,
+)
 from busconfig.domain.order_sources import (
     MAX_LINK_GROUP,
     issue,
@@ -80,14 +86,47 @@ _RESERVED = (
 )
 _PROHIBITIONS = ("不", "无", "没有", "免", *_NEGATION)
 _CLOSED_ACTION = re.compile(r"(?:提示|重复|显示|闪烁|启动|点亮|报警)")
+# Only a single, closed question may be localized to an identified row.
+# A neighboring display state is withheld with it, never parsed as a demand.
+_DISPLAY = r"(?:指示灯|提示灯|图标|背光)"
+_READOUT = rf"(?:(?:点亮|显示|保持){_DISPLAY}|{_DISPLAY}(?:常亮|闪烁|点亮))"
+_ALTERNATIVE = (
+    r"(?:提示|报警)还是静默|静默还是(?:提示|报警)"
+    r"|(?:点亮|闪烁)还是熄灭|熄灭还是(?:点亮|闪烁)"
+)
+_ACTION_QUESTION = re.compile(
+    rf"是否(?:需要)?{_CLOSED_ACTION.pattern}"
+    rf"|(?:{_READOUT}[。.])?(?:(?:是否(?:需要)?|要不要|需不需要){_CLOSED_ACTION.pattern}"
+    rf"|(?:需要)?{_CLOSED_ACTION.pattern}吗?|{_ALTERNATIVE})[?？](?:{_READOUT}[。.]?)?"
+)
 _SEPARATORS = re.compile(r"[，。；：,;:\s]+")
 _INVERT = {"输入": "输出", "输出": "输入", "双向": "双向"}
 _NEXT_PRESS = ("再次按下", "再按", "第二次按下")
 _NEXT_CLAUSE = re.compile(rf"(?:{'|'.join(_NEXT_PRESS)})时?(.+)")
-_ENDPOINT = re.compile(
-    r"[ \t\u3000]*([A-Za-z0-9_-]+)[ \t\u3000]*[/／][ \t\u3000]*([A-Za-z0-9_-]+)[ \t\u3000]*"
-)
+_TERMINAL = r"[ \t\u3000]*([\w-]+)[ \t\u3000]*[/／][ \t\u3000]*([\w-]+)[ \t\u3000]*"
+_FIRST_ENDPOINT = re.compile(_TERMINAL, re.ASCII)
+_ENDPOINT = re.compile(_TERMINAL)
+# A missed-call indicator is a device name. A sign or audio warning
+# can contain a prohibition addressed to the passenger.
+_CALL_INDICATOR = re.compile(rf"未接来电(?:{_DISPLAY}|提醒器|提示器|显示屏)")
+_CAPTION = r'(?:“\w+[！!。]?”|「\w+[！!。]?」|"\w+[！!。]?")'
+_MESSAGE = re.compile(rf"(?:播放{_CAPTION}(?:提示音|语音)|显示{_CAPTION})")
 _NC = re.compile(r"N[./／．]?C[.．]?", re.IGNORECASE | re.ASCII)
+_NC_TOKEN = re.compile(r"(?<!\w)(?<!\w-)N[ \t]*(?:[./][ \t]*)?C(?!-?\w)", re.IGNORECASE)
+_NAMED_CONTACT = re.compile(r"(?<![\w/-])[\w-]+/[\w-]+(?![\w/-])")
+
+
+def _contact_note(value):
+    """Find an ambiguous NC marker outside a controller/pin name."""
+
+    def mask_endpoint(match):
+        # N/C itself remains ambiguous. Hide other names before normalization
+        # can introduce punctuation inside an identifier.
+        return "NC" if _NC.fullmatch(unicodedata.normalize("NFKC", match[0])) else " "
+
+    joined = "/".join(part.strip(" \t\u3000") for part in value.replace("／", "/").split("/"))
+    note = _NAMED_CONTACT.sub(mask_endpoint, joined)
+    return bool(_NC_TOKEN.search(unicodedata.normalize("NFKC", note)))
 
 
 def event_key(value):
@@ -141,6 +180,49 @@ def _unresolved_context(field, text):
         return False
     compact = "".join(text.split())
     return bool(_QUESTION.search(compact) or _QUOTED.search(compact))
+
+
+def isolated_action_question(text, fields):
+    """Recognize one question, with no other current qualifier in dispute."""
+    if not isinstance(text, str) or not _ACTION_QUESTION.fullmatch(text):
+        return False
+    for key, value in fields.items():
+        if value is None:
+            return False
+        if not isinstance(value, str):
+            continue
+        marker = schedule_marker(value)
+        if key == "exception" and marker == ValueState.NOT_APPLICABLE:
+            continue
+        if marker or _wording(key, value, fields.get("event"), None, True):
+            return False
+    return True
+
+
+def prohibition_target(field, value):
+    """The prohibited operation in a single, unqualified instruction."""
+    if field not in {"peer", "action"} or not isinstance(value, str):
+        return None
+    text = _PROHIBIT.sub("禁止", value.strip()).rstrip("。！!.")
+    # No obligation to connect is not a ban. A prohibition on repeating
+    # an action says nothing about the first event.
+    verb = re.match(r"禁止|严禁|不得|不允许", text)
+    if not verb:
+        return None
+    action = text[verb.end() :]
+    if field == "peer":
+        return action if action in {"接线", "连线", "布线", "接入", "连接", "接通"} else None
+    return action if action != "重复" and _CLOSED_ACTION.fullmatch(action) else None
+
+
+def _literal_content(field, value):
+    """Recognize the whole value only. The assertion keeps its original text."""
+    if field == "peer" and (terminal := _ENDPOINT.fullmatch(value)):
+        name, pin = terminal.groups()
+        return bool(_CALL_INDICATOR.fullmatch(name) and pin.isascii() and pin.isdecimal())
+    if field == "action" and _MESSAGE.fullmatch(value):
+        return not _unresolved_context(field, value)
+    return False
 
 
 def _wording(field, text, event, action, current):
@@ -234,9 +316,13 @@ class ScheduleRow:
     cells: dict[str, SourceAssertion]
     settings: tuple[SourceAssertion, ...]
     demands: tuple[SourceClause, ...]
+    current_reading: bool
+    withheld: frozenset[str] = frozenset()
     reviewed: dict[str, ResolvedFact] = field(default_factory=dict)
 
     def value(self, name):
+        if name in self.withheld:
+            return None
         if name in self.reviewed:
             return self.reviewed[name].value
         a = self.cells.get(name)
@@ -273,6 +359,29 @@ class ScheduleRow:
             refs.update(self.reviewed[k].resolution_method for k in keys & self.reviewed.keys())
         return refs
 
+    @property
+    def missing_exception(self):
+        # An explicit "not applicable" is distinct from an unanswered field.
+        cell = self.cells.get("exception")
+        return cell is None or (
+            cell.value_state == ValueState.MISSING and "exception" not in self.reviewed
+        )
+
+    def with_uncertain_text_hidden(self, missing):
+        # A legible cell can still have no established current value.
+        if self.current_reading and missing:
+            keys = frozenset(a.property for a in missing if a.value_state == ValueState.KNOWN)
+            if keys:
+                return replace(self, withheld=keys)
+        return self
+
+    def with_answers(self, answers):
+        # An exception may need the answered action or event to identify
+        # its branch. Re-read the original cells only on this reviewed row.
+        row = replace(self, reviewed=answers, withheld=frozenset())
+        _, missing = row.concerns()
+        return row.with_uncertain_text_hidden(missing)
+
     def concerns(self, *, for_rule=False):
         """Return contrary and unknown evidence. Neither proves whole-group absence."""
         contrary, missing = [], []
@@ -281,7 +390,12 @@ class ScheduleRow:
             if key in {"Item", "Component ID", "要求"}:
                 continue
             if value is None:
-                if key in _REQUIRED[self.role] or placeholder(cell.raw_text):
+                if (
+                    key in self.withheld
+                    or (self.current_reading and key == "exception" and self.missing_exception)
+                    or key in _REQUIRED[self.role]
+                    or placeholder(cell.raw_text)
+                ):
                     missing.append(cell)
                 continue
             if key in {"option_selected", "enabled"} and value is False:
@@ -292,10 +406,20 @@ class ScheduleRow:
                 if key in _REQUIRED[self.role] and value.strip() == "无":
                     missing.append(cell)
                     continue
-                status = _wording(key, value, self.value("event"), self.value("action"), for_rule)
+                if self.current_reading and _literal_content(key, value):
+                    continue
+                status = _wording(
+                    key,
+                    value,
+                    self.value("event"),
+                    self.value("action"),
+                    for_rule or self.current_reading,
+                )
                 if status == "CONTRARY":
                     contrary.append(cell)
-                elif status == "UNCERTAIN":
+                elif status == "UNCERTAIN" or (
+                    self.current_reading and key == "peer" and _contact_note(value)
+                ):
                     missing.append(cell)
         return contrary, missing
 
@@ -329,7 +453,8 @@ def _wire_conflicts(rows):
         evidence = row.evidence(row.cells[k] for k in (*row.context, "peer") if k in row.cells)
         directions[terminal][branch][direction].append((row.subject, evidence))
         # A bare signal label or multiline description is not an endpoint.
-        if peer and (endpoint := _ENDPOINT.fullmatch(peer)):
+        pattern = _ENDPOINT if row.current_reading else _FIRST_ENDPOINT
+        if peer and (endpoint := pattern.fullmatch(peer)):
             far = endpoint.groups()
             directions[far][branch][_INVERT[direction]].append((row.subject, evidence))
     for branches in directions.values():
@@ -412,6 +537,7 @@ def _rows(order, current):
             fields,
             tuple(settings[subject]),
             tuple(demands[subject]),
+            order.context.schedule.version == CURRENT_SCHEDULE_READING,
         )
 
 
@@ -429,8 +555,11 @@ class ScheduleFacts:
                 and a.review_state != "REJECTED"
                 and effective.issuperset(a.source_block_ids)
             ]
-        self.rows = {r.subject: r for r in _rows(order, current)}
-        self.concerns = {subject: row.concerns() for subject, row in self.rows.items()}
+        self.rows, self.concerns = {}, {}
+        for row in _rows(order, current):
+            self.concerns[row.subject] = row.concerns()
+            _, missing = self.concerns[row.subject]
+            self.rows[row.subject] = row.with_uncertain_text_hidden(missing)
         self.reserved = {b.formatting.get("header") for b in order.source_blocks}
         self.invalid = {
             a.assertion_id
@@ -456,8 +585,8 @@ class ScheduleFacts:
                 applicable[owner, row.role].add(row.scope)
         for a in claims:
             row = self.rows[a.subject_id]
-            if a.assertion_id in self.invalid:
-                continue  # A SET cannot stand in for a dedicated native column.
+            if a.assertion_id in self.invalid or a.property in row.withheld:
+                continue
             owner = canonical.get(row.subject, row.subject)
             groups[owner, row.role, a.property][row.scope].append(a)
         withheld = set()
@@ -525,13 +654,17 @@ class ScheduleFacts:
                     rows[ref].cells[key].value_state == ValueState.NOT_APPLICABLE for ref in refs
                 )
                 or schedule_problem(key, fact.value)
+                or (
+                    self.order.context.schedule.version == CURRENT_SCHEDULE_READING
+                    and _unresolved_context(key, fact.value)
+                )
                 or (isinstance(fact.value, str) and schedule_marker(fact.value))
             ):
                 raise ValueError("Invalid schedule clarification")
             for ref in refs:
                 updates[rows[ref].subject][key] = fact
         return {
-            subject: replace(row, reviewed=updates[subject]) if subject in updates else row
+            subject: row.with_answers(updates[subject]) if subject in updates else row
             for subject, row in self.rows.items()
         }
 
@@ -614,12 +747,13 @@ class ScheduleFacts:
             for a in (*row.cells.values(), *row.settings):
                 if a.property == "要求" or a.assertion_id in self.invalid:
                     continue
+                withheld = a.property in row.withheld
                 add(
                     row,
                     a.property,
-                    a.value_state.value,
-                    a.model_dump(mode="json")["value"],
-                    a.raw_text if a.value is None else None,
+                    "UNRESOLVED" if withheld else a.value_state.value,
+                    None if withheld else a.model_dump(mode="json")["value"],
+                    a.raw_text if withheld or a.value is None else None,
                     _refs((a,)),
                     units[a.source_block_ids[0]],
                 )
@@ -639,7 +773,7 @@ class ScheduleFacts:
             observed = Counter(
                 ref
                 for item in entries.values()
-                if item["state"] != "MISSING"
+                if item["state"] not in {"MISSING", "UNRESOLVED"}
                 for ref in item["support"]
             )
             shared = {ref for ref, n in observed.items() if n > 1}
@@ -649,6 +783,6 @@ class ScheduleFacts:
                     "support": sorted(support),
                     "context_evidence": sorted(context[scope]),
                     "contrary": sorted((observed.keys() - support) | shared)
-                    if item["state"] != "MISSING"
+                    if item["state"] not in {"MISSING", "UNRESOLVED"}
                     else [],
                 }

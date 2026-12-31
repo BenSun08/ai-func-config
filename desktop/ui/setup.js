@@ -40,7 +40,7 @@
       ? "library"
       : !p.experience
         ? "experience"
-        : !p.binding
+        : !p.binding || (p.rebind_required && !p.confirmed)
           ? "order"
           : !p.revision
             ? "run"
@@ -426,6 +426,8 @@
     const edited = r.inactive_change_count ? "未覆盖 " + r.inactive_change_count + " 条新增或修改的规则。" : "";
     return all + edited;
   };
+  UI.eligibilityWarning = (r) =>
+    r.lost_eligibility ? "原版本当时通过核验，草稿未通过核验。" : "";
   UI.publicationNotice = (r, prefix = "") => {
     if (!r) return notice(prefix + "这次发布没有历史回归记录，请核对原订单。", true);
     const outcome = r.reason === "NO_HISTORY" ? "暂无同库历史订单。"
@@ -433,7 +435,7 @@
       : "历史回归 " + UI.short(r.revision) + " · " + r.changed + " 组决定变化。";
     const warning = UI.coverageWarning(r) +
       (r.lost ? "不再选用 " + r.lost + " 组。" : "") +
-      (r.lost_eligibility ? "原版本可确认，草稿不可确认。" : "");
+      UI.eligibilityWarning(r);
     const unverified = r.reason && r.reason !== "NO_HISTORY";
     notice(prefix + "已发布经验版本。" + outcome + warning + "请绑定四份订单资料。", !!(warning || unverified));
   };
@@ -847,7 +849,7 @@
         "四份工作簿应属于同一订单、修订和生效日期。",
         btn("核对原件版式", () => inspect(handles()), "calibrate", "", !ready),
         bind,
-        binding && forward("run", "整单选配")
+        binding && forward("run", p.rebind_required ? "查看旧版记录" : "整单选配")
       ),
       panel(
         "",
@@ -856,6 +858,8 @@
           actions(note("功能库"), hash(p.library), note("经验"), hash(p.experience))
         ),
         note("标准表可直接绑定。原始选装、端子、面板和低压控制表请先核对版式。"),
+        p.rebind_required && h("p", "caution", UI.rebindNotice),
+        p.rebind_required && p.confirmed && note("如有待恢复的导出，请先前往交付与对照完成恢复。"),
         h("div", "file-grid", files),
         binding && note("重新绑定将开启新一代输入，当前选配和确认会转入历史。")
       ),

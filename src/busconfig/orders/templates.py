@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from busconfig.domain.contracts import CompositionRequest, FactValue, OrderBehavior, Predicate
-from busconfig.domain.order_sources import FUNCTION
+from busconfig.domain.order_sources import FUNCTION, schedule_marker
 from busconfig.domain.serialization import parse_representable_decimal, reject_duplicate_json_keys
 
 REGISTRY_VERSION = "order-language-v1"
@@ -123,6 +123,29 @@ def _structured(text):
     check(value)
     json.dumps(value, ensure_ascii=False).encode("utf-8")
     return value
+
+
+def single_demand(text, owner, reserved):
+    """One direct positive demand followed only by simple local settings."""
+    if not isinstance(text, str) or not text:
+        return False
+    first, *rest = text.splitlines()
+    demand = parse_clause(first.rstrip(), frozenset())
+    if not demand or demand.kind != "DEMAND" or demand.key != owner or demand.value is not True:
+        return False
+    seen = set(reserved)
+    for line in rest:
+        setting = parse_clause(line.rstrip(), frozenset())
+        if (
+            not setting
+            or setting.template_id != "property-v1"
+            or setting.key in seen
+            or isinstance(setting.value, str)
+            and schedule_marker(setting.value)
+        ):
+            return False
+        seen.add(setting.key)
+    return True
 
 
 def parse_clause(text: str, signals: frozenset[str]) -> Match | None:

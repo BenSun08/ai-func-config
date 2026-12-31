@@ -8,7 +8,7 @@ from typing import Literal
 from busconfig.desktop import advice, experience, records
 from busconfig.desktop.boundary import Fault
 from busconfig.desktop.commands import Cancel, Resume, Status
-from busconfig.desktop.intake import replay
+from busconfig.desktop.intake import needs_rebinding, replay
 from busconfig.desktop.library import catalog
 from busconfig.desktop.schema import transaction
 from busconfig.desktop.store import ignore
@@ -47,7 +47,7 @@ class Inputs:
     knowledge: TabularSnapshot
 
     def require_current_reading(self):
-        if "layouts" in self.manifest and not self.order.context.schedule:
+        if needs_rebinding(self.manifest):
             raise Fault("SCHEDULE_REBIND_REQUIRED")
 
     @property

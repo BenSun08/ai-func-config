@@ -8,13 +8,14 @@ from io import BytesIO
 import pytest
 from openpyxl import load_workbook
 
-from busconfig.desktop import delivery, runs
+from busconfig.desktop import delivery, intake, records, runs
 from busconfig.desktop.boundary import Fault
 from busconfig.desktop.intake import replay
 from busconfig.desktop.storage import digest, hex_digest
 from busconfig.domain.order_demands import pending_negatives
 from busconfig.domain.order_sources import SCHEDULE_PARSER
 from busconfig.domain.serialization import canonical_hash, canonical_json
+from busconfig.validation.order import validate_order
 from evals.desktop.protocol import identity
 from evals.selection.coverage import Frozen, report
 from evals.selection.reference import Catalog, read_reference
@@ -439,9 +440,23 @@ def test_native_r0_matches_offline_labels_and_delivery_survives_restore(
     assert capture(c, head) == r0 and deliver(c, tmp_path) == original
 
 
-def test_uncertain_action_withholds_group_and_surfaces_loss_on_unaffected_groups(
-    author, quartz, tmp_path
+def use_first_schedule_reading(monkeypatch):
+    # Recreate a project saved before the wording change.
+    extract = intake.extract_native
+    monkeypatch.setattr(
+        intake,
+        "extract_native",
+        lambda *a, **kw: extract(*a, **(kw | {"reading": "scoped-schedules-v1"})),
+    )
+    monkeypatch.setattr(runs.Inputs, "require_current_reading", lambda self: None)
+
+
+@pytest.mark.parametrize("historical", [True, False], ids=["v1", "current"])
+def test_uncertain_action_withholds_group_and_measures_unaffected_groups(
+    author, quartz, tmp_path, monkeypatch, historical
 ):
+    if historical:
+        use_first_schedule_reading(monkeypatch)
     c = author
     for role in SCHEDULES:
         book = schedule(role)
@@ -455,12 +470,25 @@ def test_uncertain_action_withholds_group_and_surfaces_loss_on_unaffected_groups
     assert result["issues"] and result["requirements"] == 9
     assert accept(c, files, result)["issues"]
     head = c.run()
-    assert not head["eligible"] and not c.selections()
+    assert not head["eligible"]
+    assert c.selections() == ({} if historical else expected("111101111"))
     assert any(r["severity"] == "BLOCKING" for r in c.rows("issues"))
     r0 = capture(c, head)
     assert r0.order == "QUARTZ-CHECK"
+    if not historical:
+        draft = records.load_draft(c.app.store, head["revision"])
+        knowledge = runs.inputs(c.app.store, "fixed", 10000).knowledge
+        for changes in ({"issues": ()}, {"issues": (), "selections": expected("111111111")}):
+            forged = draft.plan.model_copy(update=changes)
+            report_check = validate_order(draft.order, forged, knowledge)
+            assert not report_check.approval_eligible
+            assert {"UNKNOWN_REQUIRED_FIELD", "UNPARSED_REQUIREMENT"} <= {
+                i.code for i in report_check.issues
+            }
     catalog = Catalog.from_release(c.app.store.load(r0.library), r0.library)
-    assert score(tmp_path, catalog, r0, "1111-1111") == (0, 0, 8, {"blank": 1})
+    assert score(tmp_path, catalog, r0, "1111-1111") == (
+        (0, 0, 8, {"blank": 1}) if historical else (8, 0, 0, {"blank": 1})
+    )
     other = reference(tmp_path, "QUARTZ-1", r0.library, "111111111")
     wrong = report(catalog, other, r0)["stages"]["R0"]
     assert wrong["coverage"]["overall"]["excluded"] == {"different_order": 9}

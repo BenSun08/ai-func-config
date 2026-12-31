@@ -36,6 +36,7 @@ from busconfig.domain.order_sources import (
     order_id,
     projected_assertion_ids,
 )
+from busconfig.domain.schedule_facts import ScheduleFacts
 from busconfig.domain.serialization import canonical_hash
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot, SnapshotCompilation
 from busconfig.knowledge.tabular import TabularSnapshot
@@ -251,6 +252,25 @@ class OrderIndex:
                     clauses[ref].add(item.clause_id)
         return clauses
 
+    @cached_property
+    def schedule_facts(self):
+        return ScheduleFacts(self.order)
+
+    @cached_property
+    def effective_schedule_rows(self):
+        """Use the same validated answers for rule evaluation and evidence display."""
+        return self.schedule_facts.effective_rows(self.order.facts, self.functions)
+
+    @cached_property
+    def withheld_wording(self):
+        if self.replay_issue or not self.order.context.schedule:
+            return frozenset()
+        return frozenset(
+            row.cells[key].assertion_id
+            for row in self.effective_schedule_rows.values()
+            for key in row.withheld
+        )
+
     def schedule_projection(self, knowledge):
         if not isinstance(knowledge, TabularSnapshot) or not knowledge.rules:
             return None
@@ -289,6 +309,9 @@ class OrderIndex:
             "PLANNED_USE",
         } or block.effective_status in {"DELETED", "SUPERSEDED"}:
             role = "REFERENCE"
+        elif not self.withheld_wording.isdisjoint(clause.assertion_ids):
+            # A conflict can cite the whole row, including an older quotation.
+            role = "UNRESOLVED"
         elif any(
             ref in self.conflict_evidence
             for ref in (clause.clause_id, block.block_id, *clause.assertion_ids)
