@@ -8,7 +8,13 @@ from busconfig.desktop.layouts import read_schedule
 from busconfig.desktop.library import validate_library
 from busconfig.desktop.storage import digest, hex_digest, read_file
 from busconfig.desktop.workbooks import HEADERS, ROLES, TOKEN, read_rows, source, stable
-from busconfig.domain.contracts import AliasRegistry, LayoutProfile, OrderContext, ScheduleReading
+from busconfig.domain.contracts import (
+    CURRENT_SCHEDULE_READING,
+    AliasRegistry,
+    LayoutProfile,
+    OrderContext,
+    ScheduleReading,
+)
 from busconfig.domain.order_sources import SCHEDULE_PARSER, issue, order_id
 from busconfig.domain.serialization import canonical_hash, canonical_json
 from busconfig.ingest.xlsx_parser import parse_xlsx
@@ -83,11 +89,12 @@ def extract(paths):
     return _interpret([read_order(paths[role][0], role, paths[role][1]) for role in ROLES])
 
 
-def extract_native(paths, *, profiles=None, legacy=False):
+def extract_native(paths, *, profiles=None, legacy=False, reading=CURRENT_SCHEDULE_READING):
     """Read only the four original schedules. No aliases, catalog or answers."""
     _check_paths(paths)
     if profiles is not None and set(profiles) != set(ROLES):
         raise Fault("FOUR_LAYOUTS_REQUIRED")
+    reading = None if legacy else reading
     parts, layouts = [], {}
     for role in ROLES:
         path, key = paths[role]
@@ -95,20 +102,20 @@ def extract_native(paths, *, profiles=None, legacy=False):
         if profiles is not None and not isinstance(expected, dict):
             raise Fault("INVALID_LAYOUT")
         try:
-            info, result, layouts[role] = read_schedule(path, role, key, expected)
+            info, result, layouts[role] = read_schedule(path, role, key, expected, reading=reading)
         except Fault as exc:
             raise Fault(f"{role.upper()}_{exc.code}") from exc
         parts.append((info, result))
-    return (*_interpret(parts, scoped=not legacy), layouts)
+    return (*_interpret(parts, reading=reading), layouts)
 
 
-def _interpret(parts, *, scoped=False):
+def _interpret(parts, *, reading=None):
     if len({meta for meta, _ in parts}) != 1:
         raise Fault("MIXED_ORDERS")
     name, revision, when = parts[0][0]
     parsed = [result for _, result in parts]
     pins = [result.document for result in parsed]
-    schedule = ScheduleReading(as_of=when) if scoped else None
+    schedule = ScheduleReading(version=reading, as_of=when) if reading else None
     context = OrderContext(
         order_snapshot_id=schedule_id(pins, schedule)
         if schedule
@@ -155,6 +162,7 @@ def _confirmation(state, command, keys, layouts):
     return canonical_hash(
         [
             SCHEDULE_PARSER,
+            CURRENT_SCHEDULE_READING,
             state["project"],
             state["generation"],
             state["revision"],
@@ -298,6 +306,11 @@ def bind(store, files, command, previewed=None):
     }
 
 
+def needs_rebinding(metadata):
+    """Old native readings allow replay and staged recovery only."""
+    return "layouts" in metadata and metadata["mapping"] != CURRENT_SCHEDULE_READING
+
+
 def current_binding(store):
     state = store.state()
     row = store.db.execute(
@@ -333,7 +346,10 @@ def replay(store, *, generation=None):
     if "layouts" in binding:
         saved = store.load(binding["layouts"])
         metadata, ledger, layouts = extract_native(
-            paths, profiles=saved, legacy=binding["mapping"] == MAPPING
+            paths,
+            profiles=saved,
+            legacy=binding["mapping"] == MAPPING,
+            reading=binding["mapping"],
         )
         metadata["layouts"] = canonical_hash(layouts)
     else:

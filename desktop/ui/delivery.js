@@ -64,6 +64,13 @@
 
   screens.delivery = async () => {
     const p = s.project;
+    const legacy = p.rebind_required && panel(
+      "旧版原件",
+      note(UI.rebindNotice),
+      p.confirmed && note("如有待恢复的导出，请先完成恢复。"),
+      forward("order", "重新绑定")
+    );
+    if (legacy && !p.confirmed) return [heading("交付与对照"), legacy];
     if (!p.confirmed)
       return [
         heading("交付与对照"),
@@ -155,7 +162,7 @@
           ),
           pending.nav
         ),
-      h("div", "grid split", files, comparison()),
+      h("div", "grid split", legacy || files, comparison()),
       history.total > 0 &&
         panel(
           "此版本的交付记录",

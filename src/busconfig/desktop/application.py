@@ -35,7 +35,7 @@ from busconfig.desktop.commands import (
     Upgrade,
 )
 from busconfig.desktop.copies import Copy
-from busconfig.desktop.intake import bind, current_binding, preview
+from busconfig.desktop.intake import bind, current_binding, needs_rebinding, preview
 from busconfig.desktop.library import import_library, publish_library
 from busconfig.desktop.schema import VERSION
 from busconfig.desktop.storage import local, publish, sync_folder, writer
@@ -55,6 +55,8 @@ def project_view(store):
     state = store.state()
     try:
         state["binding"] = current_binding(store)
+        if needs_rebinding(state["binding"]):
+            state["rebind_required"] = True
     except Fault as exc:
         if exc.code != "BIND_ORDER_FIRST":
             raise

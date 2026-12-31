@@ -1,11 +1,11 @@
 """Verify published predicates on current native rows, before any branch selection."""
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from busconfig.domain.contracts import ResolvedFact, ValueState
+from busconfig.domain.contracts import CURRENT_SCHEDULE_READING, Demand, ResolvedFact, ValueState
 from busconfig.domain.order_sources import CUSTOM_LINK_POLICY, order_id
-from busconfig.domain.schedule_facts import ScheduleFacts, event_key
+from busconfig.domain.schedule_facts import event_key, prohibition_target
 from busconfig.knowledge.schedule_rules import (
     UNITS,
     Derivation,
@@ -13,6 +13,7 @@ from busconfig.knowledge.schedule_rules import (
     inactive,
     supported,
 )
+from busconfig.orders.templates import single_demand
 
 
 @dataclass(frozen=True)
@@ -85,52 +86,54 @@ def _any(states):
     return next((s for s in ("TRUE", "UNKNOWN", "EXCEPTED", "FALSE") if s in states), "UNKNOWN")
 
 
-def evaluate(condition, devices):
-    """Existence over devices, conjunction across roles, one row per role."""
+def _required_roles(condition, device):
+    # Even when the predicate reads another sheet, a recorded physical
+    # role needs an available branch on this device.
+    roles = condition.roles
+    roles.extend(role for role in ("pins", "switches") if role in device and role not in roles)
+    return roles
+
+
+def evaluate(condition, devices, *, excepted=None):
+    """One row per role on the same device, with optional exception witnesses.
+
+    Keep rows only when both their role and device were excluded by an
+    exception. The caller checks the overall outcome before displaying them.
+    """
     cases = {}
     for subject, device in devices.items():
-        states, witnesses = [], []
+        states, witnesses, exceptions = [], [], []
         if vehicle := device.get("vehicle"):
             states.append(_fitment(vehicle))
             if "vehicle" not in condition.roles:
                 witnesses.extend(vehicle)
-        # A recorded physical role must supply at least one available
-        # branch on this device, even when the predicate reads another sheet.
-        roles = condition.roles
-        roles.extend(role for role in ("pins", "switches") if role in device and role not in roles)
-        for role in roles:
+        for role in _required_roles(condition, device):
             by_value = defaultdict(list)
             for row in device.get(role, ()):
                 by_value[_row(condition, role, row)].append(row)
             outcome = _any(by_value)
             states.append(outcome)
+            if outcome == "EXCEPTED":
+                exceptions.extend((role, row) for row in by_value[outcome])
             witnesses.extend(by_value[outcome] if outcome == "TRUE" else device.get(role, ()))
         state = next(s for s in ("FALSE", "EXCEPTED", "UNKNOWN", "TRUE") if s in states)
+        if state == "EXCEPTED" and excepted is not None:
+            excepted.extend(exceptions)
         cases[subject] = state, tuple(witnesses)
     return _any({s for s, _ in cases.values()}), cases
 
 
-def _missing_exception(row):
-    # An explicit "not applicable" is distinct from an unanswered field.
-    cell = row.cells.get("exception")
-    return cell is None or (
-        cell.value_state == ValueState.MISSING and "exception" not in row.reviewed
-    )
-
-
-def _devices(index, reviewed):
+def _devices(index, reviewed, concerns):
     order = index.order
-    source = ScheduleFacts(order)
     devices = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     disputed = {a.function_id for a in order.root_demands if a.resolution == "CONFLICT"}
-    for row in source.effective_rows(order.facts, index.functions).values():
+    for row in index.effective_schedule_rows.values():
         subject = index.subject(row.subject)
         owner = index.functions.get(subject)
         if not owner:
             continue
-        # A new schedule predicate always checks the whole physical branch.
-        # This does not change the interpretation of an earlier source ledger.
         opposed, missing = row.concerns(for_rule=True)
+        concerns.update(a.assertion_id for a in (*opposed, *missing))
         values, refs = {}, set()
         for key, cell in row.cells.items():
             if key == "要求":
@@ -141,6 +144,8 @@ def _devices(index, reviewed):
                 block = index.blocks[cell.source_block_ids[0]]
                 if UNITS[path] != block.formatting.get("unit"):
                     continue
+            if key in row.withheld:
+                continue
             if key in row.reviewed:
                 reviewed[cell.assertion_id] = row.reviewed[key]
             if cell.value_state == ValueState.KNOWN or key in row.reviewed:
@@ -150,7 +155,7 @@ def _devices(index, reviewed):
             bool(missing)
             # Intake withholds the requirement assertion on unresolved rows.
             or "要求" not in row.cells
-            or (row.role == "logic" and _missing_exception(row))
+            or (row.role == "logic" and row.missing_exception)
             or owner in disputed
             or subject in index.uncertain
             or row.subject in index.uncertain
@@ -167,6 +172,116 @@ def _devices(index, reviewed):
     return devices
 
 
+def _prohibited_owner(index, rules):
+    """A disputed demand is not a physical observation. Check the full conflict
+    before using any of this owner's rows as counterevidence only.
+    """
+    order = index.order
+    if (
+        order.context.schedule.version != CURRENT_SCHEDULE_READING
+        or order.context.review
+        or order.residual_demands
+        or len(order.issues) != 1
+    ):
+        return None
+    [issue] = order.issues
+    owner = issue.resolution_target
+    if issue.code != "SOURCE_CONFLICT" or not any(
+        a.function_id == owner and a.resolution == "CONFLICT" for a in order.root_demands
+    ):
+        return None
+    # This proof can only withhold a single additive obligation. Never
+    # release a ban, dependency or exclusion while its owner is disputed.
+    hard = [
+        r
+        for r in rules.rules
+        if r.priority_category == "HARD"
+        and r.in_scope(order.context.rule_scope, order.context.rule_as_of)
+    ]
+    if (
+        len(hard) != 1
+        or not isinstance(hard[0].action, Demand)
+        or not hard[0].schedule
+        or hard[0].schedule.owner != owner
+    ):
+        return None
+    source = index.schedule_facts
+    allowed, bans = set(), []
+    for row in source.rows.values():
+        if index.functions.get(index.subject(row.subject)) != owner:
+            continue
+        opposed, missing = source.concerns[row.subject]
+        if (
+            missing
+            or row.value("Item") != owner
+            or any(k not in row.cells for k in row.context)
+            or any(row.value(k) is None for k in row.context if k != "qualification")
+            or (row.role == "logic" and row.missing_exception)
+            or not single_demand(row.value("要求"), owner, source.reserved)
+        ):
+            return None
+        bans.extend(opposed)
+        allowed.update(row.evidence((*opposed, *row.settings)))
+        for clause in row.demands:
+            allowed.update((clause.clause_id, clause.source_span.block_id, *clause.assertion_ids))
+    if (
+        len(bans) != 1
+        or not prohibition_target(bans[0].property, bans[0].value)
+        or bans[0].assertion_id not in issue.evidence_ids
+        or not allowed.issuperset(issue.evidence_ids)
+    ):
+        return None
+    return owner
+
+
+def _readable_operand(condition, path, row):
+    value = row.values.get(path)
+    if supported(path, value):
+        return True
+    # A ban on the very action being tested is counterevidence only.
+    # It supplies neither another action nor an answer to an exception.
+    return (
+        path == "logic.action"
+        and path in condition.when
+        and row.opposed
+        and prohibition_target("action", value) == condition.when[path]
+    )
+
+
+def _negative_outcome(condition, devices, excepted):
+    """Recheck a disputed owner's complete rows solely to rule out a trigger."""
+    opposed = False
+    checked = {}
+    for subject, device in devices.items():
+        roles = _required_roles(condition, device)
+        if not all(device.get(role) for role in roles):
+            return "UNKNOWN"
+        if any(row.opposed for role in roles for row in device[role]):
+            opposed = True
+        for path in condition.when.keys() | condition.unless.keys():
+            if not all(_readable_operand(condition, path, r) for r in device[path.split(".")[0]]):
+                return "UNKNOWN"
+        checked[subject] = {
+            role: [replace(r, disputed=False) for r in device[role]] for role in roles
+        }
+    if not opposed:
+        return "UNKNOWN"
+    # Use the same per-device alternatives and exception precedence as a
+    # normal match. Never return a positive witness from a disputed owner.
+    outcome, _ = evaluate(condition, checked, excepted=excepted)
+    return outcome if outcome in {"FALSE", "EXCEPTED"} else "UNKNOWN"
+
+
+def _exception_evidence(index, condition, excepted):
+    # Use typed values from the same branches as the evaluator. An output
+    # with an identical maintenance label cannot explain an input exception.
+    for role, row in excepted:
+        for ref in row.assertions:
+            path = f"{role}.{index.assertions[ref].property}"
+            if path in condition.unless and row.values.get(path) == condition.unless[path]:
+                yield ref
+
+
 class ScheduleProjection:
     """Rebuild derived facts and non-binding questions from the pinned order and release."""
 
@@ -177,6 +292,8 @@ class ScheduleProjection:
         self.single_sheet = set()
         self.complete_roles = set()
         self.reviewed = {}
+        self.concerns = set()
+        self.exception_evidence = {}
         self.operands, self.parents, self.facts, self.outcomes = [], {}, {}, {}
         order = index.order
         context = order.context
@@ -187,7 +304,8 @@ class ScheduleProjection:
             or context.rule_as_of != context.schedule.as_of
         ):
             return
-        devices = _devices(index, self.reviewed)
+        devices = _devices(index, self.reviewed, self.concerns)
+        prohibited = _prohibited_owner(index, rules)
         by_id = {r.rule_revision_id: r for r in rules.rules}
         self.conditions = compile_conditions(rules.rules)
         for key, condition in self.conditions.items():
@@ -195,7 +313,12 @@ class ScheduleProjection:
             if not rule.in_scope(context.rule_scope, context.rule_as_of):
                 continue
             trigger = rule.schedule
-            outcome, cases = evaluate(condition, devices[trigger.owner])
+            excepted = []
+            outcome, cases = evaluate(condition, devices[trigger.owner], excepted=excepted)
+            if outcome == "UNKNOWN" and trigger.owner == prohibited:
+                outcome = _negative_outcome(condition, devices[trigger.owner], excepted)
+            if outcome == "EXCEPTED":
+                self.exception_evidence[key] = set(_exception_evidence(index, condition, excepted))
             self.outcomes[key] = outcome
             if outcome == "UNKNOWN" and cases:
                 participants = devices[trigger.owner].values()

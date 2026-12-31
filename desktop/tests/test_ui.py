@@ -17,6 +17,8 @@ from tests.desktop.expected import COMPLETE
 from tests.desktop.pipe_host import Pipe
 from tests.desktop.prior import PRIOR, evidence, prior
 from tests.desktop.test_exports import opened
+from tests.desktop.test_schedule_facts import bound_original as bound_original
+from tests.desktop.test_schedule_facts import earlier_scoped_run
 
 UI = Path(__file__).resolve().parents[1] / "ui"
 TITLE = "=独立核验 · 展车 🚍"
@@ -233,6 +235,7 @@ def keyboard_journey(window):
     w.fill("correction-value", "text")
     w.fill("correction-reason", "调整显示方式")
     w.step(5)
+    expect(p.locator(".metrics")).to_contain_text("可进入确认")
     w.step(6)
     expect(p.locator("#correction-reason")).to_have_value("调整显示方式")
     assert p.evaluate("!JSON.stringify(sessionStorage).includes('调整显示方式')")
@@ -253,7 +256,13 @@ def keyboard_journey(window):
     assert "command" in c.operations and len(c.rows("revisions")) == 2
     assert sum(r["op"] == "review.commit" for r in c.rows("events")) == 1
     assert c.selections() == COMPLETE | {"F-CALL": "CALL-B.1"}
+    w.step(5)
+    expect(p.locator(".metrics")).to_contain_text("当时通过核验")
+    expect(p.locator(".metrics")).not_to_contain_text("可进入确认")
+    w.step(6)
     w.press("view-root")
+    expect(p.locator("#content")).to_contain_text("当时通过核验")
+    expect(p.locator("#content").get_by_text("可确认", exact=True)).to_have_count(0)
     assert not p.locator("#confirm").count()
     w.press("view-current")
     w.press("confirm")
@@ -351,6 +360,10 @@ def test_pending_export_warns_about_foreign_files_then_resumes_the_same_pair(win
     w.run()
     w.press("confirm")
     w.press("confirm-save")
+    w.step(5)
+    expect(p.locator(".metrics")).to_contain_text("已确认")
+    expect(p.locator(".metrics")).not_to_contain_text("可进入确认")
+    w.step(6)
     w.press("next")
     w.reload(("export.pair", "audit_written"))
     w.fill("delivery-title", TITLE)
@@ -747,12 +760,175 @@ def test_native_long_names_source_changes_and_recalibration(window, tmp_path):
     assert c.state == saved
 
 
+@pytest.mark.parametrize("confirmed", [False, True])
+def test_earlier_schedule_is_read_only_and_offers_rebinding(
+    window, bound_original, monkeypatch, confirmed
+):
+    w, p = window, window.page
+    old, head, _ = earlier_scoped_run(
+        bound_original, monkeypatch, pending_export=w.output if confirmed else None
+    )
+    project = old.state["project"]
+    events = old.rows("events")
+    old.close()
+    w.pipe.home = old.home
+    w.reload()
+    w.press("open-" + project)
+    content = p.locator("#content")
+    expect(content).to_contain_text("重新绑定")
+    w.step(5)
+    expect(content).to_contain_text("旧版原件")
+    expect(content).not_to_contain_text("可进入确认")
+    expect(p.locator("#start")).to_have_count(0)
+    expect(p.locator("#compare-F-Q-S5-08_2")).to_be_visible()
+    w.step(6)
+    expect(content).to_contain_text("只读版本")
+    expect(content).not_to_contain_text("可确认")
+    expect(content).not_to_contain_text("修改工作版")
+    expect(content).not_to_contain_text("确认时将再次核验")
+    expect(p.locator("#confirm")).to_have_count(0)
+    w.screen("legacy-confirmed" if confirmed else "legacy-candidate")
+    w.step(7)
+    expect(content).to_contain_text("旧版原件")
+    expect(p.locator("#export")).to_have_count(0)
+    assert w.pipe.rows("events") == events and w.pipe.state["revision"] == head["revision"]
+    if confirmed:
+        expect(content).to_contain_text("已确认")
+        [pending] = w.pipe.rows("exports", target="pending")
+        [folder] = w.output.glob("BusConfig-*")
+        contents = {x.name: x.read_bytes() for x in folder.iterdir()}
+        w.press("recover-" + pending["key"])
+        expect(p.locator("#notice")).to_contain_text("已生成并核验两份工作簿")
+        assert not w.pipe.rows("exports", target="pending")
+        assert len(w.pipe.rows("exports")) == 1
+        assert {x.name: x.read_bytes() for x in folder.iterdir()} == contents
+        expect(p.locator("#export")).to_have_count(0)
+    w.press("next")
+    expect(p.locator("#calibrate")).to_be_visible()
+    expect(content).to_contain_text("旧版原件")
+
+
+def test_review_traces_follow_the_displayed_revision_after_a_clarification(window, tmp_path):
+    from synthetic.renderers.quartz import render as render_quartz
+    from tests.desktop.test_native_workstation import accept, grants, preview, publish_conditions
+    from tests.desktop.test_schedule_facts import write_originals
+    from tests.desktop.test_scoped_experience import PRESS_ENTRY, S5, publish
+
+    w, p, c = window, window.page, window.pipe
+    q = render_quartz(tmp_path / "补证", reviewed=True)
+    w.files = q
+    w.choices["library"] = q / "library.docx"
+    w.ready()
+    publish_conditions(c, q, {S5: ("action", "ALERT")})
+    publish(c, [PRESS_ENTRY])
+    write_originals(q / "orders/complete", {"logic": {"F8": None, "I8": "再次按下禁止ALERT"}})
+    files = grants(c, q)
+    accept(c, files, preview(c, files))
+    original = c.run()["revision"]
+    w.step(6)
+    [fact] = [t for t in c.rows("targets", target=S5) if t["property"] == "action"]
+    p.locator("#correction-target").select_option(fact["fact_id"])
+    w.fill("correction-value", "ALERT")
+    w.fill("correction-reason", "核实首次动作")
+    w.press("preview")
+    w.press("apply-review")
+    corrected = c.state["revision"]
+    assert corrected != original
+    content = p.locator("#content")
+    expect(content.get_by_text("可确认", exact=True)).to_be_visible()
+    w.press("confirm")
+    w.press("confirm-save")
+    expect(content).to_contain_text("确认回执")
+    expect(content.get_by_text("可确认", exact=True)).to_have_count(0)
+    expect(content.get_by_text("已确认", exact=True)).to_be_visible()
+    expect(content).not_to_contain_text("确认时将再次核验")
+    current = c.edit(
+        dict(action="clarify", target=fact["fact_id"], value="BEEP", reason="重新核实动作")
+    )["revision"]
+    assert len({current, corrected, original}) == 3
+    w.reload()
+    w.step(6)
+    before = c.state, c.rows("events")
+    modal = p.locator("#dialog")
+    for view in ("root", "current", "confirmed"):
+        w.press("view-" + view)
+        if view == "confirmed":
+            expect(content).to_contain_text("当时通过核验")
+            expect(content.get_by_text("可确认", exact=True)).to_have_count(0)
+            expect(p.locator("#confirm")).to_have_count(0)
+        expect(p.locator("#rule-checks")).to_be_visible()
+        w.press("rule-checks")
+        if view == "root":
+            expect(modal).to_contain_text(original[:10])
+            expect(modal).to_contain_text("待核实 · 再次按下禁止ALERT")
+            expect(modal).not_to_contain_text("人工补证")
+        else:
+            revision, value = (current, "BEEP") if view == "current" else (corrected, "ALERT")
+            expect(modal).to_contain_text(revision[:10])
+            expect(modal).to_contain_text(f"F8 · logic.action = {value}（人工补证）")
+            if view == "confirmed":
+                expect(modal).not_to_contain_text("待核实 · 再次按下禁止ALERT")
+                w.screen("reviewed-rule")
+            w.press("impact-0")
+            expect(modal).to_contain_text("只对首次运行 R0 核对影响")
+        p.keyboard.press("Escape")
+    assert before == (c.state, c.rows("events"))
+
+
+def test_uncertain_current_reading_keeps_the_original_cell_available(window, tmp_path):
+    from synthetic.renderers.quartz import render as render_quartz
+    from tests.desktop.test_schedule_facts import write_originals
+
+    w, p, c = window, window.page, window.pipe
+    w.files = render_quartz(tmp_path / "历史措辞", reviewed=True)
+    w.choices["library"] = w.files / "library.docx"
+    wording = "旧版：提示"
+    write_originals(w.files / "orders/complete", {"logic": {"F8": wording}})
+    w.ready()
+    for key in (
+        "pick-vehicle",
+        "pick-pins",
+        "pick-switches",
+        "pick-logic",
+        "calibrate",
+        "calibration-confirm",
+        "next",
+        "start",
+    ):
+        w.press(key)
+    p.locator("#compare-F-Q-S5-08_2").wait_for()
+    w.wait()
+    assert len(c.selections()) == 8
+    before = c.rows("events")
+    w.press("compare-F-Q-S5-08_2")
+    w.press("open-scopes")
+    modal = p.locator("#dialog")
+    entry = modal.get_by_role("row").filter(has_text="待核实 · " + wording)
+    expect(entry).to_contain_text("PANEL-5")
+    expect(entry).not_to_contain_text("反证")
+    w.screen("quoted-action")
+    entry.get_by_role("button", name="依据 F8", exact=True).press("Enter")
+    w.wait()
+    expect(modal).to_contain_text("订单证据")
+    expect(modal).to_contain_text(wording)
+    assert before == c.rows("events")
+
+
 @pytest.mark.parametrize(
-    "multiplex,direct",
-    [("常用", False), ("/", False), ("/", True)],
-    ids=["active", "pending", "independent"],
+    "multiplex,direct,deferred",
+    [
+        ("常用", False, False),
+        ("/", False, False),
+        ("/", True, False),
+        ("旧版：常用", False, False),
+        ("/", True, True),
+        ("维护", False, False),
+    ],
+    ids=["active", "pending", "independent", "quotation", "deferred", "maintenance"],
 )
-def test_device_rule_receipt_evidence_and_matched_impact(window, tmp_path, multiplex, direct):
+def test_device_rule_receipt_evidence_and_matched_impact(
+    window, tmp_path, multiplex, direct, deferred
+):
     from synthetic.renderers.quartz import render as render_quartz
     from tests.desktop.test_schedule_facts import write_originals
     from tests.desktop.test_scoped_experience import BASE, HARD, HINT, S4, S5
@@ -765,7 +941,8 @@ def test_device_rule_receipt_evidence_and_matched_impact(window, tmp_path, multi
         q / "orders/complete",
         {
             "switches": {"I7": (f"功能 {S4} 必需\n" if direct else "") + "设置 pattern = flash"},
-            "pins": {"H8": multiplex, "H9": "常用"},
+            "pins": {"H8": multiplex, "H9": "维护" if multiplex == "维护" else "常用"},
+            "logic": {"F8": "显示图标。是否提示？"} if deferred else {},
         },
         pair=True,
     )
@@ -811,9 +988,42 @@ def test_device_rule_receipt_evidence_and_matched_impact(window, tmp_path, multi
     p.locator("#compare-" + S5).wait_for()
     w.wait()
     before = w.pipe.rows("events")
+    if multiplex == "维护":
+        assert S4 not in w.pipe.selections()
+        w.press("rule-checks")
+        row = modal.get_by_role("row").filter(has=p.get_by_text("NEED.1", exact=True))
+        expect(row).to_contain_text("被字段例外阻止")
+        marked = row.get_by_role("button").filter(has_text="命中例外")
+        expect(marked).to_have_count(1)
+        expect(marked).to_contain_text("H8 · pins.multiplex = 维护")
+        expect(row.get_by_role("button", name="H9 · pins.multiplex = 维护")).to_be_visible()
+        marked.scroll_into_view_if_needed()
+        w.screen("matching-exception")
+        marked.press("Enter")
+        w.wait()
+        expect(modal).to_contain_text("订单证据")
+        expect(modal).to_contain_text("接线明细 · H8")
+        expect(modal.locator("pre.source")).to_have_text("维护")
+        assert before == w.pipe.rows("events")
+        return
+    if multiplex == "旧版：常用":
+        assert S4 not in w.pipe.selections()
+        w.press("rule-checks")
+        row = modal.get_by_role("row").filter(has=p.get_by_text("NEED.1", exact=True))
+        cell = row.get_by_role("button", name="H8 · pins.multiplex = 待核实 · " + multiplex)
+        expect(cell).to_be_visible()
+        w.screen("unverified-source")
+        cell.press("Enter")
+        w.wait()
+        expect(modal).to_contain_text("订单证据")
+        expect(modal).to_contain_text(multiplex)
+        assert before == w.pipe.rows("events")
+        return
     if multiplex == "/":
-        count = 9 if direct else 8
+        count = 9 if direct and not deferred else 8
         assert len(w.pipe.selections()) == count
+        if deferred:
+            assert S4 in w.pipe.selections() and S5 not in w.pipe.selections()
         w.press("rule-checks")
         row = modal.get_by_role("row").filter(has=p.get_by_text("NEED.1", exact=True))
         expect(row).to_contain_text("订单已明确要求该功能" if direct else "目标待核")
@@ -823,13 +1033,20 @@ def test_device_rule_receipt_evidence_and_matched_impact(window, tmp_path, multi
         )
         row.scroll_into_view_if_needed()
         expect(row).to_contain_text(f"保留 {count} 组选择，整单不可确认")
-        w.screen("independent-rule" if direct else "pending-rule")
+        if deferred:
+            expect(row).to_contain_text(S5 + " 仍待核，未选版本")
+            w.screen("deferred-rule")
+        else:
+            w.screen("independent-rule" if direct else "pending-rule")
         row.get_by_role("button", name="核对影响").press("Enter")
         w.wait()
         expect(modal).to_contain_text("决定未变")
         expect(modal).to_contain_text("0 组决定变化")
-        if direct:
-            expect(modal).to_contain_text("需求和选型未变，移除规则后可确认")
+        if deferred:
+            expect(modal).to_contain_text("移除后待复核")
+            expect(modal).not_to_contain_text("移除规则后，对照结果通过校验")
+        elif direct:
+            expect(modal).to_contain_text("需求和选型未变。移除规则后，对照结果通过校验")
         assert before == w.pipe.rows("events")
         return
     assert len(w.pipe.selections()) == 9
@@ -913,8 +1130,10 @@ def test_review_historical_losses_before_publishing_a_tested_draft(
     w.press("experience-test")
     modal = p.locator("#dialog")
     loss = ("草稿 0 项", "不再选用 9 组", S4) if ban else ("草稿 9 项", "不再选用 0 组")
-    for text in ("历史回归", "原版本 9 项", "原版本可确认，草稿不可确认", "NEED.1", *loss):
+    lost_eligibility = "原版本当时通过核验，草稿未通过核验"
+    for text in ("历史回归", "原版本 9 项", lost_eligibility, "NEED.1", *loss):
         expect(modal).to_contain_text(text)
+    expect(modal).not_to_contain_text("原版本可确认")
     w.screen("history-regression" if ban else "history-eligibility")
     p.keyboard.press("Escape")
     expect(p.locator("#check-revision")).to_have_value(revision)
@@ -956,7 +1175,8 @@ def test_review_historical_losses_before_publishing_a_tested_draft(
         assert saved["result"]["regression"]["revision"] == revision
         w.screen("recovered-release")
     expect(notice).to_contain_text("已发布经验版本")
-    expect(notice).to_contain_text("原版本可确认，草稿不可确认")
+    expect(notice).to_contain_text(lost_eligibility)
+    expect(notice).not_to_contain_text("原版本可确认")
     expect(notice).to_contain_text("不再选用 9 组" if ban else "0 组决定变化")
     expect(notice).to_have_class("warn")
     assert c.state["experience"] != previous

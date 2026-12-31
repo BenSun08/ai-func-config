@@ -320,13 +320,21 @@ review. Keep independent H out of this path.
 ### Device evidence
 
 New bindings of the original schedules use
-[scoped-schedules-v1](../../src/busconfig/domain/schedule_facts.py).
+[scoped-schedules-v2](../../src/busconfig/domain/schedule_facts.py).
 The four agreeing F2 dates certify that day alone. Reopening rechecks the
-original bytes, layout, reading and date. Older calibrated bindings keep
-their original reader for replay. An already staged delivery can finish
-recovery with its saved hashes. Preview and bind again before a new run,
-resume, review, confirmation or export. Standard four-sheet projects keep
-their original mapping.
+original bytes, layout, reading and date. The original calibrated reader
+and `scoped-schedules-v1` remain available for historical replay. Standard
+four-sheet projects keep their original mapping.
+
+When the project view reports `rebind_required`, a historical pass
+describes only what the original revision established. Inspect its
+evidence, decisions and receipts without changing it. If an export was
+interrupted, first recover the pair in its original directory under
+**交付与对照**. Then choose **重新绑定**, preview all four originals
+and start a new run. Earlier native bindings cannot start or resume a
+run, edit or confirm a revision, authorize another export or serve as a
+verified publication comparison. A new reading gives the ledger and
+decision new identities even when all four files are unchanged.
 
 Open **比较 → 查看设备证据** for a function. The worker query is
 `read` with resource `scopes`, the revision and an optional function ID
@@ -339,8 +347,11 @@ across sources. Only current, readable cells supply evidence.
 - Keep leading zeros and device IDs. Read pin direction at the named
   controller. Invert the observation only at an exact reciprocal
   `controller/pin` endpoint. Horizontal spaces and a full-width slash are
-  allowed. A shared signal name proves no connection. Two named multiplex
-  modes can separate different directions. If only one mode is known and
+  allowed. The current reading accepts Chinese controller names. For
+  example, 前门控制器／017 refers to pin 017 of that controller.
+  Pin 17 stays separate. A shared signal name proves no connection.
+  Two named multiplex modes can separate different directions.
+  If only one mode is known and
   directions disagree, verify both rows before using that terminal.
   Event, feedback and identifier messages on one channel remain distinct.
 - Keep the prior state, event, guard, time window, action, reset and
@@ -362,9 +373,57 @@ across sources. Only current, readable cells supply evidence.
   A rule cannot override either.
   A negative without signed coverage remains pending. An unknown in the
   same row cannot erase that negative or establish exclusion.
+- In a current cell, a direct prohibition such as 请勿提示, 禁止安装
+  or 不得接线 can contradict a requirement even when its setting matches
+  a version. A question such as 需要提示吗, a quotation such as 旧版提示
+  or an ambiguous prohibition needs review. Check **待核实** in the
+  device or rule view and open the original cell. The raw text stays
+  available but supplies neither a current scalar nor a competing value.
+  A same-device rule cannot use a different field of that unresolved row
+  to establish its premise. This handling covers a limited vocabulary.
+  Resolve mixed historical and current wording in the source before
+  binding again. The candidate evidence packet marks the
+  observation as unresolved, even when another cell on that row
+  contradicts a current demand. On a rule, check the first linked cells for
+  missing or opposing evidence, including a disabled switch or reserved
+  terminal on another sheet.
+- A single question in 动作 can stay local to its row. Examples include
+  是否提示？, 报警还是静默？ and 显示图标。是否提示？保持背光。
+  The [supported forms](../../src/busconfig/domain/schedule_facts.py)
+  allow at most one short display statement on each side. All other
+  current fields must be clear. 控制要求 must begin with a positive
+  demand for this function. Only simple settings with distinct keys
+  may follow it. They cannot redefine native columns. Both cells stay
+  unresolved and supply no demand, setting or action value. Inspect
+  both links and correct the source. A separate, explicit demand for
+  the same function remains in force.
+- A second question, another instruction, an uncertain qualifier,
+  a formula or a missing identity prevents local handling. A quotation
+  or an unclear prohibition cannot be treated as an active connection.
+  The reader keeps the original spelling, even for full-width or spaced
+  markers such as ＮＣ and 未 接 线.
+- Keep device names and messages separate from instructions about
+  them. In 对端, 未接来电指示灯/001 names a missed-call indicator
+  with a numbered terminal. In 动作, 播放“请勿倚靠”提示音 instructs
+  the device to play a warning. The quoted words describe the message.
+  These readings require the whole cell to match. A trailing reservation,
+  an earlier quotation or a prohibition on playing the message still
+  blocks the claim. The original value stays intact for rule matching.
+- In 例外, use 无 when there is no exception or 不适用
+  (`NOT_APPLICABLE`) when the field does not apply. Either answer can
+  keep a single action question local. A blank, slash or 未知 requires
+  review. Marking another qualifier such as 复位 as 不适用 cannot
+  establish a complete branch. An explicit absence of exceptions does
+  not supply a missing configuration for a second event. Independent
+  choices can remain visible on a blocked draft. Confirmation still
+  requires the entire order to pass.
 - For an editable catalog condition, clarify a missing field on its
   own device and branch. Revalidation checks the value against the
   calibrated column and rechecks exceptions and reciprocal direction.
+  If the action was missing, answering it can reveal a conflict with
+  a ban on the first press. A ban specific to the next press leaves
+  the first response intact. A question or unclear exception still
+  needs evidence. Check the updated issues before confirming.
   The answer cannot fill another device's field or a scalar spanning
   different branches. The device view keeps the original cells. The
   revision and audit retain the reviewer's correction and reason.
@@ -585,13 +644,49 @@ endpoint cannot be that branch. The evidence links identify the active
 branch. On a logic row, enter 无 for no exception or 不适用 when the field
 does not apply. A blank or slash leaves the exception unresolved.
 For a scoped rule, 无连接 on the peer and 仅预留 on the switch entry
-both indicate an unavailable branch. Standalone NC or ＮＣ。 needs
-review even with punctuation. A named endpoint such as NC/001
-keeps its identity. A missing input type on a disabled switch cannot make
-it a possible match. These checks affect the new rule evaluation only.
+both indicate an unavailable branch. A standalone NC marker in 对端
+needs review even in a note, such as 端子 NC, （ＮＣ） or LIGHT/001（NC）.
+NC/001 names an endpoint. The name still belongs to that endpoint
+in 接到 NC ／ 001. A note cannot prove a reciprocal connection.
+A missing input type on a disabled switch cannot make
+it a possible match. The current native reading checks these physical
+markers even if the workbook has no device rule.
 The rule view marks a reviewed input as 人工补证 and keeps the original
-cell link. Its review request stays in the decision evidence.
+cell link. Its review request stays in the decision evidence. A clarified
+action can determine which press an exception refers to. The rule view
+and candidate excerpts use that revision's interpretation. Opening the
+source still shows the original input.
 Missing evidence or an unresolved exception cannot create a derived fact.
+
+On a new native binding, a single direct instruction such as 不得接线
+in 对端 or 禁止提示 in 动作 can rule out a trigger while the demand for its
+owner remains disputed. Check all of the following before interpreting a
+negative result on a disputed demand.
+
+- The only hard rule in force adds a demand. This check cannot set
+  aside a ban, dependency or exclusion.
+- The only conflict is between one explicit prohibition and the owner's
+  current declarations. Each row for this owner has one positive demand
+  and at most simple settings. No open clause, manual review, disputed
+  physical value or second prohibition can enter this check.
+- Every device has the required sheets and readable operands. Use the
+  same sheets as for a positive match. For example, a switch and timing
+  rule also needs an available pin if that device has pin records.
+  On each device, at least one required sheet has no possible matching
+  row. A possible match on any branch of any device prevents this proof.
+
+For example, an input on one device cannot supply a trigger when its
+only peer is marked 不得接线 and a second device has only an output.
+不必接线 leaves a choice open. 禁止重复 can still allow the first action.
+Neither settles this dispute. Even with a disproved trigger, the worker
+keeps the conflicting evidence and refuses confirmation.
+
+Check exceptions on every alternative. If the prohibited input is in
+maintenance mode and the rule excludes maintenance, the trace can show
+`EXCEPTED`. A usable second input keeps the disputed trigger open.
+If a condition explicitly tests `logic.action=提示`, 禁止提示 can rule out
+that action. 禁止闪烁 gives no answer about 提示. Neither prohibition
+supplies a value for a rule's exception field.
 
 A missing hard prerequisite always blocks confirmation. A ban, dependency
 or unresolved conflict can leave the entire draft empty. The workstation
@@ -599,9 +694,9 @@ can retain choices for **one pending requirement** under strict conditions.
 Candidate lists must be complete and the search must finish within budget.
 Disputed requirements, other hard rules in force on the order date,
 shared resources, ports or joint behaviors rule out retention. Each
-group needs one version verified by independent field comparisons
-and a refutation of every alternative. The
-comparisons cannot depend on a schedule field used to activate the rule.
+retained group needs one version verified by independent field comparisons
+and a refutation of every alternative. The comparisons cannot depend
+on a schedule field used to activate the rule.
 
 If a device has a vehicle entry or a rule tests fitment, all participating
 devices need verified fitment. A function may be described entirely on
@@ -617,10 +712,17 @@ may be disputed. A missing polarity cannot make the rule fire.
 - If the order already requires every group, the rule can only repeat
   an existing demand. All verified choices can remain. Compare eligibility
   even when removing the rule leaves the choices unchanged.
+- A rule can also repeat a demand while exactly one other function
+  awaits a decision. The order must explicitly require both the rule's
+  subject and its target. On the current native reading, the separate
+  question must trace to one unsigned absence or one isolated action
+  question. Every version of that function must lack the necessary
+  evidence. It stays unselected. The rule view names it and shows the
+  retained count. Removing the rule still leaves the order blocked.
 
 The [proof](../../src/busconfig/validation/pending_demand.py) covers
 requiring or not requiring the target with the **same order evidence**.
-Independent validation reconstructs the proof and the blocker. A correction
+Independent validation reconstructs the proof and the blocking questions. A correction
 or change to a source needs a new evaluation. No pending rule can count
 as applied, and the draft has no certified whole-order optimum.
 
@@ -665,7 +767,8 @@ nine Quartz choices when the condition for a ban is unresolved. A rule
 that repeats an explicit order demand can leave all nine choices intact
 and still prevent confirmation. Check both warnings before
 publishing. The publication notice also flags lost choices, lost
-eligibility and gaps in scope. If the reply is lost or the screen fails
+eligibility and gaps in scope. **原版本当时通过核验** refers only to the
+selected R0 on its original date. If the reply is lost or the screen fails
 to refresh after publication, reconnect before doing anything else.
 The workstation checks the original command and restores the warning
 from its receipt. A successful reply displays the warning even if the
@@ -694,8 +797,8 @@ lost choices, and up to 20 rules missing evidence, both with totals.
 `revised_count` counts new or edited rows against the R0 workbook.
 `inactive_change_count` counts those outside the order's scope or date.
 `inactive_changes` lists up to 20 of their IDs when present. A superseded
-or untested draft and a different library are rejected. An older
-unscoped schedule, a manual edit, ambiguity, truncation or an
+or untested draft and a different library are rejected. An earlier
+native reading, a manual edit, ambiguity, truncation or an
 exhausted budget leaves impact unverified. The preview does not read reference
 answers, change bindings or call a model.
 
@@ -713,6 +816,14 @@ changes before publishing. See the [regression cases](../../tests/desktop/test_r
 ## Check a rule's effect
 
 Choose **核对经验规则** on the latest result or open a historical R0.
+In **复核确认**, choose the initial, working or last confirmed version
+first. Open **核对经验规则** under **版本记录** and check the revision
+in the dialog. The evidence follows that version, including reviewed
+values. Opening it leaves both the working copy and prior receipts intact.
+**当时通过核验** describes a read-only result. On **当前工作版**,
+choose **确认整单** when the status is **可确认**. Delivery requires
+**已确认**.
+
 Each row shows the author, release test receipt, rule location, effective
 date, candidate groups that retrieved the rule and source cells behind its
 evaluation. **已检索** means a candidate packet included that revision.
@@ -722,7 +833,10 @@ of a binding effect on the final branch. Derivations show the matched
 device and supporting assertions. Hints show review questions. A redundant
 requirement can trigger without changing any choice.
 
-Choose **核对影响** for a single rule. The worker verifies the original
+Choose **核对影响** for a single rule on R0. Later manual revisions
+can show their evidence but cannot establish a single rule's impact.
+A simulated pass reflects the original run's conditions. It grants no
+permission to confirm a historical result. The worker verifies the original
 generation by replaying all four pinned sources and the library. It
 recomputes the original publication receipt and manifest, checks the
 completion command and event against R0, then runs a local comparison
@@ -740,7 +854,13 @@ changes. In particular, a conflict that stops a whole order can hide
 otherwise selectable functions.
 
 For IPC, read `rule_checks` with a revision. Rows include the first eight
-source locations and first 64 evidence IDs with their totals. Add one
+source locations and first 64 evidence IDs with their totals. For device
+rules, the summary puts disputed cells first, followed by the exception
+values that excluded a matching branch. When a field exception blocks
+the rule, `matched_exception` marks the corresponding sources. The
+workstation shows **命中例外** on those cells. A maintenance label on
+an output cannot explain an exception on an input. Choose **全部设备证据** to
+inspect the remaining cells on the selected revision. Add one
 rule revision as `target` in a single-query request to compare, starting
 at cursor zero. The comparison shows up to 20 changed groups with targets
 first. It inspects up to 32 recorded rejected branches for evidence of

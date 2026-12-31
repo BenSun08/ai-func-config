@@ -6,6 +6,7 @@ from busconfig.desktop.boundary import Fault
 from busconfig.desktop.sheets import fits_cell
 from busconfig.desktop.workbooks import TOKEN, source, stable
 from busconfig.domain.contracts import (
+    CURRENT_SCHEDULE_READING,
     ArchiveLimits,
     Completeness,
     ParseResult,
@@ -26,10 +27,11 @@ from busconfig.domain.order_sources import (
     schedule_problem,
     schedule_reference,
 )
+from busconfig.domain.schedule_facts import isolated_action_question
 from busconfig.domain.serialization import canonical_hash
 from busconfig.ingest.calibrated_xlsx import address, read_grid
 from busconfig.ingest.file_guard import ArchiveGuardError
-from busconfig.orders.templates import parse_clause
+from busconfig.orders.templates import parse_clause, single_demand
 
 # Only these exact two-level paths have a reviewed meaning. Column order and sheet
 # names are learned when the engineer accepts a layout, never inferred on replay.
@@ -100,6 +102,9 @@ _FIELDS = {
         "原修订": {"控制要求": "要求"},
     },
 }
+_RESERVED = frozenset(
+    key for role in _FIELDS.values() for columns in role.values() for key in columns.values()
+)
 _MERGE = {"vehicle": "Item", "pins": "controller"}
 
 
@@ -233,7 +238,25 @@ def _requirement_review(values):
     return None
 
 
-def _row(grid, document, layout, row):
+def _local_question(observations, values):
+    """Only a typed action can be isolated, never an uncertain requirement."""
+    problems = [
+        (meta["header"], cell.value, reason)
+        for _, meta, cell, reason in observations
+        if reason and meta["statement_scope"] == _CURRENT
+    ]
+    if len(problems) != 1:
+        return False
+    key, text, reason = problems[0]
+    return (
+        key == "action"
+        and reason == "unresolved wording"
+        and isolated_action_question(text, values)
+        and single_demand(values.get("要求"), values.get("Item"), _RESERVED)
+    )
+
+
+def _row(grid, document, layout, row, *, current):
     subject = order_id(
         "ROW", document.document_id, document.byte_hash, document.business_revision, grid.sheet, row
     )
@@ -272,6 +295,7 @@ def _row(grid, document, layout, row):
     # negative. A row on the option list by itself supplies no demand.
     review = _requirement_review(values)
     uncertain = any(p and m["statement_scope"] == _CURRENT for _, m, _, p in observations)
+    local = current and uncertain and not review and _local_question(observations, values)
     for pos, meta, cell, problem in observations:
         if meta["header"] == "要求" and meta["statement_scope"] == _CURRENT:
             problem = problem or review or ("unverified row" if uncertain else None)
@@ -295,7 +319,10 @@ def _row(grid, document, layout, row):
             effective_status="UNRESOLVED" if problem else "CURRENT",
         )
         if problem:
-            yield block, None
+            # Neither the question nor its associated requirement supplies
+            # an assertion. Keep both unresolved, with their original spans.
+            scoped = local and meta["statement_scope"] == _CURRENT
+            yield block, None, "UNKNOWN_REQUIRED_FIELD" if scoped else "PARSE_INCOMPLETE"
             continue
         state = schedule_marker(text) or ValueState.KNOWN
         yield (
@@ -313,10 +340,11 @@ def _row(grid, document, layout, row):
                 raw_text=text,
                 origin="NATIVE_DOCUMENT",
             ),
+            None,
         )
 
 
-def read_schedule(path, role, key, expected=None):
+def read_schedule(path, role, key, expected=None, *, reading):
     doc = source(path, role, SCHEDULE_PARSER, key)
     try:
         grid = read_grid(doc)
@@ -333,7 +361,9 @@ def read_schedule(path, role, key, expected=None):
     blocks, assertions, problems = [], [], []
     start = layout["header_row"] + 1
     for number in range(start, start + count):
-        for b, assertion in _row(grid, doc, layout, number):
+        for b, assertion, code in _row(
+            grid, doc, layout, number, current=reading == CURRENT_SCHEDULE_READING
+        ):
             blocks.append(b)
             if assertion:
                 assertions.append(assertion)
@@ -343,7 +373,7 @@ def read_schedule(path, role, key, expected=None):
                 location = f"{grid.sheet}!{b.locator.cells[0]}"
                 problems.append(
                     issue(
-                        "PARSE_INCOMPLETE",
+                        code,
                         doc.document_id,
                         location,
                         [b.block_id],

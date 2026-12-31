@@ -309,7 +309,7 @@
           : p.revision;
     const [head] = await rows("revisions", { revision });
     const issues = await page("issues", { revision }, "issues", 6);
-    const working = view === "current";
+    const working = view === "current" && !p.rebind_required;
     const tabs = actions(
       ...[
         ["root", "R0 · 初始版"],
@@ -357,7 +357,12 @@
               "div",
               "clear",
               UI.icon("check"),
-              h("div", "", h("b", "", "当前版本没有未决项"), note("确认时将再次核验整单。"))
+              h(
+                "div",
+                "",
+                h("b", "", working ? "当前版本没有未决项" : "该版本当时没有未决项"),
+                working && !p.confirmed && head.eligible && note("确认时将再次核验整单。")
+              )
             ),
           ]),
       issues.nav
@@ -368,16 +373,23 @@
       line(h("h2", "", "版本记录"), hash(head.revision)),
       actions(
         pill(head.selected + " 项已选"),
-        pill(head.eligible ? "可确认" : "未通过核验", head.eligible ? "green" : "red")
+        pill(
+          head.eligible ? UI.passedLabel(working, "可确认") : "未通过核验",
+          head.eligible ? "green" : "red"
+        )
       ),
+      UI.ruleButton(revision),
       last ? note(last.actor + " · " + last.change.reason) : note("初次选配结果已冻结。"),
       p.confirmed && revision === p.revision && actions(note("确认回执"), hash(p.confirmed)),
-      !working && note("历史视图只读。切回工作版可继续复核。")
+      p.rebind_required
+        ? h("p", "caution", UI.rebindNotice)
+        : !working && note("历史视图只读。切回工作版可继续复核。")
     );
     return [
       heading(
         "复核确认",
         p.binding.title,
+        p.rebind_required && forward("order", "重新绑定"),
         working &&
           (p.confirmed
             ? forward("delivery", "导出交付")

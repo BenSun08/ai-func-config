@@ -1216,10 +1216,13 @@ class ChangeImpact(VersionedModel):
     approval_eligible: bool
 
 
+CURRENT_SCHEDULE_READING = "scoped-schedules-v2"
+
+
 class ScheduleReading(DomainModel):
     """The four original schedules certify one effective date, not an open-ended interval."""
 
-    version: Literal["scoped-schedules-v1"] = "scoped-schedules-v1"
+    version: Literal["scoped-schedules-v1", "scoped-schedules-v2"] = CURRENT_SCHEDULE_READING
     as_of: date
 
 
@@ -2208,6 +2211,7 @@ class PendingDemandProof(DomainModel):
     issue_id: Identifier
     function_id: FunctionId
     already_required: bool
+    deferred: FunctionId | None = Field(default=None, exclude_if=lambda v: v is None)
     verified: FrozenMap[FunctionId, ConfigRevisionId]
     refuted: tuple[ConfigRevisionId, ...]
 
