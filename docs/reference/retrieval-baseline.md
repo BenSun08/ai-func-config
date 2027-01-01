@@ -9,7 +9,7 @@ synthetic memberships without compiled source materials.
 ## Discovery and order evidence
 
 `discover_candidates(order, knowledge, policy=..., row_limit=20)` supports
-three policies over the same local lexical index.
+the three T07 controls below and the [native catalog scan](#native-catalog-scan).
 
 | Policy | Query behavior |
 | --- | --- |
@@ -160,3 +160,52 @@ frontier. Only an applicable, uniquely matched template receives actual
 allocations. Local traces for the connected Mica request carry the reviewed
 lamp input and latched mode plus native interface references. Preparation
 never promotes a raw row lead or score into a demand or a choice.
+
+## Native catalog scan
+
+Calibrated desktop orders pin `catalog-v1` and `catalog-lexical-v1`.
+The three T07 strategies above remain available on the same linked order
+and release. Use `run_pipeline(order, knowledge, policy=..., row_limit=1)`
+to compare them with identical preparation and search budgets. The service
+and standard desktop inputs still default to `function`.
+
+1. `DiscoveryTrace.families` registers every function, all its revision
+   IDs and the required and varying comparison fields. Two references to
+   the same typed value do not make it a difference. The linked order
+   retains its independent root assessment and original evidence.
+2. Search current scoped rows and effective catalog headings, parent text,
+   descriptions and fields. Reviewed aliases and device links come from
+   the order. The in-memory scan uses case-folded words and identifiers,
+   normalized Chinese text, two- and three-character heading fragments
+   and three-character fragments in longer prose. A quantity alone cannot
+   match a chapter number. Direction, message role, flags and quantities
+   stay with their device. The same words in a request remain searchable.
+   An unassigned clause may match an intact reviewed text value
+   of at least two characters specific to one family. The field name alone
+   does not qualify. A structured setting must match the stated field and
+   value in the same clause. A visible unparsed request or disputed declaration
+   may supply a lead. Its intact clause remains unresolved. Hidden, deleted, historical,
+   planned and formula content cannot supply current matches.
+3. `matched_function_ids` records the owners before applying the display
+   limit. `raw_revision_ids` and `queries` show the ranked shortlist.
+   Each hit gives up to four matching examples of at most 128 characters
+   and flags further or longer matches with `matches_truncated`. Inspect
+   the original referenced clauses for scope, numbers and negation.
+   Shortlist incompleteness remains visible in the search passes.
+4. `reach` distinguishes demand, observation, potential rule demand,
+   active hint, lexical lead, dependency, exclusion and silence. A rule or
+   dependency can still reach an excluded group to check a conflict.
+   Every reached family expands in full. A tentative lead supplies no
+   demand, even for a singleton. Check `preparation.packets` for actual
+   comparisons. The function budget can leave whole groups pending.
+   A pending group prevents complete selection and approval.
+5. `unmatched` preserves each residual demand with its source span,
+   original code and the function leads of that clause alone. An open
+   mapping has `UNRESOLVED_MAPPING`. A searched clause with no lead has
+   `NO_MATCH_FOUND`. A clause without searchable current evidence has
+   `UNVERIFIED_SOURCE`. None establishes a confirmed library gap.
+
+Run `uv run --frozen pytest -q tests/unit/test_catalog_retrieval.py tests/desktop/test_native_orders.py`.
+The controls include a last-ranked winner, a silent singleton, a signed
+exclusion, a lead below the first 100 hits and a negated Word heading
+match beside hidden, historical and unresolved content.

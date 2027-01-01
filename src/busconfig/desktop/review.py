@@ -79,8 +79,7 @@ def propose(context, before, actor, change):
     draft = run_pipeline(
         order,
         context.knowledge,
-        budget=context.budget,
-        input_generation=context.generation,
+        **context.settings,
         parent_revision_id=parent,
         decision_revision_id="rn_" + key[7:],
         authorized_review_hash=canonical_hash(order.context.review),

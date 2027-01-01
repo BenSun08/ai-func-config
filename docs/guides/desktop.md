@@ -892,6 +892,19 @@ run even for identical content. The service's file-based draft ID is unchanged.
   `dependencies`, `rejected`, `claims`, `alternatives` or `search`. Manifest pins include
   native input and mapping hashes, release IDs, link and discovery policies,
   reader and validator versions, budgets and connection mode.
+- On calibrated inputs the [catalog scan](../reference/retrieval-baseline.md#native-catalog-scan)
+  gives each coverage row a `registered_count`, primary `reach` and
+  `comparison`. Compare the registered versions with `candidate_count`,
+  which counts versions actually checked. `PENDING` indicates unfinished
+  preparation. `NO_CLUE` means no order lead. `EXCLUDED` requires evidence.
+  Inspect the `families` and `unmatched` sections of the discovery trace
+  for field differences and unassigned demands. A lexical hit, including
+  a negated mention, supplies no proof of applicability.
+- Resuming an interrupted attempt checks the original `run.start` receipt.
+  Completed projects keep their original policy on reopen, review and
+  export. A fresh run on the current calibrated inputs uses `catalog-v1`.
+  Standard projects keep `function`. Both policies retain the existing
+  checks on reader compatibility and publication evidence.
 - Discovery and search traces page each `section` by `offset` (up to 32
   items per block). Concatenate array `values` in order and combine map
   entries by key. Scalars have one block. For an oversized block, join

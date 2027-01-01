@@ -2,7 +2,7 @@
 
 import re
 from collections import defaultdict, deque
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import Field, model_validator
 
@@ -12,6 +12,7 @@ from busconfig.domain.contracts import (
     ConfigRevisionId,
     Dependency,
     Digest,
+    DiscoveryPolicy,
     DomainModel,
     Function,
     FunctionId,
@@ -40,6 +41,7 @@ from busconfig.knowledge.rule_contracts import effect_functions
 from busconfig.knowledge.snapshots import CompiledKnowledgeSnapshot
 from busconfig.knowledge.tabular import snapshot_rules
 from busconfig.orders.replay import NativeEvidence
+from busconfig.retrieval import inventory
 from busconfig.retrieval.evidence import (
     OrderIndex,
     _build_order_evidence,
@@ -48,10 +50,10 @@ from busconfig.retrieval.evidence import (
 )
 from busconfig.retrieval.material import LibrarySources
 
-Policy = Literal["function", "row", "hybrid"]
 ROW_LIMIT = 20
 BROAD_LIMIT = 100
 COMPARATOR = "typed-exact-v1"
+MATCH_EXAMPLES = 4
 _STOP_WORDS = {"function", "required", "set", "when", "then", "false", "true", "and", "the", "for"}
 _WORD = re.compile(r"[^\W_]+(?:[-_.][^\W_]+)*")
 _WORD_PARTS = re.compile(r"[-_.]")
@@ -78,6 +80,7 @@ class RowHit(DomainModel):
     rank: Annotated[int, Field(ge=1)]
     matches: tuple[RowMatch, ...]
     contributions: tuple[ScoreContribution, ...]
+    matches_truncated: bool = Field(default=False, exclude_if=lambda v: not v)
 
 
 class RowQuery(DomainModel):
@@ -94,14 +97,15 @@ class RowQuery(DomainModel):
     search: SearchMetadata
     resolved_owner: FunctionId | None = Field(default=None, exclude_if=lambda v: v is None)
     identity_sources: tuple[Identifier, ...] = Field(default=(), exclude_if=lambda v: not v)
+    matched_function_ids: tuple[FunctionId, ...] = Field(default=(), exclude_if=lambda v: not v)
 
 
 class DiscoveryTrace(VersionedModel):
     order_snapshot_id: OrderSnapshotId
     order_content_hash: Digest
     knowledge_snapshot_id: KnowledgeSnapshotId
-    policy: Policy
-    index_version: Literal["local-lexical-v1"] = "local-lexical-v1"
+    policy: DiscoveryPolicy
+    index_version: Literal["local-lexical-v1", "catalog-lexical-v1"] = "local-lexical-v1"
     scoring_version: Literal["typed-exact-v1", "typed-exact-v2"] = "typed-exact-v2"
     row_limit: Annotated[int, Field(ge=1)]
     queries: tuple[RowQuery, ...]
@@ -115,6 +119,10 @@ class DiscoveryTrace(VersionedModel):
     explorations: FrozenMap[FunctionId, SearchMetadata] = Field(
         default_factory=lambda: FrozenMap({}), exclude_if=lambda v: not v
     )
+    families: FrozenMap[FunctionId, inventory.Family] = Field(
+        default_factory=lambda: FrozenMap({}), exclude_if=lambda v: not v
+    )
+    unmatched: tuple[inventory.UnmatchedDemand, ...] = Field(default=(), exclude_if=lambda v: not v)
 
     @property
     def complete(self) -> bool:
@@ -170,8 +178,9 @@ def _tokens(text: str, *, broad: bool = False) -> set[str]:
 class CatalogIndex:
     """One field-aware lexical index shared by row and exploratory policies."""
 
-    def __init__(self, knowledge: KnowledgeSnapshot):
+    def __init__(self, knowledge: KnowledgeSnapshot, *, policy="function"):
         knowledge = _released_knowledge(knowledge)
+        self.catalog_scan = policy == inventory.CATALOG
         self.knowledge = knowledge
         self.revisions = {c.config_revision_id: c for c in knowledge.config_revisions}
         self.families = defaultdict(list)
@@ -200,6 +209,7 @@ class CatalogIndex:
                 )
 
         labels = defaultdict(list)
+        values = defaultdict(set)
         if contents and contents.profile:
             for label, function in contents.profile.functions.items():
                 labels[function.function_id].append(label)
@@ -221,7 +231,17 @@ class CatalogIndex:
                 fields["function_preamble"] = " ".join(
                     b.raw_text for b in self.sources.preambles[unit.function_heading_id]
                 )
+            if self.catalog_scan and (source := self.sources.source(config)):
+                fields["function_heading"] = source.function_heading.raw_text
+                fields["configuration_heading"] = source.configuration_heading.raw_text
+                fields["function_preamble"] = " ".join(
+                    b.raw_text
+                    for b in source.function_preamble
+                    if not re.fullmatch(r"版本数 [0-9]+", b.raw_text)
+                )
             for key, value in config.attributes.items():
+                if self.catalog_scan and (token := inventory.literal(value)):
+                    values[token].add((config.config_revision_id, key))
                 code = key.rsplit("/", 1)[-1]
                 definition = self.definitions.get(code)
                 fields[key] = " ".join(
@@ -232,17 +252,50 @@ class CatalogIndex:
                     )
                 )
             for field, raw in fields.items():
-                for token in _tokens(raw):
+                prose = field in {"behavior", "function_preamble", "applicability"}
+                for token in self.tokens(raw, prose=prose):
+                    # A naked count cannot link a device to an unrelated
+                    # chapter number. Keep units, identifiers and typed checks.
+                    if self.catalog_scan and token.isdecimal() and field != "identity":
+                        continue
                     self.postings[token].add((config.config_revision_id, field))
-                for token in _tokens(raw, broad=True):
-                    self.broad_postings[token].add((config.config_revision_id, field))
+                if not self.catalog_scan:
+                    for token in _tokens(raw, broad=True):
+                        self.broad_postings[token].add((config.config_revision_id, field))
+        self.distinctive = {
+            token: entries
+            for token, entries in values.items()
+            if len({self.revisions[ref].function_id for ref, _ in entries}) == 1
+        }
 
-    def rank(self, text: str, exact_functions, *, broad: bool = False):
+    def tokens(self, text, *, broad=False, prose=False):
+        if self.catalog_scan:
+            return inventory.terms(text, _STOP_WORDS, prose=prose)
+        return _tokens(text, broad=broad)
+
+    def rank(self, text: str, exact_functions, *, broad: bool = False, cross_terms=None):
         by_revision = defaultdict(set)
-        tokens = _tokens(text, broad=broad)
+        tokens = self.tokens(text, broad=broad)
         postings = self.broad_postings if broad else self.postings
         for token in tokens:
             for revision_id, field in postings.get(token, ()):
+                if (
+                    cross_terms is not None
+                    and token not in cross_terms
+                    and (token, field) not in cross_terms
+                ):
+                    continue
+                # A shared field name or value on an assigned device is not a
+                # cross-function lead. Preserve other identifiers and text hits.
+                if (
+                    self.catalog_scan
+                    and self.revisions[revision_id].function_id not in exact_functions
+                ):
+                    if field.startswith("configuration/") and (
+                        exact_functions
+                        or (revision_id, field) not in self.distinctive.get(token, ())
+                    ):
+                        continue
                 by_revision[revision_id].add((token, field))
         # Exact owner hints lead within the row shortlist. They never resolve an
         # uncertain row, and a known family is enumerated outside this ranking.
@@ -260,8 +313,8 @@ class CatalogIndex:
             ),
         )
 
-    def search(self, text, exact_functions, limit, *, broaden):
-        narrow = self.rank(text, exact_functions)
+    def search(self, text, exact_functions, limit, *, broaden, cross_terms=None):
+        narrow = self.rank(text, exact_functions, cross_terms=cross_terms)
         first = tuple(ref for ref, _ in narrow)
         passes = [
             SearchPass(
@@ -294,7 +347,12 @@ class CatalogIndex:
             nodes_visited=len(final.revision_ids),
             passes=tuple(passes),
         )
-        return ranked[:limit], len(ranked), search
+        owners = (
+            tuple(sorted({self.revisions[ref].function_id for ref, _ in ranked}))
+            if self.catalog_scan
+            else ()
+        )
+        return ranked[:limit], len(ranked), search, owners
 
     def related_rules(self, function_ids, active_hints=()) -> tuple[RuleRevision, ...]:
         rule_set = self.rule_set
@@ -530,7 +588,7 @@ def _retrieve_candidates(context: OrderEvidenceContext, index: CatalogIndex) -> 
                 ),
             )
         )
-        ranked, _, search = index.search(text, (), ROW_LIMIT, broaden=True)
+        ranked, _, search, _ = index.search(text, (), ROW_LIMIT, broaden=True)
         search = search.model_copy(update={"unresolved_function_ids": (function_id,)})
         retained = [index.revisions[ref] for ref, _ in ranked]
         accounted = retained
@@ -617,6 +675,47 @@ def _row_contributions(order, catalog, clauses, revision):
     return tuple(contributions)
 
 
+def _match_examples(order, fields, current, terms, lineages, native):
+    """Limit repeated display evidence only. The order already holds the intact clauses."""
+    if native:
+        fields = sorted(
+            fields,
+            key=lambda pair: (
+                pair[1] != "exact_owner",
+                pair[1] != "identity",
+                -len(pair[0]),
+                pair,
+            ),
+        )
+    else:
+        fields = sorted(fields)
+    examples = []
+    truncated = False
+    for c in current:
+        owner = c.function_id or order.functions.get(order.subject(order.row_ids[c.clause_id]))
+        for token, field in fields:
+            if (
+                token.casefold() not in terms[c.clause_id]
+                and (token, field) not in terms[c.clause_id]
+                and not (field == "exact_owner" and owner == token)
+            ):
+                continue
+            if native and len(examples) == MATCH_EXAMPLES:
+                return tuple(examples), True
+            if native and len(token) > 128:
+                truncated = True
+                continue
+            examples.append(
+                RowMatch(
+                    clause_id=c.clause_id,
+                    lineage_id=lineages[c.clause_id],
+                    candidate_field=field,
+                    token=token,
+                )
+            )
+    return tuple(examples), truncated
+
+
 def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
     residuals = {d.clause_id for d in order.order.residual_demands}
     competing = defaultdict(list)
@@ -631,6 +730,7 @@ def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
             if c.statement_scope == "CURRENT_ORDER"
             and c.disposition != "IRRELEVANT"
             and c.raw_text.strip()
+            and (not catalog.catalog_scan or inventory.current(order, c))
         ]
         unresolved = [c for c in row if c.clause_id in residuals and c.statement_scope is None]
         if not (current or unresolved):
@@ -648,6 +748,8 @@ def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
             trigger = "COMPETING_LINK"
         elif not owners or row_id in order.disputed_rows:
             trigger = "UNRESOLVED_MAPPING"
+        elif catalog.catalog_scan:
+            trigger = "CURRENT_ROW"
         else:
             continue
         clauses = tuple(
@@ -663,49 +765,47 @@ def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
                 and row_id not in order.unassigned_rows
                 and len(owners) == 1
                 and order.subject(row_id) not in order.uncertain
+                and not (
+                    catalog.catalog_scan
+                    and any(
+                        order.blocks[c.source_span.block_id].effective_status != "CURRENT"
+                        for c in current
+                    )
+                )
             )
             else set()
         )
         broaden = policy == "hybrid" and not exact_owners
-        ranked, matched_count, search = catalog.search(
+        terms = {c.clause_id: catalog.tokens(c.raw_text, broad=broaden) for c in current}
+        # Use the same scoped terms for ranking and for each displayed match.
+        cross_terms = None
+        if catalog.catalog_scan:
+            terms = {c.clause_id: inventory.leads(order, c, terms[c.clause_id]) for c in current}
+            cross_terms = set().union(*terms.values())
+        ranked, matched_count, search, matched_owners = catalog.search(
             " ".join(c.raw_text for c in current),
             exact_owners,
             limit,
             broaden=broaden,
+            cross_terms=cross_terms,
         )
-        terms = {c.clause_id: _tokens(c.raw_text, broad=broaden) for c in current}
-        hits = tuple(
-            RowHit(
-                config_revision_id=revision_id,
-                function_id=catalog.revisions[revision_id].function_id,
-                rank=rank,
-                matches=tuple(
-                    RowMatch(
-                        clause_id=c.clause_id,
-                        lineage_id=order.lineage(c),
-                        candidate_field=field,
-                        token=token,
-                    )
-                    for c in current
-                    for token, field in sorted(fields)
-                    if token.casefold() in terms[c.clause_id]
-                    or (
-                        field == "exact_owner"
-                        and (
-                            c.function_id == token
-                            or (
-                                not c.function_id
-                                and order.functions.get(order.subject(row_id)) == token
-                            )
-                        )
-                    )
-                ),
-                contributions=_row_contributions(
-                    order, catalog, clauses, catalog.revisions[revision_id]
-                ),
+        lineages = {c.clause_id: order.lineage(c) for c in current}
+        hits = []
+        for rank, (revision_id, fields) in enumerate(ranked, 1):
+            revision = catalog.revisions[revision_id]
+            matches, truncated = _match_examples(
+                order, fields, current, terms, lineages, catalog.catalog_scan
             )
-            for rank, (revision_id, fields) in enumerate(ranked, 1)
-        )
+            hits.append(
+                RowHit(
+                    config_revision_id=revision_id,
+                    function_id=revision.function_id,
+                    rank=rank,
+                    matches=matches,
+                    matches_truncated=truncated,
+                    contributions=_row_contributions(order, catalog, clauses, revision),
+                )
+            )
         yield RowQuery(
             row_id=row_id,
             trigger=trigger,
@@ -719,8 +819,9 @@ def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
             clauses=clauses,
             blocks=blocks,
             disposition="HITS" if hits else "ZERO_HITS",
-            hits=hits,
+            hits=tuple(hits),
             matched_revision_count=matched_count,
+            matched_function_ids=matched_owners,
             search=search,
         )
 
@@ -729,12 +830,12 @@ def discover_candidates(
     order: LinkedOrder,
     knowledge: KnowledgeSnapshot,
     *,
-    policy: Policy = "function",
+    policy: DiscoveryPolicy = "function",
     row_limit: int = ROW_LIMIT,
 ) -> DiscoveryTrace:
     """Return raw row leads and expanded families while preserving unresolved mappings."""
     if (
-        policy not in {"function", "row", "hybrid"}
+        policy not in get_args(DiscoveryPolicy)
         or type(row_limit) is not int
         or row_limit < 1
         or policy == "hybrid"
@@ -742,7 +843,7 @@ def discover_candidates(
     ):
         raise ValueError("Invalid discovery policy or row limit")
     index = OrderIndex(order)
-    catalog = CatalogIndex(knowledge)
+    catalog = CatalogIndex(knowledge, policy=policy)
     return _discover(index, catalog, policy, row_limit)
 
 
@@ -765,6 +866,7 @@ def score_row_hits(queries: tuple[RowQuery, ...]) -> dict[ConfigRevisionId, int]
 def _discover(index, catalog, policy, row_limit):
     order, knowledge = index.order, catalog.knowledge
     index.require_catalog(knowledge)
+    families = inventory.register(catalog) if catalog.catalog_scan else {}
     excluded = {a.function_id for a in order.root_demands if a.demand_state == "NOT_REQUIRED"}
     required = {a.function_id for a in order.root_demands if a.demand_state == "REQUIRED"}
     observed = {owner for owners in index.owners.values() for owner in owners if len(owners) == 1}
@@ -809,16 +911,34 @@ def _discover(index, catalog, policy, row_limit):
         for hit in query.hits:
             if hit.function_id not in confirmed:
                 tentative.add(hit.function_id)
-    expanded = (
-        raw_ids
-        | exploratory_ids
-        | {c.config_revision_id for owner in confirmed for c in catalog.families[owner]}
-    )
+        tentative.update(set(query.matched_function_ids) - confirmed)
+    unmatched = ()
+    if catalog.catalog_scan:
+        unmatched = tuple(inventory.unmatched(index, catalog))
+        for gap in unmatched:
+            tentative.update(set(gap.function_ids) - confirmed)
+        tentative.difference_update(excluded)
+        inventory.reach(families, catalog, index, confirmed, tentative, _outgoing_edges)
+        expanded = {
+            ref
+            for family in families.values()
+            if family.reach not in {"NO_CLUE", "EXCLUDED"}
+            for ref in family.revision_ids
+        }
+    else:
+        expanded = (
+            raw_ids
+            | exploratory_ids
+            | {c.config_revision_id for owner in confirmed for c in catalog.families[owner]}
+        )
     return DiscoveryTrace(
         order_snapshot_id=order.order_snapshot_id,
         order_content_hash=index.order_hash,
         knowledge_snapshot_id=knowledge.snapshot_id,
         policy=policy,
+        index_version=inventory.INDEX if catalog.catalog_scan else "local-lexical-v1",
+        families=families,
+        unmatched=unmatched,
         row_limit=row_limit,
         queries=queries,
         inventory_function_ids=knowledge.function_ids,
@@ -872,7 +992,7 @@ def expand_frontier(
         knowledge.snapshot_id,
     ):
         raise ValueError("Discovery trace belongs to a different order or knowledge snapshot")
-    catalog = CatalogIndex(knowledge)
+    catalog = CatalogIndex(knowledge, policy=discovery.policy)
     expected = _discover(index, catalog, discovery.policy, discovery.row_limit)
     if canonical_hash(discovery) != canonical_hash(expected):
         raise ValueError("Discovery trace does not replay against pinned inputs")
@@ -880,10 +1000,11 @@ def expand_frontier(
     if not set(additional_roots) <= set(knowledge.function_ids):
         raise ValueError("Unknown potential function")
     confirmed = set(discovery.confirmed_function_ids) | set(additional_roots)
+    tentative_owners = set(discovery.tentative_function_ids) - confirmed
     tentative = defaultdict(list)
     for ref in discovery.expanded_revision_ids:
         revision = catalog.revisions[ref]
-        if revision.function_id not in confirmed:
+        if revision.function_id in tentative_owners:
             tentative[revision.function_id].append(revision)
     # A tentative lead can expose a potential dependency, while still having
     # no allocated order requirement or confirmed function mapping itself.
@@ -893,6 +1014,13 @@ def expand_frontier(
         for edge in _outgoing_edges(catalog, owner, revisions)
     ]
     reachable = {edge.required_function_id for edge in edges} - confirmed
+    if catalog.catalog_scan:
+        # Compare the whole touched family, without converting a hint into demand.
+        reachable.update(
+            key
+            for key, group in discovery.families.items()
+            if group.reach not in {"NO_CLUE", "EXCLUDED"} and key not in confirmed
+        )
     pending = deque((*sorted(confirmed), *sorted(reachable)))
     seen = set(pending)
     while pending and len(result) < limit:
@@ -912,9 +1040,11 @@ def expand_frontier(
         - {t.template_revision_id for t in catalog.compositions}
     )
     missing_functions = {ref for ref, candidates in result.items() if not candidates.candidates}
-    unresolved_limit = any(
-        not q.search.complete and q.resolved_owner not in confirmed for q in discovery.queries
-    ) or any(not search.complete for search in discovery.explorations.values())
+    # The catalog scan keeps every matched owner before limiting display hits.
+    unresolved_limit = not catalog.catalog_scan and (
+        any(not q.search.complete and q.resolved_owner not in confirmed for q in discovery.queries)
+        or any(not search.complete for search in discovery.explorations.values())
+    )
     return RetrievalFrontier(
         order_snapshot_id=order.order_snapshot_id,
         knowledge_snapshot_id=knowledge.snapshot_id,

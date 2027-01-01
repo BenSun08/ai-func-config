@@ -451,6 +451,73 @@ def use_first_schedule_reading(monkeypatch):
     monkeypatch.setattr(runs.Inputs, "require_current_reading", lambda self: None)
 
 
+def test_original_strategy_replays_after_the_native_catalog_scan(author, quartz, monkeypatch):
+    c = author
+    files = grants(c, quartz)
+    accept(c, files, preview(c, files))
+    inputs = runs.inputs
+    with monkeypatch.context() as old:
+        old.setattr(runs, "inputs", lambda *a, **kw: inputs(*a, **(kw | {"policy": "function"})))
+        previous = c.run()
+    c.reopen()
+    assert c.confirm(previous)["revision"] == previous["revision"]
+    head = c.run()
+    [manifest] = c.rows("trace", target="manifest")
+    assert manifest["policy"] == "catalog-v1"
+    assert manifest["index_version"] == "catalog-lexical-v1"
+    assert head["eligible"] and c.selections() == expected("111111111")
+    assert c.selections(previous["revision"]) == c.selections()
+    before = records.load_draft(c.app.store, previous["revision"])
+    current = records.load_draft(c.app.store, head["revision"])
+    assert (
+        before.order == current.order and before.plan.knowledge_hash == current.plan.knowledge_hash
+    )
+    assert before.discovery.policy == "function" and not before.discovery.families
+    assert before.preparation.discovery_hash != current.preparation.discovery_hash
+    assert before.preparation.assessments == current.preparation.assessments
+    assert [r["candidate_count"] for r in c.rows("coverage")] == [2] * 9
+    assert all(
+        r["comparison"] == "COMPARED" and r["registered_count"] == 2 for r in c.rows("coverage")
+    )
+    assert not any("comparison" in r for r in c.rows("coverage", revision=previous["revision"]))
+    assert any(r["section"] == "families" for r in c.rows("trace", target="discovery"))
+    c.edit({"action": "clear", "target": "F-Q-S9-08_2", "reason": "复核标牌底纹"})
+    c.reopen()
+    child = records.load_draft(c.app.store, c.state["revision"])
+    assert child.discovery.policy == manifest["policy"]
+    assert child.discovery.families == current.discovery.families
+    assert not child.validation.approval_eligible
+    assert records.load_draft(c.app.store, head["revision"]) == current
+
+
+def test_resume_rejects_a_valid_earlier_strategy_without_its_start_receipt(
+    author, quartz, monkeypatch
+):
+    from busconfig.desktop.schema import transaction
+
+    c = author
+    files = grants(c, quartz)
+    accept(c, files, preview(c, files))
+
+    def unavailable(**kwargs):
+        raise RuntimeError("thread unavailable")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(runs, "Thread", unavailable)
+        start = c.mutate("run.start")
+    run = start["run"]
+    store = c.app.store
+    other = runs.inputs(store, run, 10000, policy="function")
+    assert canonical_hash(other.manifest) != start["manifest"]
+    with transaction(store.db):
+        store.db.execute("UPDATE runs SET manifest=? WHERE id=?", (store.save(other.manifest), run))
+    c.reopen()
+    with pytest.raises(Fault, match="RUN_INPUTS_CHANGED"):
+        c.mutate("run.resume", run=run)
+    assert not c.rows("revisions")
+    assert c.send("run.status", run=run)["status"] == "interrupted"
+
+
 @pytest.mark.parametrize("historical", [True, False], ids=["v1", "current"])
 def test_uncertain_action_withholds_group_and_measures_unaffected_groups(
     author, quartz, tmp_path, monkeypatch, historical

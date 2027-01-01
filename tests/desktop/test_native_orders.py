@@ -38,6 +38,89 @@ def native(tmp_path):
     return schedules(tmp_path / "原件")
 
 
+def test_visible_unparsed_request_finds_a_whole_chapter_without_activating_it(native, tmp_path):
+    from busconfig.desktop import library
+    from busconfig.retrieval.candidates import discover_candidates
+    from busconfig.retrieval.evidence import prepare_assessments
+    from synthetic.renderers.quartz_word import chapters
+
+    book = chapters()
+    for number, name, count in (("3", "舱外引导灯", 2), ("4", "备用功能说明及反馈输出", 1)):
+        book.add_heading(f"08.{number} {name}", 2)
+        book.add_paragraph(f"版本数 {count}")
+        for i in range(1, count + 1):
+            book.add_heading(f"08.{number}.0{i} 灯饰甲{i}", 3)
+            book.add_paragraph("琥珀常亮")
+            book.add_paragraph("适用条件")
+            book.add_paragraph(f"设置 strobe = B{i}")
+    path = tmp_path / "extra.docx"
+    book.save(path)
+    details = library.read_library(path, key=digest(path.read_bytes()))
+    knowledge = library.catalog(canonical_hash(details), details)
+    target, quiet = "F-Q-S9-08_3", "F-Q-S9-08_4"
+    vehicle = schedule("vehicle")
+    sheet = vehicle.active
+    for n, text in enumerate(
+        (
+            "禁止点亮舱外引导灯",
+            "功能 F-Q-S9-08_3 必需",
+            '="舱外引导灯"',
+            "舱外引导灯",
+            "舱外引导灯",
+            "功能 F-UNKNOWN 必需",
+            "功能 F-OUT-15 必需\n设置 strobe = B7\n未知备注",
+        ),
+        9,
+    ):
+        sheet.append((f"F-OUT-{n}", f"AUX-{n}", True, 1, "下", None, text, "备用功能说明"))
+    sheet["G12"].font = Font(strike=True)
+    sheet.row_dimensions[13].hidden = True
+    sheet["H2"] = sheet["H2"].value + 7
+    vehicle.save(native / "vehicle.xlsx")
+    meta, ledger, _ = intake.extract_native(paths(native))
+    order = intake.link(ledger, meta, details)
+    trace = discover_candidates(order, knowledge, policy="catalog-v1", row_limit=1)
+    assert trace.families[quiet].reach == "NO_CLUE"
+    assert trace.families[target].reach == "LEXICAL"
+    assert target not in trace.confirmed_function_ids
+    gaps = {item.source_span.block_id: item for item in trace.unmatched}
+    for address in ("G9", "G10"):
+        item = gaps[block(ledger, "vehicle", address).block_id]
+        assert item.function_ids == (target,) and item.outcome == "UNRESOLVED_MAPPING"
+        assert not item.requirement_id
+    for address in ("G11", "G12", "G13"):
+        item = gaps[block(ledger, "vehicle", address).block_id]
+        assert not item.function_ids and item.outcome == "UNVERIFIED_SOURCE"
+    assert gaps[block(ledger, "vehicle", "G14").block_id].outcome == "NO_MATCH_FOUND"
+    assert gaps[block(ledger, "vehicle", "G15").block_id].outcome == "NO_MATCH_FOUND"
+    prep = prepare_assessments(order, knowledge, discovery=trace)
+    assert len(prep.packets[target].assessments) == 2 and quiet not in prep.packets
+    assert not prep.packets[target].context.requirements
+    assert (
+        next(a for a in order.root_demands if a.function_id == target).demand_state
+        == "UNDETERMINED"
+    )
+    # “输出” and “反馈” are generic direction and role values in other devices.
+    # Keep the same words searchable in a current free-text request.
+    sheet["G9"] = "请核实反馈输出"
+    vehicle.save(native / "vehicle.xlsx")
+    vehicle.close()
+    meta, ledger, _ = intake.extract_native(paths(native))
+    order = intake.link(ledger, meta, details)
+    trace = discover_candidates(order, knowledge, policy="catalog-v1")
+    assert trace.families[quiet].reach == "LEXICAL"
+    assert quiet not in trace.confirmed_function_ids
+    assert {
+        c.raw_text
+        for query in trace.queries
+        for hit in query.hits
+        if hit.function_id == quiet
+        for match in hit.matches
+        for c in query.clauses
+        if c.clause_id == match.clause_id
+    } == {"请核实反馈输出"}
+
+
 def block(ledger, role, cell):
     doc = next(d for d in ledger.source_documents if d.role == role)
     return next(
