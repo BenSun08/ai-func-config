@@ -181,10 +181,17 @@ and standard desktop inputs still default to `function`.
    match a chapter number. Direction, message role, flags and quantities
    stay with their device. The same words in a request remain searchable.
    An unassigned clause may match an intact reviewed text value
-   of at least two characters specific to one family. The field name alone
-   does not qualify. A structured setting must match the stated field and
-   value in the same clause. A visible unparsed request or disputed declaration
-   may supply a lead. Its intact clause remains unresolved. Hidden, deleted, historical,
+   of at least two characters specific to one family. For a compound
+   value such as `double flash`, both words must appear together in one
+   clause. An isolated word, a partial identifier or the field name
+   alone does not qualify. A setting must match the stated field and
+   value in the same clause. Check each statement separately, even
+   when a cell also contains a request for a different feature. A separator
+   inside a reviewed value, quoted string or multiline array belongs
+   to that setting. A shared value preserves this boundary without
+   identifying a family. An unread setting stays unresolved.
+   A visible unparsed request or disputed declaration may supply a
+   lead. Its intact clause remains unresolved. Hidden, deleted, historical,
    planned and formula content cannot supply current matches.
 3. `matched_function_ids` records the owners before applying the display
    limit. `raw_revision_ids` and `queries` show the ranked shortlist.

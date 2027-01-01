@@ -232,6 +232,43 @@ def test_distinctive_unassigned_value_recovers_its_family_without_sharing_device
     )
 
 
+def test_distinctive_phrase_must_be_intact_in_one_unassigned_clause(tmp_path):
+    knowledge = catalog(
+        [
+            revision("A", "F-STROBE", "double flash"),
+            revision("B", "F-STROBE", "steady pulse"),
+            revision("C", "F-OTHER", "steady pulse"),
+        ],
+        "F-STROBE",
+        "F-OTHER",
+    )
+    request = "请安装 ＤＯＵＢＬＥ　ＦＬＡＳＨ。"
+    other = [
+        "请安装 double",
+        "flash",
+        "请安装 double blue flash",
+        "请安装 double flash-X",
+        "请安装 adouble flash",
+        "请安装 steady pulse",
+    ]
+    order = linked(
+        tmp_path, knowledge, {"Item": "Panel", "Control description": "\n".join([request, *other])}
+    )
+    draft = run_pipeline(order, knowledge, policy="catalog-v1", row_limit=1)
+    trace = draft.discovery
+    assert trace.raw_revision_ids == ("A",)
+    assert trace.tentative_function_ids == ("F-STROBE",)
+    assert trace.families["F-OTHER"].reach == "NO_CLUE"
+    assert draft.plan.search.searched_revision_ids == ("A", "B")
+    assert not draft.plan.selections and not draft.validation.approval_eligible
+    [match] = trace.queries[0].hits[0].matches
+    assert (match.token, match.candidate_field) == ("double flash", "configuration/pattern")
+    clauses = {c.clause_id: c.raw_text for c in order.clauses}
+    assert clauses[match.clause_id] == request
+    assert {clauses[g.clause_id] for g in trace.unmatched if g.function_ids} == {request}
+    assert all(g.outcome == "NO_MATCH_FOUND" for g in trace.unmatched if not g.function_ids)
+
+
 def test_distinctive_values_keep_leading_and_repeated_identifier_separators():
     names = ("B997", "_B997", "B997__TAIL", "B997--TAIL", "B997_")
     families = tuple(f"F-N{i}" for i in range(len(names)))
@@ -241,6 +278,129 @@ def test_distinctive_values_keep_leading_and_repeated_identifier_separators():
     index = CatalogIndex(knowledge, policy="catalog-v1")
     for i, name in enumerate(names):
         assert [r for r, _ in index.rank(f"请安装 {name}", ())] == [f"R{i}"]
+
+
+def test_compound_values_keep_boundaries_and_field_scope(tmp_path):
+    knowledge = catalog(
+        [revision("A", "F-STROBE", "double flash"), revision("B", "F-LAMP", "DX/R 12.5")],
+        "F-STROBE",
+        "F-LAMP",
+    )
+    index = CatalogIndex(knowledge, policy="catalog-v1")
+    for text, hits in (
+        ("请安装double flash模式", ["A"]),
+        ("请安装 double  flash", ["A"]),
+        ("请安装 DX/R 12.5。", ["B"]),
+        ("请安装 DX/R 12.50", []),
+        ("请安装 DX R 12.5", []),
+        ("请安装 double flash.2", []),
+        ("请安装 _double flash", []),
+    ):
+        assert [ref for ref, _ in index.rank(text, ())] == hits
+    for phrase, hits in (
+        ("SET pattern = double flash", ("A",)),
+        ("设置pattern＝double flash", ("A",)),
+        ("SET color = double flash", ()),
+        ("SET color  = double flash", ()),
+        ("SET color=double flash", ()),
+        ("设置 color ＝ double flash", ()),
+        ('SET color=JSON ["double flash"]', ()),
+        ('SET pattern = JSON ["double flash"]', ()),
+        ('SET color = JSON "double flash"', ()),
+        ("double\nflash", ()),
+    ):
+        row = {"Item": "Panel", "Control description": phrase}
+        order = linked(tmp_path, knowledge, row)
+        trace = discover_candidates(order, knowledge, policy="catalog-v1")
+        assert trace.raw_revision_ids == hits
+        assert not trace.confirmed_function_ids
+        if hits:
+            assert trace.unmatched[0].outcome == "UNRESOLVED_MAPPING"
+
+
+def test_intact_chinese_and_mixed_values_inside_prose():
+    options = [revision("X", "F-STROBE", "双闪警示灯"), revision("Y", "F-DOOR", "车门ABC")]
+    index = CatalogIndex(catalog(options, "F-STROBE", "F-DOOR"), policy="catalog-v1")
+    for text, hits in (
+        ("请安装双闪警示灯", ["X"]),
+        ("请安装双闪灯", []),
+        ("请安装车门ＡＢＣ模式", ["Y"]),
+        ("请安装车门ABC2模式", []),
+    ):
+        assert [ref for ref, _ in index.rank(text, ())] == hits
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("安装 pulse, pause", ("F-LAMP",)),
+        ("设置 pattern＝pulse, pause", ("F-LAMP",)),
+        ("设置 pattern = pulse, pause ，待查", ("F-LAMP",)),
+        ("SET color = pulse, pause", ()),
+        ("安装 pulse, pause, SET color = blue", ("F-LAMP",)),
+        ("SET color = blue, 安装 pulse, pause", ("F-LAMP",)),
+        ('SET color=JSON ["blue","double flash"]', ()),
+        ('SET color = JSON "blue, double flash"', ()),
+        (r'SET color=JSON ["blue\", double flash"]', ()),
+        ("SET color=JSON [1, double flash]", ()),
+        ('SET color=JSON ["red", "double flash', ()),
+        ('SET color=JSON {"other":["blue","double flash"]}。另需 pulse, pause', ("F-LAMP",)),
+        ('SET color=JSON ["blue", "pulse, pause"], 另需 double flash', ("F-STROBE",)),
+        ("设置 pattern = pulse, pause, 设置 color = double flash", ("F-LAMP",)),
+    ],
+)
+def test_punctuation_in_a_value_does_not_start_a_new_request(tmp_path, text, expected):
+    knowledge = catalog(
+        [revision("A", "F-STROBE", "double flash"), revision("B", "F-LAMP", "pulse, pause")],
+        "F-STROBE",
+        "F-LAMP",
+    )
+    order = linked(tmp_path, knowledge, {"Item": "Shelf", "Control description": text})
+    trace = discover_candidates(order, knowledge, policy="catalog-v1")
+    assert trace.tentative_function_ids == expected
+    assert trace.unmatched[0].function_ids == expected
+    assert not trace.confirmed_function_ids
+
+
+@pytest.mark.parametrize("quotes", ['""', "''", "“”", "‘’", "「」"])
+def test_quoted_setting_stays_separate_from_the_next_request(tmp_path, quotes):
+    knowledge = catalog(
+        [revision("A", "F-STROBE", "ZAB992"), revision("B", "F-LAMP", "blink")],
+        "F-STROBE",
+        "F-LAMP",
+    )
+    quoted = f"{quotes[0]}blue，ZAB992{quotes[1]}"
+    for value in (quoted, "panel's label"):
+        text = f"设置 color={value}。另需 F-LAMP"
+        order = linked(tmp_path, knowledge, {"Item": "Shelf", "Control description": text})
+        trace = discover_candidates(order, knowledge, policy="catalog-v1")
+        assert trace.tentative_function_ids == ("F-LAMP",)
+        assert trace.unmatched[0].function_ids == ("F-LAMP",)
+
+
+def test_shared_setting_preserves_boundaries_without_supplying_a_lead(tmp_path):
+    knowledge = catalog(
+        [
+            revision("A", "F-LAMP", "red, amber"),
+            revision("B", "F-LIGHT", "red, amber"),
+            revision("C", "F-TINT", "amber"),
+            revision("D", "F-LAMP", "Straße, amber"),
+        ],
+        "F-LAMP",
+        "F-LIGHT",
+        "F-TINT",
+    )
+    for request, hits in (
+        ("SET color = red, amber", ()),
+        ("设置 pattern = red, amber", ()),
+        ("设置 color = red, amber。另需 amber", ("C",)),
+        ("设置 color = Straße, amber。待查", ()),
+        ("设置 pattern = Straße, amber。待查", ("D",)),
+    ):
+        order = linked(tmp_path, knowledge, {"Item": "Shelf", "Control description": request})
+        trace = discover_candidates(order, knowledge, policy="catalog-v1")
+        assert trace.raw_revision_ids == hits
+        assert not trace.confirmed_function_ids
 
 
 @pytest.mark.parametrize(("key", "hits"), [("pattern", ("A",)), ("pigment", ())])

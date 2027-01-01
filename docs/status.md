@@ -21,6 +21,17 @@ checks. A generic direction in a different device's column once retrieved
 a silent heading. The same wording in a current request must still work.
 Run `uv run --frozen pytest -q tests/desktop/test_native_orders.py`.
 
+A reviewed multiword value was lost when the query split into words.
+Run `uv run --frozen pytest -q tests/unit/test_catalog_retrieval.py tests/desktop/test_native_orders.py`.
+Check partial identifiers, shared values and adjacent settings with
+different fields. On 24 exposed synthetic clauses, the scan recovered
+10 of 10 expected clause and group pairs, up from one on `2f670a8`.
+Neither run added a pair on the 15 distractors. A separate test caught
+an array item being treated as a new request. Check multiline arrays
+and neighboring requests. All 26 review cases passed after correcting
+14 matching errors and three extra citations. A lead gives the group
+an assessment without proving demand.
+
 The first Windows package omitted the inventory module. The source
 [allowlist](operations/desktop.md#produce-a-candidate) now includes it.
 Run `uv run --frozen pytest -q desktop/tests/test_installer.py` when

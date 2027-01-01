@@ -185,6 +185,7 @@ class CatalogIndex:
         self.revisions = {c.config_revision_id: c for c in knowledge.config_revisions}
         self.families = defaultdict(list)
         self.postings = defaultdict(set)
+        self.phrases = {}
         self.broad_postings = defaultdict(set)
         contents = knowledge.contents if isinstance(knowledge, CompiledKnowledgeSnapshot) else None
         self.definitions = {
@@ -267,10 +268,11 @@ class CatalogIndex:
             for token, entries in values.items()
             if len({self.revisions[ref].function_id for ref, _ in entries}) == 1
         }
+        self.phrases = inventory.index_phrases(values, self.distinctive, self.postings)
 
     def tokens(self, text, *, broad=False, prose=False):
         if self.catalog_scan:
-            return inventory.terms(text, _STOP_WORDS, prose=prose)
+            return inventory.terms(text, _STOP_WORDS, prose=prose, phrases=self.phrases)
         return _tokens(text, broad=broad)
 
     def rank(self, text: str, exact_functions, *, broad: bool = False, cross_terms=None):
@@ -776,12 +778,13 @@ def _trace_rows(order: OrderIndex, catalog: CatalogIndex, policy, limit):
             else set()
         )
         broaden = policy == "hybrid" and not exact_owners
-        terms = {c.clause_id: catalog.tokens(c.raw_text, broad=broaden) for c in current}
         # Use the same scoped terms for ranking and for each displayed match.
-        cross_terms = None
         if catalog.catalog_scan:
-            terms = {c.clause_id: inventory.leads(order, c, terms[c.clause_id]) for c in current}
+            terms = {c.clause_id: inventory.leads(order, c, catalog) for c in current}
             cross_terms = set().union(*terms.values())
+        else:
+            terms = {c.clause_id: catalog.tokens(c.raw_text, broad=broaden) for c in current}
+            cross_terms = None
         ranked, matched_count, search, matched_owners = catalog.search(
             " ".join(c.raw_text for c in current),
             exact_owners,

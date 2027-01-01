@@ -52,7 +52,7 @@ def test_visible_unparsed_request_finds_a_whole_chapter_without_activating_it(na
             book.add_heading(f"08.{number}.0{i} 灯饰甲{i}", 3)
             book.add_paragraph("琥珀常亮")
             book.add_paragraph("适用条件")
-            book.add_paragraph(f"设置 strobe = B{i}")
+            book.add_paragraph(f"设置 strobe = ZAB99{i}")
     path = tmp_path / "extra.docx"
     book.save(path)
     details = library.read_library(path, key=digest(path.read_bytes()))
@@ -69,13 +69,27 @@ def test_visible_unparsed_request_finds_a_whole_chapter_without_activating_it(na
             "舱外引导灯",
             "功能 F-UNKNOWN 必需",
             "功能 F-OUT-15 必需\n设置 strobe = B7\n未知备注",
+            "设置 color = blue。另需 F-Q-S9-08_3",
+            "设置 color = blue。另需舱外引导灯",
+            "设置 strobe = ZAB992。",
+            "设置 strobe = ZABC\n设置 color = ZAB992\n待查项",
+            "设置 color＝ZAB992。待查项",
+            "设置 strobe = ZAB992\n待查项",
+            "设置 color = blue, 安装 F-Q-S9-08_3",
+            "设置 strobe = ZAB992, 待查项",
+            '设置 color=JSON ["blue","ZAB992"]',
+            '设置 color=JSON ["blue","ZAB992"]。另需舱外引导灯',
+            '设置 color=JSON ["blue",\n"ZAB992"]',
+            '设置 color=JSON ["blue",\n"ZAB992"]\n另需舱外引导灯',
+            '设置 color=JSON {"x":["blue","ZAB992"]}、另需舱外引导灯',
+            "设置 color = blue、设置 strobe = ZAB992",
         ),
         9,
     ):
         sheet.append((f"F-OUT-{n}", f"AUX-{n}", True, 1, "下", None, text, "备用功能说明"))
     sheet["G12"].font = Font(strike=True)
     sheet.row_dimensions[13].hidden = True
-    sheet["H2"] = sheet["H2"].value + 7
+    sheet["H2"] = sheet["H2"].value + 21
     vehicle.save(native / "vehicle.xlsx")
     meta, ledger, _ = intake.extract_native(paths(native))
     order = intake.link(ledger, meta, details)
@@ -84,15 +98,39 @@ def test_visible_unparsed_request_finds_a_whole_chapter_without_activating_it(na
     assert trace.families[target].reach == "LEXICAL"
     assert target not in trace.confirmed_function_ids
     gaps = {item.source_span.block_id: item for item in trace.unmatched}
-    for address in ("G9", "G10"):
+    for address in (
+        "G9",
+        "G10",
+        "G16",
+        "G17",
+        "G18",
+        "G21",
+        "G22",
+        "G23",
+        "G25",
+        "G27",
+        "G28",
+        "G29",
+    ):
         item = gaps[block(ledger, "vehicle", address).block_id]
         assert item.function_ids == (target,) and item.outcome == "UNRESOLVED_MAPPING"
         assert not item.requirement_id
+        if address in {"G25", "G27", "G28"}:
+            fields = {
+                match.candidate_field
+                for query in trace.queries
+                for hit in query.hits
+                for match in hit.matches
+                if match.clause_id == item.clause_id
+            }
+            assert fields and "configuration/strobe" not in fields
     for address in ("G11", "G12", "G13"):
         item = gaps[block(ledger, "vehicle", address).block_id]
         assert not item.function_ids and item.outcome == "UNVERIFIED_SOURCE"
     assert gaps[block(ledger, "vehicle", "G14").block_id].outcome == "NO_MATCH_FOUND"
     assert gaps[block(ledger, "vehicle", "G15").block_id].outcome == "NO_MATCH_FOUND"
+    for address in ("G19", "G20", "G24", "G26"):
+        assert gaps[block(ledger, "vehicle", address).block_id].outcome == "NO_MATCH_FOUND"
     prep = prepare_assessments(order, knowledge, discovery=trace)
     assert len(prep.packets[target].assessments) == 2 and quiet not in prep.packets
     assert not prep.packets[target].context.requirements

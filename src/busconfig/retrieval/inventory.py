@@ -16,12 +16,20 @@ from busconfig.domain.contracts import (
 )
 from busconfig.domain.order_sources import SCHEDULE_PARSER, SCHEDULE_UNITS
 from busconfig.domain.serialization import canonical_json
+from busconfig.orders.templates import TOKEN
 from busconfig.retrieval.evidence import _conditions
 
 CATALOG = "catalog-v1"
 INDEX = "catalog-lexical-v1"
 _HAN = re.compile(r"[\u3400-\u9fff]+")
 _WORD = re.compile(r"\w[\w-]*(?:\.\w[\w-]*)*")
+# Adjacent Chinese prose need not have a space before an identifier.
+_IDENTIFIER = r"[^\W\u3400-\u9fff](?:[^\W\u3400-\u9fff]|-)*"
+_PART = re.compile(rf"{_IDENTIFIER}(?:\.{_IDENTIFIER})*|\S")
+_SPACES = re.compile(r"[^\S\r\n]+")
+_SETTING = re.compile(rf"(?:(?<![A-Za-z0-9_-])(?i:SET) +|设置 *)({TOKEN}) *= *")
+_BREAK = re.compile(r" ?(?:[\r\n。、;!?,]|\.(?=\s|$)|\Z)")
+_QUOTES = {'"': '"', "'": "'", "“": "”", "‘": "’", "「": "」", "『": "』"}
 _DEVICE_VALUES = frozenset(
     {"direction", "message_role", "option_selected", "enabled", *SCHEDULE_UNITS}
 )
@@ -42,11 +50,34 @@ class UnmatchedDemand(ResidualDemand):
     outcome: Literal["UNRESOLVED_MAPPING", "NO_MATCH_FOUND", "UNVERIFIED_SOURCE"]
 
 
-def terms(text, stop_words, *, prose=False):
+def index_phrases(values, distinctive, postings):
+    """Shared values preserve field boundaries but supply no cross-family leads."""
+    starts = {}
+    for value in values:
+        if not _WORD.fullmatch(value) or _HAN.search(value):
+            first = _PART.match(value)[0]
+            starts.setdefault(first, []).append(value)
+            if value in distinctive:
+                postings[value].update(distinctive[value])
+    return starts
+
+
+def terms(text, stop_words, *, prose=False, phrases=None):
     """Index contiguous Chinese fragments alongside intact identifiers, units and negation."""
     text = normalize("NFKC", text).casefold()
     tokens = set(_WORD.findall(text))
     tokens.update(_WORD.findall(_HAN.sub(" ", text)))
+    if phrases:
+        # Keep punctuation and identifier boundaries. All parts must occur
+        # together in the same clause to supply a lead or a cited match.
+        text = _SPACES.sub(" ", text)
+        parts = list(_PART.finditer(text))
+        ends = {part.end() for part in parts}
+        for part in parts:
+            for value in phrases.get(part[0], ()):
+                start = part.start()
+                if start + len(value) in ends and text.startswith(value, start):
+                    tokens.add(value)
     for run in _HAN.findall(text):
         tokens.add(run)
         # Short names are useful in headings. In longer body text a common
@@ -69,27 +100,91 @@ def value_key(revision, spec):
     return None
 
 
+def _normalized(value):
+    return _SPACES.sub(" ", normalize("NFKC", value).casefold().strip())
+
+
 def literal(value):
     """Only an intact reviewed text value can identify a family without its field name."""
     if value.review_state == "CONFIRMED" and isinstance(value.value, str):
-        token = normalize("NFKC", value.value).casefold().strip()
+        token = _normalized(value.value)
         if len(token) > 1 and not token.isdecimal():
             return token
     return None
 
 
-def leads(index, clause, tokens):
+def _literal_end(text, start, phrases):
+    """Preserve separators inside the longest complete reviewed value."""
+    end = start
+    first = _PART.match(text, start)
+    if not first:
+        return end
+    for phrase in phrases.get(first[0].casefold(), ()):
+        # Case folding can expand one character. Keep the source offset.
+        stop, offset = start, 0
+        while stop < len(text) and offset < len(phrase):
+            part = text[stop].casefold()
+            if not phrase.startswith(part, offset):
+                break
+            offset += len(part)
+            stop += 1
+        if offset == len(phrase) and _BREAK.match(text, stop):
+            end = max(end, stop)
+    return end
+
+
+def _value_end(text, start, phrases):
+    """Keep even multiline containers inside their setting without decoding them."""
+    literal = _literal_end(text, start, phrases)
+    depth = 0
+    quote = None
+    escaped = False
+    for i in range(start, len(text)):
+        char = text[i]
+        if escaped:
+            escaped = False
+        elif quote:
+            if char == quote:
+                quote = None
+            elif char == "\\":
+                escaped = True
+        elif char in _QUOTES and (char not in "'\"" or i == start or not text[i - 1].isalnum()):
+            quote = _QUOTES[char]
+        elif char in "[{":
+            depth += 1
+        elif char in "]}":
+            depth = max(0, depth - 1)
+        elif i >= literal and not depth and _BREAK.match(text, i):
+            return i
+    return len(text)
+
+
+def leads(index, clause, catalog):
     """Keep an asserted value paired with its own field, even within a mixed cell."""
     meta = index.blocks[clause.source_span.block_id].formatting
     if meta.get("schedule") == SCHEDULE_PARSER and meta.get("header") in _DEVICE_VALUES:
         # Categories and quantities constrain this device. They cannot name a chapter.
         return set()
+    if clause.kind == "CONTEXT" and clause.disposition == "UNRESOLVED":
+        # An unread cell can contain several settings and a separate
+        # request. Scope the lookup only. Never promote part of it to a fact.
+        text = _SPACES.sub(" ", normalize("NFKC", clause.raw_text))
+        found = set()
+        start = 0
+        while setting := _SETTING.search(text, start):
+            found.update(catalog.tokens(text[start : setting.start()]))
+            end = _value_end(text, setting.end(), catalog.phrases)
+            value = _normalized(text[setting.end() : end])
+            found.add((value, "configuration/" + setting[1]))
+            start = end
+        found.update(catalog.tokens(text[start:]))
+        return found
     if clause.kind != "FACT" or clause.template_id == "native-field-v1":
-        return tokens
+        return catalog.tokens(clause.raw_text)
     if not clause.projects_values:
         return set()
     return {
-        (normalize("NFKC", a.value).casefold().strip(), "configuration/" + a.property)
+        (_normalized(a.value), "configuration/" + a.property)
         for ref in clause.assertion_ids
         if (a := index.assertions[ref]).value_state == ValueState.KNOWN and isinstance(a.value, str)
     }
@@ -149,7 +244,7 @@ def unmatched(index, catalog):
         owners = set()
         searchable = current(index, clause)
         if searchable:
-            terms = leads(index, clause, catalog.tokens(clause.raw_text))
+            terms = leads(index, clause, catalog)
             owners.update(
                 catalog.revisions[ref].function_id
                 for ref, _ in catalog.rank(clause.raw_text, (), cross_terms=terms)
