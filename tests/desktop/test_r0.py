@@ -251,8 +251,9 @@ def test_coverage_and_replacements_fit_the_pipe_for_long_ids(bound, monkeypatch)
     )
     items = [Row(config_revision_id=key, eligible=i != 1) for i, key in enumerate(ids)]
     draft = Row(
+        discovery=Row(families={}),
         plan=Row(assessments=[assessment], selections={"F-SKY": ids[0]}),
-        preparation=Row(packets={"F-SKY": Row(assessments=items)}),
+        preparation=Row(pending_function_ids=(), packets={"F-SKY": Row(assessments=items)}),
     )
     assert len(canonical_json(ids)) > MAX_FRAME
     monkeypatch.setattr(records, "load_draft", lambda *_: draft)

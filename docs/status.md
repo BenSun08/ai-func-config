@@ -2,11 +2,63 @@
 
 ## Selection core next action
 
-**Ready · D17.1**  [Retrieval and version choice](design/selection-implementation-plan.md#d17-retrieval-and-version-choice).
-Inventory all groups and preserve unmatched demands. Start with
-`uv run --frozen pytest -q tests/unit/test_retrieval.py tests/desktop/test_r0.py`.
-Check a correct revision ranked last, an unrequested singleton and
-truncated preparation. Keep exact and lexical controls.
+**Ready · D17.1b**  [Resume large assessments](design/selection-core.md#33-双向召回和完整性).
+Start with `uv run --frozen pytest -q tests/unit/test_catalog_retrieval.py tests/desktop/test_r0.py`.
+Interrupt a calibrated run after 500 groups. Preserve the remaining
+groups and newly reached dependencies. Reopen it and compare the complete
+R0 with a single run on the same inputs and sufficient total budget. Keep
+explicit limits binding and verify the entire order before confirmation.
+
+**D17.1a · `codex/d17-retrieval-inventory`**  The
+[catalog scan](reference/retrieval-baseline.md#native-catalog-scan) registers
+all groups and preserves each unresolved clause. On two exposed synthetic
+panels the old row search found 0/2 and 0/3 current Chinese leads. The
+new scan found 2/2 and 3/3, including negative mentions. No lead alone
+enabled a function. Both arms selected a correct version ranked 24th of
+24. A separate 501-group run left one group pending at the 500 limit
+and allowed no confirmation. Pin, direction and message role need separate
+checks. A generic direction in a different device's column once retrieved
+a silent heading. The same wording in a current request must still work.
+Run `uv run --frozen pytest -q tests/desktop/test_native_orders.py`.
+
+A reviewed multiword value was lost when the query split into words.
+Run `uv run --frozen pytest -q tests/unit/test_catalog_retrieval.py tests/desktop/test_native_orders.py`.
+Check partial identifiers, shared values and adjacent settings with
+different fields. On 24 exposed synthetic clauses, the scan recovered
+10 of 10 expected clause and group pairs, up from one on `2f670a8`.
+Neither run added a pair on the 15 distractors. A separate test caught
+an array item being treated as a new request. Check multiline arrays
+and neighboring requests. All 26 review cases passed after correcting
+14 matching errors and three extra citations. A lead gives the group
+an assessment without proving demand.
+
+The first Windows package omitted the inventory module. The source
+[allowlist](operations/desktop.md#produce-a-candidate) now includes it.
+Run `uv run --frozen pytest -q desktop/tests/test_installer.py` when
+adding a worker module. The local test starts a copy of the listed
+sources without loading the editable checkout.
+
+Compared with `42d3b65` on Linux, both strategies checked 539 of 540
+versions across 29 exposed variants of one synthetic family. Both
+reopened all 29 drafts with the model disabled. Of 262 groups, 247 were
+positive, two negative and 13 outside strict scoring. Both had 198 TP,
+zero FP and 49 FN. The local checks passed for 46 misses. Three lacked
+verified conditions. Both confirmed 15 orders, including three unsafe
+confirmations with a competing version still unverified. Those three
+targets were outside strict scoring. A silent extra group blocked one
+otherwise complete order. More leads alone did not fix these failures.
+
+A separate eight-order masking check used known assembly orientations
+and two competing revisions per target. Each arm chose 8/8 correct
+versions with full evidence. Removing the orientation from both
+sources and damaging one sibling's condition left no proof of the
+correct target. Both arms still confirmed all eight orders with four
+correct and four wrong versions. Count 4 TP, 4 FP and 4 FN for those
+eight masked targets alone. The 64 other choices remained correct.
+
+For [D17.2](design/selection-implementation-plan.md#d17-retrieval-and-version-choice)
+recheck an unverified competing revision, a silent singleton and the
+same dependency with and without its trigger.
 
 **D16.1 · `codex/d16-schedule-wording`**  [Current wording](guides/desktop.md#device-evidence)
 keeps direct prohibitions, questions and quotations separate on native

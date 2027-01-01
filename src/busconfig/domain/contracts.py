@@ -33,6 +33,7 @@ SourceBlockId = Identifier
 StatementScope = Literal["CURRENT_ORDER", "HISTORICAL_REFERENCE", "PLANNED_USE"]
 OrderSnapshotId = Identifier
 KnowledgeSnapshotId = Identifier
+DiscoveryPolicy = Literal["function", "row", "hybrid", "catalog-v1"]
 Digest = Annotated[str, StringConstraints(pattern=r"^sha256:[0-9a-f]{64}$")]
 Nonblank = Annotated[str, StringConstraints(pattern=r"\S")]
 SCHEMA_VERSION = "1.0"
@@ -2122,7 +2123,7 @@ class AssessmentPreparation(VersionedModel):
     order_content_hash: Digest
     knowledge_hash: Digest
     discovery_hash: Digest
-    policy: Literal["function", "row", "hybrid"]
+    policy: DiscoveryPolicy
     row_limit: Annotated[int, Field(gt=0)]
     limit: Annotated[int, Field(ge=0)]
     pending_function_ids: tuple[FunctionId, ...]
@@ -2231,7 +2232,7 @@ class SelectionPlan(VersionedModel):
     knowledge_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
     preparation_hash: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
     preparation_limit: Annotated[int, Field(ge=0)] = 500
-    discovery_policy: Literal["function", "row", "hybrid"] = "function"
+    discovery_policy: DiscoveryPolicy = "function"
     row_limit: Annotated[int, Field(gt=0)] = 20
     budget: SearchBudget = Field(default_factory=SearchBudget)
     preference_optimal: bool = False

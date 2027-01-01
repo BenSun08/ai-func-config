@@ -888,6 +888,13 @@ Each packet presents its retained candidates, exclusions, local obligations
 and checks. Context hashes bind the order, family and allocation. A separate
 preparation digest covers the inventory, checks, issues and limits.
 
+Discovery, preparation and plan name the same policy. The
+[native catalog scan](retrieval-baseline.md#native-catalog-scan) adds
+`catalog-v1` alongside `function`, `row` and `hybrid`. It binds the
+complete family inventory and unmatched clause dispositions through
+`discovery_hash`. Earlier traces omit these fields. Only `row` accepts
+a diagnostic fixed pool. Each policy replays against its own pins.
+
 Completeness measures the search context. A completely checked family can
 have zero eligible alternatives. An absent family, an unprepared reachable
 function, unavailable rule or unmatched required allocation blocks a

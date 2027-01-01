@@ -164,14 +164,30 @@ def load_draft(store, revision):
 def coverage(draft, details):
     by_function = {a.function_id: a for a in draft.plan.assessments}
     owners = {r["function"]: r for r in details["rows"]}
+    inventory = dict(draft.discovery.families)
+    pending = set(draft.preparation.pending_function_ids)
     rows = []
     for system in SYSTEMS:
         for function in sorted(f for f, row in owners.items() if row["system"] == system):
             answer = by_function.get(function)
             candidates = answer.candidate_revision_ids if answer else ()
             selected = draft.plan.selections.get(function)
+            registered = {}
+            if family := inventory.get(function):
+                registered = {
+                    "registered_count": len(family.revision_ids),
+                    "reach": family.reach,
+                    "comparison": "PENDING"
+                    if function in pending
+                    else "COMPARED"
+                    if candidates
+                    else family.reach
+                    if family.reach in {"EXCLUDED", "NO_CLUE"}
+                    else "NO_MATCH_FOUND",
+                }
             rows.append(
                 {
+                    **registered,
                     "system": system,
                     "function": function,
                     "name": owners[function]["name"],

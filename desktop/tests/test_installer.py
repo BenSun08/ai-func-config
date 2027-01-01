@@ -4,7 +4,9 @@ import ast
 import json
 import stat
 import struct
+import subprocess
 import sys
+import sysconfig
 import zipfile
 from pathlib import Path
 
@@ -37,6 +39,14 @@ def test_input_set_is_pinned_and_closed_over_worker_imports():
         for node in ast.walk(ast.parse((payload.ROOT / path).read_bytes())):
             if isinstance(node, ast.ImportFrom):
                 modules = [node.module]
+                # "from package import module" also names a source file.
+                if node.module and node.module.startswith("busconfig."):
+                    package_dir = payload.ROOT / "src" / Path(*node.module.split("."))
+                    modules.extend(
+                        f"{node.module}.{name.name}"
+                        for name in node.names
+                        if (package_dir / f"{name.name}.py").is_file()
+                    )
             elif isinstance(node, ast.Import):
                 modules = [n.name for n in node.names]
             else:
@@ -54,6 +64,31 @@ def test_input_set_is_pinned_and_closed_over_worker_imports():
                         "openpyxl",
                         "yaml",
                     }
+
+
+def test_worker_starts_from_packaged_sources(tmp_path, monkeypatch):
+    for file in payload.worker_files():
+        payload.write(tmp_path / file.relative_to("src"), (payload.ROOT / file).read_bytes())
+    # Keep installed wheels available without loading the editable checkout's .pth file.
+    monkeypatch.delenv("BUSCONFIG_WORKSTATION_HOME", raising=False)
+    subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-B",
+            "-S",
+            "-c",
+            "import runpy, sys\nsys.path[:0] = sys.argv[1:]\n"
+            "runpy.run_module('busconfig.desktop', run_name='__main__')",
+            tmp_path,
+            sysconfig.get_path("purelib"),
+            sysconfig.get_path("platlib"),
+        ],
+        cwd=tmp_path,
+        stdin=subprocess.DEVNULL,
+        check=True,
+        timeout=45,
+    )
 
 
 def test_runtime_omits_ambient_package_sources_and_unrelated_binaries():

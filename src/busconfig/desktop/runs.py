@@ -24,6 +24,7 @@ from busconfig.ingest.xlsx_parser import PARSER_VERSION
 from busconfig.knowledge.tabular import TabularSnapshot
 from busconfig.orders.templates import REGISTRY_VERSION
 from busconfig.pipeline import run_pipeline
+from busconfig.retrieval import inventory
 from busconfig.retrieval.candidates import ROW_LIMIT
 from busconfig.validation.order import VERSION as VALIDATOR
 
@@ -62,8 +63,18 @@ class Inputs:
     def budget(self):
         return SearchBudget.model_validate(self.manifest["budget"])
 
+    @property
+    def settings(self):
+        return {
+            "policy": self.manifest["policy"],
+            "row_limit": self.manifest["row_limit"],
+            "preparation_limit": self.manifest["preparation_limit"],
+            "budget": self.budget,
+            "input_generation": self.generation,
+        }
 
-def inputs(store, run, nodes, *, connection=None, legacy=False, generation=None):
+
+def inputs(store, run, nodes, *, connection=None, legacy=False, generation=None, policy=None):
     state = store.state()
     binding, ledger, details, order = replay(store, generation=generation)
     rule_set = experience.published(store, details, binding=binding)
@@ -103,6 +114,10 @@ def inputs(store, run, nodes, *, connection=None, legacy=False, generation=None)
     if "layouts" in binding:
         manifest["parser"] = ledger.source_documents[0].parser_version
         manifest["layouts"] = binding["layouts"]
+        # Completed runs and interrupted attempts keep their original strategy.
+        if policy in (None, inventory.CATALOG):
+            manifest["policy"] = inventory.CATALOG
+            manifest["index_version"] = inventory.INDEX
     if "profile" in details and manifest["version"] == 2:
         manifest["library_source"] = details["document"]
     return Inputs(manifest, ledger, details, order, snap)
@@ -136,6 +151,20 @@ def pinned(store, run, *, historical=False):
     row = store.db.execute("SELECT manifest,generation FROM runs WHERE id=?", (run,)).fetchone()
     if not row:
         raise Fault("UNKNOWN_RUN")
+    # More than one strategy can legitimately replay on the same sources.
+    # The committed start receipt fixes the strategy even before R0 exists.
+    receipt = {"run": run, "manifest": row[0]}
+    started = store.db.execute(
+        "SELECT e.key FROM events e JOIN commands c ON c.key=e.key AND c.op=e.op "
+        "WHERE e.op='run.start' AND e.generation=? AND e.result=?",
+        (row[1], canonical_hash(receipt)),
+    ).fetchone()
+    if not started or store.command_status(started[0]) != {
+        "op": "run.start",
+        "stage": "committed",
+        "result": receipt,
+    }:
+        raise Fault("RUN_INPUTS_CHANGED")
     manifest = store.load(row[0])
     context = inputs(
         store,
@@ -144,6 +173,7 @@ def pinned(store, run, *, historical=False):
         connection=manifest["connection"],
         legacy=manifest.get("version") == 1,
         generation=row[1] if historical else None,
+        policy=manifest["policy"],
     )
     if canonical_hash(context.manifest) != row[0]:
         raise Fault("RUN_INPUTS_CHANGED")
@@ -171,8 +201,7 @@ def compute(context, checkpoint):
     draft = run_pipeline(
         context.order,
         context.knowledge,
-        budget=context.budget,
-        input_generation=context.generation,
+        **context.settings,
         decision_revision_id="r0_" + context.run,
         checkpoint=checkpoint,
     )
@@ -301,6 +330,13 @@ class Runner:
                     fresh = pinned(store, context.run)
                     if canonical_hash(draft.order) != fresh.manifest["linked"]:
                         raise Fault("ORDER_CHANGED")
+                    if (
+                        draft.plan.discovery_policy != fresh.manifest["policy"]
+                        or draft.plan.row_limit != fresh.manifest["row_limit"]
+                        or draft.plan.preparation_limit != fresh.manifest["preparation_limit"]
+                        or draft.plan.budget != fresh.budget
+                    ):
+                        raise Fault("RUN_INPUTS_CHANGED")
                     result = records.preserve(
                         store,
                         context.run,
