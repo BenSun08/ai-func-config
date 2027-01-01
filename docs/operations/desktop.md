@@ -53,6 +53,12 @@ and input cache, use a fresh output and append `--offline`. Use
   It contains test scripts, synthetic Prism and Quartz inputs and a
   generated v1 project for migration rehearsal. Its project identities and timestamps vary.
   Use the same kit bytes on both machines.
+- When adding a worker module, include it in the explicit `MODULES`
+  list in [payload.py](../../desktop/installer/payload.py). Run
+  `uv run --frozen pytest -q desktop/tests/test_installer.py`.
+  This checks package imports and starts a worker from the listed sources
+  with local dependencies and the editable checkout disabled. The Windows
+  build also starts the embedded interpreter with its bundled wheels.
 - For a Linux x64 cross-check, install Rust 1.94.0 with the
   `x86_64-pc-windows-gnu` target, MinGW-w64 and `dpkg-deb`. Configure
   Cargo's linker for that target and the matching C compiler. Use

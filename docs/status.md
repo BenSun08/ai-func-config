@@ -21,6 +21,12 @@ checks. A generic direction in a different device's column once retrieved
 a silent heading. The same wording in a current request must still work.
 Run `uv run --frozen pytest -q tests/desktop/test_native_orders.py`.
 
+The first Windows package omitted the inventory module. The source
+[allowlist](operations/desktop.md#produce-a-candidate) now includes it.
+Run `uv run --frozen pytest -q desktop/tests/test_installer.py` when
+adding a worker module. The local test starts a copy of the listed
+sources without loading the editable checkout.
+
 Compared with `42d3b65` on Linux, both strategies checked 539 of 540
 versions across 29 exposed variants of one synthetic family. Both
 reopened all 29 drafts with the model disabled. Of 262 groups, 247 were

@@ -46,7 +46,7 @@ MODULES = {
     "models": "__init__ coverage",
     "orders": "__init__ interpreter linker mica mica_v2 native replay templates",
     "persistence": "__init__ records",
-    "retrieval": "__init__ candidates evidence material preparation",
+    "retrieval": "__init__ candidates evidence inventory material preparation",
     "review": "__init__ clarifications commands impact",
     "selection": "__init__ planner",
     "validation": (
